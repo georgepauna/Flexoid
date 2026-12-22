@@ -99,6 +99,22 @@ interface Held {
   hangs: boolean;
 }
 
+/** One of the clips of a mix (`Flexoid.mix`): its share of the body, and the seconds into it. */
+export interface MixPart {
+  name: ClipName;
+  weight: number;
+  time: number;
+  mirror?: boolean;
+}
+interface Mixed {
+  action: AnimationAction;
+  name: ClipName;
+  mirror?: boolean;
+  weight: number;
+  time: number;
+  rate: number;
+}
+
 export interface PlayOptions {
   /** Cross-fade time in seconds. */
   fade?: number;
@@ -741,6 +757,7 @@ export class Flexoid {
   }
 
   play(name: ClipName, opts: PlayOptions = {}): AnimationAction {
+    const apart = this.unmix();
     const mirror = this.mirrors(name, opts, true);
     const clip = this.getClip(name, mirror);
     this.makeReady(name, mirror);
@@ -752,7 +769,7 @@ export class Flexoid {
     next.timeScale = opts.speed ?? 1;
     if (opts.at) next.time = Math.min(opts.at, clip.duration);
     const fade = opts.fade ?? 0.25;
-    if (this.action && this.action !== next && fade > 0) {
+    if (this.action && (this.action !== next || apart) && fade > 0) {
       // everything that still has some of the body goes out, from as much as it has, in the time the new one comes in:
       // of clips asked for one right after the other none leaps in, and none is left to go out in a time of its own
       if (!this.blend.has(this.action)) this.blend.set(this.action, { w: 1, to: 0, rate: 0 });
@@ -760,7 +777,7 @@ export class Flexoid {
       for (const b of this.blend.values()) (b.to = 0), (b.rate = b.w / fade);
       this.blend.set(next, { w: was, to: 1, rate: (1 - was) / fade });
       next.setEffectiveWeight(was);
-    } else if (this.action !== next || !this.blend.has(next)) {
+    } else if (this.action !== next || apart || !this.blend.has(next)) {
       for (const a of this.blend.keys()) if (a !== next) a.stop();
       if (this.action && this.action !== next) this.action.stop();
       this.blend.clear();
@@ -772,6 +789,57 @@ export class Flexoid {
     // (played again, it is its own: no longer one that a rebake replaced)
     this.renewals.delete(next);
     return next;
+  }
+
+  /**
+   * Play several clips as one body: call it every frame before `update`, with how much of each there is and how many
+   * seconds into it each is at the end of the frame. The weights are shares of whatever else is still going out, so
+   * a mix comes in as a `play` does (over `fade` seconds) and goes out as one when the next clip is played. The one with the
+   * most of the body is what is `playing`: its marks are told and its face is worn. `Locomotion` goes on this: two
+   * gaits and a leap at the same moment of the stride.
+   */
+  mix(parts: MixPart[], fade = 0.25): AnimationAction {
+    let sum = 0, most: MixPart = parts[0];
+    for (const p of parts) (sum += p.weight), p.weight > most.weight && (most = p);
+    const of = (p: MixPart): Mixed => {
+      const mirror = this.mirrors(p.name, p, true), action = this.mixer.clipAction(this.getClip(p.name, mirror));
+      return { action, name: p.name, mirror: p.mirror, weight: p.weight / sum, time: p.time, rate: 0 };
+    };
+    const list = parts.filter((p) => p.weight > 1e-4 * sum).map(of), before = this.mixed;
+    if (!this.action || !list.some((l) => l.action === this.action || before?.some((b) => b.action === l.action))) this.play(most.name, { mirror: most.mirror, at: most.time, fade });
+    // (it stays with the one it goes by until another has clearly more)
+    const top = Math.max(...list.map((l) => l.weight)), was = this.action!, lead = list.find((l) => l.action === was && l.weight > 0.8 * top) ?? list.find((l) => l.weight === top)!;
+    // how much of the body they have together: all of it, or what they have come to by now
+    const own = this.blend.get(was);
+    let w = own ? own.w : 1;
+    for (const l of list) if (l.action !== was && this.blend.has(l.action)) (w += this.blend.get(l.action)!.w), this.blend.delete(l.action);
+    if (own) this.blend.delete(was), w < 1 && this.blend.set(lead.action, { w, to: 1, rate: own.to ? own.rate : (1 - w) / Math.max(fade, 1e-3) });
+    for (const b of before ?? []) if (!list.some((l) => l.action === b.action)) b.action.stop();
+    if (!before && !list.some((l) => l.action === was)) was.stop();
+    for (const l of list) {
+      const a = l.action;
+      if (a.isRunning() || (a === was && before) || before?.some((b) => b.action === a)) continue;
+      a.reset();
+      a.setLoop(CLIP_INFO[l.name].loop ? LoopRepeat : LoopOnce, Infinity);
+      a.clampWhenFinished = !CLIP_INFO[l.name].loop;
+      a.time = l.time;
+      a.play();
+      this.renewals.delete(a);
+    }
+    this.mixed = list;
+    this.action = lead.action;
+    if (this.current?.name !== lead.name || this.current.opts.mirror !== lead.mirror) this.current = { name: lead.name, opts: { mirror: lead.mirror } };
+    return lead.action;
+  }
+  private mixed: Mixed[] | null = null;
+  /** A mix is over: each of it goes on by itself, with what it had of the body, for whatever comes next to send out. Says whether there was one. */
+  private unmix(): boolean {
+    const mixed = this.mixed;
+    if (!mixed) return false;
+    this.mixed = null;
+    const w = this.blend.get(this.action!)?.w ?? 1;
+    for (const m of mixed) (m.action.timeScale = m.rate), this.blend.set(m.action, { w: w * m.weight, to: 0, rate: 0 });
+    return true;
   }
 
   /**
@@ -821,6 +889,7 @@ export class Flexoid {
   }
 
   stop(): void {
+    this.mixed = null;
     this.layer?.stop(0);
     this.laid.clear();
     this.mixer.stopAllAction();
@@ -840,6 +909,17 @@ export class Flexoid {
       b.w = b.to ? Math.min(1, b.w + b.rate * dt) : Math.max(0, b.w - b.rate * dt);
       a.setEffectiveWeight(b.w);
       if (b.w === b.to) b.to || a.stop(), this.blend.delete(a);
+    }
+    if (this.mixed) {
+      const w = (action && this.blend.get(action)?.w) ?? 1;
+      for (const m of this.mixed) {
+        const a = m.action, len = a.getClip().duration;
+        // (how fast it goes, for when it is left to itself)
+        if (dt > 0) m.rate = Math.min((((m.time - a.time) % len) + len) % len / dt, 3);
+        a.time = m.time;
+        a.timeScale = 0;
+        a.setEffectiveWeight(w * m.weight);
+      }
     }
     this.mixer.update(dt);
     // body language over the clip, before the hands are settled on what they hold
@@ -1561,6 +1641,7 @@ export class Flexoid {
     const base = this.current, was = this.action;
     if (!base && !overs.length) return;
     const t = this.action ? this.action.time : 0;
+    this.mixed = null;
     this.layer?.stop(0);
     this.mixer.stopAllAction();
     this.blend.clear();

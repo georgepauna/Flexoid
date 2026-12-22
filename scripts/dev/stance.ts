@@ -20,7 +20,7 @@ for (let i = 0; i <= N; i++) {
   f.bones.RightToes.getWorldPosition(o);
   const hips = f.bones.Hips.getWorldPosition(new Vector3()).y;
   hipLo = Math.min(hipLo, hips), hipHi = Math.max(hipHi, hips);
-  const L = t.y < 0.045 * K, R = o.y < 0.045 * K;
+  const L = t.y < 0.026 * K, R = o.y < 0.026 * K;
   if (i < N) (L && downL++, R && downR++, L && R && both++, !L && !R && none++);
   if (L && prev) { const v = Math.abs(t.z - prev.z) / (T / N); slide += v; worst = Math.max(worst, v); down.push([time, t.z]); }
   prev = L ? t.clone() : null;

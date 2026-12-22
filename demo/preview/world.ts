@@ -69,6 +69,9 @@ export class World implements View {
   private go: Locomotion | null = null;
   private crouch = false;
   private sprint = false;
+  /** Whether the fastest of it opens into leaps, and how high a jump is (metres; 0: as high as its gait leaps by itself). */
+  private leaps = true;
+  private high = 0;
   private pushing = 0;
   private armed: [ClipName, ClipName] | null = null;
   private fx: Effects = noEffects();
@@ -203,7 +206,7 @@ export class World implements View {
   private jump(): void {
     if (this.state !== 'free' || !this.body.grounded || this.pushing > 0 || this.does.busy || this.does.carrying) return;
     this.crouch = false;
-    this.legs().leap();
+    this.legs().jump(this.high ? (this.high * this.actor.height) / 1.75 : undefined);
   }
   /** Over the shoulders and up again, without stopping. */
   private roll(): void {
@@ -318,7 +321,8 @@ export class World implements View {
     let want = 0;
     let quick = false;
     if (this.state === 'free') {
-      const go = this.legs(), top = go.speedOf(this.sprint ? 'Sprint' : 'Run');
+      const go = this.legs(), top = go.speedOf(!this.sprint ? 'Run' : this.leaps ? 'Soaring' : 'Sprint');
+      go.top = this.leaps ? 'leaps' : 'sprint';
       let gait: ClipName | '' = '', scale = 1;
       if (go.busy || this.does.busy || this.does.carrying) gait = '';
       else if (this.pushing > 0 && mag > 0.1) gait = 'Push';
@@ -405,11 +409,11 @@ export class World implements View {
   private after(sim: number): void {
     const { stage } = this.app, a = this.actor, b = this.body, K = a.height / 1.75;
     // (lying, it is where the doll has it)
-    if (!this.foot.limp) (a.root.position.copy(b.pos), (a.root.rotation.y = this.yaw));
+    if (!this.foot.limp) (a.root.position.copy(b.pos), (a.root.position.y += this.state === 'free' ? (this.go?.rise ?? 0) : 0), (a.root.rotation.y = this.yaw));
     a.update(sim);
     this.does.tilt = this.foot.tilt(this.yaw);
     // a climb that is over leaves it standing where it ends
-    if (this.does.after(sim)) (b.pos.copy(this.does.at), a.root.position.copy(b.pos), this.free());
+    if (this.does.after(sim, this.state === 'free' && this.leapt)) (b.pos.copy(this.does.at), a.root.position.copy(b.pos), this.free());
     // down: the doll has the body until it has lain long enough, and it gets up from how it lies
     const rise = this.foot.after(sim);
     if (rise) (b.pos.copy(rise.at), (this.yaw = rise.yaw), (this.state = 'up'), (this.gait = rise.clip));
@@ -514,6 +518,8 @@ export class World implements View {
         presetItem(a),
         { kind: 'do', label: 'Random', value: filterLabel(), run: () => randomise(a) },
         { kind: 'sub', label: 'Random from', value: filterLabel(), menu: () => filterMenu(a, () => app.changed()) },
+        { kind: 'range', label: 'Jump height', value: this.high, min: 0, max: 1.5, step: 0.05, set: (v) => ((this.high = v), app.changed()), show: (v) => (v ? `${v.toFixed(2)} m` : 'its own') },
+        { kind: 'toggle', label: 'Sprint opens into leaps', on: this.leaps, flip: () => ((this.leaps = !this.leaps), app.changed()) },
         { kind: 'toggle', label: 'Show forces', on: this.show, flip: () => ((this.show = !this.show), app.changed()) },
         { kind: 'toggle', label: 'Other flexoids', on: this.others.on, flip: () => (this.others.set(!this.others.on), app.changed()) },
         { kind: 'toggle', label: 'Show room', on: this.others.room, flip: () => ((this.others.room = !this.others.room), app.changed()) },

@@ -5,7 +5,8 @@ import { ClipCarried, Kept, mirrorBone, mirrorUse, underTails } from '../carry';
 import { Rig } from '../core/rig';
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { aimGrip, curve, Frame, Pose, Solver, threaded } from './pose';
-import { ClipDef, ClipInfo, ClipMark, ClipPlace, HandUse, JOG, leapFrom, MarkKind, PoseFn, RUN, SPRINT, strideThrown, Workplace } from './gait';
+import { ClipDef, ClipInfo, ClipMark, ClipPlace, HandUse, leapFrom, Leaping, MarkKind, PoseFn, Workplace } from './gait';
+import { GAIT, GAIT_NAMES, GAITS, GaitName } from './going';
 import { mannerOf, paced, paceOf } from './manner';
 import { SeatInfo, seatContacts, turnArms } from './contact';
 import { swingAll } from './hang';
@@ -33,46 +34,53 @@ export type { ClipContacts, SeatInfo } from './contact';
 const sin = Math.sin;
 const cos = Math.cos;
 
-/**
- * The house style is comic-book attitude: wide stances, weight thrown onto one
- * hip, arms held off the body, big anticipation before a move and a held,
- * overshot extreme after it.
- */
-const WALK: PoseFn = (() => {
-  const ST = 0.6; // share of the stride each foot spends on the ground
-  // heel strike a step ahead of the hips, toe-off far behind them: the weight is always carried forward
-  const z = paced((k) => strideThrown(ST, 0.36 * k, 0.58 * k, 0.18, 0.25));
-  const y = curve([[0, 0], [ST, 0], [0.65, 0.032], [0.72, 0.08], [0.82, 0.062], [0.93, 0.032]], true);
-  const pitch = curve([[0, -15], [0.09, 0], [0.33, 0], [0.5, 26], [0.56, 46], [ST, 66], [0.65, 76], [0.76, 38], [0.87, -6], [0.95, -17]], true);
-  return (p: Pose, _t: number, u: number) => {
-    const m = p.manner, zk = z(paceOf(m));
-    const a = u * TAU;
-    // the old lift the feet less and set them down flatter, the heavy set them wide and turned out
-    const low = 1 - 0.4 * m.old, wide = 0.035 + 0.035 * m.heavy + 0.012 * m.old, out = 11 + 6 * m.heavy;
-    // a foot coming down heel first: toes up, and a touch of room for the heel of a boot
-    const foot = (u: number, x: number) => {
-      const pt = pitch(u) * (pitch(u) < 0 ? low : 1);
-      return { x, z: zk(u), y: y(u) * low + 0.005 * Math.max(0, -pt / 15), pitch: pt, yaw: out };
-    };
-    // a swagger: the hips roll and swing, the shoulders answer the other way; a heavy body rolls from foot to foot,
-    // an old one keeps itself still, a child bobs. The hips ride high over a nearly straight standing leg and dip as the weight changes feet.
-    const sway = 1 + 0.9 * m.heavy - 0.3 * m.old, turn = 1 - 0.45 * m.old - 0.2 * m.heavy, bob = 1 + 0.5 * m.young - 0.3 * m.old;
-    p.hips(0.036 * sway * sin(a - 0.3), -0.035 - 0.014 * m.old - 0.011 * bob * cos(2 * a - 0.35), 0, 5 - 3 * m.heavy, -11 * turn * cos(a), 5.5 * sway * sin(a));
-    p.spine(4 - 3 * m.heavy, 21 * turn * cos(a), -8 * sway * sin(a));
-    p.head(-7 + 3 * m.heavy + 1.5 * cos(2 * a), -9 * turn * cos(a), 2.5 * sin(a));
-    const sw = 30 * (1 - 0.5 * m.old - 0.15 * m.heavy + 0.25 * m.young) * cos(a);
-    const fl = Math.max(0, -cos(a - 0.4));
-    const fr = Math.max(0, cos(a - 0.4));
-    const raise = -70 + 9 * m.heavy, bend = 24 + 14 * m.old;
-    p.arm('L', { raise: raise + 6 * fl, swing: -sw + 2, elbow: bend + 20 * fl, twist: -4, shrug: 3 * sin(a) });
-    p.arm('R', { raise: raise + 6 * fr, swing: sw + 2, elbow: bend + 20 * fr, twist: -4, shrug: -3 * sin(a) });
-    p.foot('L', foot(u, wide));
-    p.foot('R', foot(u + 0.5, -wide));
+/** A jump on the spot, `air` seconds off the ground from 0.7 on: sink into the legs, thrown up off them, tucked at the top of an arc, down through the knees, up again. `more`, 0..1: deeper into it and out of it, and tucked up further. */
+function jump(air: number, more: number): PoseFn {
+  const OFF = 0.7, ON = OFF + air, on = (k: number) => OFF + k * air, END = ON + 0.69 + 0.11 * more;
+  const v = (0.5 * GRAVITY * air) / LEG; // the speed that keeps a body up that long
+  const sunk = -0.38 - 0.08 * more, taken = -0.36 - 0.12 * more, tuck = 0.62 + 0.42 * more;
+  const push = track([[0, -0.03, 0], [0.43, sunk, 0], [0.47, sunk, 0], [OFF, 0.04, v]]);
+  const give = track([[ON, 0, -v - 0.09], [ON + 0.27, taken, 0], [END, -0.03, 0]]);
+  const hipY = (t: number) => (t < OFF ? push(t) : t < ON ? flight(t, OFF, ON, 0.04, 0) : give(t));
+  const footY = curve([[0, 0], [OFF, 0], [on(0.22), 0.2 + 0.1 * more], [on(0.5), tuck], [on(0.78), 0.3 + 0.1 * more], [ON, 0], [END, 0]]);
+  const footP = curve([[0, 0], [0.52, 0], [OFF, 52], [on(0.26), 62], [on(0.78), 34], [ON, 16], [ON + 0.09, 0], [END, 0]]);
+  const spread = curve([[0, 0.05], [OFF, 0.05], [on(0.5), 0.11], [ON, 0.09], [END, 0.05]]);
+  const lean = curve([[0, 1], [0.42, 34 + 4 * more], [0.72, -10], [on(0.5), -4 + 12 * more], [ON, 8], [ON + 0.24, 32 + 6 * more], [END, 1]]);
+  // the arms go back as the body sinks and are thrown up ahead of it: they are on their way before the feet leave
+  const armSwing = curve([[0, -4], [0.4, -78], [0.68, 150], [0.76, 160], [on(0.5), 148 - 30 * more], [ON, 84], [ON + 0.22, -30], [END, -4]]);
+  const armRaise = curve([[0, -68], [0.42, -62], [0.72, -74], [on(0.5), -66 + 10 * more], [ON, -52], [ON + 0.24, -48], [END, -68]]);
+  const elbow = curve([[0, 28], [0.42, 40], [0.72, 14], [on(0.5), 30], [ON, 30], [ON + 0.24, 55], [END, 28]]);
+  const fist = curve([[0, 0.4], [0.42, 0.9], [on(0.5), 0.9], [ON + 0.24, 0.6], [END, 0.4]]);
+  return (p: Pose, t: number) => {
+    const l = lean(t);
+    const down = clamp(l / 34, 0, 1);
+    // it is the weight that flies the arc: as the legs are drawn up under it the hips come down a little
+    p.hips(0, hipY(t) - 0.16 * footY(t), -0.07 * down, l * 0.55);
+    p.spine(l * 0.75);
+    p.head(-lean(t - 0.04) * 0.75);
+    // the left a frame behind the right, and a little wider
+    const arm = (t: number, more: number) => ({ raise: armRaise(t) + more, swing: armSwing(t), elbow: elbow(t) + more, twist: 0, shrug: 8 * clamp(armSwing(t) / 150, 0, 1) });
+    p.arm('R', arm(t, 0));
+    p.arm('L', arm(t - 0.03, 4));
+    p.fingers('both', fist(t));
+    const x = spread(t);
+    p.foot('L', { x, y: footY(t), pitch: footP(t), yaw: 14 });
+    p.foot('R', { x: -x, y: footY(t), pitch: footP(t), yaw: 14 });
   };
-})();
-const HOP = leapFrom({ gait: WALK, stride: 1.04, off: 0.46, down: 0.6, air: 0.3, load: 0.16, give: 0.08, high: 0 });
-const LEAP = leapFrom({ gait: RUN, stride: 0.76, off: 0.25, down: 0.25, air: 0.44, thrown: 0.7 });
-const BOUND = leapFrom({ gait: SPRINT, stride: 0.64, off: 0.206, down: 0.206, air: 0.44, give: 0.04, high: 0.05, thrown: 1 });
+}
+
+// the leaps out of a walk, a run and a sprint, each as its gait would have it and once more for height
+const from = (gait: GaitName, off: number, more: Partial<Leaping>) => ({ gait, ...leapFrom({ gait: GAITS[gait].fn, stride: GAIT[gait].time, down: GAIT[gait].down, off, air: 0.44, ...more }) });
+const LEAPS = {
+  Hop: { label: 'Hop', ...from('Walk', 0.44, { air: 0.3, load: 0.16, give: 0.08, high: 0 }) },
+  HopHigh: { label: 'Hop up', ...from('Walk', 0.44, { air: 0.62, load: 0.26, give: 0.16, high: 0.02, tall: 1 }) },
+  Leap: { label: 'Leap', ...from('Run', GAIT.Run.down, { thrown: 0.7 }) },
+  LeapHigh: { label: 'Leap up', ...from('Run', GAIT.Run.down, { air: 0.66, load: 0.15, give: 0.075, high: 0.03, tall: 1 }) },
+  Bound: { label: 'Bound', ...from('Sprint', GAIT.Sprint.down, { give: 0.04, high: 0.05, thrown: 1 }) },
+  BoundHigh: { label: 'Bound up', ...from('Sprint', GAIT.Sprint.down, { air: 0.58, load: 0.12, give: 0.045, high: 0.03, thrown: 0.25, tall: 0.85 }) },
+  Soar: { label: 'Soar', ...from('Soaring', GAIT.Soaring.down, { air: 0.46, load: 0.117, give: 0.045, high: 0.03, thrown: 0.5 }) },
+  SoarHigh: { label: 'Soar up', ...from('Soaring', GAIT.Soaring.down, { air: 0.55, load: 0.117, give: 0.045, high: 0.03, thrown: 0.25, tall: 0.8 }) },
+};
 
 const BASICS: Record<string, ClipDef> = {
   TPose: {
@@ -105,63 +113,11 @@ const BASICS: Record<string, ClipDef> = {
     },
   },
 
-  Walk: {
-    label: 'Walk',
-    group: 'Move',
-    duration: 1.04,
-    loop: true,
-    speed: 1.28,
-    paced: true,
-    fn: WALK,
-  },
-
-  Jog: { label: 'Jog', group: 'Move', duration: 0.78, loop: true, speed: 2.4, paced: true, fn: JOG },
-  Run: { label: 'Run', group: 'Move', duration: 0.76, loop: true, speed: 3.5, paced: true, fn: RUN },
-
-  Jump: {
-    label: 'Jump',
-    group: 'Traverse',
-    duration: 1.85,
-    loop: false,
-    fn: (() => {
-      // sink into the legs, thrown up off them, tucked at the top of an arc, down through the knees, up again
-      const OFF = 0.7, ON = 1.16;
-      const v = (0.5 * GRAVITY * (ON - OFF)) / LEG; // the speed that keeps a body up that long
-      const push = track([[0, -0.03, 0], [0.43, -0.38, 0], [0.47, -0.38, 0], [OFF, 0.04, v]]);
-      const give = track([[ON, 0, -v - 0.09], [1.43, -0.36, 0], [1.85, -0.03, 0]]);
-      const hipY = (t: number) => (t < OFF ? push(t) : t < ON ? flight(t, OFF, ON, 0.04, 0) : give(t));
-      const footY = curve([[0, 0], [OFF, 0], [0.8, 0.2], [0.93, 0.62], [1.06, 0.3], [ON, 0], [1.85, 0]]);
-      const footP = curve([[0, 0], [0.52, 0], [OFF, 52], [0.82, 62], [1.06, 34], [ON, 16], [1.25, 0], [1.85, 0]]);
-      const spread = curve([[0, 0.05], [OFF, 0.05], [0.93, 0.11], [ON, 0.09], [1.85, 0.05]]);
-      const lean = curve([[0, 1], [0.42, 34], [0.72, -10], [0.93, -4], [ON, 8], [1.4, 32], [1.85, 1]]);
-      // the arms go back as the body sinks and are thrown up ahead of it: they are on their way before the feet leave
-      const armSwing = curve([[0, -4], [0.4, -78], [0.68, 150], [0.76, 160], [0.93, 148], [ON, 84], [1.38, -30], [1.85, -4]]);
-      const armRaise = curve([[0, -68], [0.42, -62], [0.72, -74], [0.93, -66], [ON, -52], [1.4, -48], [1.85, -68]]);
-      const elbow = curve([[0, 28], [0.42, 40], [0.72, 14], [0.93, 30], [ON, 30], [1.4, 55], [1.85, 28]]);
-      const fist = curve([[0, 0.4], [0.42, 0.9], [0.93, 0.9], [1.4, 0.6], [1.85, 0.4]]);
-      return (p: Pose, t: number) => {
-        const l = lean(t);
-        const down = clamp(l / 34, 0, 1);
-        // it is the weight that flies the arc: as the legs are drawn up under it the hips come down a little
-        p.hips(0, hipY(t) - 0.16 * footY(t), -0.07 * down, l * 0.55);
-        p.spine(l * 0.75);
-        p.head(-lean(t - 0.04) * 0.75);
-        // the left a frame behind the right, and a little wider
-        const arm = (t: number, more: number) => ({ raise: armRaise(t) + more, swing: armSwing(t), elbow: elbow(t) + more, twist: 0, shrug: 8 * clamp(armSwing(t) / 150, 0, 1) });
-        p.arm('R', arm(t, 0));
-        p.arm('L', arm(t - 0.03, 4));
-        p.fingers('both', fist(t));
-        const x = spread(t);
-        p.foot('L', { x, y: footY(t), pitch: footP(t), yaw: 14 });
-        p.foot('R', { x: -x, y: footY(t), pitch: footP(t), yaw: 14 });
-      };
-    })(),
-  },
+  Jump: { label: 'Jump', group: 'Traverse', duration: 1.85, loop: false, fn: jump(0.46, 0) },
+  JumpHigh: { label: 'Jump high', group: 'Traverse', duration: 2.2, loop: false, fn: jump(0.7, 1) },
 
   // a jump taken without stopping: out of the walk, the run and the sprint, and back into them in step
-  Hop: { label: 'Hop', group: 'Traverse', duration: HOP.duration, loop: false, speed: 1.28, paced: true, from: 'Walk', into: 'Walk', fn: HOP.fn },
-  Leap: { label: 'Leap', group: 'Traverse', duration: LEAP.duration, loop: false, speed: 3.5, paced: true, from: 'Run', into: 'Run', fn: LEAP.fn },
-  Bound: { label: 'Bound', group: 'Traverse', duration: BOUND.duration, loop: false, speed: 5.3, paced: true, from: 'Sprint', into: 'Sprint', fn: BOUND.fn },
+  ...(Object.fromEntries(Object.entries(LEAPS).map(([name, l]) => [name, { label: l.label, group: 'Traverse', duration: l.duration, loop: false, speed: GAIT[l.gait].speed, paced: true, fine: true, from: l.gait, into: l.gait, fn: l.fn }])) as Record<keyof typeof LEAPS, ClipDef>),
 
   Wave: {
     label: 'Wave',
@@ -355,12 +311,12 @@ const BASICS: Record<string, ClipDef> = {
   },
 };
 
-const DEFS: Record<string, ClipDef> = { ...BASICS, ...STORY, ...MOVES, ...SOCIAL, ...CHORES, ...COMBAT, ...HANDLE, ...POCKETS };
+const DEFS: Record<string, ClipDef> = { ...BASICS, ...GAITS, ...STORY, ...MOVES, ...SOCIAL, ...CHORES, ...COMBAT, ...HANDLE, ...POCKETS };
 
 export type ClipName =
   | 'TPose' | 'Idle' | 'Sit' | 'Crouch' | 'Kneel' | 'KneelBoth' | 'Squat' | 'SitKnees' | 'Faint' | 'Hide' | 'Wake' | 'SearchBody' | 'Cuff' | 'Cuffed' | 'Drag' | 'TieBoot' | 'KickBall' | 'Wash' | 'Sleep' | 'Lie' | 'SitGround' | 'Lean' | 'ArmsCrossed' | 'HandsOnHips' | 'Wait' | 'CheckWatch' | 'Stretch' | 'Meditate' | 'Stand' | 'StandEasy' | 'HandsClasped' | 'AtEase' | 'Captive' | 'SitDown' | 'StandUp'
-  | 'Walk' | 'Jog' | 'Run' | 'Sneak' | 'Push' | 'Carry' | 'WalkBack' | 'StrafeLeft' | 'StrafeRight' | 'Sprint' | 'TurnLeft' | 'TurnRight' | 'Limp' | 'Pull' | 'Shamble' | 'March' | 'Barrow' | 'Wade' | 'Balance' | 'Stroll' | 'Wounded' | 'Skip' | 'Drunk'
-  | 'Jump' | 'Hop' | 'Leap' | 'Bound' | 'Climb' | 'Fall' | 'Dodge' | 'Land' | 'Roll' | 'Slide' | 'Crawl' | 'Swim' | 'Tread' | 'Hang' | 'Mantle' | 'ClimbUp' | 'Vault' | 'Flip' | 'Fly'
+  | 'Amble' | 'Saunter' | 'Walk' | 'Stride' | 'Jog' | 'Run' | 'Dash' | 'Sprint' | 'Bounding' | 'Soaring' | 'Sneak' | 'Push' | 'Carry' | 'WalkBack' | 'StrafeLeft' | 'StrafeRight' | 'TurnLeft' | 'TurnRight' | 'Limp' | 'Pull' | 'Shamble' | 'March' | 'Barrow' | 'Wade' | 'Balance' | 'Stroll' | 'Wounded' | 'Skip' | 'Drunk'
+  | 'Jump' | 'JumpHigh' | 'Hop' | 'HopHigh' | 'Leap' | 'LeapHigh' | 'Bound' | 'BoundHigh' | 'Soar' | 'SoarHigh' | 'Climb' | 'Fall' | 'Dodge' | 'Land' | 'Roll' | 'Slide' | 'Crawl' | 'Swim' | 'Tread' | 'Hang' | 'Mantle' | 'ClimbUp' | 'Vault' | 'Flip' | 'Fly'
   | 'Wave' | 'Bow' | 'Talk' | 'TalkLow' | 'TalkClasped' | 'Listen' | 'Nod' | 'ShakeHead' | 'Shrug' | 'Point' | 'Clap' | 'Salute' | 'ThumbsUp' | 'Beckon' | 'Halt' | 'Handshake' | 'HighFive' | 'Phone' | 'Argue' | 'Comfort' | 'Hug'
   | 'Dance' | 'Cheer' | 'Think' | 'LookAround' | 'Laugh' | 'Sad' | 'Angry' | 'Startled' | 'Cry' | 'Facepalm' | 'Yawn' | 'Scared' | 'Shiver' | 'Tired' | 'Flex' | 'Taunt' | 'Defeat' | 'HandsUp'
   | 'Announce' | 'Weigh' | 'FanSelf' | 'Pet' | 'Haggle' | 'Lecture' | 'Deal' | 'Grind' | 'Drum' | 'Fiddle' | 'PlayLute' | 'Smoke' | 'Conduct' | 'PresentArms' | 'ReadMap' | 'Paint' | 'Sow' | 'Haul' | 'Plant' | 'Preach' | 'Weld' | 'Fry' | 'RollDough' | 'Cycle' | 'Curl' | 'Bat' | 'Measure' | 'Pitch' | 'Milk' | 'HangWash' | 'Snip' | 'Pump' | 'Thresh' | 'Lay' | 'Jackhammer' | 'Chainsaw' | 'Drill' | 'Row' | 'Wring' | 'Forge' | 'Sew' | 'ShowPapers' | 'Photograph' | 'Sing' | 'Jeer' | 'PickFruit' | 'Feed' | 'CarryTray' | 'BlowHorn' | 'BlowDart' | 'BlowWhistle' | 'PlayPipe' | 'Greet' | 'Kowtow' | 'Knead' | 'ScrubFloor' | 'WaveFlag' | 'BearStandard' | 'Toast' | 'RollDice' | 'Bless' | 'PickUp' | 'Lift' | 'Interact' | 'Give' | 'Take' | 'Drink' | 'Pour' | 'PourJug' | 'PourOut' | 'OfferCup' | 'Throw' | 'Eat' | 'Read' | 'Type' | 'Catch' | 'Search' | 'Drive' | 'Ride' | 'GlovesOff'
@@ -615,10 +571,7 @@ const stow = mark('stow', 'RightHand');
  * A gait plants the left foot at the start of the loop. Where a clip is not listed it has none: nothing in it lands, lets go or arrives.
  */
 const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
-  Walk: [stepL(0), stepR(0.52)],
-  Jog: [stepL(0), stepR(0.39)],
-  Run: [stepL(0), stepR(0.38)],
-  Sprint: [stepL(0), stepR(0.32)],
+  ...Object.fromEntries(GAIT_NAMES.map((n) => [n, [stepL(0), stepR(GAIT[n].time / 2)]])),
   Sneak: [stepL(0), stepR(0.75)],
   March: [stepL(0), stepR(0.5)],
   Stroll: [stepL(0), stepR(0.8), stepL(1.6), stepR(2.4)],
@@ -643,9 +596,8 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   Limp: [stepL(0), stepR(0.81)],
   Shamble: [stepL(0)], // the other foot is dragged
   Jump: [leap(0.7), land(1.16)],
-  Hop: [stepL(0), leap(HOP.leap), land(HOP.land)],
-  Leap: [stepL(0), leap(LEAP.leap), land(LEAP.land)],
-  Bound: [stepL(0), leap(BOUND.leap), land(BOUND.land)],
+  JumpHigh: [leap(0.7), land(1.4)],
+  ...Object.fromEntries(Object.entries(LEAPS).map(([name, l]) => [name, [stepL(0), leap(l.leap), land(l.land)]])),
   Land: [land(0.1)],
   Flip: [leap(0.5), land(1.06)],
   Vault: [leap(0.14), reachL(0.26), land(0.85)],
@@ -1022,9 +974,8 @@ function solveCape(frames: Frame[], info: ClipInfo, K: number, dt: number): Quat
 const HANDS: Partial<Record<ClipName, [number, number]>> = {
   TPose: [0, 0],
   Idle: [0.46, 0.52],
-  Walk: [0.5, 0.5],
-  Run: [0.95, 0.95],
   Jump: [0.5, 0.5],
+  JumpHigh: [0.5, 0.5],
   Attack: [0.6, 1],
   Cheer: [1, 1],
   Dance: [0.95, 0.95],
@@ -1266,7 +1217,7 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[]
   pose.size = rig.K;
   if (work) pose.work = work;
   pose.lens = mirror ? [beforeEye[1], beforeEye[0]] : beforeEye;
-  const n = Math.max(2, Math.round(def.duration * FPS) + 1);
+  const n = Math.max(2, Math.round(def.duration * FPS * (def.fine ? 2 : 1)) + 1);
   const dt = def.duration / (n - 1);
   const frames: Frame[] = [];
   // where the clip says which way a held thing points, the grip point of that hand gets a track of its own

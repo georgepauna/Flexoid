@@ -60,11 +60,12 @@ a shuffle round. In the air the foot comes back to where the clip has it. The of
 clip has the foot and where it is held is what the leg is re-solved for (`stepTo`); once the clip lifts the foot the
 offset fades in 70 ms. A foot leaves the floor before its toes do: as soon as the clip stops taking the ball back
 under the body it is let go and lifted two centimetres clear, and not held until it has been dragged a hand's breadth
-(which was a knee that jumped once a step). This is what removes the slide of a clip played faster or slower than it was drawn, of one gait
+(which was a knee that jumped once a step). One that
+goes ahead of a body on its way is stepping too, however low it is: the first step out of a stance. This is what removes the slide of a clip played faster or slower than it was drawn, of one gait
 fading into another, and of turning, and it is what lets a stride be **shorter than the clip's**: `Locomotion.stride`
 plays the legs at the cadence of a full stride while the body goes slower, and the planter keeps each foot where it
-lands. Measured (`npx tsx scripts/dev/plant.ts [speed] [turn °/s]`): a ball that is down slides 12 cm/s on average as
-baked through changes of gait and 2 cm/s planted; 27 against 2 round a bend at a run. What the legs do while the body
+lands. Measured (`npx tsx scripts/dev/plant.ts [speed] [turn °/s]`): a ball that is down slides 6 cm/s on average as
+baked through changes of gait and under 1 cm/s planted; 27 against 2 round a bend at a run. What the legs do while the body
 turns is `npx tsx scripts/dev/turn.ts [speed] [turn °/s] [--trace]`: how far each thigh is turned in its socket and
 each foot on its shin, how much the sole of a foot that is down turns in a frame, and how far the end it stands on
 slides. To look at it, a sheet cell takes `"walk": { "speed": 1.2, "turn": 60, "time": 2.3 }`.
@@ -639,8 +640,8 @@ One that was doing anything else has stopped doing it. `Land` is played whatever
 high does to a body is the game's (`Balancer.land` weighs it, `Ragdoll` takes it from there).
 
 On its way it **leaps** a gap it can get over (`leaps`, on by default): `Hop` at a walk, `Leap` at a jog or a run,
-`Bound` at a sprint, in stride (`Locomotion.leap`). The edge is looked for three strides ahead along the way. Seen
-that far off, the strides up to it are made shorter (never under half) so that the last foot comes down a hand's
+`Bound` at a sprint, `Soar` past it, in stride (`Locomotion.leap`). The edge is looked for three strides ahead along the way. Seen
+that far off, the strides up to it are made shorter and quicker (`Locomotion.trim`, never under half) so that the last foot comes down a hand's
 breadth short of the edge, as a runner's do; the leap goes from that foot and comes down a foot's length past the
 far edge (`leapt` as the foot leaves). It goes no faster through the air than it ran: a gap wider than its gait
 leaps keeps it up for longer (`Locomotion.leap(far)`, to 1.6 times the clip's time in the air), and a body that is
@@ -648,12 +649,17 @@ up for longer has been thrown higher, by as much as a thing thrown for that long
 performer adds to the straight way from the edge it left to the height of the far side). While it flies no foot is
 put anywhere: the legs are the clip's, which has a leap's own shape in the air (`leapFrom` with `thrown`). So what
 is leapt depends on the pace it was sent at: about 0.3 m at a walk,
-1.9 m at a run, 3.2 m at a sprint, for 1.75 m. A gap wider than that is not leapt: it runs on and falls, so whoever
+2.2 m at a run, 4.2 m at a sprint, 5.6 m in leaps at 8.6 m/s, for 1.75 m. A gap wider than that is not leapt: it runs on and falls, so whoever
 sends it over an edge sends it down, and a scene that wants a leap gives it the run-up and the pace (in the preview's
 rooftop scene the one who makes it sprints; the one who does not is told to stop at the edge). An edge the way ends
 short of is not looked at. `Locomotion.leapIn()` says how far off the next push-off would be and how far the leap
 flies, for a game that steers its own; `leaps = false` saves the lookups (about a dozen of the ground a frame) where
 the ground has no gaps.
+
+**Told to jump.** `jump(height, then?)` throws it that many metres up: on its way somewhere, off the next foot that can
+push and on in step from where it comes down; standing, on the spot, and `then` when it stands again. A `goTo` given in
+mid air is taken up on landing. `pace` takes a gait's name or metres a second: past about 6 m/s a number runs in leaps,
+`'Sprint'` stays a sprint.
 
 **Led.** A game whose server says where everybody is does not want `goTo`: it has the places already, a few a second.
 `lead(x, z, yaw?, y?)` is called as each comes in. The first, and any that is more than three metres off, is taken at

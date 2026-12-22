@@ -2286,7 +2286,7 @@ describe('a flexoid that is led', () => {
     ben.place(0.15, 2.6, Math.PI);
     ann.place(0, 0, 0);
     const walk = lead(cast, ann, 3, (t) => [0, 1.3 * t, null]);
-    expect(walk.clips).toEqual(['Idle', 'Walk']);
+    expect(walk.clips).toEqual(['Idle', 'Amble', 'Saunter', 'Walk']);
     expect(ann.state).toBe('going');
     expect(ann.busy).toBe(true);
     expect(Math.abs(ann.at.x)).toBeLessThan(1e-9);
@@ -2305,7 +2305,7 @@ describe('a flexoid that is led', () => {
     // faster, and the legs take the gait for it; places that come every frame are where it is every frame
     const fast = lead(cast, ann, 2.5, (t) => [0, 3.9 + 3.5 * t, null], 60);
     expect(ann.flexoid.playing).toBe('Run');
-    expect(fast.clips).toEqual(expect.arrayContaining(['Walk', 'Jog', 'Run']));
+    expect(fast.clips).toEqual(expect.arrayContaining(['Jog', 'Run']));
     expect(fast.behind).toBeLessThan(3.5 * DT + 1e-6);
     // a place far off is gone to at a stroke
     ann.lead(20, 20, 1);
@@ -2556,7 +2556,7 @@ describe('a flexoid with nothing under it', () => {
       const was = ann.at.clone();
       run(cast, 14, () => {
         const v = (ann.at.z - was.z) / DT, y = (ann.at.y - was.y) / DT;
-        (low = Math.min(low, ann.at.y)), (top = Math.max(top, ann.at.y)), (fast = Math.max(fast, v));
+        (low = Math.min(low, ann.at.y)), (top = Math.max(top, bone(ann, 'Hips').y)), (fast = Math.max(fast, v));
         // (on its way down: the frame it leaves the ground in is a push, not a fall)
         if (y < 0 && vy < 0) drops = Math.max(drops, (vy - y) / DT);
         if (ann.at.z < 4) ran = Math.max(ran, v);
@@ -2566,6 +2566,7 @@ describe('a flexoid with nothing under it', () => {
       });
       return { told, low, top, feet, ran, fast, drops, at: ann.at.clone() };
     };
+    const hips = bone(new Cast().add(new Flexoid(PRESETS.Scrapper)), 'Hips').y;
     // from wherever it sets out: the strides before the edge are made to end at it
     for (const from of [0, 0.3, 0.6, 0.9, 1.2]) {
       const over = trial(1.6, from);
@@ -2581,7 +2582,7 @@ describe('a flexoid with nothing under it', () => {
       // further than its gait leaps, it is not thrown faster through the air than it ran: it is up for longer, as
       // high as that takes, and comes down as a thrown thing does
       expect(over.fast, `from ${from}`).toBeLessThan(1.16 * over.ran);
-      expect(over.top, `from ${from}`).toBeGreaterThan(0.1);
+      expect(over.top - hips, `from ${from}`).toBeGreaterThan(0.12);
       expect(over.drops, `from ${from}`).toBeLessThan(9.81 * 1.02);
     }
     // a wider one at a sprint; and a crack no wider than a foot is long is walked over
@@ -2589,12 +2590,35 @@ describe('a flexoid with nothing under it', () => {
     expect(wide.told.map((x) => x.split(' ')[0])).toEqual(['leapt']);
     expect(wide.feet).toBeGreaterThan(-0.03);
     expect(wide.fast).toBeLessThan(1.16 * wide.ran);
-    expect(wide.top).toBeGreaterThan(0.1);
+    expect(wide.top - hips).toBeGreaterThan(0.12);
     expect(trial(0.25, 0, false, 'Walk').told).toEqual([]);
     // too wide a gap is run into, and so is any gap by one that does not look for them
     for (const down of [trial(4.5), trial(2.6, 0, false, 'Walk')]) {
       expect(down.told.map((x) => x.split(' ')[0])).toEqual(['fell', 'landed']);
       expect(down.at.y).toBe(-6);
     }
+  });
+
+  it('jumps when it is told to, where it stands and on its way, and gets there all the same', () => {
+    const cast = new Cast(), ann = cast.add(new Flexoid(PRESETS.Scrapper)), told: string[] = [];
+    cast.on((e) => e.kind === 'leapt' && told.push(e.kind));
+    let top = 0, stood = false, there = false;
+    ann.jump(1.2, () => (stood = true));
+    for (let i = 0; i < 200; i++) (cast.update(DT), (top = Math.max(top, bone(ann, 'LeftToes').y)));
+    expect(top).toBeGreaterThan(0.9);
+    expect(stood).toBe(true);
+    expect(ann.at.toArray()).toEqual([0, 0, 0]);
+    // sent off in mid air, it goes when it is down
+    ann.jump(0.5).goTo(0, 10, { pace: 'Run', then: () => (there = true) });
+    for (let i = 0; i < 110; i++) cast.update(DT);
+    expect(ann.at.z).toBeGreaterThan(0.8);
+    ann.jump(1);
+    for (top = 0; !there && top < 9; ) (cast.update(DT), (top = Math.max(top, ann.at.y)));
+    expect(there).toBe(true);
+    expect(told.length).toBe(3);
+    expect(top).toBeGreaterThan(0.2);
+    expect(ann.at.y).toBe(0);
+    for (let i = 0; i < 60; i++) cast.update(DT);
+    expect(Math.abs(ann.at.z - 10)).toBeLessThan(0.05);
   });
 });

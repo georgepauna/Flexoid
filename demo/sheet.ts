@@ -122,9 +122,10 @@ interface Cell {
   /**
    * The figure getting about as a game moves it, feet planted (`Locomotion`, `Planter`): at `speed` m/s (0 stands),
    * turning `turn` degrees a second, shown after `time` seconds; the turn stops after `until` seconds if given. It
-   * is shown where the sheet stands it, turned as it has turned.
+   * is shown where the sheet stands it, turned as it has turned. `from`: the speed it is at the start, changing to
+   * `speed` from `at` seconds on (0); `jump`: a jump asked for at so many seconds, that high (metres; 0: its gait's own); `top` as `LocomotionOptions`.
    */
-  walk?: { speed?: number; turn?: number; time: number; until?: number };
+  walk?: { speed?: number; turn?: number; time: number; until?: number; from?: number; at?: number; jump?: [at: number, height: number]; top?: 'leaps' | 'sprint' };
 }
 interface Spec {
   cols: number;
@@ -254,16 +255,19 @@ for (const [i, cell] of spec.cells.entries()) {
       }
     }
     if (cell.walk) {
-      const go = new Locomotion(f), feet = new Planter(f), w = cell.walk;
-      for (let t = 0; t < w.time; t += 1 / 60) {
-        const speed = go.update(1 / 60, w.speed ?? 0);
+      const w = cell.walk, go = new Locomotion(f, { top: w.top }), feet = new Planter(f);
+      for (let t = 0, asked = false; t < w.time; t += 1 / 60) {
+        if (w.jump && !asked && t >= w.jump[0]) (asked = true), go.jump(w.jump[1] || undefined);
+        const speed = go.update(1 / 60, w.from !== undefined && t < (w.at ?? 0) ? w.from : (w.speed ?? 0));
+        f.object.position.y = go.rise;
         if (t < (w.until ?? Infinity)) f.object.rotation.y += ((w.turn ?? 0) * Math.PI) / 180 / 60;
         f.object.position.x += (Math.sin(f.object.rotation.y) * speed) / 60;
         f.object.position.z += (Math.cos(f.object.rotation.y) * speed) / 60;
         f.update(1 / 60);
+        feet.on = !go.airborne;
         feet.update(1 / 60);
       }
-      f.object.position.set(0, 0, 0);
+      f.object.position.set(0, go.rise, 0);
     }
     if (cell.doll) {
       const doll = new Ragdoll(f), { blow, velocity, after, up } = cell.doll;

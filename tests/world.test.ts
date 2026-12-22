@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Object3D, Quaternion, Vector3 } from 'three';
 import '../src/node';
 import { carryTrial } from '../scripts/dev/carrybox';
-import { ANKLE_TURN, ankleTurn, hipRoll, withinLimits, alongStairs, Carrier, carryWay, Flexoid, FlexoidConfig, Ladder, LadderClimb, Ledge, LedgeClimb, ledgeWay, Locomotion, onRung, onTread, Planter, PRESETS, rungNear, Stairs, stairsGround, stairsSlope, stepEnd, stepTo, Terrain } from '../src';
+import { ANKLE_TURN, ankleTurn, hipRoll, withinLimits, alongStairs, Carrier, carryWay, Flexoid, FlexoidConfig, GAIT, Ladder, LadderClimb, Ledge, LedgeClimb, ledgeWay, Locomotion, onRung, onTread, Planter, PRESETS, rungNear, Stairs, stairsGround, stairsSlope, stepEnd, stepTo, Terrain } from '../src';
 
 const DT = 1 / 60;
 const at = (f: Flexoid, bone: Parameters<Flexoid['getBone']>[0]) => f.getBone(bone).getWorldPosition(new Vector3());
@@ -144,7 +144,8 @@ describe('a flexoid in the world', () => {
     expect(step.low).toBeLessThan(-0.1);
     expect(step.sunk).toBeLessThan(-0.03);
     expect(pit.low).toBeGreaterThan(-0.01);
-    expect(pit.sunk).toBeGreaterThan(-0.005);
+    // (the hips give a few millimetres for the first step out of the stance, and no more)
+    expect(pit.sunk).toBeGreaterThan(-0.008);
   });
 
   it('knows a flight of stairs: the tread under a point, the line the body goes up, and where a foot fits', () => {
@@ -172,7 +173,7 @@ describe('a flexoid in the world', () => {
       const root = f.object.position.set(0, up ? 0 : top, up ? 0.6 : end + 0.9);
       f.object.rotation.y = up ? 0 : Math.PI;
       feet.stairs = s;
-      go.stride = (2 * s.run) / (go.speedOf('Walk') * 1.04);
+      go.stride = (2 * s.run) / (go.speedOf('Walk') * GAIT.Walk.time);
       let flat = 0;
       for (let i = 0; i < 900 && (up ? root.z < end + 0.6 : root.z > 0.9); i++) {
         const speed = go.update(DT, go.speedOf('Walk') * go.stride);

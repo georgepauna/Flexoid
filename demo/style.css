@@ -85,7 +85,7 @@ body {
 .readout dd { margin: 0; font: 700 15px/1.2 var(--display); }
 .motion {
   position: absolute; left: 0; right: 0; bottom: 0;
-  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'view' 'tabs' 'clips';
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'view' 'tabs' 'clips' 'go';
   gap: 8px 12px; align-items: center;
   padding: 10px 16px 14px;
 }
@@ -101,6 +101,13 @@ body {
 .face-pick { flex: none; width: 112px; }
 .motion .face-pick select { height: 100%; min-height: 0; padding: 0 26px 0 12px; font-size: 12px; border-radius: 999px; backdrop-filter: blur(6px); }
 .motion-clips { grid-area: clips; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; min-height: 29px; }
+.motion-go { grid-area: go; justify-self: center; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 14px; }
+.go-range { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.go-range input { width: 170px; }
+.go-range output { min-width: 104px; color: var(--muted); font-variant-numeric: tabular-nums; }
+#jump-height { width: 90px; }
+#jump-height + output { min-width: 44px; }
+.go-top { display: flex; gap: 6px; }
 
 /* ---- panel ---- */
 #panel {
@@ -233,6 +240,8 @@ dialog .btn.file:focus-within { outline: 2px solid var(--ink); outline-offset: 2
   .motion-tabs, .motion-clips, .motion-view { flex-wrap: nowrap; justify-content: flex-start; justify-self: stretch; overflow-x: auto; scrollbar-width: none; }
   .motion-tabs button { flex: none; padding: 6px 7px; }
   .motion .chip { flex: none; }
+  .motion-go { flex-wrap: nowrap; justify-content: flex-start; justify-self: stretch; overflow-x: auto; scrollbar-width: none; }
+  .go-range, .go-top { flex: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   #toast { transition: none; }

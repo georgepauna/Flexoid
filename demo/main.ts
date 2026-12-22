@@ -29,6 +29,7 @@ import {
   FEATURES_ABOUT,
   Flexoid,
   FlexoidConfig,
+  Locomotion,
   FRAME_ABOUT,
   FRAMES,
   getPart,
@@ -400,7 +401,70 @@ function start(resumed: Saved): void {
     }
     props(f, name);
   }
+  // the legs at any speed (`Locomotion`), as a game has them, in place of one clip: the slider under Move
+  let going: { speed: number; height: number; top: 'leaps' | 'sprint'; legs: Map<Flexoid, Locomotion> } | null = null;
+  const went = { speed: 1.3, height: 0.5, top: 'leaps' as 'leaps' | 'sprint' };
+  function go(change: Partial<typeof went> = {}): void {
+    Object.assign(went, change);
+    if (!going) {
+      window.clearTimeout(back);
+      if (!over) for (const f of shown()) f.gesture(null), (gestured = null);
+      for (const f of shown()) ready(f, 'Walk');
+      anim = 'Walk';
+      group = 'Move';
+      going = { ...went, legs: new Map() };
+      paintMotion();
+      persist();
+    }
+    Object.assign(going, went);
+  }
+  function step(dt: number): void {
+    if (!going) return;
+    for (const f of shown()) {
+      let legs = going.legs.get(f);
+      if (!legs) going.legs.set(f, (legs = new Locomotion(f)));
+      legs.top = going.top;
+      legs.update(dt, going.speed);
+      f.object.position.y = legs.rise;
+    }
+    const said = $('go-said'), legs = going.legs.get(flex)!, now = `${going.speed.toFixed(1)} m/s · ${legs.clip ? CLIP_INFO[legs.clip].label : ''}`;
+    if (said && said.textContent !== now) said.textContent = now;
+  }
+  function halt(): void {
+    if (!going) return;
+    for (const [f, legs] of going.legs) legs.reset(), (f.object.position.y = 0);
+    going = null;
+  }
+  /** The bar under the clips of Move: any speed there is, what the fastest of it is, and a jump out of it as high as asked. */
+  function goBar(): HTMLElement {
+    const range = (id: string, label: string, min: number, max: number, value: number, unit: string, set: (v: number) => void) => {
+      const out = el('output', { id: `${id}-said` }, unit ? `${value.toFixed(2)} ${unit}` : going ? '' : 'drag to go');
+      const input = el('input', { type: 'range', id, min: String(min), max: String(max), step: '0.05', value: String(value) });
+      input.oninput = () => (unit && (out.textContent = `${Number(input.value).toFixed(2)} ${unit}`), set(Number(input.value)));
+      return el('div', { class: 'go-range' }, el('label', { htmlFor: id }, label), input, out);
+    };
+    const top = (t: 'leaps' | 'sprint', label: string, title: string) => el('button', { class: 'chip', type: 'button', ariaPressed: String(went.top === t), title, onclick: () => (go({ top: t }), paintMotion()) }, label);
+    return el(
+      'div',
+      { class: 'motion-go', role: 'group', ariaLabel: 'Going at any speed' },
+      range('go', 'Speed', 0, 10, went.speed, '', (speed) => go({ speed })),
+      el('button', { class: 'chip', type: 'button', title: 'A jump at whatever speed it goes, that high', onclick: () => {
+        go();
+        step(0);
+        for (const legs of going!.legs.values()) legs.jump(went.height);
+      } }, 'Jump'),
+      range('jump-height', 'Height', 0.1, 1.5, went.height, 'm', (height) => (went.height = height)),
+      el('div', { class: 'go-top' }, top('leaps', 'Into leaps', 'Past a fast run each step becomes a longer leap'), top('sprint', 'Sprint', 'The fastest is a sprint and no more')),
+    );
+  }
   function play(name: ClipName): void {
+    if (going && over && CLIP_INFO[name].gesture) {
+      gestured = flex.gesturing === name ? null : name;
+      if (gestured) for (const f of shown()) ready(f, gestured);
+      for (const f of shown()) f.gesture(gestured);
+      return paintMotion();
+    }
+    halt();
     if (over && CLIP_INFO[name].gesture) {
       if (!CLIP_INFO[anim].speed) {
         anim = 'Walk';
@@ -428,6 +492,7 @@ function start(resumed: Saved): void {
   // one-shots go back to standing; one that ends in a held pose (Die) stays there a while first, and a take from a pocket goes on into the hold it ends in
   let back = 0;
   flex.mixer.addEventListener('finished', () => {
+    if (going) return;
     const done = anim;
     const info = CLIP_INFO[done];
     window.clearTimeout(back);
@@ -463,10 +528,11 @@ function start(resumed: Saved): void {
     );
     const clips = Flexoid.animations
       .filter((n) => CLIP_INFO[n].group === group)
-      .map((n) => el('button', { class: over && !CLIP_INFO[n].gesture && !CLIP_INFO[n].speed ? 'chip dim' : 'chip', type: 'button', ariaPressed: String(n === anim || n === gestured), onclick: () => play(n) }, CLIP_INFO[n].label));
+      .map((n) => el('button', { class: over && !CLIP_INFO[n].gesture && !CLIP_INFO[n].speed ? 'chip dim' : 'chip', type: 'button', ariaPressed: String((n === anim && !going) || n === gestured), onclick: () => play(n) }, CLIP_INFO[n].label));
     motion.replaceChildren(
       el('div', { class: 'motion-tabs', role: 'tablist', ariaLabel: 'Animation group' }, ...tabs),
       el('div', { class: 'motion-clips' }, ...clips),
+      ...(group === 'Move' || going ? [goBar()] : []),
       el(
         'div',
         { class: 'motion-view' },
@@ -1521,6 +1587,7 @@ function start(resumed: Saved): void {
     const dt = Math.min(clock.getDelta(), 0.1);
     if (spin) turntable.rotation.y += dt * 0.35;
     if (watch) for (const f of shown()) f.expression.lookAt(camera.position);
+    step(dt);
     flex.update(dt);
     for (const f of shown()) propsNow(f);
     // a gesture that ended by itself lets its chip go

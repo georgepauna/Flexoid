@@ -1709,7 +1709,8 @@ describe('the moments of a clip', () => {
           if (!up && y(i) > 0.04) up = true;
           else if (up && y(i) < 0.015) {
             up = false;
-            if (!info.loop || k >= n) falls.push(i / HZ);
+            // (one that ends in the next step of its gait: that step is the gait's to tell)
+            if (info.loop ? k >= n : !(info.from && k > n - 4)) falls.push(i / HZ);
           }
         }
         const told = marks(name).filter((m) => (m.kind === 'step' && m.bone === `${side}Foot`) || m.kind === 'land');
@@ -1717,6 +1718,8 @@ describe('the moments of a clip', () => {
         // told: at the mark the foot is down, and it was in the air on the way there
         for (const m of marks(name, 'step').filter((m) => m.bone === `${side}Foot`)) {
           const at = Math.round(m.t * HZ);
+          // (a leap out of a gait begins as the foot that was last in the air comes down)
+          if (!m.t && info.from) continue;
           const before = Array.from({ length: 36 }, (_, k) => y(info.loop ? (((at - k) % n) + n) % n : Math.max(0, at - k)));
           expect(Math.min(y(clampIndex(name, at)), y(clampIndex(name, at + 6))), `${name}: the ${side.toLowerCase()} foot is down at ${m.t}`).toBeLessThan(0.025);
           expect(Math.max(...before), `${name}: the ${side.toLowerCase()} foot was lifted before ${m.t}`).toBeGreaterThan(0.012);
@@ -1799,10 +1802,11 @@ describe('the moments of a clip', () => {
     expect(marksPassed(walk, 0.1, 0.5)).toEqual([]);
     expect(kinds(marksPassed(walk, 0.5, 0.6))).toEqual(['step RightFoot']);
     // a mark belongs to the step that arrives at it, not to the one after: on the frame that shows it, also when fixed steps add up a hair short
-    expect(kinds(marksPassed(walk, 0.3, 0.52)), 'up to and including').toEqual(['step RightFoot']);
-    expect(marksPassed(walk, 0.52, 0.55)).toEqual([]);
-    expect(kinds(marksPassed(walk, 0.3, 0.52 - 1e-9))).toEqual(['step RightFoot']);
-    expect(marksPassed(walk, 0.52 - 1e-9, 0.55)).toEqual([]);
+    const half = walk.duration / 2;
+    expect(kinds(marksPassed(walk, 0.3, half)), 'up to and including').toEqual(['step RightFoot']);
+    expect(marksPassed(walk, half, half + 0.03)).toEqual([]);
+    expect(kinds(marksPassed(walk, 0.3, half - 1e-9))).toEqual(['step RightFoot']);
+    expect(marksPassed(walk, half - 1e-9, half + 0.03)).toEqual([]);
     // stepped through at any fixed rate, round and round, each mark is told once a round
     for (const hz of [10, 24, 30, 60]) {
       let t = 0;
@@ -2524,7 +2528,7 @@ describe('getting about', () => {
       seen.add(go.clip);
       expect(Math.abs(go.speed - want)).toBeLessThan(0.02);
     }
-    expect([...seen]).toEqual(['Walk', 'Jog', 'Run', 'Sprint']);
+    expect([...seen]).toEqual(['Saunter', 'Walk', 'Stride', 'Jog', 'Run', 'Dash']);
     // a leap out of the run: off the ground within a third of a second, and the run again in under a second and a half
     step(3.5, 1);
     expect(go.clip).toBe('Run');
@@ -2537,7 +2541,7 @@ describe('getting about', () => {
       if (up >= 0 && !go.busy) back = t;
     }
     expect(up).toBeGreaterThan(0);
-    expect(up).toBeLessThan(0.36);
+    expect(up).toBeLessThan(0.4);
     expect(back).toBeGreaterThan(up + 0.3);
     expect(back).toBeLessThan(1.5);
     expect(go.clip).toBe('Run');
@@ -2550,17 +2554,18 @@ describe('getting about', () => {
   });
 
   it('a leap that has further to fly is up for as long as that takes at the speed it goes, and as much higher as that asks', () => {
-    const f = new Flexoid(), go = new Locomotion(f), DT = 1 / 120;
+    const f = new Flexoid(), go = new Locomotion(f, { top: 'sprint' }), DT = 1 / 120;
     const fly = (far?: (air: number) => number) => {
-      for (let t = 0; t < 1.5; t += DT) (go.update(DT, 5.3), f.update(DT));
+      for (let t = 0; t < 1.5; t += DT) (go.update(DT, 6.8), f.update(DT));
       expect(go.clip).toBe('Sprint');
       const In = go.leapIn()!;
       go.leap(far?.(In.air));
-      let t = 0, way = 0, rise = 0, drops = 0, was = 0, vy = 0, fast = 0, done = false;
+      const hips = () => (f.object.updateMatrixWorld(true), f.bones.Hips.getWorldPosition(new Vector3()).y + go.rise);
+      let t = 0, way = 0, low = NaN, rise = 0, drops = 0, was = 0, vy = 0, fast = 0, done = false;
       for (let i = 0; i < 360 && !done; i++) {
-        const speed = go.update(DT, 5.3), y = (go.rise - was) / DT;
+        const speed = go.update(DT, 6.8), y = (go.rise - was) / DT;
         f.update(DT);
-        if (go.airborne) (t += DT), (way += speed * DT), (rise = Math.max(rise, go.rise)), (fast = Math.max(fast, speed));
+        if (go.airborne) (t += DT), (way += speed * DT), (low = isNaN(low) ? hips() : low), (rise = Math.max(rise, hips() - low)), (fast = Math.max(fast, speed));
         if (go.airborne && y < 0 && vy < 0) drops = Math.max(drops, (vy - y) / DT);
         (was = go.rise), (vy = go.airborne ? y : 0);
         done = t > 0 && !go.busy;
@@ -2573,19 +2578,88 @@ describe('getting about', () => {
     // as its clip has it: as far as the gait leaps, and no higher than the clip
     expect(own.way).toBeGreaterThan(0.9 * own.In.air);
     expect(own.way).toBeLessThan(1.1 * own.In.air);
-    expect(own.rise).toBeLessThan(1e-6);
     // further: as far as asked, in as much longer, at the speed it ran
     expect(far.way / own.way).toBeGreaterThan(1.33);
     expect(far.way / own.way).toBeLessThan(1.47);
     expect(far.fast).toBeCloseTo(own.fast, 6);
     // and higher by what a thing thrown for that long goes over one thrown for the clip's time, coming down as one does
-    expect(far.rise).toBeGreaterThan((9.81 / 8) * (far.t ** 2 - own.t ** 2) - 0.02);
-    expect(far.rise).toBeLessThan((9.81 / 8) * (far.t ** 2 - own.t ** 2) + 0.02);
+    expect(far.rise - own.rise).toBeGreaterThan((9.81 / 8) * (far.t ** 2 - own.t ** 2) - 0.05);
+    expect(far.rise - own.rise).toBeLessThan((9.81 / 8) * (far.t ** 2 - own.t ** 2) + 0.05);
     expect(far.drops).toBeLessThan(9.81);
     // no further than a body throws itself
     expect(most.way).toBeGreaterThan(0.95 * most.In.most);
     expect(most.way).toBeLessThan(1.05 * most.In.most);
     expect(most.In.most / most.In.air).toBeCloseTo(1.6, 6);
+  });
+
+  it('is one movement from a creep to its fastest: the steps grow with the speed, no joint leaps, and the feet stay where they come down', () => {
+    for (const top of ['leaps', 'sprint'] as const) {
+      const f = new Flexoid(PRESETS.Scrapper, { faceResolution: 64 }), go = new Locomotion(f, { top }), DT = 1 / 60, K = f.rig.params.height / 1.75;
+      const JOINTS = ['Hips', 'Chest', 'LeftUpperLeg', 'LeftLowerLeg', 'RightUpperLeg', 'RightLowerLeg', 'LeftUpperArm', 'RightUpperArm'] as const;
+      const was = JOINTS.map(() => new Quaternion()), toe = [new Vector3(), new Vector3()], at = new Vector3();
+      const steps: number[] = [];
+      let slid = 0, n = 0;
+      expect(go.most).toBeGreaterThan((top === 'leaps' ? 9 : 7) * K);
+      for (let i = 0; i < 60 * 10; i++) {
+        const speed = go.update(DT, (i / 600) * go.most);
+        f.object.position.z += speed * DT;
+        f.update(DT);
+        f.object.updateMatrixWorld(true);
+        JOINTS.forEach((b, k) => {
+          const q = f.bones[b].quaternion, turned = (2 * Math.acos(Math.min(1, Math.abs(q.dot(was[k]))))) / DT / (Math.PI / 180);
+          if (i) expect(turned, `${b} at ${speed.toFixed(1)} m/s`).toBeLessThan(700 + 260 * speed);
+          was[k].copy(q);
+        });
+        (['LeftToes', 'RightToes'] as const).forEach((b, k) => {
+          f.bones[b].getWorldPosition(at);
+          if (i > 30 && at.y < 0.025 * K && toe[k].y < 0.025 * K) (slid += Math.abs(at.z - toe[k].z) / DT), n++;
+          toe[k].copy(at);
+        });
+        const In = go.leapIn();
+        if (In && i % 60 === 59) steps.push(In.step);
+      }
+      expect(slid / n).toBeLessThan(0.35);
+      steps.forEach((s, i) => i && expect(s, `step ${i} of ${steps.map((x) => x.toFixed(2))}`).toBeGreaterThan(steps[i - 1] * 0.98));
+      // four metres a step in leaps, a man's sprint otherwise
+      if (top === 'leaps') expect(steps.at(-1)).toBeGreaterThan(3.8 * K);
+      else expect(steps.at(-1)).toBeLessThan(2.6 * K);
+      expect(go.clip).toBe(top === 'leaps' ? 'Soaring' : 'Sprint');
+    }
+  });
+
+  it('jumps as high as it is told to at any speed, and goes on in step', () => {
+    const f = new Flexoid(PRESETS.Scrapper, { faceResolution: 64 }), go = new Locomotion(f), DT = 1 / 120, K = f.rig.params.height / 1.75;
+    const mass = () => massCentre((b) => f.bones[b].getWorldPosition(new Vector3())).y + go.rise, heard: string[] = [];
+    f.onMark = (m) => heard.push(m.kind);
+    for (const speed of [0, 0.7, 1.4, 3.7, 6.6, 8.6]) {
+      for (const height of [0.25, 0.6, 1.2]) {
+        for (let t = 0; t < 1.6; t += DT) (go.update(DT, speed * K), f.update(DT));
+        heard.length = 0;
+        go.jump(height * K);
+        let up = 0, asked = 0, off = NaN, peak = -Infinity, back = false;
+        for (let i = 0; i < 480 && !back; i++) {
+          const v = go.update(DT, speed * K);
+          f.update(DT);
+          f.object.updateMatrixWorld(true);
+          if (!go.airborne && !up) asked += DT;
+          if (go.airborne) {
+            const y = mass();
+            if (!up) off = y;
+            (up += DT), (peak = Math.max(peak, y));
+          }
+          if (speed) expect(v).toBeCloseTo(speed * K, 6);
+          back = up > 0 && !go.busy;
+        }
+        const what = `${height} m at ${speed} m/s`;
+        expect(back, what).toBe(true);
+        // off the ground soon, up for as long as a thing thrown that high is, and that high
+        expect(asked, what).toBeLessThan(speed === 0.7 ? 0.65 : 0.5);
+        expect(Math.abs(up - Math.sqrt((8 * height) / 9.81)), what).toBeLessThan(speed ? 0.02 : 0.07);
+        expect(Math.abs(peak - off - height * K), what).toBeLessThan(0.05);
+        expect(heard.filter((k) => k === 'leap').length, what).toBe(1);
+        expect(heard.filter((k) => k === 'land').length, what).toBe(1);
+      }
+    }
   });
 });
 

@@ -51,7 +51,7 @@ interface Foot {
   contact: Contact;
 }
 
-const A = new Vector3(), T = new Vector3(), P = new Vector3(), v = new Vector3(), by = new Vector3(), hip = new Vector3(), local = new Vector3();
+const A = new Vector3(), T = new Vector3(), P = new Vector3(), v = new Vector3(), by = new Vector3(), hip = new Vector3(), local = new Vector3(), gone = new Vector3();
 const H = new Vector3(), d = new Vector3(), e = new Vector3();
 const spot = { x: 0, z: 0 }, q = new Quaternion(), tip = new Quaternion(), UP = new Vector3(0, 1, 0);
 // how far the other end of the sole is let up while a foot comes round on its ball or its heel, radians
@@ -168,6 +168,8 @@ export class Planter {
     // written the legs: those are found where they now are.
     const fresh = this.feet.some((foot) => !foot.known);
     if (dt <= 0 && !fresh && P.equals(this.stood) && yaw === this.yaw && (!this.touched || (stillOurs(this.hips) && this.feet.every((foot) => foot.bones.every(stillOurs))))) return;
+    // how the body has moved since, as it faces
+    gone.copy(P).sub(this.stood).setY(0).applyAxisAngle(UP, -yaw);
     this.stood.copy(P);
     if (this.touched) {
       clipsOwn(this.hips);
@@ -214,6 +216,10 @@ export class Planter {
           foot.vel.lerp(e.copy(local).sub(foot.was).divideScalar(dt), 1 - Math.exp(-dt / 0.08));
         }
       }
+      // and one that goes ahead of a body on its way is stepping, however low it is: the first step out of a stance, a
+      // foot that has still to come back to meet the ground
+      const step = dt > 0 && foot.known && pivot === foot.point && !still && gone.length() > 0.15 * K * dt && e.copy(local).sub(foot.was).dot(gone) > 0.12 * gone.lengthSq();
+      if (step) down = false;
       if (foot.swing) down = false;
       foot.point = pivot;
       foot.known = true;
@@ -266,8 +272,10 @@ export class Planter {
       foot.lift += (g - foot.lift) * eased(g > foot.lift ? 0.04 : 0.09);
       if (down) foot.lift = g;
       // let go with the toes still on the floor, it is taken off it first: a foot does not sweep the ground on its way forward
-      if (dt > 0) foot.rise += ((foot.swing ? 0.02 * K : 0) - foot.rise) * (1 - Math.exp(-dt / (foot.swing ? 0.05 : 0.09)));
-      foot.off.y = foot.lift + foot.rise + (foot.shuffle > 0 ? 0.035 * K * Math.sin((Math.PI * foot.shuffle) / 0.22) : 0);
+      if (dt > 0) foot.rise += ((foot.swing || step ? 0.02 * K : 0) - foot.rise) * (1 - Math.exp(-dt / (foot.swing || step ? 0.05 : 0.09)));
+      // (one clip going over into another can have a foot through the floor for a moment: a knee bends later than the hips come down)
+      const dip = this.on ? Math.max(0, ball0 - 0.006 * K - (T.y - floor)) : 0;
+      foot.off.y = foot.lift + foot.rise + dip + (foot.shuffle > 0 ? 0.035 * K * Math.sin((Math.PI * foot.shuffle) / 0.22) : 0);
       if (down) {
         foot.lock.y = floor + foot.lift;
         foot.contact.part = foot.pivot;

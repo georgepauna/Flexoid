@@ -240,6 +240,8 @@ export class Bearing {
   moving = true;
   /** The side a head goes to: set from the expression where one is given to `update`. */
   side: 'L' | 'R' = 'L';
+  /** What its own going asks of the trunk, degrees: forward to speed up and back to slow down (`ahead`), into a turn (`aside`, to its left). `Locomotion` sets it. */
+  readonly pull = { ahead: 0, aside: 0 };
   /** Off, nothing is laid on the body and what was is taken off. */
   on = true;
   /** The posture as it is on the body now, degrees. */
@@ -286,9 +288,12 @@ export class Bearing {
     else this.since += dt;
     this.t += dt;
     const own: Posture = this.on && this.as ? BEARINGS[this.as] : {}, lent: Posture = row ? BEARINGS[row.as] : {};
+    const { ahead, aside } = this.pull, on = this.on ? 1 : 0, s = this.side === 'R' ? -1 : 1;
     let any = 0;
     for (let k = 0; k < N; k++) {
-      this.goal[k] = (own[POSTURE[k]] ?? 0) * this.amount + (lent[POSTURE[k]] ?? 0) * w;
+      // (the head stays level over a trunk that leans to go)
+      const going = k === LEAN ? ahead : k === NOD ? -0.7 * ahead : k === SWAY ? s * aside : k === TILT ? -0.6 * s * aside : 0;
+      this.goal[k] = (own[POSTURE[k]] ?? 0) * this.amount + (lent[POSTURE[k]] ?? 0) * w + going * on;
       if (now) (this.at[k] = this.goal[k]), (this.vel[k] = 0);
       any += Math.abs(this.goal[k]) + Math.abs(this.at[k]) + Math.abs(this.vel[k]);
     }

@@ -131,9 +131,15 @@ const ROWS: Record<ClipName, Rows> = {
 
   // ---- getting about on foot ----
   Walk: over(10, [0, 'calm'], [2.5, 'curious', { look: [0.8, 0.1], amount: 0.6 }], [3.6, 'calm'], [5, 'smile', { amount: 0.6 }], [6.5, 'calm'], [7.6, 'curious', { look: [-0.8, 0.15], amount: 0.6 }], [8.5, 'calm'], [9.3, 'whistle', { amount: 0.6 }]),
+  Amble: over(6, [0, 'calm'], [1.2, 'curious', { look: [0.7, 0.1], amount: 0.5 }], [2.2, 'calm'], [3.1, 'smile', { amount: 0.5, look: [-0.5, 0.1] }], [4.2, 'calm', { blink: true }], [5.1, 'curious', { look: [-0.7, 0.2], amount: 0.5 }]),
+  Saunter: over(8, [0, 'calm'], [1.6, 'curious', { look: [0.8, 0.1], amount: 0.6 }], [2.8, 'calm'], [4, 'whistle', { amount: 0.6 }], [5.4, 'smile', { amount: 0.6, look: [-0.6, 0.1] }], [6.8, 'calm', { blink: true }]),
+  Stride: over(10, [0, 'focus', { amount: 0.6 }], [2.5, 'calm'], [4, 'stern', { amount: 0.5 }], [5.5, 'breath', { amount: 0.6 }], [7, 'focus', { amount: 0.6, look: [0.5, 0.05] }], [8.4, 'calm']),
   Jog: over(8, [0, 'breath'], [2, 'puff', { amount: 0.6 }], [3, 'breath'], [4.5, 'focus'], [5.5, 'puff', { amount: 0.6 }], [6.5, 'smile', { amount: 0.5 }]),
   Run: over(8, [0, 'breath'], [1.5, 'effort', { amount: 0.5 }], [2.5, 'puff'], [3.5, 'breath'], [4.5, 'focus'], [5.5, 'puff'], [6.5, 'effort', { amount: 0.6 }]),
   Sprint: over(8, [0, 'effort'], [2, 'strain', { amount: 0.8 }], [3, 'puff'], [4, 'effort'], [5.5, 'shout', { amount: 0.5 }], [6.3, 'strain', { amount: 0.7 }], [7.2, 'puff']),
+  Dash: over(8, [0, 'effort', { amount: 0.8 }], [1.5, 'puff'], [2.5, 'focus'], [4, 'effort', { amount: 0.7 }], [5, 'breath'], [6, 'strain', { amount: 0.6 }], [7, 'puff']),
+  Bounding: over(6, [0, 'effort'], [1.4, 'focus'], [2.5, 'delight', { amount: 0.6 }], [3.6, 'effort'], [4.6, 'puff'], [5.4, 'focus']),
+  Soaring: over(6, [0, 'effort'], [1.2, 'delight', { amount: 0.8 }], [2.4, 'focus'], [3.4, 'effort'], [4.4, 'shout', { amount: 0.6 }], [5.2, 'delight', { amount: 0.6 }]),
   March: over(2, [0, 'stern', { amount: 0.6, dart: 0 }], [1, 'focus', { amount: 0.4, dart: 0 }]),
   Wade: over(2, [0, 'effort', { amount: 0.4, look: [0, -0.3], dart: 0 }], [0.6, 'breath', { amount: 0.4, look: [0.2, -0.1] }], [1.2, 'doubt', { amount: 0.4, look: [-0.2, -0.5], blink: true }]),
   Balance: over(2, [0, 'focus', { amount: 0.7, look: [0, -0.8], dart: 0 }], [0.7, 'ooh', { amount: 0.4, look: [0, -0.8], dart: 0 }], [0.95, 'focus', { amount: 0.6, look: [0, -0.75], dart: 0 }], [1.5, 'smile', { amount: 0.3, look: [0, -0.7], blink: true }]),
@@ -155,9 +161,15 @@ const ROWS: Record<ClipName, Rows> = {
 
   // ---- over and through things ----
   Jump: [[0, 'focus', { look: [0, 0.3] }], [['leap', -0.16], 'effort', { ease: 0.05 }], [['leap', 0.08], 'ooh', { amount: 0.7 }], [['land', -0.03], 'wince', { amount: 0.6, ease: 0.03, look: DOWN }], [['land', 0.28], 'breath'], [1.6, 'calm']],
+  JumpHigh: [[0, 'focus', { look: [0, 0.3] }], [['leap', -0.16], 'effort', { ease: 0.05 }], [['leap', 0.08], 'ooh', { amount: 0.7 }], [['land', -0.03], 'wince', { amount: 0.6, ease: 0.03, look: DOWN }], [['land', 0.28], 'breath'], [1.6, 'calm']],
   Hop: [[0, 'calm'], [['leap', -0.12], 'effort', { amount: 0.6, look: [0, -0.4] }], [['leap', 0.06], 'grin', { amount: 0.6 }], [['land', -0.02], 'effort', { amount: 0.4 }], [['land', 0.22], 'calm']],
+  HopHigh: [[0, 'focus', { look: [0, 0.3] }], [['leap', -0.14], 'effort', { amount: 0.9 }], [['leap', 0.1], 'delight', { amount: 0.8, look: [0, 0.2] }], [['land', -0.12], 'focus', { look: [0, -0.5] }], [['land', 0.02], 'wince', { amount: 0.4, ease: 0.04 }], [['land', 0.3], 'breath']],
   Leap: [[0, 'effort', { look: [0, -0.2] }], [['leap', 0.03], 'shout', { amount: 0.7, ease: 0.05 }], [['land', -0.03], 'wince', { amount: 0.5, ease: 0.03 }], [['land', 0.18], 'breath']],
+  LeapHigh: [[0, 'focus', { look: [0, 0.2] }], [['leap', -0.04], 'strain', { amount: 0.8, ease: 0.05 }], [['leap', 0.14], 'shout', { amount: 0.7 }], [['land', -0.14], 'focus', { look: [0, -0.5] }], [['land', 0.01], 'wince', { amount: 0.6, ease: 0.03 }], [['land', 0.24], 'puff']],
   Bound: [[0, 'strain', { amount: 0.8 }], [['leap', 0.03], 'shout', { ease: 0.05 }], [['land', -0.03], 'effort', { ease: 0.03 }], [['land', 0.16], 'puff']],
+  Soar: [[0, 'strain', { amount: 0.8 }], [['leap', 0.03], 'grin', { ease: 0.05 }], [['land', -0.03], 'effort', { ease: 0.03 }], [['land', 0.16], 'puff']],
+  BoundHigh: [[0, 'strain', { amount: 0.9 }], [['leap', 0.06], 'shout', { ease: 0.05 }], [['land', -0.16], 'focus', { look: [0, -0.5] }], [['land', 0.01], 'strain', { amount: 0.8, ease: 0.03 }], [['land', 0.2], 'puff']],
+  SoarHigh: [[0, 'strain', { amount: 0.9 }], [['leap', 0.06], 'shout', { ease: 0.05 }], [['land', -0.16], 'focus', { look: [0, -0.5] }], [['land', 0.01], 'strain', { amount: 0.8, ease: 0.03 }], [['land', 0.2], 'puff']],
   Climb: over(4, [0, 'effort', { look: UP, amount: 0.6 }], [1, 'puff', { look: [0, 0.6] }], [1.8, 'effort', { look: UP }], [2.6, 'strain', { amount: 0.6, look: [0, 0.7] }], [3.2, 'worried', { look: [0.2, -1] }], [3.6, 'focus', { look: UP }]),
   Fall: over(3, [0, 'shock', { look: DOWN }], [1, 'fear', { dart: 3 }], [1.8, 'shout', { look: DOWN }], [2.5, 'fear']),
   Dodge: [[0, 'surprise', { ease: 0.03, amount: 0.7 }], [0.28, 'focus', FIXED], [0.7, 'wary']],

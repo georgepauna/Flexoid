@@ -1,46 +1,92 @@
 import type { AnimationAction } from 'three';
 import { CLIP_INFO, ClipName } from './anim/clips';
-import type { Flexoid, PlayOptions } from './Flexoid';
+import { GAIT, GaitName, GAITS_AT } from './anim/going';
+import { mannerOf, paceOf } from './anim/manner';
+import { GRAVITY } from './anim/weight';
+import { clamp, lerp, smoothstep } from './core/math';
+import type { Flexoid, MixPart, PlayOptions } from './Flexoid';
 
-/** A gait and the jump that is taken out of it without stopping. */
-const LEAPS: Partial<Record<ClipName, ClipName>> = { Walk: 'Hop', Jog: 'Leap', Run: 'Leap', Sprint: 'Bound' };
-/** How much longer than its clip has it a leap may be in the air, to get further (`leap(far)`): past that no body throws itself. */
-const HANG = 1.6, G = 9.81;
+/** What going faster comes to: a run that opens into longer and longer leaps, or a sprint and no more. */
+export type Top = 'leaps' | 'sprint';
+const SLOW: ClipName[] = ['Amble', 'Saunter', 'Walk', 'Stride', 'Jog', 'Run', 'Dash'];
+const LADDER: Record<Top, ClipName[]> = { leaps: [...SLOW, 'Bounding', 'Soaring'], sprint: [...SLOW, 'Sprint'] };
+/** The jump out of each gait, as the gait would have it and for height; the same on the spot. */
+const LEAPS: Partial<Record<ClipName, Pair>> = {
+  Amble: ['Hop', 'HopHigh'], Saunter: ['Hop', 'HopHigh'], Walk: ['Hop', 'HopHigh'], Stride: ['Hop', 'HopHigh'],
+  Jog: ['Leap', 'LeapHigh'], Run: ['Leap', 'LeapHigh'],
+  Dash: ['Bound', 'BoundHigh'], Sprint: ['Bound', 'BoundHigh'], Bounding: ['Bound', 'BoundHigh'], Soaring: ['Soar', 'SoarHigh'],
+};
+type Pair = [low: ClipName, high: ClipName];
+const STANDING: Pair = ['Jump', 'JumpHigh'];
+/** How much longer than its clip has it a leap over a gap may be in the air, to get further (`leap(far)`): past that no body throws itself. */
+const HANG = 1.6;
+/** The highest and the lowest jump that can be asked for, metres at 1.75 m. */
+const HEIGHTS = [0.04, 3];
+/** Seconds one gait takes to become the next; a leap to hand the legs back; how far into its crouch a jump on the spot begins. */
+const CHANGE = 0.18, OUT = 0.32, CROUCHED = 0.12, HASTE = 1.35, HURRY = 0.68;
 
 export interface LocomotionOptions {
-  /** The gaits it goes through, slowest first. Default: Walk, Jog, Run, Sprint. */
+  /**
+   * What the fastest going is. 'leaps' (default): past a fast run every step becomes a longer leap, four metres and more
+   * at 8.6 m/s. 'sprint': it stays a man's sprint, 6.8 m/s and a little over.
+   */
+  top?: Top;
+  /** The gaits it goes through, slowest first, in place of its own. */
   gaits?: ClipName[];
   /** What it does standing still. Default: Idle. */
   idle?: ClipName;
+  /** Metres a second each second it picks up speed by, and loses it by (at 1.75 m; 9 and 16). `Infinity`: it is at the speed asked for at once. */
+  accel?: number;
+  brake?: number;
+  /** How much the trunk leans into speeding up, slowing down and turning (1; 0: not at all). */
+  lean?: number;
+  /** False: one gait at a time, the nearest, and none blended with the next: for a figure far off. */
+  blend?: boolean;
   /** Plays a clip, where something stands between this and the flexoid (it must pass `at` and `mirror` on). Default: `flexoid.play`. */
   play?: (name: ClipName, opts: PlayOptions) => AnimationAction | null;
 }
 
+interface Rung {
+  name: ClipName;
+  /** The gaits that are one way of going, and blend: the walks, the runs. */
+  kind: string;
+  /** Metres a second on this body, and metres a stride. */
+  speed: number;
+  stride: number;
+}
+
 /**
- * Getting about at any speed without a break in the step: give it the speed you want each frame and move the character
- * at the speed it gives back. It picks the gait for that speed, plays it faster or slower to fit, and changes from one
- * gait to the next at the same moment of the stride, so no foot is ever jerked to another place. `leap()` takes a jump out
- * of whatever gait it is in, off the foot that is on the ground, and comes back into the gait in step (`leap(3)`: one that
- * flies three metres, and goes as high as that takes: see `rise`); `roll()` goes over the shoulders and up into it again. The speeds are this body's own (`getClip(name).userData.speed`: the old and the
- * heavy make less of each gait), in metres a second for a figure of its height.
+ * Going on foot at any speed, from a slow amble to a run and into leaps: give it the speed you want each frame and
+ * move the character at the speed it gives back. The gait is made for that speed (the two drawn next to it, blended
+ * at the same moment of the stride), so the steps get longer and quicker as it goes faster and the feet stay where
+ * they come down. It walks up to about 2.1 m/s and runs from there. It leans into speeding up, slowing down and turning.
  *
  *     const go = new Locomotion(flexoid);
  *     // each frame, before flexoid.update(dt):
  *     const speed = go.update(dt, wanted);
  *     character.position.addScaledVector(forward, speed * dt);
+ *     character.position.y = ground + go.rise;
+ *
+ * `jump(height)` takes a jump at any speed, that high, off the next foot that is down for it, and comes back into the
+ * gait in step; standing, it is one on the spot. `leap(3)` is one that flies three metres. `roll()` goes over the
+ * shoulders and up into the gait again. Speeds are this body's own: the old and the heavy make less of each gait
+ * (`speedOf`), in metres a second for a figure of its height.
  */
 export class Locomotion {
-  readonly gaits: ClipName[];
+  top: Top;
   readonly idle: ClipName;
-  /** The clip it is playing, and whether both feet are off the ground in a leap. */
+  accel: number;
+  brake: number;
+  lean: number;
+  blend: boolean;
+  /** The clip that has the most of the body, and whether both feet are off the ground in a leap. */
   clip: ClipName | '' = '';
   airborne = false;
   /** In a leap with both feet off the ground: the seconds until one comes down. 0 otherwise. */
   flight = 0;
   /**
-   * In a leap that flies further than its clip does (`leap(far)`): how far the body is above where the clip has it at
-   * this moment, metres. It goes no faster through the air than it ran, so it is up for longer, and a thing that is up
-   * for longer has been thrown higher: add this to the height the character is at. 0 otherwise.
+   * In a jump: how far the body is above where its clips have it at this moment, metres (below it, in one lower than
+   * they are drawn). Add it to the height the character is at. 0 otherwise.
    */
   rise = 0;
   /** The speed over the ground the feet are drawn for at this moment. */
@@ -50,37 +96,78 @@ export class Locomotion {
    * carried. The legs are played as fast as for the full stride and a `Planter` keeps the feet where they come down.
    */
   stride = 1;
-  private action: AnimationAction | null = null;
-  private doing: 'gait' | 'leap' | 'roll' = 'gait';
-  private mirrored = false;
-  private asked: 'leap' | 'roll' | null = null;
-  private patience = 0;
-  private far = 0;
-  private hang = 1;
-  private rate = 1;
+  /** How long its steps are of what they are at the speed it goes, where a foot is to come down at one place (the edge it leaps from): shorter ones come as much quicker. */
+  trim = 1;
+
+  private own: ClipName[] | null;
   private play: NonNullable<LocomotionOptions['play']>;
+  private action: AnimationAction | null = null;
+  private doing: 'gait' | 'leap' | 'jump' | 'roll' = 'gait';
+  /** Where in the stride it is, 0..1 from the left foot coming down. */
+  private u = 0;
+  /** How much of the gait each clip is. */
+  private share = new Map<ClipName, number>();
+  private kind = '';
+  private asked: { far?: number; height?: number } | 'roll' | null = null;
+  private patience = 0;
+  /** The jump it is in: its two clips and how much of the high one, seconds in the air and how many of them have gone, the foot it goes off, the moment of the stride it began at, and the seconds since it came down. */
+  private arc: { pair: Pair; high: number; T: number; drawn: number; t: number; side: boolean; from: number; since: number } | null = null;
+  private rate = 1;
+  private hurry = 1;
+  private pushed = 0;
+  private yaw = NaN;
+  private bank = 0;
 
   constructor(private flex: Flexoid, opts: LocomotionOptions = {}) {
-    this.gaits = opts.gaits ?? ['Walk', 'Jog', 'Run', 'Sprint'];
+    this.own = opts.gaits ?? null;
+    this.top = opts.top ?? 'leaps';
     this.idle = opts.idle ?? 'Idle';
+    this.accel = opts.accel ?? 9;
+    this.brake = opts.brake ?? 16;
+    this.lean = opts.lean ?? 1;
+    this.blend = opts.blend ?? true;
     this.play = opts.play ?? ((name, o) => flex.play(name, o));
   }
 
+  /** The gaits it goes through, slowest first. */
+  get gaits(): readonly ClipName[] {
+    return this.own ?? LADDER[this.top];
+  }
+  /** The speed this body walks at, where nobody hurries. */
+  get walk(): number {
+    return this.speedOf(this.gaits.includes('Walk') ? 'Walk' : this.gaits[0]);
+  }
+  /** The fastest it goes. */
+  get most(): number {
+    const g = this.gaits, last = g[g.length - 1];
+    return this.speedOf(last) * (last in GAIT ? 1.18 - 0.2 * mannerOf(this.flex.rig.params).old : 1.4);
+  }
   /** A gait's speed over the ground on this body. */
   speedOf(name: ClipName): number {
-    return ((this.flex.getClip(name).userData.speed as number | undefined) ?? CLIP_INFO[name].speed ?? 0) * (this.flex.rig.params.height / 1.75);
+    const info = CLIP_INFO[name], p = this.flex.rig.params, K = p.height / 1.75;
+    // (what the baked clip says of itself, without baking it)
+    if (info.paced) return info.speed! * paceOf(mannerOf(p)) * K;
+    return ((this.flex.getClip(name).userData.speed as number | undefined) ?? info.speed ?? 0) * K;
   }
   /** In a leap or a roll: it will not change its mind until that is done. */
   get busy(): boolean {
     return this.doing !== 'gait';
   }
   /**
-   * A jump at the next moment a foot can push off for it: within a fifth of a second. Standing, the jump on the spot.
-   * `far`: the metres it has to fly, where that is more than the leap of its gait (`leapIn().air`, and no more than
-   * its `most`): it is in the air for as long as that takes at the speed it goes, and `rise` is how much higher.
+   * A jump as high as asked (metres the body is thrown up; left out, as high as its gait leaps by itself), at the next
+   * moment a foot can push off for it: a quarter of a second or so, half of one at the most. Standing, one on the spot. How long it is in the
+   * air follows from how high it goes, and how far it gets from that and the speed it runs at. In the air it holds
+   * the split of its stride where it is low, and is tucked up with the arms thrown high where it is high.
+   */
+  jump(height?: number): void {
+    if (!this.busy) (this.asked = { height }), (this.patience = 0.7);
+  }
+  /**
+   * The same by its length: `far` is the metres it has to fly, where that is more than the leap of its gait
+   * (`leapIn().air`, and no more than its `most`): it is in the air for as long as that takes at the speed it goes, and as much higher.
    */
   leap(far = 0): void {
-    if (!this.busy) (this.asked = 'leap'), (this.patience = 0.6), (this.far = far);
+    if (!this.busy) (this.asked = { far }), (this.patience = 0.7);
   }
   roll(): void {
     if (!this.busy) (this.asked = 'roll'), (this.patience = 0.6);
@@ -90,125 +177,317 @@ export class Locomotion {
     this.clip = '';
     this.action = null;
     this.doing = 'gait';
-    this.asked = null;
+    this.asked = this.arc = null;
     this.airborne = false;
     this.flight = this.rise = 0;
-    this.hang = 1;
     this.speed = 0;
+    this.share.clear();
+    this.kind = '';
+    this.pull(0, 0);
   }
   /**
    * What a leap asked for now would be, in metres over the ground at the speed it goes: how far off its push-off is
    * (`to`), how far apart two chances to push off are (`step`: the feet come down where they come down, and a leap
-   * begins on one of them; `own` of that is the leap's own run-up, which a shorter `stride` does not shorten), and how
-   * far it flies (`air`; `most`: at the furthest, asked for with `leap(far)`). Null where it is not in a gait that has a
-   * leap, or is in one. For whoever has an edge to leap from: asked while the push-off is still short of the edge and
-   * the one after is not.
+   * begins on one of them), and how far it flies (`air`; `most`: at the furthest, asked for with `leap(far)`). Null
+   * where it is not in a gait that has a leap, or is in one. For whoever has an edge to leap from: asked while the
+   * push-off is still short of the edge and the one after is not.
    */
-  leapIn(): { to: number; step: number; own: number; air: number; most: number } | null {
-    const a = this.action, gait = this.clip as ClipName, leap = LEAPS[gait];
-    if (this.busy || !a || !leap || !this.gaits.includes(gait)) return null;
-    const info = CLIP_INFO[leap], marks = info.marks ?? [], up = marks.find((m) => m.kind === 'leap')?.t, down = marks.find((m) => m.kind === 'land')?.t;
-    if (up === undefined || down === undefined) return null;
-    const stride = CLIP_INFO[(info.from as ClipName) ?? 'Run'].duration, off = up / stride - 0.04, into = this.phase() % 0.5, own = this.speedOf(leap);
-    const half = (0.5 * a.getClip().duration * this.speed) / Math.max(a.timeScale, 1e-3);
-    // (begun at once, the leap is joined where the stride is; else at the next foot down, from its beginning)
-    return { to: into < off ? (up - into * stride) * own : ((0.5 - into) / 0.5) * half + up * own, step: (1 - 2 * off) * half + off * stride * own, own: off * stride * own, air: (down - up) * own, most: HANG * (down - up) * own };
+  leapIn(): { to: number; step: number; air: number; most: number } | null {
+    const pair = this.leapsAt();
+    if (this.busy || !pair || !this.speed) return null;
+    const { off, air } = timing(pair[0]), v = this.u % 0.5, L = this.length();
+    return { to: (v < GATHER * off ? off - v : off + 0.5 - v) * L, step: 0.5 * L, air: air * this.speed, most: HANG * air * this.speed };
+  }
+  private leapsAt(): Pair | undefined {
+    let of: ClipName | undefined, most = 0;
+    for (const [name, w] of this.share) if (w > most) (most = w), (of = name);
+    return of && LEAPS[of];
   }
 
+  private rungs(): Rung[] {
+    const K = this.flex.rig.params.height / 1.75;
+    const of = (name: ClipName): Rung => {
+      const speed = this.speedOf(name), way = this.blend && name in GAIT ? GAITS_AT[name as GaitName][0] : name;
+      return { name, kind: way === 'leap' ? 'run' : way, speed, stride: speed * CLIP_INFO[name].duration };
+    };
+    const key = `${this.gaits.join()} ${this.blend} ${K} ${paceOf(mannerOf(this.flex.rig.params))}`;
+    if (key !== this.key) (this.key = key), (this.ladder = this.gaits.map(of));
+    return this.ladder;
+  }
+  private key = '';
+  private ladder: Rung[] = [];
+  /** How far a stride goes, metres. */
+  private length(): number {
+    let L = 0, sum = 0;
+    for (const r of this.rungs()) {
+      const w = this.share.get(r.name) ?? 0;
+      (L += w * r.stride), (sum += w);
+    }
+    return (sum ? L / sum : 1) * this.stride * this.trim;
+  }
+
+  /** The gait for a speed: how much of each clip, come to over `dt` seconds. `aim`: the speed it is on its way to. */
+  private shares(speed: number, aim: number, dt: number): void {
+    const all = this.rungs(), kinds = [...new Set(all.map((r) => r.kind))], of = (kind: string) => all.filter((r) => r.kind === kind);
+    // it walks or it runs: from one to the other quickly, and not back until the speed is clearly the other's
+    let i = kinds.indexOf(this.kind);
+    const settled = i >= 0;
+    if (i < 0) i = 0;
+    const edge = (j: number) => Math.sqrt(of(kinds[j]).at(-1)!.speed * of(kinds[j + 1])[0].speed);
+    while (i < kinds.length - 1 && aim > edge(i) * (settled ? 1.05 : 1)) i++;
+    while (i > 0 && aim < edge(i - 1) * (settled ? 0.95 : 1)) i--;
+    this.kind = kinds[i];
+    const set = of(this.kind);
+    let j = 0;
+    while (j < set.length - 2 && speed > set[j + 1].speed) j++;
+    const a = set[j], b = set[Math.min(j + 1, set.length - 1)], k = a === b ? 0 : clamp((speed - a.speed) / (b.speed - a.speed), 0, 1);
+    const now = this.share.size === 0 || dt === Infinity, most = dt / CHANGE;
+    for (const r of all) {
+      const to = (r === a ? 1 - k : 0) + (r === b && a !== b ? k : 0), was = this.share.get(r.name) ?? 0, w = now ? to : was + clamp(to - was, -most, most);
+      if (w > 1e-4) this.share.set(r.name, w);
+      else this.share.delete(r.name);
+    }
+  }
+  /** What plays: the gait at its moment of the stride, and the jump over as much of it as it has. */
+  private put(over = 0, fade = 0.25): void {
+    const parts: MixPart[] = [];
+    let sum = 0;
+    for (const w of this.share.values()) sum += w;
+    if (over < 1) for (const [name, w] of this.share) parts.push({ name, weight: ((1 - over) * w) / sum, time: this.u * CLIP_INFO[name].duration });
+    if (over > 0) parts.push(...this.arcParts(over));
+    this.lay(parts, fade);
+  }
+  private arcParts(over: number): MixPart[] {
+    const a = this.arc!;
+    return a.pair.map((name, i) => {
+      const { up, down, off, stride } = timing(name), v = (this.u + (a.side ? 0.5 : 0)) % 1;
+      const time = this.doing === 'jump' ? (this.airborne ? up + ((down - up) * a.t) / a.T : a.since > 0 ? down + a.since : a.from) : this.airborne ? up + ((down - up) * a.t) / a.T : a.since > 0 ? down + (v - 0.5) * stride : Math.min(v, off) * stride;
+      return { name, weight: over * (i ? a.high : 1 - a.high), time: Math.min(time, CLIP_INFO[name].duration), mirror: a.side };
+    });
+  }
+  private lay(parts: MixPart[], fade: number): void {
+    const most = parts.reduce((a, b) => (b.weight > a.weight ? b : a));
+    // (come to from something else, the clip goes by whoever stands between)
+    if (!this.action || !this.mixing) this.action = this.play(most.name, { fade, at: most.time, mirror: most.mirror ?? false });
+    this.mixing = true;
+    if (!this.action) return void (this.clip = most.name);
+    this.action = this.flex.mix(parts, fade);
+    this.clip = this.flex.playing ?? most.name;
+  }
+  private mixing = false;
   private start(name: ClipName, opts: PlayOptions): void {
+    this.mixing = false;
     this.action = this.play(name, opts);
     this.clip = name;
-  }
-  /** Where in its stride the gait is, 0..1 from the left foot coming down; as the body goes, so with a mirrored clip the right. */
-  private phase(): number {
-    const a = this.action;
-    if (!a || !this.gaits.includes(this.clip as ClipName)) return 0;
-    return (a.time / a.getClip().duration + (this.mirrored ? 0.5 : 0)) % 1;
-  }
-  private gaitFor(want: number): ClipName {
-    const g = this.gaits, s = g.map((n) => this.speedOf(n));
-    if (want < s[0] * 0.2) return this.idle;
-    let i = Math.max(0, g.indexOf(this.clip as ClipName));
-    // it stays in the gait it has until the speed is clearly another's
-    while (i < g.length - 1 && want > Math.sqrt(s[i] * s[i + 1]) * (g[i] === this.clip ? 1.06 : 1)) i++;
-    while (i > 0 && want < Math.sqrt(s[i] * s[i - 1]) * (g[i] === this.clip ? 0.94 : 1)) i--;
-    return g[i];
+    this.share.clear();
+    this.kind = '';
   }
 
-  /** Call each frame before the flexoid's own `update`, with the speed wanted; gives the speed to move at. */
-  update(dt: number, want: number): number {
+  /** The trunk's lean: how it speeds up, and how it turns. */
+  private pull(ahead: number, aside: number): void {
+    const b = this.flex.bearing.pull;
+    (b.ahead = ahead), (b.aside = aside);
+  }
+  private feel(dt: number, was: number): void {
+    if (dt <= 0) return;
+    const K = this.flex.rig.params.height / 1.75, e = this.flex.object.matrixWorld.elements, yaw = Math.atan2(e[8], e[10]);
+    let turn = isNaN(this.yaw) ? 0 : yaw - this.yaw;
+    turn = Math.atan2(Math.sin(turn), Math.cos(turn)) / dt;
+    this.yaw = yaw;
+    const k = 1 - Math.exp(-dt / 0.09), grip = this.airborne ? 0 : 1;
+    this.pushed += (clamp((this.speed - was) / dt / K, -14, 10) * grip - this.pushed) * k;
+    this.bank += (clamp((turn * this.speed) / GRAVITY / K, -0.5, 0.5) * grip - this.bank) * k;
+    this.pull(this.lean * this.pushed * (this.pushed > 0 ? 1.5 : 1), this.lean * this.bank * 26);
+  }
+
+  /**
+   * Call each frame before the flexoid's own `update`, with the speed wanted; gives the speed to move at. `now`: it is
+   * moved at that speed by something else, and only the legs are to go with it.
+   */
+  update(dt: number, want: number, now = false): number {
+    const was = this.speed;
+    this.go(dt, Math.max(0, want), now);
+    this.feel(dt, was);
+    return this.speed;
+  }
+
+  private go(dt: number, want: number, now: boolean): void {
+    const K = this.flex.rig.params.height / 1.75;
     // (baked again for new proportions, the clip goes on in another action)
-    const a = this.action && (this.action = this.flex.renewed(this.action));
-    if (this.busy && a) {
-      const clip = a.getClip(), marks = CLIP_INFO[this.clip as ClipName].marks ?? [];
-      const up = marks.find((m) => m.kind === 'leap')?.t, down = marks.find((m) => m.kind === 'land')?.t;
-      const flew = this.airborne;
-      this.airborne = this.doing === 'leap' && up !== undefined && down !== undefined && a.time >= up && a.time < down;
-      // one that has further to fly than its clip does is up for as long as that takes: the clip is played that much
-      // slower while no foot is down, and the body is that much higher than the clip has it (a thrown thing's height)
-      if (this.airborne && !flew) this.hang = Math.min(Math.max(this.far / Math.max((down! - up!) * this.speedOf(this.clip as ClipName), 1e-3), 1), HANG);
-      const rate = (a.timeScale = this.rate / (this.airborne ? this.hang : 1)), now = this.airborne ? (Math.min(a.time + dt * rate, down!) - up!) / rate : 0;
-      this.flight = this.airborne ? (down! - a.time) / rate : 0;
-      this.rise = this.airborne ? 0.5 * G * (this.flex.rig.params.height / 1.75) * Math.max(0, 1 - rate * rate) * now * ((down! - up!) / rate - now) : 0;
-      if (a.time < clip.duration - Math.max(dt * a.timeScale, 1e-3)) return this.speed;
-      // done: into the gait where the clip leaves the feet
-      const gait = want > 0.2 ? this.gaitFor(want) : this.idle, was = this.doing;
+    if (this.action) this.action = this.flex.renewed(this.action);
+    if (this.doing === 'roll') {
+      const a = this.action;
+      if (a && a.time < a.getClip().duration - Math.max(dt * a.timeScale, 1e-3)) return;
       this.doing = 'gait';
-      this.airborne = false;
-      this.flight = this.rise = 0;
-      this.hang = 1;
-      if (gait === this.idle) this.start(gait, { fade: 0.25 });
-      else this.start(gait, { fade: was === 'leap' ? 0.12 : 0.2, mirror: this.mirrored, at: 0 });
+      this.u = 0;
+      this.mixing = false;
+      if (want > 0.14 * K) return this.shares(this.speed, Math.max(want, this.speed), Infinity), this.put(0, 0.2);
+      return this.start(this.idle, { fade: 0.25 }), void (this.speed = 0);
     }
-    const moving = this.gaits.includes(this.clip as ClipName);
     if (this.asked && (this.patience -= dt) < 0) this.asked = null;
-    if (this.asked === 'roll' && CLIP_INFO.Roll) {
+    const moving = this.share.size > 0;
+    if (this.asked === 'roll') {
       this.asked = null;
-      this.doing = 'roll';
-      this.mirrored = false;
-      // rolled at the speed it came in with, as far as a roll can be hurried or held back
-      const own = this.speedOf('Roll'), rate = (this.rate = Math.min(Math.max(this.speed / own, 0.8), 1.3));
-      this.start('Roll', { fade: 0.12, speed: rate });
-      return (this.speed = own * rate);
+      if (CLIP_INFO.Roll) {
+        this.doing = 'roll';
+        // rolled at the speed it came in with, as far as a roll can be hurried or held back
+        const own = this.speedOf('Roll');
+        this.rate = clamp(this.speed / own, 0.8, 1.3);
+        this.start('Roll', { fade: 0.12, speed: this.rate });
+        this.speed = own * this.rate;
+        return;
+      }
     }
-    if (this.asked === 'leap') {
-      const leap = moving ? LEAPS[this.clip as ClipName] : undefined;
-      if (!moving) {
+    if (this.doing === 'jump') return this.spring(dt, want);
+    const asked = this.asked as { far?: number; height?: number } | null;
+    if (!moving && asked) {
+      this.asked = null;
+      this.doing = 'jump';
+      this.speed = 0;
+      this.arc = this.arcOf(STANDING, asked.height, 0, false, CROUCHED);
+      this.mixing = false;
+      return this.lay(this.arcParts(1), 0.12);
+    }
+
+    // ---- the speed: as fast as a body picks it up and loses it ----
+    if (this.doing === 'leap' && this.airborne) return this.fly(dt, want);
+    if (!moving && want < 0.14 * K) {
+      if (this.clip !== this.idle) this.start(this.idle, { fade: 0.25 });
+      this.speed = 0;
+      return;
+    }
+    const most = this.most * this.stride, up = this.accel * K * dt, down = this.brake * K * dt;
+    want = Math.min(want, most);
+    let speed = now ? want : clamp(want, this.speed - down, this.speed + up);
+    // (it comes to a stand out of a slow step, not out of a run)
+    if (want < 0.14 * K && speed < 0.45 * K && this.doing === 'gait') {
+      this.start(this.idle, { fade: 0.3 });
+      this.speed = 0;
+      return;
+    }
+    // ---- the gait for it, and the stride that takes it that far ----
+    const first = !moving;
+    this.shares(speed / this.stride, Math.max(want, speed) / this.stride, first ? Infinity : dt);
+    // (no gait is played slower than it can be watched: a run sets off at half a jog)
+    const least = this.rungs().find((r) => r.kind === this.kind)!;
+    speed = Math.max(speed, (least.kind === 'walk' ? 0.35 : 0.5) * least.speed * this.stride);
+    this.speed = speed;
+    // the first step: the body is over one foot and the other is on its way past it, which is nearest to standing
+    // (standing on the right leg, as Idle does, it is the left that goes first)
+    if (first) this.u = least.name in GAIT ? 0.5 + GAIT[least.name as GaitName].down * 0.5 : 0;
+    // (told to jump, its steps up to the push are shorter and quicker: it is off the ground the sooner)
+    if (asked && asked.far === undefined) this.hurry = this.kind === 'walk' ? HURRY : 0.85;
+    else if (this.doing === 'gait' || this.arc?.since) this.hurry = Math.min(1, this.hurry + dt / 0.2);
+    const step = (speed * dt) / this.length() / this.hurry;
+    if (asked && this.doing === 'gait') {
+      const pair = this.leapsAt(), v = this.u % 0.5;
+      if (pair && v < GATHER * timing(pair[0]).off) {
         this.asked = null;
         this.doing = 'leap';
-        this.mirrored = false;
-        this.rate = 1;
-        this.far = 0;
-        this.start('Jump', { fade: 0.1 });
-        return (this.speed = 0);
-      }
-      if (leap) {
-        // the leap begins as its gait goes: it is joined at the same moment of the stride, while the foot that will push off is still down
-        const info = CLIP_INFO[leap], stride = CLIP_INFO[(info.from as ClipName) ?? 'Run'].duration;
-        const off = (info.marks?.find((m) => m.kind === 'leap')?.t ?? 0) / stride - 0.04;
-        const u = this.phase(), side = u >= 0.5;
-        const into = u - (side ? 0.5 : 0);
-        if (into < off) {
-          const rate = (this.rate = Math.min(Math.max(this.speed / Math.max(this.speedOf(leap), 0.1), 0.85), 1.15));
-          this.asked = null;
-          this.doing = 'leap';
-          this.mirrored = side;
-          this.start(leap, { fade: 0.1, mirror: side, at: into * stride, speed: rate });
-          return (this.speed = this.speedOf(leap) * rate);
-        }
+        this.arc = this.arcOf(pair, asked.height, asked.far ?? 0, this.u >= 0.5, v);
       }
     }
-    const gait = this.gaitFor(want);
-    if (gait !== this.clip) {
-      const u = this.phase();
-      if (gait === this.idle) this.start(gait, { fade: 0.25 });
-      // the next gait is joined at the moment of the stride this one is in
-      else this.start(gait, { fade: 0.22, mirror: false, at: moving ? u * CLIP_INFO[gait].duration : 0 });
-      this.mirrored = false;
-    }
-    if (gait === this.idle) return (this.speed = 0);
-    const own = this.speedOf(gait) * this.stride, rate = Math.min(Math.max(want / own, 0.45), 1.4);
-    if (this.action) this.action.timeScale = rate;
-    return (this.speed = own * rate);
+    if (this.doing === 'leap') return this.strides(step, dt);
+    this.u = (this.u + step) % 1;
+    this.put(0);
   }
+
+  /** A jump `height` metres high or `far` metres long, out of the clips that are drawn for it. */
+  private arcOf(pair: Pair, height: number | undefined, far: number, side: boolean, from: number): NonNullable<Locomotion['arc']> {
+    const K = this.flex.rig.params.height / 1.75, low = timing(pair[0]).air, top = timing(pair[1]).air;
+    // (each step of a run is a leap already: a jump out of one is no shorter than that)
+    let own = 0, sum = 0;
+    for (const [name, w] of this.share) (sum += w), (own += name in GAIT ? w * Math.max(0, 0.5 - GAIT[name as GaitName].down) * GAIT[name as GaitName].time : 0);
+    const T0 = sum ? own / sum : 0;
+    const T = Math.max(T0 && 1.12 * T0, height !== undefined ? aloft(clamp(height / K, HEIGHTS[0], HEIGHTS[1]), pair === STANDING) : clamp(far / Math.max(this.speed, 1e-3), low, HANG * low));
+    const high = clamp((T * T - low * low) / (top * top - low * low), 0, 1);
+    return { pair, high, T, drawn: lerp(low * low, top * top, high), t: 0, side, from, since: 0 };
+  }
+  /** Off the ground: how far above its clips the body is, for being up for longer than they are (a thrown thing's height). */
+  private aloft(): void {
+    const a = this.arc!, k = a.t / a.T;
+    this.flight = a.T - a.t;
+    this.rise = 0.5 * GRAVITY * (this.flex.rig.params.height / 1.75) * (a.T * a.T - a.drawn) * k * (1 - k);
+  }
+  private landed(over: number): void {
+    const a = this.arc!;
+    this.airborne = false;
+    this.flight = this.rise = 0;
+    a.since = Math.max(over, 1e-6);
+  }
+
+  /** In a leap with a foot on the ground: the strides up to the push, and the first after it. */
+  private strides(step: number, dt: number): void {
+    const a = this.arc!, off = timing(a.pair[0]).off, half = a.side ? 0.5 : 0;
+    const v = (this.u + half) % 1;
+    if (!a.since) {
+      if (v + step < off) {
+        this.u = (this.u + step) % 1;
+        return this.put(smoothstep(0, 1, (v + step - a.from) / (off - a.from)));
+      }
+      // it pushes off
+      a.t = Math.min(((v + step - off) / Math.max(step, 1e-6)) * dt, a.T);
+      this.u = (off + half) % 1;
+      this.airborne = true;
+      this.aloft();
+      return this.put(1);
+    }
+    a.since += dt;
+    this.u = (this.u + step) % 1;
+    const left = 1 - smoothstep(0, 1, a.since / OUT);
+    if (left <= 0 || (this.u + half) % 1 < 0.5) (this.arc = null), (this.doing = 'gait');
+    this.put(this.arc ? left : 0);
+  }
+  private fly(dt: number, want: number): void {
+    const a = this.arc!;
+    a.t += dt;
+    if (a.t >= a.T) {
+      this.landed(a.t - a.T);
+      this.u = (0.5 + (a.side ? 0.5 : 0)) % 1;
+      // (it comes down into the gait it goes on in)
+      this.shares(this.speed / this.stride, Math.max(want, this.speed) / this.stride, Infinity);
+      this.u = (this.u + (this.speed * a.since) / this.length()) % 1;
+    } else this.aloft();
+    this.put(1);
+  }
+  /** The jump on the spot: its crouch, its flight and its landing, and off again from that where it is to go. */
+  private spring(dt: number, want: number): void {
+    const a = this.arc!, up = timing(a.pair[0]).up;
+    if (this.airborne) {
+      a.t += dt;
+      if (a.t >= a.T) this.landed(a.t - a.T);
+      else this.aloft();
+    } else if (!a.since) {
+      // (told to jump it is quicker about its crouch than one that takes its time over it)
+      a.from += dt * (a.from < 0.4 ? 1.7 : HASTE);
+      if (a.from >= up) (this.airborne = true), (a.t = Math.min((a.from - up) / HASTE, a.T)), this.aloft();
+    } else a.since += dt;
+    const K = this.flex.rig.params.height / 1.75, end = Math.max(...a.pair.map((n) => CLIP_INFO[n].duration - timing(n).down));
+    if (a.since > (want > 0.14 * K ? 0.2 : end)) {
+      this.doing = 'gait';
+      this.arc = null;
+      this.mixing = false;
+      if (want <= 0.14 * K) this.start(this.idle, { fade: 0.25 });
+      return;
+    }
+    this.lay(this.arcParts(1), 0.12);
+  }
+}
+
+/** Seconds in the air for a jump so high (metres at 1.75 m): up and down again, and on the spot, where the landing is taken deep in the knees, a little further down than up. */
+function aloft(height: number, deep: boolean): number {
+  return Math.sqrt((2 * height) / GRAVITY) + Math.sqrt((2 * (height + (deep ? Math.min(0.25, 0.07 + 0.3 * height) : 0))) / GRAVITY);
+}
+/** The part of the way to the push-off that a leap may still be joined in: later than that there is no time to gather for it, and it goes off the next foot. */
+const GATHER = 0.6;
+const TIMES = new Map<ClipName, { up: number; down: number; air: number; off: number; stride: number }>();
+/** When a jump's clip leaves the ground and meets it, and for one out of a gait the seconds of that gait's stride and the moment of it (0..1) the foot pushes off. */
+function timing(name: ClipName): { up: number; down: number; air: number; off: number; stride: number } {
+  let t = TIMES.get(name);
+  if (!t) {
+    const info = CLIP_INFO[name], at = (kind: string) => info.marks!.find((m) => m.kind === kind)!.t, up = at('leap'), down = at('land');
+    const stride = info.from ? CLIP_INFO[info.from as ClipName].duration : 1;
+    TIMES.set(name, (t = { up, down, air: down - up, off: up / stride, stride }));
+  }
+  return t;
 }

@@ -1,6 +1,6 @@
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { ArmPose, curve, FootPose, Pose } from './pose';
-import { ClipDef, PoseFn, SPRINT, stride } from './gait';
+import { ClipDef, PoseFn, stride } from './gait';
 import { hopOver, mix3, mixArm, pulse, REST, stand, weigh } from './story';
 import { flight, late, settle } from './weight';
 import { track } from './combat';
@@ -456,16 +456,6 @@ export const MOVES: Record<string, ClipDef> = {
 
   StrafeLeft: { label: 'Strafe left', group: 'Move', duration: 0.8, loop: true, speed: 0.77, heading: 90, fn: strafe(1) },
   StrafeRight: { label: 'Strafe right', group: 'Move', duration: 0.8, loop: true, speed: 0.77, heading: -90, fn: strafe(-1) },
-
-  Sprint: {
-    label: 'Sprint',
-    group: 'Move',
-    duration: 0.64,
-    loop: true,
-    speed: 5.3,
-    paced: true,
-    fn: SPRINT,
-  },
 
   TurnLeft: { label: 'Turn left', group: 'Move', duration: 0.8, loop: false, turn: 90, fn: turn(1, 0.8) },
   TurnRight: { label: 'Turn right', group: 'Move', duration: 0.8, loop: false, turn: -90, fn: turn(-1, 0.8) },

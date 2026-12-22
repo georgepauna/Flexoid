@@ -1,6 +1,6 @@
 // What the one who walks does with the world: feet held to the ground it is on, stairs, a ladder, ledges, loads.
 import * as THREE from 'three';
-import { Affordance, alongStairs, Carrier, Carryable, Ladder, LadderClimb, Ledge, LedgeClimb, ledgeWay, Locomotion, Planter, Stairs, stairsSlope, Terrain } from '../../src';
+import { Affordance, alongStairs, Carrier, Carryable, GAIT, Ladder, LadderClimb, Ledge, LedgeClimb, ledgeWay, Locomotion, Planter, Stairs, stairsSlope, Terrain } from '../../src';
 import type { Actor } from './actor';
 import { Load } from './climb';
 import { Body, noEffects, Pad, Thing } from './things';
@@ -156,7 +156,7 @@ export class Doing {
     if (arms.thing) want = Math.min(want, walk * arms.pace * arms.stride);
     if (this.stairs && want > 0) {
       // a tread to a step: the stride is that of the flight, and the legs go no faster than a brisk walk's
-      go.stride = Math.min(1, (2 * this.stairs.run) / (walk * 1.04)) * (arms.thing ? 1 : 1);
+      go.stride = Math.min(1, (2 * this.stairs.run) / (walk * GAIT.Walk.time)) * (arms.thing ? 1 : 1);
       want = Math.min(want, walk * go.stride * 1.25);
     }
     return want;
@@ -180,9 +180,9 @@ export class Doing {
     return true;
   }
   /** After it: the feet onto the ground, the hands onto what they hold. Gives true in the frame a climb is over. */
-  after(sim: number): boolean {
+  after(sim: number, leapt = false): boolean {
     const c = this.climbing, feet = this.feet!;
-    feet.on = this.planted && (!c || (c instanceof LadderClimb && c.done !== null));
+    feet.on = this.planted && !leapt && (!c || (c instanceof LadderClimb && c.done !== null));
     feet.stairs = this.stairs;
     feet.update(sim);
     // up a flight the trunk leans into it, down it a little back

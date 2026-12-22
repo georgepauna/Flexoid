@@ -835,7 +835,10 @@ export class Performer {
   /** Down from a fall on its way somewhere: the clip that takes the landing, after which it goes on. */
   private landing: AnimationAction | null = null;
   /** A leap over a gap on its way: where it has to come down at the nearest and how high the ground is there, and the height it flies over (from where it pushed off to there). */
-  private jump: { to: Vector3; off: boolean; t: number; y: number } | null = null;
+  /** In a jump of its own: the height it stands at under it, how far over that it is and how fast that changes; and a jump on the spot, with what comes after it. */
+  private lift: { base: number; y: number; v: number } | null = null;
+  private hop: { then: (() => void) | null; off: boolean } | null = null;
+  private across: { to: Vector3; off: boolean; t: number; y: number } | null = null;
   /** Posed every few frames (`every`): its turn among those of the cast that are (the cast's to give, every frame), the time since it was last posed, and whether it ever was. */
   /** @internal */
   turn: number;
@@ -950,7 +953,7 @@ export class Performer {
     // (hands that were on a seat come off it at once: it is somewhere else now)
     this.unsteady(0);
     this.halt();
-    this.air = this.jump = this.landing = null;
+    this.air = this.across = this.landing = this.lift = null;
     this.feet.reset();
     this.looks.head = this.looks.down = this.looks.chest = this.looks.waist = 0;
     // (one that is led stays where it was put until it is led on)
@@ -1013,6 +1016,8 @@ export class Performer {
     this.flipped = mirror;
     // (sitting down: it is how it sits once down, and the sitting down goes on)
     if (this.seat && this.part?.down) return this;
+    // (in a jump on the spot: it stands so once it is down)
+    if (this.hop) return this;
     if (this.state === 'still' || this.state === 'acting') {
       this.part = null;
       this.state = 'still';
@@ -1046,6 +1051,7 @@ export class Performer {
   goTo(x: number, z: number, opts: GoOptions = {}): this {
     // (one who sits gets up first)
     if (this.seat || this.rising) return this.rise({ then: () => this.goTo(x, z, opts) });
+    if (this.hop) return (this.hop = { then: () => this.goTo(x, z, opts), off: true }), this;
     const to = new Vector3(x, this.at.y, z), K = this.flexoid.rig.params.height / 1.75;
     this.led = null;
     this.halt(false);
@@ -1061,6 +1067,22 @@ export class Performer {
     const start = () => ((this.state = 'going'), (this.walked = 0), this.legs.reset());
     if (!facing && Math.abs(off) > 75 * DEG && this.at.distanceTo(first) > 0.25 * K) this.turnBy(off, start);
     else start();
+    return this;
+  }
+
+  /**
+   * Jump, that high (metres the body is thrown up; left out, as high as its gait leaps by itself): on its way
+   * somewhere, off the next foot that can push off, and on in step from where it comes down; standing, on the spot,
+   * and `then` when it stands again. Sent somewhere meanwhile, it goes as soon as it has landed.
+   */
+  jump(height?: number, then?: () => void): this {
+    if (this.seat || this.rising) return this.rise({ then: () => this.jump(height, then) });
+    if (this.state !== 'going' && !this.led) {
+      if (this.hop || this.air) return this;
+      this.halt(false);
+      this.hop = { then: then ?? null, off: false };
+    }
+    this.legs.jump(height);
     return this;
   }
 
@@ -1363,10 +1385,12 @@ export class Performer {
     this.slide.set(0, 0, 0);
     this.state = 'still';
     this.landing = null;
+    const hopping = !!this.hop;
+    this.hop = null;
     this.legs.reset();
-    this.legs.stride = 1;
+    this.legs.trim = 1;
     if (this.led) this.led.legs = this.led.action = null;
-    if (stand && was !== 'still') this.rest(0.25);
+    if (stand && (was !== 'still' || hopping)) this.rest(0.25);
     return this;
   }
 
@@ -1905,7 +1929,7 @@ export class Performer {
     go.z += ((at.z - z) / dt - go.z) * e;
     if (go.lengthSq() < 1e-6) go.set(0, 0, 0);
     this.room.going.copy(go);
-    const speed = go.length(), walk = this.legs.speedOf(this.legs.gaits[0]);
+    const speed = go.length(), walk = this.legs.walk;
     if (led.yaw !== null) this.yaw += wrap(led.yaw - this.yaw) * k;
     else if (speed > 0.2 * walk) this.yaw += Math.max(-4.5 * dt, Math.min(4.5 * dt, wrap(Math.atan2(go.x, go.z) - this.yaw)));
     if (this.state === 'acting' || this.state === 'turning') return;
@@ -1917,7 +1941,7 @@ export class Performer {
    * where it hardly moves. `st` keeps which. Says whether it steps.
    */
   private sidle(dt: number, go: Vector3, st: { legs: ClipName | 'gait' | null; action: AnimationAction | null }): boolean {
-    const speed = go.length(), walk = this.legs.speedOf(this.legs.gaits[0]);
+    const speed = go.length(), walk = this.legs.walk;
     const off = Math.abs(wrap(Math.atan2(go.x, go.z) - this.yaw)) / DEG, left = go.x * Math.cos(this.yaw) - go.z * Math.sin(this.yaw) > 0, was = st.legs;
     const keep = (name: ClipName) => (was === name ? 12 : 0);
     let legs: ClipName | 'gait' | null = null;
@@ -1930,7 +1954,8 @@ export class Performer {
       if (was === 'gait') this.legs.reset();
       if (legs && legs !== 'gait') st.action = this.clip(legs, { fade: 0.22 });
     }
-    if (legs === 'gait') this.legs.update(dt, speed);
+    // (moved from outside, or as it has eased into already: the legs are at that speed at once)
+    if (legs === 'gait') this.legs.update(dt, speed, true);
     else if (legs && st.action) st.action.timeScale = Math.max(0.45, Math.min(1.4, speed / Math.max(this.legs.speedOf(legs), 1e-3)));
     return !!legs;
   }
@@ -1944,6 +1969,14 @@ export class Performer {
       if (this.state === 'going' && a.time < a.getClip().duration - 0.3) return;
       this.landing = null;
       this.legs.reset();
+    }
+    if (this.hop) {
+      // (with somewhere to go after it, it is off again as soon as the landing is taken)
+      const { then, off } = this.hop;
+      this.legs.update(dt, off ? 0.3 * K : 0);
+      if (this.legs.busy) return;
+      this.hop = null;
+      return void then?.();
     }
     if (this.state === 'turning' && this.spin) {
       const s = this.spin;
@@ -1969,8 +2002,10 @@ export class Performer {
       const ahead = b.facing ? (gone > 1e-3 ? (d.x * b.go.x + d.z * b.go.z) / gone : 1) : d.x * Math.sin(this.yaw) + d.z * Math.cos(this.yaw);
       // there: the last of it is taken up as it comes to a stand (and a place it has walked past by a little is not circled)
       if (way.length === 1 && (near < 0.1 * K || (near < 0.45 * K && ahead < 0.02 && this.walked > 0.3))) return void this.arrive();
+      // (told to sprint, it sprints; told a speed, it goes at that as its legs would: past a fast run, in leaps)
+      this.legs.top = b.pace === 'Sprint' ? 'sprint' : 'leaps';
       const pace = typeof b.pace === 'number' ? b.pace : this.legs.speedOf(b.pace);
-      const slow = 0.5 * this.legs.speedOf(this.legs.gaits[0]);
+      const slow = 0.5 * this.legs.walk;
       const others = this.cast.all.filter((p) => p !== this && !p.fixed).map((p) => p.room);
       // (a corner passed a little early, and straight on from here is too near what it went round: along the way, a step ahead)
       const p = this.passed;
@@ -2004,13 +2039,13 @@ export class Performer {
       const fast = HANDS.some((h) => this.arms[h].held?.blocked);
       this.gap(left);
       let speed = this.legs.update(dt, fast ? 0 : asked * met.slow);
-      const j = this.jump;
+      const j = this.across;
       if (j && this.legs.airborne) {
         // over the gap: the leap is up for as long as takes it to the other side at the speed it ran (`leap(far)`), and
         // what is left of the way is fitted to what is left of that time (no foot is down to slip), by a little
         if (!j.off) (j.off = true), (j.y = at.y), this.cast.tell({ kind: 'leapt', who: this });
         speed = Math.min(1.15 * speed, Math.max(speed, hyp(j.to.x - at.x, j.to.z - at.z) / Math.max(this.legs.flight, dt)));
-      } else if (j && (j.off || (j.t += dt) > 0.8)) this.jump = null; // (down again; or the legs never found the foot for it)
+      } else if (j && (j.off || (j.t += dt) > 0.8)) this.across = null; // (down again; or the legs never found the foot for it)
       const go = fast ? 0 : Math.max(speed, Math.min(asked, 0.3 * K));
       room.going.set(Math.sin(this.yaw) * go, 0, Math.cos(this.yaw) * go);
       at.x += Math.sin(this.yaw) * speed * dt;
@@ -2036,20 +2071,22 @@ export class Performer {
    * are. One too wide for the gait it comes at is not leapt: whoever sends it over an edge sends it down.
    */
   private gap(left: number): void {
-    const legs = this.legs, In = this.jump || !this.leaps ? null : legs.leapIn();
-    if (!In) return void (this.jump || (legs.stride = 1));
+    // (far off, one gait at a time does)
+    this.legs.blend = this.every <= 1;
+    const legs = this.legs, In = this.across || !this.leaps ? null : legs.leapIn();
+    if (!In) return void (this.across || (legs.trim = 1));
     const K = this.flexoid.rig.params.height / 1.75, at = this.at, sx = Math.sin(this.yaw), cz = Math.cos(this.yaw), by = 0.1 * K, drop = DROP * K;
-    // (a step with the strides as they are drawn: only the gait's part of it is shortened with them)
-    const gait = (In.step - In.own) / legs.stride, full = gait + In.own;
+    // (a step with the strides as they are drawn)
+    const full = In.step / legs.trim;
     const down = (d: number) => at.y - this.cast.terrain.ground(at.x + sx * d, at.z + cz * d, at.y) > drop;
     // the edge: looked for three strides out in long steps, then found to a few centimetres
     const out = In.to + In.step + 2 * full;
     let edge = 3 * by;
     while (edge <= out && !down(edge)) edge += 3 * by;
     // (none, or one its way ends short of)
-    if (edge > out || edge - 3 * by > left) return void (legs.stride = 1);
+    if (edge > out || edge - 3 * by > left) return void (legs.trim = 1);
     for (edge -= 2 * by; !down(edge); edge += by);
-    if (edge > left) return void (legs.stride = 1);
+    if (edge > left) return void (legs.trim = 1);
     if (down(edge - by / 2)) edge -= by / 2;
     // where the last foot is to push off (`aim`, a hand's breadth short of the edge) and no later than where (`last`);
     // and the other side, as far over its edge as a foot is long: no further than a leap can be stretched
@@ -2057,14 +2094,14 @@ export class Performer {
     let far = edge + by;
     while (far <= aim + In.most && down(far)) far += by;
     const to = far + 0.25 * K;
-    if (down(far) || to - aim > In.most || In.to > last) return void (legs.stride = 1);
+    if (down(far) || to - aim > In.most || In.to > last) return void (legs.trim = 1);
     // other feet come down before it: so many strides, each as much shorter as brings the last of them to the edge
-    const n = Math.ceil(x / full), short = n > 0 ? (x / n - In.own) / gait : 0;
-    if (short >= 0.5) return void (legs.stride = Math.min(1, short));
+    const n = Math.ceil(x / full), short = n > 0 ? x / n / full : 0;
+    if (short >= 0.5) return void (legs.trim = Math.min(1, short));
     // this is the last foot before it (as far short of the edge as it is, where it came on the gap too late to fit its strides)
     if (to - In.to > In.most) return;
     legs.leap(to - In.to);
-    this.jump = { to: new Vector3(at.x + sx * to, this.cast.terrain.ground(at.x + sx * to, at.z + cz * to, at.y), at.z + cz * to), off: false, t: 0, y: at.y };
+    this.across = { to: new Vector3(at.x + sx * to, this.cast.terrain.ground(at.x + sx * to, at.z + cz * to, at.y), at.z + cz * to), off: false, t: 0, y: at.y };
   }
 
   /** Whether the ground is gone under the length of its feet, and not only at the one place under its middle. */
@@ -2083,8 +2120,8 @@ export class Performer {
     if (!air) {
       const on = this.state === 'going' && !!this.bound;
       air = this.air = { v: new Vector3(this.room.going.x, 0, this.room.going.z), from: at.y, t: 0, clip: false, on };
-      this.jump = this.landing = null;
-      if (on) this.legs.reset(), (this.legs.stride = 1);
+      this.across = this.landing = null;
+      if (on) this.legs.reset(), (this.legs.trim = 1);
       else this.halt(false);
       this.cast.tell({ kind: 'fell', who: this });
     }
@@ -2152,9 +2189,23 @@ export class Performer {
       // on the ground: down a step with it, and up one. Over a gap in a leap, it comes to the height of the other
       // side as it flies, as high above the straight way there as its time in the air has it thrown; with nothing
       // under it otherwise, it falls
-      const ground = this.cast.terrain.ground(at.x, at.z, at.y), j = this.jump, gone = at.y - ground > DROP * K;
+      const j = this.across;
+      let l = this.lift;
+      if (this.legs.airborne && !j) {
+        // a jump of its own: as high over where it stood as its time in the air has it
+        if (!l) (l = this.lift = { base: at.y, y: 0, v: 0 }), this.cast.tell({ kind: 'leapt', who: this });
+        (l.v = (this.legs.rise - l.y) / dt), (l.y = this.legs.rise);
+      } else if (l) {
+        // (down; or taken out of it by something else in the air, the rest of the way down)
+        l.y += (l.v -= G * dt) * dt;
+        if (l.y <= 0) (at.y = l.base), (l = this.lift = null);
+      }
+      const from = l ? l.base : at.y, ground = this.cast.terrain.ground(at.x, at.z, from), gone = from - ground > DROP * K;
       if (j?.off && this.legs.airborne) (j.y += (j.to.y - j.y) * Math.min(1, dt / Math.max(this.legs.flight, dt))), (at.y = j.y + this.legs.rise);
-      else if (this.air || (gone && this.unfooted(DROP * K))) this.fall(dt, ground);
+      else if (l) {
+        if (!gone) l.base += (ground - l.base) * Math.min(1, dt / Math.max(this.legs.flight, dt));
+        at.y = l.base + l.y;
+      } else if (this.air || (gone && this.unfooted(DROP * K))) this.fall(dt, ground);
       // (a crack narrower than a foot is stood over)
       else if (!gone) at.y = ground;
     }
@@ -2207,7 +2258,7 @@ export class Performer {
     const fed = this.feeding(dt);
     this.feet.terrain = this.cast.terrain;
     // (in the air, of a fall or of a leap over a gap, no foot is put anywhere)
-    this.feet.on = !this.fixed && this.planting && every === 1 && !this.air && !(this.jump?.off && this.legs.airborne);
+    this.feet.on = !this.fixed && this.planting && every === 1 && !this.air && !this.lift && !(this.across?.off && this.legs.airborne);
     this.feet.update(dt);
     this.root.updateWorldMatrix(true, false);
     // (a frame of no time, as while a game is paused, moves nothing on)
