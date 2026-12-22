@@ -13,6 +13,7 @@ import { swingAll } from './hang';
 import type { GesturePart } from './layer';
 import type { PropId } from '../props';
 import { pulse, STORY, swung, weigh } from './story';
+import { breath, looks, lookWith, shifts, shiftWith } from './living';
 import { MOVES } from './moves';
 import { SOCIAL } from './social';
 import { BASKET_BORNE, CHORES, CRATE_BORNE, deskAt, PAIL, SACK_BORNE, SACK_SHOULDER, SACK_STANDS, SACK_TIMES, SACK_TUGGED, WORKPLACES as PLACED } from './chores';
@@ -22,6 +23,7 @@ import { HANDLE } from './handle';
 import { POCKETS } from './pockets';
 import { clipCarry } from './carry';
 import { aidLayer } from './aid';
+import { bodily } from './bodily';
 import type { Aid } from '../limbs';
 import { clipFace, mirrorFace } from './face';
 import { eyeOf, mouthOf } from '../body/head';
@@ -94,23 +96,26 @@ const BASICS: Record<string, ClipDef> = {
   Idle: {
     label: 'Idle',
     group: 'Basics',
-    duration: 6,
+    duration: 8,
     loop: true,
-    fn: (p, _t, u) => {
-      const b = sin(u * TAU * 2); // breath
-      const s = sin(u * TAU); // slow sway of the weight
-      const look = sin(u * TAU + 1.2);
-      // weight on the right leg, hip thrown out; the left leg stands off to the side
-      p.hips(-0.05 + 0.014 * s, -0.022 - 0.004 * b, 0.005, 2, -9 + 1.5 * s, -6 + 1.5 * s);
-      // chest out, shoulders back and tipped against the hips
-      p.spine(-6 - 2.6 * b, 7 - 2 * s, 10 - 2 * s);
-      p.head(1 + 1.2 * b, 9 + 7 * look, -5 + 1.5 * s);
-      // gunslinger arms: off the body, elbows bent, hands hovering by the hips
-      p.arm('L', { raise: -69 - 1.5 * b, swing: -9 + 2 * s, elbow: 30 + 3 * b, twist: -6, shrug: 2 + 2.4 * b, wrist: [6, 0, 0] });
-      p.arm('R', { raise: -72 - 1.5 * b, swing: -5 - 2 * s, elbow: 34 + 3 * b, twist: -10, shrug: -1 + 2.4 * b, wrist: [6, 0, 0] });
-      p.foot('L', { x: 0.115, z: 0.07, yaw: 30 });
-      p.foot('R', { x: -0.055, z: -0.025, yaw: 14 });
-    },
+    fn: (() => {
+      const look = looks(8, [0.5, -3, 0], [1.7, 24, 3], [3.4, 2, -1], [5.3, -22, 1], [7.1, 8, 0]), weight = shifts(8, [3.1, 0.5], [6.7, 0]);
+      return (p: Pose, _t: number, u: number) => {
+        const b = breath(u, 3), w = weight(u);
+        // weight on the right leg, hip thrown out; the left leg stands off to the side. Now and then it goes half-way over, and back
+        p.hips(-0.052, -0.022 - 0.003 * b, 0.005, 2, -9, -6);
+        // chest out, shoulders back and tipped against the hips
+        p.spine(-6 - 2.6 * b, 7, 10);
+        p.head(1 + 1.2 * b, 6, -5);
+        // gunslinger arms: off the body, elbows bent, hands hovering by the hips
+        p.arm('L', { raise: -69 - 1.5 * b - 2 * w.dip, swing: -9 + 4 * w.k, elbow: 30 + 3 * b, twist: -6, shrug: 2 + 2.4 * b, wrist: [6, 0, 0] });
+        p.arm('R', { raise: -72 - 1.5 * b + 2 * w.dip, swing: -5 - 4 * w.k, elbow: 34 + 3 * b, twist: -10, shrug: -1 + 2.4 * b, wrist: [6, 0, 0] });
+        p.foot('L', { x: 0.115, z: 0.07, yaw: 30 });
+        p.foot('R', { x: -0.055, z: -0.025, yaw: 14 });
+        shiftWith(p, w);
+        lookWith(p, look(u));
+      };
+    })(),
   },
 
   Jump: { label: 'Jump', group: 'Traverse', duration: 1.85, loop: false, fn: jump(0.46, 0) },
@@ -185,22 +190,26 @@ const BASICS: Record<string, ClipDef> = {
   Sit: {
     label: 'Sit',
     group: 'Basics',
-    duration: 5,
+    duration: 8,
     loop: true,
-    fn: (p, _t, u) => {
-      const b = sin(u * TAU * 2);
-      const s = sin(u * TAU);
-      const d = 0.512; // thigh length in leg lengths
-      // slouched back, knees wide, one boot kicked out on its heel
-      p.hips(0, -d + 0.03, -0.07, -14, 0, 0);
-      p.spine(24 - 1.5 * b, 4 * s, -3);
-      p.head(-8 + 0.8 * b, 10 * sin(u * TAU + 1), 5);
-      // a hand resting on each thigh
-      p.arm('L', { raise: -76, swing: 15.5, elbow: 70 + 0.8 * b, twist: -40, wrist: [-58, -15, 0], shrug: 3 + b });
-      p.arm('R', { raise: -84, swing: 27, elbow: 47 + 0.8 * b, twist: -41, wrist: [-46, -8, 0], shrug: 3 + b });
-      p.foot('L', { x: 0.14, z: d - 0.1, yaw: 32 });
-      p.foot('R', { x: -0.12, z: d + 0.2, yaw: 22, pitch: -24 - 4 * s });
-    },
+    fn: (() => {
+      // (it begins with the head where `SitDown` leaves it and `StandUp` takes it up)
+      const look = looks(8, [1.0, -16, 0], [3.1, 20, 4], [4.9, -4, -6], [6.4, 8.4, 0]), lean = shifts(8, [2.7, 1], [6.1, 0]);
+      return (p: Pose, _t: number, u: number) => {
+        const b = breath(u, 3) + 1, w = lean(u).k;
+        const d = 0.512; // thigh length in leg lengths
+        // slouched back, knees wide, one boot kicked out on its heel; the back shifts from one side of the seat to the other, and the boot rocks
+        p.hips(0, -d + 0.03, -0.07, -14, 0, 0);
+        p.spine(24 - 1.4 * b, 0, -3 + 5 * w);
+        p.head(-8 + 0.7 * b, 0, 5 - 6 * w);
+        // a hand resting on each thigh
+        p.arm('L', { raise: -76, swing: 15.5, elbow: 70, twist: -40, wrist: [-58, -15, 0], shrug: 3 + b });
+        p.arm('R', { raise: -84, swing: 27, elbow: 47, twist: -41, wrist: [-46, -8, 0], shrug: 3 + b });
+        p.foot('L', { x: 0.14, z: d - 0.1, yaw: 32 });
+        p.foot('R', { x: -0.12, z: d + 0.2, yaw: 22 + 9 * pulse(u, 0.42, 0.46, 0.5, 0.55) + 9 * pulse(u, 0.55, 0.59, 0.63, 0.68), pitch: -24 });
+        lookWith(p, look(u), 0.22, 0);
+      };
+    })(),
   },
 
   Attack: {
@@ -1239,6 +1248,8 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[]
     if (flip) pose.mirror();
     if (of === def) swing?.(pose, t / of.duration);
   };
+  // and the body put behind what the arms do
+  const under = aid ? null : bodily(def, n, dt, (i) => (write(i), pose));
   const hand = (frame: Frame, side: 'L' | 'R') => {
     const q = new Quaternion(), at = new Vector3();
     gripAt(frame, rig, side, _zero, q, at);
@@ -1250,9 +1261,10 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[]
   const aided = aid && aidLayer(def, rig, aid, { name, frames: n, pose, write, idle: () => write(0, DEFS.Idle, HANDS.Idle, false), solve: () => solver.solve(pose), hand, acts: acts && as(acts), uses: !!aid && !!def.hands?.[as(aid.hand)] });
   // (a hand comes round to its thing over a few frames, `Solver.step`: a loop is run in from its last frames, and ends as it begins)
   solver.step = dt;
-  if (def.loop && (solver.holds.L || solver.holds.R)) for (let i = Math.max(0, n - 10); i < n - 1; i++) write(i), solver.solve(pose);
+  if (def.loop && (solver.holds.L || solver.holds.R)) for (let i = Math.max(0, n - 10); i < n - 1; i++) write(i), under?.(pose, i), solver.solve(pose);
   for (let i = 0; i < n; i++) {
     write(i);
+    under?.(pose, def.loop && i === n - 1 ? 0 : i);
     aided?.(i);
     const frame = def.loop && i === n - 1 && i > 0 && (solver.holds.L || solver.holds.R) && !aided ? { ...frames[0], q: frames[0].q.map((q) => q.clone()), hips: frames[0].hips.clone() } : solver.solve(pose);
     frames.push(frame);
@@ -1353,7 +1365,7 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[]
   if (pose.askedEye && !def.toEye) throw new Error(`"${name}" asks what is before the eye (Pose.beforeEye) and does not say so: give it toEye, or it is not baked again when the spectacles change`);
   const clip = new AnimationClip(name, def.duration, tracks);
   // what CLIP_INFO says of it travels with the clip, and into an exported file as the animation's extras
-  const { fn: _fn, ...drawn } = def;
+  const { fn: _fn, body: _body, ...drawn } = def;
   // (told what it is done at, it says so, and where that puts its things)
   const info: ClipInfo = work ? { ...drawn, work, ...(drawn.world ? { world: placesOf(name, work) } : {}), ...(drawn.seat?.desk ? { seat: { ...drawn.seat, desk: [drawn.seat.desk[0], deskAt(work, rig.K), drawn.seat.desk[2]] } } : {}) } : drawn;
   clip.userData = JSON.parse(JSON.stringify(mirror ? mirrorInfo(info) : info));

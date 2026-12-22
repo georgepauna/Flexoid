@@ -203,6 +203,8 @@ export class Pose {
   aside = 0;
   /** 0..1: how far the head is lifted out of the body's own stoop, to face where the clip turns it: a glass at the eye looks level for a bent back too. Nothing where the body does not stoop. */
   headLevel = 0;
+  /** The trunk as the clip wrote it, where something was laid under the arms since (`keep`): hands that are away from the body stay where that has them. */
+  written: { hips: Vector3; Hips: Quaternion; Spine: Quaternion; Chest: Quaternion } | null = null;
   /** What of the body shows in how it goes (`mannerOf`): set once by whoever bakes, and left alone by `reset`. */
   manner: Manner = NO_MANNER;
   /** How big the body is against the 1.75 m that lengths are given for (the rig's `K`), for a clip done at a thing that has its own size: set once by whoever bakes, and left alone by `reset`. */
@@ -244,6 +246,26 @@ export class Pose {
     this.carryTurn = null;
     this.aside = 0;
     this.headLevel = 0;
+    this.written = null;
+    return this;
+  }
+
+  /** Remembers the trunk as it is posed by now: it is about to be moved under the arms and the head, which stay (`settleOver`). */
+  keep(): this {
+    this.written ??= { hips: this.hipsOffset.clone(), Hips: this.q.Hips.clone(), Spine: this.q.Spine.clone(), Chest: this.q.Chest.clone() };
+    return this;
+  }
+  /** After `keep` and a move of the trunk: the head looks where it looked and the arms hang or point as they did, whatever is under them now. */
+  settleOver(): this {
+    const w = this.written;
+    if (!w) return this;
+    // (the turn of the chest since, in its own frame: what stands on it takes it back)
+    const undo = this.q.Hips.clone().multiply(this.q.Spine).multiply(this.q.Chest).invert().multiply(_q.copy(w.Hips).multiply(w.Spine).multiply(w.Chest));
+    this.q.Neck.premultiply(undo);
+    for (const s of ['Left', 'Right'] as const) {
+      const shoulder = this.q[`${s}Shoulder`];
+      this.q[`${s}UpperArm`].premultiply(shoulder.clone().invert().multiply(undo).multiply(shoulder));
+    }
     return this;
   }
 
@@ -565,6 +587,8 @@ export class Solver {
       const back = 7 * st, upper = 17 * st;
       p.q.Spine.premultiply(rx(back));
       p.q.Chest.premultiply(rx(upper));
+      p.written?.Spine.premultiply(rx(back));
+      p.written?.Chest.premultiply(rx(upper));
       // a head lifted to something (`headLevel`) straightens the neck and tips back the rest of what the back bends
       const up = clamp(p.headLevel, 0, 1);
       p.q.Neck.premultiply(rx(15 * st * (1 - up)));
@@ -576,9 +600,11 @@ export class Solver {
       p.q.RightUpperArm.premultiply(rx(-(back + upper) * 0.85));
       p.hipsOffset.y -= 0.03 * st;
       p.hipsOffset.z -= 0.018 * st;
+      if (p.written) (p.written.hips.y -= 0.03 * st), (p.written.hips.z -= 0.018 * st);
     }
     // no back and no neck bends further than they do, whatever the clip and the stoop add up to (before anything hangs on where the chest is)
     if (limiting.on) (clampSpine(p.q.Spine, p.q.Chest), clampNeck(p.q.Neck, p.q.Head));
+    if (limiting.on && p.written) clampSpine(p.written.Spine, p.written.Chest);
     // cloth over the place the clip goes to, held back on its own bone
     const under = this.carry?.under;
     if (under && p.aside > 0) p.q[under.bone].copy(ypr(under.to[0] * p.aside, under.to[1] * p.aside, under.to[2] * p.aside));
@@ -707,6 +733,14 @@ export class Solver {
     const chestQ = spineW.clone().multiply(p.q.Chest);
     const spineP = hipsP.clone().add(_v.copy(this.off.Spine).applyQuaternion(hipsQ));
     const chestP = spineP.clone().add(_v.copy(this.off.Chest).applyQuaternion(spineW));
+    // the chest as the clip wrote it, for hands that are out at something: the trunk was moved under them. Hands laid on the body go with the body, and two hands go alike
+    let was: { q: Quaternion; at: Vector3 } | null = null, away = 0;
+    if (p.written) {
+      const w = p.written, sq = w.Hips.clone().multiply(w.Spine), hp = hipsRest.clone().addScaledVector(w.hips, this.legLen);
+      was = { q: sq.clone().multiply(w.Chest), at: hp.add(_v.copy(this.off.Spine).applyQuaternion(w.Hips)).add(_v.copy(this.off.Chest).applyQuaternion(sq)) };
+      for (const side of ['L', 'R'] as const)
+        for (const r of [side === 'L' ? p.reachL : p.reachR, ...p.over[side]]) if (r && (!r.space || r.space === 'chest' || r.space === 'body')) away = Math.max(away, (r.mix ?? 1) * smoothstep(0.24, 0.4, hyp(Math.max(0, r.at[0]) * 0.8, r.at[2])));
+    }
 
     // where the clip's thing is kept, carried by its bone (trunk and legs are final; a place on an arm would not be)
     let kept: { at: Vector3; q: Quaternion } | null = null;
@@ -752,8 +786,12 @@ export class Solver {
         const space = r.space ?? 'chest';
         const target = new Vector3(r.at[0] * s, r.at[1], r.at[2]);
         if (space === 'hips') target.applyQuaternion(hipsQ).add(hipsP);
-        else if (space === 'chest') target.applyQuaternion(chestQ).add(chestP);
-        else if (space === 'body') target.add(chestP);
+        else if (space === 'chest' || space === 'body') {
+          const then = was && away > 0 ? target.clone().applyQuaternion(space === 'chest' ? was.q : _q.identity()).add(was.at) : null;
+          if (space === 'chest') target.applyQuaternion(chestQ);
+          target.add(chestP);
+          if (then) target.lerp(then, away);
+        }
         else if (space === 'head' || space === 'eye' || space === 'mouth') {
           const neckW = chestQ.clone().multiply(p.q.Neck);
           const headW = neckW.clone().multiply(p.q.Head);

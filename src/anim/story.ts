@@ -1,3 +1,4 @@
+import { breath, looks, lookWith, shifts, shiftWith, weigh } from './living';
 import { Quaternion, Vector3 } from 'three';
 import { clamp, lerp, smoothstep, TAU, hyp } from '../core/math';
 import { ArmPose, curve, GripAim, Pose, rz } from './pose';
@@ -75,19 +76,8 @@ export function stand(p: Pose): void {
   p.foot('R', { x: -0.06, z: -0.02, yaw: 14 });
 }
 
-/**
- * The weight over one foot, added to what the pose has: `k` + is onto the left foot, − onto the right, and 1 an easy
- * stand with all of it there. The hips go across and a little down, the pelvis drops on the side that is let go, and
- * the spine curves back over it: the shoulders tip the other way and the head stays upright.
- */
-export function weigh(p: Pose, k: number): void {
-  p.hipsOffset.x += 0.05 * k;
-  p.hipsOffset.y -= 0.008 * Math.abs(k);
-  p.q.Hips.premultiply(rz(5 * k));
-  p.q.Spine.multiply(rz(-3.5 * k));
-  p.q.Chest.multiply(rz(-3.5 * k));
-  p.q.Neck.multiply(rz(2 * k));
-}
+// (what a body does while it waits is there; the clip files have it from here)
+export { weigh };
 
 // ---- onto a seat and off it ------------------------------------------------------
 
@@ -157,107 +147,127 @@ export const STORY: Record<string, ClipDef> = {
   Crouch: {
     label: 'Crouch',
     group: 'Basics',
-    duration: 4,
+    duration: 7,
     loop: true,
-    fn: (p, _t, u) => {
-      const b = sin(u * TAU * 2);
-      const look = sin(u * TAU);
-      // down on the haunches, back heel off the ground, watching
-      // the eyes go first, the chest after them; the weight rocks a little over the front foot as it looks that way
-      const lead = sin(u * TAU + 0.35);
-      p.hips(0.012 * look, -0.47 - 0.006 * b, -0.12 + 0.01 * look, 22, 3 * look, 0);
-      p.spine(18 - 1.5 * b, 12 * look, 0);
-      p.head(-32, 30 * lead, 0);
-      p.arm('L', { raise: -60, swing: 40 + 2 * look, elbow: 58 + 2 * b, twist: -16, wrist: [-10, 0, 0], shrug: 1.5 * b });
-      p.arm('R', { raise: -62, swing: 34 - 2 * look, elbow: 66 + 1.5 * b, twist: -16, wrist: [-10, 0, 0], shrug: 1.5 * b });
-      p.fingers('both', 0.4);
-      p.foot('L', { x: 0.12, z: 0.08, yaw: 26 });
-      p.foot('R', { x: -0.12, z: -0.12, yaw: 20, pitch: 30 });
-    },
+    fn: (() => {
+      const look = looks(7, [0.4, 34, 2], [2.0, 12, -4], [3.2, -36, 2], [5.4, 0, 3]), weight = shifts(7, [0.7, 0.35], [3.5, -0.35]);
+      return (p: Pose, _t: number, u: number) => {
+        const b = breath(u, 3), w = weight(u);
+        // down on the haunches, back heel off the ground, watching: the eyes go first, the chest after them, and the weight
+        // rocks over the foot on the side it looks to
+        p.hips(0.03 * w.k, -0.47 - 0.005 * b - 0.02 * w.dip, -0.12 + 0.015 * w.k, 22, 0, 2 * w.k);
+        p.spine(18 - 1.7 * b, 0, -3 * w.k);
+        p.head(-32, 0, 0);
+        p.arm('L', { raise: -60, swing: 40 + 5 * w.k, elbow: 58 + 2 * b, twist: -16, wrist: [-10, 0, 0], shrug: 1.5 * b });
+        p.arm('R', { raise: -62, swing: 34 - 5 * w.k, elbow: 66 + 1.5 * b, twist: -16, wrist: [-10, 0, 0], shrug: 1.5 * b });
+        p.fingers('both', 0.4);
+        p.foot('L', { x: 0.12, z: 0.08, yaw: 26 });
+        p.foot('R', { x: -0.12, z: -0.12, yaw: 20, pitch: 30 + 7 * w.k });
+        lookWith(p, look(u), 0.36, 0.06);
+      };
+    })(),
   },
 
   Kneel: {
     label: 'Kneel',
     group: 'Basics',
-    duration: 4,
+    duration: 7,
     loop: true,
-    fn: (p, _t, u) => {
-      const b = sin(u * TAU * 2);
-      // one knee on the ground, the other up with a hand on it, head bowed
-      p.hips(-0.01, -0.515 - 0.004 * b, 0, 4, 0, 0);
-      p.spine(8 - 1.5 * b, 0, 0);
-      p.head(16 + 0.8 * b, 0, 0);
-      p.arm('L', { ...REST, wrist: [-35, 0, 0] });
-      p.reach('L', { at: [0.1, 0.05, 0.33], space: 'hips', elbow: [0.9, -0.6, -0.2] });
-      p.arm('R', { raise: -80, swing: 2, elbow: 10, twist: -8 });
-      p.fingers('L', 0.4).fingers('R', 0.85);
-      p.foot('L', { x: 0.02, z: 0.47, yaw: 6 });
-      p.foot('R', { x: -0.02, z: -0.65, pitch: 75, yaw: 4 });
-    },
+    fn: (() => {
+      const look = looks(7, [3.0, 7, 13], [4.9, 0, 0]);
+      return (p: Pose, _t: number, u: number) => {
+        const b = breath(u, 2.0), up = pulse(u, 0.42, 0.53, 0.68, 0.8);
+        // one knee on the ground, the other up with a hand on it, head bowed: a deep breath lifts it a moment, and it goes down again
+        p.hips(-0.01, -0.515 - 0.003 * b + 0.006 * up, 0.012 * up, 4, 0, 0);
+        p.spine(9 - 1.8 * b - 6 * up, -3 * up, 0);
+        p.head(17 + 0.9 * b, 0, -2);
+        p.arm('L', { ...REST, wrist: [-35, 0, 0], shrug: 1.5 * b });
+        p.reach('L', { at: [0.1, 0.05, 0.33], space: 'hips', elbow: [0.9, -0.6, -0.2] });
+        p.arm('R', { raise: -80 - b, swing: 2 - 5 * up, elbow: 10 + 5 * up, twist: -8, shrug: 1.5 * b });
+        p.fingers('L', 0.4).fingers('R', 0.85);
+        p.foot('L', { x: 0.02, z: 0.47, yaw: 6 });
+        p.foot('R', { x: -0.02, z: -0.65, pitch: 75, yaw: 4 });
+        lookWith(p, look(u), 0.15, 0);
+      };
+    })(),
   },
 
   KneelBoth: {
     label: 'Kneel on both knees',
     group: 'Basics',
-    duration: 5,
+    duration: 7,
     loop: true,
-    fn: (p, _t, u) => {
-      const b = sin(u * TAU * 2), s = sin(u * TAU);
-      // both knees down and the thighs upright, the toes tucked under; the hands lie on the thighs and the head is a little bowed
-      p.hips(0.004 * s, -0.5 - 0.004 * b, 0.02, 3, 0, 0);
-      p.spine(2 - 1.5 * b, 0, 0.5 * s);
-      p.head(10 + 0.8 * b, 2 * s, 0);
-      for (const side of ['L', 'R'] as const) {
-        p.arm(side, { ...REST, wrist: [-14, 0, 0], shrug: 1.2 * b });
-        p.reach(side, { at: [0.105, -0.17, 0.13], space: 'hips', elbow: [0.7, -1, -0.5], roll: -70 });
-      }
-      p.fingers('both', 0.25);
-      p.foot('L', { x: 0.085, z: -0.65, pitch: 75, yaw: -3 });
-      p.foot('R', { x: -0.085, z: -0.65, pitch: 75, yaw: -3 });
-    },
+    fn: (() => {
+      const look = looks(7, [1.4, -5, 6], [3.6, 6, 2], [5.8, 0, 0]), weight = shifts(7, [1.2, 0.4], [4.8, -0.3]);
+      return (p: Pose, _t: number, u: number) => {
+        const b = breath(u, 2), w = weight(u);
+        // both knees down and the thighs upright, the toes tucked under; the hands lie on the thighs and the head is a little
+        // bowed. A knee gets hard after a time, and the weight goes over to the other
+        p.hips(0.022 * w.k, -0.5 - 0.004 * b, 0.02 - 0.01 * w.dip, 3, 0, 2 * w.k);
+        p.spine(2 - 1.8 * b + 2 * w.dip, 0, -3.5 * w.k);
+        p.head(10 + 0.9 * b, 0, 1.5 * w.k);
+        for (const side of ['L', 'R'] as const) {
+          p.arm(side, { ...REST, wrist: [-14, 0, 0], shrug: 1.4 * b });
+          p.reach(side, { at: [0.105, -0.17, 0.13], space: 'hips', elbow: [0.7, -1, -0.5], roll: -70 });
+        }
+        p.fingers('both', 0.25);
+        p.foot('L', { x: 0.085, z: -0.65, pitch: 75, yaw: -3 });
+        p.foot('R', { x: -0.085, z: -0.65, pitch: 75, yaw: -3 });
+        lookWith(p, look(u), 0.15, 0);
+      };
+    })(),
   },
 
   Squat: {
     label: 'Squat on the heels',
     group: 'Basics',
-    duration: 5,
+    duration: 8,
     loop: true,
-    fn: (p, _t, u) => {
-      const b = sin(u * TAU * 2), look = sin(u * TAU), lead = sin(u * TAU + 0.4);
-      // right down with the heels on the ground and the knees wide: the trunk forward between them to keep the weight over
-      // the feet, the forearms across the knees and the hands hanging. A rest by the road, a talk at a fire
-      p.hips(0.008 * look, -0.63 - 0.005 * b, -0.17, 30, 2 * look, 0);
-      p.spine(14 - 1.5 * b, 6 * look, 0);
-      p.head(-34, 22 * lead, 0);
-      for (const side of ['L', 'R'] as const) {
-        p.arm(side, { ...REST, wrist: [26, 0, 0], shrug: 2 + b });
-        p.reach(side, { at: [0.15, 0.12 + 0.002 * b, 0.5], space: 'hips', elbow: [1, -0.5, 0.1], roll: -30 });
-      }
-      p.fingers('both', 0.3);
-      p.foot('L', { x: 0.17, z: 0.04, yaw: 32 });
-      p.foot('R', { x: -0.17, z: 0.04, yaw: 32 });
-    },
+    fn: (() => {
+      const look = looks(8, [0.5, 26, 0], [2.6, 4, -9], [4.4, -26, 2], [6.7, 6, 0]), weight = shifts(8, [2.2, 0.4], [6.3, -0.3]);
+      return (p: Pose, _t: number, u: number) => {
+        const b = breath(u, 3), w = weight(u);
+        // right down with the heels on the ground and the knees wide: the trunk forward between them to keep the weight over
+        // the feet, the forearms across the knees and the hands hanging. A rest by the road, a talk at a fire
+        p.hips(0.02 * w.k, -0.63 - 0.004 * b - 0.012 * w.dip, -0.17, 30, 0, 1.5 * w.k);
+        p.spine(14 - 1.8 * b, 0, -2.5 * w.k);
+        p.head(-34, 0, 0);
+        for (const side of ['L', 'R'] as const) {
+          const k = side === 'L' ? w.k : -w.k;
+          p.arm(side, { ...REST, wrist: [26 + 6 * k, 0, 0], shrug: 2 + b });
+          p.reach(side, { at: [0.15, 0.12 + 0.002 * b, 0.5 + 0.012 * k], space: 'hips', elbow: [1, -0.5, 0.1], roll: -30 });
+        }
+        p.fingers('both', 0.3);
+        p.foot('L', { x: 0.17, z: 0.04, yaw: 32 });
+        p.foot('R', { x: -0.17, z: 0.04, yaw: 32 });
+        lookWith(p, look(u), 0.28, 0.05);
+      };
+    })(),
   },
 
   SitKnees: {
     label: 'Sit with the knees up',
     group: 'Basics',
-    duration: 5,
+    duration: 8,
     loop: true,
-    fn: (p, _t, u) => {
-      const b = sin(u * TAU * 2), s = sin(u * TAU);
-      // on the floor with the knees drawn up and the ankles crossed, the back rounded over them and the hands on the knees
-      p.hips(0.004 * s, -0.9 - 0.003 * b, -0.1, -8, 0, 0);
-      p.spine(14 - 1.5 * b, 4 * s, 0);
-      p.head(-4 + 0.8 * b, 12 * s, 0);
-      for (const side of ['L', 'R'] as const) {
-        p.arm(side, { ...REST, wrist: [18, 0, 0], shrug: 1.5 + b });
-        p.reach(side, { at: [0.27, 0.19 + 0.002 * b, 0.25], space: 'hips', elbow: [1, -0.6, -0.2], roll: -50 });
-      }
-      p.fingers('both', 0.3);
-      p.foot('L', { x: -0.13, y: 0.035, z: 0.5, pitch: 6, yaw: 22 });
-      p.foot('R', { x: 0.13, y: 0, z: 0.4, pitch: -4, yaw: 22 });
-    },
+    fn: (() => {
+      const look = looks(8, [0.6, 18, 2], [2.8, -3, -8], [4.6, -20, 5], [6.8, 4, 0]), rock = shifts(8, [2.5, 1], [6.5, 0]);
+      return (p: Pose, _t: number, u: number) => {
+        const b = breath(u, 3), w = rock(u).k;
+        // on the floor with the knees drawn up and the ankles crossed, the back rounded over them and the hands on the knees
+        p.hips(0, -0.9 - 0.002 * b, -0.1, -8, 0, 0);
+        p.spine(13 - 1.8 * b + 4 * w, 0, 1.5 * w);
+        p.head(-4 + 0.8 * b - 2 * w, 0, 2 - 4 * w);
+        for (const side of ['L', 'R'] as const) {
+          p.arm(side, { ...REST, wrist: [18, 0, 0], shrug: 1.5 + b });
+          p.reach(side, { at: [0.27, 0.19 + 0.002 * b, 0.25], space: 'hips', elbow: [1, -0.6, -0.2], roll: -50 });
+        }
+        p.fingers('both', 0.3);
+        p.foot('L', { x: -0.13, y: 0.035, z: 0.5, pitch: 6, yaw: 22 });
+        p.foot('R', { x: 0.13, y: 0, z: 0.4, pitch: -4, yaw: 22 });
+        lookWith(p, look(u), 0.22, 0);
+      };
+    })(),
   },
 
   Wake: {
@@ -292,23 +302,27 @@ export const STORY: Record<string, ClipDef> = {
   Hide: {
     label: 'Hide',
     group: 'Basics',
-    duration: 5,
+    duration: 7,
     loop: true,
-    fn: (p, _t, u) => {
-      const b = sin(u * TAU * 2), s = sin(u * TAU), lead = sin(u * TAU + 0.5);
-      // down behind something low on one knee, made small: the back rounded, the head pulled in between the shoulders and
-      // turning to listen, a hand on the ground to be off again
-      p.hips(-0.01 + 0.006 * s, -0.56 - 0.004 * b, -0.04, 16, 4 * s, 0);
-      p.spine(27 - 1.5 * b, 5 * lead, 0);
-      p.head(-18, 26 * lead, 4 * s);
-      p.arm('L', { ...REST, wrist: [-30, 0, 0], shrug: 9 + b });
-      p.reach('L', { at: [0.1, 0.07, 0.34], space: 'hips', elbow: [0.9, -0.6, -0.2] });
-      p.arm('R', { ...REST, wrist: [-62, 0, 0], shrug: 9 + b });
-      p.reach('R', { at: [0.2, -0.385, 0.2], space: 'hips', elbow: [0.9, -0.3, -0.6], roll: -30 });
-      p.fingers('L', 0.4).fingers('R', 0.15);
-      p.foot('L', { x: 0.03, z: 0.44, yaw: 8 });
-      p.foot('R', { x: -0.03, z: -0.6, pitch: 75, yaw: 4 });
-    },
+    fn: (() => {
+      const look = looks(7, [0.6, 34, 8], [2.3, 10, -3], [3.2, -34, 8], [5.6, -4, 0]);
+      return (p: Pose, _t: number, u: number) => {
+        // down behind something low on one knee, made small: the back rounded, the head pulled in between the shoulders and
+        // coming up a little to look past it, first on one side, then on the other; a hand on the ground to be off again
+        const b = breath(u, 4), l = look(u), peer = pulse(u, 0.1, 0.17, 0.3, 0.38) + pulse(u, 0.47, 0.54, 0.74, 0.82), side = clamp(l.chest / 34, -1, 1);
+        p.hips(-0.01 + 0.012 * side, -0.56 - 0.003 * b + 0.022 * peer, -0.04 + 0.012 * peer, 16, 0, 0);
+        p.spine(29 - 1.6 * b - 7 * peer, 0, -5 * side * peer);
+        p.head(-18 - 3 * peer, 0, 0);
+        p.arm('L', { ...REST, wrist: [-30, 0, 0], shrug: 9 + b });
+        p.reach('L', { at: [0.1, 0.07, 0.34], space: 'hips', elbow: [0.9, -0.6, -0.2] });
+        p.arm('R', { ...REST, wrist: [-62, 0, 0], shrug: 9 + b });
+        p.reach('R', { at: [0.2, -0.385 - 0.02 * peer, 0.2], space: 'hips', elbow: [0.9, -0.3, -0.6], roll: -30 });
+        p.fingers('L', 0.4).fingers('R', 0.15);
+        p.foot('L', { x: 0.03, z: 0.44, yaw: 8 });
+        p.foot('R', { x: -0.03, z: -0.6, pitch: 75, yaw: 4 });
+        lookWith(p, l, 0.28, 0.06);
+      };
+    })(),
   },
 
   Sleep: {

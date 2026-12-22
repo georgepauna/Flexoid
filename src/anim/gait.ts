@@ -189,7 +189,11 @@ export function marksPassed(clip: { duration: number; marks?: ClipMark[]; userDa
 const NEAR = 1e-6;
 
 export type PoseFn = (p: Pose, t: number, u: number) => void;
-export type ClipDef = ClipInfo & { fn: PoseFn };
+export type ClipDef = ClipInfo & {
+  fn: PoseFn;
+  /** How much of the body's own part is laid under the arms as the clip is baked (`bodily`), against what the clip leaves out by itself: 0 none, for a figure that is to stand like a post. Default 1. */
+  body?: number;
+};
 
 /**
  * One foot's path fore and aft over a stride, in leg lengths, for a gait that
