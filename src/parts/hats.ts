@@ -300,6 +300,7 @@ registerPart({
 registerPart({
   id: 'bowler',
   slot: 'hat',
+  ...filed('steam machine europe | modern scifi wasteland'),
   label: 'Bowler hat',
   about: 'A hard round-crowned felt hat with a narrow brim curled up at the sides and a ribbon with a flat bow: a clerk, a banker, a bailiff, a man from the city on a country road.',
   walks: ['townsfolk', 'gentry', 'learned'],

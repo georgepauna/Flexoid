@@ -9,7 +9,7 @@ describe('worlds', () => {
     expect([...ERAS]).toEqual(['prehistoric', 'ancient', 'medieval', 'renaissance', 'sail', 'steam', 'machine', 'modern', 'scifi', 'wasteland']);
     expect([...CULTURES]).toEqual(['europe', 'norse', 'mediterranean', 'nile', 'mideast', 'steppe', 'eastasia', 'southasia', 'southseas', 'africa', 'americas', 'frontier']);
     expect([...GENRES]).toEqual(['fantasy', 'horror']);
-    expect(WORLD_IDS).toEqual(['stoneage', 'classical', 'nile', 'firstcities', 'medieval', 'norse', 'fantasy', 'caravan', 'steppe', 'eastasia', 'southasia', 'southseas', 'africa', 'americas', 'renaissance', 'sail', 'frontier', 'gaslight', 'gothic', 'interwar', 'modern', 'scifi', 'wasteland']);
+    expect(WORLD_IDS).toEqual(['stoneage', 'classical', 'nile', 'firstcities', 'ironage', 'medieval', 'norse', 'fantasy', 'caravan', 'steppe', 'eastasia', 'southasia', 'southseas', 'africa', 'americas', 'renaissance', 'sail', 'frontier', 'gaslight', 'gothic', 'interwar', 'modern', 'scifi', 'wasteland']);
     for (const id of WORLD_IDS) {
       const w = WORLDS[id];
       expect(w.eras.length, id).toBeGreaterThan(0);
@@ -122,6 +122,22 @@ describe('worlds', () => {
     expect(randomWardrobe(5, { theme: 'historic' })).toEqual(asked('historic'));
   });
 
+  it('keeps Rome, the Nile and the ages to come out of an iron-age village', () => {
+    const among = { world: 'ironage' } as const;
+    const held = new Set(SLOTS.flatMap((s) => listParts(s, among)));
+    // the dress of the other peoples of its time, whatever it is filed under beside
+    for (const world of ['classical', 'nile', 'firstcities'] as const)
+      for (const p of SLOTS.flatMap((s) => listParts(s, { world })))
+        if (filings(p).some((f) => f.eras?.includes('ancient') && f.cultures && !f.cultures.includes('europe'))) expect(held.has(p), `${p.slot}/${p.id}`).toBe(false);
+    // (these were once anyone's)
+    for (const [slot, id] of [['top', 'wraprobe'], ['hair', 'nilewig'], ['hair', 'wig'], ['hat', 'bowler']] as const) expect(held.has(getPart(slot, id)!), `${slot}/${id}`).toBe(false);
+    for (let seed = 1; seed <= 300; seed++) {
+      const on = worn(randomConfig(seed, { ...among, walk: WALKS[seed % WALKS.length] }).parts);
+      for (const slot of ['top', 'bottom', 'boots']) expect(on.some((p) => p.slot === slot), `${seed} ${slot}`).toBe(true);
+      for (const p of on) expect(held.has(p), `${seed} ${p.slot}/${p.id}`).toBe(true);
+    }
+  });
+
   it('says what each world holds, and which stand', () => {
     const cat = describeCatalogue();
     expect(cat.worlds.map((w) => w.id)).toEqual(WORLD_IDS);
@@ -158,8 +174,7 @@ describe('worlds', () => {
       // the piece that makes a preset what it is, on the body, is of its world's time or of its people (the rest may be borrowed)
       for (const name of g.names) {
         const top = worn(PRESETS[name].parts as Record<string, unknown>).find((p) => p.slot === 'top');
-        // (the northman of the classical world is in mail from an age not yet come)
-        if (!top || !(erasIn(top) || culturesIn(top)) || name === 'Northman') continue;
+        if (!top || !(erasIn(top) || culturesIn(top))) continue;
         const w = WORLDS[g.world];
         if (!(belongs(top, { era: w.eras, genres: 'all' }) || (w.cultures.length > 0 && belongs(top, { culture: w.cultures, genres: 'all' }) && !!culturesIn(top)))) astray.push(`${name} in ${g.world}`);
       }

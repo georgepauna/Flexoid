@@ -76,11 +76,17 @@ function span(words: string): Era[] {
   return out;
 }
 
+/**
+ * The worlds, oldest first. The ids are the shared ones, with one left out on purpose: `alien`, which a library of
+ * buildings has for what was not built by people. Everybody here is a person, so there is nobody to dress for it, and
+ * as a world it would hold the people of `scifi` under another name.
+ */
 export const WORLDS = {
   stoneage: world('Stone age', 'prehistoric'),
   classical: world('Classical antiquity', 'ancient', 'mediterranean'),
   nile: world('Kingdoms of the Nile', 'ancient', 'nile'),
   firstcities: world('The first cities', 'ancient', 'mideast'),
+  ironage: world('Iron-age Europe', 'ancient', 'europe'),
   medieval: world('Medieval Europe', 'medieval', 'europe'),
   norse: world('The Norse north', 'medieval', 'norse'),
   fantasy: world('Fantasy realm', 'medieval-renaissance', 'europe', 'fantasy'),

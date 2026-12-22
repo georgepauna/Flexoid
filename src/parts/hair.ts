@@ -8,6 +8,7 @@ import { faceInfo } from '../body/body';
 import { CZ, napeSide, napeSkin } from '../body/nape';
 import { ChannelDef, Ctx, PartDef, PartShape, registerPart } from './types';
 import { topLayer } from './util';
+import { filed } from './worlds';
 
 /** Head angles: the character's left is 0°, front 90°, right 180°, back 270°. */
 export const FRONT = 90 * DEG;
@@ -1197,6 +1198,8 @@ hairPart(
     for (const sx of [1, -1]) strand(c.m('band'), [0, 0.5, 1].map((f) => k.clone().add(new Vector3(sx * 0.012 * hs * (0.4 + f), -0.05 * hs * f, -0.004 * hs * f))), [n, n, n], () => 0.007 * hs, () => 0.0015 * hs, swung, 1);
   },
   { main: { label: 'Wig', color: '#e8e4d8', kind: 'hair' }, band: { label: 'Ribbon', color: '#1c1c22', kind: 'cloth' } },
+  undefined,
+  { ...filed('sail-wasteland') },
 );
 
 /** A knot of hair wound round, standing on the head at `p` along `n`. */
@@ -1626,6 +1629,10 @@ hairPart(
     curtain(c, 'main', { lies: true, a0: 52, top: T(c, 0.62), bottom: (a) => edge(a) + 0.012 * d.hs, cols: 40, rows: 6, gap: gapOf(c, BOB_GAP), ...underHat(c), thick: 0.024, curl: 0.02, hang: T(c, 0.5) });
     hangRing(c, s, 40, 51, { w: 0.0115, h: 0.0065, gap: gapOf(c, BOB_GAP), top: T(c, 0.62), hang: T(c, 0.5), curl: 0.02, segs: 9, cut: 16 }, edge, 0);
   },
+  HAIR,
+  undefined,
+  // (the river kingdoms' in its own day; after that a wig like another, and hair goes anywhere)
+  { ...filed('ancient nile | medieval-wasteland') },
 );
 
 hairPart(
