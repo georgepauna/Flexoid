@@ -622,6 +622,9 @@ export const underBriefsCovers = (c: Ctx): Cover[] => (slips(c) ? [seatCover(c, 
 
 // ---- skirts --------------------------------------------------------------------
 
+/** A place on the cloth of a skirt: by angle, by how far down (0 the waist, 1 the hem) and how far off it, with the weights of the cloth there. */
+export type Sewn = (theta: number, v: number, lift?: number) => { p: Vector3; n: Vector3; s: Skin };
+
 export interface SkirtOpts {
   /** Heights (reference metres above the floor) of the waist seam and hem. */
   top: number;
@@ -686,7 +689,9 @@ export interface SkirtOpts {
    * it by angle and by how far down it is (0 the waist, 1 the hem), `lift` off it. It gives the weights of the cloth
    * there: with those of the hips or a leg a small thing low on a skirt parts from it at the first step.
    */
-  sewn?: (at: (theta: number, v: number, lift?: number) => { p: Vector3; n: Vector3; s: Skin }) => void;
+  sewn?: (at: Sewn) => void;
+  /** Draws nothing: only `sewn` is called (`overCloth`). */
+  unseen?: boolean;
   /**
    * An open skirt whose fronts a hand can sweep back: 0..1, how much of what the legs carry of the cloth, from a little
    * behind each side seam forward, goes to that side's skirt bone instead (`LeftSkirt`, `RightSkirt`: on the thigh,
@@ -823,7 +828,7 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
   const rows = vs ? vs.length - 1 : Math.max(2, Math.round((o.rows ?? Math.max(6, (o.top - o.hem) * 26)) * c.detail * (v1 - v0)));
   const total = rows + (lip ? 2 : 0);
   // a worn hem: the whole skirt and every trim on it share one ragged edge
-  if (!o.range || o.range[1] >= 1 || o.range[0] <= 0) c.tears.noteSkirt();
+  if (!o.unseen && (!o.range || o.range[1] >= 1 || o.range[0] <= 0)) c.tears.noteSkirt();
   const rag = o.whole ? null : c.tears.hemRag(channel, o.cols ?? (o.pleats ? o.pleats * 4 : 32));
   const own = c.n(rag && !(o.cols && o.cols <= 4) ? rag.cols : (o.cols ?? (o.pleats ? o.pleats * 4 : 32)));
   let ths: number[] | null = null;
@@ -851,8 +856,8 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
   // Over full trousers it lies on their fullest, which is more than the room a skirt keeps from them at rest: they came through the lap of whoever sat.
   const layer = slot === 'top' || slot === 'bottom' ? Math.max(o.offset, 0.006) : 0.006;
   const keep = laid?.keep ?? Math.max(layer + trouserRoom(c, o) + (o.room !== false && c.has('bottom', 'full') ? 0.018 : 0.003), under && under + 0.006) + 0.002 / (c.detail * c.detail);
-  if (!o.range && !on) c.cut.push({ shape: o, lines: { rows, cols, theta: o.theta }, keep });
-  if (!o.range && (slot === 'top' || slot === 'bottom')) c.hung.push({ slot, shape: o, lines: on ?? { rows, cols, theta: o.theta }, keep });
+  if (!o.range && !on && !o.unseen) c.cut.push({ shape: o, lines: { rows, cols, theta: o.theta }, keep });
+  if (!o.range && !o.unseen && (slot === 'top' || slot === 'bottom')) c.hung.push({ slot, shape: o, lines: on ?? { rows, cols, theta: o.theta }, keep });
   const ragDepth = rag ? Math.min(rag.depth, (o.top - o.hem) * 0.45) : 0;
   const kneeY = d.hipY - d.legU;
   const stiff = o.stiff ?? 0;
@@ -1022,6 +1027,46 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
     point(tl + step, vu, inLip, qa).add(point(tl, vu + dv, inLip, qb)).sub(point(tl, vu, inLip, qb)).sub(point(tl + step, vu + dv, inLip, qb));
     return qa.x * nx + qa.z * nz;
   };
+  /** Where a point of the cloth is as it is drawn; on another skirt's lines `held` has its weights. */
+  const lie = (theta: number, v: number, inLip: boolean, out: Vector3): void => {
+    if (!on) {
+      point(theta, v, inLip, out);
+      return;
+    }
+    // an edge between the other skirt's lines lies on the flat of its cells, not on the shape they were cut from
+    const [va, vb, fv] = cell(v, 1 / on.rows, 0);
+    const [ta, tb, ft] = teeth ? [theta, theta, 0] : cell(theta, step, a0);
+    held.fill(0);
+    // (the piece of the front its nearest row is of: corners of two pieces would be eight bones)
+    piece = point(ft < 0.5 ? ta : tb, fv < 0.5 ? va : vb, false, qa, true).y;
+    corner(ta, va, inLip, out, (1 - ft) * (1 - fv));
+    if (ft) out.lerp(corner(tb, va, inLip, qa, ft * (1 - fv)), ft);
+    if (fv) {
+      corner(ta, vb, inLip, qb, (1 - ft) * fv);
+      if (ft) qb.lerp(corner(tb, vb, inLip, qa, ft * fv), ft);
+      out.lerp(qb, fv);
+    }
+    if (!ft && !fv) return;
+    // an edge that crosses cells has to clear their ridges
+    const r = hyp(out.x, out.z) || 1;
+    const nx = out.x / r;
+    const nz = out.z / r;
+    const dv = 1 / on.rows;
+    const lift = !ft ? Math.max(ridge(ta - step, va, inLip, nx, nz), ridge(ta, va, inLip, nx, nz)) * fv * (1 - fv) : !fv ? Math.max(ridge(ta, va - dv, inLip, nx, nz), ridge(ta, va, inLip, nx, nz)) * ft * (1 - ft) : ridge(ta, va, inLip, nx, nz) * Math.max(fv * (1 - fv), ft * (1 - ft));
+    if (lift > 0) {
+      out.x += nx * lift;
+      out.z += nz * lift;
+    }
+  };
+  const place: Sewn = (theta, v, lift = 0) => {
+    const e = 0.03, p = new Vector3(), n = point(theta - e, v, false, new Vector3()).sub(point(theta + e, v, false, p)), up = point(theta, Math.max(0, v - 0.02), false, new Vector3()).sub(point(theta, Math.min(1, v + 0.02), false, p));
+    n.crossVectors(up, n).normalize();
+    lie(theta, v, false, p);
+    if (n.x * p.x + n.z * p.z < 0) n.negate();
+    const s = Float32Array.from(on ? held : skinOf(p)) as unknown as Skin;
+    return { p: p.addScaledVector(n, lift), n, s };
+  };
+  if (o.unseen) return void o.sewn?.(place);
   sheet(
     sink,
     total,
@@ -1032,34 +1077,7 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
       const inLip = i > rows;
       const v = vs && i <= rows ? vs[i] : v0 + (v1 - v0) * (i <= rows ? i / rows : i === rows + 1 ? 1 : 0.97);
       const theta = ths ? ths[Math.round(u * cols)] : th0 + (th1 - th0) * u;
-      if (!on) {
-        point(theta, v, inLip, out);
-        return;
-      }
-      // an edge between the other skirt's lines lies on the flat of its cells, not on the shape they were cut from
-      const [va, vb, fv] = cell(v, 1 / on.rows, 0);
-      const [ta, tb, ft] = teeth ? [theta, theta, 0] : cell(theta, step, a0);
-      held.fill(0);
-      // (the piece of the front its nearest row is of: corners of two pieces would be eight bones)
-      piece = point(ft < 0.5 ? ta : tb, fv < 0.5 ? va : vb, false, qa, true).y;
-      corner(ta, va, inLip, out, (1 - ft) * (1 - fv));
-      if (ft) out.lerp(corner(tb, va, inLip, qa, ft * (1 - fv)), ft);
-      if (fv) {
-        corner(ta, vb, inLip, qb, (1 - ft) * fv);
-        if (ft) qb.lerp(corner(tb, vb, inLip, qa, ft * fv), ft);
-        out.lerp(qb, fv);
-      }
-      if (!ft && !fv) return;
-      // an edge that crosses cells has to clear their ridges
-      const r = hyp(out.x, out.z) || 1;
-      const nx = out.x / r;
-      const nz = out.z / r;
-      const dv = 1 / on.rows;
-      const lift = !ft ? Math.max(ridge(ta - step, va, inLip, nx, nz), ridge(ta, va, inLip, nx, nz)) * fv * (1 - fv) : !fv ? Math.max(ridge(ta, va - dv, inLip, nx, nz), ridge(ta, va, inLip, nx, nz)) * ft * (1 - ft) : ridge(ta, va, inLip, nx, nz) * Math.max(fv * (1 - fv), ft * (1 - ft));
-      if (lift > 0) {
-        out.x += nx * lift;
-        out.z += nz * lift;
-      }
+      lie(theta, v, inLip, out);
     },
     (p) => (on ? held : skinOf(p)),
     (p) => _n.set(p.x, 0, p.z),
@@ -1068,14 +1086,31 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
   // hanging cloth is not cut by the tears of what it hangs over
   c.tears.exempt(sink, i0, sink.idx.length);
   sink.loose.push(first, sink.count);
-  o.sewn?.((theta, v, lift = 0) => {
-    const e = 0.03, p = new Vector3(), n = point(theta - e, v, false, new Vector3()).sub(point(theta + e, v, false, p)), up = point(theta, Math.max(0, v - 0.02), false, new Vector3()).sub(point(theta, Math.min(1, v + 0.02), false, p));
-    n.crossVectors(up, n).normalize();
-    point(theta, v, false, p);
-    if (n.x * p.x + n.z * p.z < 0) n.negate();
-    const s = Float32Array.from(skinOf(p)) as unknown as Skin;
-    return { p: p.addScaledVector(n, lift), n, s };
-  });
+  // (a trim made of the options of the skirt it lies on does not sew everything on again)
+  if (!o.sewn || o.range) return;
+  // on the cloth as it was drawn, flat between its lines: on the shape it was cut from, what is sewn on sinks where a leg bends it
+  if (on) o.sewn(place);
+  else skirt(c, channel, { ...o, on: { rows, cols, theta: o.theta }, unseen: true });
+}
+
+/**
+ * What hangs over the skirts that are worn and moves with them (the panel of a belt, a long chain): a place by angle and
+ * height, `lift` off the outermost cloth there, with the weights of that cloth. Null where no skirt is worn. (On a bone
+ * of the belt it stays behind as soon as a leg comes forward, which in `Idle` is 7 cm already.)
+ */
+export function overCloth(c: Ctx): ((theta: number, y: number, lift?: number) => ReturnType<Sewn>) | null {
+  const all: { at: Sewn; shape: SkirtOpts }[] = [];
+  for (const slot of ['top', 'bottom'] as const) {
+    const h = c.hung.find((x) => x.slot === slot && !x.shape.theta);
+    if (h) skirt(c, 'main', { ...h.shape, on: h.lines, whole: true, unseen: true, sewn: (at) => all.push({ at, shape: h.shape }) });
+  }
+  if (!all.length) return null;
+  const hem = (o: SkirtOpts, th: number) => o.hem - (o.hemFn ? o.hemFn(th) : 0);
+  return (th, y, lift = 0) => {
+    const h = all.find((x) => y >= hem(x.shape, th)) ?? all.reduce((a, b) => (hem(b.shape, th) < hem(a.shape, th) ? b : a)), low = hem(h.shape, th), q = h.at(th, clamp((h.shape.top - y) / (h.shape.top - low), 0, 1), lift);
+    if (y < low) q.p.y += y - low;
+    return q;
+  };
 }
 
 /**

@@ -170,6 +170,9 @@ describe('worlds', () => {
       ['steppe', [['top', 'sheepcoat'], ['top', 'feltvest'], ['bottom', 'ridingtrousers'], ['boots', 'feltboots'], ['hat', 'pointedcap'], ['hip', 'bowcase']], ['medieval', 'norse', 'caravan', 'eastasia']],
       ['southasia', [['top', 'courtcoat'], ['top', 'tiedjacket'], ['bottom', 'bunchtrousers'], ['boots', 'workedshoes'], ['hat', 'studcap'], ['hip', 'punchdagger']], ['medieval', 'eastasia', 'africa', 'americas']],
       ['africa', [['top', 'stripsmock'], ['top', 'quiltarmour'], ['bottom', 'drawbreeches'], ['boots', 'hidesandals'], ['hat', 'herdhat'], ['back', 'hideshield']], ['medieval', 'southasia', 'southseas', 'americas']],
+      ['southseas', [['top', 'barkwrap'], ['top', 'fibrearmour'], ['bottom', 'barkkilt'], ['boots', 'cordsandals'], ['hat', 'leafvisor'], ['cape', 'feathercloak']], ['medieval', 'southasia', 'africa', 'eastasia']],
+      ['nile', [['top', 'linenshirt'], ['top', 'bandcuirass'], ['bottom', 'starchedkilt'], ['boots', 'reedsandals'], ['hat', 'bagkerchief'], ['back', 'cowhideshield']], ['classical', 'firstcities', 'ironage', 'africa']],
+      ['firstcities', [['top', 'tasseltunic'], ['top', 'fringedshawl'], ['bottom', 'fringekilt'], ['boots', 'heelsandals'], ['hat', 'rollcap'], ['back', 'wickershield']], ['classical', 'nile', 'ironage', 'caravan']],
     ] as const) {
       expect(worldHolds(world), world).toMatchObject({ standing: true });
       for (const [slot, id] of own) {
@@ -188,7 +191,8 @@ describe('worlds', () => {
     // (starred: it stands)
     expect(catalogueText()).toContain('- norse*: The Norse north (medieval; norse)');
     expect(catalogueText()).toContain('- steppe*: Riders of the steppe (medieval, renaissance; steppe)');
-    expect(catalogueText()).toContain('- southseas: ');
+    // (a star: it stands on a wardrobe of its own, which every world does)
+    for (const w of WORLD_IDS) expect(catalogueText()).toContain(`- ${w}*: `);
     const schema = configSchema({ world: 'eastasia' }, { colors: 'none' }) as { properties: { parts: { properties: Record<string, { enum: string[] }> } } };
     expect(schema.properties.parts.properties.hat.enum).toEqual([...listParts('hat', { world: 'eastasia' }).map((p) => p.id), 'none']);
     expect(validateConfig({ parts: { hat: 'tricorn', top: 'kimono', bottom: 'hakama' } }, { world: 'eastasia' }).changes.map((c) => c.path)).toEqual(['parts.hat']);

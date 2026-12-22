@@ -1737,7 +1737,7 @@ registerPart({
 // ---- masks -----------------------------------------------------------------------------
 
 /** A gap that keeps a face covering clear of the nose, spread wider than the nose itself the way stretched cloth or leather is. */
-function faceGap(c: Ctx, base: number, spreadBy = 1): Fit {
+export function faceGap(c: Ctx, base: number, spreadBy = 1): Fit {
   const head = c.t.head;
   const p = new Vector3();
   const n = new Vector3();
@@ -2203,8 +2203,10 @@ function offSkirts(c: Ctx, th: number, y: number): number {
   let r = 0;
   for (const { shape: o } of c.skirts) {
     if (y > o.top || y < o.hem - 0.02) continue;
-    const below = smoothstep(o.top, o.hem, y), q = torso.pos(Math.max(torso.tOf(y), torso.m('hips')), th, new Vector3());
-    r = Math.max(r, hyp(q.x, q.z) * (1 + o.flare * below + 0.12 * Math.max(0, hips - y)) + o.offset + 0.7 * (o.pleats ? o.pleatDepth ?? 0.012 : 0) * below + 0.002);
+    const below = smoothstep(o.top, o.hem, y), q = torso.pos(Math.max(torso.tOf(y), torso.m('hips')), th, new Vector3()), fold = 0.7 * (o.pleats ? o.pleatDepth ?? 0.012 : 0) * below + 0.002;
+    // (the cloth where it really is, held off the thighs and the seat: the line of the hips alone runs under it halfway down)
+    const cloth = onSkirt(c, { ...o, pleats: 0 }, th, y).p;
+    r = Math.max(r, hyp(q.x, q.z) * (1 + o.flare * below + 0.12 * Math.max(0, hips - y)) + o.offset + fold, hyp(cloth.x, cloth.z) + fold);
   }
   return r;
 }

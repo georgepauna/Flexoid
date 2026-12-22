@@ -29,7 +29,7 @@ const BRASS = '#c99a3f', SHELL = '#efe6d2';
 const _p = new Vector3(), _n = new Vector3();
 
 /** A cowrie: a small pale shell with a dark slit down it. */
-function cowrie(c: Ctx, p: Vector3, n: Vector3, up: Vector3, s: Skin, k = 1): void {
+export function cowrie(c: Ctx, p: Vector3, n: Vector3, up: Vector3, s: Skin, k = 1): void {
   const side = new Vector3().crossVectors(up, n).normalize(), v = new Vector3().crossVectors(n, side).normalize();
   sweep(c.m('shell'), [-1, -0.5, 0, 0.5, 1].map((f) => p.clone().addScaledVector(v, f * 0.0078 * k).addScaledVector(n, 0.0012 * k)), (f): [number, number] => { const q = Math.sqrt(Math.max(0.04, 1 - Math.pow(2 * f - 1, 2))); return [0.0062 * k * q, 0.0042 * k * q]; }, s, { cols: 7, caps: true, up: side });
   sweep(c.m('ink'), [p.clone().addScaledVector(v, -0.0048 * k).addScaledVector(n, 0.0051 * k), p.clone().addScaledVector(v, 0.0048 * k).addScaledVector(n, 0.0051 * k)], 0.0009 * k, s, { cols: 4 });
