@@ -39,7 +39,7 @@ describe('a face that moves', () => {
   const drop = (m: SkinnedMesh) => (m.morphTargetDictionary && 'mouthOpen' in m.morphTargetDictionary ? -shape(m, 'mouthOpen').reduce((lo, v, i) => (i % 3 === 1 ? Math.min(lo, v) : lo), 0) : 0);
 
   const SHAPES_OF_HEAD = Object.fromEntries(HEAD_SHAPES.map((n, i) => [n, i]));
-  const MOUTH = ['mouthOpen', 'smile', 'frown', 'stretch', 'pucker', 'sneer', 'smirkLeft', 'smirkRight', 'press', 'pout'];
+  const MOUTH = ['mouthOpen', 'smile', 'frown', 'stretch', 'pucker', 'sneer', 'smirkLeft', 'smirkRight', 'press', 'pout', 'bare', 'puff'];
 
   it('builds no shapes until they are asked for, then those of the head on the head and of the eyes on the eyes, and keeps them through a rebuild', () => {
     const f = new Flexoid(PRESETS.Farmer, { faceResolution: 64 });
@@ -96,10 +96,12 @@ describe('a face that moves', () => {
       const lips: [number, number][] = [];
       for (let i = 0; i < pos.count; i++) {
         const y = pos.getY(i), z = pos.getZ(i), dy = open[i * 3 + 1], dz = open[i * 3 + 2];
-        expect(open[i * 3], `${name}: nothing goes sideways`).toBe(0);
-        expect(dy, `${name}: nothing goes up`).toBeLessThanOrEqual(0);
+        // (a mouth that opens draws its corners in a little, and lifts the upper lip off the teeth)
+        expect((-open[i * 3] * Math.sign(pos.getX(i))) / u, `${name}: in towards the middle, mm`).toBeLessThan(3.2);
+        expect((-open[i * 3] * Math.sign(pos.getX(i))) / u, `${name}: and nothing out, mm`).toBeGreaterThan(-0.01);
+        expect(dy / u, `${name}: up, mm`).toBeLessThan(1.4);
         // the skull, the nose and everything behind the ears keep still
-        if (y > (d.chinY + 0.45 * d.hh) * K || z < d.headZ * K || (Math.abs(pos.getX(i)) < 12 * u && y > (d.chinY + 0.27 * d.hh) * K)) expect(Math.hypot(dy, dz), `${name}: vertex ${i} at ${((y / K - d.chinY) / d.hh).toFixed(2)} of the head`).toBe(0);
+        if (y > (d.chinY + 0.45 * d.hh) * K || z < d.headZ * K || (Math.abs(pos.getX(i)) < 12 * u && y > (d.chinY + 0.27 * d.hh) * K)) expect(Math.hypot(dy, dz) / u, `${name}: vertex ${i} at ${((y / K - d.chinY) / d.hh).toFixed(2)} of the head, mm`).toBeLessThan(0.05);
         if (Math.abs(pos.getX(i)) < 0.3 * u && z > (d.headZ + 0.05 * d.hh) * K && Math.abs(y / K - line) < 0.03 * d.hh) lips.push([y, dy]);
       }
       // down the middle of the face: lips that touched stand apart
@@ -339,7 +341,7 @@ describe('a face that moves', () => {
     const mesh = (name: string) => json.meshes[json.nodes.find((n: { name: string }) => n.name === name).mesh];
     expect(mesh('body_head').extras.targetNames).toEqual([...HEAD_SHAPES]);
     expect(mesh('body_head').weights).toEqual(HEAD_SHAPES.map(() => 0));
-    expect(mesh('body_head').primitives[0].targets.map((t: object) => Object.keys(t))).toEqual(HEAD_SHAPES.map(() => ['POSITION']));
+    expect(mesh('body_head').primitives[0].targets.map((t: object) => Object.keys(t))).toEqual(HEAD_SHAPES.map(() => ['POSITION', 'NORMAL']));
     expect(mesh('body_eye').extras.targetNames).toEqual([...EYE_SHAPES]);
     expect(mesh('beard_main').extras.targetNames).toEqual(MOUTH);
     expect(mesh('body_skin').primitives[0].targets, 'only the face has shapes').toBeUndefined();

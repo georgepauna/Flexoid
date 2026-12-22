@@ -3,7 +3,7 @@ import { SkinnedMesh, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import '../src/node';
 import { PRESETS, SPEECH_PACE, speechOf } from '../src/index';
-import { CLIP_INFO, ClipName, exportGLB, Expression, EXPRESSION_FAMILIES, EXPRESSIONS, EYE_SHAPES, FACE_NAMES, FACE_SHAPES, FACES, faceAt, FaceTrack, Flexoid, GAZE, GLANCES } from '../src/index';
+import { CLIP_INFO, ClipName, exportGLB, Expression, EXPRESSION_FAMILIES, EXPRESSIONS, EYE_SHAPES, FACE_NAMES, FACE_SHAPES, FACES, faceAt, FaceTrack, Flexoid, FlexoidConfig, GAZE, GLANCES } from '../src/index';
 
 /** The same file with its pictures left out of the JSON: Node decodes none, and three's loader would stop at the first. */
 function noPictures(glb: ArrayBuffer): ArrayBuffer {
@@ -58,6 +58,78 @@ describe('expressions', () => {
       expect(g.dart ?? 1, name).toBeGreaterThanOrEqual(0);
       expect(g.blinks ?? 1, name).toBeGreaterThanOrEqual(0);
     }
+  });
+
+  it('smile with the cheeks: they come up and out, and the corners of the mouth level off', () => {
+    for (const config of [{}, { features: 'fine', frame: 'feminine' }, { features: 'heavy' }, { age: 'child' }] as FlexoidConfig[]) {
+      const f = new Flexoid(config, { faceResolution: 64 }), face = f.expression, what = JSON.stringify(config);
+      const u = mm(f), head = part(f, 'body_head'), g = (f as any).headGrid, s = shape(head, 'smile'), normals = head.geometry.morphAttributes.normal!;
+      // of the grid: a vertex of the mesh, by row and by the column nearest a place across the face
+      const vertex = (i: number, x: number) => {
+        let best = 0, d = Infinity;
+        for (let j = 0; j < g.cols; j++) if (Math.abs(g.ang[j]) < 90 && Math.abs(g.X[i * g.cols + j] - x) < d) (d = Math.abs(g.X[i * g.cols + j] - x)), (best = j);
+        return g.base + i * (g.cols + 1) + best;
+      };
+      const w = g.mouth.w, corner = vertex(g.row.lineU, w), middle = vertex(g.row.lineU, 0);
+      expect(s[corner * 3 + 1] / u, `${what}: a corner up, mm`).toBeGreaterThan(3);
+      expect(s[corner * 3 + 1] / u, `${what}: and no hook, mm`).toBeLessThan(9);
+      expect(s[corner * 3] / u, `${what}: and out, mm`).toBeGreaterThan(2);
+      expect(s[middle * 3 + 1], `${what}: the middle less`).toBeLessThan(0.6 * s[corner * 3 + 1]);
+      // the ball of the cheek, between the mouth and the eye: out of the face by more than anything beside the mouth
+      let ball = 0;
+      for (let i = g.row.base; i < g.row.eyeLo; i++) for (let j = 0; j < g.cols; j++) if (Math.abs(g.ang[j]) < 90) ball = Math.max(ball, s[(g.base + i * (g.cols + 1) + j) * 3 + 2]);
+      expect(ball / u, `${what}: the cheek comes forward, mm`).toBeGreaterThan(3);
+      // and it is lit as it stands
+      expect(normals.map((a) => a.name), what).toEqual(head.geometry.morphAttributes.position!.map((a) => a.name));
+      expect(Math.max(...(normals.find((a) => a.name === 'smile')!.array as Float32Array)), what).toBeGreaterThan(0.1);
+      // blown out, the cheeks stand to the side
+      const puff = shape(head, 'puff');
+      expect(Math.max(...puff.filter((_, i) => i % 3 === 0)) / u, `${what}: puffed, mm`).toBeGreaterThan(5);
+      void face;
+      f.dispose();
+    }
+  });
+
+  it('have a mouth with an inside: shut it is one line, and open the upper teeth stay with the skull and the lower go with the jaw', () => {
+    const f = new Flexoid({}, { faceResolution: 64 });
+    void f.expression;
+    const u = mm(f), head = part(f, 'body_head'), g = (f as any).headGrid, at = head.geometry.getAttribute('position'), open = shape(head, 'mouthOpen');
+    const v = (row: number, j: number) => g.base + row * (g.cols + 1) + j, mid = g.cols / 2;
+    let past = 0;
+    for (let j = 0; j < g.cols; j++) {
+      if (Math.abs(g.ang[j]) >= 90) continue;
+      if (Math.abs(g.X[g.row.lineM * g.cols + j]) < g.mouth.w) {
+        expect(at.getY(v(g.row.lineU, j)) - at.getY(v(g.row.lineL, j)), 'shut lips meet').toBeCloseTo(0, 6);
+        for (let i = g.row.lineL + 1; i < g.row.lineU; i++) expect(at.getZ(v(i, j)), 'and the mouth is behind them').toBeLessThanOrEqual(at.getZ(v(g.row.lineU, j)) + 1e-6);
+      } else {
+        // (past the corners those rows are skin, one above the other: out of order they would lie folded, and show as a slit)
+        past++;
+        for (let i = g.row.lineL; i < g.row.lineU; i++) for (const k of [0, 1]) expect(at.getY(v(i + 1, j)) + k * open[v(i + 1, j) * 3 + 1] - at.getY(v(i, j)) - k * open[v(i, j) * 3 + 1], `row ${i}, column ${j}`).toBeGreaterThan(-1e-7);
+      }
+    }
+    expect(past).toBeGreaterThan(20);
+    expect(Math.abs(open[v(g.row.bitU, mid) * 3 + 1]) / u, 'the upper teeth, mm').toBeLessThan(0.1);
+    expect(-open[v(g.row.bitL, mid) * 3 + 1] / u, 'the lower teeth, mm').toBeGreaterThan(9);
+    f.dispose();
+  });
+
+  it('give way to words: lips that meet for an m or a b meet, whatever the face holds them at', () => {
+    const f = new Flexoid({}, { faceResolution: 64 }), face = f.expression;
+    face.blinking = face.wandering = face.acting = false;
+    face.face = 'laugh';
+    face.settle();
+    const wide = face.shown.shapes.mouthOpen, seen: number[] = [];
+    expect(face.shown.shapes.bare, 'a laugh shows its teeth').toBeGreaterThan(0.4);
+    for (let t = 0, end = face.say('Mama, a bomb, a map'); t < end; t += 1 / 60) face.update(1 / 60), seen.push(face.shown.shapes.mouthOpen);
+    expect(Math.min(...seen) / wide, 'shut for the m').toBeLessThan(0.35);
+    expect(Math.max(...seen.slice(20)) / wide, 'and open for the a').toBeGreaterThan(0.6);
+    for (let t = 0; t < 2; t += 1 / 60) face.update(1 / 60);
+    expect(face.shown.shapes.mouthOpen, 'then the laugh again').toBeCloseTo(wide, 2);
+    // a smile that reaches the eyes
+    face.face = 'smile';
+    face.settle();
+    expect(face.shown.shapes.squint).toBeGreaterThan(0.1);
+    f.dispose();
   });
 
   it('are worn on the side of the face: a brow cocked, a corner up, one eye shut, the eyes aside', () => {

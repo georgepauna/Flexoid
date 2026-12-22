@@ -35,6 +35,10 @@ export class Sink {
   grids: number[] = [];
   /** Vertex ranges (start, end) of cloth that hangs free of the body and so hides nothing for good: skirts, cloaks. */
   loose: number[] = [];
+  /** Vertex ranges (start, end) that are out of sight at rest and come to light when a face shape moves what is before them (the teeth): a build with a face keeps them. */
+  shown: number[] = [];
+  /** Lines as in `forms`, that only a build whose face moves has a use for: the edges of the lips and of the teeth. */
+  moving: number[] = [];
   /**
    * For a build that thins its grids (the game build): lines that hold a feature together and never go, as
    * (grid, axis, line) triples with the grid's place in `grids`, axis 0 for a row and 1 for a column; and

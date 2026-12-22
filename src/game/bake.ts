@@ -170,6 +170,9 @@ export interface GameArrays {
   index: Uint16Array | Uint32Array;
   /** With `face`: the shapes laid over the pieces, by name, as offsets for every vertex (morph targets). */
   shapes: Record<string, Float32Array> | null;
+  /** At levels 0 and 1: what the shapes that do anything of the kind do to the normals and to the colours of the skin, by the same names. A cheek that swells is seen by the light on it, not by its outline; further off it is not seen. */
+  turns: Record<string, Float32Array> | null;
+  tints: Record<string, Float32Array> | null;
 }
 /**
  * A game build as plain arrays: all of the work done, nothing of three.js in it. So it can be
@@ -466,6 +469,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
   // shapes laid over the pieces (`shapeFace`) go with their vertices
   const moves = (p: GamePiece): BufferAttribute[] => (opts.face ? ((p.geometry.morphAttributes.position as BufferAttribute[] | undefined) ?? []) : []);
   const shapeNames = [...new Set(all.flatMap((p) => moves(p).map((m) => m.name)))];
+  const close = opts.lod <= 1, also = (p: GamePiece, what: 'normal' | 'color', name: string) => (close && opts.face ? ((p.geometry.morphAttributes[what] as BufferAttribute[] | undefined)?.find((m) => m.name === name)?.array ?? null) : null);
   let from = 0;
   for (const p of pieces) if (!p.thing || p.home) from += (p.geometry.index?.count ?? 0) / 3;
 
@@ -515,6 +519,11 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     const covered = findCovered(field, cover, 0.03 * K, [0.01 * K, 0.035 * K], fine, 0.06 * K);
     // (what of a surface is inside a limb that will be sewn to it is out of sight as well: nothing is spent on it)
     used.forEach((p, i) => {
+      // (and what a face shape brings to light is not hidden for good)
+      for (let k = 0; k < p.sink.shown.length && moves(p).length; k += 2) {
+        const ix = cover[i].idx, hid = covered.hidden[i], in_ = (v: number) => v >= p.sink.shown[k] && v < p.sink.shown[k + 1];
+        for (let t = 0; t < ix.length; t += 3) if (in_(ix[t]) && in_(ix[t + 1]) && in_(ix[t + 2])) hid[t / 3] = 0;
+      }
       for (const s of p.sink.sews) {
         const under = new Set(s.buried), ix = cover[i].idx, hid = covered.hidden[i];
         for (let t = 0; t < ix.length; t += 3) if (under.has(ix[t]) && under.has(ix[t + 1]) && under.has(ix[t + 2])) hid[t / 3] = 1;
@@ -560,9 +569,9 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
 
     // 2. thin to the budget, or to what may be lost
     // (the lines that stay: a part's own, and those of its small forms that this build shows)
-    const framed = (s: Sink): number[] => {
-      const out = s.frame.slice();
-      for (let k = 0; k < s.forms.length; k += 4) if (s.forms[k + 3] >= opts.smallest) out.push(s.forms[k], s.forms[k + 1], s.forms[k + 2]);
+    const framed = (p: GamePiece): number[] => {
+      const s = p.sink, out = s.frame.slice(), small = moves(p).length ? [...s.forms, ...s.moving] : s.forms;
+      for (let k = 0; k < small.length; k += 4) if (small[k + 3] >= opts.smallest) out.push(small[k], small[k + 1], small[k + 2]);
       return out;
     };
     const painted = (p: GamePiece) => (p.material.vertexColors ? (p.geometry.getAttribute('color')?.array as ArrayLike<number> | undefined) : undefined);
@@ -613,7 +622,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
       }
       return out;
     };
-    const mesh = used.map((p, i) => ({ pos: arr(p, 'position'), si: arr(p, 'skinIndex'), sw: arr(p, 'skinWeight'), poses: poses.map((b) => swung(arr(p, 'position'), arr(p, 'skinIndex'), arr(p, 'skinWeight'), b)), idx: cover[i].idx, grids: p.sink.grids, hidden: covered.hidden[i], care: p.key === 'body_head' ? 2.5 : p.key === 'body_eye' ? 4 : target && FACE_WEAR.test(p.key) ? 3 : 1, cares: cares[i], sides: cares[i].map((c) => (c > 1 ? 6 : 3)), col: painted(p), moves: moves(p).map((m) => m.array as ArrayLike<number>), paint: picture(p), frame: framed(p.sink), pockets: p.sink.pockets, whole: p.key === 'body_skin', id: i, nor: cover[i].nor, under: target ? lie(covered.under[i], i, true) : null, over: target ? lie(covered.above[i], i) : null }));
+    const mesh = used.map((p, i) => ({ pos: arr(p, 'position'), si: arr(p, 'skinIndex'), sw: arr(p, 'skinWeight'), poses: poses.map((b) => swung(arr(p, 'position'), arr(p, 'skinIndex'), arr(p, 'skinWeight'), b)), idx: cover[i].idx, grids: p.sink.grids, hidden: covered.hidden[i], care: p.key === 'body_head' ? 2.5 : p.key === 'body_eye' ? 4 : target && FACE_WEAR.test(p.key) ? 3 : 1, cares: cares[i], sides: cares[i].map((c) => (c > 1 ? 6 : 3)), col: painted(p), moves: moves(p).map((m) => m.array as ArrayLike<number>), paint: picture(p), frame: framed(p), pockets: p.sink.pockets, whole: p.key === 'body_skin', id: i, nor: cover[i].nor, under: target ? lie(covered.under[i], i, true) : null, over: target ? lie(covered.above[i], i) : null }));
     // a thing at home is thinned by itself, to the budget of a thing, and the figure to what that leaves
     const sets = new Map<string, number[]>([['', []]]);
     used.forEach((p, i) => {
@@ -1015,7 +1024,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
   // 4. weld
   const fewer = opts.bones === 'few', mitts = fewer && joints ? mittens(joints, K) : null;
   const _w = new Float32Array(BONE_COUNT), _b = [0, 0, 0, 0], _q = [0, 0, 0, 0];
-  const out = { pos: [] as number[], nor: [] as number[], uv: [] as number[], col: [] as number[], si: [] as number[], sw: [] as number[], idx: [] as number[], ink: [] as number[], moved: shapeNames.map(() => [] as number[]) };
+  const out = { pos: [] as number[], nor: [] as number[], uv: [] as number[], col: [] as number[], si: [] as number[], sw: [] as number[], idx: [] as number[], ink: [] as number[], moved: shapeNames.map(() => [] as number[]), turned: shapeNames.map(() => [] as number[]), tinted: shapeNames.map(() => [] as number[]) };
   // which surface a vertex belongs to, for `InkRenderer`: it draws a line where two meet, as between the
   // meshes of the full build. Skin and face are one; 128 marks what has its lines painted on already
   const surfaces = new Map<string, number>();
@@ -1025,9 +1034,9 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     if (id === undefined) surfaces.set(name, (id = surfaces.size % 126));
     return id + (key === 'body_head' || key === 'body_ear' || key === 'body_earIn' || key === 'hair_main' ? 128 : 0);
   };
-  const glass = { pos: [] as number[], nor: [] as number[], col: [] as number[], si: [] as number[], sw: [] as number[], idx: [] as number[], moved: shapeNames.map(() => [] as number[]) };
+  const glass = { pos: [] as number[], nor: [] as number[], col: [] as number[], si: [] as number[], sw: [] as number[], idx: [] as number[], moved: shapeNames.map(() => [] as number[]), turned: shapeNames.map(() => [] as number[]), tinted: shapeNames.map(() => [] as number[]) };
   // what the face shapes move is welded by itself: a shape is paid for by every vertex of the mesh it is on
-  const faced: typeof out | null = shapeNames.length ? { pos: [], nor: [], uv: [], col: [], si: [], sw: [], idx: [], ink: [], moved: shapeNames.map(() => []) } : null;
+  const faced: typeof out | null = shapeNames.length ? { pos: [], nor: [], uv: [], col: [], si: [], sw: [], idx: [], ink: [], moved: shapeNames.map(() => []), turned: shapeNames.map(() => []), tinted: shapeNames.map(() => []) } : null;
   // a thing is welded by itself: no skin, and glass on it (there is none yet) would be drawn solid
   const things = new Map<string, { pos: number[]; nor: number[]; uv: number[]; col: number[]; idx: number[]; ink: number[] }>();
   used.forEach((p, i) => {
@@ -1036,6 +1045,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     const pos = arr(p, 'position'), uv = arr(p, 'uv'), si = arr(p, 'skinIndex'), sw = arr(p, 'skinWeight');
     const col = look[i].col, facing = look[i].nor;
     const own = shapeNames.map((name) => moves(p).find((m) => m.name === name)?.array ?? null);
+    const turn = shapeNames.map((name) => also(p, 'normal', name)), hue = shapeNames.map((name) => also(p, 'color', name));
     // a lid of a few triangles sags onto the ball where it shuts: the eyeball of a thinned build draws back as it does
     const back = opts.triangles > 0 && p.key === 'body_eye' ? shapeNames.indexOf('blink') : -1;
     const tint = p.material.color;
@@ -1073,6 +1083,11 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
           o.pos.push(pos[v * 3] + facing[v * 3] * up, pos[v * 3 + 1] + facing[v * 3 + 1] * up, pos[v * 3 + 2] + facing[v * 3 + 2] * up);
           o.nor.push(facing[v * 3], facing[v * 3 + 1], facing[v * 3 + 2]);
           if (!mine && o !== out) own.forEach((m, k) => (m ? (o as typeof glass).moved[k].push(m[v * 3], m[v * 3 + 1], m[v * 3 + 2]) : (o as typeof glass).moved[k].push(0, 0, k === back ? -0.0022 * K : 0)));
+          if (!mine && o === faced && close)
+            for (let k = 0; k < shapeNames.length; k++) {
+              const n1 = turn[k], h1 = hue[k];
+              for (let q = 0; q < 3; q++) faced!.turned[k].push(n1 ? n1[v * 3 + q] : 0), faced!.tinted[k].push(h1 ? h1[v * 3 + q] * (q ? (q > 1 ? tint.b : tint.g) : tint.r) * grey : 0);
+            }
           const r0 = col ? col[v * 3] : 1, g0 = col ? col[v * 3 + 1] : 1, b0 = col ? col[v * 3 + 2] : 1;
           o.col.push(r0 * tint.r * grey, g0 * tint.g * grey, b0 * tint.b * grey);
           if (isGlass) o.col.push(p.material.opacity);
@@ -1137,7 +1152,8 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
   const arrays = (o: typeof glass & { ink?: number[] }, uv: number[] | null, alpha: boolean): GameArrays => {
     const nv = o.pos.length / 3;
     // a shape that moves nothing of this mesh is left out
-    const shapes = shapeNames.map((name, k) => [name, new Float32Array(o.moved[k])] as const).filter(([, m]) => m.some((x) => x !== 0));
+    const some = (of: number[][]) => shapeNames.map((name, k) => [name, new Float32Array(of[k])] as const).filter(([, m]) => m.some((x) => x !== 0));
+    const shapes = some(o.moved), turns = some(o.turned), tints = some(o.tinted);
     // colours carry the tint as well as the shading now, and dark cloth needs the finer steps of 16 bits
     const color = new Uint16Array(nv * (alpha ? 4 : 3));
     for (let i = 0; i < color.length; i++) color[i] = Math.max(0, Math.min(65535, Math.round(o.col[i] * 65535)));
@@ -1152,6 +1168,8 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
       skinWeight: new Uint8Array(o.sw),
       index: nv > 65535 ? new Uint32Array(o.idx) : new Uint16Array(o.idx),
       shapes: shapes.length ? Object.fromEntries(shapes) : null,
+      turns: turns.length ? Object.fromEntries(turns) : null,
+      tints: tints.length ? Object.fromEntries(tints) : null,
     };
   };
   const rigid = (o: { pos: number[]; nor: number[]; uv: number[]; col: number[]; idx: number[]; ink: number[] }): GameArrays => ({
@@ -1164,6 +1182,8 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     skinWeight: new Uint8Array(0),
     index: o.pos.length / 3 > 65535 ? new Uint32Array(o.idx) : new Uint16Array(o.idx),
     shapes: null,
+    turns: null,
+    tints: null,
   });
   const apart = [...things].filter(([, o]) => o.idx.length).map(([id, o]) => ({ id, arrays: rigid(o) }));
   return {
@@ -1185,7 +1205,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
 /** Every buffer of a game build, to hand it to another thread without copying. */
 export function gameBuffers(d: GameData): ArrayBuffer[] {
   const out = new Set<ArrayBuffer>();
-  const of = (a: GameArrays | null) => (a ? [a.position, a.normal, a.uv, a.inkId, a.color, a.skinIndex, a.skinWeight, a.index, ...Object.values(a.shapes ?? {})] : []);
+  const of = (a: GameArrays | null) => (a ? [a.position, a.normal, a.uv, a.inkId, a.color, a.skinIndex, a.skinWeight, a.index, ...[a.shapes, a.turns, a.tints].flatMap((s) => Object.values(s ?? {}))] : []);
   for (const a of [d.atlas, d.made, d.glow, ...of(d.opaque), ...of(d.glass), ...of(d.face), ...(d.things ?? []).flatMap((t) => of(t.arrays))]) if (a?.byteLength) out.add(a.buffer as ArrayBuffer);
   for (const c of d.clips ?? []) for (const a of [c.times, c.values]) if (a.byteLength) out.add(a.buffer as ArrayBuffer);
   for (const more of d.further ?? []) for (const b of gameBuffers(more)) out.add(b);
@@ -1223,6 +1243,10 @@ export function gameMeshes(d: GameData): GameBuild {
         shape.name = name;
         return shape;
       });
+      // (a shape has all of them or none has: one that turns or tints nothing says so)
+      const still = new Float32Array(a.position.length);
+      for (const [what, by] of [['normal', a.turns], ['color', a.tints]] as const)
+        if (by) g.morphAttributes[what] = Object.keys(a.shapes).map((name) => Object.assign(new BufferAttribute(by[name] ?? still, 3), { name }));
       g.morphTargetsRelative = true;
     }
     // a figure moves inside the sphere it is given; a thing is stiff, and has its own

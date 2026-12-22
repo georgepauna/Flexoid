@@ -50,12 +50,16 @@ const noseTipY = (bridge: number) => (FN + 0.037 + 0.012 * Math.max(0, -bridge) 
 const teeth = (x: number, y: number) => 0.0034 * Math.exp(-(x * x) / (0.034 * 0.034) - Math.pow((y - (FM * HH + 0.003)) / 0.022, 2));
 
 /** Row anchors: fractions of the head height where feature rows nominally sit. */
-const ANCHORS = ['pole0', 'chin', 'lipB', 'lineL', 'lineM', 'lineU', 'lipT', 'base', 'tip', 'eyeLo', 'lidL', 'lidU', 'crease', 'eyeHi', 'brow', 'top', 'pole1'] as const;
+// (between the edges of the two lips, `lineL` and `lineU`, the rows are the inside of the mouth: down behind the lower lip
+// to the gum, up its teeth to where they bite, back over the tongue into the dark (`lineM`), and the same way out above)
+const ANCHORS = ['pole0', 'chin', 'lipB', 'lineL', 'gumL', 'bitL', 'lineM', 'bitU', 'gumU', 'lineU', 'lipT', 'base', 'tip', 'eyeLo', 'lidL', 'lidU', 'crease', 'eyeHi', 'brow', 'top', 'pole1'] as const;
 type Anchor = (typeof ANCHORS)[number];
 // (away from an eye its two lids lie close together: rows that part at once beside the corner cross the side of the nose askew)
-const NOM: number[] = [0, 0.071, FM - 0.038, FM - 0.004, FM, FM + 0.004, FM + 0.034, FN, FN + 0.057, FE - 0.068, FE - 0.012, FE + 0.012, FE + 0.036, FE + 0.076, FE + 0.116, 0.733, 1];
-const COUNTS = [7, 5, 6, 1, 1, 6, 7, 24, 9, 5, 4, 3, 3, 3, 6, 8];
+const NOM: number[] = [0, 0.071, FM - 0.038, FM - 0.004, FM - 0.0027, FM - 0.0013, FM, FM + 0.0013, FM + 0.0027, FM + 0.004, FM + 0.034, FN, FN + 0.057, FE - 0.068, FE - 0.012, FE + 0.012, FE + 0.036, FE + 0.076, FE + 0.116, 0.733, 1];
+const COUNTS = [7, 5, 6, 1, 1, 2, 1, 1, 1, 6, 7, 24, 9, 5, 4, 3, 3, 3, 6, 8];
 const A = Object.fromEntries(ANCHORS.map((n, i) => [n, i])) as Record<Anchor, number>;
+// how much of the paint each stretch of the mouth's inside gets, beside the head's height as 1: the teeth are seen, the rest is dark
+const INSIDE: Record<number, number> = { [A.lineL]: 0.005, [A.gumL]: 0.02, [A.bitL]: 0.018, [A.lineM]: 0.006, [A.bitU]: 0.032, [A.gumU]: 0.005 };
 
 export interface HeadGrid {
   rows: number;
@@ -262,7 +266,8 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
     const mid = (f0 + f1) / 2;
     // half as many texels again for the face as for the crown and under the chin
     // (and twice that for the rows that go in under the nose: they are a longer way than their height on the face)
-    vr[i] = vr[i - 1] + (f1 - f0) * (1 + 0.5 * ss(0.03, 0.1, mid) * (1 - ss(0.62, 0.72, mid))) * (rowSeg[i] === A.base ? 2 : 1);
+    if (INSIDE[rowSeg[i]]) vr[i] = vr[i - 1] + INSIDE[rowSeg[i]] / counts[rowSeg[i]];
+    else vr[i] = vr[i - 1] + (f1 - f0) * (1 + 0.5 * ss(0.03, 0.1, mid) * (1 - ss(0.62, 0.72, mid))) * (rowSeg[i] === A.base ? 2 : 1);
   }
   for (let i = 1; i < rows; i++) vr[i] /= vr[rows - 1];
 
@@ -550,9 +555,9 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
       const am = Math.min(1, Math.abs(sm) / LIP_REACH);
       tU = (am < 0.25 ? 1 - 0.24 * Math.pow(Math.cos((Math.PI / 2) * (am / 0.25)), 1.4) : Math.pow(1 - Math.pow((am - 0.25) / 0.75, 1.3), 0.95));
       const gap = open ? 0.0075 * Math.pow(1 - sm * sm, 0.8) : 0;
-      const yU = lineY + 0.0003;
+      const yU = lineY + 0.00005;
       const yM = lineY - gap * 0.5;
-      const yL = lineY - gap - 0.0003;
+      const yL = lineY - gap - 0.00005;
       const set = (k: number, y: number) => (act[k] = lerp(FM + y / HH, NOM[k], blm));
       set(A.lineU, yU);
       set(A.lineM, yM);
@@ -615,7 +620,7 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
         if (k === A.lipB && inM) dn += lower * (qf > 0.58 ? 0.15 + 0.85 * Math.pow(Math.sin((Math.PI / 2) * ((1 - qf) / 0.42)), 0.8) : lerp(1, 0.12, Math.pow(ss(0.42, 1, 1 - qf), 0.9)));
         if (k === A.chin && inM) dn += rimL * Math.exp(-Math.pow(Math.max(0, act[A.lipB] * HH - y) / 0.004, 2));
         const onLine = i >= row.lineL && i <= row.lineU;
-        if (onLine && inM) dn -= 0.0003 * tapM + (i === row.lineM ? (open ? 0.02 * tapM : 0.001 * Math.pow(tapM, 1.8)) : 0);
+        if (onLine && inM) dn -= 0.0003 * tapM;
         // the corners tuck back into the cheeks
         dn -= 0.0015 * g2(ax - wm - 0.001, 0.0058, y - (ym + lineY), 0.0055);
         // philtrum: a shallow channel between two ridges, from the nose to the bow of the lip
@@ -685,6 +690,39 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
       P[vi * 3 + 1] = _p.y;
       P[vi * 3 + 2] = _p.z;
     }
+    // ---- the inside of the mouth: behind the lips, and all in one place with them at the corners ----
+    if (front && Math.abs(sM) < 1) {
+      const oL = (row.lineL * cols + j) * 3, oU = (row.lineU * cols + j) * 3, e = inside(sM), as = Math.abs(sM);
+      // (shut, the two lips meet: their edges are one line)
+      if (!open) for (const k of [1, 2]) P[oL + k] = P[oU + k] = (P[oL + k] + P[oU + k]) / 2;
+      const z0 = Math.min(P[oL + 2], P[oU + 2]) / U, yLo = P[oL + 1], yHi = P[oU + 1];
+      const put = (i: number, y: number, back: number) => {
+        const p = (i * cols + j) * 3;
+        P[p] = (P[oL] + P[oU]) / 2;
+        P[p + 1] = y;
+        P[p + 2] = (z0 - back * e) * U;
+      };
+      // (the arch of the teeth turns back faster than the lips do: beside them, towards the corners, is a dark gap)
+      const arc = 0.0034 + 0.006 * Math.pow(as, 3);
+      put(row.gumU, yHi + 0.0072 * e * U, arc);
+      put(row.bitU, yHi - 0.0009 * e * U, arc + 0.0003);
+      put(row.bitL, yLo - 0.0002 * e * U, arc + 0.0019);
+      put(row.gumL, yLo - 0.0062 * e * U, arc + 0.0016);
+      put(row.lineM, (yLo + yHi) / 2, 0.026);
+      // the tongue lies in the lower jaw, its tip behind the teeth, highest along the middle
+      for (let i = row.bitL + 1; i < row.lineM; i++) {
+        const q = rowQ[i];
+        put(i, yLo + (-0.0034 + 0.0042 * Math.sin(Math.PI * Math.min(1, q * 1.1)) * Math.max(0, 1 - Math.pow(as / 0.7, 2))) * e * U, arc + 0.003 + 0.013 * q);
+      }
+    }
+    // (past the corners there is no mouth, and those rows are skin between the two that part the lips: evenly, or they fold over)
+    else
+      for (let i = row.lineL + 1; i < row.lineU; i++) {
+        const q = (i - row.lineL) / (row.lineU - row.lineL), v = i * cols + j, l = row.lineL * cols + j, u = row.lineU * cols + j;
+        for (let k = 0; k < 3; k++) P[v * 3 + k] = lerp(P[l * 3 + k], P[u * 3 + k], q);
+        X[v] = lerp(X[l], X[u], q);
+        Y[v] = lerp(Y[l], Y[u], q);
+      }
     // ---- nose ----
     // (as far to either side as the biggest nose comes out of the cheeks)
     const xn = Math.abs(X[row.tip * cols + j]), xLim = 0.03 * Math.max(1, Math.pow(ns, 1.3));
@@ -756,6 +794,36 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
   return { rows, cols, P, X, Y, F, N, under, hole, S, ang, uc, vr, row, U, chinY, headZ: d.headZ, base: 0, frame, eye: { xc, ye, w, hu, hl, browUp, lids, centreL, centreR, radius: R, turn: Math.asin(turnX / R), cap: eyeCap, iris, discs: [] }, mouth: { w: wm, open }, soft, look, key };
 }
 
+/** How far in the inside of the mouth is behind the lips, by the way along them (-1 to 1 at the corners): all of it but by the corners, where it comes out to them. */
+export const inside = (s: number): number => 1 - ss(0.72, 0.99, Math.abs(s));
+
+/**
+ * The normals of the face, for the places its points are at (rows × cols × 3, as `P`): along the grid, but at the edges
+ * of the lips along the lip alone, not round into the mouth, and in the mouth straight out of it, as teeth stand.
+ */
+export function headNormals(g: HeadGrid, P: Float32Array, out = new Float32Array(P.length)): Float32Array {
+  const { rows, cols, row } = g;
+  for (let i = 0; i < rows; i++)
+    for (let j = 0; j < cols; j++) {
+      const inner = i > row.lineL && i < row.lineU;
+      const r = inner ? (i < row.lineM ? row.lineL : row.lineU) : i, up = (Math.min(r + 1, r === row.lineL ? r : rows - 1) * cols + j) * 3, dn = (Math.max(r - 1, r === row.lineU ? r : 0) * cols + j) * 3;
+      const rt = (r * cols + ((j + 1) % cols)) * 3, lt = (r * cols + ((j + cols - 1) % cols)) * 3;
+      const ux = P[rt] - P[lt], uy = P[rt + 1] - P[lt + 1], uz = P[rt + 2] - P[lt + 2], vx = P[up] - P[dn], vy = P[up + 1] - P[dn + 1], vz = P[up + 2] - P[dn + 2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      if (inner) (nx = -uz), (ny = 0), (nz = ux);
+      const l = Math.hypot(nx, ny, nz) || 1, o = (i * cols + j) * 3;
+      (out[o] = nx / l), (out[o + 1] = ny / l), (out[o + 2] = nz / l);
+    }
+  // where the two lips have met there is one skin, whichever row it is on
+  for (let j = 0; j < cols; j++) {
+    if (Math.abs(g.ang[j]) < 90 && Math.abs(g.X[row.lineM * cols + j] / g.mouth.w) < 1) continue;
+    const a = (row.lineL * cols + j) * 3, b = (row.lineU * cols + j) * 3;
+    const n = [0, 1, 2].map((k) => out[a + k] + out[b + k]), l = Math.hypot(n[0], n[1], n[2]) || 1;
+    for (let i = row.lineL; i <= row.lineU; i++) for (let k = 0; k < 3; k++) out[(i * cols + j) * 3 + k] = n[k] / l;
+  }
+  return out;
+}
+
 /** Draw the head grid and both eyeballs. */
 export function drawHead(c: Ctx, g: HeadGrid): void {
   const hd = c.rigid('Head');
@@ -788,6 +856,16 @@ export function drawHead(c: Ctx, g: HeadGrid): void {
   sink.pockets.push(at, 0, g.row.lidL, g.row.lidU);
   // (one side of the face is cut into triangles as the other is in a mirror, or a light falls on the two differently)
   addGrid(sink, rows, cols, P, () => hd, { closed: true, hint: H, uvs, turned: (j) => g.ang[j] < 0 });
+
+  const lip = headNormals(g, P), vc = cols + 1;
+  for (let i = g.row.lineL; i <= g.row.lineU; i++)
+    for (let j = 0; j < vc; j++) for (let k = 0; k < 3; k++) sink.nor[(g.base + i * vc + j) * 3 + k] = lip[(i * cols + (j % cols)) * 3 + k];
+  // (out of sight behind the lips, and there when they part: a game build with a face keeps it, teeth and all)
+  sink.shown.push(g.base + g.row.lineL * vc, g.base + (g.row.lineU + 1) * vc);
+  // (with the edges of the lips, the first column past either corner, where the two are one skin: without it a slit runs
+  // on into the cheek; and the edge the teeth bite with)
+  const past = [-1, 1].map((side) => Array.from({ length: cols }, (_, j) => j).filter((j) => Math.abs(g.ang[j]) < 90 && g.X[g.row.lineM * cols + j] * side >= g.mouth.w).sort((a, b) => Math.abs(g.ang[a]) - Math.abs(g.ang[b]))[0]);
+  sink.moving.push(at, 0, g.row.lineL, 1, at, 0, g.row.lineU, 1, ...past.flatMap((j) => [at, 1, j, 1]), at, 0, g.row.bitU, 0.035, at, 0, g.row.bitL, 0.035, at, 0, g.row.bitL + 1, 0.02);
 
   // ---- eyeballs: the front of a sphere, with a radial texture layout ----
   // In a build that is thinned an eyeball is the piece of the ball that the lids show, with a skirt that falls away into
@@ -1126,7 +1204,7 @@ function facePainter(g: HeadGrid, colors: FaceColors, face: FaceOptions, size: n
             const crease = vnoise(sa * 3400, y * 120, 3);
             const v = 0.86 + 0.2 * crease;
             // darker towards the line between the lips, lighter on the lower lip's belly
-            const toLine = 1 - clamp(Math.abs(gi - row.lineM) / 3.2, 0, 1);
+            const toLine = 1 - clamp((1 + Math.max(0, gi > row.lineM ? gi - row.lineU : row.lineL - gi)) / 3.2, 0, 1);
             // the upper lip faces down, so it is drawn in shadow; the lower one catches the light, on a cushion either side of its middle
             const belly = Math.exp(-Math.pow((gi - lerp(row.lipB, row.lineL, 0.56)) / (0.24 * (row.lineL - row.lipB)), 2)) * (Math.exp(-Math.pow((Math.abs(sM) - 0.2) / 0.2, 2)) + 0.25 * Math.exp(-Math.pow(sM / 0.5, 2)));
             const k = v * (1 - 0.34 * toLine * toLine) * (gi > row.lineM ? 0.78 : 1.0) * (1 - 0.18 * ss(0.5, 1, Math.abs(sM))) * (1 + (0.16 + 0.2 * soft) * belly);
@@ -1135,21 +1213,26 @@ function facePainter(g: HeadGrid, colors: FaceColors, face: FaceOptions, size: n
             bC = lerp(bC, lb * k, m);
             h += m * (0.16 * (crease - 0.5) + 0.05);
           }
-          const line = ss(row.lineL - 0.4, row.lineL - 0.05, gi) * (1 - ss(row.lineU + 0.1, row.lineU + 0.45, gi)) * (1 - ss(0.94, 1.1, Math.abs(sM))) * (1 - 0.25 * Math.exp(-Math.pow((Math.abs(sM) - 0.5) / 0.22, 2)));
+          const line = ss(row.lineL - 0.4, row.lineL - 0.05, gi) * (1 - ss(row.lineU + 0.1, row.lineU + 0.45, gi)) * (1 - ss(0.93, 1, Math.abs(sM))) * (1 - 0.25 * Math.exp(-Math.pow((Math.abs(sM) - 0.5) / 0.22, 2)));
           if (line > 0) {
             r = lerp(r, lipC.r * 0.05, line);
             gC = lerp(gC, lipC.g * 0.015, line);
             bC = lerp(bC, lipC.b * 0.015, line);
             h -= 0.2 * line;
           }
-          // The upper teeth, on the wall that runs back from under the upper lip: seen when the mouth opens, and out of
-          // sight under the lip when it is shut.
-          const teeth = ss(row.lineM + 0.42, row.lineM + 0.56, gi) * (1 - ss(row.lineU - 0.2, row.lineU - 0.08, gi)) * (1 - ss(0.5, 0.78, Math.abs(sM)));
-          if (teeth > 0) {
-            const tooth = 1 - 0.3 * (1 - ss(0.02, 0.09, Math.min(fr(ax / 0.0072), 1 - fr(ax / 0.0072)))), k = tooth * (1 - 0.55 * ss(0.15, 0.75, Math.abs(sM)));
-            r = lerp(r, 0.72 * k, teeth);
-            gC = lerp(gC, 0.67 * k, teeth);
-            bC = lerp(bC, 0.58 * k, teeth);
+          // ---- inside: teeth, the tongue, and the dark ----
+          if (gi > row.lineL && gi < row.lineU && Math.abs(sM) < 1) {
+            const as = Math.abs(sM), up = gi > row.lineM;
+            // (how far along a tooth: 0 where it bites, 1 at the gum)
+            const q = up ? (gi - row.bitU) / (row.gumU - row.bitU) : (row.bitL - gi) / (row.bitL - row.gumL);
+            const wideT = up ? 0.0078 : 0.0056, n = ax / wideT, tone = (up ? 1 : 0.74) * (1 - 0.8 * ss(0.4, 0.95, as));
+            // a row of teeth: rounded off where they bite, a thin line between one and the next, the gum over them
+            const cut = 0.05 + 0.1 * Math.pow(Math.abs(fr(n) - 0.5) * 2, 4), tooth = ss(cut - 0.05, cut + 0.04, q) * (1 - ss(0.8, 0.9, q + 0.1 * Math.cos(TAU * fr(n)))), gum = ss(0.8, 0.9, q) * (1 - ss(1.1, 1.6, q)) * (1 - ss(0.45, 0.65, as));
+            const gapT = (1 - ss(0.015, 0.07, Math.min(fr(n), 1 - fr(n)))) * (n > 0.5 || up ? 1 : 0.7), k = tone * (1 - 0.34 * gapT) * (1 - 0.3 * ss(0.35, 0.85, q));
+            const back = (gi - row.bitL) / (row.lineM - row.bitL), tongue = back > 0 && back < 1 ? ss(0.12, 0.25, back) * (1 - ss(0.55, 0.95, back)) * (1 - ss(0.42, 0.72, as)) * (1 - 0.3 * Math.exp(-Math.pow(sM / 0.05, 2))) : 0;
+            r = lerp(lerp(lerp(0.022, 0.3, tongue), 0.2 * tone, gum), 0.8 * k, tooth);
+            gC = lerp(lerp(lerp(0.006, 0.062, tongue), 0.045 * tone, gum), 0.755 * k, tooth);
+            bC = lerp(lerp(lerp(0.007, 0.06, tongue), 0.045 * tone, gum), 0.67 * k, tooth);
           }
         }
         // ---- under the nose: its own shadow, with an edge where the tip turns in, and the dark of the nostrils ----

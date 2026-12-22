@@ -64,10 +64,10 @@ interface Cell {
   with?: { config?: FlexoidConfig | string; anim: ClipName; apart: number; time?: number; work?: Workplace };
   /**
    * The moving face, held still: `mouth` and `eyes` 0..1, an expression by name (`as`, and how much of it), where the
-   * eyes look (`look`, each -1..1: to the character's left, up), single shapes by hand (`shapes`), or the face the
-   * cell's clip asks for at the cell's time (`act`).
+   * eyes look (`look`, each -1..1: to the character's left, up), single shapes by hand (`shapes`), the face the
+   * cell's clip asks for at the cell's time (`act`), or a line and how many seconds into it (`say`).
    */
-  face?: { mouth?: number; eyes?: number; as?: FaceName; amount?: number; side?: 'L' | 'R'; look?: [number, number]; shapes?: Partial<Record<FaceShape, number>>; mood?: FaceName; act?: boolean | number };
+  face?: { mouth?: number; eyes?: number; as?: FaceName; amount?: number; side?: 'L' | 'R'; look?: [number, number]; shapes?: Partial<Record<FaceShape, number>>; mood?: FaceName; act?: boolean | number; say?: [string, number] };
   /**
    * An expression with the body language that goes with it (`BODY_LANGUAGE`), settled: `express: 'ashamed'`. Or a
    * bearing alone (`bearing: 'slump'`). `side` as the face's.
@@ -78,6 +78,8 @@ interface Cell {
   faceOn?: boolean;
   /** Aim at the face wherever the pose has put the head, from this many head heights away, instead of `y` and `dist`. */
   head?: number;
+  /** With `head`: how far up the head it aims, in head heights over its bone (0.36: the bridge of the nose; 0.12 is the mouth). */
+  headAt?: number;
   /** Aim at a hand wherever the pose has put it, from this many hand lengths away (`handDist`, default 4), instead of `y` and `dist`; `yaw` and `pitch` are the figure's. */
   hand?: 'L' | 'R';
   /** Aims at the middle of the library's thing in that hand (`props`), from the side it faces (its +Z) wherever the clip has turned it, `handDist` hand lengths away; `yaw` and `pitch` turn from there. With `"hide": "^body|^hair"` and the like for what is in the way. */
@@ -361,6 +363,11 @@ for (const [i, cell] of spec.cells.entries()) {
     face.acting = cell.face.act !== undefined && cell.face.act !== false;
     if (cell.face.act !== undefined && cell.face.act !== false && cell.anim) face.act(cell.glb ? (window as any).__gltf.animations[0] : f.getClip(cell.anim), cell.time ?? 0, CLIP_INFO[cell.anim].loop, cell.face.act === true ? 0 : cell.face.act);
     face.settle();
+    // in the middle of a line: its words, and how far into it
+    if (cell.face.say) {
+      face.say(cell.face.say[0]);
+      for (let t = 0; t < cell.face.say[1]; t += 1 / 60) face.update(1 / 60);
+    }
   }
   if (cell.fingers) for (const hand of ['L', 'R'] as const) for (const [name, q] of Object.entries(handPads(f.rig, hand, cell.fingers).q)) f.getBone(name as BoneName).quaternion.fromArray(q);
   for (const level of [cell.level ?? []].flat()) f.setLevel(level);
@@ -402,7 +409,7 @@ for (const [i, cell] of spec.cells.entries()) {
     const hh = f.rig.dims.hh * f.rig.K;
     const bone = (cell.glb ? (window as any).__gltf.scene : f.object).getObjectByName('Head') as THREE.Object3D;
     bone.updateWorldMatrix(true, false);
-    const at = bone.localToWorld(new THREE.Vector3(0, 0.36 * hh, 0.1 * hh));
+    const at = bone.localToWorld(new THREE.Vector3(0, (cell.headAt ?? 0.36) * hh, 0.1 * hh));
     [tx, ty, tz, dist] = [at.x, at.y, at.z, cell.head * hh];
     if (cell.faceOn) {
       // from in front of the face wherever the clip has turned it

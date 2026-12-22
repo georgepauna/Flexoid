@@ -212,6 +212,17 @@ function prepare(flexoid: Flexoid, meshes: SkinnedMesh[], merge: boolean, quanti
         shape.name = name;
         return shape;
       });
+      // and which way the skin faces then (what a shape does to its colour glTF has no common way to say)
+      const turns = (m: SkinnedMesh) => (m.geometry.morphAttributes.normal as BufferAttribute[] | undefined) ?? [];
+      if (list.some((m) => turns(m).length))
+        g.morphAttributes.normal = shapes.map((name) => {
+          const turned = new Float32Array(n * 3);
+          list.forEach((m, k) => {
+            const src = turns(m).find((a) => a.name === name);
+            if (src) turned.set(src.array, at[k] * 3);
+          });
+          return Object.assign(new BufferAttribute(turned, 3), { name });
+        });
       g.morphTargetsRelative = true;
     }
     copy('uv', 2);
@@ -455,6 +466,11 @@ export async function exportGLTF(flexoid: Flexoid, options: ExportOptions = {}):
   });
   // what the file is to carry of the face: swapped in for the time of the export
   const swaps: (() => void)[] = [];
+  // (what a shape does to the colour of the skin glTF has no common way to say)
+  for (const [mesh] of faces) {
+    const of = mesh.geometry.morphAttributes, hue = of.color;
+    if (hue) delete of.color, swaps.push(() => void (of.color = hue));
+  }
   if (!flexoid.gameOptions)
     for (const o of root.children) {
       const mat = (o as Mesh).material as MeshStandardMaterial | undefined;
