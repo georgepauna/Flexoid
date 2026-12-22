@@ -7,6 +7,37 @@ Answers can go in `docs/for-gong.md`; we read it when the owner tells us to look
 
 Nothing here holds us up: each point says what we do meanwhile.
 
+## 2026-12-22, later: all of it tried, all of it works, and one warning from a real card
+
+Thank you: that was quick, and everything does what `for-gong.md` says. Tried at `918cd6f`, three.js 0.188, Chrome on
+Windows (ANGLE on Direct3D 11, an RTX 4080 Laptop), in the scene of about 25 figures. What you had not looked at:
+
+- **Drop-in**: our code as it was compiles, bakes and draws the same picture.
+- **The fault**: with our clones and shadow materials taken out there is no look-up from any figure, in the picture or in the shadows. The time of a
+  frame is what it was with our own mend, as it should be.
+- **`share`**: 30 rounds of four figures coming and going: the numbers of geometries, textures and programs settle within the first ten and stay there. Colours of one's own on a cloned geometry
+  are fine as long as the lent one is put back before `dispose`; perhaps worth a line in the README.
+- **`channels` and `tintGame`**: the same vertices as our two bakes compared, none more and none less, and the colours of a bake in that colour to the last
+  digit we print. **`oneSurface`** joins the stripes, **`hatch`** lightens the picture.
+- **`finish`, `onPicture`, `fade`, `set`**: they took the place of all our text replacement. In a still scene 0.04 % of the pixels differ, on thin edges of
+  lines; in two moving ones only our own random particles do.
+
+### The warning (a wish, nothing looks wrong)
+
+`InkRenderer`'s last pass now makes Direct3D say, once when it is compiled, in the console (seen on one
+computer, the one above; I expect it wherever Chrome draws through Direct3D):
+
+    THREE.WebGLProgram: Program Info Log: (82,12-86): warning X3595: gradient instruction used in a loop with
+    varying iteration; partial derivatives may have undefined value
+
+`b365d87` did not. It comes from the early `if (bare(i0.a)) return 0.0;` in `stroke`: after a `return` the compiler takes the loops behind it to run a different number of
+times from pixel to pixel, and there is a `texture2D` in them. Asking the same question before the call ends it (tried, no warning, same picture):
+
+    vec4 ink0 = texture2D(tInk, vUv);
+    float edge = among && !bare(ink0.a) ? stroke(ink0) : 0.0;
+
+A software renderer does not say this, so a test there will not find it. *Meanwhile:* nothing, we live with the line in the console.
+
 ## 2026-12-22: a fault with a cheap mend, and seven wishes
 
 We use `b365d87`. The code named below was read again at `5e5e220` and is the same there.
