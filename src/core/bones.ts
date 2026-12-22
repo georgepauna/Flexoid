@@ -87,6 +87,18 @@ export const BONE_DEFS = [
   ['RightDeltoid', 'RightShoulder'],
   ['LeftArmTwist', 'LeftDeltoid'],
   ['RightArmTwist', 'RightDeltoid'],
+  // what hangs and swings: see HANG_BONES
+  ['Pendant', 'Chest'],
+  ['PendantTip', 'Pendant'],
+  ['BeltFront', 'Hips'],
+  ['LeftBelt', 'Hips'],
+  ['RightBelt', 'Hips'],
+  ['LeftEarring', 'Head'],
+  ['RightEarring', 'Head'],
+  ['Tail', 'Head'],
+  ['TailTip', 'Tail'],
+  ['LeftTail', 'Head'],
+  ['RightTail', 'Head'],
 ] as const;
 
 /**
@@ -141,6 +153,20 @@ export const LAP_BONES = ['LeftBend', 'RightBend', 'LeftLap', 'RightLap', 'LeftB
  * `[where it points, half its turn, the arm]`.
  */
 export const TURN_BONES = [['LeftDeltoid', 'LeftArmTwist', 'LeftUpperArm'], ['RightDeltoid', 'RightArmTwist', 'RightUpperArm']] as const;
+
+/**
+ * What hangs on a body by one end hangs on these, and gravity moves them (`swingAll` in anim/hang.ts, in every clip;
+ * a `Cloth` at run time): straight at rest, never into the body, and off it when the body leans away from under them.
+ *
+ * - `Pendant` is what goes round the neck and down the chest: it turns about the sides of the neck, and `PendantTip`,
+ *   at the middle of the chest, carries what is longer than that (a tie, a pass on a ribbon, the end of a scarf).
+ * - `BeltFront`, `LeftBelt` and `RightBelt` hang from the belt, in the middle and over the pockets: a pouch, a purse,
+ *   a lantern. A lifted thigh pushes them up and out.
+ * - `Earring` hangs from the lobe of its ear.
+ * - `Tail` and `TailTip` are hair tied at the back of the head, `LeftTail` and `RightTail` a bunch at each side.
+ */
+export const HANG_BONES = ['Pendant', 'PendantTip', 'BeltFront', 'LeftBelt', 'RightBelt', 'LeftEarring', 'RightEarring', 'Tail', 'TailTip', 'LeftTail', 'RightTail'] as const;
+export type HangBone = (typeof HANG_BONES)[number];
 
 export const FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Little'] as const;
 export const PHALANGES = ['Proximal', 'Intermediate', 'Distal'] as const;

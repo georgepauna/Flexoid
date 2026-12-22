@@ -1,5 +1,7 @@
 import { Bone, Matrix4, Quaternion, SkinnedMesh, Vector3 } from 'three';
+import { BONE_PARENT, HANG_BONES } from '../core/bones';
 import type { BoneName } from '../core/bones';
+import { newStand, ON, Swing } from '../anim/hang';
 import type { Flexoid } from '../Flexoid';
 import { FLAT, Terrain } from './contact';
 import { clipsOwn, forget, madeOf } from './legs';
@@ -37,7 +39,8 @@ interface Hem {
 }
 
 /**
- * What hangs on a flexoid as cloth does, at run time: a cape, and the hem of a long skirt, a robe or a coat.
+ * What hangs on a flexoid, at run time: a cape, the hem of a long skirt, a robe or a coat, and what hangs by one end (a
+ * necklace, a tie, a pouch at the belt, earrings, a ponytail: `HANG_BONES`).
  *
  *   const cloth = new Cloth(flexoid, terrain);
  *   // each frame, after flexoid.update(dt) and whatever else poses the body (a Planter, a Ragdoll):
@@ -47,7 +50,8 @@ interface Hem {
  * the cape is a chain of points in the scene: it falls under gravity, is held back by the air it goes through (so it
  * trails by how the body really moves, swings on when the body stops, and goes with `wind`), is kept behind the back,
  * the seat and the legs, and lies on the ground (`Terrain.ground`) when the body does. A hem hangs from its knee the
- * same way, within what slack the cut of the cloth leaves it round the shin. Without a `Cloth` everything is as baked.
+ * same way, within what slack the cut of the cloth leaves it round the shin. What hangs by one end swings as it does in
+ * a clip (`Swing`), by how the body really moves and stands. Without a `Cloth` everything is as baked.
  */
 export class Cloth {
   /** Off: the bones are given back to their clips. */
@@ -56,14 +60,22 @@ export class Cloth {
   readonly wind = new Vector3();
   /** A speed the body has that the scene does not show (a gait played on the spot, a treadmill): the cloth trails as if it went. */
   readonly going = new Vector3();
-  /** What it found to move: a cape, a hem on either leg. */
-  readonly has = { cape: false, hem: false };
+  /** What it found to move: a cape, a hem on either leg, something that hangs by one end. */
+  readonly has = { cape: false, hem: false, hang: false };
   /** The cape's joints and its end, in the scene (for a debug view and for tests). */
   readonly points: Vector3[] = [new Vector3(), new Vector3(), new Vector3(), new Vector3(), new Vector3()];
   private prev: Vector3[] = this.points.map(() => new Vector3());
   private len = [0, 0, 0, 0, 0];
   private cape: Bone[] = [];
   private hems: Hem[] = [];
+  private hung: { bone: Bone; i: number }[] = [];
+  private swing: Swing | null = null;
+  private on3: Bone[];
+  /** How the body stood a frame ago, stands now, and in the step between. */
+  private stood = newStand();
+  private stand = newStand();
+  private now = newStand();
+  private odd = false;
   private chest: Bone;
   private hips: Bone;
   private legs: Bone[];
@@ -87,6 +99,7 @@ export class Cloth {
     this.chest = flex.getBone('Chest');
     this.hips = flex.getBone('Hips');
     this.legs = (['LeftUpperLeg', 'LeftLowerLeg', 'LeftFoot', 'RightUpperLeg', 'RightLowerLeg', 'RightFoot'] as BoneName[]).map((n) => flex.getBone(n));
+    this.on3 = ON.map((n) => flex.getBone(n));
     this.refresh();
   }
 
@@ -97,13 +110,14 @@ export class Cloth {
   refresh(): void {
     const K = this.K;
     let cape = false, tail = 0;
+    const hang = new Set<string>();
     // per side: the lowest point of the cloth on the hem's bone, and how near the shin's line it comes at the bottom
     const low = [Infinity, Infinity], knee = [new Vector3(), new Vector3()], pts: number[][] = [[], []];
     this.flex.object.traverse((o) => {
       const mesh = o as SkinnedMesh;
       if (!mesh.isSkinnedMesh || !mesh.skeleton) return;
-      const names = mesh.skeleton.bones.map((x) => x.name), c4 = names.indexOf('Cape4'), c3 = names.indexOf('Cape3'), hem = HEM.map((n) => names.indexOf(n)), drape = DRAPE.map((d) => d.map((n) => names.indexOf(n)));
-      if (c4 < 0 && hem[0] < 0 && hem[1] < 0) return;
+      const names = mesh.skeleton.bones.map((x) => x.name), c4 = names.indexOf('Cape4'), c3 = names.indexOf('Cape3'), hem = HEM.map((n) => names.indexOf(n)), drape = DRAPE.map((d) => d.map((n) => names.indexOf(n))), hangs = names.map((n) => (HANG_BONES as readonly string[]).includes(n));
+      if (c4 < 0 && hem[0] < 0 && hem[1] < 0 && !hangs.includes(true)) return;
       const pos = mesh.geometry.getAttribute('position'), si = mesh.geometry.getAttribute('skinIndex'), sw = mesh.geometry.getAttribute('skinWeight');
       if (!pos || !si || !sw) return;
       const at = (i: number, out: Vector3) => out.setFromMatrixPosition(m4.copy(mesh.skeleton.boneInverses[i]).invert());
@@ -115,6 +129,7 @@ export class Cloth {
           // (a hem's cloth in front is on the bones that hang it from a lifted knee and lay it on the leg)
           if (w < 0.15) continue;
           for (const s of [0, 1]) if (bi === hem[s] || drape[s].includes(bi)) (low[s] = Math.min(low[s], pos.getY(i))), pts[s].push(pos.getX(i), pos.getY(i), pos.getZ(i));
+          if (hangs[bi]) hang.add(names[bi]);
           if (w < 0.3) continue;
           if (bi === c4 || bi === c3) (cape = true), (tail = Math.max(tail, end - pos.getY(i)));
         }
@@ -137,6 +152,11 @@ export class Cloth {
       this.hems.push(h);
     }
     this.has.hem = this.hems.length > 0;
+    for (const h of this.hung) forget(h.bone);
+    for (const n of [...hang]) if ((HANG_BONES as readonly string[]).includes(BONE_PARENT[n as BoneName]!)) hang.add(BONE_PARENT[n as BoneName]!);
+    this.hung = HANG_BONES.flatMap((n, i) => (hang.has(n) ? [{ bone: this.flex.getBone(n), i }] : []));
+    this.has.hang = this.hung.length > 0;
+    if (this.has.hang) (this.swing ??= new Swing(this.flex.rig)).only(hang);
     this.fresh = true;
   }
 
@@ -278,11 +298,33 @@ export class Cloth {
     }
   }
 
+  private floor = (x: number, z: number, y: number): number => this.terrain.ground(x, z, y);
+
+  /** What hangs by one end, `n` steps on: two of the cloth's at a time, which is as fine as the clips have it. */
+  private swung(n: number): void {
+    if (!this.has.hang) return;
+    const s = this.now, o = this.stood, e = this.stand;
+    for (let i = 0; i < n; i++) {
+      if (!(this.odd = !this.odd)) {
+        const t = (i + 1) / n;
+        for (const on of ON) (s.at[on].lerpVectors(o.at[on], e.at[on], t), s.q[on].slerpQuaternions(o.q[on], e.q[on], t));
+        for (let l = 0; l < 4; l++) s.legs[l].lerpVectors(o.legs[l], e.legs[l], t);
+        this.swing!.step(2 * H, s, air, this.floor);
+      }
+    }
+    for (const { bone, i } of this.hung) {
+      clipsOwn(bone);
+      kept.copy(bone.quaternion);
+      bone.quaternion.copy(this.swing!.q[i]);
+      madeOf(bone, kept);
+    }
+  }
+
   /** After the flexoid's `update` and everything else that poses the body. */
   update(dt: number): void {
     const f = this.flex;
     if (!this.on) {
-      if (this.wasOn) for (const bone of [...this.cape, ...this.hems.map((h) => h.bone)]) forget(bone);
+      if (this.wasOn) for (const bone of [...this.cape, ...this.hems.map((h) => h.bone), ...this.hung.map((h) => h.bone)]) forget(bone);
       this.wasOn = false;
       this.fresh = true;
       return;
@@ -290,7 +332,7 @@ export class Cloth {
     this.wasOn = true;
     const sig = this.signature();
     if (sig !== this.seen) (this.seen = sig), this.refresh();
-    if (!this.has.cape && !this.has.hem) return;
+    if (!this.has.cape && !this.has.hem && !this.has.hang) return;
     f.object.updateWorldMatrix(true, true);
     const P = this.points;
     this.chest.getWorldPosition(chestP);
@@ -323,12 +365,29 @@ export class Cloth {
       const knee = this.joint[h.knee];
       if (this.fresh || h.at.distanceTo(knee) > 1 + h.drop) (h.at.copy(this.joint[h.knee + 1]).sub(knee).setLength(h.drop).add(knee), h.prev.copy(h.at));
     }
+    if (this.has.hang) {
+      const s = this.stand, o = this.stood, w = this.swing!;
+      for (let i = 0; i < 3; i++) (o.at[ON[i]].copy(s.at[ON[i]]), o.q[ON[i]].copy(s.q[ON[i]]), this.on3[i].getWorldPosition(s.at[ON[i]]), this.on3[i].getWorldQuaternion(s.q[ON[i]]));
+      for (let i = 0; i < 4; i++) (o.legs[i].copy(s.legs[i]), s.legs[i].copy(this.joint[[0, 1, 3, 4][i]]));
+      const by = v.copy(s.at.Chest).sub(o.at.Chest);
+      if (this.fresh || by.length() > 1) {
+        // put somewhere else: it goes along as it hangs, or (the first time) is let fall to where it hangs still
+        if (!this.fresh) w.shift(by);
+        for (const on of ON) (o.at[on].copy(s.at[on]), o.q[on].copy(s.q[on]));
+        for (let i = 0; i < 4; i++) o.legs[i].copy(s.legs[i]);
+        if (this.fresh) {
+          w.reset(s);
+          for (let i = 0; i < 60; i++) w.step(1 / 50, s, air, this.floor);
+        }
+      }
+    }
     this.fresh = false;
     this.owed += Math.max(dt, 0);
     let n = Math.floor(this.owed / H);
     this.owed -= n * H;
     if (n > MOST) (n = MOST), (this.owed = 0);
     for (let i = 0; i < n; i++) ((this.done = (i + 1) / n), this.step());
+    this.swung(n);
     if (this.has.cape) P[0].copy(this.to);
 
     // the bones turned after the points: each from the one above it by the least turn that lays it along its piece
@@ -358,5 +417,6 @@ export class Cloth {
     }
     this.cape[0]?.updateWorldMatrix(false, true);
     for (const h of this.hems) h.bone.updateWorldMatrix(false, true);
+    for (const h of this.hung) h.bone.updateWorldMatrix(false, true);
   }
 }

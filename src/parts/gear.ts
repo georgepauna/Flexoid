@@ -11,6 +11,7 @@ import { napeAt } from './hair';
 import { holster, pistol } from './things';
 import { beltPouch } from './pockets';
 import { ITEM } from '../carry';
+import { belted } from './lie';
 import { Ctx, registerPart, Side } from './types';
 import { BACK, FRONT, INK, LAYER, piping, rivets, skinAt, skirt, spread, topEase, topLayer } from './util';
 import { filed } from './worlds';
@@ -374,12 +375,12 @@ registerPart({
       const a = at((i * TAU) / 36, 0.002);
       ringOn(c.m('main'), a, 0.0155, 0.0034, hipSkin(c, a.p), i % 2 ? 0.22 : 0.66);
     }
-    const b = at(FRONT, 0, -0.016), sk = hipSkin(c, b.p);
-    slab(c.m('lock'), b, Y, 0.03, 0.03, 0.009, sk, { square: 0.6, rows: 6, cols: 10 });
-    ringOn(c.m('lock'), at(FRONT, 0.003, 0.004), 0.009, 0.0028, sk, 1.2);
+    const b = at(FRONT, 0, -0.016), sk = belted(c, 'BeltFront', b.p.y + 0.012, 0.012);
+    slab(c.m('lock'), b, Y, 0.03, 0.03, 0.009, sk(b.p), { square: 0.6, rows: 6, cols: 10 });
+    ringOn(c.m('lock'), at(FRONT, 0.003, 0.004), 0.009, 0.0028, hipSkin(c, b.p), 1.2);
     for (let j = 1; j <= 4; j++) {
       const a = at(FRONT + 0.3, 0.002, -j * 0.021);
-      ringOn(c.m('main'), a, 0.008, 0.0032, hipSkin(c, a.p), j % 2 ? 1.8 : 0.5);
+      ringOn(c.m('main'), a, 0.008, 0.0032, sk(a.p), j % 2 ? 1.8 : 0.5);
     }
   },
 });

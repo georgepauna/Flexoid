@@ -4,6 +4,7 @@ import { BodyParams, resolveBody } from './params';
 import { Tube, TubeKeyDef } from './tube';
 import { Bust, makeBust } from './bust';
 import { Cheeks, makeCheeks, seatRelief } from './seat';
+import { earOn, pierced } from './ear';
 import { lerp, saturate, smoothstep } from './math';
 import { smin } from './solid';
 import { armRelief, legRelief, trunkRelief } from '../body/muscle';
@@ -199,7 +200,6 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
     for (const n of ['Bend', 'Fall']) set(L(n), hipX * side, hipY - legU, 0);
     for (const n of ['Lap', 'BendLap', 'Drape']) set(L(n), hipX * side, hipY, 0);
   }
-  for (const n of BONE_NAMES) if (!J[n]) throw new Error('missing joint ' + n);
 
   // ---- torso ---------------------------------------------------------------
   const neckTop = headY + 0.045 * hs;
@@ -578,5 +578,26 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
     footR: footL.mirror('footR'),
   };
 
+  // ---- where what swings hangs (HANG_BONES) --------------------------------------
+  {
+    const p = new Vector3(), at = (tube: Tube, y: number, th: number) => tube.pos(tube.tOf(y), th, p), F = Math.PI / 2;
+    // a chain turns about the sides of the neck, where it goes over the shoulders; what is long, about the middle of the chest as well
+    set('Pendant', 0, shoulderY + 0.062, 0.004);
+    set('PendantTip', 0, shoulderY - 0.13, at(torso, shoulderY - 0.13, F).z + 0.012);
+    const belt = hipY + 0.055;
+    set('BeltFront', 0, belt, at(torso, belt, F).z + 0.012);
+    for (const side of [1, -1]) {
+      const L = (n: string) => ((side > 0 ? 'Left' : 'Right') + n) as BoneName, th = side > 0 ? 0.82 : Math.PI - 0.82;
+      at(torso, belt, th);
+      set(L('Belt'), p.x + 0.012 * Math.cos(th), belt, p.z + 0.012 * Math.sin(th));
+      J[L('Earring')] = pierced(earOn(head, dims, P.earSize, side));
+      at(head, chinY + 0.5 * hh, side > 0 ? -0.35 : Math.PI + 0.35);
+      set(L('Tail'), p.x, p.y, p.z);
+    }
+    const back = at(head, chinY + 0.6 * hh, -F).z - 0.012 * hs;
+    set('Tail', 0, chinY + 0.6 * hh, back);
+    set('TailTip', 0, chinY - 0.02, back - 0.035 * hs);
+  }
+  for (const n of BONE_NAMES) if (!J[n]) throw new Error('missing joint ' + n);
   return { params: P, K, dims, joints: J, tubes, fingers, bust: bustShape, cheeks };
 }

@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { AnimationClip, AnimationMixer, Box3, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, SkinnedMesh, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import '../src/node';
-import { BONE_NAMES, CARRY_NAMES, CarryId, carryPoints, catalogueText, CLIP_INFO, ClipName, describeCatalogue, exportClips, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, getPart, gripFrame, HandGrip, handSize, HELPER_BONES, HUNG, isHanded, ITEM, itemHand, listParts, makeProp, marksPassed, mirrorCarry, SLEEVED, SlotId, SLOTS, validateConfig } from '../src';
+import { BONE_NAMES, CARRY_NAMES, CarryId, carryPoints, catalogueText, CLIP_INFO, ClipName, describeCatalogue, exportClips, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, getPart, gripFrame, HandGrip, handSize, HANG_BONES, HELPER_BONES, HUNG, isHanded, ITEM, itemHand, listParts, makeProp, marksPassed, mirrorCarry, SLEEVED, SlotId, SLOTS, validateConfig } from '../src';
 import { BODIES, check } from './kit';
+
+/** (what hangs swings on over the end of a clip: it is in no pose) */
+const HANGS: readonly string[] = HANG_BONES;
 
 describe('things kept on the body', () => {
   const PEOPLE: Record<string, FlexoidConfig> = {
@@ -217,7 +220,7 @@ describe('things kept on the body', () => {
   it('draws from a quiet stand into the pose the thing is used from, and puts it away from there', () => {
     const f = new Flexoid({ parts: ARMED });
     f.handling = false;
-    const BODY = BONE_NAMES.filter((b) => !b.startsWith('Cape'));
+    const BODY = BONE_NAMES.filter((b) => !b.startsWith('Cape') && !HANGS.includes(b));
     const snap = (clip: ClipName, t: number) => {
       at(f, clip, t);
       return { q: BODY.map((b) => f.bones[b].quaternion.clone()), hips: f.bones.Hips.position.clone(), grip: f.grips.R.quaternion.clone() };
@@ -1011,7 +1014,7 @@ describe('things kept on the body', () => {
 
   it('draws over a walk and a run with the trunk going with the arm, so the hand still finds the hilt', () => {
     for (const [draw, away] of [...DRAWS, DAGGER]) for (const name of [draw, away]) expect(CLIP_INFO[name].gesture, name).toBe('upper');
-    expect(gestureBones('upper').sort()).toEqual([...gestureBones('both'), 'Spine', 'Chest', ...HELPER_BONES].sort());
+    expect(gestureBones('upper').sort()).toEqual([...gestureBones('both'), 'Spine', 'Chest', 'Pendant', 'PendantTip', ...HELPER_BONES].sort());
     const f = new Flexoid({ parts: { hip: 'scabbard', back: 'sword' } }, { faceResolution: 64 });
     f.handling = false;
     const legs = BONE_NAMES.filter((b) => /Leg|Foot|Toes|Hips/.test(b));
@@ -1212,7 +1215,7 @@ describe('things kept on the body', () => {
   it('takes a thing out to where it is held before the belly, and puts it away from there', () => {
     const f = new Flexoid({ parts: { top: 'suit', bottom: 'jeans', belt: 'utility', back: 'backpack' } });
     f.handling = false;
-    const BODY = BONE_NAMES.filter((b) => !b.startsWith('Cape'));
+    const BODY = BONE_NAMES.filter((b) => !b.startsWith('Cape') && !HANGS.includes(b));
     const snap = (clip: ClipName, t: number) => {
       at(f, clip, t, { mirror: false });
       return { q: BODY.map((b) => f.bones[b].quaternion.clone()), hips: f.bones.Hips.position.clone() };

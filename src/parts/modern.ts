@@ -5,6 +5,7 @@ import { sweep } from '../core/builder';
 import { clamp, DEG, lerp, smoothstep, TAU, hyp } from '../core/math';
 import { ball, box, cyl, facing, lathe, sheet, xf } from '../core/prims';
 import { makeRing, Tube } from '../core/tube';
+import { drawLoop, drop, hangs, loop } from './lie';
 import { Ctx, Side, registerPart } from './types';
 import { BACK, band, creases, finer, FRONT, frontLayer, HIP_LENGTH, INK, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, shoulderCaps, sleeveTube, skinAt, skirt, SkirtOpts, skirtLines, spread, strokes, topEase, topLayer, torsoEase, torsoStrokes } from './util';
 import { armCover, bodice, bodyLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, frontEdges, Line, neckline, openFront, rolled, rolledTo, sleeveRolls, strapLine, torsoCover } from './tops';
@@ -2974,7 +2975,7 @@ registerPart({
   },
   build(c) {
     const h = hipLine(c);
-    const th = 50 * DEG;
+    const th = 24 * DEG;
     // the loop, its snap hook and the chain stay on the belt; the bunch is on the bone what hangs at this hip swings on
     const held = hung(c, h.at(th).p);
     hanger(c, 'tab', h, th, 0.018, held);
@@ -3318,26 +3319,6 @@ registerPart({
 
 // ---- neck -------------------------------------------------------------------------
 
-/** A loop round the neck that hangs down the front to `lo` (a torso t). */
-export function neckLoop(c: Ctx, lo: number, lift = 0.004, n = 32, pow = 1.35): { pts: Pt[]; skins: Skin[]; g: number } {
-  const t = c.t.torso;
-  const ease = topEase(c);
-  const g = frontLayer(c) + lift;
-  const gBack = (c.has('top', 'open') ? frontLayer(c) : c.has('top', 'lowneck') ? 0 : topLayer(c)) + lift;
-  const hi = t.m('neckBase', -0.008);
-  const bare = (tt: number) => smoothstep(t.m('neckBase', -0.034), t.m('neckBase', -0.014), tt);
-  const pts: Pt[] = [];
-  const skins: Skin[] = [];
-  for (let i = 0; i < n; i++) {
-    const theta = (i / n) * TAU;
-    const front = Math.pow(Math.max(0, Math.cos(theta - FRONT)), pow);
-    const tt = lerp(hi, lo, front);
-    pts.push(on(t, tt, theta, lerp(lerp(gBack, lift, bare(tt)), g, smoothstep(0.02, 0.3, front)) + ease(theta, tt)));
-    skins.push(skinAt(t, tt));
-  }
-  return { pts, skins, g };
-}
-
 registerPart({
   id: 'dogtags',
   slot: 'neck',
@@ -3349,20 +3330,15 @@ registerPart({
     rim: { label: 'Silencers', color: '#1c1c1e', kind: 'rubber' },
   },
   build(c) {
-    const t = c.t.torso;
-    const lo = t.m('shoulder', -0.115);
-    const { pts, skins, g } = neckLoop(c, lo, 0.0035, 48, 7);
-    const n = pts.length;
-    sweep(c.m('main'), pts.map((q) => q.p), 0.0017, (_q, f) => skins[Math.round(f * n) % n], { closed: true, cols: 5 });
-    const s = skinAt(t, lo);
-    const hang = on(t, lo, FRONT, g + 0.001);
+    const l = loop(c, { low: c.d.shoulderY - 0.115, r: 0.0026, heavy: 6, n: 36 }), p0 = l.pts[l.low], h = drop(c, p0, 0.05, 0.004), s = hangs(c, p0);
+    drawLoop(c, 'main', l, 0.0017, 5);
     // two blank tags, one a little behind the other (one, on a torn set)
     for (const [i, lean] of [-0.2, 0.16].entries()) {
       if (c.torn && i === 0) continue;
-      const up = new Vector3(lean, 1, 0).normalize();
-      const p = hang.p.clone().addScaledVector(up, -0.02).addScaledVector(hang.n, 0.0012 + i * 0.0022);
-      if (!c.ragged) slab(c.m('rim'), { p, n: hang.n }, up, 0.0245, 0.039, 0.0018, s, { square: 0.72, rows: 4, cols: 10 });
-      slab(c.m('tag'), { p: p.clone().addScaledVector(hang.n, 0.0006), n: hang.n }, up, 0.021, 0.0355, 0.002, s, { square: 0.72, rows: 4, cols: 10 });
+      const up = h.down.clone().negate().add(new Vector3(lean, 0, 0)).normalize();
+      const p = p0.clone().addScaledVector(up, -0.02).addScaledVector(h.n, 0.0002 + i * 0.0022);
+      if (!c.ragged) slab(c.m('rim'), { p, n: h.n }, up, 0.0245, 0.039, 0.0018, s, { square: 0.72, rows: 4, cols: 10 });
+      slab(c.m('tag'), { p: p.clone().addScaledVector(h.n, 0.0006), n: h.n }, up, 0.021, 0.0355, 0.002, s, { square: 0.72, rows: 4, cols: 10 });
     }
   },
 });
@@ -3380,14 +3356,9 @@ registerPart({
     ink: INK,
   },
   build(c) {
-    const t = c.t.torso;
-    const lo = t.m('chest', -0.02);
-    const { pts, g } = neckLoop(c, lo, 0.0035, 56, 9);
-    ribbon(c.m('main'), pts, 0.0062, 0.0016, torsoSkin(c), true);
-    const s = skinAt(t, lo);
-    const ease = topEase(c)(FRONT, lo);
-    const hang = on(t, lo, FRONT, g + ease + 0.001);
-    const L = local(hang);
+    const l = loop(c, { low: c.t.torso.sOf(c.t.torso.m('chest', -0.02)), r: 0.0018, heavy: 14, n: 40 }), p0 = l.pts[l.low], h = drop(c, p0, 0.105, 0.003), s = hangs(c, p0);
+    ribbon(c.m('main'), l.pts.map((p, i) => ({ p, n: l.out[i] })), 0.0062, 0.0016, (p) => hangs(c, p), true);
+    const hang = { p: p0, n: h.n }, L = local(hang);
     box(c.m('clip'), frame({ p: L.P(0, -0.008, 0.002), n: hang.n }, Y), [0.009, 0.02, 0.004], s);
     // a torn lanyard has lost its pass
     if (c.torn) return;

@@ -64,7 +64,11 @@ const AREAS = [
   [/^src\/world\/room\.ts$/, ['room', 'perform: flexoids that act: two who are sent']],
   [/^src\/world\/balance\.ts$/, ['balance']],
   [/^src\/world\/ragdoll\.ts$/, ['ragdoll', 'limits: what a body bends to: a body gone limp', 'cloth: a cape and a hem as cloth: lies down']],
-  [/^src\/world\/cloth\.ts$/, ['cloth']],
+  [/^src\/world\/cloth\.ts$/, ['cloth', 'hang']],
+  // what hangs: how it is laid, how it swings, and what it hangs on
+  [/^src\/anim\/hang\.ts$/, ['hang', 'cloth', 'animation: animation', 'export: export']],
+  [/^src\/parts\/lie\.ts$/, ['hang', ...slots('neck', 'belt', 'hip'), 'game: live changes']],
+  [/^src\/core\/ear\.ts$/, [...slots('ears'), 'hang', 'people: people: gives people faces']],
   [/^scripts\/dev\/through\.ts$/, ['catalogue: look: keeps the seat of the trousers', 'catalogue: look: hangs a coat']],
   // a test that changed is run itself; the rest (demo, docs, scripts, the app) has no test: `npm run typecheck`
   [/^tests\/(\w+)\.test\.ts$/, (m) => [m[1]]],

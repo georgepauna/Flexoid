@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { Sink, sweep } from '../core/builder';
-import { DEG, TAU } from '../core/math';
+import { BONE_INDEX, Skin } from '../core/bones';
+import { DEG, smoothstep, TAU } from '../core/math';
 import { ball, lathe } from '../core/prims';
 import { earFrame, LOBE } from '../body/head';
 import { Ctx, PartDef, registerPart } from './types';
@@ -34,6 +35,9 @@ export function lobes(c: Ctx): Lobe[] {
       return { ...f, sgn, P, hole: P(LOBE.back, LOBE.up, (LOBE.front + LOBE.behind) / 2), front: P(LOBE.back, LOBE.up, LOBE.front), behind: P(LOBE.back, LOBE.up, LOBE.behind) };
     });
 }
+
+/** What hangs through the hole swings in it. */
+const swung = (c: Ctx, e: Lobe): Skin => c.rigid(e.sgn > 0 ? 'LeftEarring' : 'RightEarring');
 
 /**
  * Draws one piece of a jewel and says of it what a build that thins must know (`Sink.small`): how big the jewel reads
@@ -84,9 +88,9 @@ registerPart({
   variants: ONE_EAR,
   build(c) {
     // (a number of points that six divide: thinned, the ring is six straight runs)
-    const hd = c.rigid('Head'), n = c.detail < 1 ? 12 : 18;
+    const n = c.detail < 1 ? 12 : 18;
     for (const e of lobes(c)) {
-      const s = e.U, R = 0.0105 * s;
+      const hd = swung(c, e), s = e.U, R = 0.0105 * s;
       // The ring goes through the lobe and hangs from it. Its plane is the one the post lies in, turned to the back
       // on its outer side, so that it is a ring from in front and from the side and not a line from either; and it
       // leans out from the top, as a ring does that rests on the neck under the ear.
@@ -111,9 +115,8 @@ registerPart({
   channels: { main: EAR_METAL(), stone: EAR_STONE('#8a1c2a') },
   variants: ONE_EAR,
   build(c) {
-    const hd = c.rigid('Head');
     for (const e of lobes(c)) {
-      const s = e.U, reads = 0.02 * s;
+      const hd = swung(c, e), s = e.U, reads = 0.02 * s;
       // A bead on the front of the lobe, a link down past its foot, and a cap that holds the stone at the end of it:
       // all turned on the one plumb line, bottom to top. Thinned, the metal is the cap and a spike up to the lobe,
       // and the stone four faces above its widest and four below.
@@ -147,9 +150,16 @@ registerPart({
       // the lead: a plug in the port, and a hand's breadth of cable let down behind the lobe to a capped end
       const tip = at.clone().addScaledVector(e.out, 0.011 * s);
       jewel(c.m('main'), 0.01 * s, () => lathe(c.m('main'), [[0, 0.003], [0.0027, 0.003], [0.0029, 0.0085], [0.002, 0.0098], [0, 0.0098]], seat, hd, { cols: ROUND }), [2], SIX);
+      // (it swings from the plug)
+      const free = (p: Vector3): Skin => {
+        const w = c.rigid('Head').slice(), k = smoothstep(tip.y, tip.y - 0.02 * s, p.y);
+        w[BONE_INDEX.Head] = 1 - k;
+        w[BONE_INDEX[e.sgn > 0 ? 'LeftEarring' : 'RightEarring']] = k;
+        return w;
+      };
       const lead = [tip.clone().addScaledVector(e.out, -0.002 * s), tip.clone().addScaledVector(e.out, 0.004 * s).addScaledVector(DOWN, 0.004 * s), e.P(0.006, -0.016, 0.014), e.P(0.011, -0.029, 0.006), e.P(0.013, -0.04, 0.0), e.P(0.012, -0.049, -0.002)];
-      jewel(c.m('cable'), 0.05 * s, () => sweep(c.m('cable'), lead, 0.0019 * s, hd, { cols: 5, caps: true }));
-      jewel(c.m('main'), 0.008 * s, () => ball(c.m('main'), stand(e.P(0.012, -0.052, -0.002), DOWN, [0.0028 * s, 0.0042 * s, 0.0028 * s], e.out), hd, { rows: 4, cols: ROUND }), [2], SIX);
+      jewel(c.m('cable'), 0.05 * s, () => sweep(c.m('cable'), lead, 0.0019 * s, free, { cols: 5, caps: true }));
+      jewel(c.m('main'), 0.008 * s, () => ball(c.m('main'), stand(e.P(0.012, -0.052, -0.002), DOWN, [0.0028 * s, 0.0042 * s, 0.0028 * s], e.out), free, { rows: 4, cols: ROUND }), [2], SIX);
     }
   },
 });

@@ -1,10 +1,11 @@
 import { Matrix4, Vector3 } from 'three';
-import { BONE_COUNT, BONE_INDEX, BoneName, Skin } from '../core/bones';
+import { BoneName, Skin } from '../core/bones';
 import { sweep } from '../core/builder';
 import { angDiff, clamp, DEG, lerp, noise1, smoothstep, TAU, hyp } from '../core/math';
 import { ball, box, cyl, facing, lathe, sheet, xf } from '../core/prims';
 import { Tube } from '../core/tube';
 import type { FlexoidConfig } from '../config';
+import { belted, drawLoop, drop, hangs, loop } from './lie';
 import { Ctx, Cover, Side, registerPart } from './types';
 import { ITEM } from '../carry';
 import type { CarryId } from '../carry';
@@ -19,7 +20,7 @@ import { curtain, fromFront, hairline, hairOffsetAt, hangSkin, napeAt, lipsAt, n
 import { curve } from '../anim/pose';
 import { capeSkin, cloak, shoulderClear, topGap } from './capes';
 import { drape, drapeSheet } from './drape';
-import { strip } from './neck';
+import { fringe, hangStrip, strip } from './neck';
 import { earTopT, fit, thetaAtX } from './glasses';
 import { faceInfo } from '../body/body';
 import { armGap, belt, BeltAt, legGap, shinGap, strap, hipSkin, mixSkin, on, plateBuckle, pouch, slab, waistGap, Y } from './gear';
@@ -2184,7 +2185,26 @@ function hung(c: Ctx, at: BeltAt, th: number, dy: number, lift = 0): Pt {
   const b = at(th, lift, Math.max(dy, -0.055));
   const base = hyp(b.p.x, b.p.z) > hyp(a.p.x, a.p.z) ? b : a;
   const n = a.n.clone().setY(0).normalize();
-  return { p: new Vector3(base.p.x, a.p.y + dy, base.p.z).addScaledVector(n, skirted), n };
+  return { p: new Vector3(base.p.x, a.p.y + dy, base.p.z).addScaledVector(n, Math.max(skirted, offSkirts(c, th, a.p.y + dy - 0.03) - hyp(base.p.x, base.p.z))), n };
+}
+
+/** What hangs down over a skirt lies on it as it flares: a point moved straight out until it stands `off` clear of every skirt worn. */
+function overSkirts(c: Ctx, p: Vector3, off: number): Vector3 {
+  const r = hyp(p.x, p.z), need = offSkirts(c, Math.atan2(p.z, p.x), p.y);
+  if (need && need + off > r) (p.x *= (need + off) / r), (p.z *= (need + off) / r);
+  return p;
+}
+
+/** How far from the middle of the body the skirts worn stand out at a height, a finger's breadth of their folds left out; 0 without one. */
+function offSkirts(c: Ctx, th: number, y: number): number {
+  const torso = c.t.torso, hips = torso.sOf(torso.m('hips'));
+  let r = 0;
+  for (const { shape: o } of c.skirts) {
+    if (y > o.top || y < o.hem - 0.02) continue;
+    const below = smoothstep(o.top, o.hem, y), q = torso.pos(Math.max(torso.tOf(y), torso.m('hips')), th, new Vector3());
+    r = Math.max(r, hyp(q.x, q.z) * (1 + o.flare * below + 0.12 * Math.max(0, hips - y)) + o.offset + 0.7 * (o.pleats ? o.pleatDepth ?? 0.012 : 0) * below + 0.002);
+  }
+  return r;
 }
 
 /** A loop of strap over the belt: what a scabbard, a pouch or a flask actually hangs from. Returns its lower end. */
@@ -2348,13 +2368,13 @@ registerPart({
     // and a purse on its drawstring in front of it: gone, when a cutpurse has been by
     const tp = right - 58 * DEG;
     const hook = hanger(c, 'strap', at, tp, 0.006);
-    const hips = c.rigid('Hips');
+    const hips = c.rigid('RightBelt'), cord = belted(c, 'RightBelt', hook.p.y);
     const p = hung(c, at, tp, -0.105, 0.022);
     const neck = p.p.clone().add(new Vector3(0, 0.03, 0));
     for (const s of [1, -1]) {
       const from = hook.p.clone().add(new Vector3(0, 0.006, 0)).addScaledVector(hook.n, 0.002);
       const to = c.torn ? from.clone().add(new Vector3(s * 0.006, -0.03 - 0.012 * s, 0.004)) : neck.clone().add(new Vector3(s * 0.006, 0, 0));
-      sweep(c.m('cord'), [from, from.clone().lerp(to, 0.5).addScaledVector(hook.n, 0.003 * s), to], 0.0018, hips, { cols: 4, caps: true });
+      sweep(c.m('cord'), [from, from.clone().lerp(to, 0.5).addScaledVector(hook.n, 0.003 * s), to], 0.0018, cord, { cols: 4, caps: true });
     }
     if (c.torn) return;
     ball(c.m('purse'), new Matrix4().makeScale(0.03, 0.034, 0.027).setPosition(p.p), hips, {
@@ -2398,7 +2418,8 @@ registerPart({
     const at = hipHang(c, 'strap', FRONT, 0.03);
     for (const da of [-0.14, 0.14]) hanger(c, 'strap', at, FRONT + da, 0.007);
     const a = hung(c, at, FRONT, -0.105, 0.004);
-    const sk = hipSkin(c, a.p);
+    // it hangs in front of the body, and lies in the lap of who sits
+    const sk = c.rigid('BeltFront');
     pouch(c, 'pouch', 'flap', 'metal', a, Y, 0.12, 0.11, 0.04, sk);
     // on the middle of the body, and the right hand's to go to
     beltPouch(c, a, 0.11, 0.04, { side: 'R' });
@@ -2433,7 +2454,7 @@ registerPart({
   },
   build(c) {
     const at = hipHang(c, 'strap', 50 * DEG, 0.03);
-    const hips = c.rigid('Hips');
+    const hips = c.rigid('LeftBelt');
     const liquids = ['red', 'green', 'blue'];
     [26, 50, 74].forEach((deg, i) => {
       const th = deg * DEG;
@@ -2447,7 +2468,7 @@ registerPart({
       // the loop round the neck of the flask, and its strap up to the belt
       lathe(c.m('strap'), [[neckR + 0.0008, neckY], [neckR + 0.0038, neckY], [neckR + 0.0038, neckY + 0.008], [neckR + 0.0008, neckY + 0.008]], m, hips, { cols: 10 });
       const out = hook.n.clone().setY(0).normalize();
-      dropStrap(c, 'strap', hook.p, p.clone().add(new Vector3(0, neckY + 0.004, 0)).addScaledVector(out, -neckR - 0.002), out, hips, 0.005);
+      dropStrap(c, 'strap', hook.p, p.clone().add(new Vector3(0, neckY + 0.004, 0)).addScaledVector(out, -neckR - 0.002), out, belted(c, 'LeftBelt', hook.p.y), 0.005);
       // a torn set has lost its last flask: only the loop is left
       if (c.torn && i === 2) return;
       lathe(c.m('glass'), [...prof, [0, lip[1]]], m, hips, { cols: 14 });
@@ -2485,9 +2506,10 @@ registerPart({
   build(c) {
     const right = Math.PI;
     const at = hipHang(c, 'strap', right, 0.02);
-    const th = right + 6 * DEG;
+    // (before the hip, where the hand swings past it)
+    const th = right - 42 * DEG;
     const hook = hanger(c, 'strap', at, th, 0.007);
-    const hips = c.rigid('Hips');
+    const hips = c.rigid('RightBelt');
     const R = 0.033;
     const H = 0.084;
     const p = hung(c, at, th, -0.062 - H, R + 0.014).p;
@@ -2513,7 +2535,7 @@ registerPart({
     const ring: Vector3[] = [];
     for (let i = 0; i < 10; i++) ring.push(ringC.clone().addScaledVector(across, Math.cos((i / 10) * TAU) * 0.011).add(new Vector3(0, Math.sin((i / 10) * TAU) * 0.011, 0)));
     sweep(c.m('metal'), ring, 0.0022, hips, { closed: true, cols: 4 });
-    sweep(c.m('metal'), [hook.p.clone().addScaledVector(hook.n, 0.002), hook.p.clone().lerp(ringC, 0.6).addScaledVector(hook.n, 0.004), ringC.clone().add(new Vector3(0, 0.01, 0))], 0.0024, hips, { cols: 4, caps: true });
+    sweep(c.m('metal'), [hook.p.clone().addScaledVector(hook.n, 0.002), hook.p.clone().lerp(ringC, 0.6).addScaledVector(hook.n, 0.004), ringC.clone().add(new Vector3(0, 0.01, 0))], 0.0024, belted(c, 'RightBelt', hook.p.y), { cols: 4, caps: true });
   },
 });
 
@@ -2532,14 +2554,14 @@ registerPart({
   build(c) {
     const right = Math.PI;
     const at = hipHang(c, 'strap', right, 0.025);
-    const hips = c.rigid('Hips');
-    const th = right - 8 * DEG;
+    const hips = c.rigid('RightBelt');
+    const th = right - 26 * DEG;
     // slung at the right hip, mouth up and forward, the point curling down behind
     const mouth = hung(c, at, th, -0.05, 0.036);
     const out = mouth.n.clone().setY(0).normalize();
     const end = c.torn ? 0.74 : 1;
-    const at2 = (f: number) => mouth.p.clone().add(new Vector3(0, -0.2 * Math.sin(f * 1.35) + 0.02 * f, 0.02 - 0.05 * f - 0.17 * f * f)).addScaledVector(out, 0.012 * f);
     const r = (f: number) => 0.028 * Math.pow(Math.max(0, 1 - f), 0.85) + 0.0045;
+    const at2 = (f: number) => overSkirts(c, mouth.p.clone().add(new Vector3(0, -0.2 * Math.sin(f * 1.35) + 0.02 * f, 0.02 - 0.05 * f - 0.17 * f * f)).addScaledVector(out, 0.012 * f), r(f) + 0.003);
     const pts: Vector3[] = [];
     const N = 12;
     for (let i = 0; i <= N; i++) pts.push(at2((i / N) * end));
@@ -2556,7 +2578,7 @@ registerPart({
     const h2 = hanger(c, 'strap', at, th + 0.3, 0.006);
     for (const [h, f] of [[h1, 0.03], [h2, 0.5]] as const) {
       const to = at2(f).add(new Vector3(0, r(f) + 0.002, 0));
-      sweep(c.m('cord'), [h.p, h.p.clone().lerp(to, 0.5).addScaledVector(out, 0.004), to], 0.0022, hips, { cols: 4 });
+      sweep(c.m('cord'), [h.p, h.p.clone().lerp(to, 0.5).addScaledVector(out, 0.004), to], 0.0022, belted(c, 'RightBelt', h.p.y), { cols: 4 });
     }
     if (c.ragged) {
       // cracked along its length
@@ -2885,32 +2907,6 @@ function chestAt(c: Ctx, t: number, theta: number, gap: number): Pt {
   return { p: p.addScaledVector(n, gap + loose), n };
 }
 
-/** A cord round the neck that hangs to the breastbone; returns the lowest point. */
-function neckCord(c: Ctx, channel: string, r: number, dropTo = -0.075): Pt {
-  const t = c.t.torso;
-  // bare skin carries muscle the tube does not know about: stay clear of it
-  const g = frontLayer(c) + r + 0.002 + (c.worn.top ? 0 : 0.006);
-  const gBack = c.has('top', 'open') ? g : (c.has('top', 'lowneck') ? 0 : topLayer(c)) + r + 0.002;
-  const hi = t.m('neckBase', 0.02);
-  const lo = t.m('shoulder', dropTo);
-  const bare = (tt: number) => smoothstep(t.m('neckBase', -0.034), t.m('neckBase', -0.014), tt);
-  const at = (theta: number): [number, number] => {
-    const front = Math.pow(Math.max(0, Math.cos(theta - FRONT)), 1.6);
-    const tt = lerp(hi, lo, front);
-    return [tt, lerp(lerp(gBack, r + 0.002, bare(tt)), g, smoothstep(0.1, 0.5, front))];
-  };
-  const pts: Vector3[] = [];
-  const skins: Skin[] = [];
-  const n = 32;
-  for (let i = 0; i < n; i++) {
-    const [tt, gap] = at((i / n) * TAU);
-    pts.push(chestAt(c, tt, (i / n) * TAU, gap).p);
-    skins.push(skinAt(t, tt));
-  }
-  sweep(c.m(channel), pts, r, (_q, f) => skins[Math.round(f * n) % n], { closed: true, cols: 5 });
-  return chestAt(c, lo, FRONT, g);
-}
-
 registerPart({
   id: 'amulet',
   slot: 'neck',
@@ -2924,11 +2920,10 @@ registerPart({
     ink: INK,
   },
   build(c) {
-    const t = c.t.torso;
-    const low = neckCord(c, 'cord', 0.0026);
-    const s = skinAt(t, t.tOf(low.p.y));
-    const n = low.n.clone().setY(0.1).normalize();
-    const cen = low.p.clone().add(new Vector3(0, -0.03, 0)).addScaledVector(n, 0.004);
+    const l = loop(c, { low: c.d.shoulderY - 0.075, r: 0.0036, heavy: 12 }), low = l.pts[l.low], h = drop(c, low, 0.075, 0.005);
+    drawLoop(c, 'cord', l, 0.0026, 5);
+    const s = hangs(c, low), n = h.n;
+    const cen = low.clone().addScaledVector(h.down, 0.037);
     const M = facing(cen, n);
     const P = (x: number, y: number, z = 0) => new Vector3(x, y, z).applyMatrix4(M);
     // a heavy disc with a raised rim, a bail, and three points like a setting sun
@@ -2948,11 +2943,8 @@ registerPart({
     // beads threaded on the cord either side
     for (const sx of [1, -1]) {
       for (let i = 0; i < 2; i++) {
-        const th = FRONT + sx * (0.2 + 0.13 * i);
-        const front = Math.pow(Math.max(0, Math.cos(th - FRONT)), 1.6);
-        const tt = lerp(t.m('neckBase', 0.02), t.m('shoulder', -0.075), front);
-        const b = chestAt(c, tt, th, frontLayer(c) + 0.0046 + (c.worn.top ? 0 : 0.006));
-        ball(c.m('beads'), new Matrix4().makeScale(0.0062, 0.0062, 0.0062).setPosition(b.p), skinAt(t, tt), { rows: 4, cols: 6 });
+        const b = l.pts[l.low + sx * (4 + 2 * i)];
+        ball(c.m('beads'), new Matrix4().makeScale(0.0062, 0.0062, 0.0062).setPosition(b), hangs(c, b), { rows: 4, cols: 6 });
       }
     }
   },
@@ -2970,19 +2962,9 @@ registerPart({
     ink: INK,
   },
   build(c) {
-    const t = c.t.torso;
-    const lift = 0.0035;
-    const g = frontLayer(c) + lift + (c.worn.top ? 0 : 0.006);
-    const gBack = c.has('top', 'open') ? g : (c.has('top', 'lowneck') ? 0 : topLayer(c)) + lift;
-    // worn wide and low: on the shoulders over whatever collar there is, and down to the breastbone
-    const dr = drape(c, Math.min(g, gBack + 0.002), Math.max(gBack, c.has('top', 'open') ? 0 : armGapH(c) + 0.003), 0.1), N = 96;
-    const path: Pt[] = [];
-    for (let i = 0; i < N; i++) {
-      const phi = (i / N) * TAU, front = Math.pow(Math.max(0, Math.cos(phi - FRONT)), 1.3);
-      const s = 0.072 + 0.135 * front + 0.028 * near(phi, BACK, 1.1), n = dr.normal(phi, s, new Vector3());
-      path.push({ p: dr.at(phi, s, (g - Math.min(g, gBack + 0.002)) * smoothstep(0.1, 0.5, front), new Vector3()), n });
-    }
-    const skinOf = (p: Vector3) => dr.skin(p).slice() as Skin;
+    // worn wide and low: pinned on the shoulders over whatever collar there is, and in a bow down to the breastbone and between the shoulder blades
+    const l = loop(c, { low: c.d.shoulderY - 0.085, r: 0.0045, heavy: 10, n: 48, pin: 0.6 * c.d.shX }), N = l.pts.length, path: Pt[] = l.pts.map((p, i) => ({ p, n: l.out[i] }));
+    const skinOf = (p: Vector3) => hangs(c, p);
     // the fine chain the plaques are linked by, which shows where one is lost
     sweep(c.m('main'), path.map((q) => q.p), 0.0021, skinOf, { closed: true, cols: 4 });
     // links laid at even steps along it, starting either side of the seal
@@ -2996,7 +2978,7 @@ registerPart({
       const f = (dd - len[i]) / Math.max(1e-6, len[i + 1] - len[i]);
       return { q: { p: a.p.clone().lerp(b.p, f), n: a.n.clone().lerp(b.n, f).normalize() }, tan: b.p.clone().sub(a.p).normalize() };
     };
-    const d0 = len[Math.round(N / 4)]; // the front, where the seal hangs
+    const d0 = len[l.low]; // the front, where the seal hangs
     const count = 2 * Math.round(len[N] / 0.044);
     const step = len[N] / count;
     for (let k = 0; k < count; k++) {
@@ -3008,8 +2990,8 @@ registerPart({
     // the seal: a heavy disc with bosses round its rim, an enamelled field and a star on it
     const low = at(d0).q;
     const s = skinOf(low.p);
-    const n = low.n.clone().setY(0.1).normalize();
-    const cen = low.p.clone().add(new Vector3(0, -0.044, 0)).addScaledVector(n, 0.004);
+    const h = drop(c, low.p, 0.08, 0.006), n = h.n;
+    const cen = low.p.clone().addScaledVector(h.down, 0.044);
     const M = facing(cen, n);
     const P = (x: number, y: number, z = 0) => new Vector3(x, y, z).applyMatrix4(M);
     sweep(c.m('plate'), [low.p.clone().addScaledVector(low.n, 0.002), P(0, 0.032, 0.001)], 0.0038, s, { cols: 5, caps: true });
@@ -3272,9 +3254,8 @@ registerPart({
     for (const sgn of [1, -1]) {
       const th = (f: number) => FRONT + sgn * (0.035 + 0.075 * f);
       const t1 = tK - (drop * (sgn > 0 ? 1 : 0.86)) / L;
-      strip(c, 'main', th, tK - 0.004 / L, t1, gap + 0.005, (f) => 0.036 + 0.026 * f, 0.005);
-      strip(c, 'trim', th(1), t1 + 0.022 / L, t1 + 0.008 / L, gap + 0.007, () => 0.064, 0.0045);
-      if (!c.ragged) for (let i = 0; i < 5; i++) piping(c, 'trim', 'torso', (f) => [t1 - (0.002 + 0.03 * f) / L, th(1) + (i - 2) * 0.03], gap + 0.006, (f) => 0.0034 * (1 - 0.45 * f), 3, 4);
+      const l = hangStrip(c, 'main', th, tK - 0.004 / L, t1, gap + 0.005, (f) => 0.036 + 0.026 * f, 0.005);
+      fringe(c, 'trim', l, (tK - t1) * L, c.ragged ? 2 : 5, 0.031, 0.026);
     }
   },
 });
@@ -3308,7 +3289,7 @@ registerPart({
     const hips = c.rigid('Hips');
     ball(c.m('main'), facing(k.p, k.n, [0.03, 0.034, 0.02]), hips, { rows: 6, cols: 10, warp: (q) => void (q.x *= 1 + 0.25 * Math.sin(q.y * 4)) });
     sweep(c.m('ink'), [at(th - 0.1, 0.022, 0.016).p, at(th, 0.027, -0.002).p, at(th + 0.1, 0.022, -0.018).p], 0.0012, hips, { cols: 3 });
-    const sk = mixSkin(['Hips', 0.7], ['LeftUpperLeg', 0.3]);
+    const sk = belted(c, 'LeftBelt', k.p.y - 0.02, 0.05);
     [0, 1].forEach((i) => {
       if (c.torn && i === 1) return;
       const len = (i ? 0.2 : 0.27) * (c.ragged && !i ? 0.8 : 1);
@@ -3316,9 +3297,9 @@ registerPart({
       const top = at(th + dth * 0.3, 0.008, -0.022);
       const out = top.n.clone().setY(0).normalize();
       const side = new Vector3().crossVectors(Y, out).normalize();
-      const P = (f: number) => top.p.clone().add(new Vector3(0, -len * f, 0)).addScaledVector(side, (i ? -1 : 1) * 0.03 * f).addScaledVector(out, 0.012 * Math.sin(f * 2.4) + (c.has('top', 'skirted') ? 0.015 * f : 0));
+      const P = (f: number) => overSkirts(c, top.p.clone().add(new Vector3(0, -len * f, 0)).addScaledVector(side, (i ? -1 : 1) * 0.03 * f).addScaledVector(out, 0.012 * Math.sin(f * 2.4) + (c.has('top', 'skirted') ? 0.015 * f : 0)), 0.006 + 0.006 * f);
       const pts = [0, 0.25, 0.5, 0.75, 1].map(P);
-      sweep(c.m('main'), pts, (f) => [0.024 + 0.012 * f, 0.004], (_p, f) => (f < 0.3 ? hips : sk), { cols: 6, up: side });
+      sweep(c.m('main'), pts, (f) => [0.024 + 0.012 * f, 0.004], sk, { cols: 6, up: side });
       sweep(c.m('ink'), [0.1, 0.4, 0.8].map((f) => P(f).addScaledVector(out, 0.0045)), 0.001, sk, { cols: 3 });
       if (c.ragged) return;
       // a fringed end
@@ -3362,10 +3343,10 @@ registerPart({
     const P = (x: number, yy: number, z: number) => new Vector3(x, yy, z).applyMatrix4(M);
     sweep(c.m('main'), [P(0.05, 0, 0.002), P(0.03, 0.004, 0.009), P(0.008, 0.01, 0.012), P(-0.006, 0, 0.014)], () => [0.019, 0.0032], hips, { cols: 5, up: new Vector3(0, 1, 0) });
     const len = c.torn ? 0.07 : 0.2;
-    const sk = mixSkin(['Hips', 0.8], ['LeftUpperLeg', 0.1], ['RightUpperLeg', 0.1]);
+    const sk = belted(c, 'BeltFront', f.p.y - 0.01, 0.04);
     const lean = c.has('top', 'skirted') ? 0.02 : 0.006;
-    sweep(c.m('main'), [P(-0.006, 0.012, 0.013), P(-0.01, -0.03, 0.016), P(-0.006, -len * 0.5, 0.012 + lean * 0.5), P(0, -len, 0.008 + lean)], (ff) => [0.019 * (1 - 0.25 * smoothstep(0.85, 1, ff)), 0.0032], (_p, ff) => (ff < 0.4 ? hips : sk), { cols: 5, caps: true, up: new Vector3(1, 0, 0).transformDirection(M) });
-    if (!c.torn) ball(c.m('metal'), facing(P(0, -len + 0.012, 0.012 + lean), f.n, [0.012, 0.016, 0.004]), sk, { rows: 4, cols: 8 });
+    sweep(c.m('main'), [P(-0.006, 0.012, 0.013), P(-0.01, -0.03, 0.016), overSkirts(c, P(-0.006, -len * 0.5, 0.012 + lean * 0.5), 0.005), overSkirts(c, P(0, -len, 0.008 + lean), 0.005)], (ff) => [0.019 * (1 - 0.25 * smoothstep(0.85, 1, ff)), 0.0032], sk, { cols: 5, caps: true, up: new Vector3(1, 0, 0).transformDirection(M) });
+    if (!c.torn) ball(c.m('metal'), facing(overSkirts(c, P(0, -len + 0.012, 0.012 + lean), 0.009), f.n, [0.012, 0.016, 0.004]), sk, { rows: 4, cols: 8 });
     // studs round the rest
     const n = 12;
     for (let i = 0; i < n; i++) {

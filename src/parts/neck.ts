@@ -1,10 +1,11 @@
 import { Vector3 } from 'three';
 import { Skin } from '../core/bones';
 import { sweep } from '../core/builder';
-import { lerp, smoothstep, TAU } from '../core/math';
+import { lerp, smoothstep } from '../core/math';
 import { ball, facing, sheet } from '../core/prims';
+import { drawLoop, drop, Fallen, fallen, hangs, loop } from './lie';
 import { Ctx, registerPart } from './types';
-import { BACK, band, FRONT, frontLayer, INK, near, piping, skinAt, strokes, topEase, topLayer } from './util';
+import { BACK, band, FRONT, frontLayer, INK, skinAt, strokes, topEase, topLayer } from './util';
 import { filed } from './worlds';
 
 export const _p = new Vector3();
@@ -32,6 +33,29 @@ export function strip(c: Ctx, channel: string, theta: number | ((f: number) => n
     skins.push(skinAt(torso, t));
   }
   sweep(c.m(channel), pts, (f) => [thick, Math.max(0.002, width(f) / 2)], (_q, f) => skins[Math.round(f * n)], { caps: true, cols: 8, up: FWD });
+}
+
+/** The line a flat strip of cloth hangs along down the chest, from one torso height to another, `gap` off the skin (its top layer among that). */
+export function stripLine(c: Ctx, theta: number | ((f: number) => number), t0: number, t1: number, gap: number): Fallen {
+  const t = c.t.torso, x = (f: number) => (t.pos(lerp(t0, t1, f), typeof theta === 'function' ? theta(f) : theta, _p), _p.x);
+  return fallen(c, x, t.sOf(t0), t.sOf(t1), Math.max(0.004, gap - frontLayer(c)));
+}
+
+/** A flat strip of cloth that hangs down the chest: over what stands out furthest and plumb from there. */
+export function hangStrip(c: Ctx, channel: string, theta: number | ((f: number) => number), t0: number, t1: number, gap: number, width: (f: number) => number, thick = 0.004): Fallen {
+  const l = stripLine(c, theta, t0, t1, gap), n = 12, pts = Array.from({ length: n + 1 }, (_, i) => l.at(i / n));
+  sweep(c.m(channel), pts, (f) => [thick, Math.max(0.002, width(f) / 2)], (p) => hangs(c, p), { caps: true, cols: 8, up: FWD });
+  return l;
+}
+
+/** The end of such a strip, `long` metres of it: a hem `half` as wide to either side, and a row of `n` tassels hanging from that. */
+export function fringe(c: Ctx, channel: string, l: Fallen, long: number, n: number, half: number, len: number): void {
+  const on = (p: Vector3) => hangs(c, p);
+  sweep(c.m(channel), [0.002, 0.012, 0.024].map((d) => l.at(1 + d / long)), () => [0.0045, half], on, { caps: true, cols: 8, up: FWD });
+  for (let i = 0; i < n; i++) {
+    const x = ((i + 0.5) / n - 0.5) * 2 * half, at = (k: number) => l.at(1 + (0.022 + len * k) / long, 0.001).add(new Vector3(x + 0.003 * Math.sin(i * 2.1) * k, 0, 0));
+    sweep(c.m(channel), [0, 0.5, 1].map(at), (f) => 0.0036 * (1 - 0.45 * f), on, { caps: true, cols: 4 });
+  }
 }
 
 /** A thin band round the neck, for collars and ties to hang from. */
@@ -68,13 +92,8 @@ registerPart({
     const th = FRONT + 0.3;
     const t0 = t.m('neckBase', -0.026);
     const t1 = t.m('chest', -0.07);
-    strip(c, 'main', (f) => th - 0.06 * f, t0, t1, gap, (f) => 0.066 + 0.012 * f, 0.007);
-    strip(c, 'trim', th - 0.06, t1 - 0.004 / t.length, t1 - 0.028 / t.length, gap, () => 0.072, 0.004);
-    // the fringe: a row of tassels
-    for (let i = 0; i < 6; i++) {
-      const a = th - 0.06 + (i - 2.5) * 0.045;
-      piping(c, 'trim', 'torso', (f) => [t1 - (0.026 + 0.03 * f) / t.length, a + 0.004 * Math.sin(i * 2.1) * f], gap + 0.004, (f) => 0.0036 * (1 - 0.45 * f), 3, 4);
-    }
+    const l = hangStrip(c, 'main', (f) => th - 0.06 * f, t0, t1, gap, (f) => 0.066 + 0.012 * f, 0.007), long = (t0 - t1) * t.length;
+    fringe(c, 'trim', l, long, 6, 0.036, 0.034);
     // the folds of the turns, and the creases where the end leaves the knot
     const c0 = t.m('neckBase', -0.044);
     const c1 = t.m('neckMid', 0.03);
@@ -89,11 +108,10 @@ registerPart({
       list.push([lerp(c0, c1, 0.12 + 0.5 * (i % 2)), lerp(c0, c1, 0.36 + 0.5 * (i % 2)), a, a + 0.5]);
     }
     strokes(c, 'ink', 'torso', roll, list, { width: 0.0026 });
-    strokes(c, 'ink', 'torso', gap + 0.0075, [
-      [t0 - 0.02 / t.length, t0 - 0.075 / t.length, th - 0.01, th + 0.035],
-      [t0 - 0.03 / t.length, t0 - 0.13 / t.length, th - 0.05, th - 0.075],
-      [lerp(t0, t1, 0.62), lerp(t0, t1, 0.8), th - 0.02, th - 0.07],
-    ], { width: 0.0024 });
+    for (const [f0, f1, x0, x1] of [[0.08, 0.3, 0.004, -0.012], [0.12, 0.5, 0.016, 0.022], [0.62, 0.8, 0.004, 0.022]]) {
+      const pts = Array.from({ length: 6 }, (_, i) => l.at(lerp(f0, f1, i / 5), 0.0068).add(new Vector3(lerp(x0, x1, i / 5), 0, 0)));
+      sweep(c.m('ink'), pts, (f) => 0.0004 + 0.0013 * Math.sin(Math.PI * f), (p) => hangs(c, p), { caps: true, cols: 4 });
+    }
   },
 });
 
@@ -119,7 +137,7 @@ registerPart({
     const t1 = t.m('belt', 0.05);
     // a broad blade that widens to the tip and ends in a point
     const width = (f: number) => lerp(0.034, 0.082, smoothstep(0, 0.84, f)) * (1 - smoothstep(0.88, 1.02, f));
-    strip(c, 'main', FRONT, t0, t1, g, width, thick);
+    const l = hangStrip(c, 'main', FRONT, t0, t1, g, width, thick);
     // the knot: a fat wedge, wider at the top, with the dimple drawn under it
     const knot = on(c, t.m('neckBase', -0.02), FRONT, Math.max(g, 0.01));
     const ks = skinAt(t, t0);
@@ -134,19 +152,12 @@ registerPart({
     const line = (f0: number, x0: number, f1: number, x1: number, channel: string, r: [number, number], lift = 0) => {
       // a flat bar across the blade, from one edge fraction to another
       const pts: Vector3[] = [];
-      const skins: Skin[] = [];
       for (let i = 0; i <= 4; i++) {
-        const u = i / 4;
-        const f = lerp(f0, f1, u);
-        const x = lerp(x0, x1, u);
-        const tt = lerp(t0, t1, f);
-        const hw = width(f) / 2;
-        const p = on(c, tt, FRONT, g + thick * Math.sqrt(Math.max(0, 1 - x * x)) + lift);
-        p.x += x * hw * 0.96;
+        const u = i / 4, f = lerp(f0, f1, u), x = lerp(x0, x1, u), p = l.at(f, thick * Math.sqrt(Math.max(0, 1 - x * x)) + lift);
+        p.x += x * (width(f) / 2) * 0.96;
         pts.push(p);
-        skins.push(skinAt(t, tt));
       }
-      sweep(c.m(channel), pts, () => r, (_q, f) => skins[Math.round(f * 4)], { caps: true, cols: 6, up: FWD });
+      sweep(c.m(channel), pts, () => r, (p) => hangs(c, p), { caps: true, cols: 6, up: FWD });
     };
     // diagonal stripes, a bar clipped across, and the creases that run out of the knot
     for (const f of [0.2, 0.36, 0.52, 0.68, 0.82]) line(f - 0.035, -1, f + 0.035, 1, 'stripe', [0.0011, 0.0058]);
@@ -217,12 +228,12 @@ registerPart({
     // the two ends, lying on the shirt and spreading as they fall, each with its tip
     for (const sgn of [1, -1]) {
       if (c.torn && sgn < 0) continue;
-      const len = 0.15 - (sgn > 0 ? 0 : 0.012), n = 8;
-      const pts = Array.from({ length: n + 1 }, (_, i) => on(c, t0 - (i / n) * (t.m('neckBase', 0) - t.m('neckBase', -len)), FRONT + sgn * (0.02 + 0.09 * (i / n)), g - 0.002 + 0.002 * (1 - i / n)));
-      sweep(c.m('main'), pts, 0.0034, s, { cols: 5, caps: true });
+      const len = 0.15 - (sgn > 0 ? 0 : 0.012), n = 8, y = t.sOf(t0);
+      const l = fallen(c, (f) => sgn * (0.004 + 0.016 * f), y, y - len, 0.0045), pts = Array.from({ length: n + 1 }, (_, i) => l.at(i / n));
+      sweep(c.m('main'), pts, 0.0034, (p) => hangs(c, p), { cols: 5, caps: true });
       if (c.ragged && sgn < 0) continue;
       const a = pts[n], b = a.clone().add(a.clone().sub(pts[n - 1]).normalize().multiplyScalar(0.024));
-      sweep(c.m('metal'), [a, b], (f) => 0.0042 * (1 - 0.6 * f * f), s, { cols: 6, caps: true });
+      sweep(c.m('metal'), [a, b], (f) => 0.0042 * (1 - 0.6 * f * f), (p) => hangs(c, p), { cols: 6, caps: true });
     }
   },
 });
@@ -234,52 +245,20 @@ registerPart({
   label: 'Necklace',
   channels: { main: { label: 'Chain', color: '#d6b85a', kind: 'metal' }, gem: { label: 'Pendant', color: '#3fb7a1', kind: 'plastic' } },
   build(c) {
-    const t = c.t.torso;
-    const g = frontLayer(c) + 0.0055;
-    // tops cut low at the neck leave the shoulders bare: there the chain lies on the skin
-    const gBack = c.has('top', 'open') ? g : (c.has('top', 'lowneck') ? 0 : topLayer(c)) + 0.0055;
-    // a heavy chain: over the shoulders close to the neck, hanging to the breastbone
-    const hi = t.m('neckBase', -0.008);
-    const lo = t.m('shoulder', -0.05);
-    // above a top's neckline it lies on the neck itself
-    const bare = (tt: number) => smoothstep(t.m('neckBase', -0.034), t.m('neckBase', -0.014), tt);
-    const pts: Vector3[] = [];
-    const skins: Skin[] = [];
-    const n = 32;
-    const at = (theta: number): [number, number] => {
-      const front = Math.pow(Math.max(0, Math.cos(theta - FRONT)), 1.35);
-      const tt = lerp(hi, lo, front);
-      return [tt, lerp(lerp(gBack, 0.0055, bare(tt)), g, smoothstep(0.1, 0.5, front))];
-    };
-    for (let i = 0; i < n; i++) {
-      const theta = (i / n) * TAU;
-      const [tt, gap] = at(theta);
-      pts.push(on(c, tt, theta, gap));
-      skins.push(skinAt(t, tt));
-    }
-    sweep(c.m('main'), pts, 0.0036, (_q, f) => skins[Math.round(f * n) % n], { closed: true, cols: 6 });
+    // a heavy chain: over the shoulders close to the neck, hanging to the breastbone by the weight of its stone
+    const l = loop(c, { low: c.d.shoulderY - 0.05, r: 0.0046, heavy: 7 }), n = l.pts.length;
+    drawLoop(c, 'main', l, 0.0034);
     // chunky links down the front
-    for (let i = -5; i <= 5; i++) {
-      if (!i) continue;
-      const theta = FRONT + i * 0.1;
-      const [tt, gap] = at(theta);
-      const p = on(c, tt, theta, gap);
-      ball(c.m('main'), facing(p, _n, [0.0062, 0.0062, 0.0052]), skinAt(t, tt), { rows: 4, cols: 6 });
+    for (let i = -7; i <= 7; i++) {
+      const k = (l.low + i + n) % n;
+      if (i) ball(c.m('main'), facing(l.pts[k], l.out[k], [0.0062, 0.0062, 0.0052]), hangs(c, l.pts[k]), { rows: 4, cols: 6 });
     }
-    const drop = on(c, lo - 0.016 / t.length, FRONT, g + 0.003);
-    const s = skinAt(t, lo);
-    // a faceted stone in a metal setting
-    ball(c.m('main'), facing(drop.clone().add(new Vector3(0, 0.014, 0)), _n, 0.006), s, { rows: 4, cols: 8 });
-    ball(c.m('main'), facing(drop.clone().add(new Vector3(0, -0.006, -0.002)), _n, [0.0165, 0.021, 0.005]), s, { rows: 5, cols: 6, warp: (q) => void (q.y > 0 ? (q.x *= 1 - 0.55 * q.y) : (q.x *= 1 + 0.5 * q.y)) });
-    ball(c.m('gem'), facing(drop.clone().add(new Vector3(0, -0.006, 0.001)), _n, [0.0125, 0.017, 0.008]), s, {
-      rows: 4,
-      cols: 6,
-      warp: (q) => {
-        // a kite-cut stone
-        if (q.y > 0) q.x *= 1 - 0.55 * q.y;
-        else q.x *= 1 + 0.5 * q.y;
-      },
-    });
+    // a faceted stone in a metal setting, hung from the lowest link
+    const p = l.pts[l.low], h = drop(c, p, 0.05, 0.004), s = hangs(c, p), at = (y: number, z = 0) => p.clone().addScaledVector(h.down, y).addScaledVector(h.n, z);
+    ball(c.m('main'), facing(at(0.006), h.n, 0.006), s, { rows: 4, cols: 8 });
+    const kite = (q: Vector3) => void (q.y > 0 ? (q.x *= 1 - 0.55 * q.y) : (q.x *= 1 + 0.5 * q.y));
+    ball(c.m('main'), facing(at(0.027), h.n, [0.0165, 0.021, 0.005]), s, { rows: 5, cols: 6, warp: kite });
+    ball(c.m('gem'), facing(at(0.027, 0.003), h.n, [0.0125, 0.017, 0.008]), s, { rows: 4, cols: 6, warp: kite });
   },
 });
 

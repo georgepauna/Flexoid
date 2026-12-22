@@ -513,6 +513,19 @@ export function hangSkin(c: Ctx, y: number): Skin {
   return _skin as Skin;
 }
 
+/** Hair tied at `root`: with the head at the tie, and from there down on the bones a tail swings on (`HANG_BONES`), the one behind or one at a side. */
+export function tailSkin(c: Ctx, root: Vector3, side = 0): (p: Vector3) => Skin {
+  const hs = c.d.hs, J = c.rig.joints, y = J.TailTip.y, on = BONE_INDEX[side > 0 ? 'LeftTail' : side < 0 ? 'RightTail' : 'Tail'];
+  return (p) => {
+    const w = smoothstep(0.015 * hs, 0.065 * hs, p.distanceTo(root)), tip = side ? 0 : smoothstep(y + 0.03, y - 0.03, p.y);
+    _skin.fill(0);
+    _skin[BONE_INDEX.Head] = 1 - w;
+    _skin[on] = w * (1 - tip);
+    if (tip) _skin[BONE_INDEX.TailTip] = w * tip;
+    return _skin as Skin;
+  };
+}
+
 export interface CurtainOpts {
   /** Degrees from the front where the curtain starts on each side. */
   a0: number;
@@ -1144,7 +1157,7 @@ hairPart(
     ];
     const long = tune(c, 'length');
     const pts = path.map(([x, y, z]) => offBack(c, new Vector3(p.x + x * hs, p.y + (y < 0 ? y * long : y) * hs, p.z + z * hs), 0.012 * hs));
-    tail(c, pts, 0.027 * hs * (0.4 + 0.6 * tune(c, 'volume')), _x, (q) => hangSkin(c, q.y), 4);
+    tail(c, pts, 0.027 * hs * (0.4 + 0.6 * tune(c, 'volume')), _x, tailSkin(c, pts[1]), 4);
     ball(c.m('band'), stand(pts[1].clone().lerp(pts[2], 0.3), n.clone().add(new Vector3(0, 0.3, 0)), [0.018 * hs, 0.009 * hs, 0.018 * hs]), c.rigid('Head'), { rows: 6, cols: 10 });
   },
   HAIR_BAND,
@@ -1176,11 +1189,12 @@ hairPart(
     // the queue down the neck, tied with a black bow
     const { p, n } = onHead(c, T(c, t0), BACK, 0);
     const pts = ([[0, 0, 0.01], [0, -0.012, -0.022], [0, -0.05, -0.036], [0, -0.11, -0.04], [0, -0.165, -0.034]] as const).map(([x, y, z]) => offBack(c, new Vector3(p.x + x * hs, p.y + (y < -0.02 ? -0.02 + (y + 0.02) * tune(c, 'length') : y) * hs, p.z + z * hs), 0.008 * hs));
-    tail(c, pts, 0.017 * hs, _x, (q) => hangSkin(c, q.y), 3);
+    const swung = tailSkin(c, pts[1]);
+    tail(c, pts, 0.017 * hs, _x, swung, 3);
     const k = pts[1].clone().lerp(pts[2], 0.25).addScaledVector(n, 0.012 * hs), up = n.clone().add(new Vector3(0, 0.2, 0));
     for (const sx of [1, -1]) ball(c.m('band'), stand(k.clone().add(new Vector3(sx * 0.03 * hs, 0, 0)), up, [0.03 * hs, 0.007 * hs, 0.019 * hs]), hd, { rows: 5, cols: 8 });
     ball(c.m('band'), stand(k, up, [0.009 * hs, 0.009 * hs, 0.009 * hs]), hd, { rows: 5, cols: 8 });
-    for (const sx of [1, -1]) strand(c.m('band'), [0, 0.5, 1].map((f) => k.clone().add(new Vector3(sx * 0.012 * hs * (0.4 + f), -0.05 * hs * f, -0.004 * hs * f))), [n, n, n], () => 0.007 * hs, () => 0.0015 * hs, (q: Vector3) => hangSkin(c, q.y), 1);
+    for (const sx of [1, -1]) strand(c.m('band'), [0, 0.5, 1].map((f) => k.clone().add(new Vector3(sx * 0.012 * hs * (0.4 + f), -0.05 * hs * f, -0.004 * hs * f))), [n, n, n], () => 0.007 * hs, () => 0.0015 * hs, swung, 1);
   },
   { main: { label: 'Wig', color: '#e8e4d8', kind: 'hair' }, band: { label: 'Ribbon', color: '#1c1c22', kind: 'cloth' } },
 );
@@ -1258,7 +1272,7 @@ hairPart(
         [0.05, -drop, -0.01],
       ];
       const pts = path.map(([x, y, z]) => new Vector3(p.x + sgn * x * hs, p.y + y * hs, p.z + z * hs));
-      tail(c, pts, 0.022 * hs * (0.4 + 0.6 * tune(c, 'volume')), new Vector3(0, 0, 1), c.rigid('Head'), 3);
+      tail(c, pts, 0.022 * hs * (0.4 + 0.6 * tune(c, 'volume')), new Vector3(0, 0, 1), tailSkin(c, pts[1], sgn), 3);
       ball(c.m('band'), stand(pts[1].clone().lerp(pts[2], 0.25), new Vector3(sgn, -0.25, 0), [0.016 * hs, 0.008 * hs, 0.016 * hs]), c.rigid('Head'), { rows: 6, cols: 10 });
     }
   },
@@ -1336,7 +1350,7 @@ hairPart(
       }
       pts.push(new Vector3(0.006 * hs * Math.sin(i * 1.3), y, z));
     }
-    plait(c, pts, r, _x, (q) => hangSkin(c, q.y));
+    plait(c, pts, r, _x, tailSkin(c, pts[1]));
   },
   HAIR_BAND,
 );

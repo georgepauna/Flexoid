@@ -10,6 +10,7 @@ import { buildBody, DEFAULT_FACE, FaceOptions } from './body/body';
 import { beforeEyes, eyeTexture, faceTextures, faceTexturesSliced, FM, HeadGrid } from './body/head';
 import { tuckCollar, tuckLegs, tuckWaist } from './parts/tuck';
 import { Cover, Ctx, getPart, madeAs, PartDef, shapeOf, SlotId, SLOTS, wornAs } from './parts/types';
+import { clothOf, Trunk } from './parts/lie';
 import { uncover } from './parts/tear';
 import { bustSpan, INK } from './parts/util';
 import { grime } from './core/weather';
@@ -249,7 +250,7 @@ export class Flexoid {
   private work: Partial<Record<ClipName, Workplace>> = {};
   private gameStats: GameBuild['stats'] | null = null;
   /** What each slot, and the body, was last built from: its meshes are kept for as long as none of it changes. */
-  private built = new Map<string, { def: PartDef | null; sig: string; reads: [string, unknown][]; covers: Cover[]; keys: string[]; skirts: Ctx['hung']; carry: KeptData[]; eyes: [number, number] }>();
+  private built = new Map<string, { def: PartDef | null; sig: string; reads: [string, unknown][]; covers: Cover[]; keys: string[]; skirts: Ctx['hung']; carry: KeptData[]; eyes: [number, number]; cloth: Trunk | null }>();
   /** The carry points as clips are baked for them, and a number that changes when they do. */
   private kept: Kept[] = [];
   private keptKey = '';
@@ -1821,6 +1822,7 @@ export class Flexoid {
       if (kept && kept.def === def && kept.sig === sig && c.same(kept.reads)) {
         covers.push(...kept.covers);
         c.hung.push(...kept.skirts);
+        if (slot === 'top') c.cloth = kept.cloth;
         carried.push(...kept.carry);
         for (const i of [0, 1]) before[i] = Math.max(before[i], kept.eyes[i]);
         for (const key of kept.keys) {
@@ -1865,6 +1867,7 @@ export class Flexoid {
         c.kept = c.kept.map(mirrorKept);
         c.out = this.out;
       }
+      if (slot === 'top') c.cloth = clothOf(c, c.b);
       const own = def.covers ? uncover(def.covers(c), c.tears.exposed()) : [];
       covers.push(...own);
       const material = (ch: string) => {
@@ -1887,7 +1890,7 @@ export class Flexoid {
       const eyes: [number, number] = slot === 'hair' || slot === 'beard' ? [0, 0] : beforeEyes(c.b, this.rig);
       for (const i of [0, 1]) before[i] = Math.max(before[i], eyes[i]);
       fresh.add(slot);
-      if (keep) this.built.set(slot, { def, sig, reads: [...c.reads], covers: own, keys, skirts: c.hung.slice(hung), carry, eyes });
+      if (keep) this.built.set(slot, { def, sig, reads: [...c.reads], covers: own, keys, skirts: c.hung.slice(hung), carry, eyes, cloth: slot === 'top' ? c.cloth : null });
     }
     for (const slot of this.built.keys()) if (!stays.has(slot)) this.built.delete(slot);
     // the body, less what the clothes cover and what is missing
@@ -1913,7 +1916,7 @@ export class Flexoid {
         }
         return makeMaterial(`body_${ch}`, cd.kind, this.bodyColor(ch as keyof typeof BODY_CHANNELS));
       }, 0, 0, pieces);
-      if (keep) this.built.set('body', { def: null, sig: bodySig, reads: [...c.reads], covers: [], keys, skirts: [], carry: [], eyes: [0, 0] });
+      if (keep) this.built.set('body', { def: null, sig: bodySig, reads: [...c.reads], covers: [], keys, skirts: [], carry: [], eyes: [0, 0], cloth: null });
     }
     // from here on the torso's surface is that of what is worn on it
     if (this.rig.bust) this.rig.bust.span = c.worn.top ? bustSpan(c, 'top') : 0;

@@ -4,6 +4,7 @@ import { angDiff, clamp, DEG, lerp, smoothstep, TAU, hyp } from '../core/math';
 import { sweep } from '../core/builder';
 import { ball, box, facing, lathe } from '../core/prims';
 import type { FlexoidConfig } from '../config';
+import { drawLoop, drop, hangs, loop } from './lie';
 import { Ctx, registerPart, Theme, Walk } from './types';
 import { BACK, band, creases, finer, FRONT, frontLayer, INK, LAYER, legCover, near, patch, piping, rivets, seat, seatCover, skinAt, skirt, SkirtOpts, skirtLines, strokes, topEase, torsoEase, trouserLegs } from './util';
 import { armCover, bodice, bodyLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, frontEdges, Line, torsoCover, vneck } from './tops';
@@ -14,7 +15,7 @@ import { armGap, frame, on, pouch, strap, waistGap } from './gear';
 import { topGap } from './capes';
 import { bandFrame, dome, gapOf, hoop, lineOf } from './hats';
 import { fromFront, hairOffsetAt, onHead, stand } from './hair';
-import { neckLoop, rings } from './modern';
+import { rings } from './modern';
 import { filed } from './worlds';
 
 /**
@@ -750,38 +751,25 @@ registerPart({
     tips: { label: 'Ear tips & diaphragm', color: '#e6e2d6', kind: 'plastic' },
   },
   build(c) {
-    const t = c.t.torso, L = t.length;
-    const lo = t.m('chest', -0.035);
-    const N = 64, CUT = 0.36;
-    const { pts, skins, g } = neckLoop(c, lo, 0.0055, N, 3);
-    // the loop, opened in front: from the end on the left, round the nape, to the end on the right
-    const i0 = Math.ceil(((FRONT + CUT) / TAU) * N), n = Math.floor(((TAU - 2 * CUT) / TAU) * N);
-    const idx = Array.from({ length: n + 1 }, (_v, k) => (i0 + k) % N);
-    const ease = topEase(c);
-    const hang = (side: number, across: number, down: number, lift = 0) => {
-      const th = FRONT + side * (CUT + across), tt = lo - down / L;
-      return on(t, tt, th, g + ease(th, tt) + lift).p;
-    };
-    const low = skinAt(t, lo);
-    // (theta grows from the left side round the front to the right, so the first end is the one on the right)
-    const endR = [hang(1, 0, 0.012), hang(1, -0.02, 0.03)], endL = [hang(-1, 0, 0.012), hang(-1, -0.02, 0.035), hang(-1, -0.03, 0.06)];
-    const path = [...endR.reverse(), ...idx.map((i) => pts[i].p), ...endL];
-    const sk = [low, low, ...idx.map((i) => skins[i]), low, low, low];
-    sweep(c.m('main'), path, 0.0046, (_q, f) => sk[Math.min(sk.length - 1, Math.round(f * (sk.length - 1)))], { cols: 6, caps: true });
+    // laid round the nape, its two ends hanging down the front by their own weight
+    const l = loop(c, { low: c.d.shoulderY - 0.1, r: 0.006, heavy: 3, n: 36, open: 0.15 }), n = l.pts.length;
+    drawLoop(c, 'main', l, 0.0046);
+    const R = l.pts[0], Lf = l.pts[n - 1], hr = drop(c, R, 0.14, 0.006), hl = drop(c, Lf, 0.09, 0.006);
+    const at = (p: Vector3, h: typeof hr, x: number, y: number, z = 0) => p.clone().addScaledVector(h.down, y).addScaledVector(h.n, z).add(new Vector3(x, 0, 0));
     // the chest piece on the left: a stem, a drum, the pale diaphragm facing out (lost from a torn one)
     if (!c.torn) {
-      const at = on(t, lo - 0.085 / L, FRONT - CUT + 0.035, g + ease(FRONT - CUT + 0.035, lo - 0.085 / L) + 0.004);
-      sweep(c.m('metal'), [hang(-1, -0.03, 0.058, 0.001), hang(-1, -0.033, 0.072, 0.003), at.p.clone().addScaledVector(at.n, 0.004)], 0.0032, low, { cols: 5, caps: true });
-      lathe(c.m('metal'), [[0, 0], [0.55, 0], [1, 0.25], [1, 0.8], [0.88, 1], [0, 1]], stand(at.p, at.n, [0.023, 0.012, 0.023]), low, { cols: 14 });
-      lathe(c.m('tips'), [[0, 0.9], [0.8, 0.9], [0.74, 1.1], [0, 1.14]], stand(at.p, at.n, [0.023, 0.012, 0.023]), low, { cols: 14 });
+      const s = hangs(c, Lf), p = at(Lf, hl, 0, 0.05, 0.002);
+      sweep(c.m('metal'), [at(Lf, hl, 0, -0.004), at(Lf, hl, 0, 0.022), at(Lf, hl, 0, 0.04, 0.004)], 0.0032, s, { cols: 5, caps: true });
+      lathe(c.m('metal'), [[0, 0], [0.55, 0], [1, 0.25], [1, 0.8], [0.88, 1], [0, 1]], stand(p, hl.n, [0.023, 0.012, 0.023]), s, { cols: 14 });
+      lathe(c.m('tips'), [[0, 0.9], [0.8, 0.9], [0.74, 1.1], [0, 1.14]], stand(p, hl.n, [0.023, 0.012, 0.023]), s, { cols: 14 });
     }
     // the ear tubes on the right: sprung apart from a yoke, bent in at the tips
-    for (const s of [1, -1]) {
-      if (c.ragged && s < 0) continue;
-      const w = 0.16 * s;
-      const tube = [hang(1, -0.02, 0.028, 0.001), hang(1, -0.02 + w * 0.3, 0.05, 0.002), hang(1, -0.02 + w, 0.1, 0.002), hang(1, -0.02 + w * 0.95, 0.128, 0.004)];
-      sweep(c.m('metal'), tube, 0.0034, low, { cols: 5, caps: true });
-      ball(c.m('tips'), facing(hang(1, -0.02 + w * 0.88, 0.136, 0.006), Y, 0.008), low, { rows: 5, cols: 8 });
+    const s = hangs(c, R);
+    for (const k of [1, -1]) {
+      if (c.ragged && k < 0) continue;
+      const w = 0.026 * k;
+      sweep(c.m('metal'), [at(R, hr, 0, -0.004), at(R, hr, 0.3 * w, 0.024), at(R, hr, w, 0.072), at(R, hr, 0.98 * w, 0.1, 0.002)], 0.0034, s, { cols: 5, caps: true });
+      ball(c.m('tips'), facing(at(R, hr, 0.88 * w, 0.108, 0.003), Y, 0.008), s, { rows: 5, cols: 8 });
     }
   },
 });

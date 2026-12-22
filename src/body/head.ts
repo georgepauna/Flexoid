@@ -1,5 +1,6 @@
 import { Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RGBAFormat, SRGBColorSpace, UnsignedByteType, ClampToEdgeWrapping, RepeatWrapping, Vector3 } from 'three';
 import { addGrid, type MeshBuilder } from '../core/builder';
+import { EarFrame, earOn, HH, LOBE } from '../core/ear';
 import { DEG, TAU, clamp, lerp, smoothstep as ss, hyp } from '../core/math';
 import { normalsFromHeight, toSRGB as enc } from '../textures';
 import type { BodyParams } from '../core/params';
@@ -15,7 +16,7 @@ import type { FaceOptions } from './body';
  *
  * Feature sizes below are metres on a life-size head (U = 1).
  */
-export const HH = 0.229; // chin to crown at U = 1
+export { HH };
 // Stylised, not measured: the eyes sit a little below the middle of the head and the
 // lower face is short, which leaves a big cranium and makes room for big eyes.
 export const FE = 0.461; // eye line, as a fraction of the head height
@@ -1559,43 +1560,8 @@ export function eyeTexture(irisColor: string, irisSize = 1): DataTexture {
  * of the ear's own outline, and `U` the same for an ear of the usual size on this head (what is made in one size for
  * every ear is as big as that).
  */
-export function earFrame(c: Ctx, sgn: number): { O: Vector3; up: Vector3; out: Vector3; back: Vector3; es: number; U: number } {
-  const head = c.t.head;
-  const U = c.d.hh / HH;
-  const es = c.rig.params.earSize * U;
-  // The ear grows out of the side of the head just in front of where the head is widest. Its front edge lies on the
-  // skull, as upright as the skull is there; from it the ear stands off the head by a good twenty degrees, so that its
-  // face looks out and a little forward (from the front quarter an ear is seen, not its edge), and it leans back at the top.
-  const f0 = 0.4, zAt = 0.006 * U;
-  const onSkull = (f: number, o: Vector3) => {
-    const t = head.tOf(c.d.chinY + f * c.d.hh);
-    let prev = 1e9;
-    for (let deg = 40; deg >= -40; deg -= 2) {
-      head.surf(t, (sgn > 0 ? deg : 180 - deg) * DEG, _p, _n);
-      const z = _p.z - c.d.headZ;
-      if (z <= zAt) {
-        const k = prev > 1e8 ? 0 : (zAt - z) / (prev - z);
-        head.surf(t, (sgn > 0 ? deg + 2 * k : 180 - deg - 2 * k) * DEG, _p, _n);
-        break;
-      }
-      prev = z;
-    }
-    return o.copy(_p);
-  };
-  const O = onSkull(f0, new Vector3());
-  const lean = onSkull(f0 + 0.08, new Vector3()).sub(onSkull(f0 - 0.08, new Vector3())).normalize();
-  const offA = 18 * DEG, tiltA = 14 * DEG;
-  const back = new Vector3(sgn * Math.sin(offA), 0, -Math.cos(offA));
-  const eUp = lean.clone().multiplyScalar(Math.cos(tiltA)).addScaledVector(back, Math.sin(tiltA)).normalize();
-  const eOut = new Vector3().crossVectors(eUp, back).normalize();
-  if (eOut.x * sgn < 0) eOut.negate();
-  const eBack = new Vector3().crossVectors(eOut, eUp).normalize();
-  if (eBack.z > 0) eBack.negate();
-  O.addScaledVector(eBack, 0.0098 * es).addScaledVector(eOut, 0.002 * es);
-  return { O, up: eUp, out: eOut, back: eBack, es, U };
-}
-/** The lobe of an ear in the ear's own outline (`earFrame`): the middle of its pad along `back` and `up`, and how far out its front and its back are there. */
-export const LOBE = { back: 0.0017, up: -0.0219, front: 0.0018, behind: -0.0075, foot: -0.0285 };
+export const earFrame = (c: Ctx, sgn: number): EarFrame => earOn(c.t.head, c.d, c.rig.params.earSize, sgn);
+export { LOBE };
 
 /** A sculpted ear: helix rim, antihelix, concha bowl, tragus and lobe. */
 export function drawEar(c: Ctx, sgn: number): void {

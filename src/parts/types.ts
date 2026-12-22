@@ -10,6 +10,7 @@ import { hipSkin, HipSkin } from '../body/hip';
 import { CAP, capped, CAP_COLS, Floor, floorOf, laid } from './floor';
 import { Limb, Tears } from './tear';
 import { LIMB_SLOTS, stumpCap, Stump, trimLoft } from '../limbs';
+import type { Trunk } from './lie';
 import { Among, Asked, asked, belongs, erasIn, erasOf, Filed, Theme, themesOf } from './worlds';
 
 const ONE = new Vector3(1, 1, 1);
@@ -313,7 +314,7 @@ export class Ctx {
    */
   reads = new Map<string, unknown>();
   private outfit: Partial<Record<SlotId, PartDef>> = {};
-  private head = { hatLine: null as number | null, hideHair: false, hideEars: false, hoodUp: false };
+  private head = { hatLine: null as number | null, hideHair: false, hideEars: false, hoodUp: false, cloth: null as Trunk | null };
   /** The parts worn, by slot. */
   worn: Partial<Record<SlotId, PartDef>> = new Proxy(this.outfit, {
     get: (o, k) => {
@@ -371,6 +372,14 @@ export class Ctx {
   }
   set hoodUp(v: boolean) {
     this.head.hoodUp = v;
+  }
+  /** How far out the top stands round the trunk, as it was drawn: what is hung over it lies on that (`dressed` in lie.ts). */
+  get cloth(): Trunk | null {
+    this.reads.set('cloth', this.head.cloth);
+    return this.head.cloth;
+  }
+  set cloth(v: Trunk | null) {
+    this.head.cloth = v;
   }
   private readonly bound = (): boolean => (['neck', 'cape', 'hat'] as const).some((k) => !!this.outfit[k]?.tags?.includes('wound'));
   /** Something is wound round the neck, or comes down round it from a hood: a collar lies under that. Only the answer counts, not which part gives it. */

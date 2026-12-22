@@ -15,10 +15,12 @@ import { legLines, tailoring } from './bottoms';
 import { BREAST_POCKETS, breastPocket, FRONT_POCKETS, SEAT_POCKETS } from './pockets';
 import { armGap, belt, frame, Gap, hipSkin, legGap, mixSkin, on, shinGap, slab, strap as gearStrap, waistGap, Y } from './gear';
 import { fromFront, hairOffsetAt, noseAt, onHead, smooth, stand } from './hair';
+import * as G from './glasses';
 import { gapOf, hoop, meridian, overTop } from './hats';
 import { armCover, bodice, bustLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, frontEdges, Line, neckline, torsoCover } from './tops';
 import { bent, block as cut, holster, holsterFrame, pocket } from './things';
 import { DATAPAD, drawProp, PALM as HELD_PALM } from '../props';
+import { hangs, loop } from './lie';
 import { Ctx, registerPart } from './types';
 import { drape, drapePhi, drapeSheet } from './drape';
 import { BACK, band, creases, finer, FRONT, INK, LAYER, legCover, near, patch, ridge, rivets, seat, seatCover, trouserLegs, piping, shoulderCaps, shoulderLift, skinAt, Stroke, strokes, topEase, topLayer, torsoEase, torsoStrokes } from './util';
@@ -1702,27 +1704,36 @@ registerPart({
     glow: { ...GLOW, color: '#54f08a', label: 'Lenses' },
   },
   build(c) {
-    const head = c.t.head;
-    const hs = c.d.hs;
-    const hd = c.rigid('Head');
-    const te = head.m('eyes');
-    const f = faceInfo(c);
-    const U = c.d.hh / 0.235;
-    const face = faceOff(c, 74);
-    const thin = (th: number) => 0.02 * smoothstep(40, 78, fromFront(th));
-    c.loft('trim', 'head', { from: (th) => te - 0.05 + thin(th), to: (th) => te + 0.06 - thin(th), theta: [FRONT - 78 * DEG, FRONT + 78 * DEG], steps: 4, cols: 36, lipStart: 0.004, lipEnd: 0.004, offset: (k, th) => face(th) + 0.002 * hs * Math.sin(Math.PI * k) });
-    headStrap(c, 'trim', te + 0.01, 74, 0.009);
-    const eth = Math.acos(Math.min(1, f.eyeL.x / (0.074 * U)));
-    const barrel = (th: number, dt: number, r: number, len: number, n: number) => {
-      const a = on(head, te + dt, th, face(th) + 0.001 * hs);
-      const dir = a.n.clone().multiplyScalar(0.35).add(Z).normalize();
-      const m = stand(a.p, dir, [hs, hs, hs], Y);
-      lathe(c.m('main'), [[r * 1.15, -0.004], [r * 1.15, 0.004], [r, 0.006], [r, len * 0.6], [r * 1.1, len * 0.64], [r * 1.1, len], [r * 0.82, len + 0.002], [r * 0.74, len - 0.003]], m, hd, { cols: 12 });
-      lathe(c.m(lit(c, 'trim', n)), [[r * 0.76, len - 0.004], [r * 0.5, len - 0.0015], [0, len - 0.0015]], m, hd, { cols: 10 });
+    // on the eyes themselves, looking where they look: a cup and a stepped tube before each, and between and above
+    // them, on the plate that holds the two together, the third, a small one that sees far
+    const f = G.fit(c, { wrap: 0, tilt: 0, out: 0.004 });
+    const hs = f.hs, hd = c.rigid('Head'), head = c.t.head, te = head.m('eyes'), R = 0.74 * f.W;
+    const tube = (m: Matrix4, r: number, len: number, n: number) => {
+      const turned = (ch: string, prof: [number, number][]) => lathe(c.m(ch), prof.map(([x, y]) => [x * r, y * hs] as [number, number]), m, hd, { cols: 16 });
+      turned('main', [[0.9, 0], [0.9, len * 0.42], [1.02, len * 0.46], [1.02, len * 0.62], [0.92, len * 0.66], [0.92, len * 0.8], [1.1, len * 0.86], [1.1, len], [0.86, len + 0.001], [0.8, len - 0.005]]);
+      // a ring to turn, ribbed, and the lens deep in its hood
+      turned('trim', [[1.02, len * 0.47], [1.07, len * 0.49], [1.07, len * 0.59], [1.02, len * 0.61]]);
+      turned(lit(c, 'trim', n), [[0.82, len - 0.0055], [0.55, len - 0.003], [0, len - 0.002]]);
     };
-    barrel(eth, 0, 0.0185, 0.03, 0);
-    if (!lost(c, 1, 0.4)) barrel(Math.PI - eth, 0, 0.0185, 0.024, 1);
-    barrel(eth - 0.42, 0.055, 0.0095, 0.02, 2);
+    for (const sgn of [1, -1]) {
+      const M = f.M(sgn);
+      lathe(c.m('trim'), ([[0.8, -0.014], [1.16, -0.012], [1.22, -0.006], [1.04, 0.005], [0.8, 0.005]] as [number, number][]).map(([x, y]) => [x * R, y * hs] as [number, number]), M, hd, { cols: 16 });
+      if (sgn > 0 || !lost(c, 1, 0.4)) tube(M, R, sgn > 0 ? 0.044 : 0.037, sgn > 0 ? 0 : 1);
+    }
+    // the plate from one to the other over the bridge of the nose, and the little scope on it
+    const a = f.P(1, -f.W * 0.72, 0.16 * f.W, 0.011 * hs), b = f.P(-1, -f.W * 0.72, 0.16 * f.W, 0.011 * hs), mid = a.clone().lerp(b, 0.5);
+    box(c.m('main'), new Matrix4().setPosition(mid), [a.distanceTo(b), 0.017 * hs, 0.012 * hs], hd);
+    const up = mid.clone().add(new Vector3(0, 0.94 * R + 0.006 * hs, 0));
+    box(c.m('main'), new Matrix4().setPosition(mid.clone().lerp(up, 0.5)), [0.011 * hs, up.y - mid.y + 0.008 * hs, 0.01 * hs], hd);
+    tube(stand(up, Z, [1, 1, 1], Y), 0.5 * R, 0.03, 2);
+    // the strap: off the outer side of each cup, round over the ears
+    const t1 = Math.max(te + 0.03, G.earTopT(c) + 0.04), a0 = 56;
+    headStrap(c, 'trim', t1, a0, 0.008);
+    for (const sgn of [1, -1]) {
+      const th = FRONT - sgn * a0 * DEG, end = onHead(c, t1, th, hairOffsetAt(c, t1, th) / c.d.hs + 0.0025).p, cup = f.P(sgn, R * 1.12, 0, -0.005 * hs);
+      const m = G.clearHead(c, cup.clone().lerp(end, 0.5), 0.004 * hs);
+      sweep(c.m('trim'), [cup, m, end, end.clone().add(new Vector3(0, 0, -0.006 * hs))], () => [0.008 * hs, 0.0017 * hs], hd, { caps: true, cols: 6, up: Y });
+    }
   },
 });
 
@@ -1959,9 +1970,8 @@ function hipAt(c: Ctx, theta: number, dy = 0, lift = 0): Pt {
   return on(t, tt, theta, waistGap(c)(theta, tt) + lift);
 }
 /** The clip an item hangs from: a tab of webbing over the belt line with a metal keeper. Returns the frame it hangs in. */
-function hipClip(c: Ctx, strapCh: string, metalCh: string, theta: number, w = 0.03): Matrix4 {
+function hipClip(c: Ctx, strapCh: string, metalCh: string, theta: number, w = 0.03, skin = c.rigid('Hips')): Matrix4 {
   const a = hipAt(c, theta, 0.072, 0.0);
-  const skin = c.rigid('Hips');
   slab(c.m(strapCh), a, Y, w, 0.05, 0.007, skin, { square: 0.85, rows: 4, cols: 6 });
   box(c.m(metalCh), frame(a, Y, 0.007), [w + 0.008, 0.008, 0.004], skin);
   return frame(hipAt(c, theta, 0.02, 0), Y, 0);
@@ -2022,9 +2032,8 @@ registerPart({
     glow: { ...GLOW, color: '#7cf04a', label: 'Charge' },
   },
   build(c) {
-    const skin = c.rigid('Hips');
-    // on the left hip, towards the front: three cells in a rack
-    const m = hipClip(c, 'strap', 'metal', FRONT - 0.95, 0.07);
+    // on the left hip, towards the front: three cells in a rack that gives way to the thigh
+    const skin = c.rigid('LeftBelt'), m = hipClip(c, 'strap', 'metal', FRONT - 0.95, 0.07, skin);
     const P = inFrame(m);
     const out = new Vector3(0, 0, 1).transformDirection(m);
     slab(c.m('main'), { p: P(0, -0.012, 0), n: out }, Y, 0.094, 0.07, 0.012, skin, { square: 0.85, rows: 4, cols: 8 });
@@ -2095,9 +2104,8 @@ registerPart({
     glow: { ...GLOW, color: '#ff3b30', label: 'Arming lights' },
   },
   build(c) {
-    const skin = c.rigid('Hips');
-    // a pair clipped to the right hip, towards the front
-    const m = hipClip(c, 'strap', 'metal', FRONT + 0.95, 0.064);
+    // a pair clipped to the right hip, towards the front, that gives way to the thigh
+    const skin = c.rigid('RightBelt'), m = hipClip(c, 'strap', 'metal', FRONT + 0.95, 0.064, skin);
     const P = inFrame(m);
     for (let i = 0; i < 2; i++) {
       if (i === 0 && lost(c, 1, 0.6)) continue;
@@ -2667,30 +2675,17 @@ registerPart({
     glow: GLOW,
   },
   build(c) {
-    const t = c.t.torso;
-    const G = overTop2(c, 0.007);
-    const lift = shoulderLift(c);
-    const skin = torsoSkin(c);
-    const P = (dy: number, th: number, extra = 0): Vector3 => {
-      const tt = t.m('shoulder', dy);
-      return on(t, tt, th, G(th, tt) + lift(th, tt) + extra).p;
-    };
-    // three cables looped round the back of the neck, hanging to different lengths down the chest
+    // three cables laid round the back of the neck one on the other, hanging to different lengths down the chest
+    const skin = (p: Vector3) => hangs(c, p), y = c.d.shoulderY;
     for (let i = 0; i < 3; i++) {
-      const s = i === 1 ? -1 : 1;
-      const longEnd = -0.1 - 0.035 * i - (c.ragged ? 0.02 * c.rand(i) : 0);
-      const shortEnd = -0.035 - 0.02 * i;
-      const cut = c.torn && i === 2;
-      const up = 0.058 + 0.004 * i;
-      const keys = [P(longEnd, FRONT - s * (0.34 + 0.07 * i), 0.002), P(-0.03, FRONT - s * (0.5 + 0.06 * i)), P(up - 0.012, FRONT - s * 0.98, 0.003 * i), P(up, FRONT - s * 1.7, 0.003 * i), P(up + 0.004, BACK, 0.003 * i), P(up, FRONT + s * 1.7, 0.003 * i), P(up - 0.012, FRONT + s * 0.98, 0.003 * i), P(shortEnd, FRONT + s * (0.44 + 0.07 * i), 0.002)];
-      const used = cut ? keys.slice(0, 5) : keys;
-      hose(c.m(i === 1 ? 'accent' : 'main'), used, 0.0062 - 0.0006 * i, (q) => skin(q), i !== 1, 5);
-      for (const e of cut ? [0] : [0, used.length - 1]) {
-        const a = used[e];
-        const b = used[e === 0 ? 1 : used.length - 2];
-        const dir = a.clone().sub(b).normalize();
+      const long = y - 0.1 - 0.035 * i - (c.ragged ? 0.02 * c.rand(i) : 0), short = y - 0.035 - 0.02 * i, r = 0.0062 - 0.0006 * i;
+      const l = loop(c, { low: i === 1 ? short : long, right: i === 1 ? long : short, r: r + 0.0012 + 0.003 * i, heavy: 2, n: 28, open: 0.11 + 0.035 * i, start: 0.006 * i });
+      const cut = c.torn && i === 2, pts = cut ? l.pts.slice(l.low / 2) : l.pts;
+      sweep(c.m(i === 1 ? 'accent' : 'main'), pts, r, skin, { cols: 6, caps: true });
+      for (const e of cut ? [pts.length - 1] : [0, pts.length - 1]) {
+        const a = pts[e], dir = a.clone().sub(pts[e === 0 ? 2 : pts.length - 3]).normalize();
         port(c.m('metal'), a.clone().addScaledVector(dir, -0.002), dir, 0.0085, 0.018, skin(a), 8);
-        if (i === 0 && e === 0) lathe(c.m(lit(c, 'main')), [[0.005, 0.016], [0.004, 0.021], [0, 0.021]], stand(a, dir, [1, 1, 1], Z), skin(a), { cols: 6 });
+        if (i === 0 && e) lathe(c.m(lit(c, 'main')), [[0.005, 0.016], [0.004, 0.021], [0, 0.021]], stand(a, dir, [1, 1, 1], Z), skin(a), { cols: 6 });
       }
     }
   },

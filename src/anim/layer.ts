@@ -1,5 +1,5 @@
 import { AnimationAction, AnimationClip, AnimationMixer, LoopOnce, LoopRepeat } from 'three';
-import { BONE_NAMES, CLOTH_BONES, HELPER_BONES, LAP_BONES } from '../core/bones';
+import { BONE_NAMES, CLOTH_BONES, HANG_BONES, HELPER_BONES, LAP_BONES } from '../core/bones';
 
 /**
  * Which of a clip is laid over another: one arm or both, each with the neck and the head; the neck and the head alone;
@@ -25,18 +25,20 @@ export interface GestureOptions {
   hold?: number;
 }
 
-const HEAD = ['Neck', 'Head'];
+// (what hangs from the ears and the back of the head is the head's, what hangs round the neck the chest's; a belt's is the hips')
+const HEAD = ['Neck', 'Head', ...HANG_BONES.filter((b) => /Tail|Earring/.test(b))], NECK = HANG_BONES.filter((b) => b.startsWith('Pendant'));
 const GEAR: readonly string[] = HELPER_BONES;
 // (the cloth that hangs on a leg is the leg's)
 const LEGS: readonly string[] = [...CLOTH_BONES, ...LAP_BONES];
-const arm = (side: 'Left' | 'Right'): string[] => [...BONE_NAMES.filter((b) => b.startsWith(side) && !/Leg|Foot|Toes/.test(b) && !GEAR.includes(b) && !LEGS.includes(b)), `${side}Grip`];
+const HANGS: readonly string[] = HANG_BONES;
+const arm = (side: 'Left' | 'Right'): string[] => [...BONE_NAMES.filter((b) => b.startsWith(side) && !/Leg|Foot|Toes/.test(b) && !GEAR.includes(b) && !LEGS.includes(b) && !HANGS.includes(b)), `${side}Grip`];
 const PARTS: Record<GesturePart, Set<string>> = {
   head: new Set(HEAD),
   L: new Set([...HEAD, ...arm('Left')]),
   R: new Set([...HEAD, ...arm('Right')]),
   both: new Set([...HEAD, ...arm('Left'), ...arm('Right')]),
   // what hangs on the body and a hand moves (a scabbard laid level) goes with the hands that find it
-  upper: new Set([...HEAD, ...arm('Left'), ...arm('Right'), 'Spine', 'Chest', ...GEAR]),
+  upper: new Set([...HEAD, ...arm('Left'), ...arm('Right'), 'Spine', 'Chest', ...NECK, ...GEAR]),
 };
 
 /** The bones and grip points a gesture of that part takes over: the hips, the legs and the cape are never among them, and the spine and the chest only for 'upper'. */

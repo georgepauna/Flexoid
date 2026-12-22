@@ -1,5 +1,5 @@
 import { AnimationClip, Matrix4, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack } from 'three';
-import { BONE_INDEX, BONE_NAMES, BoneName, LAP_TURN } from '../core/bones';
+import { BONE_INDEX, BONE_NAMES, BoneName, HANG_BONES, LAP_TURN } from '../core/bones';
 import { GRIP_NAMES, gripFrame, Hand } from '../hold';
 import { ClipCarried, Kept, mirrorBone, mirrorUse, underTails } from '../carry';
 import { Rig } from '../core/rig';
@@ -8,6 +8,7 @@ import { aimGrip, curve, Frame, Pose, Solver, threaded } from './pose';
 import { ClipDef, ClipInfo, ClipMark, ClipPlace, HandUse, JOG, leapFrom, MarkKind, PoseFn, RUN, SPRINT, strideThrown, Workplace } from './gait';
 import { mannerOf, paced, paceOf } from './manner';
 import { SeatInfo, seatContacts, turnArms } from './contact';
+import { swingAll } from './hang';
 import type { GesturePart } from './layer';
 import type { PropId } from '../props';
 import { pulse, STORY, swung, weigh } from './story';
@@ -1153,6 +1154,7 @@ function mirrorInfo(info: ClipInfo): ClipInfo {
   return out;
 }
 
+const SWUNG: ReadonlySet<string> = new Set(HANG_BONES);
 const GEAR = ['LeftHipGear', 'RightHipGear'] as const;
 const _down = new Vector3(0, -1, 0);
 
@@ -1319,7 +1321,10 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[]
       grips[side][i] = hq[side].clone().invert().multiply(q);
     }
   }
-  if (name !== 'TPose') hangCloth(frames, rig);
+  if (name !== 'TPose') {
+    hangCloth(frames, rig);
+    swingAll(frames, rig, dt, !!def.loop, def.speed ?? 0, (mirror ? -1 : 1) * (def.heading ?? 0));
+  }
   // the shoulder's own bones last: whatever has turned an arm by now, they go with it
   for (const fr of frames) turnArms(fr.q);
   const cape = name === 'TPose' ? null : solveCape(frames, def, rig.K, dt);
@@ -1358,6 +1363,8 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[]
       tracks.push(new QuaternionKeyframeTrack(bone + '.quaternion', new Float32Array([0, times[n - 1]]), new Float32Array([...values.subarray(0, 4), ...values.subarray(0, 4)])));
       continue;
     }
+    // (what only swings needs no more of its swing than is seen: five times as much slack)
+    const short = SWUNG.has(bone) ? 25 * miss : miss;
     const [qt, qv] =
       precision > 0
         ? thin(times, values, 4, (a, c, i, k) => {
@@ -1365,7 +1372,7 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[]
             _qc.fromArray(values, c * 4);
             _qi.fromArray(values, i * 4);
             _qa.slerp(_qc, k);
-            return 1 - Math.abs(_qa.dot(_qi)) / Math.sqrt(_qa.lengthSq() * _qi.lengthSq()) <= miss;
+            return 1 - Math.abs(_qa.dot(_qi)) / Math.sqrt(_qa.lengthSq() * _qi.lengthSq()) <= short;
           })
         : [times, values];
     tracks.push(new QuaternionKeyframeTrack(bone + '.quaternion', qt, qv));

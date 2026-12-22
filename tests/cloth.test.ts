@@ -15,7 +15,7 @@ describe('a cape and a hem as cloth', () => {
   const f = new Flexoid(PRESETS.Wizard), cloth = new Cloth(f), K = f.rig.K;
 
   it('hangs down the back at rest, trails when the body goes, and is the same every time', () => {
-    expect(cloth.has).toEqual({ cape: true, hem: true });
+    expect(cloth.has).toEqual({ cape: true, hem: true, hang: false });
     f.play('Idle', { fade: 0 });
     run(f, cloth, 1.5);
     const P = cloth.points, rest = P[4].clone();

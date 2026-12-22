@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, DataTexture, DoubleSide, Euler, LinearFilter, LinearMipmapLinearFilter, Matrix4, MeshStandardMaterial, NoColorSpace, Quaternion, RepeatWrapping, RGBAFormat, Sphere, SRGBColorSpace, UnsignedByteType, Vector3 } from 'three';
 import type { KeptData } from '../carry';
 import type { FlexoidConfig } from '../config';
-import { BONE_COUNT, BONE_DEFS, BONE_INDEX, BONE_NAMES, BoneName, TURN_BONES } from '../core/bones';
+import { BONE_COUNT, BONE_DEFS, BONE_INDEX, BONE_NAMES, BoneName, HANG_BONES, TURN_BONES } from '../core/bones';
 import { armTurn } from '../core/turn';
 import { Sew, Sink } from '../core/builder';
 import { sewLater } from '../core/weld';
@@ -52,7 +52,7 @@ export interface GameOptions {
    * 'few' hangs the ring and little fingers on the middle finger's bones and the
    * last joint of every finger on the joint before it. The figure keeps its
    * skeleton, but 18 finger bones carry no vertex any more, and `exportGLB`
-   * leaves those and their animation tracks out: 61 bones instead of 79.
+   * leaves those and their animation tracks out: 72 bones instead of 90.
    * It is for a file, or for an engine that counts joints. A figure this library
    * draws has all its bones either way, so there it saves nothing, and three
    * fingers on one finger's two joints do not close to a fist: the ring and the
@@ -223,6 +223,8 @@ const GLOW = 1.4;
 /** What light a painted byte gives back. */
 const LIGHT = Float64Array.from({ length: 256 }, (_, i) => Math.pow(i / 255, 2.2));
 const CAPE = [BONE_INDEX.Cape1, BONE_INDEX.Cape2, BONE_INDEX.Cape3, BONE_INDEX.Cape4];
+/** The bones of what swings away from what is under it. */
+const SWAYS: number[] = [...CAPE, ...HANG_BONES.map((n) => BONE_INDEX[n])];
 /** Small things worn on the face: at a triangle budget they are the first to lose their shape, and the first to be looked at. */
 const FACE_WEAR = /^(glasses|beard|mask)_/;
 /** How much dearer a line of what sheathes a thing that is out is than one of anything else. */
@@ -509,9 +511,9 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
       }
       const loose = new Uint8Array(nv);
       for (let k = 0; k < p.sink.loose.length; k += 2) loose.fill(1, p.sink.loose[k], p.sink.loose[k + 1]);
-      // a cloak swings on its own bones
+      // a cloak swings on its own bones, a pouch and a pendant on theirs
       const si = arr(p, 'skinIndex'), sw = arr(p, 'skinWeight');
-      for (let v = 0; v < nv; v++) for (let k = 0; k < 4; k++) if (sw[v * 4 + k] > 0.2 && CAPE.includes(si[v * 4 + k])) loose[v] = 1;
+      for (let v = 0; v < nv; v++) for (let k = 0; k < 4; k++) if (sw[v * 4 + k] > 0.2 && SWAYS.includes(si[v * 4 + k])) loose[v] = 1;
       return { pos, nor: arr(p, 'normal'), idx: shown(p), piece, solid: !p.material.transparent, loose, si, sw, kin: kin(p.key) };
     });
     const CELL = 0.0225 * K;

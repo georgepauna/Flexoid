@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { ball } from '../core/prims';
 import { clamp, DEG, hash, lerp, smoothstep, hyp } from '../core/math';
-import { BACK, comb, cover, CROP, curtain, drapedThick, fall, fromFront, FRONT, gapOf, HAIR, HAIR_BAND, hairline, hairPart, hangLock, hangRing, hangSkin, hangW, knot, lieOn, limitAt, lock, LONG_GAP, near, offBack, onHead, parted, plait, puffs, Scalp, side, slicked, stand, strand, swept, T, tail, thinned, tiedScalp, tune, underHat, wornOver, _n, _p, _x } from './hair';
+import { BACK, comb, cover, CROP, curtain, drapedThick, fall, fromFront, FRONT, gapOf, HAIR, HAIR_BAND, hairline, hairPart, hangLock, hangRing, hangSkin, hangW, knot, lieOn, limitAt, lock, LONG_GAP, near, offBack, onHead, parted, plait, puffs, Scalp, side, slicked, stand, strand, swept, T, tail, tailSkin, thinned, tiedScalp, tune, underHat, wornOver, _n, _p, _x } from './hair';
 import { filed } from './worlds';
 import type { Ctx } from './types';
 
@@ -379,7 +379,7 @@ hairPart(
     if (c.hoodUp) return;
     const { p, n: out } = onHead(c, T(c, t0), BACK, 0.016), long = tune(c, 'length');
     const pts = ([[0, -0.004], [0.004, 0.008], [-0.02, 0.02], [-0.08, 0.026], [-0.15, 0.024]] as const).map(([y, z]) => new Vector3(p.x, p.y + (y < 0 ? y * long : y) * hs, p.z - z * hs));
-    tail(c, pts, 0.017 * hs, _x, (q) => hangSkin(c, q.y), 4);
+    tail(c, pts, 0.017 * hs, _x, tailSkin(c, pts[1]), 4);
     ball(c.m('band'), stand(pts[1].clone().add(new Vector3(0, 0.002, 0)), out.clone().add(new Vector3(0, 0.3, 0)), [0.016 * hs, 0.008 * hs, 0.016 * hs]), c.rigid('Head'), { rows: 6, cols: 10 });
   },
   HAIR_BAND,

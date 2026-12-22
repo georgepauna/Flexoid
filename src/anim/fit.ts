@@ -1,5 +1,5 @@
 import { AnimationClip, KeyframeTrack, Quaternion, QuaternionKeyframeTrack, Vector3 } from 'three';
-import { BONE_NAMES } from '../core/bones';
+import { BONE_NAMES, HANG_BONES } from '../core/bones';
 import { clamp } from '../core/math';
 import { Rig } from '../core/rig';
 import { basisQuat } from './pose';
@@ -18,7 +18,10 @@ export interface Stance {
   toes: [number, number];
   /** The hip joint, from the Hips bone: sideways and down. */
   hip: [number, number];
-  /** Equal on two bodies exactly when their skeletons are, bone for bone (to a tenth of a millimetre). */
+  /**
+   * Equal on two bodies exactly when their skeletons are, bone for bone (to a tenth of a millimetre). What hangs is
+   * left out (`HANG_BONES`): it hangs from where a chest, a belt or a lobe is, and swings alike on a stout body and a slim one.
+   */
   skeleton: string;
 }
 
@@ -36,6 +39,7 @@ export function stanceOf(rig: Rig): Stance {
   const { dims: d, joints: j, K } = rig;
   let h = 2166136261;
   for (const n of BONE_NAMES) {
+    if ((HANG_BONES as readonly string[]).includes(n)) continue;
     for (const v of [j[n].x, j[n].y, j[n].z]) {
       h ^= Math.round(v * K * 1e4) | 0;
       h = Math.imul(h, 16777619);

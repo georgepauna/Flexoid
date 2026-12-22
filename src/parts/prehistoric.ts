@@ -1,8 +1,9 @@
 import { Vector3 } from 'three';
 import { sweep } from '../core/builder';
-import { clamp, DEG, lerp, noise1, smoothstep, TAU } from '../core/math';
+import { clamp, DEG, lerp, noise1, smoothstep } from '../core/math';
 import { ball, facing } from '../core/prims';
 import type { FlexoidConfig } from '../config';
+import { drawLoop, drop, hangs, loop } from './lie';
 import { Ctx, registerPart } from './types';
 import { BACK, band, creases, finer, FRONT, HIP_LENGTH, INK, joint, LAYER, legCover, near, OWN_THIGH, piping, ridge, rivets, seat, seatCover, skinAt, skirt, skirtLines, SkirtOpts, strokes, torsoStrokes, trouserLegs, underBriefs, underBriefsCovers } from './util';
 import { armCover, bodice, bustLines, Fit, fitted, fittedSleeves, Line, neckline, oneStrap, strapLine, torsoCover } from './tops';
@@ -10,7 +11,6 @@ import { legLines, outer } from './bottoms';
 import { bootCovers, BootSpec, seam, SHAFT, shaft, shaftBand, shaftSeam, shoe, sole as bootSole, upper } from './boots';
 import { dome, gapOf, hoop, lineOf } from './hats';
 import { hairOffsetAt, onHead, stand } from './hair';
-import { shoulderClear, topGap } from './capes';
 import { handScale, PALM, sleeveGap } from './gloves';
 import { girdle } from './ancient';
 import { filed } from './worlds';
@@ -341,32 +341,19 @@ registerPart({
   walks: ['guard', 'traveller', 'rogue', 'performer', 'gentry', 'learned', 'labourer'],
   channels: { main: { ...THONG, label: 'Thong' }, tooth: { ...BONE, label: 'Teeth' }, bead: { label: 'Beads', color: '#8a3a2a', kind: 'plastic' } },
   build(c) {
-    const t = c.t.torso, L = t.length;
-    const g = topGap(c) + 0.003;
-    const clear = shoulderClear(c, g);
-    const at = (th: number) => t.m('neckBase', -0.03 - 0.055 * Math.pow(near(th, FRONT, 1.2), 1.3) + 0.012 * near(th, BACK, 0.9));
-    const pts: Vector3[] = [];
-    for (let i = 0; i < 40; i++) {
-      const th = (i / 40) * TAU;
-      t.surf(at(th), th, _p, _n);
-      pts.push(clear(_p.clone().addScaledVector(_n, g + 0.002)));
-    }
-    sweep(c.m('main'), pts, 0.0022, (p) => skinAt(t, t.tOf(p.y)), { cols: 4, closed: true });
-    const n = c.torn ? 3 : 7;
+    const l = loop(c, { low: c.d.shoulderY + 0.012, r: 0.0034, heavy: 3 }), N = l.pts.length;
+    drawLoop(c, 'main', l, 0.0022, 4);
+    // strung at even steps along the thong, each tooth hanging plumb from it, or as near to it as the chest lets it
+    const n = c.torn ? 3 : 7, STEP = 3;
     for (let i = 0; i < n; i++) {
-      const j = i - (n - 1) / 2, th = FRONT + j * 0.19;
-      const tt = at(th);
-      t.surf(tt, th, _p, _n);
-      const p = _p.clone().addScaledVector(_n, g + 0.004), len = 0.03 - 0.0035 * Math.abs(j);
-      const down = new Vector3(j * 0.08, -1, 0.1).normalize();
-      ball(c.m('tooth'), stand(p.clone().addScaledVector(down, len * 0.5), down, [0.0046, len * 0.55, 0.0042], _n), skinAt(t, tt), { rows: 5, cols: 6, warp: (q) => void ((q.x *= 1 - 0.75 * Math.max(0, q.y)), (q.z *= 1 - 0.75 * Math.max(0, q.y))) });
+      const j = i - (n - 1) / 2, k = (l.low + Math.round(j * STEP) + N) % N, p = l.pts[k], len = 0.03 - 0.0035 * Math.abs(j);
+      const h = drop(c, p, len, 0.003), down = h.down.clone().add(new Vector3(j * 0.05, 0, 0)).normalize();
+      ball(c.m('tooth'), stand(p.clone().addScaledVector(down, len * 0.5), down, [0.0046, len * 0.55, 0.0042], h.n), hangs(c, p), { rows: 5, cols: 6, warp: (q) => void ((q.x *= 1 - 0.75 * Math.max(0, q.y)), (q.z *= 1 - 0.75 * Math.max(0, q.y))) });
       if (i < n - 1) {
-        const tb = at(th + 0.095);
-        t.surf(tb, th + 0.095, _p, _n);
-        ball(c.m('bead'), facing(_p.clone().addScaledVector(_n, g + 0.003), _n, 0.0046), skinAt(t, tb), { rows: 3, cols: 6 });
+        const b = l.pts[k + 1].clone().lerp(l.pts[k + 2], 0.5);
+        ball(c.m('bead'), facing(b, l.out[k + 1], 0.0046), hangs(c, b), { rows: 3, cols: 6 });
       }
     }
-    void L;
   },
 });
 

@@ -316,7 +316,8 @@ the clip stands up on a slope.
 
 ### Cloth (`Cloth`, `src/world/cloth.ts`)
 
-A cape, and the hem of a long skirt, a robe or a coat, as cloth in the scene instead of as baked.
+A cape, the hem of a long skirt, a robe or a coat, and what hangs by one end (a necklace, a tie, a pouch, earrings, a
+ponytail), moved by the scene instead of as baked.
 
 ```ts
 const cloth = new Cloth(flexoid, terrain);
@@ -342,11 +343,15 @@ cloth.update(dt);
   the cloth stands off the shin at the bottom is read off the mesh, and is the angle the hem may hang off the shin
   before the leg takes it along (14° on the Wizard's robe, more on a full skirt). It sways behind the stride and comes
   to rest after it, hangs to the floor from a knee that is down, and does not go up with a heel as far as the shin does.
-- **What it reads.** `refresh()` (run by `update` whenever the meshes change) finds what is skinned to the cape's and
-  the hems' bones; `has` says what it found, and with neither `update` does nothing. `on = false` gives the bones back.
+- **What hangs by one end** (`HANG_BONES`) swings by the same rules as in a clip (`Swing` in `src/anim/hang.ts`), from
+  where the body really is: it stays behind as the character sets off, swings on when that stops, goes out in a turn,
+  hangs plumb from a rag doll and lies on `Terrain.ground`. Only the bones something worn hangs on are worked out:
+  about 0.05 to 0.15 ms a frame for one who wears something on all of them.
+- **What it reads.** `refresh()` (run by `update` whenever the meshes change) finds what is skinned to the cape's, the
+  hems' and the hanging bones; `has` says what it found (`cape`, `hem`, `hang`), and with none `update` does nothing. `on = false` gives the bones back.
   `reset()` after the character is put somewhere else (a jump of over a metre is taken as that anyway).
 - **Order.** Last: after the planter, the carrier and the doll, since it reads the chest, the hips and the legs as
-  they are drawn. It writes the cape's four bones and the two hem bones, and nothing else does at run time.
+  they are drawn. It writes the cape's four bones, the two hem bones and the hanging ones something is on, and nothing else does at run time.
 - **Look at it:** `npx tsx scripts/dev/cloth.ts [clip] [config] [seconds] [wind] [going]` prints the chain as the
   chest sees it and how far each hem is off its shin; a sheet cell takes `cloth: true` or
   `cloth: { over, going, wind, turn }` (`demo/sheet.ts`), with or without a `doll`.
