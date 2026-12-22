@@ -26,10 +26,11 @@ function show(cast: ReturnType<typeof readCast>, name: string) {
 }
 
 describe('a cast file', () => {
-  it('has a config said back without a build as a built character says it', () => {
+  // (a run of them to a test: the presets grow, and the time a test has does not)
+  const configs: FlexoidConfig[] = [...Object.values(PRESETS).filter((_, i) => i % 6 === 0), ...[11, 12, 13, 14, 15, 16].map((seed) => randomConfig(seed)), { age: 'child', missing: { hand: 'L' }, parts: { top: 'no-such-thing' } }], RUN = 15;
+  for (let from = 0; from < configs.length; from += RUN) it(`has a config said back without a build as a built character says it, ${from + 1} to ${Math.min(configs.length, from + RUN)}`, () => {
     const built = new Flexoid({}, { faceResolution: 16 });
-    const configs: FlexoidConfig[] = [...Object.values(PRESETS).filter((_, i) => i % 6 === 0), ...[11, 12, 13, 14, 15, 16].map((seed) => randomConfig(seed)), { age: 'child', missing: { hand: 'L' }, parts: { top: 'no-such-thing' } }];
-    for (const c of configs) expect(say(c)).toEqual(JSON.parse(JSON.stringify(built.setConfig(c).toJSON())));
+    for (const c of configs.slice(from, from + RUN)) expect(say(c)).toEqual(JSON.parse(JSON.stringify(built.setConfig(c).toJSON())));
   });
 
   it('lays a `with` over a preset: objects key by key, null takes away', () => {

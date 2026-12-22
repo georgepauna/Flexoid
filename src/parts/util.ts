@@ -682,6 +682,12 @@ export interface SkirtOpts {
   /** Keep the hem whole however worn the part is. */
   whole?: boolean;
   /**
+   * What is sewn to it (a mirror, a shell, a nail): called when the cloth has been drawn, with a way to find a place on
+   * it by angle and by how far down it is (0 the waist, 1 the hem), `lift` off it. It gives the weights of the cloth
+   * there: with those of the hips or a leg a small thing low on a skirt parts from it at the first step.
+   */
+  sewn?: (at: (theta: number, v: number, lift?: number) => { p: Vector3; n: Vector3; s: Skin }) => void;
+  /**
    * An open skirt whose fronts a hand can sweep back: 0..1, how much of what the legs carry of the cloth, from a little
    * behind each side seam forward, goes to that side's skirt bone instead (`LeftSkirt`, `RightSkirt`: on the thigh,
    * turning about its axis). The part says so with the tag `swept`, and a clip that goes to a place under the front
@@ -716,6 +722,17 @@ export function slipFlare(c: Ctx, hem: number, flare: number): number | null {
   const gowns = c.skirts.filter((h) => h.slot === 'top' && !h.shape.theta && h.shape.hem < hem + 0.25);
   if (gowns.some((h) => h.shape.hem < hem)) return null;
   return gowns.reduce((f, h) => Math.max(0, Math.min(f, h.shape.flare * 0.6 - 0.04)), flare);
+}
+
+/**
+ * How much of their fullness wide trousers keep where a skirt hangs over them (1 where none does): less between the
+ * legs, and least behind the knee, where the cloth of the skirt goes round in a wide bend and what is under it in a
+ * narrow one. Whoever walked in a long robe and full trousers had a calf through the back of it.
+ */
+export function hemmedIn(c: Ctx): (sgn: number, theta: number, t: number) => number {
+  if (!c.has('top', 'skirted')) return () => 1;
+  const leg = c.t.legL, a = leg.m('knee', -0.24), b = leg.m('knee', -0.07), e = leg.m('knee', 0.13), f = leg.m('knee', 0.27);
+  return (sgn, th, t) => (1 - 0.5 * near(th, sgn > 0 ? Math.PI : 0, 1.3) * (1 - smoothstep(e, f, t))) * (1 - near(th, BACK, 1.9) * smoothstep(a, b, t) * (1 - smoothstep(e, f, t)));
 }
 
 /** How much more room a skirt keeps over what is worn under it than over bare legs: bottoms say with a tag. */
@@ -831,8 +848,9 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
   const laid = on && (c.hung.find((h) => h.lines === on) ?? c.cut.find((h) => h.lines === on));
   const under = laid || slot === 'top' || slot === 'bottom' ? 0 : c.skirts.reduce((m, h) => (h.shape.hem < o.top - 0.02 ? Math.max(m, h.keep ?? 0) : m), 0);
   // (a top's or a bottom's offset is its own layer; an apron's is what is stacked under its waist, and none of that is on the thigh)
+  // Over full trousers it lies on their fullest, which is more than the room a skirt keeps from them at rest: they came through the lap of whoever sat.
   const layer = slot === 'top' || slot === 'bottom' ? Math.max(o.offset, 0.006) : 0.006;
-  const keep = laid?.keep ?? Math.max(layer + trouserRoom(c, o) + 0.003, under && under + 0.006) + 0.002 / (c.detail * c.detail);
+  const keep = laid?.keep ?? Math.max(layer + trouserRoom(c, o) + (o.room !== false && c.has('bottom', 'full') ? 0.018 : 0.003), under && under + 0.006) + 0.002 / (c.detail * c.detail);
   if (!o.range && !on) c.cut.push({ shape: o, lines: { rows, cols, theta: o.theta }, keep });
   if (!o.range && (slot === 'top' || slot === 'bottom')) c.hung.push({ slot, shape: o, lines: on ?? { rows, cols, theta: o.theta }, keep });
   const ragDepth = rag ? Math.min(rag.depth, (o.top - o.hem) * 0.45) : 0;
@@ -1050,6 +1068,14 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
   // hanging cloth is not cut by the tears of what it hangs over
   c.tears.exempt(sink, i0, sink.idx.length);
   sink.loose.push(first, sink.count);
+  o.sewn?.((theta, v, lift = 0) => {
+    const e = 0.03, p = new Vector3(), n = point(theta - e, v, false, new Vector3()).sub(point(theta + e, v, false, p)), up = point(theta, Math.max(0, v - 0.02), false, new Vector3()).sub(point(theta, Math.min(1, v + 0.02), false, p));
+    n.crossVectors(up, n).normalize();
+    point(theta, v, false, p);
+    if (n.x * p.x + n.z * p.z < 0) n.negate();
+    const s = Float32Array.from(skinOf(p)) as unknown as Skin;
+    return { p: p.addScaledVector(n, lift), n, s };
+  });
 }
 
 /**

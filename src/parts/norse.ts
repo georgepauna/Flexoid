@@ -393,7 +393,7 @@ registerPart({
 
 type Profile = [number, number][];
 /** A roll of fur round the brow of a cap, on the frame of its band. */
-function furRoll(c: Ctx, channel: string, m: Matrix4, prof: Profile, wild = 1): void {
+export function furRoll(c: Ctx, channel: string, m: Matrix4, prof: Profile, wild = 1): void {
   const last = prof.length - 1;
   lathe(c.m(channel), prof, m, c.rigid('Head'), { cols: 44, warp: (p, a, i) => {
     if (i === 0 || i === last) return;

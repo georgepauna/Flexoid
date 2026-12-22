@@ -11,12 +11,15 @@ SLOTS = ['hair', 'beard', 'hat', 'glasses', 'ears', 'mask', 'top', 'bottom', 'bo
 cols = {'core': {}, 'prehistoric': {}, 'ancient': {}, 'historic': {}, 'modern': {}, 'scifi': {}, 'everyday': {}}
 for f in sorted(glob.glob('src/parts/*.ts')):
     name = os.path.basename(f)[:-3]
-    col = name if name in cols else 'everyday' if name in ('casual', 'service', 'sport', 'wayfarer') else 'modern' if name == 'century' else 'ancient' if name == 'ironage' else 'historic' if name in ('medieval', 'nations', 'norse') else 'scifi' if name == 'future' else 'core'
+    col = name if name in cols else 'everyday' if name in ('casual', 'service', 'sport', 'wayfarer') else 'modern' if name == 'century' else 'ancient' if name == 'ironage' else 'historic' if name in ('medieval', 'nations', 'norse', 'caravan', 'americas', 'steppe', 'southasia', 'africa') else 'scifi' if name == 'future' else 'core'
     for m in re.finditer(r"registerPart\(\{\n  id: '([^']+)',\n  slot: '([^']+)',", open(f, encoding='utf-8').read()):
         cols[col].setdefault(m.group(2), []).append(m.group(1))
     # (hairstyles are registered through a helper)
     for m in re.finditer(r"^hairPart\(\s*'(\w+)'", open(f, encoding='utf-8').read(), re.M):
         cols['core'].setdefault('hair', []).append(m.group(1))
+    # (and what is a part of another file in striped or printed cloth)
+    for m in re.finditer(r"^in(?:Stripes|Camo)\('(\w+)', '\w+', '[^']*', '(\w+)'", open(f, encoding='utf-8').read(), re.M):
+        cols[col].setdefault(m.group(1), []).append(m.group(2))
 print('  | Slot | Core | Stone age | Ancient world | Historic & fantasy | Present day | Sci-fi | Everyday |')
 print('  |---|---|---|---|---|---|---|---|')
 total = 0

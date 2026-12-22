@@ -709,7 +709,7 @@ registerPart({
 registerPart({
   id: 'headband',
   slot: 'hat',
-  ...filed('modern wasteland'),
+  ...filed('modern wasteland | medieval-machine americas'),
   label: 'Headband',
   channels: { main: { label: 'Cloth', color: '#8e1f28', kind: 'cloth' } },
   hat: { hair: 'keep', band: [-0.045, 0.025] },

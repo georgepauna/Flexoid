@@ -4,7 +4,7 @@ import { clamp, DEG, lerp, noise1, smoothstep, TAU, hyp } from '../core/math';
 import { ball, facing, lathe } from '../core/prims';
 import type { FlexoidConfig } from '../config';
 import { registerPart } from './types';
-import { armholeSeam, BACK, band, finer, FRONT, legCover, seat, seatCover, trouserLegs, HIP_LENGTH, INK, LAYER, near, OWN_THIGH, patch, piping, pleatLines, ridge, rivets, shoulderCaps, skirt, skirtLines, sleeveTube, SkirtOpts, strokes, topLayer, torsoEase, torsoStrokes, underBriefs, zig, underBriefsCovers } from './util';
+import { armholeSeam, BACK, band, finer, hemmedIn, FRONT, legCover, seat, seatCover, trouserLegs, HIP_LENGTH, INK, LAYER, near, OWN_THIGH, patch, piping, pleatLines, ridge, rivets, shoulderCaps, skirt, skirtLines, sleeveTube, SkirtOpts, strokes, topLayer, torsoEase, torsoStrokes, underBriefs, zig, underBriefsCovers } from './util';
 import { _n, armCover, bodice, openFront, bodyLines, bustLines, collarTrim, edging, oneStrap, overLeft, overShoulder, strapLine, Fit, fitted, fittedSleeves, Line, neckline, torsoCover, vneck } from './tops';
 import { bandFrame, brim, dome, gapOf, lineOf } from './hats';
 import { curtain, fromFront, hangSkin, onHead, stand } from './hair';
@@ -689,12 +689,13 @@ registerPart({
     const top = seat(c, 'main', B);
     const end = salwarEnd(c);
     // fullest at the knee and below it, hanging over the band it is gathered into
-    const off = (th: number, t: number) => {
+    const held = hemmedIn(c);
+    const off = (th: number, t: number, sgn: number) => {
       const k = clamp(t / end, 0, 1);
-      const full = Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(k, 1.5))), 0.6);
-      return B + 0.004 + full * (0.024 + 0.005 * Math.sin(th * 5 + k * 6)) + 0.012 * full * near(th, BACK, 1.5);
+      const full = Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(k, 1.5))), 0.6) * held(sgn, th, t);
+      return B + 0.004 * held(sgn, th, t) + full * (0.024 + 0.005 * Math.sin(th * 5 + k * 6)) + 0.012 * full * near(th, BACK, 1.5);
     };
-    trouserLegs(c, 'main', end, (_k, th, t) => off(th, t), 0.004, finer(leg, leg.m('knee'), 28, 0.12), c.torn);
+    trouserLegs(c, 'main', end, (_k, th, t, sgn) => off(th, t, sgn), 0.004, finer(leg, leg.m('knee'), 28, 0.12), c.torn);
     c.sides((side, sgn) => {
       const tube = c.tube('leg', side);
       band(c, 'band', tube, end - 0.03 / L, end + 0.004 / L, B + 0.001, 0.003);
@@ -704,7 +705,7 @@ registerPart({
         const a = (i + 0.5) * (TAU / 6) + sgn * 0.2;
         folds.push([end - (0.2 + 0.05 * (i % 2)) / L, end - 0.04 / L, a, a + 0.08 * sgn]);
       }
-      strokes(c, 'ink', tube, (th, t) => off(th, t) + 0.0004, folds, { width: 0.002 });
+      strokes(c, 'ink', tube, (th, t) => off(th, t, sgn) + 0.0004, folds, { width: 0.002 });
     });
     band(c, 'band', 'torso', top - 0.022 / TL, top + 0.002 / TL, B, 0.003);
     for (const s of [1, -1]) piping(c, 'band', 'torso', (f) => [top - (0.016 + 0.07 * f) / TL, FRONT + s * (0.04 + 0.05 * f)], B + 0.004, 0.0024, 5, 5);
@@ -728,24 +729,29 @@ registerPart({
     const top = seat(c, 'main', B, 0.045);
     const end = dhotiEnd(c);
     // loose all the way down, fullest behind the knee where the cloth is drawn up, a little uneven round the edge
-    const off = (th: number, tt: number) => {
-      const k = clamp(tt / end, 0, 1), full = Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(k, 0.8) * 0.92)), 0.6);
+    // (under a robe it is pressed flat, and so is the fan; under one that hangs lower than the fan there is none to see,
+    // and in a stride it would come through)
+    const held = hemmedIn(c), robed = c.has('top', 'skirted'), foot = c.torn ? 0.6 : 0.47, hidden = c.skirts.some((h) => h.slot === 'top' && !h.shape.theta && h.shape.hem < foot - 0.06);
+    const off = (th: number, tt: number, sgn = 1) => {
+      const k = clamp(tt / end, 0, 1), full = Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(k, 0.8) * 0.92)), 0.6) * held(sgn, th, tt) * (robed ? 0.6 : 1);
       return B + 0.004 + full * (0.016 + 0.004 * Math.sin(th * 4 + k * 5)) + 0.014 * full * near(th, BACK, 1.4) + 0.008 * k;
     };
-    trouserLegs(c, 'main', end, (_k, th, tt) => off(th, tt), 0.004, finer(leg, leg.m('knee'), 28, 0.12), c.torn);
+    trouserLegs(c, 'main', end, (_k, th, tt, sgn) => off(th, tt, sgn), 0.004, finer(leg, leg.m('knee'), 28, 0.12), c.torn);
     c.sides((side, sgn) => {
       const tube = c.tube('leg', side);
-      if (!c.ragged) band(c, 'band', tube, end - 0.024 / L, end - 0.004 / L, off(0, end) + 0.0006, 0.0012);
+      if (!c.ragged) c.loft('band', tube, { from: end - 0.026 / L, to: end - 0.003 / L, steps: 2, cols: 28, tear: false, offset: (_k, th, tt) => off(th, tt, sgn) + 0.0012 });
       // the folds run down and inward from the hip to where the cloth goes between the legs
       const inner = sgn > 0 ? Math.PI : 0, folds: [number, number, number, number][] = [];
       for (let i = 0; i < 5; i++) folds.push([0.1 + 0.11 * i, 0.3 + 0.12 * i, inner + sgn * (1.9 - 0.12 * i), inner + sgn * (0.9 - 0.1 * i)].map((v, j) => (j < 2 ? Math.min(v * end * 1.25, end - 0.03 / L) : v)) as [number, number, number, number]);
-      strokes(c, 'ink', tube, (th, tt) => off(th, tt) + 0.0005, folds, { width: 0.002 });
+      strokes(c, 'ink', tube, (th, tt) => off(th, tt, sgn) + 0.0005, folds, { width: 0.002 });
     });
     // the fan of pleats tucked in at the navel, its border down the middle and along its foot
-    const fan: SkirtOpts = { top: t.sOf(top), hem: c.torn ? 0.6 : 0.47, offset: B + 0.012, flare: 0.16, pleats: 5, pleatDepth: 0.02, cols: 14, theta: [FRONT - 0.34, FRONT + 0.34], lip: 0.004, ...OWN_THIGH, hemFn: (th) => -0.05 * (1 - Math.abs(th - FRONT) / 0.34) };
-    skirt(c, 'main', fan);
-    skirt(c, 'band', { ...fan, theta: [FRONT - 0.045, FRONT + 0.045], extra: 0.0016, lip: 0, cols: 2 });
-    if (!c.ragged) skirt(c, 'band', { ...fan, range: [0.9, 0.97], extra: 0.0016, lip: 0 });
+    const fan: SkirtOpts = { top: t.sOf(top), hem: foot, offset: B + (robed ? 0.004 : 0.012), flare: robed ? 0.04 : 0.16, pleats: 5, pleatDepth: robed ? 0.006 : 0.02, cols: 14, theta: [FRONT - 0.34, FRONT + 0.34], lip: 0.004, ...OWN_THIGH, hemFn: (th) => -0.05 * (1 - Math.abs(th - FRONT) / 0.34) };
+    if (!hidden) {
+      skirt(c, 'main', fan);
+      skirt(c, 'band', { ...fan, theta: [FRONT - 0.045, FRONT + 0.045], extra: 0.0016, lip: 0, cols: 2 });
+      if (!c.ragged) skirt(c, 'band', { ...fan, range: [0.9, 0.97], extra: 0.0016, lip: 0 });
+    }
     // rolled over at the waist
     band(c, 'main', 'torso', top - 0.035 / TL, top + 0.004 / TL, B + 0.002, 0.007);
     strokes(c, 'ink', 'torso', B + 0.0092, [[top - 0.016 / TL, top - 0.016 / TL, 0, TAU]], { taper: false, width: 0.0013, n: 40 });
@@ -1106,7 +1112,8 @@ registerPart({
     // the skirt of the shirt, its edge cut into thongs: the fringe is the same hide a little longer, under it
     const shape = { top: t.sOf(waist), hem: c.d.hipY - 0.2, offset: O, flare: 0.05, pleats: 4, pleatDepth: 0.008, cols: 48, ...HIP_LENGTH, bloom: 0.006 };
     const cut = (th: number) => (c.torn ? 0.05 : 0.036) * zig(th, 0, TAU, 48);
-    skirt(c, 'fringe', { ...shape, hem: shape.hem - 0.03, offset: O - 0.0015, hemFn: cut, range: [0.7, 1] });
+    // (it begins a finger above the edge: any higher and it came through the hide in a stride)
+    skirt(c, 'fringe', { ...shape, hem: shape.hem - 0.03, offset: O - 0.0015, hemFn: cut, range: [(shape.top - shape.hem - 0.006) / (shape.top - shape.hem + 0.03), 1] });
     skirt(c, 'main', shape);
     skirtLines(c, 'ink', shape, [FRONT - 0.7, FRONT + 0.8, BACK - 0.6, BACK + 0.5], [0.3, 0.85]);
     const wrist = arm.m('wrist', -0.01);
@@ -1609,7 +1616,7 @@ export const NATIONS_PRESETS: Record<string, FlexoidConfig> = {
     age: 'elder',
     colors: { skin: '#b07a52', hair: '#d9d6cf', eyes: '#3a2618' },
     face: { brows: 'thick', mouth: 'smile', lines: 'light' },
-    parts: { beard: 'full', hat: { id: 'turban', colors: { main: '#e6dcc0' } }, top: 'kaftan', bottom: 'salwar', boots: { id: 'elf', colors: { main: '#b8862f' } }, hip: 'pouches', neck: 'amulet' },
+    parts: { beard: 'full', hat: { id: 'turban', colors: { main: '#e6dcc0' } }, top: 'kaftan', bottom: 'salwar', boots: { id: 'curlslippers', colors: { main: '#b8862f', trim: '#6a2a24', tuft: '#7a2f3a' } }, hip: 'pouches', neck: 'amulet' },
   },
   // poles the same reach of river his grandfather did
   Boatman: {

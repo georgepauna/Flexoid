@@ -163,6 +163,21 @@ describe('worlds', () => {
       expect(belongs(p, { world: 'norse' }), `${slot}/${id}`).toBe(true);
       for (const world of ['ironage', 'medieval', 'steppe', 'fantasy'] as const) expect(belongs(p, { world }), `${slot}/${id} in ${world}`).toBe(false);
     }
+    // and the ones that came by the caravan roads and over the sea
+    for (const [world, own, others] of [
+      ['caravan', [['top', 'mirrormail'], ['top', 'coindress'], ['bottom', 'shinbreeches'], ['boots', 'curlslippers'], ['hat', 'spikehelm'], ['cape', 'stripedcloak']], ['medieval', 'steppe', 'southasia', 'firstcities']],
+      ['americas', [['top', 'hidedress'], ['top', 'warshirt'], ['bottom', 'flapleggings'], ['boots', 'highmoccasins'], ['hat', 'featherbonnet'], ['harness', 'bonebreastplate']], ['medieval', 'steppe', 'africa', 'southseas']],
+      ['steppe', [['top', 'sheepcoat'], ['top', 'feltvest'], ['bottom', 'ridingtrousers'], ['boots', 'feltboots'], ['hat', 'pointedcap'], ['hip', 'bowcase']], ['medieval', 'norse', 'caravan', 'eastasia']],
+      ['southasia', [['top', 'courtcoat'], ['top', 'tiedjacket'], ['bottom', 'bunchtrousers'], ['boots', 'workedshoes'], ['hat', 'studcap'], ['hip', 'punchdagger']], ['medieval', 'eastasia', 'africa', 'americas']],
+      ['africa', [['top', 'stripsmock'], ['top', 'quiltarmour'], ['bottom', 'drawbreeches'], ['boots', 'hidesandals'], ['hat', 'herdhat'], ['back', 'hideshield']], ['medieval', 'southasia', 'southseas', 'americas']],
+    ] as const) {
+      expect(worldHolds(world), world).toMatchObject({ standing: true });
+      for (const [slot, id] of own) {
+        const p = getPart(slot, id)!;
+        expect(belongs(p, { world }), `${slot}/${id}`).toBe(true);
+        for (const other of others) expect(belongs(p, { world: other }), `${slot}/${id} in ${other}`).toBe(false);
+      }
+    }
     const part = cat.slots.find((s) => s.id === 'hat')!.parts.find((p) => p.id === 'tophat')!;
     expect(part).toMatchObject({ eras: ['steam', 'machine', 'modern'], cultures: ['europe'], genres: [], themes: ['historic', 'modern'] });
     const norse = describeCatalogue({ world: 'norse' });
@@ -172,7 +187,8 @@ describe('worlds', () => {
     expect(catalogueText({ world: 'norse' })).toContain('# Flexoid wardrobe: The Norse north');
     // (starred: it stands)
     expect(catalogueText()).toContain('- norse*: The Norse north (medieval; norse)');
-    expect(catalogueText()).toContain('- steppe: Riders of the steppe (medieval, renaissance; steppe)');
+    expect(catalogueText()).toContain('- steppe*: Riders of the steppe (medieval, renaissance; steppe)');
+    expect(catalogueText()).toContain('- southseas: ');
     const schema = configSchema({ world: 'eastasia' }, { colors: 'none' }) as { properties: { parts: { properties: Record<string, { enum: string[] }> } } };
     expect(schema.properties.parts.properties.hat.enum).toEqual([...listParts('hat', { world: 'eastasia' }).map((p) => p.id), 'none']);
     expect(validateConfig({ parts: { hat: 'tricorn', top: 'kimono', bottom: 'hakama' } }, { world: 'eastasia' }).changes.map((c) => c.path)).toEqual(['parts.hat']);

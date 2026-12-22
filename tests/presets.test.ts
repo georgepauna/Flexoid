@@ -216,7 +216,7 @@ describe('catalogue as data', () => {
       for (const form of ['list', 'union'] as const) {
         if (!theme) continue;
         const { config, changes } = validateConfig(answer(configSchema(theme, { parts: form, colors: 'all' }) as Schema, rng(theme.length + form.length)), theme);
-        const allowed = form === 'union' ? /^(no such colour|cannot be worn|a second piece|nothing worn below)/ : /^(no such colour|cannot be worn|a second piece|nothing worn below|no such part|\w+ is worn in the slot)/;
+        const allowed = form === 'union' ? /^(no such colour|cannot be worn|a second piece|nothing worn below)/ : /^(no such colour|cannot be worn|a second piece|nothing worn below|no such part|not an? .* part$|\w+ is worn in the slot)/;
         for (const c of changes) expect(c.problem, `${theme} ${form} ${c.path}`).toMatch(allowed);
         expect(Array.isArray(config.parts)).toBe(false);
         expect(validateConfig(config, theme)).toEqual({ config, changes: [] });
@@ -239,6 +239,8 @@ describe('catalogue as data', () => {
       'parts.boots: id repaired',
       'parts.hat: no such part',
     ]);
+    // a slot named that has a part of that id, but none of this world: worn where this world has it
+    expect(validateConfig({ parts: [{ slot: 'gloves', id: 'short' }, { slot: 'bottom', id: 'briefs' }] }, 'ancient')).toMatchObject({ config: { parts: { hair: 'short', bottom: 'briefs' } }, changes: [{ path: 'parts[0].slot', problem: 'short is worn in the slot hair' }] });
     // a list with nothing below the waist gets what a config by slot gets
     expect(validateConfig({ parts: [{ slot: 'top', id: 'tee' }] }).config.parts).toEqual({ top: 'tee', bottom: 'briefs' });
     // and every preset says the same as a list

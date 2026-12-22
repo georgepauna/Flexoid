@@ -517,8 +517,8 @@ export function validateConfig(input: unknown, theme?: Among): { config: Flexoid
       const id = e.id;
       if (unset(id) || plain(id) === 'none') return;
       const named = typeof e.slot === 'string' ? SLOTS.find((s) => plain(s) === plain(e.slot as string)) : undefined;
-      // an id that is no part of the slot named, and a part of one other only, is worn there
-      const home = named && partOf(named, id) ? [] : SLOTS.filter((s) => partOf(s, id) && belongs(partOf(s, id)!, theme));
+      // an id that is no part of the slot named, or none of this world, and a part of one other only, is worn there
+      const own = named && partOf(named, id), home = own && belongs(own, theme) ? [] : SLOTS.filter((s) => partOf(s, id) && belongs(partOf(s, id)!, theme));
       const slot = home.length === 1 ? home[0] : named;
       if (!slot) return void note(`${path}.slot`, 'unknown slot', e.slot);
       if (slot !== e.slot) note(`${path}.slot`, named && slot !== named ? `${id} is worn in the slot ${slot}` : 'spelling repaired', e.slot, slot);
@@ -557,7 +557,7 @@ export function validateConfig(input: unknown, theme?: Among): { config: Flexoid
     }
     if (def.id !== want) note(path, 'id repaired', want, def.id);
     if (!belongs(def, theme)) {
-      note(path, `not a ${labelOf(theme).toLowerCase()} part`, def.id, null);
+      note(path, `not ${/^[aeiou]/i.test(labelOf(theme)) ? 'an' : 'a'} ${labelOf(theme).toLowerCase()} part`, def.id, null);
       parts[slot] = null;
       continue;
     }
