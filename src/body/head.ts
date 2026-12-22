@@ -484,7 +484,7 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
   // (a nostril: a place on the underside between the middle and a wing, its front end nearer the middle. It is
   // painted there, dark, and not dug: seen from in front the far wall of any pit under a nose faces the light, and the
   // pit is a lump.)
-  const hX = lerp(0.0062, 0.0066, nat) * noseW * nk, hW = lerp(0.0066, 0.006, nat) * ns, hA = lerp(0.0026, 0.002, nat) * noseW * nk, hB = lerp(0.0047, 0.0042, nat) * ns, toeC = Math.cos(22 * DEG), toeS = Math.sin(22 * DEG);
+  const hX = lerp(0.0062, 0.0073, nat) * noseW * nk, hW = lerp(0.0066, 0.006, nat) * ns, hA = lerp(0.0026, 0.0028, nat) * noseW * nk, hB = lerp(0.0047, 0.0052, nat) * ns, toeC = Math.cos(22 * DEG), toeS = Math.sin(22 * DEG);
   // (underneath it rises to the tip: a nose turned up shows more of that, a hooked one none. Across, it is a keel:
   // lowest along the middle, where the tip stands on the lip, and rising either way to the rim of a wing. One plain
   // surface that faces down all over, for the same reason.)
@@ -509,12 +509,12 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
     const bx = ax / bX, bz = Math.abs(w - bW) / bZ, bv = (v - bV) / bY, most = smax(up, tip, 0.003);
     const body = bY * (1 - Math.max(bx, bz, Math.abs(bv))) < most - 0.0035 ? -1 : bY * (1 - hyp(Math.pow(Math.pow(bx, 1.15) + Math.pow(bz, 1.15), 1 / 1.15), bv));
     const ala = 0.0048 * na * (1 - hyp((ax - aX) / aRx, (v - aV) / aRv, (w - aW) / aRw));
-    const n = smax(smax(most, body, 0.0035), ala, lerp(0.0045, 0.0036, nat) * broadK), f = (v - floor(ax, w)) * cosB;
+    const n = smax(smax(most, body, 0.0035), ala, lerp(0.0045, 0.0022, nat) * broadK), f = (v - floor(ax, w)) * cosB;
     const r = lerp(0.0052, 0.0028, ss(0.0035 * noseW, 0.009 * noseW, ax)) * nk;
     return Math.max(r, Math.min(n, f)) - hyp(Math.max(r - n, 0), Math.max(r - f, 0));
   };
   // (it comes out of the cheeks and the brow softly, and stands on the lip with a crease)
-  const kJ = (y: number) => lerp(0.003, 0.005, ss(yT - 0.004, yT + 0.012, y)) * Math.max(1, ns);
+  const kJ = (y: number) => lerp(0.003, 0.005, ss(yT - 0.004, yT + 0.012, y)) * Math.max(1, ns) * lerp(1, lerp(0.6, 1, ss(yT - 0.002, yT + 0.008, y)), nat);
   // The face down one column of the grid, by height, from under the foot of the nose to over its tip; and with it the
   // solid there: the face and the nose, run together (heights over the chin and depths at U = 1; more than 0 inside).
   // (and the upper nose with them: asked for at every step of every ray, it is a table too)
@@ -695,7 +695,7 @@ export function buildHeadGrid(c: Ctx, face: FaceOptions): HeadGrid {
             if (wl > 0) _p.z = lerp(_p.z, hold, wl);
             // (the fold: the lid goes in under the skin over it, and that skin stands a little proud of it)
             const fo = (1 - ss(0.5, 0.95, -sE)) * (1 - ss(0.8, 1.15, sE)) * U * fw;
-            if (i === row.crease) _p.z -= 0.0005 * fo;
+            if (i === row.crease) _p.z -= lerp(0.0005, 0.0013, nat) * fo;
             else if (ey > top) _p.z += 0.0018 * fo * ss(0, 0.0003, ey - top) * (1 - t) * (1 - t);
             // (and nowhere is the face behind the ball: small eyes set close and tilted up have the cheek under their
             // outer corners as deep as the ball is there, and a facet of it comes through)
@@ -1311,7 +1311,7 @@ function facePainter(g: HeadGrid, colors: FaceColors, face: FaceOptions, size: n
         gC *= 1 - 0.13 * red + 0.012 * gold - 0.035 * cool - 0.12 * lid;
         bC *= 1 - 0.13 * red - 0.05 * gold + 0.02 * cool - 0.09 * lid;
         // small unevenness of every size, a mole here and there, fine red threads on the cheeks and the wings of the nose
-        const m3 = tint2(sa * 300, y * 300) - 0.5, m4 = tint1(sa * 900 + 7, y * 900) - 0.5, mole = (1 - ss(0.035, 0.075, moles(sa * 42 + 3, y * 42))) * ss(0.68, 0.74, mottA(sa * 31 + 57, y * 31)), thread = Math.max(0, 1 - Math.abs(veinA(sa * 420, y * 240) - 0.5) * 18) * red;
+        const m3 = tint2(sa * 300, y * 300) - 0.5, m4 = tint1(sa * 900 + 7, y * 900) - 0.5, big = mottB(sa * 11 + 23, y * 11), mole = (1 - ss(0.4, 1, moles(sa * 42 + 3, y * 42) / lerp(0.025, 0.085, big * big))) * ss(0.64, 0.66, mottA(sa * 5 + 57, y * 5)) * lerp(0.45, 1, tint1(sa * 23, y * 23)), thread = Math.max(0, 1 - Math.abs(veinA(sa * 420, y * 240) - 0.5) * 18) * red;
         const uneven = real * (0.085 * m3 + 0.06 * m4 * fine);
         r *= 1 + 0.7 * uneven - 0.45 * mole * fw * real;
         gC *= 1 + uneven - 0.62 * mole * fw * real - 0.1 * thread;
@@ -1367,10 +1367,10 @@ function facePainter(g: HeadGrid, colors: FaceColors, face: FaceOptions, size: n
             // a row of teeth: rounded off where they bite, a thin line between one and the next, the gum over them
             const cut = 0.05 + 0.1 * Math.pow(Math.abs(fr(n) - 0.5) * 2, 4), tooth = ss(cut - 0.05, cut + 0.04, q) * (1 - ss(0.8, 0.9, q + 0.1 * Math.cos(TAU * fr(n)))), gum = ss(0.8, 0.9, q) * (1 - ss(1.1, 1.6, q)) * (1 - ss(0.45, 0.65, as));
             const gapT = (1 - ss(0.015, 0.07, Math.min(fr(n), 1 - fr(n)))) * (n > 0.5 || up ? 1 : 0.7), k = tone * (1 - 0.34 * gapT) * (1 - 0.3 * ss(0.35, 0.85, q));
-            const back = (gi - row.bitL) / (row.lineM - row.bitL), tongue = back > 0 && back < 1 ? ss(0.12, 0.25, back) * (1 - ss(0.55, 0.95, back)) * (1 - ss(0.42, 0.72, as)) * (1 - 0.3 * bell((sM / 0.05) ** 2)) : 0;
-            r = lerp(lerp(lerp(0.022, 0.3, tongue), 0.2 * tone, gum), 0.8 * k, tooth);
-            gC = lerp(lerp(lerp(0.006, 0.062, tongue), 0.045 * tone, gum), 0.755 * k, tooth);
-            bC = lerp(lerp(lerp(0.007, 0.06, tongue), 0.045 * tone, gum), 0.67 * k, tooth);
+            const back = (gi - row.bitL) / (row.lineM - row.bitL), tongue = back > 0 && back < 1 ? ss(0.12, 0.25, back) * (1 - ss(real ? 0.75 : 0.55, real ? 1 : 0.95, back)) * (1 - ss(0.42, 0.72, as)) * (1 - 0.3 * bell((sM / 0.05) ** 2)) : 0;
+            r = lerp(lerp(lerp(0.022, real ? 0.36 : 0.3, tongue), 0.2 * tone, gum), 0.8 * k, tooth);
+            gC = lerp(lerp(lerp(0.006, real ? 0.11 : 0.062, tongue), 0.045 * tone, gum), 0.755 * k, tooth);
+            bC = lerp(lerp(lerp(0.007, real ? 0.1 : 0.06, tongue), 0.045 * tone, gum), 0.67 * k, tooth);
             if (real) (open = 0), (shine = 0.8), (h = 0);
           }
         }
@@ -1704,11 +1704,11 @@ export function drawEar(c: Ctx, sgn: number): void {
   const point = P0.earPoint;
   const hd = c.rigid('Head');
   const { O, up: eUp, out: eOut, back: eBack, es } = earFrame(c, sgn);
-  const nr = Math.max(8, Math.round(15 * c.detail));
+  const nr = Math.max(8, Math.round((c.combed ? 28 : 15) * c.detail));
   const nb = Math.max(4, Math.round(5 * c.detail));
   const rowsN = nr + nb + 1;
   const ni = Math.round(nr * 0.45);
-  const colsN = Math.max(20, Math.round(34 * c.detail));
+  const colsN = Math.max(20, Math.round((c.combed ? 64 : 34) * c.detail));
   const EP = new Float32Array(rowsN * colsN * 3);
   const EH = new Float32Array(rowsN * colsN * 3);
   const q = new Vector3();
@@ -1728,9 +1728,33 @@ export function drawEar(c: Ctx, sgn: number): void {
     }
     head.surf(t, th, _p, _n);
     // (softly: where the ear comes down onto the head there is no edge)
-    const ro = hyp(o.x, o.z - cz), rs = hyp(_p.x, _p.z - cz) + 0.0004 * U, k = 0.0024 * U, hk = Math.max(0, k - Math.abs(ro - rs)) / k;
+    const ro = hyp(o.x, o.z - cz), rs = hyp(_p.x, _p.z - cz) + (c.combed ? 0.0016 : 0.0004) * U, k = 0.0024 * U, hk = Math.max(0, k - Math.abs(ro - rs)) / k;
     const r = Math.max(ro, rs) + 0.25 * hk * hk * k;
     o.set((o.x * r) / ro, o.y, cz + ((o.z - cz) * r) / ro);
+  };
+  // A person's ear, by the way out from the bowl (0 to 1) and the angle round it: the rim is a roll with a groove under it,
+  // that starts as a ridge inside the bowl over the canal (the crus) and runs out down the back; inside it a second fold
+  // stands up from the lobe and parts in two legs over the top, with a hollow between them; the bowl is deep, and a flap
+  // and a knob stand over it before and below.
+  const real = c.combed;
+  const realFront = (v: number, deg: number, helix: number, lobe: number, attach: number): number => {
+    let h = 0.0005;
+    const bowl = 0.5 + 0.1 * bump(deg - 95, 60) - 0.12 * bump(deg + 75, 40) - 0.12 * bump(deg - 200, 45);
+    h -= 0.0105 * Math.pow(Math.max(0, 1 - (v / bowl) ** 2), 0.8) * (1 - 0.55 * lobe * ss(0, 0.3, v));
+    // the second fold and its two legs
+    const body = ss(-72, -40, deg) * (1 - ss(48, 78, deg)), up = ss(45, 72, deg) * (1 - ss(108, 128, deg)), low = ss(60, 85, deg) * (1 - ss(138, 162, deg));
+    h += 0.0052 * bump(v - lerp(0.6, 0.66, ss(0, 60, deg)), 0.1) * body;
+    h += 0.0034 * bump(v - lerp(0.68, 0.74, ss(50, 120, deg)), 0.075) * up + 0.0044 * bump(v - lerp(0.62, 0.55, ss(60, 140, deg)), 0.065) * low;
+    // the groove under the rim, and the rim, thickest over the top
+    h -= 0.003 * bump(v - 0.81, 0.06) * helix;
+    h += (0.0046 + 0.0014 * bump(deg - 95, 50)) * helix * ss(0.83, 0.93, v) * (1 - 0.35 * ss(0.96, 1, v));
+    // where the rim begins: a ridge back into the bowl
+    h += 0.0052 * bump(deg - (168 - 26 * (0.75 - v)), 13) * ss(0.12, 0.45, v) * (1 - ss(0.86, 1, v));
+    // the flap before the canal and the knob over the lobe, with a notch between
+    h += 0.0078 * bump(v - 0.56, 0.19) * bump(deg - 200, 27);
+    h += 0.0046 * bump(v - 0.53, 0.12) * bump(deg + 64, 17);
+    h += 0.0026 * lobe * Math.sin(Math.PI * Math.min(1, v * 1.05)) * ss(0.45, 0.75, v);
+    return lerp(h, -0.004, attach * ss(0.62, 0.95, v));
   };
   // the bowl of the ear sits forward of and a little below the middle of the outline
   const CA = -0.0015, CB = -0.002;
@@ -1740,19 +1764,20 @@ export function drawEar(c: Ctx, sgn: number): void {
     const deg = ph / DEG > 270 ? ph / DEG - 360 : ph / DEG; // -90 … 270
     // outline: a rounded oblong, widest behind and above the middle, with a smaller round lobe
     // (squarer below, so the lobe ends in a round, not a point)
-    const sq = sn < 0 ? 0.55 : 0.85;
+    const sq = sn < 0 ? (real ? 0.78 : 0.55) : 0.85;
     const ce = Math.sign(cs) * Math.pow(Math.abs(cs), sq);
     const se = Math.sign(sn) * Math.pow(Math.abs(sn), sq);
-    const a0 = (ce > 0 ? lerp(0.0098, 0.0204, ss(-0.9, 0.35, se)) : lerp(0.0086, 0.0116, ss(-0.9, 0.4, se))) * ce + 0.0028 + 0.002 * Math.max(0, se);
+    const a0 = (ce > 0 ? lerp(real ? 0.0135 : 0.0098, 0.0204, ss(-0.9, 0.35, se)) : lerp(real ? 0.0108 : 0.0086, 0.0116, ss(-0.9, 0.4, se))) * ce + 0.0028 + 0.002 * Math.max(0, se);
     const b0 = (se > 0 ? 0.031 : 0.0285) * se;
     // where things are round the ear
     const helix = ss(-75, -35, deg) * (1 - ss(150, 185, deg));
     const lobe = ss(-0.45, -0.8, sn);
-    const attach = ss(135, 175, deg) * (1 - ss(215, 250, deg));
+    const attach = real ? ss(125, 160, deg) * (1 - ss(228, 262, deg)) : ss(135, 175, deg) * (1 - ss(215, 250, deg));
     const anti = ss(-70, -25, deg) * (1 - ss(118, 158, deg));
     // (over the top the inner ridge parts in two legs with a hollow between: taken broadly, it spreads and flattens there)
     const over = ss(40, 100, deg);
     const front = (v: number): number => {
+      if (real) return realFront(v, deg, helix, lobe, attach);
       let h = 0.001;
       // concha: a round bowl, shallower toward the lobe (but one depth in the middle, where every line of the ear's net meets)
       h -= 0.0075 * Math.pow(Math.max(0, 1 - (v / 0.54) * (v / 0.54)), 1.5) * (1 - 0.7 * lobe * ss(0, 0.3, v));
@@ -1786,7 +1811,7 @@ export function drawEar(c: Ctx, sgn: number): void {
         b += k * 0.03;
         a = a * (1 - 0.45 * k) + k * 0.012;
       }
-      q.copy(O).addScaledVector(eBack, a * es).addScaledVector(eUp, b * es).addScaledVector(eOut, h * es);
+      q.copy(O).addScaledVector(eBack, a * es).addScaledVector(eUp, b * es).addScaledVector(eOut, (h * (real && c.hoodUp ? 0.6 : 1) + (real && !c.hoodUp ? 0.0034 * (1 - attach * ss(0.6, 1, v)) : 0)) * es);
       if (frontFace) clear(q);
       const o = (i * colsN + j) * 3;
       EP[o] = q.x; EP[o + 1] = q.y; EP[o + 2] = q.z;

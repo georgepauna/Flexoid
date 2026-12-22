@@ -147,6 +147,28 @@ describe('the style of a character', () => {
     f.dispose();
   }, 60000);
 
+  it('combs the locks of every kind of style into hair that keeps to the shape of the style', () => {
+    for (const hair of ['short', 'spiky', 'afro', 'chignon', 'bob', 'long', 'locs', 'cornrows', 'puffs']) {
+      const box = (style: string) => {
+        const f = new Flexoid({ ...LOOK, parts: { hair, beard: hair === 'long' ? 'long' : 'none', top: 'tee', bottom: 'jeans' }, style } as never, { faceResolution: 32 }), g = (f.object.getObjectByName('hair_main') as SkinnedMesh).geometry;
+        const p = g.getAttribute('position').array as Float32Array;
+        expect(p.every(Number.isFinite), hair).toBe(true);
+        g.computeBoundingBox();
+        const out = { min: g.boundingBox!.min.toArray(), max: g.boundingBox!.max.toArray(), tris: g.index!.count / 3 };
+        f.dispose();
+        return out;
+      };
+      const ink = box('inked'), real = box('realistic');
+      expect(real.tris, hair).toBeGreaterThan(2 * ink.tris);
+      expect(real.tris, hair).toBeLessThan(130000);
+      // (a person's head is smaller than a comic's: 5 cm for that and for the hairs that have come away)
+      for (let k = 0; k < 3; k++) {
+        expect(Math.abs(real.min[k] - ink.min[k]), `${hair} ${k}`).toBeLessThan(0.05);
+        expect(Math.abs(real.max[k] - ink.max[k]), `${hair} ${k}`).toBeLessThan(0.05);
+      }
+    }
+  }, 60000);
+
   it('says how its scene is lit', () => {
     const ink = { enabled: true };
     expect(styleScene('inked')).toMatchObject({ key: 1.15, sky: 1.05, ink: true });

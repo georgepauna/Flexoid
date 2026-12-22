@@ -1565,7 +1565,8 @@ export class Flexoid {
   private bodyColor(channel: keyof typeof BODY_CHANNELS): string {
     const cd = BODY_CHANNELS[channel] as { color: string; shade?: number };
     const col = this.resolveColor(cd.color);
-    return cd.shade ? '#' + new Color(col).multiplyScalar(cd.shade).getHexString() : col;
+    // (the bowl of an ear is drawn dark; in a real one it is the light that does not get in)
+    return cd.shade && !(channel === 'earIn' && !this.game && realOf(this.style.surface) > 0.4) ? '#' + new Color(col).multiplyScalar(cd.shade).getHexString() : col;
   }
 
   private tint(mat: MeshStandardMaterial, color: string): void {

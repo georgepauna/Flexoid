@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { ball } from '../core/prims';
 import { clamp, DEG, hash, lerp, smoothstep, hyp } from '../core/math';
-import { BACK, comb, cover, CROP, curtain, drapedThick, fall, fromFront, FRONT, gapOf, HAIR, HAIR_BAND, hairline, hairPart, hangLock, hangRing, hangSkin, hangW, knot, lieOn, limitAt, lock, LONG_GAP, near, offBack, onHead, parted, plait, puffs, Scalp, side, slicked, stand, strand, swept, T, tail, tailSkin, thinned, tiedScalp, tune, underHat, wornOver, _n, _p, _x } from './hair';
+import { BACK, comb, cover, CROP, curtain, drapedThick, fall, fromFront, FRONT, gapOf, HAIR, HAIR_BAND, hairline, hairPart, hangLock, hangRing, hangSkin, hangW, knot, lieOn, limitAt, lock, LONG_GAP, near, offBack, onHead, parted, plait, puffs, Scalp, side, slicked, stand, strand, swept, T, tail, tailSkin, thinned, tiedScalp, tune, underHat, wornOver, _n, _p, _x, frizz } from './hair';
 import { filed } from './worlds';
 import type { Ctx } from './types';
 
@@ -321,11 +321,13 @@ hairPart(
     for (const sgn of [1, -1]) {
       const { p, n } = onHead(c, T(c, t0), sideOf(sgn, 112), 0);
       const at = p.clone().addScaledVector(n, r * 0.82);
+      const first = c.m('main').idx.length;
       ball(c.m('main'), stand(at, n, [r, r * 0.92, r]), c.rigid('Head'), {
         rows: thinned(c) ? 8 : 16,
         cols: thinned(c) ? 12 : 26,
         warp: (q) => void q.multiplyScalar(0.92 + 0.15 * puffs(q.x * 2.3 + 3 + sgn, q.y * 2.3 + 1.7, q.z * 2.3 + 5)),
       });
+      frizz(c, first, 1100, 0.0034, 0.009);
       ball(c.m('band'), stand(p.clone().addScaledVector(n, 0.013 * hs), n, [0.021 * hs, 0.008 * hs, 0.021 * hs]), c.rigid('Head'), { rows: 6, cols: 12 });
     }
   },

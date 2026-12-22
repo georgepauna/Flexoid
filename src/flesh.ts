@@ -11,7 +11,7 @@ import { HAIRS as SHEET } from './core/builder';
 const LIGHTS = '#include <lights_physical_pars_fragment>', BEGIN = '#include <lights_fragment_begin>', MAPS = '#include <lights_fragment_maps>', END = '#include <lights_fragment_end>';
 
 const SKIN = /* glsl */ `
-vec3 fleshSmooth; varying float vShade; varying vec3 vBind; varying vec3 vBindN; uniform sampler2D fleshPores; float fleshPit;
+vec3 fleshSmooth; varying float vShade; varying vec3 vBind; varying vec3 vBindN; uniform sampler2D fleshPores; float fleshPit, fleshShine = 1.0;
 // how far round a form light gets under the skin, and what a half shadow lets through, by colour
 const vec3 fleshWrap = vec3(0.34, 0.12, 0.07);
 vec3 fleshShade(float s) { return vec3(pow(s, 0.76), pow(s, 0.96), s); }
@@ -27,7 +27,7 @@ void RE_Direct_Skin(const in IncidentLight directLight, const in vec3 geometryPo
   PhysicalMaterial oil = material;
   oil.roughness = max(0.2, material.roughness * 0.7);
   vec3 spec = mix(BRDF_GGX(L, geometryViewDir, geometryNormal, material), BRDF_GGX(L, geometryViewDir, geometryNormal, oil), 0.2);
-  reflectedLight.directSpecular += saturate(nl) * directLight.color * spec;
+  reflectedLight.directSpecular += saturate(nl) * directLight.color * spec * fleshShine;
 }
 #undef RE_Direct
 #define RE_Direct RE_Direct_Skin
@@ -51,6 +51,8 @@ const PORES = /* glsl */ `
     g += much * (i == 0 ? s : (s * vec3(1.0, -1.0, 1.0)).zxy);
     fleshPit += much * dot(q, vec3(a.z, b.z, c.z));
   }
+  // (the dark at the back of a mouth and up a nose is a hole, not a black thing that shines)
+  fleshShine = max(smoothstep(0.03, 0.1, diffuseColor.r), smoothstep(0.02, 0.1, open));
   g *= 2.0 * (0.2 + 0.9 * open);
   fleshPit *= open;
   vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), r1 = cross(py, normal), r2 = cross(normal, px);
@@ -217,7 +219,7 @@ export function skinned<T extends MeshStandardMaterial>(m: T): T {
     s.uniforms.fleshPores = { value: poreTile() };
     s.vertexShader = 'varying vec3 vBind; varying vec3 vBindN;\n' + s.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvBind = position; vBindN = normal;');
     chunk(s, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + PORES);
-    chunk(s, MAPS, MAPS + '\n#ifdef USE_ENVMAP\n  iblIrradiance = vec3(mix(iblIrradiance.r, getIBLIrradiance(fleshSmooth).r, 0.85), iblIrradiance.gb);\n  float open = 1.0 - vShade;\n  iblIrradiance *= vec3(pow(open, 0.92), pow(open, 1.08), pow(open, 1.14));\n  radiance *= open * open;\n#endif\n');
+    chunk(s, MAPS, MAPS + '\n#ifdef USE_ENVMAP\n  iblIrradiance = vec3(mix(iblIrradiance.r, getIBLIrradiance(fleshSmooth).r, 0.85), iblIrradiance.gb);\n  float open = 1.0 - vShade;\n  iblIrradiance *= vec3(pow(open, 0.92), pow(open, 1.08), pow(open, 1.14));\n  radiance *= open * open * fleshShine;\n#endif\n');
   };
   // (a chin is no box: light that came in under it would be on the neck)
   m.shadowSide = DoubleSide;

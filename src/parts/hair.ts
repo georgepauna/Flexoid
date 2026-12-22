@@ -484,6 +484,168 @@ function combOut(sink: Sink, C: Vector3[], N: Vector3[], w: (f: number, i: numbe
   }
 }
 
+/** A lock that hair is combed after: its line, which way is out, half its width, half its height along it. */
+export interface Guide {
+  C: Vector3[];
+  N: Vector3[];
+  w: number;
+  h: number[];
+  /** 1: it stands by itself, a tuft drawn to a point; 0: it is one with the locks beside it. */
+  tuft: number;
+  /** 1: it is cut, and the hairs of its sheets run on over its end for as much as they give out before it. */
+  cut: number;
+  /** It hangs, past where it lies on the head. */
+  hangs?: boolean;
+  skin: (p: Vector3, f: number) => Skin;
+}
+/** The locks of the style being built, where they are to be hair (`Ctx.combed`): nothing is drawn of them until all are known. */
+let guides: Guide[] | null = null;
+
+/** Draw locks (`lock`, `hangLock`, and what gives itself to `guide`) so that, where hair is hairs, they are combed into one. */
+export function groomed(c: Ctx, draw: () => void, mess = 1): void {
+  guides = c.combed ? [] : null;
+  try {
+    draw();
+    if (guides?.length) groom(c, guides, mess);
+  } finally {
+    guides = null;
+  }
+}
+
+/** A lock of another making for `groomed`: true if it was taken, and is not to be drawn. */
+export function guide(g: Guide): boolean {
+  guides?.push(g);
+  return !!guides;
+}
+
+/**
+ * A head of hair out of the locks of a style: they are what it is combed after, not what is seen. Narrow ribbons of hairs
+ * grow all the way from each lock to the ones beside it, taking after both, so that there is no edge between two; every few
+ * of them draw together toward their ends, as hair does, each bunch a little its own way.
+ */
+function groom(c: Ctx, all: Guide[], mess: number): void {
+  const sink = c.m('main'), hs = c.d.hs, A = new Vector3(), B = new Vector3(), D = new Vector3(), at = new Vector3(), nn = new Vector3(), tan = new Vector3();
+  const mid = (g: Guide, f: number, out: Vector3) => {
+    const x = clamp(f, 0, 1) * (g.C.length - 1), i = Math.min(g.C.length - 2, Math.floor(x));
+    return out.copy(g.C[i]).lerp(g.C[i + 1], x - i);
+  };
+  const sideOf = (g: Guide, f: number, out: Vector3) => {
+    const x = clamp(f, 0, 1) * (g.C.length - 1), i = Math.min(g.C.length - 2, Math.floor(x));
+    // (over a few of its points: where two of them all but meet, one step says nothing of its way)
+    out.subVectors(g.C[Math.min(g.C.length - 1, i + 2)], g.C[Math.max(0, i - 2)]).normalize();
+    return out.cross(g.N[i]).normalize();
+  };
+  // who lies beside whom, on either side: near all along, and neither above nor before it
+  const beside = all.map((g) => {
+    const best: (Guide | null)[] = [null, null], least = [Infinity, Infinity];
+    for (const o of all) {
+      if (o === g) continue;
+      let far = 0, across = 0;
+      for (const f of [0.1, 0.5, 0.95]) {
+        mid(g, f, A), mid(o, f, B).sub(A), sideOf(g, f, D);
+        const s = B.dot(D);
+        (across += s / 3), (far += (Math.abs(s) + 1.8 * Math.sqrt(Math.max(0, B.lengthSq() - s * s))) / 3);
+      }
+      const k = across > 0 ? 1 : 0;
+      if (far < least[k] && far < 4.2 * Math.max(g.w, o.w) && Math.abs(across) > 0.3 * g.w) (least[k] = far), (best[k] = o);
+    }
+    return best;
+  });
+  // (a long lock turns from the scalp to where it hangs at a point or two of its line: hair bends all along)
+  for (const g of all)
+    if (g.hangs && g.C.length > 6)
+      for (let k = 0; k < 3; k++) {
+        const was = g.C.map((p) => p.clone());
+        for (let i = 1; i < was.length - 1; i++) g.C[i].lerp(A.copy(was[i - 1]).add(was[i + 1]).multiplyScalar(0.5), 0.5).addScaledVector(g.N[i], 0.12 * was[i].distanceTo(g.C[i]));
+      }
+  const paths = new Map(all.map((g) => [g, [new CatmullRomCurve3(g.C), new CatmullRomCurve3(g.N)] as const]));
+  let seed = 3;
+  const r = () => hash(seed++ * 1.313 + 0.7);
+  all.forEach((g, gi) => {
+    const long = paths.get(g)![0].getLength(), rows = Math.max(7, Math.min(18, Math.round(long / (0.011 * hs)))), per = Math.max(3, Math.round(g.w / (0.0052 * hs))), bunches = Array.from({ length: per + 1 }, () => [r() - 0.5, r(), r()]);
+    const count = Math.round(clamp((2 * g.w) / (0.0052 * hs), 4, 14) * 3.8);
+    for (let k = 0; k < count; k++) {
+      const u = 2.1 * ((k + r()) / count - 0.5), o = beside[gi][u > 0 ? 1 : 0], b = Math.min(per, Math.floor(((u / 2.1) + 0.5) * (per + 0.999))), [bs, bl, bh] = bunches[b], ub = ((b + 0.5) / (per + 1) - 0.5) * 2.1 + 0.5 * bs;
+      const blend = o ? (1 - g.tuft) * (1 - o.tuft) : 0, depth = r(), lift = lerp(-0.3, 1.05, depth), start = k % 5 < 3 ? 0.3 * r() ** 2 : -Math.min(0.12, ((0.004 + 0.009 * r()) * hs) / long), end = lerp(0.96, 1 + Math.min(0.16, (0.022 * hs) / long) * g.cut, r()) * lerp(0.95, 1, bl), half = lerp(0.0016, 0.0036, r()) * hs * (start < 0 ? 0.6 : 1), stray = r() > 0.93 ? 1 : 0;
+      const tone = lerp(0.62, 1.04, depth) * lerp(0.88, 1.14, r()) * lerp(0.9, 1.1, bh), hairs = Math.max(2, Math.round((2 * half) / 0.00085)), first = Math.floor(r() * 400) * 100, lean = 0.22 * mess * (r() - 0.5) + stray * 0.7 * (r() - 0.5), bob = 6.28 * r();
+      const [pa, na] = paths.get(g)!, [pb, nb] = o ? paths.get(o)! : [pa, na], base = sink.count;
+      for (let i = 0; i < rows; i++) {
+        // (some start a little before the lock does, down on the skin: from a parting to its middle, from a line out of it)
+        const q = i / (rows - 1), f = clamp(lerp(start, end, q), 0, 1), before = Math.max(0, -lerp(start, end, q)), draw = lerp(0.5, 1, g.tuft) * smoothstep(0.15, 1, q);
+        // (its place between two locks, or across the one it is of)
+        const x = lerp(u, lerp(ub, 0, g.tuft), draw), way = lean * q * q + 0.05 * Math.sin(bob + 5 * q) * q;
+        pa.getPoint(f, at), na.getPoint(f, nn);
+        const hh = g.h[Math.round(f * (g.C.length - 1))];
+        sideOf(g, f, D);
+        const own = x * g.w * lerp(1, 0.8, q);
+        if (blend > 0) {
+          pb.getPoint(f, A), nb.getPoint(f, B);
+          A.sub(at).multiplyScalar(Math.abs(x) * 0.5 * blend), at.add(A).addScaledVector(D, own * (1 - blend));
+          nn.lerp(B, Math.abs(x) * 0.5 * blend);
+        } else at.addScaledVector(D, own);
+        nn.normalize();
+        const after = Math.max(0, lerp(start, end, q) - 1);
+        if (after) at.addScaledVector(pa.getPoint(0.72, B).sub(pa.getPoint(1, A)).normalize(), -after * long);
+        if (before) at.addScaledVector(pa.getTangent(0, A), -before * long);
+        at.addScaledVector(D, way * Math.min(0.02 * hs, 0.25 * long)).addScaledVector(nn, hh * (lerp(lift, -0.7, clamp(1 - (q * (end - start)) / 0.12, 0, 1) * (start < 0 ? 1 : 0)) + (0.5 * (bh - 0.4) + stray * 1.4 * r()) * q * mess));
+        tan.copy(at);
+        const sk = g.skin(at, f).slice() as Skin;
+        for (const s of [-1, 1]) {
+          sink.vertex(A.copy(tan).addScaledVector(D, s * half * (1 - 0.72 * q ** 3) * lerp(0.12, 1, smoothstep(0, 0.2, q))), B.copy(nn).addScaledVector(D, 0.45 * s + 0.35 * bs).normalize(), SHEET + first + ((s + 1) / 2) * hairs, q, sk);
+          sink.tones[sink.count - 1] = tone * lerp(start < 0 ? 0.88 : 0.62, 1.06, smoothstep(0, 0.4, f));
+        }
+        if (i) {
+          const v = base + i * 2;
+          sink.idx.push(v - 2, v - 1, v, v - 1, v + 1, v);
+        }
+      }
+    }
+  });
+}
+
+/**
+ * Tight curls over what has been drawn into the hair since `from` (a place in its triangles): `many` of them,
+ * each a small coil of a few hairs standing `out` of it with a radius `round`. What is under
+ * them goes dark.
+ */
+export function frizz(c: Ctx, from: number, many: number, round: number, out: number): void {
+  if (!c.combed) return;
+  const sink = c.m('main'), { pos, nor, idx } = sink, hs = c.d.hs, sum: number[] = [], A = new Vector3(), B = new Vector3(), D = new Vector3(), n = new Vector3(), at = new Vector3(), x = new Vector3(), y = new Vector3(), last = idx.length;
+  let all = 0;
+  for (let t = from; t < last; t += 3) {
+    A.fromArray(pos, idx[t] * 3), B.fromArray(pos, idx[t + 1] * 3).sub(A), D.fromArray(pos, idx[t + 2] * 3).sub(A);
+    sum.push((all += B.cross(D).length() / 2));
+  }
+  const under = new Set(idx.slice(from, last)), sk = new Float32Array(BONE_COUNT);
+  for (let k = 0, i = 0; k < many; k++) {
+    const r = (q: number) => hash(k * 3.77 + q * 1.37 + from * 0.01), goal = ((k + r(0)) / many) * all;
+    while (i < sum.length - 1 && sum[i] < goal) i++;
+    const t = from + i * 3, u = Math.sqrt(r(1)), v = r(2), w = [1 - u, u * (1 - v), u * v];
+    at.set(0, 0, 0), n.set(0, 0, 0);
+    w.forEach((g, q) => (at.addScaledVector(A.fromArray(pos, idx[t + q] * 3), g), n.addScaledVector(A.fromArray(nor, idx[t + q] * 3), g)));
+    n.normalize();
+    x.set(r(3) - 0.5, r(4) - 0.5, r(5) - 0.5).cross(n).normalize(), y.crossVectors(n, x);
+    sk.fill(0);
+    for (let q = 0; q < 4; q++) sk[sink.si[idx[t] * 4 + q]] += sink.sw[idx[t] * 4 + q];
+    const R = round * hs * lerp(0.6, 1.35, r(6)), high = out * hs * lerp(0.35, 1.3, r(7) * r(8) + 0.3 * r(9)), turns = lerp(0.9, 1.7, r(10)) * Math.PI * 2, base = sink.count, half = 0.3 * R + 0.00025 * hs, tone = lerp(0.6, 1.25, r(11)), first = Math.floor(r(12) * 400) * 100, m = 8;
+    for (let j = 0; j <= m; j++) {
+      const f = j / m, a = turns * f + 6.28 * r(13), g = R * lerp(1, 0.55, f);
+      A.copy(at).addScaledVector(x, Math.cos(a) * g).addScaledVector(y, Math.sin(a) * g).addScaledVector(n, high * f - 0.0008 * hs);
+      B.copy(x).multiplyScalar(Math.cos(a)).addScaledVector(y, Math.sin(a));
+      for (const s of [-1, 1]) {
+        D.copy(A).addScaledVector(n, s * half * 0.8).addScaledVector(B, s * half * 0.6);
+        sink.vertex(D, _p.copy(n).addScaledVector(B, 0.7).normalize(), SHEET + first + ((s + 1) / 2) * 3, 0.1 + 0.5 * f, sk as Skin);
+        sink.tones[sink.count - 1] = tone * lerp(0.7, 1.1, f);
+      }
+      if (j) {
+        const v0 = base + j * 2;
+        sink.idx.push(v0 - 2, v0 - 1, v0, v0 - 1, v0 + 1, v0);
+      }
+    }
+  }
+  for (const v of under) sink.tones[v] = 0.55 * (sink.tones[v] ?? 1);
+}
+
 /** A build with few triangles: fewer and broader locks, so that each keeps its bends. */
 export const thinned = (c: Ctx): boolean => c.headDetail !== null;
 
@@ -515,6 +677,8 @@ export interface LockSpec {
   /** The way it takes, as the head's own t and angle, instead of the straight one from root to tip; and its half-width along it. */
   way?: (f: number) => [number, number];
   wide?: (f: number) => number;
+  /** It is a thing by itself (a row of a braid), and no hair goes from it to the ones beside it. */
+  whole?: boolean;
 }
 
 export function lock(c: Ctx, s: Scalp, o: LockSpec, channel = 'main'): void {
@@ -538,12 +702,22 @@ export function lock(c: Ctx, s: Scalp, o: LockSpec, channel = 'main'): void {
     lift = Math.max(Math.min(lift, lim - hi), 0.45 * hi + 0.001 * hs);
     const p = _p.clone().addScaledVector(_n, lift);
     if (o.drop && lim === Infinity) p.y -= o.drop * hs * f * f * up;
+    if (c.combed && i && Math.sin(th) < 0.2 && p.y < C[i - 1].y) {
+      // (the skull turns in under itself toward the neck; hair does not go after it, but hangs)
+      const q = C[i - 1], cz = c.d.headZ, was = hyp(q.x, q.z - cz), least = was - 0.4 * (q.y - p.y);
+      if (hyp(p.x, p.z - cz) < least) (p.x = (q.x * least) / was), (p.z = cz + ((q.z - cz) * least) / was);
+    }
     far.push(overNape(c, p, 0.5 * hi + 0.0025 * hs));
     C.push(p);
     N.push(far[i] > 0 ? _n.clone().setY(_n.y * 0.3).normalize() : _n.clone());
     hh.push(hi);
   }
   const hd = c.rigid('Head');
+  if (guides && channel === 'main' && !o.whole) {
+    const wide = Array.from({ length: n + 1 }, (_, i) => (o.wide ? o.wide(i / n) : o.w * lockW(i / n)) * hs), most = Math.max(...wide);
+    guides.push({ C, N, w: most, h: hh, tuft: smoothstep(0.012, 0.026, (o.tip ?? 0) - (o.drop ?? 0)), cut: 1, skin: (_at, f) => (far[Math.round(f * n)] > 0 ? napeWeights(c, far[Math.round(f * n)]) : hd) });
+    return;
+  }
   strand(c.m(channel), C, N, (f) => (o.wide ? o.wide(f) : o.w * lockW(f)) * hs, (_f, i) => hh[i], far.some((v) => v > 0) ? (_at, f) => (far[Math.round(f * n)] > 0 ? napeWeights(c, far[Math.round(f * n)]) : hd) : hd, undefined, thinned(c));
 }
 
@@ -695,6 +869,8 @@ export function curtain(c: Ctx, channel: string, o: CurtainOpts): void {
       head.surf(t, theta, _p, _n);
       let g = (typeof o.gap === 'number' ? o.gap : o.gap(a)) * hs;
       if (o.gapTop !== undefined) g = Math.min(g, lerp(o.gapTop * hs, g, smoothstep(o.top, o.join ?? o.top - 0.1, head.tOf(y))));
+      // (nor does it stand further out than they do)
+      if (c.combed && channel === 'main' && o.lies) g = Math.max(0.004, g - 0.011 * hs * smoothstep(0, 0.2, v));
       const gap = outer ? g : Math.max(0.002, g - o.thick * hs * edge * (0.35 + 0.65 * smoothstep(0, 0.25, v)));
       const len = hyp(_n.x, _n.z) || 1;
       // under the back of the skull the neck stands further out than the head: what hangs there lies on it
@@ -705,7 +881,7 @@ export function curtain(c: Ctx, channel: string, o: CurtainOpts): void {
       // (what ends above the collar asks nothing about the top, and is not drawn again with it)
       const low = back * smoothstep(neckY + 0.01, neckY - 0.012, y), flare = napeAt(c, theta, y) + (!o.lies && low > 0 && c.worn.top ? topLayer(c) * low : 0);
       _k.x += flare * Math.cos(theta), _k.z += flare * Math.sin(theta);
-      const out0 = (_k.x - _p.x) * Math.cos(theta) + (_k.z - _p.z) * Math.sin(theta), own = smoothstep(-0.012, 0.004, out0) * smoothstep(0, 0.2, v);
+      const out0 = (_k.x - _p.x) * Math.cos(theta) + (_k.z - _p.z) * Math.sin(theta), own = smoothstep(-0.012, 0.004, out0) * smoothstep(0, 0.2, v) * (c.combed && channel === 'main' && o.lies ? 0.5 : 1);
       _p.x += (_k.x - _p.x) * own, _p.z += (_k.z - _p.z) * own;
       const s = 1 - (o.curl ?? 0) * smoothstep(0.55, 1, v) * (outer ? 1 : 1.25);
       out.set((_p.x + (_n.x / len) * gap) * s, y, cz + (_p.z - cz + (_n.z / len) * gap) * s);
@@ -825,7 +1001,7 @@ export function hairPart(id: string, label: string, scalp: (c: Ctx) => Scalp, ex
       c.m('main').ownShade = true;
       c.m('main').relief = 0.3;
       drawScalp(c, s, 'main', warp?.(c));
-      extra?.(c, s);
+      groomed(c, () => extra?.(c, s), tune(c, 'mess'));
     },
   });
 }
@@ -1069,7 +1245,7 @@ hairPart('afro', 'Afro', (c) => {
     rows: 26,
     cols: 100,
   };
-});
+}, (c) => frizz(c, 0, 4200, 0.0036, 0.011));
 
 // ---- tied back -----------------------------------------------------------------
 
@@ -1100,6 +1276,7 @@ export function comb(c: Ctx, s: Scalp, roots: [number, number][], tie: [number, 
       t0: 0, th0: 0, t1: 0, th1: 0, w: 0,
       h: h * (odd ? 0.75 : 1.05),
       root: 0.5,
+      whole: !!o.bumps,
       segs: o.bumps ? o.bumps * 2 : Math.max(4, Math.round(span * 4)),
       tip: o.ends ? 0.004 : 0,
       way: (f) => {
@@ -1621,6 +1798,12 @@ export function hangLock(c: Ctx, s: Scalp, o: HangSpec): void {
     const v = clamp((yTop - y) / Math.max(1e-4, yTop - o.y1), 0, 1);
     const sc = 1 - (o.curl ?? 0) * smoothstep(0.55, 1, v);
     _m.set((_p.x + (_n.x / len) * g) * sc, y, cz + (_p.z - cz + (_n.z / len) * g) * sc);
+    if (c.combed && a > 80) {
+      // (under the back of the skull the neck stands further out than the head, and what hangs there lies on it: `curtain`)
+      const neck = c.t.torso, y0 = neck.sOf(neck.m('neckBase', 0.01)), at = neck.pos(neck.tOf(Math.max(y, y0)), th, _tan), cs = Math.cos(th), sn = Math.sin(th);
+      const more = ((at.x + napeAt(c, th, y) * cs - _p.x) * cs + (at.z + napeAt(c, th, y) * sn - _p.z) * sn) * 0.5 * smoothstep(80, 105, a) * smoothstep(0, 0.2, v);
+      if (more > 0) (_m.x += more * cs), (_m.z += more * sn);
+    }
     // (over the shoulder it comes in towards the middle, onto the chest)
     if (chest) _m.x *= 1 - 0.22 * smoothstep(c.d.chinY, c.d.shoulderY, y), lieOn(c, _m, 0.6 * hi, true);
     else if (a > 96) lieOn(c, _m, 0.009 + g - o.gap(a) * hs + 0.6 * hi, false);
@@ -1640,6 +1823,18 @@ export function hangLock(c: Ctx, s: Scalp, o: HangSpec): void {
       p.addScaledVector(_up, r).addScaledVector(N[i], r * 0.5);
       N[i].lerp(_up, smoothstep(0.18, 0.4, f)).normalize();
     });
+  }
+  if (guides && !o.rope && !o.coil) {
+    guides.push({ C, N, w: o.w * hs, h: hh, tuft: 0, cut: 1, hangs: true, skin: (p) => hangSkin(c, p.y) });
+    return;
+  }
+  if (o.rope && !o.coil && c.combed) {
+    // (a matted cord, lumpy, not a lock with a light down its back)
+    const sink = c.m('main'), k = 40 * hash(o.th * 9.7);
+    sink.combed = false;
+    strand(sink, C, N, (f) => o.w * hs * hangW(f, o.cut) * (0.9 + 0.2 * hash(Math.round(f * n) + k)), (f, i) => hh[i] * (0.88 + 0.24 * hash(Math.round(f * n) + k + 7)), (p) => hangSkin(c, p.y), 1);
+    sink.combed = true;
+    return;
   }
   strand(c.m('main'), C, N, (f) => o.w * hs * hangW(f, o.cut), (f, i) => hh[i] * (f > 0.6 ? hangW(f, o.cut) / hangW(0.6, o.cut) : 1), (p) => hangSkin(c, p.y), o.rope ? 1 : undefined, thinned(c) && !o.rope && !o.coil);
 }

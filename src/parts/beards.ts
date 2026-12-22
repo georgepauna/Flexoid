@@ -4,7 +4,7 @@ import { BONE_COUNT, BONE_INDEX, Skin } from '../core/bones';
 import { DEG, hash, lerp, smoothstep } from '../core/math';
 import { curve } from '../anim/pose';
 import { ChannelDef, Ctx, registerPart } from './types';
-import { fromFront, strand, T } from './hair';
+import { fromFront, strand, T, groomed, guide } from './hair';
 import { topLayer } from './util';
 
 export const FRONT = 90 * DEG;
@@ -103,6 +103,7 @@ export function tuft(c: Ctx, o: Tuft): void {
     C.push(p);
     N.push(_n.clone());
   }
+  if (guide({ C, N, w: o.w * hs, h: C.map((_, i) => o.h * hs * tuftW(i / n)), tuft: 0.3, cut: 0.5, skin: () => c.rigid('Head') })) return;
   strand(c.m('main'), C, N, (f) => o.w * hs * tuftW(f), (f) => o.h * hs * tuftW(f), c.rigid('Head'));
 }
 
@@ -159,7 +160,7 @@ registerPart({
   label: 'Goatee',
   tags: ['jaw'],
   channels: BEARD,
-  build(c) {
+  build: (c) => groomed(c, () => {
     const hs = c.d.hs;
     moustache(c, 0.95, 1.5, 20);
     jawBeard(c, (a) => 0.16 - 0.1 * smoothstep(8, 34, a), 0.01, 36, 0.01);
@@ -169,7 +170,7 @@ registerPart({
       const th = FRONT + sa * DEG, th1 = FRONT + sa * 0.5 * DEG;
       tuft(c, { th0: th, t0: T(c, 0.13), th1, t1: Math.max(0.012, jawT(c, th1) - 0.012), w, h: w * 0.75, lift: 0.011, hang: len, fwd: 0.006 });
     }
-  },
+  }),
 });
 
 registerPart({
@@ -178,11 +179,11 @@ registerPart({
   label: 'Full beard',
   tags: ['jaw', 'wide'],
   channels: BEARD,
-  build(c) {
+  build: (c) => groomed(c, () => {
     moustache(c, 1.1, 1.2, 22);
     jawBeard(c, FULL_TOP, 0.012);
     jawTufts(c, FULL_TOP, 0.012, 98, 0.022);
-  },
+  }),
 });
 
 export const _skin = new Float32Array(BONE_COUNT);
@@ -193,7 +194,7 @@ registerPart({
   label: 'Long beard',
   tags: ['jaw', 'wide', 'long'],
   channels: BEARD,
-  build(c) {
+  build: (c) => groomed(c, () => {
     const d = c.d;
     const hs = d.hs;
     const torso = c.t.torso;
@@ -247,9 +248,10 @@ registerPart({
         p.z += (0.012 + 0.014 * w - 0.014 * Math.abs(u)) * hs;
         C.push(p);
       }
+      if (guide({ C, N: C.map(() => fwd), w: 0.024 * wide * hs, h: C.map((_, j) => 0.012 * hs * tuftW(j / 8)), tuft: 0.2, cut: 0.5, hangs: true, skin: (p) => skinAt(p) })) continue;
       strand(c.m('main'), C, C.map(() => fwd), (f) => 0.024 * wide * hs * tuftW(f * 0.9 + 0.1 * f * f), (f) => 0.012 * hs * tuftW(f), skinAt, 0.6);
     }
-  },
+  }),
 });
 
 registerPart({
@@ -258,7 +260,7 @@ registerPart({
   label: 'Mutton chops',
   tags: ['jaw', 'wide'],
   channels: BEARD,
-  build(c) {
+  build: (c) => groomed(c, () => {
     const hs = c.d.hs;
     moustache(c, 1.1, 1.3, 26);
     const lo = curve([[24, 0.2], [44, 0.1], [60, 0.07], [96, 0.12]]);
@@ -285,5 +287,5 @@ registerPart({
         tuft(c, { th0: th, t0: lerp(tLo, tHi, 0.8), th1: th + sgn * 0.16, t1: tLo - 0.025, w: 0.017, h: 0.007, lift: 0.014, hang: 0.008, fwd: 0.003 });
       }
     }
-  },
+  }),
 });

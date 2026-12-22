@@ -58,7 +58,7 @@ export function faceHairs(c: Ctx, g: HeadGrid, face: FaceOptions): void {
   if (face.brows !== 'none') {
     const sink = c.m('brow'), thick = (face.brows === 'thick' ? 1.35 : face.brows === 'thin' ? 0.5 : 0.95) * (1 - 0.22 * soft);
     const lift = (face.brows === 'thin' ? 0.0022 : 0) + 0.0012 * soft + g.eye.browUp, tilt = face.brows === 'angry' ? -1 : face.brows === 'worried' ? 1 : 0;
-    const many = Math.round((face.brows === 'thin' ? 380 : 760) * lerp(1, 0.8, soft));
+    const many = Math.round((face.brows === 'thin' ? 340 : 600) * lerp(1, 0.8, soft));
     for (const side of [1, -1])
       for (let k = 0; k < many; k++) {
         const r = (q: number) => chance(k * 5.137 + q * 1.7 + (side > 0 ? 0 : 900));
@@ -77,7 +77,7 @@ export function faceHairs(c: Ctx, g: HeadGrid, face: FaceOptions): void {
           if (i) place(side * (x + Math.cos(a) * long * f), y + Math.sin(a) * long * f, q, m);
           C.push(q.addScaledVector(m, (0.00005 + 0.0011 * f * (1 - 0.55 * f) * (0.6 + 0.7 * r(7))) * U));
         }
-        whisker(sink, C, n.clone(), 0.000052 * U * lerp(0.7, 1.3, r(8)), hd, root, g.hairs.brow, 0.75 + 0.6 * r(9));
+        whisker(sink, C, n.clone(), 0.000052 * U * lerp(0.7, 1.3, r(8)), hd, root, g.hairs.brow, 0.95 + 0.7 * r(9));
       }
   }
 
