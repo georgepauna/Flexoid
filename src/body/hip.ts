@@ -23,6 +23,8 @@ export interface HipSkin {
 export const HIP = {
   front: { line: [-0.09, 0.005], band: [0.03, 0.07] },
   back: { line: [-0.1, -0.06], band: [0.13, 0.1] },
+  /** At the side of the hip the pass is longest of all: a leg that stands out to its side would else fold the flank in a notch. */
+  side: [0.1, 0.13],
   /** Between the legs a point is both thighs' in equal parts; this far out to a side it is all that side's. */
   mid: 0.05,
   /** Heights from the hip joint between which that ends: below the crotch a thigh is its own. */
@@ -40,11 +42,12 @@ export function hipSkin(d: Dims, torso: Tube): HipSkin {
   const L = BONE_INDEX.LeftUpperLeg, R = BONE_INDEX.RightUpperLeg;
   const share = (p: Vector3): number => {
     const y = p.y - d.hipY;
-    if (y > 0.08) return 0;
+    if (y > 0.11) return 0;
     const out = smoothstep(0, half, Math.abs(p.x));
     const f = smoothstep(-0.04, 0.04, p.z);
     const dn = lerp(lerp(HIP.back.line[0], HIP.back.line[1], out), lerp(HIP.front.line[0], HIP.front.line[1], out), f) - y;
-    return smoothstep(-lerp(HIP.back.band[0], HIP.front.band[0], f), lerp(HIP.back.band[1], HIP.front.band[1], f), dn);
+    const e = smoothstep(0.6, 0.95, Math.abs(p.x) / half);
+    return smoothstep(-lerp(lerp(HIP.back.band[0], HIP.front.band[0], f), HIP.side[0], e), lerp(lerp(HIP.back.band[1], HIP.front.band[1], f), HIP.side[1], e), dn);
   };
   /** How much of the thighs' share at a point is its own side's: half in the middle of the body, where neither leg may pull it from the other. */
   const own = (p: Vector3) => 1 - 0.5 * (1 - smoothstep(0, HIP.mid, Math.abs(p.x))) * smoothstep(HIP.under[0], HIP.under[1], p.y - d.hipY);

@@ -5,10 +5,10 @@ import { ball, facing, lathe } from '../core/prims';
 import { Skin } from '../core/bones';
 import type { FlexoidConfig } from '../config';
 import { registerPart } from './types';
-import { BACK, band, finer, FRONT, HIP_LENGTH, INK, joint, LAYER, legCover, near, seat, seatCover, OWN_THIGH, patch, piping, pleatLines, ridge, rivets, shoulderCaps, skinAt, skirt, skirtLines, strokes, topEase, torsoEase, torsoStrokes, underBriefs, underBriefsCovers } from './util';
+import { armholeSeam, BACK, band, finer, FRONT, HIP_LENGTH, INK, joint, LAYER, legCover, near, seat, seatCover, OWN_THIGH, patch, piping, pleatLines, ridge, rivets, shoulderCaps, sleeveTube, skinAt, skirt, skirtLines, spread, strokes, topEase, torsoEase, torsoStrokes, underBriefs, underBriefsCovers } from './util';
 import { armCover, bodice, bodyLines, bustLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, Line, neckline, torsoCover, vneck } from './tops';
 import { bandFrame, brim, dome, gapOf, lineOf } from './hats';
-import { curtain, onHead } from './hair';
+import { curtain, napeAt, onHead } from './hair';
 import { topGap } from './capes';
 import { girdle } from './ancient';
 import { buttonRow, overShoulder, rings } from './modern';
@@ -58,10 +58,10 @@ registerPart({
       const k = smoothstep(el - 0.08 / AL, end, tt);
       return O - 0.006 + 0.02 * k + 0.06 * Math.pow(k, 1.6) * Math.pow(near(th, 270 * DEG, 1.5), 1.3);
     };
-    shoulderCaps(c, 'main', bell(90 * DEG, arm.m('shoulder')) - 0.003, neck);
+    shoulderCaps(c, 'main', bell(90 * DEG, arm.m('shoulder')), neck);
     c.sides((side) => {
       const tube = c.tube('arm', side);
-      c.loft('main', tube, { from: 0, to: end, offset: (_k, th, tt) => bell(th, tt), lipEnd: 0.009, rows: 28 });
+      sleeveTube(c, 'main', tube, end, bell, { lip: 0.009, rows: 28 });
       joint(c, 'ink', tube, el, 0, bell, { count: 3, reach: 0.04, arc: 1.2 });
       strokes(c, 'ink', tube, bell, [[el + 0.02 / AL, end - 0.05 / AL, 235 * DEG, 250 * DEG], [el + 0.05 / AL, end - 0.04 / AL, 305 * DEG, 292 * DEG]], { width: 0.003 });
     });
@@ -152,12 +152,14 @@ registerPart({
     band(c, 'strap', 'torso', t.m('waist', -0.05), t.m('waist', -0.022), O + 0.001, 0.0035);
     rivets(c, 'rivet', 'torso', t.m('waist', -0.036), [FRONT], O + 0.005, 0.009);
     const end = arm.m('elbow', 0.03);
-    fittedSleeves(c, 'mail', end, fitted(c, O - 0.003, { tight: 0.004, slack: 0.005 }), { lip: 0.006, neck });
-    // a short spaulder of the covering over each shoulder
+    // the covering goes on over the point of the shoulder and a hand's breadth down the arm, over the mail
+    const sl = fitted(c, O - 0.003, { tight: 0.004, slack: 0.005 }), over: Fit = (th, tt) => sl(th, tt) + 0.0055;
+    fittedSleeves(c, 'mail', end, sl, { lip: 0.006, neck, halves: { L: 'main', R: 'main' } });
+    armholeSeam(c, 'ink', over);
     c.sides((side) => {
-      const tube = c.tube('arm', side), a0 = arm.m('shoulder', -0.005), a1 = arm.m('bicep', -0.035);
-      c.loft('main', tube, { from: a0, to: a1, theta: [10 * DEG, 170 * DEG], rows: 6, cols: 12, lipEnd: 0.004, offset: (k) => O + 0.004 + 0.004 * Math.sin(Math.PI * k) });
-      rivets(c, 'rivet', tube, lerp(a0, a1, 0.8), [40 * DEG, 90 * DEG, 140 * DEG], O + 0.0075, 0.0026);
+      const tube = c.tube('arm', side), a1 = arm.m('bicep', -0.035);
+      sleeveTube(c, 'main', tube, a1, over, { rows: 12, lip: 0.005 });
+      rivets(c, 'rivet', tube, a1 - 0.018 / arm.length, spread(0, TAU * 0.9, 10), (th, tt) => over(th, tt) + 0.001, 0.0036);
     });
   },
   covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.035), c.t.torso.m('collar', -0.085)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('elbow', 0.03))],
@@ -205,7 +207,7 @@ registerPart({
   about: 'A woollen hood that frames the face and covers the shoulders in a short cape with a cut edge, its point drawn out into a long tail that hangs down the back: anyone out of doors in the middle ages, from a ploughman to a poacher.',
   walks: ['labourer', 'traveller', 'rogue', 'townsfolk', 'guard'],
   channels: { main: { label: 'Wool', color: '#4f6a3a' }, trim: { label: 'Edge', color: '#2e3d22' } },
-  hat: { hair: 'tuck', line: 0.76, hidesEars: true },
+  hat: { hair: 'tuck', line: 0.76, hidesEars: true, low: 0.1 },
   build(c) {
     const hs = c.d.hs, hd = c.rigid('Head'), t = c.t.torso, L = t.length;
     const line = lineOf(c);
@@ -218,7 +220,7 @@ registerPart({
     // the cape over the shoulders, its edge cut in tongues
     const G = topGap(c) + 0.006, n = 12;
     const edge = (th: number) => t.m('neckBase', -0.105 - 0.022 * Math.abs(Math.sin((th * n) / 2)) * (c.torn ? 1.8 : 1) - 0.02 * near(th, BACK, 1));
-    c.loft('main', 'torso', { from: edge, to: t.m('neckBase', 0.05), rows: 8, cols: 48, lipStart: 0.004, offset: (k) => G + 0.006 * Math.sin(Math.PI * k) });
+    c.loft('main', 'torso', { from: edge, to: 1, rows: 12, cols: 48, lipStart: 0.004, offset: (k, th, tt) => lerp(G + 0.006 * Math.sin(Math.PI * k), 0.006, smoothstep(0.55, 0.85, k)) + napeAt(c, th, t.sOf(tt)) });
     piping(c, 'trim', 'torso', (f) => [edge(f * TAU) + 0.004 / L, f * TAU], G + 0.0012, 0.0026, 72, 3);
     // the tail, from the point of the hood down between the shoulders (short on a torn one)
     const root = onHead(c, 0.9, BACK, (g + 0.004) / hs).p, len = (c.torn ? 0.16 : 0.34) * hs;
@@ -293,10 +295,13 @@ registerPart({
     wound(c, 'edge', 'torso', hem + 0.01, neck(0) - 0.02, 10, O + 0.0002);
     wound(c, 'edge', 'torso', t.m('waist', -0.02), t.m('chest', 0.06), 3, O + 0.0002, true);
     const sl = fitted(c, O - 0.001, { tight: 0.001, slack: 0.001 });
+    shoulderCaps(c, 'main', O - 0.001, neck);
+    // (a turn round each armhole, which those of the body end in)
+    armholeSeam(c, 'edge', sl, 0.0045);
     c.sides((side, sgn) => {
       const end = c.torn && sgn < 0 ? arm.m('elbow', 0.03) : arm.m('wrist', -0.004);
       const tube = c.tube('arm', side);
-      c.loft('main', tube, { from: 0.02, to: end, offset: (_k, th, tt) => sl(th, tt), lipEnd: 0.004, rows: 30 });
+      sleeveTube(c, 'main', tube, end, sl, { lip: 0.004, rows: 30 });
       wound(c, 'edge', tube, arm.m('shoulder', 0.05), end - 0.01, c.torn && sgn < 0 ? 5 : 10, (th, tt) => sl(th, tt) + 0.0002);
     });
     // a loose end hanging from the last turn at the hip (two on a ragged one)
@@ -711,9 +716,9 @@ registerPart({
     const fit: Fit = () => O;
     const neck = neckline(c, 0.012), waist = t.m('waist', -0.03);
     underBriefs(c, 'main');
-    // the body in one colour, the figure's right half laid over it in the other
-    bodice(c, 'main', waist, neck, O);
-    bodice(c, 'alt', waist, neck, O + 0.0011, HALF, 16, 20);
+    // the body in one colour, the figure's right half in the other
+    bodice(c, 'main', waist, neck, O, [BACK - TAU, FRONT], 28, 24);
+    bodice(c, 'alt', waist, neck, O, HALF, 28, 24);
     strokes(c, 'ink', 'torso', O + 0.0016, [[waist, neck(FRONT) - 0.004 / L, FRONT, FRONT], [waist, neck(BACK) - 0.004 / L, BACK, BACK]], { taper: false, width: 0.0013, n: 14 });
     bustLines(c, 'ink', fit, { under: false });
     const n = c.torn ? 1 : c.ragged ? 2 : 3;
@@ -724,10 +729,9 @@ registerPart({
     skirt(c, 'main', shape);
     skirt(c, 'alt', { ...shape, theta: HALF, extra: 0.0012, cols: 32 });
     band(c, 'alt', 'torso', waist - 0.012 / L, waist + 0.014 / L, O + 0.0042, 0.003);
-    // sleeves: each in the colour of the other side, the left one laid over; a cuff cut in the body's colour
+    // sleeves: each in the colour of the other side; a cuff cut in the body's colour
     const end = arm.m('wrist', -0.005), sl = fitted(c, O, { tight: 0.003, slack: 0.005 });
-    fittedSleeves(c, 'main', end, sl, { ink: 'ink', lip: 0.004, neck });
-    c.loft('alt', c.tube('arm', 'L'), { from: arm.m('shoulder', 0.018), to: end, offset: (_k, th, tt) => sl(th, tt) + 0.0012, lipEnd: 0.004, rows: 24 });
+    fittedSleeves(c, 'alt', end, sl, { ink: 'ink', lip: 0.004, neck, halves: { L: 'main', R: 'alt' }, right: 'main' });
     band(c, 'main', c.tube('arm', 'L'), end - 0.03 / AL, end + 0.002 / AL, sl(0, end) + 0.003, 0.003);
     band(c, 'alt', c.tube('arm', 'R'), end - 0.03 / AL, end + 0.002 / AL, sl(0, end) + 0.003, 0.003);
   },
@@ -808,7 +812,7 @@ registerPart({
   about: 'A close hood of two colours with three stuffed horns, one over each ear and one behind, a bell at the tip of each, and a collar cut in points over the shoulders: a jester, a tumbler, the lord of a feast of fools.',
   walks: ['performer', 'rogue'],
   channels: { main: { label: 'Hood', color: '#b8323a' }, alt: { label: 'Horns & collar', color: '#e8b23a' }, bell: { label: 'Bells', color: '#d9b648', kind: 'metal' } },
-  hat: { hair: 'tuck', line: 0.76, hidesEars: true },
+  hat: { hair: 'tuck', line: 0.76, hidesEars: true, low: 0.1 },
   build(c) {
     const hs = c.d.hs, hd = c.rigid('Head'), t = c.t.torso, line = lineOf(c);
     const g = gapOf(c, line - 0.03) + 0.004;
@@ -825,7 +829,7 @@ registerPart({
     // the collar, cut in long points
     const G = topGap(c) + 0.006, n = 8;
     const edge = (th: number) => t.m('neckBase', -0.06 - 0.085 * Math.pow(Math.abs(Math.sin((th * n) / 2)), c.torn ? 0.5 : 1.4));
-    c.loft('alt', 'torso', { from: edge, to: t.m('neckBase', 0.05), rows: 8, cols: 64, lipStart: 0.004, offset: (k) => G + 0.006 * Math.sin(Math.PI * k) });
+    c.loft('alt', 'torso', { from: edge, to: 1, rows: 12, cols: 64, lipStart: 0.004, offset: (k, th, tt) => lerp(G + 0.006 * Math.sin(Math.PI * k), 0.006, smoothstep(0.55, 0.85, k)) + napeAt(c, th, t.sOf(tt)) });
   },
 });
 

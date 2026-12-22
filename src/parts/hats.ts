@@ -546,9 +546,12 @@ registerPart({
     // the strap from flap to flap under the chin (undone and hanging on a ragged one)
     if (c.ragged) for (const s of [1, -1]) sweep(c.m('band'), [P(s * 1.0, -0.1, -0.06), P(s * 1.02, -0.16, 0.0), P(s * 1.0, -0.2, 0.06)], () => [0.007 * hs, 0.0016 * hs], hd, { cols: 4 });
     else {
-      sweep(c.m('band'), [P(1.0, -0.1, -0.06), P(0.9, -0.17, 0.12), P(0.5, -0.225, 0.36), P(0, -0.24, 0.44), P(-0.5, -0.225, 0.36), P(-0.9, -0.17, 0.12), P(-1.0, -0.1, -0.06)], () => [0.007 * hs, 0.0016 * hs], hd, { cols: 4 });
-      const b = P(0.93, -0.16, 0.1);
-      box(c.m('buckle'), new Matrix4().makeTranslation(b.x, b.y, b.z), [0.005 * hs, 0.012 * hs, 0.012 * hs], hd);
+      // (it lies on the jaw, whatever its shape, and crosses under the chin)
+      const jaw = (t: number, th: number) => { const o = onHead(c, t, th, 0); return o.p.addScaledVector(o.n, 0.0026 * hs); };
+      const side = (s: number) => { const th = (deg: number) => FRONT - s * deg * DEG; return [P(s * 1.0, -0.09, -0.06), jaw(0.24, th(72)), jaw(0.12, th(54)), jaw(0.05, th(30))]; };
+      sweep(c.m('band'), [...side(1), jaw(0.03, FRONT), ...side(-1).reverse()], () => [0.0016 * hs, 0.007 * hs], hd, { cols: 6, up: new Vector3(0, 1, 0) });
+      const b = onHead(c, 0.15, FRONT - 60 * DEG, 0);
+      box(c.m('buckle'), stand(b.p.addScaledVector(b.n, 0.004 * hs), b.n, [1, 1, 1]), [0.012 * hs, 0.004 * hs, 0.012 * hs], hd);
     }
   },
 });

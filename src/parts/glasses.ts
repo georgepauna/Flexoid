@@ -6,7 +6,7 @@ import { faceInfo } from '../body/body';
 import { curve } from '../anim/pose';
 import { Ctx, registerPart } from './types';
 import { topLayer } from './util';
-import { fromFront, hairOffsetAt, hangSkin, noseAt, stand } from './hair';
+import { fromFront, hairOffsetAt, hangSkin, noseAt, overHair, stand } from './hair';
 import { filed } from './worlds';
 
 export const FRONT = 90 * DEG;
@@ -548,7 +548,7 @@ registerPart({
       to: (th) => line(th) + w,
       steps: 2,
       cols: 56,
-      offset: (kk, th, t) => hairOffsetAt(c, t, th) + 0.002 + 0.0008 * Math.sin(Math.PI * kk),
+      offset: (kk, th, t) => overHair(c, t, th) + 0.002 + 0.0008 * Math.sin(Math.PI * kk),
     });
   },
 });

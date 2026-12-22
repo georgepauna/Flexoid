@@ -1,7 +1,7 @@
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { Ctx, registerPart } from './types';
 import { BACK, band, creases, finer, FRONT, HIP_LENGTH, INK, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, skirt, skirtLines, SkirtOpts, strokes, torsoEase, torsoStrokes, trouserLegs, underBriefs, underBriefsCovers, zig } from './util';
-import { armCover, bodice, bodyLines, bustLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, Line, neckline, openFront, strapLine, torsoCover, vneck } from './tops';
+import { armCover, bodice, bodyLines, bustLines, collarTrim, edging, cuffs, Fit, fitted, fittedSleeves, Line, neckline, openFront, strapLine, torsoCover, vneck } from './tops';
 import { legLines, outer, tailoring } from './bottoms';
 import { BREAST_POCKETS, breastPocket } from './pockets';
 import { button, buttonRow, rings, sleevesM, turnCollar } from './modern';
@@ -359,7 +359,7 @@ registerPart({
     const line = strapLine(c, 0.11, 0.075, 0.05);
     underBriefs(c, 'main');
     bodice(c, 'main', waist, line, O);
-    piping(c, 'trim', 'torso', (f) => [line(f * TAU) - 0.002 / L, f * TAU], O + 0.0006, 0.0028, 48, 4);
+    edging(c, 'trim', line, O + 0.0006, 0.0028);
     bustLines(c, 'ink', fit);
     strokes(c, 'ink', 'torso', O + 0.0005, [[waist, waist, 0, TAU]], { taper: false, width: 0.0014, n: 40 });
     const shape = { top: t.sOf(waist), hem: c.d.hipY - (c.torn ? 0.3 : 0.4), offset: O, flare: 0.24, pleats: 8, pleatDepth: 0.022, cols: 48, ...HIP_LENGTH, bloom: 0.012 };
@@ -571,7 +571,7 @@ registerPart({
     const line = strapLine(c, 0.12, 0.085, 0.16);
     underBriefs(c, 'main');
     bodice(c, 'main', waist, line, O);
-    piping(c, 'trim', 'torso', (f) => [line(f * TAU) - 0.002 / L, f * TAU], O + 0.0006, 0.0024, 48, 4);
+    edging(c, 'trim', line, O + 0.0006, 0.0024);
     bustLines(c, 'ink', fit);
     torsoStrokes(c, 'ink', fit, [[waist + 0.02 / L, t.m('chest', 0.05), 0.36, 0.58]], { taper: false, width: 0.0016, bow: -0.004 });
     // close over the hip and straight to the floor, open up the left side
@@ -801,16 +801,22 @@ registerPart({
   slot: 'top',
   ...filed('modern'),
   label: 'Swimsuit',
-  about: 'A one-piece racing swimsuit, cut high on the leg and low under the arms and down the back, with narrow straps and a panel of a second colour down each side: a pool, a beach, a lifeguard off duty.',
+  about: 'A one-piece racing swimsuit, cut close round the leg and low under the arms and down the back, with narrow straps and a panel of a second colour down each side: a pool, a beach, a lifeguard off duty.',
   walks: ['performer', 'townsfolk', 'traveller'],
   frame: 'feminine',
   tags: ['lowneck', 'fitted', 'hips'],
   channels: { main: { label: 'Fabric', color: '#1f4f8a', kind: 'knit' }, panel: { label: 'Side panels', color: '#e04a3a', kind: 'knit' }, trim: { label: 'Binding', color: '#f1efe8' }, ink: INK },
   build(c) {
-    const t = c.t.torso, L = t.length, O = LAYER.under + 0.0012;
-    const line = strapLine(c, 0.15, 0.085, c.torn ? 0.1 : 0.17), low = t.m('belt', 0.0);
-    // (no legs to it: the seat alone, cut at the crease of the hip)
+    const t = c.t.torso, L = t.length, O = LAYER.under + (c.rig.bust ? 0.0014 : 0.0062);
+    const line = strapLine(c, 0.15, 0.085, c.torn ? 0.1 : 0.17, 1, 0.03), low = t.m('belt', 0.0);
     seat(c, 'main', O, 0);
+    // cut close round the top of the thigh, a little higher at the hip, and bound: the seat alone would end in the crease wherever the two surfaces happen to meet
+    const leg = c.t.legL, cut = (sgn: number) => (th: number) => leg.m('hip', 0.128 - 0.036 * Math.max(0, sgn * Math.cos(th)));
+    if (!c.has('bottom')) c.sides((side, sgn) => {
+      const edge = cut(sgn), tube = c.tube('leg', side);
+      c.loft('main', tube, { from: 0, to: edge, rows: 26, cols: 40, offset: O, lipEnd: 0.004 });
+      c.loft('trim', tube, { from: (th) => edge(th) - 0.007 / leg.length, to: edge, steps: 3, cols: 40, offset: (k) => O + 0.0004 + 0.0012 * Math.sin(Math.PI * k) });
+    });
     bodice(c, 'main', low, line, O);
     for (const a of [TAU, Math.PI]) c.loft('panel', 'torso', { from: () => low + 0.004 / L, to: (th) => line(th) - 0.012 / L, theta: [a - 0.3, a + 0.3], offset: () => O + 0.0008, rows: 18, cols: 8 });
     collarTrim(c, 'trim', line, O - 0.0008, 0.008);

@@ -672,7 +672,7 @@ registerPart({
         true,
       );
     grid('main', 0, rows, false);
-    grid('lining', 0.006, 7, true);
+    grid('lining', 0.007, 9, true);
     // rolled hem around the face
     const rim: Vector3[] = [];
     const N = 22;

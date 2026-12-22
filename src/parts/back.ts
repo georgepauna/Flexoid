@@ -3,11 +3,11 @@ import { BONE_COUNT, Skin } from '../core/bones';
 import { Sink, sweep } from '../core/builder';
 import { clamp, DEG, lerp, smoothstep, spow, TAU } from '../core/math';
 import { ball, box, cyl, lathe, sheet, xf } from '../core/prims';
-import { backLine, shoulderClear, topGap } from './capes';
+import { backLine, topGap } from './capes';
 import { ITEM } from '../carry';
 import { keepAt } from './pockets';
 import { Ctx, registerPart } from './types';
-import { FRONT, topEase } from './util';
+import { FRONT, shoulderPoint, topEase } from './util';
 import { filed } from './worlds';
 
 export const _p = new Vector3();
@@ -32,16 +32,17 @@ export interface Pt {
   n: Vector3;
 }
 
-/** A point on the clothed torso, `off` metres above the top. */
-export function onTorso(c: Ctx, theta: number, y: number, off: number, clear?: (p: Vector3) => Vector3): Pt {
-  const torso = c.t.torso;
-  const t = torso.tOf(y);
+/** A point on the clothed torso, `off` metres above the top; over a shoulder it lies on that as the cloth there does. */
+export function onTorso(c: Ctx, theta: number, y: number, off: number): Pt {
+  const torso = c.t.torso, over = c.memo('onTorso', () => shoulderPoint(c));
+  const t = torso.tOf(y), gap = off + topEase(c)(theta, t);
   const p = new Vector3();
+  torso.surf(t, theta, p, _n);
+  const out = gap + 0.004 * smoothstep(c.d.shX - 0.06, c.d.shX, Math.abs(p.x));
+  over(theta, t, out, p);
   const n = new Vector3();
-  torso.surf(t, theta, p, n);
-  p.addScaledVector(n, off + topEase(c)(theta, t));
-  if (clear) clear(p);
-  return { p, n };
+  over(theta, t, out + 0.01, n);
+  return { p, n: n.sub(p).normalize() };
 }
 
 /** Smooth a row of keys into a curve (Catmull-Rom), `per` samples per span. */
@@ -114,13 +115,12 @@ export function torsoSkin(c: Ctx): (p: Vector3) => Skin {
 export function baldric(c: Ctx, channel: string, metal: string, halfW = 0.015): void {
   const d = c.d;
   const gap = topGap(c) + (c.has('cape') ? 0.016 : 0.003);
-  const clear = shoulderClear(c, gap);
   const th0 = 172 * DEG;
-  const yHi = d.shoulderY + 0.03;
+  const yHi = d.shoulderY + 0.046;
   const yLo = d.spineY + 0.035;
   const yc = (yHi + yLo) / 2;
   const A = (yHi - yLo) / 2;
-  const at = (th: number) => onTorso(c, th, yc + A * Math.cos(th - th0), gap, clear);
+  const at = (th: number) => onTorso(c, th, yc + A * Math.cos(th - th0), gap);
   const N = c.n(44);
   const pts: Pt[] = [];
   for (let i = 0; i < N; i++) pts.push(at(th0 + (i / N) * TAU));
@@ -270,18 +270,17 @@ registerPart({
 
     // shoulder straps: padded over the shoulder, webbing back under the arm
     const gap = topGap(c) + (c.has('cape') ? 0.02 : 0.003);
-    const clear = shoulderClear(c, gap);
     const sY = d.shoulderY;
-    const keys = [[-66, -0.045], [-44, 0.006], [-10, 0.034], [28, 0.028], [56, -0.008], [64, -0.08], [61, -0.16], [42, -0.235], [10, -0.29], [-28, -0.33], [-54, -0.345]];
+    const keys = [[-66, -0.06], [-55, -0.004], [-24, 0.046], [22, 0.05], [52, 0.0], [64, -0.08], [61, -0.16], [42, -0.235], [10, -0.29], [-28, -0.33], [-54, -0.345]];
     const path = smooth(keys, 3);
     const skin = torsoSkin(c);
     for (const sgn of [1, -1]) {
-      const pts = path.map(([th, dy]) => onTorso(c, sgn > 0 ? th * DEG : Math.PI - th * DEG, sY + dy, gap, clear));
+      const pts = path.map(([th, dy]) => onTorso(c, sgn > 0 ? th * DEG : Math.PI - th * DEG, sY + dy, gap));
       // both ends leave the body for the pack
       pts[0].p.z = Math.min(pts[0].p.z, -z0 + 0.004);
       pts[pts.length - 1].p.z = Math.min(pts[pts.length - 1].p.z, -z0 + 0.004);
       const pad = (f: number) => 1 - smoothstep(0.5, 0.58, f);
-      ribbon(c.m('strap'), pts, (f) => lerp(0.0105, 0.023, pad(f)), (f) => lerp(0.0035, 0.011, pad(f) * smoothstep(0, 0.08, f)), skin);
+      ribbon(c.m('strap'), pts, (f) => lerp(0.0105, 0.021, pad(f)), (f) => lerp(0.0035, 0.009, pad(f) * smoothstep(0, 0.08, f)), skin);
       const i = Math.round(pts.length * 0.6);
       buckle(c.m('trim'), pts[i], pts[i + 1].p.clone().sub(pts[i - 1].p).normalize(), 0.014, 0.009, c.rigid('Chest'));
     }

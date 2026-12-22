@@ -1,12 +1,13 @@
 import { Matrix4, Vector3 } from 'three';
 import { BONE_COUNT, BONE_INDEX, BoneName, Skin } from '../core/bones';
 import { Sink, sweep } from '../core/builder';
-import { DEG, lerp, smoothstep, TAU } from '../core/math';
+import { angDiff, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { ball, box, cyl, xf } from '../core/prims';
 import { Tube } from '../core/tube';
 import { buckle as strapBuckle, onTorso, Pt, ribbon, smooth, torsoSkin } from './back';
 import { buckle as wireBuckle, stud } from './boots';
-import { shoulderClear, topGap } from './capes';
+import { topGap } from './capes';
+import { napeAt } from './hair';
 import { holster, pistol } from './things';
 import { beltPouch } from './pockets';
 import { ITEM } from '../carry';
@@ -388,10 +389,9 @@ registerPart({
 /** A loop slung from one shoulder to the far side of the body. Returns a locator along it. */
 export function sling(c: Ctx, o: { hi: number; lo: number; top: number; extra?: number }): (theta: number, lift?: number) => Pt {
   const gap = topGap(c) + (c.has('cape') ? 0.016 : 0.003) + (o.extra ?? 0);
-  const clear = shoulderClear(c, gap);
   const yc = (o.hi + o.lo) / 2;
   const A = (o.hi - o.lo) / 2;
-  return (th, lift = 0) => onTorso(c, th, yc + A * Math.cos(th - o.top), gap + lift, clear);
+  return (th, lift = 0) => onTorso(c, th, yc + A * Math.cos(th - o.top), gap + lift);
 }
 export function slingStrap(c: Ctx, channel: string, at: (theta: number) => Pt, halfW: number, thick = 0.004): void {
   const N = c.n(46);
@@ -414,7 +414,7 @@ registerPart({
   build(c) {
     const d = c.d;
     const top = 172 * DEG;
-    const at = sling(c, { hi: d.shoulderY + 0.03, lo: d.hipY + 0.11, top });
+    const at = sling(c, { hi: d.shoulderY + 0.046, lo: d.hipY + 0.11, top });
     slingStrap(c, 'main', at, 0.024);
     const skin = torsoSkin(c);
     // shotgun shells across the chest: a red case with a brass head
@@ -452,7 +452,6 @@ registerPart({
   build(c) {
     const d = c.d;
     const gap = topGap(c) + (c.has('cape') ? 0.02 : 0.003);
-    const clear = shoulderClear(c, gap);
     const sY = d.shoulderY;
     const skin = torsoSkin(c);
     const low = d.hipY + 0.1 - sY;
@@ -461,7 +460,7 @@ registerPart({
     const path = smooth(keys, 4);
     const fronts: Pt[][] = [];
     for (const sgn of [1, -1]) {
-      const pts = path.map(([th, dy]) => onTorso(c, sgn > 0 ? th * DEG : Math.PI - th * DEG, sY + dy, gap, clear));
+      const pts = path.map(([th, dy]) => onTorso(c, sgn > 0 ? th * DEG : Math.PI - th * DEG, sY + dy, gap));
       ribbon(c.m('main'), pts, 0.0155, 0.004, skin);
       fronts.push(pts);
       const i = Math.round(pts.length * 0.8);
@@ -825,6 +824,7 @@ registerPart({
 registerPart({
   id: 'wraps',
   slot: 'legs',
+  tags: ['wound'],
   ...filed('prehistoric ancient medieval-machine wasteland'),
   label: 'Shin wraps',
   channels: { main: WRAP, ink: INK },
@@ -837,6 +837,7 @@ registerPart({
 registerPart({
   id: 'scavenger',
   slot: 'legs',
+  tags: ['wound'],
   ...filed('wasteland'),
   label: 'Mismatched kit',
   channels: {
@@ -871,14 +872,16 @@ registerPart({
   },
   build(c) {
     const torso = c.t.torso;
-    const t = torso.m('neckMid', 0.004);
+    const t = torso.m('neckMid', -0.006);
     const hw = 0.0105 / torso.length;
-    c.loft('main', 'torso', { from: t - hw, to: t + hw, steps: 4, cols: 24, offset: (k) => 0.0012 + 0.0028 * Math.pow(Math.max(0, Math.sin(Math.PI * k)), 0.35) });
+    // over the cords of the neck behind, and out with it to the skull
+    const out = (th: number, tt: number) => 0.6 * napeAt(c, th, torso.sOf(tt)) + 0.001 * smoothstep(0.9, 1.6, Math.abs(angDiff(th, FRONT)));
+    c.loft('main', 'torso', { from: t - hw, to: t + hw, steps: 4, cols: 40, offset: (k, th, tt) => out(th, tt) + 0.0016 + 0.0028 * Math.pow(Math.max(0, Math.sin(Math.PI * k)), 0.35) });
     const sk = skinAt(torso, t);
     const f = on(torso, t - 0.012 / torso.length, FRONT, 0.003);
     ringOn(c.m('metal'), f, 0.0095, 0.002, sk);
     for (const th of [...spread(FRONT - 1.25, FRONT - 0.4, 3), ...spread(FRONT + 0.4, FRONT + 1.25, 3), BACK]) {
-      const a = on(torso, t, th, 0.004);
+      const a = on(torso, t, th, 0.0046 + out(th, t));
       stud(c.m('metal'), a.p, a.n, 0.0034, sk);
     }
   },

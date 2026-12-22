@@ -913,10 +913,10 @@ describe('live changes', () => {
     expect(redrawn(() => f.setCondition('torn', 'boots'))).toEqual(['boots']);
     // gloves cover other skin, and what is strapped to the arm sits over them
     expect(redrawn(() => f.setPart('gloves', 'long'))).toEqual(['gloves', 'arms', 'body']);
-    // a thick coat moves everything strapped over it, and nothing under or beside it
+    // a thick coat moves everything strapped over it (and the waist of the trousers lies flat under it), and nothing under or beside it
     const coat = redrawn(() => f.setPart('top', 'parka'));
     expect(coat).toEqual(expect.arrayContaining(['top', 'back', 'belt', 'harness', 'body']));
-    for (const o of ['hair', 'hat', 'bottom', 'boots']) expect(coat, o).not.toContain(o);
+    for (const o of ['hair', 'hat', 'boots']) expect(coat, o).not.toContain(o);
     // the skeleton changed: everything
     expect(redrawn(() => f.setBody({ height: 1.9 }))).toEqual(owners.filter((o) => f.getMeshes(o).length));
     // shadows between the pieces are laid again over the ones that stayed: with the hat gone, the hair under it is lit

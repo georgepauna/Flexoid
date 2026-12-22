@@ -6,7 +6,7 @@ import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { ball, box, cyl, facing, lathe, sheet, xf } from '../core/prims';
 import { makeRing, Tube } from '../core/tube';
 import { Ctx, Side, registerPart } from './types';
-import { BACK, band, creases, finer, FRONT, frontLayer, HIP_LENGTH, INK, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, shoulderCaps, skinAt, skirt, SkirtOpts, skirtLines, spread, strokes, topEase, topLayer, torsoEase, torsoStrokes } from './util';
+import { BACK, band, creases, finer, FRONT, frontLayer, HIP_LENGTH, INK, LAYER, legCover, near, patch, piping, ridge, rivets, seat, seatCover, shoulderCaps, sleeveTube, skinAt, skirt, SkirtOpts, skirtLines, spread, strokes, topEase, topLayer, torsoEase, torsoStrokes } from './util';
 import { armCover, bodice, bodyLines, collarTrim, cuffs, Fit, fitted, fittedSleeves, frontEdges, Line, neckline, openFront, rolled, rolledTo, sleeveRolls, strapLine, torsoCover } from './tops';
 import { buckle as beltPlate, legLines, Off, outer, tailoring } from './bottoms';
 import { beltPouch, BREAST_POCKET, BREAST_POCKETS, breastPocket, FRONT_POCKETS, INSIDE_POCKETS, insidePocket, keepAt, SEAT_POCKETS } from './pockets';
@@ -18,10 +18,10 @@ import { holster, mouth as pouchMouth, pistol, pocket } from './things';
 import * as H from './hats';
 import * as G from './glasses';
 import * as GL from './gloves';
-import { fromFront, hairOffsetAt, onHead, stand } from './hair';
+import { napeAt, fromFront, hairOffsetAt, onHead, overHair, stand } from './hair';
 import { curve } from '../anim/pose';
 import { faceInfo } from '../body/body';
-import { shoulderClear, topGap } from './capes';
+import { topGap } from './capes';
 import { armGap, belt, frame, hipSkin, jointPad, legGap, mixSkin, on, PAD_CHANNELS, plate, plateBuckle, pouch, slab, sling, slingStrap, strap, waistGap } from './gear';
 import { filed } from './worlds';
 
@@ -116,8 +116,8 @@ export function turnCollar(c: Ctx, channel: string, off: number, o: { gap?: numb
 /** Sleeves like `fittedSleeves`, but with a row density of their own (quilting needs many rows). */
 export function sleevesM(c: Ctx, channel: string, to: number, off: Fit, o: { rows?: number; lip?: number; neck?: Line } = {}): void {
   const arm = c.t.armL;
-  shoulderCaps(c, channel, (ax) => off(90 * DEG, arm.tOf(Math.max(ax, c.d.shX))) - 0.003, o.neck);
-  c.sides((side) => c.loft(channel, c.tube('arm', side), { from: 0, to, offset: (_k, th, t) => off(th, t), lipEnd: o.lip ?? 0.006, rows: o.rows ?? 24 }));
+  shoulderCaps(c, channel, (ax) => off(90 * DEG, arm.tOf(Math.max(ax, c.d.shX))), o.neck);
+  c.sides((side) => sleeveTube(c, channel, c.tube('arm', side), to, off, { lip: o.lip, rows: o.rows }));
 }
 
 /** Rings of ink round a tube at the given t (quilting, ribbing, stripes). */
@@ -972,14 +972,13 @@ registerPart({
     // straps: from the point of the back, over the shoulders, to a buckle on each corner of the bib
     const sY = d.shoulderY;
     const gap = !c.worn.top ? LAYER.under + 0.0055 : inside ? LAYER.under + 0.004 : base + 0.0025;
-    const clear = shoulderClear(c, gap);
     const skin = torsoSkin(c);
     const yb = t.sOf(backTop) - 0.02 - sY;
     const yf = t.sOf(bibTop) - 0.012 - sY;
     const keys = [[-84, yb], [-76, lerp(yb, 0, 0.5)], [-64, -0.045], [-50, 0.004], [-24, 0.046], [22, 0.05], [52, 0.004], [61, lerp(yf, 0, 0.55)], [64, yf]];
     const path = smooth(keys, 4);
     for (const sgn of bib ? [1, -1] : []) {
-      const pts = path.map(([th, dy]) => onTorso(c, sgn > 0 ? th * DEG : Math.PI - th * DEG, sY + dy, gap, clear));
+      const pts = path.map(([th, dy]) => onTorso(c, sgn > 0 ? th * DEG : Math.PI - th * DEG, sY + dy, gap));
       const hook = pts[pts.length - 1];
       const sk = skin(hook.p).slice() as Skin;
       // a torn pair hangs from one strap: the other has gone, and left its button behind
@@ -1873,7 +1872,7 @@ registerPart({
   ...filed('sail-modern wasteland'),
   label: 'Head scarf',
   channels: { main: { label: 'Cloth', color: '#a3262c' }, trim: { label: 'Border', color: '#efe9da' } },
-  hat: { hair: 'tuck' },
+  hat: { hair: 'tuck', low: 0.42 },
   build(c) {
     const hs = c.d.hs;
     const hd = c.rigid('Head');
@@ -1885,12 +1884,14 @@ registerPart({
     // tied low over the brow, above the ears, knotted at the nape
     const edge = curve([[0, tF], [40, tF - 0.005], [80, tS], [110, tS], [150, tB + 0.03], [180, tB]]);
     const line = (th: number) => edge(fromFront(th));
-    c.loft('main', 'head', { from: line, to: 1, offset: (_k, th, t) => GAP + 0.0015 * hs * Math.sin(th * 9 + t * 30) * smoothstep(0.75, 0.55, t), lipStart: 0.005, rows: 16, cols: 40 });
-    c.loft('trim', 'head', { from: (th) => line(th) + 0.012, to: (th) => line(th) + 0.034, steps: 2, cols: 40, offset: GAP + 0.0012 });
+    // (over the hair at the nape, which is thicker there than under the crown; the border goes up and down with the folds)
+    const cloth = (th: number, t: number) => Math.max(GAP, Math.max(overHair(c, t, th), hairOffsetAt(c, t, th), hairOffsetAt(c, t - 0.03, th)) + 0.003 * hs) + 0.0015 * hs * Math.sin(th * 9 + t * 30) * smoothstep(0.75, 0.55, t);
+    c.loft('main', 'head', { from: line, to: 1, offset: (_k, th, t) => cloth(th, t), lipStart: 0.005, rows: 18, cols: 60 });
+    c.loft('trim', 'head', { from: (th) => line(th) + 0.012, to: (th) => line(th) + 0.034, steps: 2, cols: 60, offset: (_k, th, t) => cloth(th, t) + 0.0012 });
     // the knot and its two tails; a ragged one has frayed down to stubs
     const tk = tB + 0.03;
     const knot = onHead(c, tk, BACK, 0);
-    const kp = knot.p.addScaledVector(knot.n, GAP + 0.005 * hs);
+    const kp = knot.p.addScaledVector(knot.n, cloth(BACK, tk) + 0.005 * hs);
     ball(c.m('main'), stand(kp, knot.n, [0.014 * hs, 0.011 * hs, 0.013 * hs]), hd, { rows: 6, cols: 10 });
     const len = c.torn ? 0.3 : c.ragged ? 0.6 : 1;
     for (const sgn of [1, -1]) {
@@ -2015,10 +2016,17 @@ function headStrap(c: Ctx, channel: string, keys: number[][], halfW: number, lif
 
 /** A strap over the top of the head, from the brow to the back. */
 function crownStrap(c: Ctx, channel: string, tFront: number, tBack: number, halfW: number, lift = 0.002): void {
-  const keys: number[][] = [];
-  for (let i = 0; i <= 8; i++) keys.push([lerp(tFront, 0.995, i / 8), FRONT]);
-  for (let i = 1; i <= 8; i++) keys.push([lerp(0.995, tBack, i / 8), BACK]);
-  headStrap(c, channel, keys, halfW, lift, 0.0024, 0);
+  // drawn tight, it presses the hair down: most of all on the top, where the locks stand up
+  const hs = c.d.hs, n = 12, pts: Pt[] = [];
+  for (let i = 0; i <= 2 * n; i++) {
+    const back = i > n, k = back ? (i - n) / n : i / n, t = back ? lerp(1, tBack, k) : lerp(tFront, 1, k), th = back ? BACK : FRONT;
+    const hair = overHair(c, t, th, 0.2), top = smoothstep(0.7, 0.95, t);
+    const o = onHead(c, Math.min(t, 0.999), th, 0);
+    pts.push({ p: o.p.addScaledVector(o.n, Math.min(hair, lerp(hair, 0.007 * hs, 0.75 * top)) + lift * hs), n: o.n });
+  }
+  // (over the very top it runs in one curve, whatever the crown does under it)
+  for (let k = 0; k < 2; k++) for (let i = 1; i < pts.length - 1; i++) pts[i].p.multiplyScalar(0.5).addScaledVector(pts[i - 1].p, 0.25).addScaledVector(pts[i + 1].p, 0.25);
+  ribbon(c.m(channel), pts, halfW * hs, 0.0024 * hs, c.rigid('Head'));
 }
 
 /** The two edges of a hole in a shell over the face: both lie on `mid` outside the holes. */
@@ -2097,7 +2105,7 @@ registerPart({
     const botK = curve([[0, 0.03], [48, 0.04], [62, 0.2], [80, te + 0.05], [120, te + 0.05], [180, te + 0.01]]);
     const top = (th: number) => topK(fromFront(th));
     const bot = (th: number) => botK(fromFront(th));
-    const off: Gap = (th, t) => Math.max(0.004 * hs + nose(th, t) + 0.006 * hs * near(th, FRONT, 0.9) * (1 - smoothstep(0.1, 0.3, t)), hairOffsetAt(c, t, th) + 0.003 * hs);
+    const off: Gap = (th, t) => Math.max(0.004 * hs + nose(th, t) + 0.006 * hs * near(th, FRONT, 0.9) * (1 - smoothstep(0.1, 0.3, t)), overHair(c, t, th) * 1.25 + 0.004 * hs);
     c.loft('main', 'head', { from: bot, to: top, steps: 10, cols: 44, lipEnd: 0.004, offset: (k, th, t) => off(th, t) + 0.0012 * hs * Math.sin(th * 11 + k * 5) * near(th, FRONT, 1.6) });
     if (!c.torn) c.loft('trim', 'head', { from: (th) => top(th) - 0.03, to: (th) => top(th) - 0.016, steps: 2, cols: 44, offset: (_k, th, t) => off(th, t) + 0.0014 * hs });
     // the point of the scarf hangs from the chin
@@ -2222,7 +2230,7 @@ registerPart({
     const top = (th: number) => tTop - 0.09 * Math.pow(dth(th), 3);
     const bot = (th: number) => 0.03 + 0.12 * Math.pow(dth(th), 3);
     const brow = browClear(c, 0.005);
-    const off: Gap = (th, t) => Math.max(0.0065 * hs + brow(th, t) + 0.9 * nose(th, t) + 0.007 * hs * near(th, FRONT, 0.9) * (1 - smoothstep(tn - 0.05, tn + 0.1, t)), hairOffsetAt(c, t, th) + 0.003 * hs);
+    const off: Gap = (th, t) => Math.max(0.0065 * hs + brow(th, t) + 0.9 * nose(th, t) + 0.007 * hs * near(th, FRONT, 0.9) * (1 - smoothstep(tn - 0.05, tn + 0.1, t)), overHair(c, t, th) * 1.25 + 0.004 * hs);
     // eye ports
     const eyeAt = 0.4;
     const eyeW = 0.25;
@@ -2324,9 +2332,11 @@ registerPart({
     c.loft('trim', 'head', { from: H2.top, to: (th) => H2.top(th) + 0.022, theta: arc, steps: 2, cols: 26, lipStart: 0.004, offset: (_k, th, t) => off(th, t) + 0.0016 * hs });
     // the neck, down into the collar
     const n0 = torso.m('neckBase', 0.004);
-    c.loft('main', 'torso', { from: n0, to: 1, steps: 6, cols: 24, offset: (k) => 0.0042 + 0.002 * (1 - k) });
-    rings(c, 'ink', torso, [0.25, 0.5, 0.75].map((f) => lerp(n0, 1, f)), 0.0058, 0.0014);
-    c.loft('trim', 'torso', { from: n0 - 0.004, to: n0 + 0.012, steps: 2, cols: 24, offset: 0.0072 });
+    // (out over the nape, and in under the edge of the hood)
+    const nape = (th: number, t: number) => napeAt(c, th, torso.sOf(t)) * 0.72 * (1 - 0.3 * smoothstep(0.6, 0.95, (t - n0) / (1 - n0)));
+    c.loft('main', 'torso', { from: n0, to: 1, steps: 9, cols: 36, offset: (k, th, t) => 0.0042 + 0.002 * (1 - k) + nape(th, t) });
+    rings(c, 'ink', torso, [0.25, 0.5, 0.75].map((f) => lerp(n0, 1, f)), (th, t) => 0.0058 + nape(th, t), 0.0014);
+    c.loft('trim', 'torso', { from: n0 - 0.004, to: n0 + 0.012, steps: 2, cols: 24, offset: (_k, th, t) => 0.0072 + nape(th, t) });
     // darned where it has worn through
     if (c.ragged) {
       crack(c, 'ink', BACK + 0.9, 0.5, 0.68, off(BACK + 0.9, 0.6) + 0.0006, 50);
@@ -2352,7 +2362,7 @@ registerPart({
     // a burnt-through corner on a torn one
     const bot = (th: number) => 0.0 + 0.1 * Math.pow(dth(th), 2.6) + (c.torn ? 0.16 * near(th, FRONT + 0.7, 0.45) : 0);
     // a shield, not a face: it stands off the nose in one flat curve, with a crease down its middle
-    const off: Gap = (th, t) => Math.max(0.014 * hs + 1.05 * nose(th, t) + 0.01 * hs * near(th, FRONT, 0.5), hairOffsetAt(c, t, th) + 0.004 * hs);
+    const off: Gap = (th, t) => Math.max(0.014 * hs + 1.05 * nose(th, t) + 0.01 * hs * near(th, FRONT, 0.5), overHair(c, t, th) + 0.004 * hs);
     c.loft('main', 'head', { from: bot, to: top, theta: arc, steps: 16, cols: 40, lipStart: 0.005, lipEnd: 0.005, offset: (_k, th, t) => off(th, t) });
     // the window and its frame; three rivets under it
     c.loft('frame', 'head', { from: te - 0.075, to: te + 0.075, theta: [FRONT - 0.56, FRONT + 0.56], steps: 3, cols: 12, lipStart: 0.002, lipEnd: 0.002, offset: (_k, th, t) => off(th, t) + 0.0028 * hs });
@@ -2399,7 +2409,7 @@ registerPart({
     // a torn shell has lost a corner of its jaw
     const bot = (th: number) => 0.025 + (te - 0.07) * Math.pow(dth(th), 3.2) + (c.torn ? 0.2 * near(th, FRONT - 0.62, 0.5) * (0.8 + 0.2 * Math.sin(th * 31)) : 0);
     // a hard shell: it stands off the face in one smooth curve
-    const off: Gap = (th, t) => Math.max(0.0085 * hs + 1.05 * nose(th, t) + 0.006 * hs * near(th, FRONT, 1.0) * (1 - smoothstep(tn, tn + 0.2, t)), hairOffsetAt(c, t, th) + 0.003 * hs);
+    const off: Gap = (th, t) => Math.max(0.0085 * hs + 1.05 * nose(th, t) + 0.006 * hs * near(th, FRONT, 1.0) * (1 - smoothstep(tn, tn + 0.2, t)), overHair(c, t, th) * 1.25 + 0.004 * hs);
     const eyeAt = 0.4;
     const H2 = holes(te, [
       { at: FRONT - eyeAt, w: 0.2, up: 0.042, down: 0.036 },
@@ -3388,6 +3398,7 @@ registerPart({
 registerPart({
   id: 'shemagh',
   slot: 'neck',
+  tags: ['wound'],
   ...filed('modern'),
   label: 'Desert scarf',
   channels: {
@@ -3425,6 +3436,7 @@ registerPart({
 registerPart({
   id: 'gaiter',
   slot: 'neck',
+  tags: ['wound'],
   ...filed('modern scifi wasteland'),
   label: 'Neck gaiter',
   channels: {
@@ -3672,8 +3684,7 @@ registerPart({
 
 /** A strap from the back, over one shoulder and down the front: keys are [degrees round from the side, height above the shoulder]. */
 export function overShoulder(c: Ctx, sgn: number, keys: number[][], gap: number): Pt[] {
-  const clear = shoulderClear(c, gap);
-  return smooth(keys, 4).map(([th, dy]) => onTorso(c, sgn > 0 ? th * DEG : Math.PI - th * DEG, c.d.shoulderY + dy, gap, clear));
+  return smooth(keys, 4).map(([th, dy]) => onTorso(c, sgn > 0 ? th * DEG : Math.PI - th * DEG, c.d.shoulderY + dy, gap));
 }
 
 registerPart({

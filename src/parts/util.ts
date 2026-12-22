@@ -4,10 +4,11 @@ import { LoftOpts } from '../core/builder';
 import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { loft, sweep } from '../core/builder';
 import { ball, facing, sheet } from '../core/prims';
-import { TubeName } from '../core/rig';
+import { Dims, TubeName } from '../core/rig';
 import { makeRing, Ring, Tube } from '../core/tube';
 import { Cover, Ctx, SlotId } from './types';
 import { shoulderBlend } from '../body/shoulder';
+import { CAP, capped, crossings, laid, lay, runOn } from './floor';
 
 /**
  * How far each clothing layer sits from the skin (reference metres). Keeping
@@ -143,7 +144,7 @@ export function ridge(c: Ctx, channel: string, tube: Tube | TubeName, from: numb
   // at a hip stands off the trouser leg where the thigh turns out
   const dense = typeof rows === 'function' ? (t: number) => rows(t) * c.detail : rows * c.detail;
   const tb = tubeOf(c, tube);
-  loft(c.m(channel), tb, { from, to, rows: dense, cols: 2, theta: [theta - half, theta + half], skin: c.held(tb), offset: (k, th, t) => off(k, th, t) + (Math.abs(th - theta) < half * 0.6 ? height : -0.0025) });
+  loft(c.m(channel), tb, laid(c.floors, tb, { from, to, rows: dense, cols: 2, theta: [theta - half, theta + half], across: [theta - half * 0.82, theta + half * 0.82], offset: (k, th, t) => off(k, th, t) + (Math.abs(th - theta) < half * 0.9 ? height : -0.0025) }, c.held(tb)));
 }
 
 /** A patch sewn onto a garment: pockets, flaps, belt loops, elbow patches. */
@@ -153,8 +154,10 @@ export function patch(c: Ctx, channel: string, tube: Tube | TubeName, t0: number
     from: t0,
     to: t1,
     theta: [th0, th1],
-    steps,
+    // (its edge is where it comes up out of the cloth: rows and columns close to it, or the line of it wanders)
+    ks: [0, 0.03, 0.1, ...Array.from({ length: Math.max(1, steps - 2) }, (_, i) => (i + 1) / Math.max(2, steps - 1)).filter((k) => k > 0.15 && k < 0.85), 0.9, 0.97, 1],
     cols: 6,
+    across: [0.03, 0.97].map((f) => th0 + (th1 - th0) * f),
     offset: (k, th, t) => off(k, th, t) - 0.0025 + (puff + 0.0025) * Math.pow(Math.max(0, Math.sin(Math.PI * k) * Math.sin((Math.PI * (th - th0)) / (th1 - th0))), 0.3),
   });
 }
@@ -169,20 +172,26 @@ export function piping(c: Ctx, channel: string, tube: Tube | TubeName, path: (f:
   const pts: Vector3[] = [];
   const skins: Skin[] = [];
   const off = typeof offset === 'function' ? offset : () => offset as number;
+  // it moves as the cloth it is sewn to does, by the shoulder and the hip as well
+  const held = c.held(tb);
   const at = (t: number, th: number, out: Vector3): Vector3 => {
     tb.surf(t, th, out, _n);
     return out.addScaledVector(_n, off(th, t));
   };
-  for (let i = 0; i <= n; i++) {
-    const [t, th] = path(i / n);
-    if (facets) {
+  const fs = crossings(c.floors, tb, path, off, n), last = fs.length - 1;
+  for (const f of fs) {
+    const [t, th] = path(f);
+    if (facets && !c.floors.length) {
       const j = Math.floor((th - facets.from) / facets.step);
       at(t, facets.from + j * facets.step, _p).lerp(at(t, facets.from + (j + 1) * facets.step, _q), (th - facets.from) / facets.step - j);
     } else at(t, th, _p);
     pts.push(_p.clone());
-    skins.push(skinAt(tb, t));
+    const s = skinAt(tb, t);
+    held?.(s, 0, th, t, _p);
+    lay(c.floors, tb, th, t, off(th, t), pts[pts.length - 1], s);
+    skins.push(s);
   }
-  sweep(c.m(channel), pts, radius, (_q, f) => skins[Math.round(f * n)], { caps: true, cols });
+  sweep(c.m(channel), pts, typeof radius === 'number' ? radius : (f) => radius(fs[Math.round(f * last)]), (_q, f) => skins[Math.round(f * last)], { caps: true, cols });
 }
 
 // ---- shoulders -----------------------------------------------------------------
@@ -204,6 +213,158 @@ export function shoulderLift(c: Ctx): (theta: number, t: number, outP?: Vector3,
   };
 }
 
+/** A point of cloth on the trunk with the shoulder's arc in it (`shoulderLift`): `off` over the skin as it runs out onto the arm. */
+export function shoulderPoint(c: Ctx): (theta: number, t: number, off: number, out: Vector3) => Vector3 {
+  const lift = shoulderLift(c), facing = shoulderFacing(c), torso = c.t.torso, d = c.d, e = 0.004, n = new Vector3(), a = new Vector3(), b = new Vector3(), v = new Vector3(), w = new Vector3();
+  return (th, t, off, out) => {
+    torso.surf(t, th, out, n);
+    if (Math.abs(out.x) < d.shX - 0.11 || Math.abs(out.y - d.shoulderY) > 0.14) return out.addScaledVector(n, off);
+    lift(th, t, out);
+    if (facing(th, t, n)) return out.addScaledVector(n, off);
+    lift(th + e, t, a), lift(th - e, t, b), lift(th, t + e, v), lift(th, t - e, w);
+    return out.addScaledVector(v.sub(w).cross(a.sub(b)).normalize(), off);
+  };
+}
+
+/** The body's skin by the left shoulder as the arc from the chest and the back onto the arm has it, on a grid of angles and heights of the trunk. */
+export interface ShoulderGrid { W: number; H: number; th: Float64Array; t: Float64Array; pos: Vector3[]; nor: Vector3[]; past: Float64Array }
+export function shoulderGrid(c: Ctx): ShoulderGrid {
+  return c.memo('shoulder', () => {
+    const d = c.d, torso = c.t.torso, W = 44, H = 36, n = (W + 1) * (H + 1);
+    const lift = shoulderLift(c), info = { past: 0 }, a = new Vector3(), b = new Vector3();
+    const t0 = torso.tOf(d.shoulderY - 0.125), t1 = torso.tOf(d.shoulderY + 0.085);
+    const g: ShoulderGrid = { W, H, th: new Float64Array(n), t: new Float64Array(n), pos: [], nor: [], past: new Float64Array(n) };
+    for (let v = 0; v < n; v++) {
+      const p = new Vector3();
+      lift((g.th[v] = -1.08 + (2.16 * (v % (W + 1))) / W), (g.t[v] = t0 + ((t1 - t0) * Math.floor(v / (W + 1))) / H), p, info);
+      g.pos.push(p);
+      g.past[v] = info.past;
+    }
+    for (let v = 0; v < n; v++) {
+      const i = Math.floor(v / (W + 1)), j = v % (W + 1);
+      a.copy(g.pos[j < W ? v + 1 : v]).sub(g.pos[j ? v - 1 : v]);
+      b.copy(g.pos[i < H ? v + W + 1 : v]).sub(g.pos[i ? v - W - 1 : v]);
+      g.nor.push(b.cross(a).normalize().clone());
+    }
+    return g;
+  });
+}
+
+/** Which way the shoulder's cloth faces at a place on the trunk, either side, out of the grid (null past its edges, where it has to be worked out). */
+export function shoulderFacing(c: Ctx): (theta: number, t: number, out: Vector3) => Vector3 | null {
+  const g = shoulderGrid(c), n = g.th.length - 1, t0 = g.t[0], t1 = g.t[n], a0 = g.th[0], a1 = g.th[n];
+  return (theta, t, out) => {
+    const right = Math.cos(theta) < 0, a = right ? Math.PI - theta : theta, th = a - TAU * Math.round(a / TAU);
+    const u = ((th - a0) / (a1 - a0)) * g.W, v = ((t - t0) / (t1 - t0)) * g.H;
+    if (u < 0 || v < 0 || u > g.W || v > g.H) return null;
+    const j = Math.min(g.W - 1, Math.floor(u)), i = Math.min(g.H - 1, Math.floor(v)), fu = u - j, fv = v - i, o = i * (g.W + 1) + j;
+    out.set(0, 0, 0).addScaledVector(g.nor[o], (1 - fu) * (1 - fv)).addScaledVector(g.nor[o + 1], fu * (1 - fv));
+    out.addScaledVector(g.nor[o + g.W + 1], (1 - fu) * fv).addScaledVector(g.nor[o + g.W + 2], fu * fv).normalize();
+    if (right) out.x = -out.x;
+    return out;
+  };
+}
+
+/** Where the seam of an armhole runs round the left arm, by the angle round it (x): over the top further in, so that it hangs straight when the arm does. */
+export const seamAt = (d: Dims, th: number): number => d.shX + 0.002 - 0.03 * Math.max(0, Math.sin(th)) - 0.008 * Math.cos(th) ** 2;
+
+/**
+ * How far from the middle of the left arm a garment's shoulder cloth is, `x` out along it and at an angle round it (0
+ * where there is none): the one surface that the cap over the shoulder and the sleeve are both cut from, so that they
+ * meet in the seam and nowhere go through each other. `gap`: the cloth's, by the place on the trunk and how far out.
+ */
+export function shoulderCloth(c: Ctx, gap: (theta: number, t: number, ax: number) => number): (x: number, theta: number) => number {
+  const g = shoulderGrid(c), d = c.d, X0 = d.shX - 0.06, DX = 0.004, NX = 40, NA = 72, map = new Float64Array(NX * NA);
+  const pts = g.pos.map((p, v) => {
+    const x = Math.abs(p.x), k = gap(g.th[v], g.t[v], x), nr = g.nor[v];
+    const y = p.y + nr.y * k - d.shoulderY, z = p.z + nr.z * k;
+    return [(x + nr.x * k - X0) / DX, (Math.atan2(y, z) / TAU) * NA, Math.hypot(y, z)];
+  });
+  const tri = (a: number, b: number, e: number) => {
+    if (g.past[a] > 0.002 || g.past[b] > 0.002 || g.past[e] > 0.002) return;
+    const [ax, aa, aq] = pts[a];
+    let [bx, ba, bq] = pts[b], [ex, ea, eq] = pts[e];
+    ba -= NA * Math.round((ba - aa) / NA);
+    ea -= NA * Math.round((ea - aa) / NA);
+    const det = (bx - ax) * (ea - aa) - (ex - ax) * (ba - aa);
+    if (Math.abs(det) < 1e-9 || Math.max(aa, ba, ea) - Math.min(aa, ba, ea) > NA / 4) return;
+    for (let i = Math.max(0, Math.ceil(Math.min(ax, bx, ex))); i <= Math.min(NX - 1, Math.max(ax, bx, ex)); i++)
+      for (let k = Math.ceil(Math.min(aa, ba, ea)); k <= Math.max(aa, ba, ea); k++) {
+        const u = ((i - ax) * (ea - aa) - (ex - ax) * (k - aa)) / det, v = ((bx - ax) * (k - aa) - (i - ax) * (ba - aa)) / det;
+        if (u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6) continue;
+        const o = i * NA + (((k % NA) + NA) % NA), q = aq + u * (bq - aq) + v * (eq - aq);
+        if (q > map[o]) map[o] = q;
+      }
+  };
+  for (let i = 0; i < g.H; i++) for (let j = 0; j < g.W; j++) {
+    const v = i * (g.W + 1) + j, w = v + g.W + 1;
+    tri(v, v + 1, w);
+    tri(v + 1, w + 1, w);
+  }
+  return (x, theta) => {
+    const u = clamp((x - X0) / DX, 0, NX - 1.001), v = ((((theta / TAU) * NA) % NA) + NA) % NA, i = Math.floor(u), k = Math.floor(v), fu = u - i, fv = v - k;
+    let sum = 0, all = 0;
+    // (of the four points round it, those that have cloth)
+    for (const [a, b, w] of [[i, k, (1 - fu) * (1 - fv)], [i + 1, k, fu * (1 - fv)], [i, k + 1, (1 - fu) * fv], [i + 1, k + 1, fu * fv]]) {
+      const q = map[a * NA + (b % NA)];
+      if (q > 0) (sum += w * q), (all += w);
+    }
+    return all > 0.05 ? sum / all : 0;
+  };
+}
+
+/**
+ * A sleeve, from the seam of the armhole to `to` on the arm, `off` its gap. Draw the cloth of the shoulder first
+ * (`shoulderCaps`): the root of the sleeve is cut from the same surface, and moves as that does. `rows` as in a loft.
+ */
+export function sleeveTube(c: Ctx, channel: string, tube: Tube, to: number, off: (theta: number, t: number) => number, o: { rows?: number | ((t: number) => number); lip?: number; cols?: number } = {}): void {
+  const d = c.d, rows = o.rows ?? 24, a = tube.tOf(d.shX - 0.01), cloth = c.shoulderCloth, ss = c.shoulders, torso = c.t.torso;
+  // close rows as far as it is the shoulder's
+  const b = Math.min(tube.tOf(d.shX + 0.07), a + (to - a) * 0.6), n = Math.max(3, Math.round(10 * c.detail));
+  const ts = [...Array.from({ length: n }, (_, i) => a + ((b - a) * i) / n), ...tube.stations(b, to, (t) => (typeof rows === 'function' ? rows(t) : rows) * c.detail)];
+  const w = new Float32Array(BONE_COUNT) as Skin;
+  c.loft(channel, tube, {
+    from: (th) => tube.tOf(seamAt(d, th)),
+    to,
+    ks: ts.map((t) => (t - a) / (to - a)),
+    offset: (_k, th, t) => off(th, t),
+    lipEnd: o.lip ?? 0.006,
+    cols: o.cols ?? 20,
+    warp: (p) => {
+      const x = Math.abs(p.x);
+      if (!cloth || x > d.shX + 0.095) return;
+      const dy = p.y - d.shoulderY, q = Math.hypot(dy, p.z), r = cloth(x, Math.atan2(dy, p.z));
+      if (r <= q || q < 1e-5) return;
+      p.y = d.shoulderY + (dy * r) / q;
+      p.z *= r / q;
+    },
+    skin: (s, _k, _th, _t, p) => {
+      const x = Math.abs(p.x), k = smoothstep(0, 0.045, x - seamAt(d, Math.atan2(p.y - d.shoulderY, p.z)));
+      ss.arm(s, p);
+      if (k >= 1) return;
+      ss.torso(torso.skin(torso.tOf(p.y), w), p);
+      for (let i = 0; i < BONE_COUNT; i++) s[i] = s[i] * k + w[i] * (1 - k);
+    },
+  });
+}
+
+/** The seam of the armhole, drawn in `channel` where the shoulder's cloth (`shoulderCaps`) and the sleeve meet. `off` is the sleeve's gap. */
+export function armholeSeam(c: Ctx, channel: string, off: (theta: number, t: number) => number, width = 0.0018, only?: 'L' | 'R'): void {
+  const d = c.d, N = 36, n = new Vector3(), p = new Vector3(), ss = c.shoulders, torso = c.t.torso;
+  const far = Array.from({ length: N }, (_, k) => {
+    const th = (k / N) * TAU, t = c.t.armL.tOf(seamAt(d, th));
+    c.t.armL.surf(t, th, p, n);
+    p.addScaledVector(n, off(th, t));
+    return Math.max(Math.hypot(p.y - d.shoulderY, p.z), c.shoulderCloth?.(seamAt(d, th), th) ?? 0) + 0.0006;
+  });
+  c.sides((side, sgn) => {
+    if (only && side !== only) return;
+    const path = far.map((r, k) => new Vector3(sgn * seamAt(d, (k / N) * TAU), d.shoulderY + r * Math.sin((k / N) * TAU), r * Math.cos((k / N) * TAU)));
+    const skins = path.map((v) => { const s = torso.skin(torso.tOf(v.y), new Float32Array(BONE_COUNT) as Skin); ss.torso(s, v); return s; });
+    sweep(c.m(channel), path, width, (_v, f) => skins[Math.round(f * N) % N], { closed: true, cols: 4 });
+  });
+}
+
 const _a = new Vector3();
 const _b = new Vector3();
 const _c = new Vector3();
@@ -216,9 +377,10 @@ const _e = new Vector3();
  * shows through when an arm is raised. `offset` is the sleeve's gap at the
  * shoulder, or a function of how far out along the arm the cloth is (a sleeve
  * that tightens down the arm must not let its cap show through); `top` keeps
- * it below a neckline.
+ * it below a neckline. It ends just under the armhole's seam, where `sleeveTube` starts; `whole` runs it on under a
+ * sleeve of another kind; `only` one side. Without a body in the channel it is cut from the body there is, and only the sleeve has the channel's colour.
  */
-export function shoulderCaps(c: Ctx, channel: string, offset: number | ((ax: number) => number), top?: (theta: number) => number): void {
+export function shoulderCaps(c: Ctx, channel: string, offset: number | ((ax: number) => number), top?: (theta: number) => number, whole = false, only?: 'L' | 'R'): void {
   const d = c.d;
   const torso = c.t.torso;
   const L = torso.length;
@@ -226,28 +388,48 @@ export function shoulderCaps(c: Ctx, channel: string, offset: number | ((ax: num
   const t0 = torso.tOf(d.shoulderY - 0.125);
   const t1 = torso.tOf(d.shoulderY + 0.085);
   const e = 0.004;
-  const info = { past: 0 };
+  const info = { past: 0 }, facing = shoulderFacing(c);
   const gap = typeof offset === 'function' ? offset : () => offset;
-  for (const side of [0, Math.PI]) {
-    c.loft(channel, 'torso', {
+  if (!c.bodies.has(channel)) channel = [...c.bodies.keys()].pop() ?? channel;
+  const body = c.bodies.get(channel);
+  const cloth = (th: number, t: number, ax: number) => Math.max(0.0025, lerp((body ? body.off(th, t) : gap(ax)) + 0.0004, gap(ax), smoothstep(d.shX - 0.04, d.shX + 0.03, ax)));
+  c.shoulderCloth = shoulderCloth(c, cloth);
+  // The garment's own body gives way to it, on the part of the chest and the back that an arm does not move: its wide
+  // faces would bend otherwise than these do, and come through them.
+  if (body) {
+    const { sink, from, to } = body;
+    for (let v = from; v < to; v++) {
+      _a.fromArray(sink.pos, v * 3);
+      const k = capped(d, _a);
+      if (k > 0 && !(only && (only === 'L') !== _a.x > 0)) for (let i = 0; i < 3; i++) sink.pos[v * 3 + i] -= 0.007 * k * sink.nor[v * 3 + i];
+    }
+    body.to = from;
+  }
+  const from = body && c.floors.find((f) => f.sink === body.sink && f.grid.base - body.from < 3 * f.grid.vc && f.grid.base >= body.from);
+  for (const side of only ? [only === 'L' ? 0 : Math.PI] : [0, Math.PI]) {
+    const cap = c.loft(channel, 'torso', {
       from: t0,
       to: top ? (th) => Math.max(t0 + 0.01, Math.min(t1, top(th) - 0.012 / L)) : t1,
-      theta: [side - 1.08, side + 1.08],
+      theta: [side - CAP.sweep, side + CAP.sweep],
       steps: 30,
-      cols: 26,
+      cols: CAP.cols,
       warp: (p, _k, th, t) => {
         // the lifted skin, pushed out along its own normal
         const h = lift(th, t, _a, info);
         const past = info.past;
-        lift(th + e, t, _b);
-        lift(th - e, t, _c);
-        lift(th, t + e, _d);
-        lift(th, t - e, _e);
-        _b.sub(_c);
-        _d.sub(_e);
-        _d.cross(_b).normalize();
-        // sunk under the garment's own body where the skin is not lifted at all
-        p.copy(_a).addScaledVector(_d, Math.max(0.0025, gap(Math.abs(_a.x)) - 0.0045 * (1 - smoothstep(0.0005, 0.006, h))));
+        if (!facing(th, t, _d)) {
+          lift(th + e, t, _b), lift(th - e, t, _c), lift(th, t + e, _d), lift(th, t - e, _e);
+          _d.sub(_e).cross(_b.sub(_c)).normalize();
+        }
+        // It leaves the garment's own body at the body's gap, along the same surface, so that no edge shows, and comes
+        // to the sleeve's where it lands on the arm.
+        p.copy(_a).addScaledVector(_d, cloth(th, t, Math.abs(_a.x)) - (body ? 0 : 0.003 * (1 - smoothstep(0, 0.003, h))));
+        // past the seam it goes under the sleeve
+        if (!whole && past <= 0) {
+          const dy = p.y - d.shoulderY, q = Math.hypot(dy, p.z), under = q > 1e-5 && q < 0.13 ? 0.008 * smoothstep(0.004, 0.012, Math.abs(p.x) - seamAt(d, Math.atan2(dy, p.z))) : 0;
+          p.y -= (dy / (q || 1)) * under;
+          p.z -= (p.z / (q || 1)) * under;
+        }
         if (past > 0) {
           // past where it lands on the arm the cap goes under the sleeve for good, as the skin does under the arm's
           const dy = p.y - d.shoulderY;
@@ -260,6 +442,7 @@ export function shoulderCaps(c: Ctx, channel: string, offset: number | ((ax: num
         }
       },
     });
+    if (from && cap) runOn(from, c.m(channel), cap);
   }
 }
 
@@ -369,14 +552,17 @@ export const legCover = (to: number): Cover[] => [
   { tube: 'legR', from: 0, to: to - 0.02 },
 ];
 
-/** Slip shorts in the skirt's own cloth, for wearing under skirts, dresses and robes: a stride can never show skin at the hip. */
+// every bottom covers the hip and the top of the thigh itself, and slip shorts under it would lie in the same place as it does
+const slips = (c: Ctx) => c.part?.slot !== 'top' || !c.has('bottom');
+/** Slip shorts in the skirt's own cloth, for wearing under skirts, dresses and robes: a stride can never show skin at the hip. A top draws them only where no bottom is worn. */
 export function underBriefs(c: Ctx, channel: string): void {
+  if (!slips(c)) return;
   seat(c, channel, LAYER.under, 0);
   trouserLegs(c, channel, c.t.legL.m('hip', TRUNK), LAYER.under, 0.004, 26, false);
 }
 /** How far below the hip joint the legs of briefs reach: clear of the crease where the thigh leaves the body. */
 export const TRUNK = 0.15;
-export const underBriefsCovers = (c: Ctx): Cover[] => [seatCover(c, c.t.torso.m('belt')), ...legCover(c.t.legL.m('hip', TRUNK))];
+export const underBriefsCovers = (c: Ctx): Cover[] => (slips(c) ? [seatCover(c, c.t.torso.m('belt')), ...legCover(c.t.legL.m('hip', TRUNK))] : []);
 
 // ---- skirts --------------------------------------------------------------------
 
@@ -453,7 +639,7 @@ export interface SkirtOpts {
  * wide strip between the legs that both thighs share and a slow hand-over from the hips, as suits a full skirt that
  * swings as one piece. A robe over trousers lets them through in a sit, a crouch and a kneel without it.
  */
-export const OWN_THIGH = { split: 0.06, blend: [0.04, -0.06] as [number, number] };
+export const OWN_THIGH = { split: 0.045, blend: [0.04, -0.06] as [number, number] };
 
 /**
  * For a skirt that ends between the hips and the knee (a tunic, a gambeson, a hauberk): it hangs straight down from
@@ -535,8 +721,8 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
   const d = c.d;
   const [v0, v1] = o.range ?? [0, 1];
   const slot = c.part?.slot;
-  // at low detail a trim lies on the lines of the skirt it trims, like anything laid on a skirt: two coarse grids of one cut show through each other
-  const cut = o.on || c.detail >= 1 ? undefined : c.cut.find((h) => h.shape.top === o.top && h.shape.hem === o.hem && h.shape.offset === o.offset && h.shape.flare === o.flare && h.shape.pleats === o.pleats && h.shape.hemFn === o.hemFn);
+  // a trim lies on the lines of the skirt it trims, like anything laid on a skirt: two grids of one cut show through each other
+  const cut = o.on ? undefined : c.cut.find((h) => h.shape.top === o.top && h.shape.hem === o.hem && h.shape.offset === o.offset && h.shape.flare === o.flare && h.shape.pleats === o.pleats && h.shape.hemFn === o.hemFn);
   const on = o.on ?? cut?.lines;
   const lip = o.range && v1 < 1 ? 0 : (o.lip ?? 0.008);
   const th0 = o.theta ? o.theta[0] : 0;
@@ -819,7 +1005,9 @@ export function rivets(c: Ctx, channel: string, tube: Tube | TubeName, t: number
   const skin = skinAt(tb, t);
   for (const th of angles) {
     tb.surf(t, th, _p, _n);
-    ball(c.m(channel), facing(_p.clone().addScaledVector(_n, typeof offset === 'function' ? offset(th, t) : offset), _n, [size, size, size * 0.6]), skin, { rows: 3, cols: 6 });
+    const off = typeof offset === 'function' ? offset(th, t) : offset, at = _p.clone().addScaledVector(_n, off), n = _n.clone(), own = skin.slice() as Skin;
+    lay(c.floors, tb, th, t, off, at, own);
+    ball(c.m(channel), facing(at, n, [size, size, size * 0.6]), own, { rows: 3, cols: 6 });
   }
 }
 /** Evenly spaced angles between two (inclusive). */

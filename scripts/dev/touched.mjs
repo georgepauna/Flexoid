@@ -16,15 +16,15 @@ const ALL = '*';
 const slots = (...names) => names.flatMap((s) => [`catalogue: catalogue: every ${s} builds`, `wear: condition: every ${s} builds`]);
 const AREAS = [
   // the body under everything, and how the tests are run
-  [/^src\/(Flexoid|index|node)\.ts$|^src\/core\/(rig|bones|turn|builder|params|math|prims|tube|solid|seat|weld)\.ts$|^src\/body\/(body|shoulder|lower|hip|foot)\.ts$/, [ALL]],
+  [/^src\/(Flexoid|index|node)\.ts$|^src\/core\/(rig|bones|turn|builder|params|math|prims|tube|solid|seat|weld)\.ts$|^src\/body\/(body|muscle|nape|shoulder|lower|hip|foot)\.ts$/, [ALL]],
   [/^(package-lock\.json|tsconfig\.json|vitest\.config\.\w+|tests\/kit\.ts)$/, [ALL]],
   // clothes: a file of one slot is that slot built, a file of many is the catalogue built
   [/^src\/parts\/(\w+)\.ts$/, (m) => ({ tops: slots('top'), bottoms: slots('bottom'), boots: slots('boots'), hats: slots('hat'), hair: slots('hair'), beards: slots('beard'), glasses: slots('glasses'), ears: slots('ears'), marks: slots('marks'), gloves: slots('gloves'), neck: slots('neck'), back: slots('back'), capes: [...slots('cape'), 'cloth'], limbs: [...slots('falseleg', 'falsehand', 'aid'), 'limbs'], gear: slots('arms', 'belt', 'harness', 'legs', 'neck') })[m[1]]],
   // (a part of any file may keep a thing: the test that every part that says so gives the point; the sporran went eight releases without)
-  [/^src\/parts\/(historic|medieval|nations|empire|future|ancient|prehistoric|modern|scifi|everyday|casual|sport|century|service|wear|tear|util|types|all)\.ts$/, ['catalogue: catalogue', 'catalogue: look', 'wear', 'carry: things kept on the body: gives a carry point']],
+  [/^src\/parts\/(historic|medieval|nations|empire|future|ancient|prehistoric|modern|scifi|everyday|casual|sport|century|service|wear|tear|util|types|drape|floor|tuck|all)\.ts$/, ['catalogue: catalogue', 'catalogue: look', 'wear', 'carry: things kept on the body: gives a carry point']],
   // (a preset named as another is hides it, and only the presets tests see that)
   [/^src\/parts\/(historic|medieval|nations|empire|future|ancient|prehistoric|modern|scifi)\.ts$/, ['presets', 'worlds', 'people: people: draws a face']],
-  [/^src\/parts\/util\.ts$/, ['cloth: cloth that hangs from the hips, where the thighs are lifted under it', 'carry: things kept on the body: leaves the front of a coat']],
+  [/^src\/parts\/(util|floor|tuck)\.ts$/, ['cloth: cloth that hangs from the hips, where the thighs are lifted under it', 'carry: things kept on the body: leaves the front of a coat']],
   [/^src\/parts\/(everyday|casual|sport|century|service|worlds|about|clash|all)\.ts$/, ['presets', 'worlds', 'people: people: has ordinary people', 'people: people: draws the people', 'limbs: a limb missing: is in the catalogue']],
   [/^src\/parts\/(pockets|things)\.ts$|^src\/carry\.ts$|^src\/anim\/(carry|handle|pockets)\.ts$/, ['carry']],
   [/^src\/(config|presets|random|catalogue)\.ts$/, ['presets', 'worlds', 'limbs: a limb missing: is in the catalogue']],

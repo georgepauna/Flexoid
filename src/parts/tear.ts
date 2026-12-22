@@ -204,7 +204,7 @@ export class Tears {
     }
     const holes = this.holes.filter((h) => h.tube === tube);
     if (holes.length) {
-      out.holes = holes;
+      out.holes = [...(o.holes ?? []), ...holes];
       changed = true;
       // enough rows that a hole has an edge to be cut along
       if (o.ks) {

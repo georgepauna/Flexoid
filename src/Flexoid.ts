@@ -7,6 +7,7 @@ import { buildRig, Rig } from './core/rig';
 import { armTurn } from './core/turn';
 import { buildBody, DEFAULT_FACE, FaceOptions } from './body/body';
 import { beforeEyes, eyeTexture, faceTextures, faceTexturesSliced, FM, HeadGrid } from './body/head';
+import { tuckCollar, tuckLegs, tuckWaist } from './parts/tuck';
 import { Cover, Ctx, getPart, madeAs, PartDef, SlotId, SLOTS, wornAs } from './parts/types';
 import { uncover } from './parts/tear';
 import { bustSpan, INK } from './parts/util';
@@ -1848,7 +1849,9 @@ export class Flexoid {
         c.begin(def, level, c.tears.conflict || !!redo?.keep, redo?.at ?? null);
         def.build(c);
       }
-      c.tears.fray(c.b);
+      c.tears.fray(c.b); // (first: the loose threads of a hem go into the boot with it)
+      if (slot === 'bottom') (tuckLegs(c, c.b), tuckWaist(c, c.b));
+      if (slot === 'top') tuckCollar(c, c.b);
       c.tears.clip(c.b);
       for (const b of c.apart?.values() ?? []) c.tears.clip(b);
       if (c.stumps.length && !LIMB_SLOTS.includes(slot as (typeof LIMB_SLOTS)[number])) for (const b of [c.b, ...(c.apart?.values() ?? [])]) amputate(c.stumps, slot, b, c.capped);

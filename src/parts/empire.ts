@@ -214,7 +214,7 @@ registerPart({
   walks: ['townsfolk', 'gentry', 'traveller'],
   frame: 'feminine',
   channels: { main: { label: 'Straw', color: '#d8bd7c', kind: 'straw' }, band: { label: 'Ribbon', color: '#6a8fb0', kind: 'cloth' }, ink: INK },
-  hat: { hair: 'tuck' },
+  hat: { hair: 'tuck', low: 0.5 },
   build(c) {
     const hs = c.d.hs, hd = c.rigid('Head'), t0 = lineOf(c) - 0.02, GAP = gapOf(c, t0), m = bandFrame(c, t0, GAP, { tilt: -14 });
     const limp = c.ragged ? 1 : 0;

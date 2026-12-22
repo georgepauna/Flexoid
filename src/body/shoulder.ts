@@ -24,7 +24,7 @@ const COLLAR = 0.09;
 export function shoulderBlend(c: Ctx): (p: Vector3, n: Vector3, info?: { past: number }) => number {
   const d = c.d;
   const arm = c.t.armL;
-  const ring = makeRing();
+  const ring = makeRing(), w = new Vector3();
   return (p, n, info) => {
     if (info) info.past = 0;
     const ax = Math.abs(p.x);
@@ -55,7 +55,11 @@ export function shoulderBlend(c: Ctx): (p: Vector3, n: Vector3, info?: { past: n
       arm.ring(arm.tOf(Math.max(ax + out * lift, d.shX - 0.045)), ring);
       const rz = p.z >= 0 ? ring.r[0] : ring.r[1];
       const ry = dy >= 0 ? ring.r[2] : ring.r[3];
-      const dist = q * (1 - 1 / Math.hypot(p.z / rz, dy / ry)) + SHOULDER_SINK;
+      // (with the muscle on it: the arc lands on the deltoid, not on the bare ring inside it)
+      const bare = q / Math.hypot(p.z / rz, dy / ry);
+      w.set(Math.max(ax + out * lift, d.shX - 0.045), d.shoulderY + ay * bare, az * bare);
+      arm.relief?.(w);
+      const dist = q - Math.hypot(w.y - d.shoulderY, w.z) + SHOULDER_SINK;
       const u = (R * (1 - cos) - dist) / sin;
       past = Math.max(0, u - uMax);
       // past the point where the arc lands on the arm the torso is under the arm's skin

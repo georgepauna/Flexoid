@@ -302,7 +302,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
       hat: 'crown',
       top: { id: 'dress', colors: { main: '#55357a' } },
       bottom: 'briefs',
-      boots: 'ankle',
+      boots: { id: 'heels', colors: { main: '#55357a', strap: '#d8b04a' } },
       gloves: 'long',
       cape: 'royal',
       neck: 'necklace',

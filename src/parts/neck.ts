@@ -43,6 +43,7 @@ export function neckBand(c: Ctx, channel: string, base: number, height = 0.003, 
 registerPart({
   id: 'scarf',
   slot: 'neck',
+  tags: ['wound'],
   ...filed('ancient medieval-modern wasteland'),
   label: 'Scarf',
   channels: { main: { label: 'Wool', color: '#c94f3d', kind: 'knit' }, trim: { label: 'Fringe', color: '#f0e6d0', kind: 'knit' }, ink: INK },
@@ -51,7 +52,7 @@ registerPart({
     const g = topLayer(c);
     // two thick turns resting on the shoulders
     c.loft('main', 'torso', {
-      from: t.m('collar', -0.004),
+      from: t.m('neckBase', -0.044),
       to: t.m('neckMid', 0.03),
       steps: 12,
       lipStart: 0.014,
@@ -59,13 +60,13 @@ registerPart({
       cols: 20,
       offset: (k, th) => {
         const wrap = Math.pow(Math.abs(Math.sin(Math.PI * (k * 2 + 0.07 * Math.sin(th * 2)))), 0.55);
-        return Math.max(0.01, (g + 0.004) * (1 - k * 1.3)) + 0.01 + 0.017 * wrap * (1 - 0.25 * k);
+        return Math.max(0.01, (g + 0.004) * (1 - k * 1.3)) + 0.009 + 0.021 * wrap * (1 - 0.3 * k);
       },
     });
     // one end hangs down the front, off to the character's right
     const gap = g + 0.011;
     const th = FRONT + 0.3;
-    const t0 = t.m('collar', 0.006);
+    const t0 = t.m('neckBase', -0.026);
     const t1 = t.m('chest', -0.07);
     strip(c, 'main', (f) => th - 0.06 * f, t0, t1, gap, (f) => 0.066 + 0.012 * f, 0.007);
     strip(c, 'trim', th - 0.06, t1 - 0.004 / t.length, t1 - 0.028 / t.length, gap, () => 0.072, 0.004);
@@ -75,12 +76,12 @@ registerPart({
       piping(c, 'trim', 'torso', (f) => [t1 - (0.026 + 0.03 * f) / t.length, a + 0.004 * Math.sin(i * 2.1) * f], gap + 0.004, (f) => 0.0036 * (1 - 0.45 * f), 3, 4);
     }
     // the folds of the turns, and the creases where the end leaves the knot
-    const c0 = t.m('collar', -0.004);
+    const c0 = t.m('neckBase', -0.044);
     const c1 = t.m('neckMid', 0.03);
     const roll = (thh: number, tt: number) => {
       const k = (tt - c0) / (c1 - c0);
       const wrap = Math.pow(Math.abs(Math.sin(Math.PI * (k * 2 + 0.07 * Math.sin(thh * 2)))), 0.55);
-      return Math.max(0.01, (g + 0.004) * (1 - k * 1.3)) + 0.01 + 0.017 * wrap * (1 - 0.25 * k) + 0.001;
+      return Math.max(0.01, (g + 0.004) * (1 - k * 1.3)) + 0.009 + 0.021 * wrap * (1 - 0.3 * k) + 0.001;
     };
     const list: [number, number, number, number][] = [];
     for (let i = 0; i < 7; i++) {

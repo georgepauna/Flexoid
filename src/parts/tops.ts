@@ -1,10 +1,10 @@
 import { Vector3 } from 'three';
 import { BONE_COUNT, BONE_INDEX, Skin } from '../core/bones';
-import { loft, sweep } from '../core/builder';
-import { DEG, lerp, smoothstep, TAU } from '../core/math';
+import { loft, LoftHole, LoftOpts, sweep } from '../core/builder';
+import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { ball, facing, xf } from '../core/prims';
 import { Ctx, Cover, registerPart } from './types';
-import { BACK, band, creases, finer, FRONT, HIP_LENGTH, INK, OWN_THIGH, joint, LAYER, near, patch, piping, pleatLines, ridge, rivets, shoulderCaps, skinAt, skirt, skirtLines, spread, strokes, torsoEase, torsoStrokes, underBriefs, underBriefsCovers } from './util';
+import { BACK, band, creases, finer, FRONT, HIP_LENGTH, INK, OWN_THIGH, joint, LAYER, near, patch, piping, pleatLines, ridge, rivets, armholeSeam, shoulderCaps, shoulderPoint, sleeveTube, skinAt, skirt, skirtLines, spread, strokes, torsoEase, torsoStrokes, underBriefs, underBriefsCovers } from './util';
 import { buckle } from './bottoms';
 import { INSIDE_POCKETS, insidePocket } from './pockets';
 import { filed } from './worlds';
@@ -29,22 +29,106 @@ export function vneck(c: Ctx, depth: number, width = 0.75): Line {
   };
 }
 
-/** Sleeveless top edge: straps over the shoulders, scooped for the neck and cut away for the arms. */
-export function strapLine(c: Ctx, arm = 0.125, front = 0.06, back = 0.03, reach = 1.0): Line {
-  const t = c.t.torso;
+/** How a sleeveless top is cut: the line of its neck right round, over the shoulders, and the armholes, each a closed line of its own. */
+export interface Cut {
+  neck: Line;
+  holes: LoftHole[];
+  /** The edge of each armhole, once round (f 0..1): t, theta. */
+  rims: ((f: number) => [number, number])[];
+  /** The upper edge of the armhole at an angle, over the shoulder: what a strap there starts from (-1 where there is no armhole). */
+  over: (theta: number) => number;
+}
+export type StrapLine = Line & { cut?: Cut };
+
+/**
+ * Sleeveless top edge: straps over the shoulders, scooped for the neck and cut away for the arms. As a line it is the
+ * upper edge of the front, the back and the sides under the arms; its `cut` is the whole of it, with the straps, which
+ * `bodice`, `collarTrim` and `edging` draw. `strap`: how broad they are over the shoulder (metres).
+ */
+export function strapLine(c: Ctx, arm = 0.125, front = 0.06, back = 0.03, reach = 1.0, strap = 0.036): StrapLine {
+  const t = c.t.torso, E = 2.3;
   // the armholes are cut well clear of the arm roots, leaving straps that sit nearer the neck
-  return (theta) => t.m('collar', 0.012 - arm * (near(theta, 0, reach) + near(theta, Math.PI, reach)) - front * near(theta, FRONT, 0.9) - back * near(theta, BACK, 0.9));
+  const line: StrapLine = (theta) => t.m('collar', 0.012 - arm * (near(theta, 0, reach) + near(theta, Math.PI, reach)) - front * near(theta, FRONT, 0.9) - back * near(theta, BACK, 0.9));
+  const top = 0.052 - strap, mid = (top + 0.012 - arm) / 2, h = (top - 0.012 + arm) / 2, a = 0.84 * reach, wide = strap / 0.15;
+  const from = (th: number) => { const d = Math.abs(((th % Math.PI) + Math.PI) % Math.PI); return Math.min(d, Math.PI - d); };
+  const arch = (d: number, half: number, high: number) => (d >= half ? 0 : high * Math.pow(1 - Math.pow(d / half, E), 1 / E));
+  const L = t.length, tm = t.m('collar', mid);
+  const side = (th: number, k: number) => { const d = Math.abs(((th - k + Math.PI) % TAU + TAU) % TAU - Math.PI); return arch(d, a, h) / L; };
+  line.cut = {
+    // scooped at the front and the back, and never nearer an armhole than the strap is wide
+    neck: (th) => {
+      const f = near(th, FRONT, 1.25), b = near(th, BACK, 1.25);
+      const scoop = 0.052 - f * (0.04 + front) - b * (0.04 + back), over = arch(from(th), a + wide, h + strap);
+      return t.m('collar', over > 0 ? Math.max(scoop, mid + over) : scoop);
+    },
+    holes: [0, Math.PI].map((k) => ({ t: tm, half: (th: number) => side(th, k) })),
+    rims: [0, Math.PI].map((k) => (f: number): [number, number] => {
+      const u = f * TAU, x = Math.cos(u), y = Math.sin(u), q = 2 / E;
+      return [tm + (Math.sign(y) * h * Math.pow(Math.abs(y), q)) / L, k + Math.sign(x) * a * Math.pow(Math.abs(x), q)];
+    }),
+    over: (th) => (from(th) < a ? tm + arch(from(th), a, h) / L : -1),
+  };
+  return line;
 }
 
-/** The torso part of a garment, from a hem height (t) up to a neckline. */
-export function bodice(c: Ctx, channel: string, hem: number, neck: Line, offset: number | ((k: number, theta: number, t: number) => number), theta?: [number, number], rows = 28, cols?: number): void {
-  c.loft(channel, 'torso', { from: () => hem, to: neck, offset, lipStart: 0.007, lipEnd: 0.006, rows, theta, cols });
+/** A top on one strap, over the left shoulder (`line`): its edge comes down from there to `edge` on the right. */
+export function oneStrap(line: StrapLine, edge: Line): StrapLine {
+  const cut = line.cut!, left = (th: number) => smoothstep(-0.2, 0.4, Math.cos(th));
+  const one: StrapLine = (th) => lerp(edge(th), Math.max(edge(th), line(th)), left(th));
+  one.cut = { neck: (th) => lerp(edge(th), Math.max(edge(th), cut.neck(th)), left(th)), holes: cut.holes.slice(0, 1), rims: cut.rims.slice(0, 1), over: (th) => (Math.cos(th) > 0 ? cut.over(th) : -1) };
+  return one;
 }
 
-/** A ribbed band that follows a neckline. */
-export function collarTrim(c: Ctx, channel: string, neck: Line, offset: number, height = 0.014): void {
-  const L = c.t.torso.length;
-  c.loft(channel, 'torso', { from: (th) => neck(th) - height / L, to: (th) => neck(th) + 0.004 / L, steps: 4, offset: (k) => offset + 0.0015 + 0.004 * Math.sin(Math.PI * k) });
+/** A band of cloth from `lo` to `hi` round the body that goes over the left shoulder: gathered there to the width of a strap (`line`), clear of the arm. */
+export function overLeft(line: StrapLine, lo: Line, hi: Line): { lo: Line; hi: Line } {
+  const cut = line.cut!, low: Line = (th) => Math.max(lo(th), Math.cos(th) > 0 ? cut.over(th) : -1);
+  return { lo: low, hi: (th) => Math.max(low(th) + 0.004, lerp(hi(th), cut.neck(th), smoothstep(0.1, 0.6, Math.cos(th)))) };
+}
+
+/** Cloth on the trunk that goes over the shoulders: laid on the skin as it runs out onto the arm. */
+export const overShoulder = (c: Ctx, offset: number | ((k: number, theta: number, t: number) => number)): Pick<LoftOpts, 'offset' | 'warp'> => {
+  const at = shoulderPoint(c), top = c.d.shoulderY, off = typeof offset === 'function' ? offset : () => offset;
+  return { offset, warp: (p, k, th, t) => { if (Math.abs(p.y - top) < 0.15) at(th, t, off(k, th, t), p); } };
+};
+
+/** The torso part of a garment, from a hem height (t) up to a neckline. Sleeveless (`strapLine`), its armholes are cut through it. */
+export function bodice(c: Ctx, channel: string, hem: number, neck: StrapLine, offset: number | ((k: number, theta: number, t: number) => number), theta?: [number, number], rows = 28, cols?: number): void {
+  const cut = neck.cut;
+  if (!cut) return void c.loft(channel, 'torso', { from: () => hem, to: neck, offset, lipStart: 0.007, lipEnd: 0.006, rows, theta, cols });
+  // rows close enough at the shoulders to round them
+  const r = Math.round(rows * 1.5), n = Math.round(r * 0.45), k0 = clamp((c.t.torso.m('chest', 0.04) - hem) / (cut.neck(0) - hem), 0, 0.8);
+  const ks = [...Array.from({ length: r - n }, (_, i) => (k0 * i) / (r - n)), ...Array.from({ length: n + 1 }, (_, i) => k0 + ((1 - k0) * i) / n)];
+  c.loft(channel, 'torso', { from: () => hem, to: cut.neck, ...overShoulder(c, offset), holes: cut.holes, lipStart: 0.007, lipEnd: 0.004, ks, theta, cols: Math.max(cols ?? 0, 60) });
+  const off = typeof offset === 'function' ? offset : () => offset;
+  rims(c, channel, cut, (th, t) => off(clamp((t - hem) / (cut.neck(th) - hem), 0, 1), th, t) - 0.0012, 0.0022);
+}
+
+/** A cord round each armhole of a cut. */
+function rims(c: Ctx, channel: string, cut: Cut, off: Fit, radius: number): void {
+  const at = shoulderPoint(c), held = c.held(c.t.torso), N = 40;
+  for (const rim of cut.rims) {
+    const pts: Vector3[] = [], skins: Skin[] = [];
+    for (let i = 0; i < N; i++) {
+      const [t, th] = rim(i / N), p = at(th, t, off(th, t), new Vector3()), s = skinAt(c.t.torso, t);
+      held?.(s, 0, th, t, p);
+      pts.push(p), skins.push(s);
+    }
+    sweep(c.m(channel), pts, radius, (_p, f) => skins[Math.round(f * N) % N], { closed: true, cols: 5 });
+  }
+}
+
+/** A cord along the edge of a top: its neckline, and the armholes of a sleeveless one. */
+export function edging(c: Ctx, channel: string, neck: StrapLine, offset: number, radius: number): void {
+  const L = c.t.torso.length, line = neck.cut?.neck ?? neck;
+  piping(c, channel, 'torso', (f) => [line(f * TAU) - 0.002 / L, f * TAU], offset, radius, 48, 4);
+  if (neck.cut) rims(c, channel, neck.cut, () => offset, radius);
+}
+
+/** A ribbed band that follows a neckline, and binds the armholes of a sleeveless top. */
+export function collarTrim(c: Ctx, channel: string, neck: StrapLine, offset: number, height = 0.014): void {
+  const L = c.t.torso.length, line = neck.cut?.neck ?? neck;
+  c.loft(channel, 'torso', { from: (th) => line(th) - height / L, to: (th) => line(th) + 0.004 / L, steps: 4, ...(neck.cut ? { cols: 60 } : {}), offset: (k) => offset + 0.0015 + 0.004 * Math.sin(Math.PI * k) });
+  if (neck.cut) rims(c, channel, neck.cut, () => offset + 0.0008, Math.min(0.0045, 0.0018 + height * 0.2));
 }
 
 /** Sleeves on both arms, from inside the shoulder to a point on the arm tube. */
@@ -86,20 +170,21 @@ export function fitted(c: Ctx, base: number, o: { tight?: number; slack?: number
   };
 }
 
-/** Fitted sleeves on both arms, with their seams and fold lines drawn in the `ink` channel. */
-export function fittedSleeves(c: Ctx, channel: string, to: number, off: Fit, o: { lip?: number; ink?: string; neck?: Line } = {}): void {
+/** Fitted sleeves on both arms, with their seams and fold lines drawn in the `ink` channel. `halves`: the channel of the body on each side, for a garment of two colours (`channel` is then the left sleeve's, `right` the other's). */
+export function fittedSleeves(c: Ctx, channel: string, to: number, off: Fit, o: { lip?: number; ink?: string; neck?: Line; halves?: { L: string; R: string }; right?: string } = {}): void {
   const arm = c.t.armL;
   const L = arm.length;
   const el = arm.m('elbow');
   const long = to > el;
-  const seam = arm.m('shoulder', 0.016);
-  shoulderCaps(c, channel, (ax) => off(90 * DEG, arm.tOf(Math.max(ax, c.d.shX))) - 0.003, o.neck);
+  const cap = (ax: number) => off(90 * DEG, arm.tOf(Math.max(ax, c.d.shX)));
+  if (o.halves) for (const side of ['L', 'R'] as const) shoulderCaps(c, o.halves[side], cap, o.neck, false, side);
+  else shoulderCaps(c, channel, cap, o.neck);
+  if (o.ink) armholeSeam(c, o.ink, off);
   c.sides((side) => {
     const tube = c.tube('arm', side);
-    c.loft(channel, tube, { from: 0, to, offset: (_k, th, t) => off(th, t), lipEnd: o.lip ?? 0.006, rows: long ? finer(arm, el, 24) : 24 });
+    sleeveTube(c, side === 'R' && o.right ? o.right : channel, tube, to, off, { lip: o.lip, rows: long ? finer(arm, el, 24) : 24 });
     if (!o.ink) return;
-    // the armhole seam, then the folds: out of the armpit, round the elbow, bunched above the cuff
-    strokes(c, o.ink, tube, off, [[seam, seam, 0, TAU]], { taper: false, width: 0.002, n: 16 });
+    // the folds: out of the armpit, round the elbow, bunched above the cuff
     strokes(c, o.ink, tube, off, [
       [arm.m('shoulder', 0.03), arm.m('shoulder', 0.075), 285 * DEG, 372 * DEG],
       [arm.m('shoulder', 0.034), arm.m('shoulder', 0.06), 255 * DEG, 185 * DEG],
@@ -843,12 +928,12 @@ registerPart({
       const k = smoothstep(el - 0.06 / AL, end, tt);
       return O - 0.007 + 0.016 * k + 0.075 * Math.pow(k, 1.6) * Math.pow(near(th, 270 * DEG, 1.5), 1.3);
     };
-    shoulderCaps(c, 'main', bell(90 * DEG, arm.m('shoulder')) - 0.003, neck);
+    shoulderCaps(c, 'main', bell(90 * DEG, arm.m('shoulder')), neck);
+    armholeSeam(c, 'ink', bell);
     c.sides((side) => {
       const tube = c.tube('arm', side);
-      c.loft('main', tube, { from: 0, to: end, offset: (_k, th, tt) => bell(th, tt), lipEnd: 0.008, rows: 28 });
+      sleeveTube(c, 'main', tube, end, bell, { lip: 0.008, rows: 28 });
       c.loft('trim', tube, { from: end - 0.03 / AL, to: end + 0.002 / AL, steps: 3, offset: (_k, th, tt) => bell(th, Math.min(tt, end)) + 0.003 });
-      strokes(c, 'ink', tube, bell, [[arm.m('shoulder', 0.016), arm.m('shoulder', 0.016), 0, TAU]], { taper: false, width: 0.002, n: 16 });
       joint(c, 'ink', tube, el, 0, bell, { count: 3, reach: 0.04, arc: 1.2 });
       strokes(c, 'ink', tube, bell, [
         [el + 0.02 / AL, end - 0.05 / AL, 235 * DEG, 250 * DEG],

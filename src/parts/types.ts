@@ -1,12 +1,13 @@
 import { Matrix4, Vector3 } from 'three';
 import { BoneName, Skin } from '../core/bones';
 import { CarryId, carryTurn, Kept } from '../carry';
-import { loft, LoftOpts, MeshBuilder, rigid, Sink } from '../core/builder';
+import { loft, LoftGrid, LoftOpts, MeshBuilder, rigid, Sink } from '../core/builder';
 import { Dims, Rig, TubeName } from '../core/rig';
 import { Tube } from '../core/tube';
-import { smoothstep, TAU } from '../core/math';
+import { clamp, smoothstep, TAU } from '../core/math';
 import { shoulderSkin, ShoulderSkin } from '../body/shoulder';
 import { hipSkin, HipSkin } from '../body/hip';
+import { CAP, capped, CAP_COLS, Floor, floorOf, laid } from './floor';
 import { Limb, Tears } from './tear';
 import { LIMB_SLOTS, stumpCap, Stump, trimLoft } from '../limbs';
 import { Among, Asked, asked, belongs, erasIn, erasOf, Filed, Theme, themesOf } from './worlds';
@@ -120,7 +121,7 @@ export interface PartDef extends Filed {
   build(c: Ctx): void;
   covers?(c: Ctx): Cover[];
   /** Hats, and masks that cover the head: where it sits and how it treats hair. */
-  hat?: { line?: number; hair?: 'keep' | 'tuck' | 'hide'; hidesEars?: boolean };
+  hat?: { line?: number; hair?: 'keep' | 'tuck' | 'hide'; hidesEars?: boolean; low?: number };
   /** Tags other parts can react to (e.g. "hood", "longsleeve"). */
   tags?: string[];
   /** The themes its eras come to, filled in when it is registered. A part written with themes and no eras gets the eras from them (`historic` is the five from `medieval` to `machine`). */
@@ -183,6 +184,9 @@ export class Ctx {
     this.condition = condition;
     this.tears = new Tears(this);
     this.cut = [];
+    this.bodies.clear();
+    this.floors = [];
+    this.shoulderCloth = null;
     this.kept = [];
     this.capped = new Map();
     if (keepHem) this.tears.keep('torso');
@@ -400,9 +404,11 @@ export class Ctx {
   tube(name: 'arm' | 'hand' | 'leg' | 'foot', side: Side): Tube {
     return this.t[(name + side) as TubeName];
   }
-  loft(channel: string, tube: Tube | TubeName, o: LoftOpts): void {
+  /** Draw a piece on a tube of the body, torn and laid on what it is sewn to; tells where its points are (null where a limb is missing). */
+  loft(channel: string, tube: Tube | TubeName, o: LoftOpts): LoftGrid | null {
+    let drawn: LoftGrid | null = null;
     const tb = typeof tube === 'string' ? this.t[tube] : tube;
-    const defCols: Record<string, number> = { torso: 28, neck: 14, head: 24, arm: 14, hand: 12, leg: 16, foot: 14 };
+    const defCols: Record<string, number> = { torso: 36, neck: 14, head: 24, arm: 14, hand: 12, leg: 16, foot: 14 };
     const base = defCols[tb.name.replace(/[LR]$/, '')] ?? 16;
     const r = o.rows ?? 18;
     const rows = typeof r === 'function' ? (t: number) => r(t) * this.detail : r * this.detail;
@@ -439,17 +445,32 @@ export class Ctx {
         const [th0, th1] = opts.theta ?? [0, TAU];
         const a = typeof opts.from === 'function' ? opts.from((th0 + th1) / 2) : (opts.from ?? 0);
         const b = typeof opts.to === 'function' ? opts.to((th0 + th1) / 2) : (opts.to ?? 1);
-        if ((b - a) * tb.length > 0.2) this.facets = { from: th0, step: (th1 - th0) / opts.cols };
+        if ((b - a) * tb.length > 0.2) {
+          this.facets = { from: th0, step: (th1 - th0) / opts.cols };
+          const off = opts.offset ?? 0;
+          // (an edge may be a line of its own: how far up the piece a place is goes by the edges at that angle)
+          const at = (e: number | ((th: number) => number) | undefined, th: number, or: number) => (typeof e === 'function' ? e(th) : (e ?? or));
+          const own = typeof off === 'function' ? (th: number, t: number) => { const u = at(opts.from, th, 0); return off(clamp((t - u) / Math.max(1e-4, at(opts.to, th, 1) - u), 0, 1), th, t); } : () => off;
+          // (a strip of the same cloth laid down the front is not the body)
+          if (th1 - th0 > 2.5 || !this.bodies.has(channel)) this.bodies.set(channel, { off: own, sink, from: sink.count, to: sink.count });
+        }
       }
       // on a limb that is missing the piece ends at the stump, and cloth is closed over it
       const cut = this.part && this.stumps.length && !LIMB_SLOTS.includes(this.part.slot as (typeof LIMB_SLOTS)[number]) ? trimLoft(this.stumps, this.part.slot, tb, opts) : { o: opts, cap: null };
       if (!cut) return;
-      loft(sink, tb, cut.o);
+      const long = this.bodies.get(channel), on = tb === this.t.torso && long?.sink === sink && long.from === sink.count ? long : null;
+      const grid = loft(sink, tb, this.part && !o.warp ? laid(this.floors, tb, { ...cut.o, skin: o.skin }, skin) : cut.o);
+      drawn = grid;
+      // (a piece shaped by a warp alone has no gap to tell what lies on it by)
+      const floor = this.part && channel !== 'ink' && !(o.warp && o.offset === undefined) && floorOf(tb, sink, cut.o, grid);
+      if (floor) this.floors.push(tb === this.t.torso ? { ...floor, seen: (p) => 1 - capped(this.d, p, 0.012), round: (p, th) => smoothstep(this.d.shoulderY - 0.19, this.d.shoulderY - 0.127, p.y) * smoothstep(CAP.sweep + 0.1, CAP.sweep, Math.asin(Math.min(1, Math.abs(Math.sin(th))))), cloth: CAP_COLS } : floor);
+      if (on) on.to = sink.count;
       if (cut.cap && (this.part!.slot === 'top' || this.part!.slot === 'bottom')) {
         const from = sink.count;
         if (stumpCap(sink, cut.cap, opts, opts.cols ?? 16)) this.capped.set(sink, [...(this.capped.get(sink) ?? []), from, sink.count]);
       }
     });
+    return drawn;
   }
   /**
    * Whatever is worn over the shoulder or the hip moves with it the way the skin does: the weights of a piece on
@@ -462,8 +483,14 @@ export class Ctx {
     const ss = this.shoulders;
     return tb === this.t.torso ? (s, _k, _th, _t, p) => (ss.torso(s, p), hs.torso(s, p)) : (s, _k, _th, _t, p) => ss.arm(s, p);
   }
+  /** The cloth drawn so far in this part, for what is sewn to it to lie on (parts/floor.ts). */
+  floors: Floor[] = [];
   /** The columns of the last long piece lofted on the torso: where its flat faces begin, and how wide they are (see piping). */
   facets: { from: number; step: number } | null = null;
+  /** The last long piece lofted on the torso in each channel, its gap and its points: the body of a garment, which its shoulders run on from (`shoulderCaps`). */
+  bodies = new Map<string, { off: (theta: number, t: number) => number; sink: Sink; from: number; to: number }>();
+  /** The cloth over the shoulder of the garment being built (`shoulderCaps` leaves it for its sleeves). */
+  shoulderCloth: ((x: number, theta: number) => number) | null = null;
   private shoulder?: ShoulderSkin;
   private hips?: HipSkin;
   /** How the skin by the shoulder is shared between the trunk, the collar bone and the arm: the one field the skin and whatever is worn there share. */

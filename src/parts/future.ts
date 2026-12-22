@@ -4,9 +4,9 @@ import { ball, facing } from '../core/prims';
 import type { FlexoidConfig } from '../config';
 import { registerPart } from './types';
 import { BACK, band, FRONT, HIP_LENGTH, INK, LAYER, near, OWN_THIGH, patch, piping, pleatLines, ridge, rivets, skirt, skirtLines, SkirtOpts, strokes, torsoEase, underBriefs, underBriefsCovers } from './util';
-import { armCover, bodice, bodyLines, bustLines, collarTrim, Fit, fitted, fittedSleeves, Line, neckline, strapLine, torsoCover, vneck } from './tops';
+import { armCover, bodice, bodyLines, bustLines, collarTrim, edging, Fit, fitted, fittedSleeves, Line, neckline, strapLine, torsoCover, vneck } from './tops';
 import { dome, gapOf, lineOf } from './hats';
-import { hairOffsetAt, onHead } from './hair';
+import { onHead, overHair } from './hair';
 import { Gap } from './gear';
 import { holes, noseClear } from './modern';
 import { coatCovers, longCoat } from './casual';
@@ -202,7 +202,7 @@ registerPart({
     const V = O + 0.008, crop = t.m('waist', 0.02), line = strapLine(c, 0.09, 0.07, 0.04);
     bodice(c, 'main', crop, line, V);
     piping(c, 'strap', 'torso', (f) => [crop + 0.004 / L, f * TAU], V + 0.0006, 0.0034, 44, 4);
-    piping(c, 'strap', 'torso', (f) => [line(f * TAU) - 0.003 / L, f * TAU], V + 0.0006, 0.003, 48, 4);
+    edging(c, 'strap', line, V + 0.0006, 0.003);
     const n = c.torn ? 2 : 3;
     for (let i = 0; i < n; i++) {
       const th = FRONT + (i - 1) * 0.5, p0 = crop + 0.012 / L, p1 = crop + 0.085 / L;
@@ -635,8 +635,8 @@ registerPart({
         c.loft('plate', tube, { from: a0, to: a1, theta: [-15 * DEG, 195 * DEG], rows: 10, cols: 14, lipStart: 0.005, lipEnd: 0.005, offset: (k) => O + 0.004 + 0.011 * Math.sin(Math.PI * Math.min(1, k * 1.3)) });
         for (const f of [0.45, 0.72]) strokes(c, 'ink', tube, O + 0.013 - 0.004 * f, [[lerp(a0, a1, f), lerp(a0, a1, f), 0, Math.PI]], { taper: false, width: 0.0015, n: 10 });
       }
-      band(c, 'plate', tube, a1 + 0.012 / AL, el - 0.045 / AL, sl(0, el) + 0.002, 0.003);
-      band(c, 'plate', tube, el + 0.045 / AL, end - 0.012 / AL, sl(0, end) + 0.002, 0.0035);
+      band(c, 'plate', tube, a1 + 0.012 / AL, el - 0.045 / AL, sl(0, el) + 0.0035, 0.003);
+      band(c, 'plate', tube, el + 0.045 / AL, end - 0.012 / AL, sl(0, end) + 0.0045, 0.0035);
       for (const d of [-0.02, 0, 0.02]) strokes(c, 'ink', tube, (th, tt) => sl(th, tt) + 0.0005, [[el + d / AL, el + d / AL, 0, TAU]], { taper: false, width: 0.0013, n: 14 });
     });
   },
@@ -661,7 +661,7 @@ registerPart({
     const tTop = Math.min(0.78, head.m('hatLine') + 0.03);
     const top = (th: number) => tTop - (tTop - te - 0.03) * Math.pow(dth(th), 4);
     const bot = (th: number) => 0.02 + (te - 0.08) * Math.pow(dth(th), 4);
-    const off: Gap = (th, t) => Math.max(0.007 * hs + 1.05 * nose(th, t), hairOffsetAt(c, t, th) + 0.003 * hs);
+    const off: Gap = (th, t) => Math.max(0.007 * hs + 1.05 * nose(th, t), overHair(c, t, th) * 1.25 + 0.004 * hs);
     const H = holes(te, [-0.4, 0.4].map((a) => ({ at: FRONT + a, w: 0.2, up: 0.03, down: 0.026 })));
     c.loft('main', 'head', { from: bot, to: H.bottom, theta: arc, steps: 12, cols: 44, lipStart: 0.005, offset: (_k, th, t) => off(th, t) });
     c.loft('main', 'head', { from: H.top, to: top, theta: arc, steps: 9, cols: 44, lipEnd: 0.005, offset: (_k, th, t) => off(th, t) });
@@ -974,7 +974,7 @@ registerPart({
   tags: ['outer', 'skirted', 'sleeves', 'lowneck'],
   channels: { main: { label: 'Gown', color: '#5a1f2a' }, trim: { label: 'Collar & edging', color: '#d9c48a' }, plate: { label: 'Girdle', color: '#b89a52', kind: 'metal' }, glow: { ...GLOW, label: 'Stone', color: '#7fe0ff' }, ink: INK },
   build(c) {
-    const t = c.t.torso, L = t.length, arm = c.t.armL, O = LAYER.outer - 0.006;
+    const t = c.t.torso, L = t.length, arm = c.t.armL, O = LAYER.outer - 0.005;
     const fit: Fit = () => O;
     const neck = vneck(c, 0.12, 0.42), waist = t.m('waist', -0.03);
     underBriefs(c, 'main');
@@ -995,9 +995,9 @@ registerPart({
     band(c, 'plate', 'torso', t.m('waist', -0.05), t.m('waist', -0.012), O + 0.004, 0.003);
     rivets(c, 'glow', 'torso', t.m('waist', -0.031), [FRONT], O + 0.009, c.torn ? 0.006 : 0.012);
     const sl = fitted(c, O - 0.003, { tight: 0.005, slack: 0.006 });
-    fittedSleeves(c, 'main', arm.m('wrist', 0.01), sl, { ink: 'ink', neck, lip: 0.005 });
+    fittedSleeves(c, 'main', arm.m('wrist', -0.006), sl, { ink: 'ink', neck, lip: 0.005 });
   },
-  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.03), c.t.torso.m('chest', 0)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('wrist', 0.01))],
+  covers: (c) => [torsoCover(c, c.t.torso.m('waist', -0.03), c.t.torso.m('chest', 0)), ...underBriefsCovers(c), ...armCover(c.t.armL.m('wrist', -0.006))],
 });
 
 registerPart({

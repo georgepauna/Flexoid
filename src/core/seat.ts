@@ -5,10 +5,11 @@ import { makeRing, Tube } from './tube';
 
 /**
  * The curves where the trunk runs into a thigh, for tuning: how wide the hollow is that the two meet in (metres).
+ * `fold` is it under the inner half of a cheek, `cheek` further out.
  * Under the seat it is a fold; in the groin and at the side of the hip a wide sweep, and wider still in the middle
  * of the front, where the two groins run together over the wedge the trunk ends in (`pubis`).
  */
-export const HOLLOW = { fold: 0.008, groin: 0.022, pubis: 0.045, flank: 0.034 };
+export const HOLLOW = { fold: 0.01, cheek: 0.03, groin: 0.022, pubis: 0.045, flank: 0.036 };
 
 /**
  * The cheeks of a full seat, for tuning: what they are at the top of the Seat slider (reference metres, for hips of
@@ -66,8 +67,9 @@ export function hipsSolid(torso: Tube, leg: Tube, cheeks: Cheeks | null): Hips {
     T: ball ? (q) => smin(trunk(q), ball(q), CHEEK.join) : trunk,
     L: solid(leg),
     wide(q) {
-      const x = Math.abs(q.x), k = lerp(HOLLOW.fold, HOLLOW.groin, smoothstep(-0.05, 0.03, q.z));
-      return lerp(lerp(k, HOLLOW.pubis, smoothstep(0.01, 0.045, q.z) * (1 - smoothstep(0.035, 0.075, x))), HOLLOW.flank, smoothstep(0.55, 0.9, x / half));
+      // (the fold under a cheek is of its inner half: further out the seat runs over into the thigh)
+      const x = Math.abs(q.x), k = lerp(lerp(HOLLOW.fold, HOLLOW.cheek, smoothstep(0.3, 0.75, x / half)), HOLLOW.groin, smoothstep(-0.05, 0.03, q.z));
+      return lerp(lerp(k, HOLLOW.pubis, smoothstep(0.01, 0.045, q.z) * (1 - smoothstep(0.035, 0.075, x))), HOLLOW.flank, smoothstep(0.55, 0.95, x / half));
     },
   };
 }

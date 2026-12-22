@@ -150,6 +150,12 @@ AGE=child npx tsx scripts/dev/people-spec.ts /tmp/kids.json modern townsfolk 8
 npx tsx scripts/dev/walks.ts wasteland townsfolk
 ```
 
+`scripts/dev/fit.ts` finds bare skin that comes out through what is worn over it, for a part, a slot or the whole library, on the bodies and in the clips named; it prints the area in cm² and where it is worst. An open edge always shows a little; look for a strap, a collar or a seat that has gone under. Four quarters run side by side (`--part 0/4`), and the library on one body takes about a minute and a half:
+
+```bash
+npx tsx scripts/dev/fit.ts top 0.5 usual,fem TPose,Run
+```
+
 `scripts/dev/marks.ts` prints what the feet and hands of every clip do, or of the clips named with a table over time, for writing and checking the `marks` in `CLIP_INFO` (see `docs/ANIMATION.md`).
 
 `scripts/dev/aid.ts` prints what a walking aid does in the clips named, as baked for a body: how high its foot goes, in how many frames it stands on the ground and how fast it slides there, how far the wrist jumps from one frame to the next, how much of the arm's length is used and whether the clip is played mirrored (`npx tsx scripts/dev/aid.ts stick Idle,Walk,Run,Sit,Wave usual,elder,child`; see `docs/ANIMATION.md`, "A walking aid").

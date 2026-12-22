@@ -73,8 +73,10 @@ const BUILD: Record<Build, Sliders> = {
   heroic: {},
 };
 /** What a frame or an age does to a build: factors on the sliders, and what is added to those that run either side of 0. */
-const FEMININE: Sliders = { height: 0.94, shoulders: 0.9, chest: 0.94, waist: 0.92, hips: 1.08, arms: 0.88, hands: 0.93, feet: 0.92, jaw: 0.88, noseSize: 0.85, eyeSize: 1.06, chin: 0.86, lips: 1.14, cheeks: 1.06, noseWidth: 0.93 };
+const FEMININE: Sliders = { height: 0.94, shoulders: 0.9, chest: 0.94, waist: 0.88, hips: 1.08, arms: 0.88, hands: 0.93, feet: 0.92, jaw: 0.88, noseSize: 0.85, eyeSize: 1.06, chin: 0.86, lips: 1.14, cheeks: 1.06, noseWidth: 0.93 };
 const FEMININE_ADD: Sliders = { eyeTilt: 0.25 };
+/** How rounded the seat of a grown woman is. */
+const SEAT: Record<Build, number> = { slight: 1.1, average: 1.2, athletic: 1.25, heavy: 1.3, heroic: 1.25 };
 const BUST: Record<Build, number> = { slight: 0.35, average: 0.5, athletic: 0.42, heavy: 0.72, heroic: 0.55 };
 // a child's face is round where an adult's is long: full cheeks down to a small chin, a short nose turned up, a small mouth
 const CHILD: Sliders = { headSize: 1.32, legLength: 0.86, armLength: 0.96, shoulders: 0.84, chest: 0.88, hips: 0.95, arms: 0.88, legs: 0.9, neckLength: 0.78, jaw: 0.86, eyeSize: 1.16, noseSize: 0.5, earSize: 1.06, faceWidth: 1.05, cheeks: 1.4, chin: 0.68, noseWidth: 0.92, lips: 0.74, mouthWidth: 0.86 };
@@ -108,6 +110,7 @@ export function personBody(person: Person = {}): BodyParams {
     // a child's frame is nearly the same either way
     times(FEMININE, FEMININE_ADD, age === 'child' ? 0.25 : 1);
     out.bust = age === 'child' ? 0 : BUST[build];
+    if (age === 'adult') out.seat = SEAT[build];
   }
   if (age === 'child') {
     times(CHILD, CHILD_ADD);

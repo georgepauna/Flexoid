@@ -6,6 +6,7 @@ import { Bust, makeBust } from './bust';
 import { Cheeks, makeCheeks, seatRelief } from './seat';
 import { lerp, saturate, smoothstep } from './math';
 import { smin } from './solid';
+import { armRelief, legRelief, trunkRelief } from '../body/muscle';
 import { BONE_INDEX } from './bones';
 
 export type TubeName = 'torso' | 'neck' | 'head' | 'armL' | 'armR' | 'handL' | 'handR' | 'legL' | 'legR' | 'footL' | 'footR';
@@ -101,7 +102,7 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
   // and oversized hands, forearms, calves and feet. The sliders work on top.
   const sh = P.shoulders * 1.17;
   const ch = P.chest * 1.1;
-  const wa = P.waist * 0.86;
+  const wa = P.waist * 0.93;
   const hi = P.hips * 0.94;
   const LEG = P.legLength * 1.05;
   const mix = lerp;
@@ -202,12 +203,12 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
 
   // ---- torso ---------------------------------------------------------------
   const neckTop = headY + 0.045 * hs;
-  const nbY = shoulderY + 0.1;
+  const nbY = shoulderY + 0.112;
   const nmY = Math.max(nbY + 0.012, (neckY + headY) / 2);
   const nk = Math.pow(hs, 0.5);
   // a slight jaw and a slight build carry a slimmer neck
   // (a narrow or gaunt face sits on a thinner neck, or the neck would stand out beside the jaw)
-  const nw = 0.9 * lerp(1, Math.min(P.jaw, 1.15), 0.5) * (1 - 0.07 * Math.min(1, bust * 2)) * lerp(1, Math.min(1, P.faceWidth), 0.8) * (1 + 0.2 * Math.min(0, P.cheeks - 1));
+  const nw = 1.06 * lerp(1, Math.min(P.jaw, 1.15), 0.5) * (1 - 0.17 * Math.min(1, bust * 2)) * lerp(0.86, 1, saturate((P.arms - 0.65) / 0.35)) * lerp(1, Math.min(1, P.faceWidth), 0.8) * (1 + 0.2 * Math.min(0, P.cheeks - 1));
   const hipW = 0.172 * hi;
   const seat = P.seat, hz = Math.pow(hi, 0.6);
   // over the top of the slider the cheeks stand out as balls of their own (`makeCheeks`), and the trunk behind them
@@ -238,8 +239,8 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
       k(hipY - 0.105, [0, hipY - 0.105, 0.02], [0.37 * hipX, 0.37 * hipX, 0.043 * under * under, 0.026]),
       // the seat: fullest a little under the hip joints, and turning under sharply, so it stands over the back of the
       // thighs and there is a fold beneath it (squarer behind than in front: two cheeks, not one round)
-      k(hipY - 0.09, [0, hipY - 0.09, 0], sym(0.15 * hi, 0.072 * under, (0.094 + 0.024 * firm - 0.012 * ball) * hz * under), 2.2, 3),
-      k(hipY - 0.045, [0, hipY - 0.045, 0], sym(0.16 * hi, 0.092, (0.104 + 0.03 * firm + 0.006 * ball) * hz * Math.sqrt(under)), 2.25, 2.7),
+      k(hipY - 0.09, [0, hipY - 0.09, 0], sym(0.122 * hi, 0.072 * under, (0.092 + 0.024 * firm - 0.012 * ball) * hz * under), 2.2, 2.4),
+      k(hipY - 0.045, [0, hipY - 0.045, 0], sym(0.155 * hi, 0.092, (0.104 + 0.031 * firm + 0.006 * ball) * hz * Math.sqrt(under)), 2.25, 2.5),
       k(hipY, [0, hipY, 0], sym(hipW, 0.098 + 0.03 * belly, (0.104 + 0.02 * seat + 0.01 * ball) * hz), 2.3, 2.5),
       // (over wide hips the flank is fuller, so they flare from the waist in a curve and not to a corner at the joint)
       k(hipY + 0.075, [0, hipY + 0.075, 0], sym(0.158 * mix(hi, wa, 0.45 - 0.375 * Math.max(0, hi - 0.94)), 0.1 * mix(1, wa, 0.5) + 0.06 * belly, 0.104 * mix(1, wa, 0.4)), 2.3),
@@ -248,14 +249,16 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
       k(hipY + 0.39, [0, hipY + 0.39, 0], sym(chestW, 0.116 * ch + 0.008, 0.106 * Math.pow(ch, 0.7)), 2.85),
       k(shoulderY + 0.002, [0, shoulderY + 0.002, 0], sym(smin(0.168 * sh * mix(1, ch, 0.3), shX + 0.006, 0.018), 0.104 * Math.pow(ch, 0.5), 0.096), 2.8),
       // the shoulder girdle, then the trapezius sloping up to the neck
-      k(shoulderY + 0.038, [0, shoulderY + 0.038, 0], sym(0.156 * sh * mix(1, ch, 0.2), 0.075 * Math.pow(ch, 0.4), 0.082), 2.2),
-      k(shoulderY + 0.052, [0, shoulderY + 0.052, -0.002], sym(0.118 * mix(1, sh, 0.8), 0.063, 0.077), 2.1),
-      k(shoulderY + 0.068, [0, shoulderY + 0.068, -0.003], sym(0.084 * mix(1, sh, 0.5), 0.057, 0.071), 2.05),
-      k(shoulderY + 0.084, [0, shoulderY + 0.084, -0.004], sym(0.065, 0.0535, 0.068), 2),
+      k(shoulderY + 0.04, [0, shoulderY + 0.04, 0], sym(0.158 * sh * mix(1, ch, 0.2), 0.075 * Math.pow(ch, 0.4), 0.082), 2.2),
+      k(shoulderY + 0.058, [0, shoulderY + 0.058, -0.003], sym(0.129 * mix(1, sh, 0.8), 0.063, 0.078), 2.1),
+      k(shoulderY + 0.076, [0, shoulderY + 0.076, -0.005], sym(0.099 * mix(1, sh, 0.5), 0.056, 0.073), 2.05),
+      k(shoulderY + 0.093, [0, shoulderY + 0.093, -0.007], sym(lerp(0.058 * nw, 0.083, 0.75), 0.0525, 0.0705), 2),
       // the torso runs on through the neck, so there is no seam at the collar
       // (the slope of the shoulders eases into the column of the neck: a shelf here is a line right round the throat)
-      k(nbY, [0, nbY, -0.005], sym(0.058 * nw, 0.0495, 0.066), 2),
-      k(nmY, [0, nmY, -0.008], sym(0.055 * nw, 0.045, 0.068), 2),
+      // (the slope gives out by degrees over three rings: a ring where it stops is a dent in the side of the neck)
+      k(nbY, [0, nbY, -0.008], sym(0.0635 * nw, 0.0492, 0.069), 2),
+      k(nmY, [0, nmY, -0.008], sym(0.0582 * nw, 0.0465, 0.0683), 2),
+      k(nmY + 0.24 * (neckTop - nmY), [0, nmY + 0.24 * (neckTop - nmY), -0.0085], sym(lerp(0.0552 * nw, 0.057 * nk * lerp(1, nw, 0.8), 0.25), 0.0448, 0.068), 2),
       k(neckTop, [0, neckTop, -0.011], sym(0.057 * nk * lerp(1, nw, 0.8), 0.04 * nk, 0.07 * nk), 2),
       // carries on up inside the skull, so the nape has no ledge
       k(chinY + 0.46 * hh, [0, chinY + 0.46 * hh, 0], sym(0.062 * nk * lerp(1, nw, 0.5), 0.04 * nk, 0.076 * nk), 2),
@@ -285,7 +288,7 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
     Z,
     [
       k(nbY, [0, nbY, -0.005], sym(0.06 * nw, 0.054, 0.067)),
-      k(nmY, [0, nmY, -0.006], sym(0.053 * nw, 0.047, 0.068)),
+      k(nmY, [0, nmY, -0.006], sym(0.0555 * nw, 0.0475, 0.068)),
       // the top sits inside the head: narrower than the jaw, well behind the chin, and under the back of the skull
       k(neckTop, [0, neckTop, -0.011], sym(0.055 * nk * lerp(1, nw, 0.8), 0.04 * nk, 0.07 * nk)),
     ],
@@ -309,8 +312,8 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
   const jt = jw < 1 ? Math.max(0.72, Math.pow(jw, lerp(1.8, 1.1, smoothstep(1.15, 1.35, P.cheeks)))) : Math.pow(jw, 1.1);
   const jf = (f: number) => lerp(jt, 1, smoothstep(0.02, jw < 1 ? 0.44 : 0.36, f));
   const SKULL: [number, number, number, number, number, number, number][] = [
-    // The cranium is an egg. Below the ears the rings are the jaw alone, each a D: round in front, and ending flat
-    // and close behind its widest plane. That plane goes back as it goes up, so the corners of the Ds make the line
+    // The cranium is an egg. Below the ears the rings are the jaw alone, each a D: round in front, and ending
+    // close behind its widest plane (rounded into the neck, not flat, or there is a notch under the ear). That plane goes back as it goes up, so the corners of the Ds make the line
     // of the jaw from the chin to under the ear, their flat backs the plane under it, and the neck comes out from
     // under the jaw instead of the head hanging down round it. The chin is a small round cap at the front.
     // (the widest plane goes back evenly all the way up: a ring that stays where the last one was is a band round the head)
@@ -319,9 +322,9 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
     [0.013, 0.068, 0.047, 0.0165, 0.058, 2.0, 2.0],
     [0.031, 0.076, 0.036, 0.027, 0.054, 2.0, 2.3],
     [0.0615, 0.0808, 0.02, 0.0382, 0.036, 2.02, 2.8],
-    [0.1175, 0.0852, 0.004, 0.0518, 0.01, 2.1, 3.0],
-    [0.179, 0.0898, -0.008, 0.0619, -0.003, 2.3, 2.9],
-    [0.2509, 0.0908, -0.017, 0.0678, -0.01, 2.4, 2.6],
+    [0.1175, 0.0852, -0.004, 0.0518, 0.01, 2.1, 2.5],
+    [0.179, 0.0898, -0.03, 0.0619, -0.003, 2.3, 2.25],
+    [0.2509, 0.0908, -0.062, 0.0678, -0.01, 2.4, 2.15],
     [0.3432, 0.0902, -0.08, 0.0728, -0.012, 2.42, 2.15],
     [0.4459, 0.0893, -0.106, 0.0758, -0.012, 2.6, 2.04],
     [0.5485, 0.0914, -0.113, 0.0785, -0.013, 2.6, 2.06],
@@ -527,12 +530,15 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
   // what is worn on the hips lies on the trunk and the thighs as one form, as what is worn on the chest lies on the bust
   const cheeks = makeCheeks(ball, hipY, P.hips, Math.pow(P.hips, 0.6));
   const hips = seatRelief(torso, legLTube, cheeks);
-  torso.relief = bustShape
-    ? (p) => {
-        bustShape.lift(p);
-        hips(p);
-      }
-    : hips;
+  // and over the muscle of the back, the arms and the legs, which is as much of the form of what is worn as of the skin
+  const back = trunkRelief(dims, P);
+  torso.relief = (p) => {
+    back(p);
+    bustShape?.lift(p);
+    hips(p);
+  };
+  armL.relief = armRelief(dims, P);
+  legLTube.relief = legRelief(dims, P);
 
   // ---- foot (left); stations are z ---------------------------------------------
   const fk = (z: number, x: number, yu: number, yd: number, cy: number, e = 2.3): TubeKeyDef =>

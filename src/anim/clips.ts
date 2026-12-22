@@ -820,6 +820,8 @@ const DOWN = new Vector3(0, -1, 0);
 const _lift = new Vector3(), _thigh = new Quaternion(), _one = new Quaternion(), X_AXIS = new Vector3(1, 0, 0), Y_AXIS = new Vector3(0, 1, 0);
 /** How far the cloth on a lap goes round its own leg towards the other, where the knees are a third of a thigh's length and more apart: radians. */
 const LAP_SAG = 0.7;
+/** How far the same cloth is held up off a thigh that is lifted alone, in a stride: drawn tight from that knee to the other leg it passes over the inside of the thigh, not through it. */
+const LAP_TAUT = 0.55;
 const LAP = (['Left', 'Right'] as const).map((S) => (['UpperLeg', 'LowerLeg', 'Hem', 'Bend', 'Fall', 'Lap', 'BendLap', 'Drape'] as const).map((n) => BONE_INDEX[`${S}${n}`]));
 /** How far below the knee the cloth that hangs plumb from it is taken to reach, for the ground under it: reference metres (a skirt to the ankle). */
 const HEM_DROP = 0.4;
@@ -865,8 +867,11 @@ function hangCloth(frames: Frame[], rig: Rig): void {
       fr.q[bend] = new Quaternion().slerp(_one.copy(fr.q[lower]).multiply(fr.q[hem]).multiply(fr.q[fall]), 0.5);
       // and where the knees are apart the cloth between them hangs into the gap: each side's goes round its own leg, inwards
       const out = (side ? -1 : 1) * _lift.set(0, -1, 0).applyQuaternion(fr.q[upper]).x;
+      // (a run and a kick; a walk leaves the cloth as it hangs, and so does kneeling on the other knee)
+      const Other = side ? 'Left' : 'Right', stands = _lift.copy(J[`${Other}LowerLeg`]).sub(J[`${Other}UpperLeg`]).applyQuaternion(fr.q[LAP[1 - side][0]]).add(J[`${Other}UpperLeg`]).sub(J.Hips).applyQuaternion(hips).y + fr.hips.y;
+      const alone = smoothstep(0.66, 0.8, facesUp(hips, fr.q[upper]) - facesUp(hips, fr.q[LAP[1 - side][0]])) * smoothstep(0.2 * rig.K, 0.32 * rig.K, stands);
       // (what hangs below the knee has no gap to hang into: between two knees it is a curtain from one to the other)
-      const turn = _thigh.setFromAxisAngle(X_AXIS, LAP_TURN * g), lap = _one.setFromAxisAngle(Y_AXIS, (side ? 1 : -1) * LAP_SAG * g * clamp(out / 0.35, 0, 1)).multiply(turn);
+      const turn = _thigh.setFromAxisAngle(X_AXIS, LAP_TURN * g - LAP_TAUT * alone), lap = _one.setFromAxisAngle(Y_AXIS, (side ? 1 : -1) * LAP_SAG * g * clamp(out / 0.35, 0, 1)).multiply(turn);
       laps.forEach((b, i) => (fr.q[b] = (i < 2 ? lap : turn).clone()));
     });
   }

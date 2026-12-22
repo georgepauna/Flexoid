@@ -4,10 +4,10 @@ import { clamp, DEG, lerp, noise1, smoothstep, TAU } from '../core/math';
 import { ball, facing, lathe } from '../core/prims';
 import type { FlexoidConfig } from '../config';
 import { registerPart } from './types';
-import { BACK, band, finer, FRONT, legCover, seat, seatCover, trouserLegs, HIP_LENGTH, INK, LAYER, near, OWN_THIGH, patch, piping, pleatLines, ridge, rivets, skirt, skirtLines, SkirtOpts, strokes, topLayer, torsoEase, torsoStrokes, underBriefs, zig, underBriefsCovers } from './util';
-import { _n, armCover, bodice, openFront, bodyLines, bustLines, collarTrim, strapLine, Fit, fitted, fittedSleeves, Line, neckline, torsoCover, vneck } from './tops';
+import { armholeSeam, BACK, band, finer, FRONT, legCover, seat, seatCover, trouserLegs, HIP_LENGTH, INK, LAYER, near, OWN_THIGH, patch, piping, pleatLines, ridge, rivets, shoulderCaps, skirt, skirtLines, sleeveTube, SkirtOpts, strokes, topLayer, torsoEase, torsoStrokes, underBriefs, zig, underBriefsCovers } from './util';
+import { _n, armCover, bodice, openFront, bodyLines, bustLines, collarTrim, edging, oneStrap, overLeft, overShoulder, strapLine, Fit, fitted, fittedSleeves, Line, neckline, torsoCover, vneck } from './tops';
 import { bandFrame, brim, dome, gapOf, lineOf } from './hats';
-import { fromFront, hangSkin, onHead, stand } from './hair';
+import { curtain, fromFront, hangSkin, onHead, stand } from './hair';
 import { belt, hipSkin, legGap, shinGap } from './gear';
 import { shoulderClear, topGap } from './capes';
 
@@ -181,7 +181,7 @@ registerPart({
   about: 'A wide shallow cone of woven straw or split bamboo tied under the chin with a cord: shade and shelter for whoever works a field, walks a road or would rather not show a face.',
   walks: ['labourer', 'traveller', 'townsfolk', 'rogue', 'learned'],
   channels: { main: { label: 'Straw', color: '#c9a95e', kind: 'straw' }, trim: { label: 'Rings & rim', color: '#8a6a34', kind: 'straw' }, cord: { label: 'Chin cord', color: '#3a2a1c', kind: 'cloth' } },
-  hat: { hair: 'keep', line: 0.8 },
+  hat: { hair: 'tuck', line: 0.84 },
   build(c) {
     const hs = c.d.hs, hd = c.rigid('Head');
     const f0 = onHead(c, 0.8, FRONT, 0).p, b0 = onHead(c, 0.8, BACK, 0).p, crown = onHead(c, 1, FRONT, 0).p;
@@ -268,6 +268,7 @@ registerPart({
 registerPart({
   id: 'chaps',
   slot: 'legs',
+  tags: ['over'],
   ...filed('steam machine frontier'),
   label: 'Chaps',
   about: 'Leather leggings over the trousers from the hip to the instep, open down the back of the leg and strapped across it, each with a fringed wing standing off down its outer side under a row of conchos: a rider among thorn and cattle.',
@@ -308,6 +309,7 @@ registerPart({
 registerPart({
   id: 'poncho',
   slot: 'cape',
+  tags: ['wound'],
   ...filed('sail-machine americas frontier | modern wasteland'),
   label: 'Poncho',
   about: 'A blanket with a slit for the head: it lies on the shoulders and over the upper arms and hangs to a point at the front and at the back, bands of a second colour woven across it and a fringe along its edge. A herdsman of the high plains, a rider in the rain, a drifter who keeps one hand out of sight.',
@@ -331,7 +333,19 @@ registerPart({
       }
       clear(p);
     };
+    const wool = c.m('main'), from = wool.count;
     c.loft('main', 'torso', { from: lo, to: hi, lipStart: 0.006, lipEnd: 0.006, rows: 22, cols: 56, tear: false, warp: lie(0, 1, 0) });
+    // and over each arm to above the elbow, its edge fringed
+    const arm = c.t.armL, a0 = arm.m('shoulder', -0.02), a1 = arm.m('elbow', -0.03), A = Math.max(gap, sleeveGap(c) + 0.005) + 0.003;
+    const off = (th: number, tt: number) => { const k = clamp((tt - a0) / (a1 - a0), 0, 1); return A + 0.003 * Math.sin(th * 5 + k * 6) * k + 0.012 * k * k; };
+    c.bodies.set('main', { off: (th, tt) => gap + fold(clamp((tt - lo(th)) / (hi - lo(th)), 0, 1), th), sink: wool, from, to: wool.count });
+    shoulderCaps(c, 'main', A, () => hi);
+    c.sides((side) => {
+      const tube = c.tube('arm', side);
+      sleeveTube(c, 'main', tube, a1, off, { rows: 14, lip: 0.008 });
+      armholeSeam(c, 'main', off, 0.003, side);
+      c.loft('trim', tube, { from: lerp(a0, a1, 0.9), to: lerp(a0, a1, 0.99), steps: 2, cols: 20, tear: false, offset: (_k, th, tt) => off(th, tt) + 0.0014 });
+    });
     c.loft('trim', 'torso', { from: (th) => lerp(lo(th), hi, 0.95), to: hi + 0.004 / t.length, rows: 2, cols: 40, tear: false, warp: lie(0.95, 1, 0.0016) });
     for (const f of c.ragged ? [0.4] : [0.4, 0.56]) c.loft('trim', 'torso', { from: (th) => lerp(lo(th), hi, f), to: (th) => lerp(lo(th), hi, f + 0.07), rows: 2, cols: 56, tear: false, warp: lie(f, f + 0.07, 0.0014) });
     // below the hips a point at the front and one at the back, fringed (a torn one has lost the front point)
@@ -343,13 +357,6 @@ registerPart({
       skirt(c, 'trim', { ...shape, range: [0.93, 1], extra: 0.0016 });
       skirtLines(c, 'ink', shape, [mid - 0.25, mid + 0.25], [0.1, 0.55]);
     }
-    // and over each arm to above the elbow, its edge fringed
-    c.sides((side) => {
-      const arm = c.tube('arm', side), a0 = arm.m('shoulder', -0.02), a1 = arm.m('elbow', -0.03), A = Math.max(gap, sleeveGap(c) + 0.005) + 0.003;
-      const off = (k: number, th: number) => A + 0.003 * Math.sin(th * 5 + k * 6) * k + 0.012 * k * k;
-      c.loft('main', arm, { from: a0, to: a1, rows: 14, cols: 20, lipEnd: 0.008, tear: false, offset: off });
-      c.loft('trim', arm, { from: lerp(a0, a1, 0.9), to: lerp(a0, a1, 0.99), steps: 2, cols: 20, tear: false, offset: (k, th) => off(0.9 + 0.09 * k, th) + 0.0014 });
-    });
   },
 });
 
@@ -529,10 +536,11 @@ registerPart({
     // over the crown to the brow; from there the cloth falls past the ears and the nape, standing off more the lower it is
     const W = 1.05, brow = (th: number) => lerp(0.02, 0.6, Math.pow(near(th, FRONT, W), 0.6));
     dome(c, 'main', brow, (k, th) => g + 0.002 * hs * noise1(th * 5 + k * 4), undefined, 40, 18);
-    const fall = (k: number, th: number) => g + 0.001 + (0.06 - 0.02 * near(th, BACK, 1)) * hs * Math.pow(1 - k, 1.2) + 0.004 * hs * Math.sin(th * 9) * (1 - k);
-    const low = c.torn ? 0.26 : 0.13;
-    c.loft('main', 'head', { from: (th) => low + 0.05 * near(th, FRONT + W + 0.3, 0.5) + 0.05 * near(th, FRONT + TAU - W - 0.3, 0.5), to: 0.62, theta: [FRONT + W - 0.12, FRONT + TAU - W + 0.12], rows: 12, cols: 30, lipStart: 0.004, offset: fall });
-    if (!c.ragged) piping(c, 'trim', 'head', (f) => [low + 0.012, FRONT + W + (TAU - 2 * W) * f], (th) => fall(0.02, th) + 0.001, 0.0032 * hs, 24, 4);
+    // it rests on the shoulders and opens at the throat; a torn one ends at the nape
+    const low = (a: number) => c.d.shoulderY + (c.torn ? 0.06 : 0.02) + 0.03 * smoothstep(95, 60, a) - 0.055 * smoothstep(120, 180, a) + (c.ragged ? 0.008 * noise1(a * 0.21) : 0);
+    const fall = (a: number) => g / hs + 0.001 + 0.026 * smoothstep(60, 110, a) * (1 - 0.6 * smoothstep(135, 180, a)) + 0.004 * Math.abs(Math.cos((180 - a) * DEG * 4.5));
+    curtain(c, 'main', { a0: (W - 0.12) / DEG, top: 0.64, gapTop: g / hs - 0.002, join: 0.42, bottom: low, gap: fall, thick: 0.004, hang: 0.3, rows: 12, cols: 44 });
+    if (!c.ragged) curtain(c, 'trim', { a0: (W - 0.12) / DEG + 1, top: 0.64, bottom: low, gap: (a) => fall(a) + 0.0015, thick: 0.003, hang: 0.3, rows: 12, cols: 44, from: 0.9, to: 0.95 });
     // the cord: two turns side by side
     for (const dt of [0, 0.045]) piping(c, 'cord', 'head', (f) => [0.71 + dt - 0.05 * near(f * TAU, BACK, 1.4), f * TAU], g + 0.004, 0.0062 * hs, 28, 5);
   },
@@ -833,11 +841,11 @@ registerPart({
     skirtLines(c, 'ink', shape, [FRONT - 0.9, FRONT + 0.8, BACK - 0.5, BACK + 0.6], [0.2, 0.85]);
     band(c, 'main', 'torso', waist - 0.02 / L, waist + 0.006 / L, O + 0.002, 0.005);
     // the free end: a broad band round the body on a slant, highest over the left shoulder, a border on its upper edge
-    const top = strapLine(c, 0.02, 0.0, 0.0), mid = t.m('waist', 0.07), amp = (t.m('collar', 0.0) - t.m('waist', -0.07)) / 2, half = 0.085 / L;
-    const lo: Line = (th) => mid + amp * Math.cos(th) - half, hi: Line = (th) => Math.min(mid + amp * Math.cos(th) + half, top(th));
+    const mid = t.m('waist', 0.07), amp = (t.m('collar', 0.0) - t.m('waist', -0.07)) / 2, half = 0.085 / L;
+    const { lo, hi } = overLeft(strapLine(c, 0.13, 0.03, 0.02, 1, 0.042), (th) => mid + amp * Math.cos(th) - half, (th) => mid + amp * Math.cos(th) + half);
     const W: Fit = (th, tt) => O + 0.006 + 0.002 * Math.sin(th * 3 + tt * 40);
-    c.loft('main', 'torso', { from: lo, to: hi, rows: 8, cols: 56, lipStart: 0.005, lipEnd: 0.004, offset: (_k, th, tt) => W(th, tt) });
-    if (!c.torn) c.loft('trim', 'torso', { from: (th) => lerp(lo(th), hi(th), 0.02), to: (th) => lerp(lo(th), hi(th), 0.2), rows: 2, cols: 56, offset: (_k, th, tt) => W(th, tt) + 0.0012 });
+    c.loft('main', 'torso', { from: lo, to: hi, rows: 8, cols: 72, lipStart: 0.005, lipEnd: 0.004, ...overShoulder(c, (_k, th, tt) => W(th, tt)) });
+    if (!c.torn) c.loft('trim', 'torso', { from: (th) => lerp(lo(th), hi(th), 0.02), to: (th) => lerp(lo(th), hi(th), 0.2), rows: 2, cols: 72, ...overShoulder(c, (_k, th, tt) => W(th, tt) + 0.0012) });
     const folds: [number, number, number, number][] = [];
     for (const f of [0.45, 0.72]) for (const [a, b] of [[FRONT - 0.9, FRONT + 0.2], [FRONT + 0.3, FRONT + 1.2], [BACK - 0.9, BACK + 0.9]]) folds.push([lerp(lo(a), hi(a), f), lerp(lo(b), hi(b), f), a, b]);
     strokes(c, 'ink', 'torso', (th, tt) => W(th, tt) + 0.0006, folds, { width: 0.0018, n: 12 });
@@ -875,18 +883,18 @@ registerPart({
     if (!c.ragged) skirt(c, 'stripe', { ...shape, range: [0.955, 1], extra: 0.0014 });
     skirtLines(c, 'ink', shape, [FRONT - 1.0, FRONT - 0.3, FRONT + 0.5, BACK - 0.6, BACK + 0.5], [0.08, 0.9]);
     // round the body: up to the armpit on the right, over the shoulder on the left
-    const strap = strapLine(c, 0.02, 0.0, 0.0), low = t.m('chest', 0.065), high = t.m('collar', 0.0), mid = (high + low) / 2, amp = (high - low) / 2;
-    const top: Line = (th) => Math.min(mid + amp * Math.cos(th), strap(th));
+    const strap = strapLine(c, 0.13, 0.03, 0.02, 1, 0.042), low = t.m('chest', 0.065), high = t.m('collar', 0.0), mid = (high + low) / 2, amp = (high - low) / 2;
+    const top = oneStrap(strap, (th) => mid + amp * Math.cos(th));
     const W: Fit = (th, tt) => O + 0.003 + 0.0018 * Math.sin(th * 3 + tt * 40);
-    c.loft('main', 'torso', { from: waist - 0.02 / L, to: top, rows: 18, cols: 56, lipEnd: 0.005, offset: (_k, th, tt) => W(th, tt) });
+    bodice(c, 'main', waist - 0.02 / L, top, (_k, th, tt) => W(th, tt), undefined, 24, 72);
     bustLines(c, 'ink', () => O + 0.003, { under: false });
     // the end of the cloth: a broad band on the slant over the wrap, its bands across it
     const half = 0.075 / L, m2 = t.m('waist', 0.09), a2 = (high - t.m('waist', -0.05)) / 2;
-    const lo: Line = (th) => m2 + a2 * Math.cos(th) - half, hi: Line = (th) => Math.min(m2 + a2 * Math.cos(th) + half, strap(th));
+    const { lo, hi } = overLeft(strap, (th) => m2 + a2 * Math.cos(th) - half, (th) => m2 + a2 * Math.cos(th) + half);
     const E: Fit = (th, tt) => W(th, tt) + 0.005;
-    c.loft('main', 'torso', { from: lo, to: hi, rows: 8, cols: 56, lipStart: 0.005, lipEnd: 0.004, offset: (_k, th, tt) => E(th, tt) });
-    c.loft('trim', 'torso', { from: (th) => lerp(lo(th), hi(th), 0.3), to: (th) => lerp(lo(th), hi(th), 0.62), rows: 2, cols: 56, offset: (_k, th, tt) => E(th, tt) + 0.0012 });
-    for (const f of [0.2, 0.68]) c.loft('stripe', 'torso', { from: (th) => lerp(lo(th), hi(th), f), to: (th) => lerp(lo(th), hi(th), f + 0.06), rows: 1, cols: 56, offset: (_k, th, tt) => E(th, tt) + 0.0012 });
+    c.loft('main', 'torso', { from: lo, to: hi, rows: 8, cols: 72, lipStart: 0.005, lipEnd: 0.004, ...overShoulder(c, (_k, th, tt) => E(th, tt)) });
+    c.loft('trim', 'torso', { from: (th) => lerp(lo(th), hi(th), 0.3), to: (th) => lerp(lo(th), hi(th), 0.62), rows: 2, cols: 72, ...overShoulder(c, (_k, th, tt) => E(th, tt) + 0.0012) });
+    for (const f of [0.2, 0.68]) c.loft('stripe', 'torso', { from: (th) => lerp(lo(th), hi(th), f), to: (th) => lerp(lo(th), hi(th), f + 0.06), rows: 1, cols: 72, ...overShoulder(c, (_k, th, tt) => E(th, tt) + 0.0012) });
     const folds: [number, number, number, number][] = [];
     for (const [a, b] of [[FRONT - 0.9, FRONT + 0.2], [FRONT + 0.3, FRONT + 1.2], [BACK - 0.9, BACK + 0.9]]) folds.push([lerp(lo(a), hi(a), 0.9), lerp(lo(b), hi(b), 0.9), a, b]);
     strokes(c, 'ink', 'torso', (th, tt) => E(th, tt) + 0.0006, folds, { width: 0.0018, n: 12 });
@@ -974,9 +982,9 @@ registerPart({
       strokes(c, 'ink', tube, (th, tt) => full(th, tt) + 0.0004, [0, 1, 2, 3, 4].map((i): [number, number, number, number] => [end - 0.05 / AL, end - 0.018 / AL, i * 1.25 + 0.3, i * 1.25 + 0.3]), { width: 0.0018 });
     });
     // the bodice: low and square in front, on two broad straps
-    const line = strapLine(c, 0.12, 0.115, 0.05), B = O + 0.0022, fit: Fit = () => B;
+    const line = strapLine(c, 0.12, 0.115, 0.05), B = O + 0.0045, fit: Fit = () => B;
     bodice(c, 'main', waist, line, B);
-    piping(c, 'trim', 'torso', (f) => [line(f * TAU) - 0.002 / L, f * TAU], B + 0.0006, 0.0024, 48, 4);
+    edging(c, 'trim', line, B + 0.0006, 0.0024);
     bustLines(c, 'ink', fit, { under: false });
     torsoStrokes(c, 'ink', fit, [[waist + 0.02 / L, t.m('chest', 0.05), 0.36, 0.58]], { taper: false, width: 0.0016, bow: -0.004 });
     torsoStrokes(c, 'ink', fit, [[waist + 0.02 / L, t.m('chest', 0.05), 0.34, 0.55]], { taper: false, width: 0.0016 }, BACK);
@@ -1097,7 +1105,7 @@ registerPart({
     // the skirt of the shirt, its edge cut into thongs: the fringe is the same hide a little longer, under it
     const shape = { top: t.sOf(waist), hem: c.d.hipY - 0.2, offset: O, flare: 0.05, pleats: 4, pleatDepth: 0.008, cols: 48, ...HIP_LENGTH, bloom: 0.006 };
     const cut = (th: number) => (c.torn ? 0.05 : 0.036) * zig(th, 0, TAU, 48);
-    skirt(c, 'fringe', { ...shape, hem: shape.hem - 0.03, offset: O - 0.0015, hemFn: cut });
+    skirt(c, 'fringe', { ...shape, hem: shape.hem - 0.03, offset: O - 0.0015, hemFn: cut, range: [0.7, 1] });
     skirt(c, 'main', shape);
     skirtLines(c, 'ink', shape, [FRONT - 0.7, FRONT + 0.8, BACK - 0.6, BACK + 0.5], [0.3, 0.85]);
     const wrist = arm.m('wrist', -0.01);
@@ -1127,15 +1135,15 @@ registerPart({
     // it hangs from the shoulders and the chest and does not go in at the waist
     const fit: Fit = (_th, tt) => O + FULL * smoothstep(chest, t.m('waist', 0.07), tt);
     underBriefs(c, 'main');
-    bodice(c, 'main', waist, neck, fit);
+    bodice(c, 'main', waist, neck, (_k, th, tt) => fit(th, tt));
     // the panel: round the neck and down the breast to a blunt point, stitched in rows that follow its edge
     const PW = 0.36, p0 = neck(FRONT) - 0.2 / L;
     const edge = (th: number, inset = 0) => p0 + inset / L + (0.15 / L) * Math.pow(Math.min(1, Math.abs(th - FRONT) / PW), 2.2);
-    c.loft('trim', 'torso', { from: (th) => edge(th), to: (th) => neck(th) - 0.001 / L, theta: [FRONT - PW, FRONT + PW], steps: 6, cols: 16, lipStart: 0.003, offset: () => O + 0.0016 });
+    c.loft('trim', 'torso', { from: (th) => edge(th), to: (th) => neck(th) - 0.001 / L, theta: [FRONT - PW, FRONT + PW], rows: 12, cols: 24, lipStart: 0.003, offset: (_k, th, tt) => fit(th, tt) + 0.0016 });
     c.loft('trim', 'torso', { from: (th) => neck(th) - 0.03 / L, to: (th) => neck(th) - 0.001 / L, theta: [FRONT + PW - 0.02, FRONT + TAU - PW + 0.02], steps: 3, cols: 30, lipStart: 0.003, offset: () => O + 0.0016 });
-    if (!c.ragged) for (const [inset, w] of [[0.018, 0.9], [0.04, 0.72]] as const) piping(c, 'thread', 'torso', (f) => { const th = FRONT + PW * w * (2 * f - 1); return [edge(th, inset), th]; }, O + 0.002, 0.0034, 18, 4);
-    rivets(c, 'thread', 'torso', neck(FRONT) - 0.05 / L, [FRONT], O + 0.004, 0.006);
-    rivets(c, 'thread', 'torso', neck(FRONT) - 0.095 / L, [FRONT], O + 0.004, 0.0048);
+    if (!c.ragged) for (const [inset, w] of [[0.018, 0.9], [0.04, 0.72]] as const) piping(c, 'thread', 'torso', (f) => { const th = FRONT + PW * w * (2 * f - 1); return [edge(th, inset), th]; }, (th, tt) => fit(th, tt) + 0.002, 0.0034, 18, 4);
+    rivets(c, 'thread', 'torso', neck(FRONT) - 0.05 / L, [FRONT], fit(FRONT, neck(FRONT) - 0.05 / L) + 0.004, 0.006);
+    rivets(c, 'thread', 'torso', neck(FRONT) - 0.095 / L, [FRONT], fit(FRONT, neck(FRONT) - 0.095 / L) + 0.004, 0.0048);
     torsoStrokes(c, 'ink', (th, tt) => fit(th, tt) + 0.0004, [[t.m('waist', 0.08), t.m('waist', 0.02), 1.4, 0.8]]);
     strokes(c, 'ink', 'torso', fit, [[waist + 0.02 / L, t.m('shoulder', -0.05), BACK, BACK]], { taper: false, width: 0.0016 });
     // far more cloth than the body needs: it stands off in deep folds all the way down
@@ -1148,8 +1156,9 @@ registerPart({
     const sl = fitted(c, O - 0.003, { tight: 0.01, slack: 0.03, folds: 0.009 });
     fittedSleeves(c, 'main', end, sl, { ink: 'ink', neck, lip: 0.008 });
     c.sides((side) => {
-      const tube = c.tube('arm', side), a0 = arm.m('shoulder', 0.03);
-      const bell = (k: number, th: number) => sl(th, lerp(a0, end, k)) + 0.003 + 0.04 * k * k + 0.005 * Math.sin(th * 5 + 1) * k;
+      // (it opens out of the sleeve below the round of the shoulder: from under its cloth, so that it has no edge there)
+      const tube = c.tube('arm', side), a0 = arm.m('shoulder', 0.085);
+      const bell = (k: number, th: number) => sl(th, lerp(a0, end, k)) - 0.002 + 0.006 * smoothstep(0, 0.2, k) + 0.04 * k * k + 0.005 * Math.sin(th * 5 + 1) * k;
       c.loft('main', tube, { from: a0, to: end + 0.02 / AL, rows: 10, cols: 20, lipEnd: 0.008, offset: bell });
       if (!c.ragged) c.loft('thread', tube, { from: lerp(a0, end, 0.88), to: lerp(a0, end, 0.94), steps: 2, cols: 20, offset: (k, th) => bell(0.88 + 0.06 * k, th) + 0.0016 });
     });
@@ -1218,9 +1227,8 @@ registerPart({
     }
     strokes(c, 'ink', 'head', (th, t) => wound(th, t) + 0.001, list, { taper: false, width: 0.0016 * hs, n: 4 });
     // from under the turns the cloth falls past the ears and the nape to the shoulders
-    const fall = (k: number, th: number) => g + 0.001 + (0.055 - 0.02 * near(th, BACK, 1)) * hs * Math.pow(1 - k, 1.2) + 0.004 * hs * Math.sin(th * 9) * (1 - k);
-    const low = c.torn ? 0.24 : 0.12;
-    c.loft('main', 'head', { from: low, to: BROW + 0.03, theta: [FRONT + W - 0.14, FRONT + TAU - W + 0.14], rows: 12, cols: 30, lipStart: 0.004, offset: fall });
+    const low = (a: number) => c.d.shoulderY + (c.torn ? 0.06 : 0.02) + 0.03 * smoothstep(95, 60, a) - 0.045 * smoothstep(120, 180, a) + (c.ragged ? 0.008 * noise1(a * 0.21) : 0);
+    curtain(c, 'main', { a0: (W - 0.14) / DEG, top: BROW + 0.03, gapTop: g / hs, join: 0.42, bottom: low, gap: (a) => g / hs + 0.001 + 0.022 * smoothstep(60, 110, a) * (1 - 0.6 * smoothstep(135, 180, a)) + 0.004 * Math.abs(Math.cos((180 - a) * DEG * 4.5)), thick: 0.004, hang: 0.3, rows: 12, cols: 44 });
     // and the veil: across the nose and the mouth, up to under the eyes
     const face = (th: number) => g + 0.001 + 0.02 * hs * Math.pow(near(th, FRONT, 0.75), 1.6);
     const top = (th: number) => CHEEK + 0.06 * (1 - near(th, FRONT, 0.9));
@@ -1456,16 +1464,17 @@ registerPart({
       const k = at(FRONT, 0.004, 0);
       ball(c.m('cord'), facing(k.p, k.n, [0.02, 0.014, 0.012]), hipSkin(c, k.p), { rows: 4, cols: 8 });
     }
-    // the bow, flat on the back
-    const b = at(BACK, 0.004, 0.012), sk = hipSkin(c, b.p), side = new Vector3(0, 1, 0).cross(b.n).normalize();
-    ball(c.m('bow'), facing(b.p.clone().addScaledVector(b.n, 0.012), b.n, [0.05, 0.062, 0.024]), sk, { rows: 6, cols: 10 });
+    // the bow on the back: a loop of the sash to each side, wider toward its end, two short ends under them and a band drawn round the middle
+    const b = at(BACK, 0.004, 0.012), sk = hipSkin(c, b.p), side = new Vector3(0, 1, 0).cross(b.n).normalize(), up = new Vector3(0, 1, 0);
+    const P = (x: number, y: number, out: number) => b.p.clone().addScaledVector(side, x).addScaledVector(b.n, out - 1.1 * x * x).addScaledVector(up, y);
     for (const s of c.torn ? [1] : [1, -1]) {
-      const w = b.p.clone().addScaledVector(side, s * 0.082).addScaledVector(b.n, 0.006).add(new Vector3(0, 0.012, 0));
-      ball(c.m('bow'), facing(w, b.n, [0.058, 0.048, 0.02], -s * 0.22), sk, { rows: 6, cols: 10, warp: (q) => void (q.y *= 1 + 0.3 * s * q.x) });
-      const e = b.p.clone().addScaledVector(side, s * 0.03).addScaledVector(b.n, 0.004).add(new Vector3(0, -0.105, 0));
-      ball(c.m('bow'), facing(e, b.n, [0.03, 0.07, 0.01], s * 0.1), sk, { rows: 5, cols: 8 });
+      sweep(c.m('bow'), [0, 0.35, 0.7, 1].map((f) => P(s * (0.012 + 0.03 * f), -0.03 - 0.1 * f, 0.01 + 0.006 * f)), (f) => [0.0035, 0.016 + 0.014 * f], sk, { cols: 6, up: b.n, caps: true });
+      const loop = Array.from({ length: 15 }, (_, i) => { const a = (i / 14) * Math.PI, k = Math.sin(a); return P(s * (0.012 + 0.108 * Math.pow(k, 0.7)), 0.006 * k, 0.014 + 0.017 * Math.cos(a)); });
+      sweep(c.m('bow'), loop, (f) => [lerp(0.026, 0.05, Math.pow(Math.sin(Math.PI * f), 0.8)), 0.003], sk, { cols: 8 });
+      // drawn in at the knot, it creases
+      for (const y of [-0.4, 0.1, 0.5]) sweep(c.m('ink'), [0.1, 0.35, 0.6].map((f) => P(s * (0.03 + 0.07 * f), y * lerp(0.034, 0.05, f), 0.0325 - 0.004 * f)), (f) => 0.001 * (1 - 0.7 * f), sk, { cols: 3 });
     }
-    sweep(c.m('ink'), [b.p.clone().add(new Vector3(0, 0.05, 0)).addScaledVector(b.n, 0.031), b.p.clone().addScaledVector(b.n, 0.037), b.p.clone().add(new Vector3(0, -0.05, 0)).addScaledVector(b.n, 0.031)], 0.0012, sk, { cols: 3 });
+    ball(c.m('bow'), facing(P(0, 0, 0.016), b.n, [0.022, 0.044, 0.026]), sk, { rows: 8, cols: 14 });
   },
 });
 

@@ -162,9 +162,14 @@ describe('cloth that hangs from the hips, where the thighs are lifted under it',
     for (const clip of ['Sit', 'Drive'] as const) through(clip, (what) => expect(Math.abs(lean('Fall') - Math.min(lean('LowerLeg'), 0)), what).toBeLessThan(0.02));
     // with the knee near the ground a hem has no room to hang: seated on the ground it stays with the shin
     through('SitGround', (what) => expect(turn(f.getBone('LeftFall').quaternion), what).toBeLessThan(0.02));
-    // one thigh lifted and the other not, the cloth is a sheet between them as it was: never all of the turn
+    // one thigh lifted and the other not, the cloth is a sheet drawn from the one to the other: never all of the turn
+    // down onto the leg, and in a run held up off it by no more than a sheet pulled tight is
     for (const clip of ['Run', 'Sprint', 'Kick'] as const) through(clip, (what) => {
-      for (const b of LAPS) expect(turn(f.getBone(b).quaternion), `${what}: ${b}`).toBeLessThan(LAP_TURN);
+      for (const b of LAPS) {
+        const q = f.getBone(b).quaternion, down = 2 * Math.asin(q.x * Math.sign(q.w));
+        expect(down, `${what}: ${b}`).toBeLessThan(LAP_TURN - 1e-3);
+        expect(down, `${what}: ${b}, held up`).toBeGreaterThan(-0.6);
+      }
     });
     f.dispose();
   });

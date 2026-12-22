@@ -248,7 +248,8 @@ describe('people', () => {
     const hooded = (b: number) => new Flexoid({ frame: 'feminine', body: { bust: b }, parts: { top: 'hoodie' } });
     const [h0, h1] = [hooded(0), hooded(0.6)];
     expect(ink(dressed)).toBeGreaterThan(ink(flatTee) + 200);
-    expect(ink(h1)).toBe(ink(h0));
+    // (on the hoodie the same lines take a few more points, to lie on the finer faces of its front)
+    expect(ink(h1) - ink(h0)).toBeLessThan(0.3 * (ink(dressed) - ink(flatTee)));
     for (const f of [plated, flatTee, h0, h1]) f.dispose();
     // a fuller bust stands further off the chest and sits lower; the fullest is still two forms, apart on bare skin
     const full = new Flexoid({ frame: 'feminine', body: { bust: 1.5 } });

@@ -15,9 +15,10 @@ import { legLines, outer } from './bottoms';
 import { backScale, baldric, onTorso, Pt, ribbon, slung, stand as backStand, torsoSkin } from './back';
 import { bootCovers, BootSpec, buckle as wireBuckle, byIndex, collar as bootCollar, footRow, heelCounter, heelLines, junction, laceRows, lacing, onShaft, seam, SHAFT, shaft, shaftBand, shell, shoe, sole as bootSole, stud, tongue, UNDER, upper, welt } from './boots';
 import { bandFrame, brim, dome, gapOf, lineOf } from './hats';
-import { curtain, fromFront, hairline, hairOffsetAt, hangSkin, maxHairAt, noseAt, onHead, stand, T } from './hair';
+import { curtain, fromFront, hairline, hairOffsetAt, hangSkin, napeAt, noseAt, onHead, overHair, stand, T } from './hair';
 import { curve } from '../anim/pose';
 import { capeSkin, cloak, shoulderClear, topGap } from './capes';
+import { drape, drapeSheet } from './drape';
 import { strip } from './neck';
 import { earTopT, fit, thetaAtX } from './glasses';
 import { faceInfo } from '../body/body';
@@ -1547,7 +1548,7 @@ registerPart({
     mailRows(c, 'ink', 'head', gap + 0.0006, b + 0.06, 0.94, 2, 5, [FRONT - 1.2, FRONT + 1.2]);
     // the throat, and a mantle over the shoulders cut in points
     const y = yokeOn(c, 0.009);
-    c.loft('main', 'torso', { from: t.m('neckBase', -0.012), to: Math.min(1, t.m('neckTop', 0.035)), offset: (k) => lerp(y.gap, 0.013, Math.min(1, k * 2.5)), rows: 8, cols: 26 });
+    c.loft('main', 'torso', { from: t.m('neckBase', -0.012), to: 1, offset: (k, th, tt) => lerp(y.gap, 0.011, Math.min(1, k * 2.5)) + napeAt(c, th, t.sOf(tt)), rows: 12, cols: 26 });
     // the mail drapes from the head onto the shoulders at the sides and behind
     curtain(c, 'main', { a0: 60, top: 0.3, bottom: () => d.shoulderY + 0.046, gap: (a) => (gap + 0.0012 + 0.014 * smoothstep(100, 165, a)) / hs, thick: 0.005, hang: 0.2, rows: 6, cols: 30 });
     const teeth = 9;
@@ -1844,18 +1845,14 @@ registerPart({
     const bk = onHead(c, tEye + 0.01, BACK, 0);
     wireBuckle(c.m('rim'), bk.p.clone().addScaledVector(bk.n, over(BACK, tEye + 0.01) + 0.004), bk.n, new Vector3(1, 0, 0), 0.009 * hs, 0.011 * hs, hd, 0.0016);
     if (!c.has('hat')) {
-      const lift = maxHairAt(c, 0.85) + 0.003;
+      // (tight over the hair, which it presses down on the top)
       const pts: Vector3[] = [];
-      for (let i = 0; i <= 8; i++) {
-        const t = lerp(head.m('brow') + 0.07, 1, i / 8);
-        head.surf(t, FRONT, _p, _n);
-        pts.push(_p.clone().addScaledVector(_n, Math.max(lift, i === 0 ? 0.0075 * U : 0)));
+      for (let i = 0; i <= 24; i++) {
+        const back = i > 12, k = back ? (i - 12) / 12 : i / 12, th = back ? BACK : FRONT, t = back ? lerp(0.999, tEye + 0.03, k) : lerp(head.m('brow') + 0.07, 0.999, k);
+        const hair = overHair(c, t, th, 0.2), o = onHead(c, t, th, 0);
+        pts.push(o.p.addScaledVector(o.n, Math.max(i ? 0 : 0.0075 * U, Math.min(hair, lerp(hair, 0.007 * hs, 0.75 * smoothstep(0.7, 0.95, t))) + 0.0025)));
       }
-      for (let i = 1; i <= 8; i++) {
-        const t = lerp(1, tEye + 0.03, i / 8);
-        head.surf(t, BACK, _p, _n);
-        pts.push(_p.clone().addScaledVector(_n, lift));
-      }
+      for (let k = 0; k < 2; k++) for (let i = 1; i < 24; i++) pts[i].multiplyScalar(0.5).addScaledVector(pts[i - 1], 0.25).addScaledVector(pts[i + 1], 0.25);
       sweep(c.m('strap'), pts, () => [0.0075 * hs, 0.002 * hs], hd, { cols: 6, up: new Vector3(1, 0, 0) });
     }
     if (c.torn) for (const k of [0.62, 0.7, 0.78]) sweep(c.m('ink'), [at(k).add(new Vector3(rx(k) * 0.5, ry(k) * 0.95, 0)), at(k + 0.06).add(new Vector3(rx(k) * 1.02, -ry(k) * 0.1, 0))], 0.0012 * U, hd, { cols: 3 });
@@ -2089,41 +2086,19 @@ registerPart({
     const t = c.t.torso;
     const L = t.length;
     const arm = c.t.armL;
-    const y = yokeOn(c, 0.012);
+    // a pelt laid round the neck, deep over the chest and the shoulder blades and out over the point of each shoulder,
+    // in one piece (a torn one has lost what lay over the right)
+    const gap = topGap(c) + 0.007, dr = drape(c, gap, Math.max(gap, armGapH(c) + 0.005), 0.098);
     const shag = c.ragged ? 0.02 : 0.012;
-    const bite = c.torn ? BACK - 0.7 : -9;
-    // a pelt laid round the neck, deep over the chest and the shoulder blades
-    const low = (th: number) => {
-      const side = Math.abs(Math.cos(th));
-      return t.tOf(d.shoulderY + 0.012 + 0.03 * smoothstep(0.35, 1, side) - 0.085 * near(th, FRONT, 1.0) - 0.075 * near(th, BACK, 1.0) + shag * noise1(th * 13 + 1) + 0.06 * near(th, bite, 0.45));
+    const reach = (phi: number) => {
+      const side = Math.abs(Math.cos(phi));
+      return 0.19 + 0.012 * side + 0.022 * near(phi, FRONT, 0.8) + 0.01 * near(phi, BACK, 1) + shag * noise1(phi * 13 + 1) - (c.torn ? 0.085 * near(phi, Math.PI + 0.25, 0.75) : 0);
     };
-    const pile = (th: number, k: number) => 0.017 + 0.007 * noise1(th * 8 + k * 5);
-    c.loft('fur', 'torso', {
-      from: low,
-      to: t.m('neckBase', 0.02),
-      steps: 9,
-      cols: 36,
-      warp: (p, k, th, tt) => void y.at(tt, th, pile(th, k) * Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(1, k * 0.9 + 0.08))), 0.5) - 0.003, p),
-    });
-    c.loft('hide', 'torso', { from: (th) => low(th) + 0.004 / L, to: (th) => low(th) + 0.03 / L, steps: 2, cols: 36, warp: (p, _k, th, tt) => void y.at(tt, th, 0.001, p) });
-    // and over the point of each shoulder
-    const r = arm.ring(arm.m('shoulder')).r[2];
-    const R = r + Math.max(y.gap, armGapH(c) + 0.004) + 0.012;
-    c.sides((side, sgn) => {
-      if (c.torn && sgn < 0) return;
-      const m = xf([sgn * (d.shX - 0.004), d.shoulderY + 0.006, 0], [0, 0, -sgn * 0.42], [R * 1.22, R * 1.0, R * 1.24]);
-      ball(c.m('fur'), m, sideSkin(side, 0.45), {
-        rows: 9,
-        cols: 16,
-        warp: (q) => {
-          if (q.y < 0) q.y *= 0.3;
-          q.multiplyScalar(1 + 0.07 * noise1(q.x * 7 + q.z * 9 + sgn));
-        },
-      });
-    });
+    const pile = (phi: number, k: number) => (0.017 + 0.007 * noise1(phi * 8 + k * 5)) * Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(1, k * 0.86 + 0.1))), 0.5);
+    drapeSheet(c, 'fur', dr, () => 0, reach, pile, { rows: 13, cols: 72, lip: 0.012 });
+    drapeSheet(c, 'hide', dr, (phi) => reach(phi) - 0.03, (phi) => reach(phi) + 0.006, () => 0.001, { rows: 2, cols: 72, lip: 0 });
     // clasped at the throat with a ring, two cord ends and a claw on each
-    t.surf(low(FRONT) + 0.03 / L, FRONT, _p, _n);
-    const at = { p: y.at(low(FRONT) + 0.03 / L, FRONT, 0.012, new Vector3()), n: _n.clone() };
+    const at = { p: dr.at(FRONT, reach(FRONT) - 0.034, 0.013, new Vector3()), n: dr.normal(FRONT, reach(FRONT) - 0.034, new Vector3()) };
     const ch = c.rigid('Chest');
     const ring: Vector3[] = [];
     const fm = facing(at.p, at.n, 1);
@@ -2998,42 +2973,39 @@ registerPart({
     const g = frontLayer(c) + lift + (c.worn.top ? 0 : 0.006);
     const gBack = c.has('top', 'open') ? g : (c.has('top', 'lowneck') ? 0 : topLayer(c)) + lift;
     // worn wide and low: on the shoulders over whatever collar there is, and down to the breastbone
-    const hi = t.m('neckBase', -0.036);
-    const lo = t.m('shoulder', -0.128);
-    const bare = (tt: number) => smoothstep(t.m('neckBase', -0.034), t.m('neckBase', -0.014), tt);
-    const N = 96;
-    const path: (Pt & { tt: number })[] = [];
+    const dr = drape(c, Math.min(g, gBack + 0.002), Math.max(gBack, c.has('top', 'open') ? 0 : armGapH(c) + 0.003), 0.1), N = 96;
+    const path: Pt[] = [];
     for (let i = 0; i < N; i++) {
-      const theta = (i / N) * TAU;
-      const front = Math.pow(Math.max(0, Math.cos(theta - FRONT)), 1.1);
-      const tt = lerp(hi, lo, front);
-      path.push({ ...chestAt(c, tt, theta, lerp(lerp(gBack, lift, bare(tt)), g, smoothstep(0.1, 0.5, front))), tt });
+      const phi = (i / N) * TAU, front = Math.pow(Math.max(0, Math.cos(phi - FRONT)), 1.3);
+      const s = 0.072 + 0.135 * front + 0.028 * near(phi, BACK, 1.1), n = dr.normal(phi, s, new Vector3());
+      path.push({ p: dr.at(phi, s, (g - Math.min(g, gBack + 0.002)) * smoothstep(0.1, 0.5, front), new Vector3()), n });
     }
+    const skinOf = (p: Vector3) => dr.skin(p).slice() as Skin;
     // the fine chain the plaques are linked by, which shows where one is lost
-    sweep(c.m('main'), path.map((q) => q.p), 0.0021, (_q, f) => skinAt(t, path[Math.round(f * N) % N].tt), { closed: true, cols: 4 });
+    sweep(c.m('main'), path.map((q) => q.p), 0.0021, skinOf, { closed: true, cols: 4 });
     // links laid at even steps along it, starting either side of the seal
     const len: number[] = [0];
     for (let i = 1; i <= N; i++) len.push(len[i - 1] + path[i % N].p.distanceTo(path[i - 1].p));
-    const at = (d: number): { q: Pt & { tt: number }; tan: Vector3 } => {
+    const at = (d: number): { q: Pt; tan: Vector3 } => {
       const dd = ((d % len[N]) + len[N]) % len[N];
       let i = 0;
       while (len[i + 1] < dd) i++;
       const a = path[i], b = path[(i + 1) % N];
       const f = (dd - len[i]) / Math.max(1e-6, len[i + 1] - len[i]);
-      return { q: { p: a.p.clone().lerp(b.p, f), n: a.n.clone().lerp(b.n, f).normalize(), tt: lerp(a.tt, b.tt, f) }, tan: b.p.clone().sub(a.p).normalize() };
+      return { q: { p: a.p.clone().lerp(b.p, f), n: a.n.clone().lerp(b.n, f).normalize() }, tan: b.p.clone().sub(a.p).normalize() };
     };
     const d0 = len[Math.round(N / 4)]; // the front, where the seal hangs
     const count = 2 * Math.round(len[N] / 0.044);
     const step = len[N] / count;
     for (let k = 0; k < count; k++) {
       const { q, tan } = at(d0 + (k + 0.5) * step);
-      const s = skinAt(t, q.tt);
+      const s = skinOf(q.p);
       if (k % 2) ball(c.m('main'), facing(q.p.clone().addScaledVector(q.n, 0.002), q.n, [0.0074, 0.0074, 0.0052]), s, { rows: 3, cols: 6 });
       else if (!(c.torn && k % 10 === 4) && !(c.ragged && k % 14 === 8)) slab(c.m('main'), q, tan, 0.0205, 0.0245, 0.0052, s, { square: 0.84, rows: 3, cols: 6 });
     }
     // the seal: a heavy disc with bosses round its rim, an enamelled field and a star on it
     const low = at(d0).q;
-    const s = skinAt(t, lo);
+    const s = skinOf(low.p);
     const n = low.n.clone().setY(0.1).normalize();
     const cen = low.p.clone().add(new Vector3(0, -0.044, 0)).addScaledVector(n, 0.004);
     const M = facing(cen, n);
@@ -3271,7 +3243,7 @@ registerPart({
     // a square folded cornerwise: round the shoulders, a point down the back, the ends knotted on the breast
     const hemY = d.hipY + 0.1;
     const cut = (a: number) => 1 - 0.8 * Math.pow(Math.abs(a), 1.15) - (c.torn ? 0.16 * smoothstep(0.1, 0.6, a) : 0) - (c.ragged ? 0.03 * noise1(a * 9 + 2) : 0);
-    const k = cloak(c, 'main', 'main', { hemY, hemW: 0.21, folds: 2, foldDepth: 0.01, lean: 0.03, hemFn: cut, cols: 22, ink: 'ink' });
+    const k = cloak(c, 'main', 'main', { hemY, hemW: 0.21, folds: 2, foldDepth: 0.01, lean: 0.03, hemFn: cut, cols: 22, ink: 'ink', noYoke: true });
     const skinOf = capeSkin(c);
     const bySkin = (p: Vector3) => skinOf(p.y);
     // a woven border inside the two edges, and the fringe hanging from them
@@ -3284,20 +3256,10 @@ registerPart({
       const len = 0.03 + 0.008 * noise1(i * 3.7);
       sweep(c.m('trim'), [p0, p0.clone().add(new Vector3(0.002 * Math.sin(i * 2.3), -len * 0.55, -0.002)), p0.clone().add(new Vector3(0.004 * Math.sin(i * 2.3), -len, 0))], (f: number) => 0.0032 * (1 - 0.5 * f), bySkin, { caps: true, cols: 4 });
     }
-    // it lies over the point of each shoulder
-    const arm = c.t.armL;
-    const R = arm.ring(arm.m('shoulder')).r[2] + Math.max(k.gap, armGapH(c) + 0.004) + 0.002;
-    c.sides((side, sgn) => {
-      // flat on top where it runs into the cloth round the neck, hanging a little way down the arm in a scalloped edge
-      const m = xf([sgn * (d.shX - 0.016), d.shoulderY - 0.002, -0.004], [0, 0, -sgn * 0.62], [R * 1.3, R * 0.92, R * 1.2]);
-      ball(c.m('main'), m, sideSkin(side, 0.4), {
-        rows: 9,
-        cols: 16,
-        warp: (q) => {
-          if (q.y < 0) q.y *= 0.8 + 0.12 * Math.sin(Math.atan2(q.z, q.x) * 5);
-        },
-      });
-    });
+    // it lies round the neck and over the point of each shoulder, a little way down the arm
+    const dr = drape(c, k.gap + 0.0015, Math.max(k.gap, armGapH(c) + 0.004) + 0.001, 0.1);
+    const reach = (phi: number) => 0.13 + 0.075 * smoothstep(0.45, 0.95, Math.abs(Math.cos(phi))) + 0.025 * near(phi, BACK, 1.2) - 0.02 * near(phi, FRONT, 0.7) + (c.ragged ? 0.014 * noise1(phi * 9) : 0);
+    drapeSheet(c, 'main', dr, () => 0, reach, (phi, v) => 0.0022 * Math.sin(v * 9 + 1.5 * Math.cos(phi * 2)) * v, { rows: 11, cols: 72 });
     // the two ends come down over the collarbones to a knot, and hang a hand's length below it
     const tK = t.m('chest', 0.075);
     const gap = k.gap + 0.002;
@@ -3429,15 +3391,14 @@ registerPart({
   build(c) {
     const d = c.d;
     const gap = topGap(c) + (c.has('cape') ? 0.016 : 0.004);
-    const clear = shoulderClear(c, gap);
     const HW = 0.034;
     // right shoulder to left hip and round the back
     const th0 = 172 * DEG;
-    const yHi = d.shoulderY + 0.03;
+    const yHi = d.shoulderY + 0.046;
     const yLo = d.hipY + 0.11;
     const yc = (yHi + yLo) / 2;
     const A = (yHi - yLo) / 2;
-    const at = (th: number, off = 0) => onTorso(c, th, yc + A * Math.cos(th - th0), gap + off, clear);
+    const at = (th: number, off = 0) => onTorso(c, th, yc + A * Math.cos(th - th0), gap + off);
     const pts: Pt[] = [];
     const n = 44;
     for (let i = 0; i < n; i++) pts.push(at((i / n) * TAU));

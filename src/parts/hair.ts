@@ -5,7 +5,9 @@ import { angDiff, clamp, DEG, hash, lerp, smoothstep } from '../core/math';
 import { ball, lathe, sheet, V3 } from '../core/prims';
 import { curve } from '../anim/pose';
 import { faceInfo } from '../body/body';
+import { napeSide } from '../body/nape';
 import { ChannelDef, Ctx, registerPart } from './types';
+import { topLayer } from './util';
 
 /** Head angles: the character's left is 0°, front 90°, right 180°, back 270°. */
 export const FRONT = 90 * DEG;
@@ -121,7 +123,11 @@ export function hairline(c: Ctx, o: LineSpec): (theta: number) => number {
 /** How far hair may stand off the head at head t: under a hat or hood it lies flat so the hat can sit on it. */
 export function limitAt(c: Ctx, t: number): number {
   let lim = c.hoodUp ? 0.01 : Infinity;
-  if (c.hatLine !== null) lim = Math.min(lim, 0.009 + 0.09 * smoothstep(c.hatLine - 0.02, c.hatLine - 0.22, t));
+  if (c.hatLine !== null) {
+    // (a hat that comes further down at the back than at the brow says how far)
+    const low = Math.min(c.hatLine - 0.04, c.worn.hat?.hat?.low ?? 1);
+    lim = Math.min(lim, 0.009 + 0.09 * smoothstep(low, low - 0.2, t));
+  }
   return lim;
 }
 export const tuck = (c: Ctx, t: number, off: number): number => Math.min(off, limitAt(c, t));
@@ -158,6 +164,21 @@ export function hairOffsetAt(c: Ctx, t: number, theta: number): number {
   if (t >= l && !(s.top && (t > s.top(theta) || fromFront(theta) < (s.bare ?? 0)))) off = tuck(c, t, s.thick(theta, t, (t - l) / Math.max(1e-4, 1 - l)) * hs);
   if (s.curtain && !c.hoodUp && fromFront(theta) >= s.curtain.a0 + 6 && t <= s.curtain.top) off = Math.max(off, s.curtain.gap * hs);
   return off;
+}
+
+/**
+ * The same as something stiff or taut lies on it (a plate, a cord): it comes up onto the hair ahead of its edge and
+ * goes over it in one line, where the hair itself starts with a step.
+ */
+export function overHair(c: Ctx, t: number, theta: number, wide = 0.13): number {
+  if (!scalpOf(c)) return 0;
+  let sum = 0;
+  for (let i = -2; i <= 2; i++) {
+    let m = 0;
+    for (const j of [-1, 0, 1]) m = Math.max(m, hairOffsetAt(c, clamp(t + 0.02 * j, 0, 1), theta + (i / 2 + j) * wide));
+    sum += m;
+  }
+  return sum / 5;
 }
 
 /** The thickest the worn hair gets around the head at height t. */
@@ -387,9 +408,20 @@ export interface CurtainOpts {
   curl?: number;
   rows?: number;
   cols?: number;
+  /** Only a band of the sheet, by how far down it lies (0 its top edge … 1 its bottom): a border on another sheet. */
+  from?: number;
+  to?: number;
   /** Rigid to the head (helmets) instead of draping onto neck and chest. */
   rigid?: boolean;
 }
+
+/** How far the nape stands off the neck where the skull runs into it, by angle and height: what goes up under a hood or a helmet keeps outside that. */
+export const napeAt = (c: Ctx, theta: number, y: number): number => {
+  const hs = c.d.hs, h = c.d.headY;
+  // (and over the two cords of muscle behind)
+  const cords = 0.006 * hs * (near(theta, 236 * DEG, 0.6) + near(theta, 304 * DEG, 0.6)) * smoothstep(h - 0.08 * hs, h - 0.03 * hs, y);
+  return cords + 0.03 * hs * smoothstep(h - 0.055 * hs, h + 0.045 * hs, y) * lerp(0.3 + 20 * (napeSide(c) - 0.02), 1, near(theta, BACK, 1.9));
+};
 
 /**
  * A thick sheet hanging from the head around the sides and back: bobs, long
@@ -399,12 +431,13 @@ export function curtain(c: Ctx, channel: string, o: CurtainOpts): void {
   const head = c.t.head;
   const hs = c.d.hs;
   const cz = c.d.headZ;
-  const n = Math.round((o.rows ?? 8) * c.detail);
+  const n = Math.max(1, Math.round((o.rows ?? 8) * ((o.to ?? 1) - (o.from ?? 0)) * c.detail));
   const cols = c.n(o.cols ?? 26);
   const th0 = FRONT - o.a0 * DEG;
   const th1 = FRONT - (360 - o.a0) * DEG;
   const hang = o.hang ?? 0.5;
   const yTop = head.sOf(o.top);
+  const neck = c.t.torso, neckY = neck.sOf(neck.m('neckBase', 0.01)), _k = new Vector3();
   const rows = 2 * n + 1;
   let outer = true;
   const hd = c.rigid('Head');
@@ -415,7 +448,7 @@ export function curtain(c: Ctx, channel: string, o: CurtainOpts): void {
     (u, vv, out) => {
       const i = Math.round(vv * rows);
       outer = i <= n;
-      const v = outer ? i / n : (rows - i) / n;
+      const v = lerp(o.from ?? 0, o.to ?? 1, outer ? i / n : (rows - i) / n);
       const theta = th0 + (th1 - th0) * u;
       const a = fromFront(theta);
       const edge = smoothstep(0, 0.1, u) * smoothstep(1, 0.9, u);
@@ -426,6 +459,16 @@ export function curtain(c: Ctx, channel: string, o: CurtainOpts): void {
       if (o.gapTop !== undefined) g = Math.min(g, lerp(o.gapTop * hs, g, smoothstep(o.top, o.join ?? o.top - 0.1, head.tOf(y))));
       const gap = outer ? g : Math.max(0.002, g - o.thick * hs * edge * (0.35 + 0.65 * smoothstep(0, 0.25, v)));
       const len = Math.hypot(_n.x, _n.z) || 1;
+      // under the back of the skull the neck stands further out than the head: what hangs there lies on it
+      // (its top edge stays where it was, under what it hangs from)
+      // (behind, what reaches below the neck lies on the back, over what is worn there)
+      const back = near(theta, BACK, 1.25);
+      neck.pos(neck.tOf(Math.max(y, lerp(neckY, 0, back))), theta, _k);
+      // (what ends above the collar asks nothing about the top, and is not drawn again with it)
+      const low = back * smoothstep(neckY + 0.01, neckY - 0.012, y), flare = napeAt(c, theta, y) + (low > 0 && c.worn.top ? topLayer(c) * low : 0);
+      _k.x += flare * Math.cos(theta), _k.z += flare * Math.sin(theta);
+      const out0 = (_k.x - _p.x) * Math.cos(theta) + (_k.z - _p.z) * Math.sin(theta), own = smoothstep(-0.012, 0.004, out0) * smoothstep(0, 0.2, v);
+      _p.x += (_k.x - _p.x) * own, _p.z += (_k.z - _p.z) * own;
       const s = 1 - (o.curl ?? 0) * smoothstep(0.55, 1, v) * (outer ? 1 : 1.25);
       out.set((_p.x + (_n.x / len) * gap) * s, y, cz + (_p.z - cz + (_n.z / len) * gap) * s);
     },
@@ -899,9 +942,9 @@ hairPart(
     ball(c.m('band'), stand(base, n, [r * 0.72, r * 0.3, r * 0.72]), c.rigid('Head'), { rows: 5, cols: 12 });
     // loose ends stick out of it
     const side = new Vector3().crossVectors(n, new Vector3(1, 0, 0)).normalize();
-    for (const [sx, sy, len] of [[0.9, 0.5, 1.5], [-0.8, 0.75, 1.25], [0.15, 1, 1.1]] as const) {
+    for (const [sx, sy, len] of [[0.95, 0.2, 1.4], [-0.9, 0.3, 1.25]] as const) {
       const dir = new Vector3(sx, 0, 0).addScaledVector(n, sy).addScaledVector(side, -0.35).normalize();
-      const C = [0.55, 0.85, 1.15, len].map((f) => p.clone().addScaledVector(dir, r * f).addScaledVector(side, -0.25 * r * f * f));
+      const C = [0.6, 0.85, 1.1, len].map((f) => p.clone().addScaledVector(dir, r * f).addScaledVector(n, -0.5 * r * (f - 0.6) * f));
       strand(c.m('main'), C, C.map(() => n), (f) => r * 0.26 * bladeW(f), (f) => r * 0.2 * bladeW(f), c.rigid('Head'), 1);
     }
   },

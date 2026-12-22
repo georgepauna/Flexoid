@@ -7,7 +7,8 @@ import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { ball, box, cyl, facing, lathe, xf } from '../core/prims';
 import { TubeName } from '../core/rig';
 import { Tube } from '../core/tube';
-import { backScale, baldric, Pt, ribbon, slung, stand as backStand, torsoSkin } from './back';
+import { backScale, baldric, onTorso, Pt, ribbon, slung, smooth as along, stand as backStand, torsoSkin } from './back';
+import { topGap } from './capes';
 import { digit, fingerLame, gloveCovers, GROW, hand as handGlove, handScale, PALM, sideBone } from './gloves';
 import { BootSpec, bootCovers, collar, HEEL_END, heelCounter, lugs, onShaft, onUpper, rimLine, shaft, shaftBand, shaftGap, shell, shoe, sole as bootSole, soleTop, TOE_END, toeCap, treadBars, UNDER, upper } from './boots';
 import { legLines, tailoring } from './bottoms';
@@ -19,6 +20,7 @@ import { armCover, bodice, bustLines, collarTrim, cuffs, Fit, fitted, fittedSlee
 import { bent, block as cut, holster, holsterFrame, pocket } from './things';
 import { DATAPAD, drawProp, PALM as HELD_PALM } from '../props';
 import { Ctx, registerPart } from './types';
+import { drape, drapePhi, drapeSheet } from './drape';
 import { BACK, band, creases, finer, FRONT, INK, LAYER, legCover, near, patch, ridge, rivets, seat, seatCover, trouserLegs, piping, shoulderCaps, shoulderLift, skinAt, Stroke, strokes, topEase, topLayer, torsoEase, torsoStrokes } from './util';
 import { filed } from './worlds';
 
@@ -259,13 +261,13 @@ registerPart({
     patch(c, 'metal', 'torso', t.tOf(by + 0.088), t.tOf(by + 0.112), FRONT + 0.3, FRONT + 0.8, pf, 0.0014, 3);
     // arms: hard segments between bellows at the shoulder and the elbow, a locking ring at the wrist
     const S = 0.021;
-    shoulderCaps(c, 'main', S - 0.003, () => ringT);
+    shoulderCaps(c, 'main', S, () => ringT, true);
     const sh = arm.m('shoulder');
     const el = arm.m('elbow');
     const wr = arm.m('wrist', -0.012);
     c.sides((side, sgn) => {
       const tube = c.tube('arm', side);
-      c.loft('main', tube, { from: 0, to: sh + 0.02 / AL, offset: S, lipEnd: 0.007, rows: 24 });
+      c.loft('main', tube, { from: 0, to: sh + 0.02 / AL, offset: S - 0.002, lipEnd: 0.007, rows: 24 });
       bellows(c, 'joint', tube, sh + 0.012 / AL, sh + 0.072 / AL, S - 0.007, 0.0075, 0.015);
       c.loft('main', tube, { from: sh + 0.064 / AL, to: el - 0.048 / AL, rows: 24, lipStart: 0.008, lipEnd: 0.008, offset: (q) => S + 0.003 * Math.sin(Math.PI * q) });
       bellows(c, 'joint', tube, el - 0.056 / AL, el + 0.056 / AL, S - 0.007, 0.0075, 0.016);
@@ -1921,14 +1923,18 @@ registerPart({
     const t = c.t.torso;
     const L = t.length;
     const G = topLayer(c) + 0.005;
-    const lift = shoulderLift(c);
     const g = lit(c, 'trim');
-    // a yoke over the chest and shoulder blades, pointed front and back
-    const low = (th: number) => t.m('shoulder', 0.014 - 0.1 * Math.pow(near(th, FRONT, 0.95), 1.4) - 0.08 * Math.pow(near(th, BACK, 1.05), 1.4));
-    const yoke: Gap = (th, tt) => G + lift(th, tt) * 1.02;
-    c.loft('main', 'torso', { from: low, to: t.m('neckBase', -0.016), steps: 9, cols: 44, lipStart: 0.008, offset: (_k, th, tt) => yoke(th, tt) });
-    strip(c, 'trim', 'torso', (f) => { const th = FRONT + lerp(0.02, TAU - 0.02, f); return [low(th) + 0.01 / L, th]; }, G + 0.0005, 0.0075, 44, 0.004);
-    lines(c, 'ink', 'torso', (th, tt) => yoke(th, tt) + 0.0008, [[low(FRONT + 0.75) + 0.02 / L, t.m('neckBase', -0.03), FRONT + 0.75, FRONT + 0.5], [low(FRONT - 0.75) + 0.02 / L, t.m('neckBase', -0.03), FRONT - 0.75, FRONT - 0.5], [low(BACK) + 0.02 / L, t.m('neckBase', -0.03), BACK, BACK]]);
+    // a yoke over the chest, the shoulders and the blades, pointed front and back
+    const dr = drape(c, G, Math.max(G, (c.has('top', 'sleeves') ? topLayer(c) : 0.004) + 0.008), 0.1), phi = (f: number) => drapePhi(f);
+    const reach = (th: number) => 0.105 + 0.105 * Math.pow(near(th, FRONT, 0.95), 1.4) + 0.085 * Math.pow(near(th, BACK, 1.05), 1.4);
+    drapeSheet(c, 'main', dr, () => 0, reach, () => 0, { rows: 10, cols: 64, lip: 0.007 });
+    const edge = Array.from({ length: c.n(56) }, (_, i) => dr.at(phi(i / c.n(56)), reach(phi(i / c.n(56))) - 0.004, 0.001, new Vector3()));
+    sweep(c.m('trim'), edge, 0.0046, (p: Vector3) => dr.skin(p), { closed: true, cols: 5 });
+    // (the lines the plates are joined in)
+    for (const th of [FRONT + 0.72, FRONT - 0.72, BACK + 0.75, BACK, BACK - 0.75]) {
+      const pts = Array.from({ length: 9 }, (_, i) => dr.at(th, lerp(0.02, reach(th) - 0.014, i / 8), 0.0009, new Vector3()));
+      sweep(c.m('ink'), pts, 0.0013, (p: Vector3) => dr.skin(p), { cols: 3 });
+    }
     // the collar: standing clear of the neck, tall behind the head, open at the throat, lit along its edge
     const open = c.torn ? 0.95 : 0.55;
     const high = (th: number) => t.m('neckBase', 0.012 + 0.04 * near(th, BACK, 1.9));
@@ -1936,8 +1942,7 @@ registerPart({
     c.loft('main', 'torso', { from: t.m('neckBase', -0.03), to: high, theta: [FRONT + open, FRONT + TAU - open], steps: 7, cols: 32, lipStart: 0.004, lipEnd: 0.008, offset: (k) => flare(k) });
     strip(c, g, 'torso', (f) => { const th = FRONT + lerp(open + 0.06, TAU - open - 0.06, f); return [lerp(t.m('neckBase', -0.03), high(th), 0.78), th]; }, flare(0.78) + 0.0012, 0.0042, 30);
     // the clasp at the throat
-    const tc = low(FRONT) + 0.05 / L;
-    const cp = on(t, tc, FRONT, yoke(FRONT, tc));
+    const cp = { p: dr.at(FRONT, reach(FRONT) - 0.05, 0, new Vector3()), n: dr.normal(FRONT, reach(FRONT) - 0.05, new Vector3()) };
     const cm = stand(cp.p, cp.n, [1, 1, 1], Y);
     const chest = c.rigid('Chest');
     lathe(c.m('trim'), [[0.028, 0], [0.028, 0.007], [0.02, 0.011], [0.017, 0.007]], cm, chest, { cols: 6 });
@@ -2122,10 +2127,12 @@ function packStraps(c: Ctx, strapCh: string, metalCh: string): void {
   const d = c.d;
   const G = overTop2(c);
   const chest = c.rigid('Chest');
+  // from behind the pack over each shoulder, down the chest and back round under the arm, thinner from the adjuster on
+  const path = along([[-62, -0.09], [-55, -0.008], [-24, 0.046], [22, 0.05], [50, 0.002], [54, -0.08], [50, -0.16], [36, -0.215], [8, -0.245], [-30, -0.255], [-66, -0.25]], 4), skin = torsoSkin(c);
+  const gap = topGap(c) + (c.has('cape') ? 0.02 : 0.003);
   for (const s of [1, -1]) {
-    strip(c, strapCh, 'torso', (f) => [lerp(t.m('ribs', -0.03), t.m('collar', 0.008), f), FRONT + s * (0.74 + 0.26 * f * f)], G, 0.012, 12, 0.0034);
-    const g = (c.worn.top ? topLayer(c) : 0.004) * 0.7;
-    slab(c.m(strapCh), { p: new Vector3(s * (d.shX - 0.062), d.shoulderY + 0.047 + g, -0.008), n: new Vector3(s * 0.32, 1, -0.05).normalize() }, Z, 0.044, 0.12, 0.012, chest, { square: 0.8, rows: 5, cols: 8 });
+    const pts = path.map(([a, dy]) => onTorso(c, s > 0 ? a * DEG : Math.PI - a * DEG, d.shoulderY + dy, gap));
+    ribbon(c.m(strapCh), pts, (f) => lerp(0.0165, 0.0085, smoothstep(0.6, 0.64, f)), (f) => lerp(0.0065, 0.0032, smoothstep(0.6, 0.64, f)), skin);
   }
   const ts = t.m('chest', -0.04);
   strip(c, strapCh, 'torso', (f) => [ts, FRONT + lerp(-0.78, 0.78, f)], (th, tt) => G(th, tt) + 0.002, 0.009, 10, 0.003);

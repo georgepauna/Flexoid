@@ -5,7 +5,7 @@ import { ball, facing } from '../core/prims';
 import type { FlexoidConfig } from '../config';
 import { Ctx, registerPart } from './types';
 import { BACK, band, creases, finer, FRONT, HIP_LENGTH, INK, joint, LAYER, legCover, near, OWN_THIGH, piping, ridge, rivets, seat, seatCover, skinAt, skirt, skirtLines, SkirtOpts, strokes, torsoStrokes, trouserLegs, underBriefs, underBriefsCovers } from './util';
-import { armCover, bodice, bustLines, Fit, fitted, fittedSleeves, Line, neckline, strapLine, torsoCover } from './tops';
+import { armCover, bodice, bustLines, Fit, fitted, fittedSleeves, Line, neckline, oneStrap, strapLine, torsoCover } from './tops';
 import { legLines, outer } from './bottoms';
 import { bootCovers, BootSpec, seam, SHAFT, shaft, shaftBand, shaftSeam, shoe, sole as bootSole, upper } from './boots';
 import { dome, gapOf, hoop, lineOf } from './hats';
@@ -62,11 +62,11 @@ registerPart({
     const fit: Fit = () => O;
     const waist = t.m('waist', -0.03);
     // a strap of the hide over the left shoulder; on the right the edge runs level under the arm
-    const strap = strapLine(c, 0.12, 0.05, 0.03), low = t.m('chest', 0.035);
-    const line: Line = (th) => lerp(low, Math.max(low, strap(th)), smoothstep(-0.2, 0.4, Math.cos(th)));
+    const strap = strapLine(c, 0.12, 0.05, 0.03, 1, 0.044), low = t.m('chest', 0.035);
+    const line = oneStrap(strap, () => low);
     underBriefs(c, 'main');
     bodice(c, 'main', waist, line, O);
-    furEdge(c, 'fur', line, 0.03, O, 3);
+    furEdge(c, 'fur', line.cut!.neck, 0.024, O, 3);
     // sewn up the right side
     sinew(c, 'ink', fit, waist + 0.03 / L, low - 0.04 / L, Math.PI, 5);
     torsoStrokes(c, 'ink', (th, tt) => fit(th, tt) + 0.0004, [[t.m('waist', 0.07), t.m('waist', 0.03), 1.3, 0.7], [t.m('waist', 0.11), t.m('waist', 0.085), 1.1, 0.3]]);

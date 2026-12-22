@@ -1,0 +1,170 @@
+import { Vector3 } from 'three';
+import { BONE_INDEX, Skin } from '../core/bones';
+import { clamp, lerp, smoothstep } from '../core/math';
+import { makeRing, Ring, Tube } from '../core/tube';
+import type { Ctx } from '../parts/types';
+
+/** The neck's skin lands this far under the head's, so the two cross at a definite line where they run the same way. */
+const SINK = 0.0007;
+const STEP = 0.004;
+/** The share of the neck's rows up to where it lands; the rest go in under the head's skin. */
+const LAST = 0.92;
+/** How far up it may land: a little over the end of the torso's tube, which stands inside the skull there. */
+const HIGH = 1.15;
+/** What a column goes on under the head's skin. */
+const TUCK = 0.005;
+
+export interface Nape {
+  /**
+   * Place a point of the neck's skin at `t` of the torso, from which each column's rows are laid out up to where it lands on the
+   * head, with a last few that go on the same way under the head's skin. `bare` gives the neck itself there.
+   */
+  place(p: Vector3, theta: number, t: number, bare: (p: Vector3, theta: number, t: number) => void): void;
+  /** Give the skin there to the head, the more so the nearer it is. */
+  skin(s: Skin, p: Vector3): void;
+}
+
+/** How wide the arc is under the ear, by head size: a slender neck under a wide jaw, a child's most of all, has further to go. */
+export const napeSide = (c: Ctx): number =>
+  c.memo('nape:side', () => clamp(0.02 + 0.5 * ((c.t.head.ring(c.t.head.m('ears')).r[0] - c.t.torso.ring(c.t.torso.m('neckTop', -0.02)).r[0]) / c.d.hs - 0.025), 0.02, 0.036));
+
+/**
+ * The neck runs out into the head in an arc tangent to both, instead of the head sitting on it like a lid on a
+ * jar: wide behind, where the muscle of the back of the neck goes up onto the skull, and under the ear, closer under
+ * the jaw, which keeps its edge. It is the smooth union of the two: a point of the neck goes straight out until it is
+ * on the surface of that, or a little under the head's own skin.
+ */
+export function napeBlend(c: Ctx, from: number): Nape {
+  const { t, d } = c, hs = d.hs, field = ringField(t.head, 0.05 * hs), top = 0.045 * hs;
+  const lo = t.head.sOf(0) - top, cz = -0.011;
+  const q = new Vector3();
+  /** How far from the head the neck begins to turn out to it, by the way it faces. */
+  const side = napeSide(c);
+  const reach = (dz: number) => hs * (0.001 + side * smoothstep(0.8, 0.02, dz) + 0.007 * smoothstep(0.1, -0.75, dz));
+  // the height at which each column's arc lands on the head: where a point as far out as the arc goes is on its skin
+  const N = 72, torso = t.torso;
+  let ends: Float64Array | null = null;
+  const land = (): Float64Array => {
+    const e = new Float64Array(N), at = new Vector3();
+    for (let j = 0; j < N; j++) {
+      const inside = (tt: number) => {
+        torso.pos(Math.min(1, tt), (j / N) * Math.PI * 2, at).y += Math.max(0, tt - 1) * torso.length;
+        const r = Math.hypot(at.x, at.z - cz) || 1, dx = at.x / r, dz = (at.z - cz) / r, k = reach(dz);
+        return field(q.set(at.x + dx * k, at.y, at.z + dz * k)) + SINK <= 0;
+      };
+      let a = from, b = HIGH;
+      for (let i = 1; i <= 40; i++) {
+        b = lerp(from, HIGH, i / 40);
+        if (inside(b)) break;
+        a = b;
+      }
+      for (let i = 0; i < 6; i++) {
+        const m = (a + b) / 2;
+        if (inside(m)) b = m;
+        else a = m;
+      }
+      e[j] = b;
+    }
+    // where the edge of the jaw climbs to the ear it is steep: a column goes on up inside the head rather than stop far under the next
+    const most = 0.016 / torso.length;
+    for (const way of [1, N - 1]) for (let i = 0, j = 0; i < 2 * N; i++, j = (j + way) % N) e[(j + way) % N] = Math.max(e[(j + way) % N], e[j] - most);
+    return e;
+  };
+  /** Move a point of the neck out to the surface of the two together. */
+  const warp = (p: Vector3): void => {
+    if (p.y < lo) return;
+    const r = Math.hypot(p.x, p.z - cz) || 1, dx = p.x / r, dz = (p.z - cz) / r, k = reach(dz);
+    /** Under nought inside the union of the two, `u` out from the neck. */
+    const at = (u: number): [number, number] => {
+      const a = field(q.set(p.x + dx * u, p.y, p.z + dz * u)) + SINK, h = Math.max(0, k - Math.abs(a - u)) / k;
+      return [Math.min(a, u) - (h * h * k) / 4, a];
+    };
+    let u = 0;
+    const n = 8, [, ak] = at(k);
+    if (ak > 0) {
+      // from outside in, to the first of the surface: the foot of the arc may be inside the head already
+      if (at(0)[1] >= k) return;
+      u = k;
+      for (let i = n - 1; i >= 0; i--) {
+        const u0 = (k * i) / n, [f0] = at(u0);
+        if (f0 <= 0) {
+          // (it runs along the surface where the head lies flat over it: looked for closely)
+          let a = u0;
+          for (let m = 0; m < 6; m++) {
+            const mid = (a + u) / 2;
+            if (at(mid)[0] <= 0) a = mid;
+            else u = mid;
+          }
+          break;
+        }
+        u = u0;
+      }
+    } else {
+      // above where the arc lands: under the head's skin
+      for (let i = 1, a0 = at(0)[1]; i <= n && a0 > 0; i++) {
+        const u1 = (k * i) / n, [, a1] = at(u1);
+        if (a1 <= 0) {
+          u += (u1 - u) * (a0 / (a0 - a1));
+          break;
+        }
+        (u = u1), (a0 = a1);
+      }
+    }
+    p.x += dx * u;
+    p.z += dz * u;
+  };
+  const q0 = new Vector3();
+  return {
+    place(p, theta, tt, bare) {
+      ends ??= land();
+      const u = ((((theta / (Math.PI * 2)) % 1) + 1) % 1) * N, j = Math.floor(u) % N, end = lerp(ends[j], ends[(j + 1) % N], u - Math.floor(u));
+      const f = (tt - from) / (1 - from), over = Math.max(0, (f - LAST) / (1 - LAST));
+      bare(p, theta, over ? end : lerp(from, end, f / LAST));
+      warp(p);
+      if (!over) return;
+      bare(q0, theta, end - 0.0025 / torso.length);
+      warp(q0);
+      p.addScaledVector(q0.sub(p).normalize(), -TUCK * over);
+      p.addScaledVector(q0.set(p.x, p.y - d.headY - 0.07 * hs, p.z).normalize(), -0.0015 * over);
+    },
+    skin(s, p) {
+      if (p.y < lo) return;
+      const w = 1 - smoothstep(0, top, field(p));
+      if (w <= 0) return;
+      for (let i = 0; i < s.length; i++) s[i] *= 1 - w;
+      s[BONE_INDEX.Head] += w;
+    },
+  };
+}
+
+/**
+ * How far a point is outside a tube that is a stack of rings along Y (metres, under nought inside), up to `far`: to the
+ * line that the rings draw in the plane through the point, not to the rings, which are far apart where it lies flat.
+ */
+function ringField(tube: Tube, far: number): (p: Vector3) => number {
+  const y0 = tube.sOf(0), n = Math.ceil((tube.sOf(1) - y0) / STEP), N = Math.ceil(far / STEP);
+  const rings: (Ring | undefined)[] = [];
+  const ring = (i: number): Ring => (rings[i] ??= tube.ring(clamp(tube.tOf(y0 + i * STEP), 0, 1), makeRing()));
+  /** How far out from the point the ring is, along the way from its middle. */
+  const out = (i: number, p: Vector3): number => {
+    const r = ring(i), dx = p.x - r.c.x, dz = p.z - r.c.z;
+    const rx = Math.max(1e-4, dx >= 0 ? r.r[0] : r.r[1]), rz = Math.max(1e-4, dz >= 0 ? r.r[2] : r.r[3]);
+    const e = dz >= 0 ? r.e : r.eb, g = Math.pow(Math.pow(Math.abs(dx) / rx, e) + Math.pow(Math.abs(dz) / rz, e), 1 / e);
+    return Math.hypot(dx, dz) * (1 / Math.max(g, 1e-3) - 1);
+  };
+  return (p) => {
+    const at = (p.y - y0) / STEP, i0 = Math.max(0, Math.floor(at) - N), i1 = Math.min(n, Math.ceil(at) + N);
+    let best = far * far, inside = false, s0 = 0;
+    for (let i = i0; i <= i1; i++) {
+      const s = out(i, p);
+      if (i > i0) {
+        const v0 = (i - 1 - at) * STEP, ds = s - s0, f = clamp(-(s0 * ds + v0 * STEP) / (ds * ds + STEP * STEP), 0, 1);
+        const x = s0 + ds * f, y = v0 + STEP * f;
+        best = Math.min(best, x * x + y * y);
+        if (at >= i - 1 && at <= i) inside = s0 + ds * (at - i + 1) > 0;
+      }
+      s0 = s;
+    }
+    return inside ? -Math.sqrt(best) : Math.sqrt(best);
+  };
+}

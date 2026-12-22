@@ -274,6 +274,11 @@ export interface LoftOpts {
   tearEnd?: (theta: number) => number;
   /** Holes torn through the cloth. */
   holes?: LoftHole[];
+  /** Angles that get a column, and places along the tube that get a row, whatever the grid's own are: those of the cloth a trim lies on (`laid` in parts/floor.ts). */
+  across?: number[];
+  through?: number[];
+  /** Moves a finished point, `off` being how far over the tube it is meant to be, and sets its weights. */
+  lay?: (p: Vector3, theta: number, t: number, off: number, skin: Skin) => void;
   /** Parts only: false keeps this piece whole however worn the part is, true lets it tear in a slot that normally does not. */
   tear?: boolean;
 }
@@ -287,13 +292,36 @@ export interface LoftHole {
 // rows that fall in a tear are gathered into this much of t at its edge, so the grid stays whole
 const GATHER = 0.003;
 
+/** The outer surface of a loft as it was drawn: its points in the sink (`vc` to a row) and where on the tube each is. */
+export interface LoftGrid {
+  base: number;
+  rows: number;
+  vc: number;
+  closed: boolean;
+  thetas: number[];
+  t: Float32Array;
+}
+
+/** The numbers of `own` with those of `more` between its ends: one of its own that all but falls on one of those gives way to it. */
+function merged(own: number[], more: number[], closed: boolean): number[] {
+  const a = own[0], b = own[own.length - 1], step = (b - a) / Math.max(1, own.length - 1), eps = step * 0.04;
+  const add = more.filter((x) => x > a + eps && x < (closed ? b + step - eps : b - eps));
+  if (!add.length) return own;
+  return [...own.filter((x, i) => i === 0 || (!closed && i === own.length - 1) || add.every((y) => Math.abs(y - x) > step * 0.3)), ...add].sort((x, y) => x - y);
+}
+
 /** Draw a tube, or a shell offset from it, into a sink. */
-export function loft(sink: Sink, tube: Tube, o: LoftOpts = {}): void {
-  const cols = o.cols ?? 16;
+export function loft(sink: Sink, tube: Tube, o: LoftOpts = {}): LoftGrid {
+  let cols = o.cols ?? 16;
   const closed = !o.theta;
   const th0 = o.theta ? o.theta[0] : 0;
   const th1 = o.theta ? o.theta[1] : TAU;
-  const nCols = closed ? cols : cols + 1;
+  const own = Array.from({ length: closed ? cols : cols + 1 }, (_, j) => th0 + ((th1 - th0) * j) / cols);
+  // (a plain band all round takes the columns of what it lies on for its own; one with teeth or a tear keeps its own as well)
+  const plain = closed && o.across && o.across.length >= cols && typeof o.from !== 'function' && typeof o.to !== 'function' && !o.tearStart && !o.tearEnd && !o.holes?.length;
+  const thetas = plain ? o.across! : o.across?.length ? merged(own, o.across, closed) : own;
+  const nCols = thetas.length;
+  cols = closed ? nCols : nCols - 1;
   const fromF = typeof o.from === 'function' ? o.from : null;
   const toF = typeof o.to === 'function' ? o.to : null;
   const from = fromF ? 0 : ((o.from as number) ?? 0);
@@ -320,6 +348,10 @@ export function loft(sink: Sink, tube: Tube, o: LoftOpts = {}): void {
     const span = to - from || 1;
     ks = tube.stations(from, to, o.rows ?? 16).map((t) => (t - from) / span);
   }
+  if (o.through?.length) {
+    const mid = (th0 + th1) / 2, a = fromF ? fromF(mid) : from, b = toF ? toF(mid) : to;
+    ks = merged(ks, o.through.map((t) => (t - a) / (b - a || 1e-9)), false);
+  }
   const inset: number[] = ks.map(() => 0);
   if (o.lipStart) {
     ks.unshift(0.02, 0);
@@ -330,6 +362,7 @@ export function loft(sink: Sink, tube: Tube, o: LoftOpts = {}): void {
     inset.push(o.lipEnd, o.lipEnd);
   }
   const rows = ks.length;
+  const T = new Float32Array(rows * nCols);
   const P = new Float32Array(rows * nCols * 3);
   const H = new Float32Array(rows * nCols * 3);
   const skins: Skin[] = new Array(rows * nCols);
@@ -339,7 +372,7 @@ export function loft(sink: Sink, tube: Tube, o: LoftOpts = {}): void {
   // per hole and column: the last row below the hole's middle (-1 where the hole does not reach)
   const split = holes ? holes.map(() => new Int32Array(nCols).fill(-1)) : null;
   for (let j = 0; j < nCols; j++) {
-    const theta = th0 + ((th1 - th0) * j) / cols;
+    const theta = thetas[j];
     const a = fromF ? fromF(theta) : from;
     const b = toF ? toF(theta) : to;
     const span = b - a || 1e-9;
@@ -378,12 +411,14 @@ export function loft(sink: Sink, tube: Tube, o: LoftOpts = {}): void {
       }
       if (o.warp) o.warp(_p, k, theta, t);
       const vi = i * nCols + j;
+      T[vi] = t;
+      tube.skin(t, rowSkin);
+      if (o.skin) o.skin(rowSkin, k, theta, t, _p);
+      if (o.lay) o.lay(_p, theta, t, d + inset[i], rowSkin);
       P[vi * 3] = _p.x; P[vi * 3 + 1] = _p.y; P[vi * 3 + 2] = _p.z;
       // lips face the other way, so they do not vote on the facing
       const lip = inset[i] !== 0;
       H[vi * 3] = lip ? 0 : _hint.x; H[vi * 3 + 1] = lip ? 0 : _hint.y; H[vi * 3 + 2] = lip ? 0 : _hint.z;
-      tube.skin(t, rowSkin);
-      if (o.skin) o.skin(rowSkin, k, theta, t, _p);
       skins[vi] = rowSkin.slice();
     }
   }
@@ -394,7 +429,9 @@ export function loft(sink: Sink, tube: Tube, o: LoftOpts = {}): void {
         return false;
       }
     : undefined;
+  const base = sink.count, vc = closed ? nCols + 1 : nCols, lead = o.lipStart ? 2 : 0, body = rows - lead - (o.lipEnd ? 2 : 0);
   addGrid(sink, rows, nCols, P, (i, j) => skins[i * nCols + j], { closed, hint: H, flip: o.flip, uv: o.uv, cut });
+  return { base: base + lead * vc, rows: body, vc, closed, thetas, t: T.subarray(lead * nCols, (lead + body) * nCols) };
 }
 
 export interface SweepOpts {
@@ -598,7 +635,8 @@ export function paintShading(pos: ArrayLike<number>, nor: ArrayLike<number>, idx
     const ny = N[w * 3 + 1];
     const under = ny < 0 ? Math.pow(-ny, 1.5) : 0;
     // (`relief`: how much the surface's own hollows and ridges are painted; a face has its own paint for them)
-    const dark = sat(((0.34 * hollow + 0.26 * crease) * relief + 0.24 * under) * amount);
+    // (skin, which is painted more strongly, is never black: the deepest hollow on it, behind a jaw, still takes light)
+    const dark = Math.min(relief > 1 ? 0.5 : 1, sat(((0.34 * hollow + 0.26 * crease) * relief + 0.24 * under) * amount));
     const lit = (0.16 * ridge * relief + 0.04 * Math.max(0, ny)) * amount;
     const v = sat(0.84 * (1 - dark) + lit + 0.16 * (1 - amount));
     // shadows lean cool, as painted ones do

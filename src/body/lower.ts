@@ -302,9 +302,10 @@ export function lower(c: Ctx, o: LowerOpts) {
 
   // ---- the leg, as its tube has it ----
   const limb = (tt: number): Row => {
-    const r = row(d.hipX, d.hipY - leg.sOf(tt), 0);
+    const r = row(d.hipX, d.hipY - leg.sOf(tt), 0), g = leg.ring(tt, makeRing());
     for (let j = 0; j < n; j++) {
-      leg.pos(tt, Math.PI - (2 * Math.PI * j) / n, p);
+      // (its bare rings, as the hips and the heel have it: `leg` lays the whole of the muscle on them)
+      Tube.ringPoint(g, leg.u, leg.v, Math.PI - (2 * Math.PI * j) / n, p);
       o.leg(p);
       put(r, j, legSkin());
     }
@@ -349,7 +350,7 @@ export function lower(c: Ctx, o: LowerOpts) {
   };
   /** The rows of a leg from `from` down: to `to`, or with a foot, round the heel and along the foot to its end. */
   const down = (from: number, to: number, withFoot: boolean): Row[] => {
-    const out = leg.stations(from, withFoot ? tAnkle : to, 84 * c.detail).map(limb);
+    const out = leg.stations(from, withFoot ? tAnkle : to, 105 * c.detail).map(limb);
     if (!withFoot) return out;
     own(leg, tAnkle, Math.PI, -2 * Math.PI, azA);
     own(foot, tArch, Math.PI, -2 * Math.PI, azF);
