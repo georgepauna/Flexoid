@@ -31,4 +31,5 @@ import './everyday';
 import './casual';
 import './service';
 import './limbs';
+import './wayfarer';
 import './about';

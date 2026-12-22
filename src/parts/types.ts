@@ -210,6 +210,10 @@ export class Ctx {
   combed = false;
   /** How natural its proportions are, 0 to 1 (`Style.shape`). */
   natural = 0;
+  /** How far its face and its hair are a cartoon's, 0 to 1: half in a storybook (`toonOf`). */
+  toon = 0;
+  /** Drawn with a cartoon's few clean lines (`Style.lines`). */
+  flat = false;
   /** The part being built, and how worn it is: 0 pristine, 1 worn, 2 ragged, 3 torn. */
   part: PartDef | null = null;
   condition = 0;

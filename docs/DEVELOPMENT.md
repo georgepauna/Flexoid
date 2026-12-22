@@ -58,6 +58,7 @@ The spec:
 | `recolor` | a seed: the same outfit in another colourway (`recolor(config, seed)`) | – |
 | `anim`, `time` | clip name and the second to freeze it at | T-pose |
 | `style` | the style it is shown in, whatever the config says (`0`, `"realistic"`); light such a sheet with `"tone": "aces", "key": 3.2, "env": 0.45, "ink": false` | the config's |
+| `styled`, `stage` (of the sheet) | `"styled": true` lights and inks every cell as its own style asks (`styleScene`), so that styles can stand side by side; with it `"stage": "forest"` puts them in a wood at dusk (`demo/forest.ts`), lit by the lantern in the hand if there is one | – |
 | `yaw` | degrees around the character: 0 front, 90 the character's left side, 180 back | 20 |
 | `pitch` | degrees the camera looks down from | 8 |
 | `dist` | camera distance **in character heights** (2.0–2.4 whole figure, 0.6–1.0 a close-up) | 2.4 |

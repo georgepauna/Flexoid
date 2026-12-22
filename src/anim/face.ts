@@ -386,6 +386,7 @@ const ROWS: Record<ClipName, Rows> = {
   ShieldGuard: over(3, [0, 'wary', FIXED], [0.9, 'focus', FIXED], [1.8, 'stern', { amount: 0.6, dart: 0 }], [2.5, 'wary']),
   ShieldBlock: [[0, 'focus', FIXED], [['struck', -0.05], 'wince', { amount: 0.7, ease: 0.03, blink: true }], [0.3, 'strain', { amount: 0.6 }], [0.6, 'stern']],
   HoldTorch: [[0, 'wary'], [0.65, 'curious', { look: [0.6, 0], amount: 0.6 }], [2.25, 'focus', { look: [0.4, -0.3], dart: 0 }], [3.25, 'wary', { look: [-0.3, 0], blink: true }], [4.15, 'doubt', { look: [-0.7, 0.1], amount: 0.6 }], [5.4, 'calm', { look: [-0.1, -0.1] }]],
+  RaiseLantern: [[0, 'smile', { amount: 0.8 }], [1.0, 'curious', { look: [0.5, 0.1], amount: 0.7 }], [2.4, 'wonder', { amount: 0.5, look: [0.3, 0.2], dart: 0 }], [3.4, 'wary', { look: [-0.4, 0], amount: 0.6, blink: true }], [4.5, 'focus', { look: [-0.5, 0], amount: 0.6 }], [5.4, 'smile', { look: [0, 0], blink: true, amount: 0.8 }]],
   Strum: [[0, 'calm', { look: [-0.3, -0.5] }], [1.1, 'focus', { look: [-0.4, -0.6], dart: 0 }], [2.2, 'smile', { amount: 0.5, look: [0.2, 0.1] }], [3.1, 'calm', { look: [0.5, 0.2], blink: true }], [3.7, 'focus', { amount: 0.6, look: [-0.3, -0.5] }]],
   Umbrella: [[0, 'calm', { look: [0, -0.2] }], [0.85, 'bored', { amount: 0.5, look: [-0.4, -0.2] }], [2.75, 'doubt', { amount: 0.6, look: [0.3, 0.7] }], [3.9, 'wince', { amount: 0.3, look: [0.2, 0.8], blink: true }], [4.7, 'calm', { look: [0.1, -0.2] }]],
   SpearGuard: over(3, [0, 'wary', FIXED], [0.9, 'focus', FIXED], [1.8, 'stern', { amount: 0.6, dart: 0 }], [2.5, 'wary']),

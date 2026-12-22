@@ -480,6 +480,8 @@ export function strokes(c: Ctx, channel: string, tube: Tube | TubeName, offset: 
   const off = typeof offset === 'function' ? offset : () => offset as number;
   list.forEach(([t0, t1, a0, a1], i) => {
     const arc = Math.abs(a1 - a0) * 0.06 + Math.abs(t1 - t0) * tb.length;
+    // (a cartoon has a crease or two where the ink has a sheaf of them)
+    if (c.flat && taper && (i % 2 || arc < (Math.abs(t1 - t0) * tb.length < 0.03 ? 0.1 : 0.035))) return;
     if (c.modelled && taper) return fold(c, tb, off, [t0, t1, a0, a1], arc, bow * (i % 2 ? -1 : 1), i);
     const n = o.n ?? Math.max(4, Math.min(14, Math.round(arc / 0.012)));
     const b = bow * (i % 2 ? -1 : 1);

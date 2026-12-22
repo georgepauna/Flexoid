@@ -60,7 +60,7 @@ export { eyeOf, mouthOf } from './body/head';
 export type { PropDef, PropDraw, PropId, PropKind, PropOptions } from './props';
 export { bestGrip, graspsFor, gripOn, handled, handledAs, handlingFor, HANDLED_KINDS, ownBox, handlingOf, handLaid, handOn, handOpen, handPads, laidGap, pointFor, spot, thingTurn, weightOf } from './handling';
 export { bareNails } from './materials';
-export { modelled, resolveStyle, STYLE_ABOUT, STYLE_NAMES, STYLES, styledBody, styleScene } from './style';
+export { modelled, photoOf, resolveStyle, surfaceKind, toonOf, STYLE_ABOUT, STYLE_NAMES, STYLES, styledBody, styleScene } from './style';
 export { studio } from './studio';
 export type { SceneLook, Style, StyleName, StyleOption } from './style';
 export type { Grasp, Grip, HandleGrasp, HandledKind, Handling, HandShape, KindBox, P3, Pads, SpotGrasp } from './handling';

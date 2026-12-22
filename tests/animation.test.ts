@@ -626,7 +626,7 @@ describe('things in hands', () => {
     expect(describeProps().find((p) => p.id === 'cup')).toMatchObject({ grip: 'handle', fingers: true, channels: { main: { kind: 'metal' } } });
     expect(describeProps().find((p) => p.id === 'telescope')).toMatchObject({ grip: 'handle', fingers: false });
     // what has a bail says that it hangs
-    expect(describeProps().filter((p) => p.hangs).map((p) => p.id)).toEqual(['bucket', 'basket', 'lantern', 'oillamp', 'milkpail', 'seedbag', 'paintcan', 'minelamp', 'suitcase', 'briefcase', 'shoppingbag', 'tote', 'toolbox', 'jerrycan', 'extinguisher', 'handbag', 'oxybottle', 'amphora', 'firstaid', 'prayerbeads', 'ropecoil', 'cablecoil', 'castnet']);
+    expect(describeProps().filter((p) => p.hangs).map((p) => p.id)).toEqual(['bucket', 'basket', 'lantern', 'oillamp', 'milkpail', 'seedbag', 'paintcan', 'minelamp', 'suitcase', 'briefcase', 'shoppingbag', 'tote', 'toolbox', 'jerrycan', 'extinguisher', 'handbag', 'oxybottle', 'hurricane', 'amphora', 'firstaid', 'prayerbeads', 'ropecoil', 'cablecoil', 'castnet']);
     // in a colour of the caller's, and the other way round for the other hand
     const colour = (g: Group, name: string) => ((g.getObjectByName(name) as Mesh).material as MeshStandardMaterial).color.getHex();
     expect(colour(makeProp('pen', { colors: { main: '#aa2222' } }), 'pen_main')).not.toBe(colour(makeProp('pen'), 'pen_main'));

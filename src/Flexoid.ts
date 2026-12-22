@@ -16,8 +16,9 @@ import { clothOf, Trunk } from './parts/lie';
 import { uncover } from './parts/tear';
 import { bustSpan, clothUnder, INK } from './parts/util';
 import { grime } from './core/weather';
-import { modelled, realOf, resolveStyle, Style, styledBody, styleJSON, StyleOption } from './style';
+import { modelled, photoOf, realOf, resolveStyle, storyOf, Style, styledBody, styleJSON, StyleOption, surfaceKind, toonOf } from './style';
 import { Condition, CONDITIONS, DEFAULT_PALETTE, FlexoidConfig, Palette, PartSelection } from './config';
+import { celled } from './cel';
 import { bareNails, makeMaterial, weathered } from './materials';
 import { shadeFrom, shadeOcclusion } from './core/occlusion';
 import { skyShade } from './core/sky';
@@ -1566,7 +1567,7 @@ export class Flexoid {
     const cd = BODY_CHANNELS[channel] as { color: string; shade?: number };
     const col = this.resolveColor(cd.color);
     // (the bowl of an ear is drawn dark; in a real one it is the light that does not get in)
-    return cd.shade && !(channel === 'earIn' && !this.game && realOf(this.style.surface) > 0.4) ? '#' + new Color(col).multiplyScalar(cd.shade).getHexString() : col;
+    return cd.shade && !(channel === 'earIn' && !this.game && photoOf(this.style.surface) > 0) ? '#' + new Color(col).multiplyScalar(cd.shade).getHexString() : col;
   }
 
   private tint(mat: MeshStandardMaterial, color: string): void {
@@ -1578,7 +1579,7 @@ export class Flexoid {
   private paintFace(m: MeshStandardMaterial, channel: 'head' | 'eye'): void {
     const before = m.map;
     if (channel === 'eye') {
-      m.map = eyeTexture(this.resolveColor('@eyes'), this.headGrid?.eye.iris, realOf(this.style.surface));
+      m.map = eyeTexture(this.resolveColor('@eyes'), this.headGrid?.eye.iris, photoOf(this.style.surface), this.toonPaint);
     } else if (this.headGrid) {
       // a face painted finer since (`refineFace`) is what this gives back, for as long as it is the same face;
       // not to a game build, which is laid out by the size of its face
@@ -1593,9 +1594,14 @@ export class Flexoid {
     if (m.map !== before) m.needsUpdate = true;
   }
 
+  /** How far a face is painted as a cartoon's is. */
+  private get toonPaint(): number {
+    const v = this.style.surface, kind = surfaceKind(v);
+    return kind === 'flat' ? 1 : kind === 'painted' ? 0.5 : 0;
+  }
   private faceColors() {
-    const real = realOf(this.style.surface);
-    return { ...(real ? { real } : {}), ...(this.headGrid?.hairs ? { hairs: true } : {}), skin: this.resolveColor('@skin'), brows: this.resolveColor('@brows'), mouth: this.resolveColor('@mouth') };
+    const real = photoOf(this.style.surface), toon = this.toonPaint;
+    return { ...(real ? { real } : {}), ...(toon ? { toon } : {}), ...(this.headGrid?.hairs ? { hairs: true } : {}), skin: this.resolveColor('@skin'), brows: this.resolveColor('@brows'), mouth: this.resolveColor('@mouth') };
   }
 
   /**
@@ -1686,7 +1692,7 @@ export class Flexoid {
    * clothes leaves it, and the clip playing, as they are. True if it changed.
    */
   private fit(body: BodyParams): boolean {
-    const real = realOf(this.style.shape), key = JSON.stringify(body) + real;
+    const real = realOf(this.style.shape) * (1 - storyOf(this.style.shape)), key = JSON.stringify(body) + real;
     if (key === this.rigKey) return false;
     this.rigKey = key;
     this.rig = buildRig(body, real);
@@ -1833,7 +1839,9 @@ export class Flexoid {
       }
       this.baked = next.baked!;
     } else {
-      const built = meshesOf(data, !!next.share);
+      const built = meshesOf(data, !!next.share), how = surfaceKind(this.style.surface);
+      // (one picture for everything: paint and flat colour are told by how it takes the light)
+      if (how === 'painted' || how === 'flat') for (const m of [built.opaque, built.face, ...built.things]) if (m) celled(m.material, how);
       for (const [key, m] of [['game_opaque', built.opaque], ['game_glass', built.glass], ['game_face', built.face]] as const) {
         if (m) this.place(key, m.geometry, m.material);
         else this.drop(key);
@@ -1904,8 +1912,10 @@ export class Flexoid {
       if (!c.hideHair && c.hatLine === null) c.hatLine = this.rig.tubes.head.m('ears', -0.02);
     }
     c.modelled = modelled(this.style);
-    c.natural = realOf(this.style.shape);
-    c.combed = realOf(this.style.surface) > 0.4 && c.headDetail === null;
+    c.natural = realOf(this.style.shape) * (1 - storyOf(this.style.shape));
+    c.toon = toonOf(this.style.shape);
+    c.flat = surfaceKind(this.style.lines) === 'flat';
+    c.combed = photoOf(this.style.surface) > 0 && c.headDetail === null;
     c.out = this.out;
     c.stumps = stumpsOf(this.rig, this.missing);
     return { c, worn };
@@ -2080,7 +2090,7 @@ export class Flexoid {
           const m = makeMaterial(`body_${ch}`, cd.kind, '#ffffff', { textures: false, surface: this.style.surface });
           this.paintFace(m, ch);
           // (wet: the light in it is the scene's own, not painted on)
-          if (ch === 'eye' && realOf(this.style.surface) > 0.4) (m.roughness = 0.06), (m.envMapIntensity = 0.9), eyed(m, irisRho(this.headGrid?.eye.iris ?? 1));
+          if (ch === 'eye' && photoOf(this.style.surface) > 0) (m.roughness = 0.06), (m.envMapIntensity = 0.9), eyed(m, irisRho(this.headGrid?.eye.iris ?? 1));
           return m;
         }
         return makeMaterial(`body_${ch}`, cd.kind, this.bodyColor(ch as keyof typeof BODY_CHANNELS), { surface: this.style.surface });
@@ -2120,9 +2130,9 @@ export class Flexoid {
       for (const key of [...this.meshes.keys()]) if (!seen.has(key)) this.drop(key);
       // contact shadows between the pieces, over the shading each was painted with
       // (a real head and its hair have these from `skyOver`, and with both a chin over a beard is black)
-      const real = realOf(this.style.surface) > 0.4, own = new Set<BufferGeometry>();
+      const real = photoOf(this.style.surface) > 0, own = new Set<BufferGeometry>();
       if (real) for (const [key, m] of this.meshes) if (key === 'body_head' || key === 'body_brow' || (m.material as MeshStandardMaterial).userData.kind === 'hair') own.add(m.geometry);
-      shadeFrom([...this.meshes.values()].map((m) => m.geometry), (g) => this.base.get(g), K, 1, real ? (g) => (own.has(g) ? 0.35 : 1) : undefined);
+      shadeFrom([...this.meshes.values()].map((m) => m.geometry), (g) => this.base.get(g), K, 1, real ? (g) => (own.has(g) ? 0.35 : 1) : surfaceKind(this.style.surface) === 'flat' ? () => 0.3 : undefined);
       if (real) this.skyOver();
       // (a lamp's shadow of a beard is that of a solid, and lies on the chin and the lip as a black patch)
       for (const [key, m] of this.meshes) if (key.startsWith('beard_')) m.castShadow = !real;

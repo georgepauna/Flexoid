@@ -19,7 +19,7 @@ describe('the style of a character', () => {
     expect(resolveStyle('realistic')).toEqual(resolveStyle(0));
     expect(resolveStyle({ surface: 0 })).toEqual({ shape: 0.7, surface: 0, lines: 0.7, motion: 0.7 });
     expect(resolveStyle('nonsense' as never)).toEqual(resolveStyle('inked'));
-    expect(STYLE_NAMES.map((n) => STYLES[n])).toEqual([0, 0.35, 0.7]);
+    expect(STYLE_NAMES.map((n) => STYLES[n])).toEqual([0, 0.35, 0.7, 1]);
     const { config, changes } = validateConfig({ style: 1.4, parts: { bottom: 'jeans' } });
     expect(config.style).toBe(1);
     expect(changes.map((c) => c.path)).toEqual(['style']);
@@ -30,9 +30,13 @@ describe('the style of a character', () => {
   it('leaves a body as it is in the house style, and gives it a person’s proportions towards 0', () => {
     const f = new Flexoid(LOOK, small), body = f.getBody();
     expect(styledBody(body, 0.7)).toBe(body);
-    const real = styledBody(body, 0), half = styledBody(body, 0.35);
+    const real = styledBody(body, 0), story = styledBody(body, 0.35), toon = styledBody(body, 1);
     for (const k of ['eyeSize', 'hands', 'feet', 'shoulders'] as const) expect(real[k], k).toBeLessThan(body[k]);
-    expect(half.hands).toBeCloseTo((real.hands + body.hands) / 2, 6);
+    // every stop has proportions of its own, and between two of them they are on the way from the one to the other
+    for (const k of ['headSize', 'eyeSize'] as const) expect(real[k] < body[k] && body[k] < story[k] && story[k] < toon[k], k).toBe(true);
+    expect(toon.legLength).toBeLessThan(story.legLength);
+    expect(styledBody(body, 0.175).headSize).toBeCloseTo((real.headSize + story.headSize) / 2, 6);
+    expect(styledBody(body, 0.85).headSize).toBeCloseTo((body.headSize + toon.headSize) / 2, 6);
     // the sliders a game reads are the ones it set, whatever the style makes of them
     f.setStyle('realistic');
     expect(f.getBody()).toEqual(body);
@@ -148,7 +152,7 @@ describe('the style of a character', () => {
   }, 60000);
 
   it('combs the locks of every kind of style into hair that keeps to the shape of the style', () => {
-    for (const hair of ['short', 'spiky', 'afro', 'chignon', 'bob', 'long', 'locs', 'cornrows', 'puffs']) {
+    for (const hair of ['short', 'spiky', 'afro', 'chignon', 'bob', 'long', 'locs', 'cornrows', 'puffs', 'tousled']) {
       const box = (style: string) => {
         const f = new Flexoid({ ...LOOK, parts: { hair, beard: hair === 'long' ? 'long' : 'none', top: 'tee', bottom: 'jeans' }, style } as never, { faceResolution: 32 }), g = (f.object.getObjectByName('hair_main') as SkinnedMesh).geometry;
         const p = g.getAttribute('position').array as Float32Array;
@@ -168,6 +172,46 @@ describe('the style of a character', () => {
       }
     }
   }, 60000);
+
+  it('paints a storybook and a cartoon in ways of their own, and comes back from either to the very same inked build', async () => {
+    const f = new Flexoid(LOOK, small), at = () => [...mats(f)].map(([k, m]) => [k, m.color.getHexString(), m.map?.name, m.roughness, m.customProgramCacheKey()]);
+    const was = at(), pos = () => Array.from((f.object.getObjectByName('body_head') as SkinnedMesh).geometry.getAttribute('position').array.slice(0, 3000)), head = pos();
+    const height = () => f.rig.dims.hh;
+    const heads = new Map<string, number>();
+    for (const style of ['semirealistic', 'cartoon'] as const) {
+      f.setStyle(style);
+      sound(f);
+      heads.set(style, height());
+      const top = mats(f).get('top_main')!;
+      expect(top.customProgramCacheKey(), style).toMatch(/cel/);
+      // flat colour has no tile on it; paint has its strokes
+      expect(!!top.map, style).toBe(style !== 'cartoon');
+      expect(mats(f).get('body_brow'), style).toBeUndefined();
+      f.expression.face = 'grin';
+      f.update(0.1);
+    }
+    expect(heads.get('cartoon')).toBeGreaterThan(heads.get('semirealistic')!);
+    // it goes into a file, and into a game build, as any other does
+    const glb = (await exportGLB(f, { animations: 'none' })) as ArrayBuffer;
+    expect(glb.byteLength).toBeGreaterThan(100000);
+    const g = Flexoid.fromGameData(unpackGame(packGame(Flexoid.gameData({ ...LOOK, style: 'cartoon' }, { lod: 2 }))));
+    sound(g);
+    expect(g.getStyle().surface).toBe(1);
+    expect(mats(g).get('game_opaque')!.customProgramCacheKey()).toMatch(/cel flat/);
+    g.dispose();
+    f.setStyle('inked');
+    expect(at()).toEqual(was);
+    expect(pos()).toEqual(head);
+    f.dispose();
+  }, 60000);
+
+  it('dresses the pen for a style and gives back the one the scene had', () => {
+    const pens: unknown[] = [], ink = { enabled: true, dress: (o: unknown) => void pens.push(o) };
+    for (const style of ['semirealistic', 'cartoon', 'inked', 'realistic'] as const) styleScene(style, { ink });
+    expect(pens[0]).toMatchObject({ thickness: expect.any(Number) });
+    expect(pens[1]).not.toEqual(pens[0]);
+    expect(pens.slice(2)).toEqual([null, null]);
+  });
 
   it('says how its scene is lit', () => {
     const ink = { enabled: true };

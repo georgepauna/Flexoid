@@ -100,7 +100,7 @@ export class App {
     s.style = STYLE_NAMES.includes(name) ? name : 'inked';
     Actor.style = s.style;
     for (const a of this.actors) a?.restyle();
-    stage.ink.enabled = styleScene(s.style, { renderer: stage.renderer, scene: stage.scene, key: stage.key, rim: stage.rim }).ink && s.ink;
+    stage.ink.enabled = styleScene(s.style, { renderer: stage.renderer, scene: stage.scene, key: stage.key, rim: stage.rim, ink: stage.ink }).ink && s.ink;
     this.view?.relit?.();
     this.changed();
   }

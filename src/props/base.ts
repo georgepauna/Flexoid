@@ -28,7 +28,7 @@ export type PropId =
   // arms.ts
   | 'sword' | 'club' | 'maul' | 'pistol' | 'rifle' | 'hatchet' | 'mace' | 'truncheon' | 'dagger' | 'sabre' | 'machete' | 'greatsword' | 'greataxe' | 'bat' | 'spear' | 'staff' | 'shield'
   // light.ts
-  | 'torch' | 'candle'
+  | 'torch' | 'candle' | 'hurricane'
   // ancient.ts
   | 'hideshield' | 'stabspear' | 'gem' | 'egg' | 'bone' | 'powercell' | 'tinderbox' | 'laptop' | 'longbow' | 'tote' | 'signshield' | 'gladius' | 'javelin' | 'trident' | 'scutum' | 'amphora' | 'lyre'
   // prehistoric.ts

@@ -4,7 +4,8 @@ import { studio } from '../src/studio';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { BearingName, BoneName, CarryId, Cast, CLIP_INFO, HandledKind, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, handPads, HandShape, PRESETS, InkRenderer, Ragdoll, recolor, Cloth, Locomotion, Planter, PropId, SLEEVED , Workplace } from '../src';
-import { PROP_IDS, PropPack, propPackData } from '../src';
+import { forest } from './forest';
+import { PROP_IDS, PropPack, propPackData, styleScene } from '../src';
 import { clutter, furniture, KINDS, PROPS, SETS } from './props';
 
 const packs = new Map<number, PropPack>();
@@ -144,6 +145,10 @@ interface Spec {
   env?: number;
   /** Lit and shot as a photographer's portrait: the studio round it (`studio`), everything drawn four times as fine and brought down. */
   photo?: boolean;
+  /** Every cell lit and inked as its own style asks (`styleScene`), as the Workshop does. */
+  styled?: boolean;
+  /** With `styled`: a place to stand in instead of the plain floor (`forest.ts`). */
+  stage?: 'forest';
   /** The outline pass's options, or false for none. */
   ink?: InkOptions | false;
   /** Hold the paint in every cell that does not say otherwise. */
@@ -478,6 +483,23 @@ for (const [i, cell] of spec.cells.entries()) {
   const cy = (rows - 1 - Math.floor(i / spec.cols)) * spec.h;
   renderer.setViewport(cx, cy, spec.w, spec.h);
   renderer.setScissor(cx, cy, spec.w, spec.h);
+  if (spec.styled) {
+    const rim = new THREE.DirectionalLight(0xdfe8ff, 0.7);
+    rim.position.set(-3, 2.5, -3);
+    scene.add(rim);
+    styleScene(f.getStyle(), { renderer, scene, key, rim, ink });
+    if (spec.stage === 'forest') {
+      ground.visible = false;
+      const wood = forest(f.getStyle());
+      scene.add(wood.group);
+      wood.dress(scene, key, rim);
+      const lamp = f.object.getObjectByName('hurricane_glow');
+      if (lamp) {
+        lamp.updateWorldMatrix(true, false);
+        wood.light(new THREE.Box3().setFromObject(lamp).getCenter(new THREE.Vector3()));
+      }
+    }
+  }
   ink.render(scene, cam);
   if (cell.label) {
     const d = document.createElement('div');

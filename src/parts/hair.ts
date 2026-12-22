@@ -117,7 +117,9 @@ export type HairTune = keyof typeof HAIR_SHAPE;
 export function tune(c: Ctx, k: HairTune): number {
   const w = c.worn.hair, v = w?.shaped?.[k] ?? w?.shape?.[k]?.base ?? HAIR_SHAPE[k].base;
   // (hair that is hairs falls in finer locks than hair that is drawn)
-  return k === 'locks' && c.combed ? 0.66 * v : v;
+  if (k === 'locks' && c.combed) return 0.66 * v;
+  // (a cartoon's hair is a few big shapes, and more of it)
+  return c.toon && k === 'locks' ? v * (1 + 0.45 * c.toon) : c.toon && k === 'volume' ? v * (1 + 0.3 * c.toon) : v;
 }
 
 
@@ -674,6 +676,8 @@ export interface LockSpec {
   /** The tip hangs (+) or is raised (-) by this much. */
   drop?: number;
   segs?: number;
+  /** From this fraction of its length on it leaves the head and goes its own way, curling up by so much a step (0.1 to 0.5). */
+  fly?: [number, number];
   /** The way it takes, as the head's own t and angle, instead of the straight one from root to tip; and its half-width along it. */
   way?: (f: number) => [number, number];
   wide?: (f: number) => number;
@@ -701,6 +705,13 @@ export function lock(c: Ctx, s: Scalp, o: LockSpec, channel = 'main'): void {
     let lift = envAt(c, s, t, th) * lerp(o.root ?? 0.4, 1, smoothstep(0, 0.45, f)) - hi * 0.9 + ((o.arch ?? 0) * Math.sin(Math.PI * f) + (o.tip ?? 0) * f * f) * hs * up;
     lift = Math.max(Math.min(lift, lim - hi), 0.45 * hi + 0.001 * hs);
     const p = _p.clone().addScaledVector(_n, lift);
+    if (o.fly && f > o.fly[0] && i > 1 && lim === Infinity) {
+      const q = C[i - 1], way = q.clone().sub(C[i - 2]), step = way.length();
+      p.copy(q).addScaledVector(way.divideScalar(step || 1).addScaledVector(N[i - 1], o.fly[1] * 0.5).add(_n.set(0, o.fly[1], 0)).normalize(), step);
+      C.push(p), hh.push(hi), far.push(0);
+      N.push(new Vector3().crossVectors(new Vector3().crossVectors(way, N[i - 1]), way).normalize());
+      continue;
+    }
     if (o.drop && lim === Infinity) p.y -= o.drop * hs * f * f * up;
     if (c.combed && i && Math.sin(th) < 0.2 && p.y < C[i - 1].y) {
       // (the skull turns in under itself toward the neck; hair does not go after it, but hangs)
@@ -946,6 +957,7 @@ export const TUNES: Record<string, string> = {
   buzz: 'line volume',
   balding: 'length volume locks mess',
   short: 'length volume line locks mess part',
+  tousled: 'length volume line locks mess part fringe',
   quiff: 'length volume line locks mess',
   spiky: 'length volume line locks mess',
   mohawk: 'length line volume',

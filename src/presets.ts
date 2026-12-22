@@ -7,6 +7,7 @@ import { NATIONS_PRESETS } from './parts/nations';
 import { EMPIRE_PRESETS } from './parts/empire';
 import { ANCIENT_PRESETS } from './parts/ancient';
 import { IRONAGE_PRESETS } from './parts/ironage';
+import { WAYFARER_PRESETS } from './parts/wayfarer';
 import { PREHISTORIC_PRESETS } from './parts/prehistoric';
 import { MODERN_PRESETS } from './parts/modern';
 import { SCIFI_PRESETS } from './parts/scifi';
@@ -386,6 +387,7 @@ export const PRESETS: Record<string, FlexoidConfig> = {
   ...MEDIEVAL_PRESETS,
   ...NATIONS_PRESETS,
   ...EMPIRE_PRESETS,
+  ...WAYFARER_PRESETS,
   ...ANCIENT_PRESETS,
   ...IRONAGE_PRESETS,
   ...PREHISTORIC_PRESETS,
@@ -412,7 +414,7 @@ const AT: Partial<Record<WorldId, string>> = {
   renaissance: 'Duelist PlagueDoctor Pikeman Cavalier Courtier Dragoon',
   sail: 'Corsair Commodore Fusilier Magistrate Debutante Governess Reveller Dairymaid Miller Farmer',
   frontier: 'Sheriff Gambler Homesteader Bluecoat Vaquero',
-  gaslight: 'Belle Housemaid Banker Pitman Innkeeper',
+  gaslight: 'Belle Housemaid Banker Pitman Innkeeper Wayfarer',
   gothic: 'Mummy Vampire',
   interwar: 'Colonel Gendarme Correspondent Skipper Deckhand Flapper',
   modern: 'Surveyor Trawlerman',
@@ -421,7 +423,7 @@ const FIRST: Record<Theme, WorldId> = { prehistoric: 'stoneage', ancient: 'class
 const BY_THEME: [Theme, string[]][] = [
   ['wasteland', ['Outlaw', 'Scrapper', 'Bruiser', 'Gunslinger', 'Mechanic', 'Nomad', 'Scavenger', 'Liquidator']],
   ['modern', ['Street', 'Biker', 'Detective', 'Athlete', 'Hiker', 'Boxer', 'Cowboy', ...Object.keys(MODERN_PRESETS)]],
-  ['historic', ['Adventurer', 'Wizard', 'Knight', 'Royal', 'Viking', 'Ranger', 'Orc', ...Object.keys(HISTORIC_PRESETS), ...Object.keys(MEDIEVAL_PRESETS), ...Object.keys(NATIONS_PRESETS), ...Object.keys(EMPIRE_PRESETS)]],
+  ['historic', ['Adventurer', 'Wizard', 'Knight', 'Royal', 'Viking', 'Ranger', 'Orc', ...Object.keys(HISTORIC_PRESETS), ...Object.keys(MEDIEVAL_PRESETS), ...Object.keys(NATIONS_PRESETS), ...Object.keys(EMPIRE_PRESETS), ...Object.keys(WAYFARER_PRESETS)]],
   ['scifi', [...Object.keys(SCIFI_PRESETS), ...Object.keys(FUTURE_PRESETS)]],
   ['ancient', [...Object.keys(ANCIENT_PRESETS), ...Object.keys(IRONAGE_PRESETS)]],
   ['prehistoric', Object.keys(PREHISTORIC_PRESETS)],

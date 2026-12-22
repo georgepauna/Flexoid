@@ -460,6 +460,20 @@ export class InkRenderer {
     return this;
   }
 
+  /** Draw with another pen until `null` is given: what `set` had been told is kept, and comes back. */
+  dress(options: InkOptions | null): this {
+    const own = this.undressed;
+    this.undressed = null;
+    if (own) this.set(own);
+    if (!options) return this;
+    this.undressed = Object.fromEntries((Object.keys(options) as (keyof InkOptions)[]).map((k) => [k, this.options[k]]));
+    const kept = this.undressed;
+    this.set(options);
+    this.undressed = kept;
+    return this;
+  }
+  private undressed: InkOptions | null = null;
+
   /**
    * Tell the ink pass how a material moves its vertices, where a shader of one's own bends the mesh (grass in the
    * wind, a flag): the pass draws every mesh with a material of its own, and unbent the lines would be where the

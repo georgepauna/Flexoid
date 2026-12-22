@@ -1310,6 +1310,33 @@ export const STORY: Record<string, ClipDef> = {
     })(),
   },
 
+  RaiseLantern: {
+    label: 'Hold up a lantern',
+    group: 'Act',
+    duration: 6,
+    loop: true,
+    fn: (() => {
+      const about = looks(6, [1.0, 15, 2], [2.5, 9, -3], [3.6, -9, 0], [4.6, -15, 1], [5.7, 0, 0]), weight = shifts(6, [1.0, -0.3], [4.2, 0.32]);
+      return (p: Pose, _t: number, u: number) => {
+      // a lamp hung from the fist by its bail, lifted out to the side until its light is level with the face: the elbow
+      // under it and bent, the shoulder up with the weight, the trunk leaning off it and the other arm out for the
+      // balance. The eyes go into the dark, the lamp follows them late and sinks a little as the arm tires
+      stand(p);
+      const look = about(u), arm = about(u - 0.07).chest / 15, b = breath(u, 2), tire = 0.5 - 0.5 * Math.cos(u * TAU);
+      p.hips(0.006, -0.032, 0, 1, -2, 0);
+      shiftWith(p, weight(u));
+      p.spine(2 - 1.2 * b, 0, 3);
+      p.head(-2 + 0.8 * b, 0, -2);
+      lookWith(p, { ...look, yaw: 1.4 * look.yaw }, 0.4, 0.3);
+      p.arm('L', { ...REST, raise: -62 + 1.5 * b, elbow: 24, swing: -4 });
+      p.arm('R', { ...REST, shrug: 8 - 2 * tire });
+      // (the bar of the bail level in the fist, thumb inward: what hangs from it finds its own plumb)
+      p.reach('R', { at: [0.33 - 0.03 * arm, 0.25 + 0.008 * b - 0.02 * tire, 0.2 - 0.02 * Math.abs(arm)], space: 'body', point: 'grip', along: [-1, 0.05, 0.3], elbow: [0.6, -1, -0.1] });
+      p.fingers('R', 1);
+      };
+    })(),
+  },
+
   WaveFlag: {
     label: 'Wave a flag',
     group: 'Act',

@@ -68,8 +68,10 @@ import {
   STYLE_NAMES,
   STYLES,
   styleScene,
+  surfaceKind,
 } from '../src';
 import { CastFile, CastKept, CastPerson, castConfig, changed as tuned, keepCast, keptCast, readCast, sayer, writeCast } from './castfile';
+import { forest, Forest } from './forest';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & { class?: string } = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] => {
@@ -101,6 +103,7 @@ interface Saved {
   /** The body goes with an expression that is held (`BODY_LANGUAGE`). */
   body?: boolean;
   /** Head and shoulders, in place of the whole figure. */
+  wood?: boolean;
   bust?: boolean;
   /** A cast open to be tuned, with whoever was. */
   cast?: CastKept;
@@ -149,6 +152,8 @@ function start(resumed: Saved): void {
   const faceOf = (mood: string | null | undefined): FaceName | null => (mood && (FACE_NAMES as readonly string[]).includes(mood) ? (mood as FaceName) : null);
   held = faceOf(who?.now?.mood);
   let bust = saved.bust ?? false;
+  // standing in a wood at dusk instead of on the turntable
+  let wooded = saved.wood ?? false;
   const setFace = (f: Flexoid): void => {
     const e = f.expression;
     e.acting = e.blinking = e.wandering = alive;
@@ -180,7 +185,7 @@ function start(resumed: Saved): void {
   };
   const state = (): Saved => {
     stash();
-    return { config: flex.toJSON(), anim, tab, spin, ink: inked, world, walk, build: level, face: alive, body, bust, ...(cast ? { cast: keepCast(cast, who) } : {}) };
+    return { config: flex.toJSON(), anim, tab, spin, ink: inked, world, walk, build: level, face: alive, body, bust, wood: wooded, ...(cast ? { cast: keepCast(cast, who) } : {}) };
   };
   let saveTimer = 0;
   const persist = () => {
@@ -222,8 +227,18 @@ function start(resumed: Saved): void {
   rim.position.set(-3, 2.5, -3);
   scene.add(rim);
   /** The scene lit and inked as the character is drawn; the Ink chip still turns the lines off. */
+  let wood: Forest | null = null, woodOf = '';
   const relight = () => {
-    ink.enabled = styleScene(flex.getStyle(), { renderer, scene, key, rim }).ink && inked;
+    ink.enabled = styleScene(flex.getStyle(), { renderer, scene, key, rim, ink }).ink && inked;
+    // the wood is grown for a way of being drawn, and again only for another
+    const s = flex.getStyle(), kind = wooded ? surfaceKind(s.surface) + (surfaceKind(s.surface) === 'real' ? s.surface : '') : '';
+    if (wood && kind !== woodOf) scene.remove(wood.group), wood.dispose(), (wood = null);
+    if (wooded && !wood) (wood = forest(s)), scene.add(wood.group);
+    woodOf = kind;
+    key.color.set(0xfff4e8), rim.color.set(0xdfe8ff), (scene.fog = null);
+    wood?.dress(scene, key, rim);
+    for (const o of [table, shadowFloor, ruler, marker]) o.visible = !wood;
+    stage.classList.toggle('dusk', !!wood);
     aim();
   };
   /** The lamp's shadows drawn over the whole stage, or, for a face in a realistic style, over the head alone and as fine as skin wants them. */
@@ -235,8 +250,6 @@ function start(resumed: Saved): void {
     Object.assign(c, near ? { left: -0.55, right: 0.55, top: 0.55, bottom: -0.55 } : { left: -2.2, right: 2.2, top: 3.2, bottom: -1 });
     c.updateProjectionMatrix();
   }
-  relight();
-
   const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 60);
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
@@ -341,6 +354,7 @@ function start(resumed: Saved): void {
   new MutationObserver(paintProps).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   turntable.add(flex.object);
+  relight();
 
   let framedHeight = 0;
   function frame(force = false): void {
@@ -606,6 +620,22 @@ function start(resumed: Saved): void {
             },
           },
           'Bust',
+        ),
+        el(
+          'button',
+          {
+            class: 'chip',
+            type: 'button',
+            ariaPressed: String(wooded),
+            title: 'Stand in a wood at dusk. A lantern in the hand lights it: try the clip Hold up a lantern',
+            onclick: () => {
+              wooded = !wooded;
+              relight();
+              paintMotion();
+              persist();
+            },
+          },
+          'Forest',
         ),
         el(
           'button',
@@ -1209,12 +1239,12 @@ function start(resumed: Saved): void {
     );
   }
 
-  /** How realistic or how drawn: the three named looks, and the dial between them. */
+  /** How realistic or how drawn: the four named looks, and the dial between them. */
   function styleCard(): HTMLElement {
     const s = flex.getStyle(), even = s.shape === s.surface && s.surface === s.lines, name = STYLE_NAMES.find((n) => even && s.shape === STYLES[n]);
     const set = (v: number | (typeof STYLE_NAMES)[number]) => (flex.setStyle(v), paintPanel(), changed());
     const out = el('output', { htmlFor: 'p-style' as any }, s.surface.toFixed(2));
-    const dial = el('input', { type: 'range', id: 'p-style', min: '0', max: '0.7', step: '0.05', value: String(s.surface) });
+    const dial = el('input', { type: 'range', id: 'p-style', min: '0', max: '1', step: '0.05', value: String(s.surface) });
     dial.oninput = () => (out.textContent = Number(dial.value).toFixed(2));
     dial.onchange = () => set(Number(dial.value));
     return card(
@@ -1630,7 +1660,7 @@ function start(resumed: Saved): void {
   paintReadout();
 
   // ---- loop --------------------------------------------------------------------
-  const clock = new THREE.Clock();
+  const clock = new THREE.Clock(), LAMPS = /^(hurricane|oillamp|lantern|torch|candle)_glow$/, lampBox = new THREE.Box3(), lampAt = new THREE.Vector3();
   renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), 0.1);
     if (spin) turntable.rotation.y += dt * 0.35;
@@ -1646,6 +1676,12 @@ function start(resumed: Saved): void {
     syncTwin();
     twin?.update(dt);
     controls.update();
+    if (wood) {
+      let lamp: THREE.Object3D | null = null;
+      turntable.traverseVisible((o) => void (LAMPS.test(o.name) && (lamp = o)));
+      wood.light(lamp && lampBox.setFromObject(lamp).getCenter(lampAt));
+      wood.update(clock.elapsedTime);
+    }
     ink.render(scene, camera);
   });
 

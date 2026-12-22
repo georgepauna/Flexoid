@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { ball } from '../core/prims';
 import { clamp, DEG, hash, lerp, smoothstep, hyp } from '../core/math';
-import { BACK, comb, cover, CROP, curtain, drapedThick, fall, fromFront, FRONT, gapOf, HAIR, HAIR_BAND, hairline, hairPart, hangLock, hangRing, hangSkin, hangW, knot, lieOn, limitAt, lock, LONG_GAP, near, offBack, onHead, parted, plait, puffs, Scalp, side, slicked, stand, strand, swept, T, tail, tailSkin, thinned, tiedScalp, tune, underHat, wornOver, _n, _p, _x, frizz } from './hair';
+import { BACK, comb, cover, CROP, curtain, drapedThick, fall, flatTop, fromFront, FRONT, gapOf, HAIR, HAIR_BAND, hairline, hairPart, hangLock, hangRing, hangSkin, hangW, knot, lieOn, limitAt, lock, LONG_GAP, near, offBack, onHead, parted, plait, puffs, Scalp, side, slicked, stand, strand, swept, T, tail, tailSkin, thinned, tiedScalp, tune, underHat, wornOver, _n, _p, _x, frizz } from './hair';
 import { filed } from './worlds';
 import type { Ctx } from './types';
 
@@ -130,6 +130,57 @@ hairPart(
   HAIR,
   undefined,
   { ...filed('ancient-sail modern') },
+);
+
+hairPart(
+  'tousled',
+  'Tousled',
+  (c) => ({
+    line: hairline(c, { front: 0.77, temple: 0.725, burn: 0.42, ear: 0.55, behind: 0.32, nape: 0.17, overEars: true }),
+    // full all round, fullest where it goes over from the parting
+    thick: (th, t) => 0.012 + 0.016 * smoothstep(0.45, 0.82, t) + 0.01 * near(th, FRONT - 0.6 * side(c), 1.5) * smoothstep(0.68, 0.84, t) * (1 - 0.6 * smoothstep(0.92, 1, t)),
+    inner: 0.62,
+  }),
+  (c, s) => {
+    const d = side(c), long = tune(c, 'length'), f = tune(c, 'fringe'), mess = tune(c, 'mess'), size = tune(c, 'locks');
+    const many = (n: number) => Math.max(3, Math.round(n / size)), W = (w: number) => w * size;
+    // behind and at the sides it lies in rings, every other end turned out
+    cover(c, s, [{ t: 0.9, n: 11, len: 0.3, w: 0.024, h: 0.009 }, { t: 0.76, n: 13, len: 0.32, w: 0.022, h: 0.009, phase: 0.5 }, { t: 0.6, n: 13, len: 0.32, w: 0.02, h: 0.008 }, { t: 0.45, n: 12, len: 0.27, w: 0.0175, h: 0.007, phase: 0.5, over: 0.05 }], (o, a, sa, li, i) => {
+      if (a < (li === 0 ? 96 : li === 1 ? 66 : 62)) return null;
+      const out = hash(i * 3.3 + li) > 0.45 ? 1 : 0.35;
+      // (they go back over the ears, and hang down behind)
+      const back = (1 - smoothstep(100, 140, a)) * smoothstep(50, 70, a);
+      o.th1 = o.th0 + Math.sign(sa) * 0.22 * back + 0.16 * mess * (hash(i * 5.1 + li) - 0.5);
+      o.t1 -= 0.03 * (long - 1);
+      o.tip = (li ? 0.011 + 0.01 * back : 0.006) * out * mess;
+      o.drop = -0.008 * out * mess * (li > 1 ? 1 : 0.4);
+      o.segs = 7;
+      return o;
+    });
+    // the top: from a parting high on one side, over to the other and down over the brow in broad points that lift at their ends
+    const n = many(8);
+    for (let i = n - 1; i >= 0; i--) {
+      const u = i / (n - 1), r = hash(i * 2.7 + 4);
+      lock(c, s, { t0: lerp(0.9, 0.985, Math.sin(Math.PI * u)), th0: sideOf(1, lerp(30, -8, u) * d), t1: lerp(0.665, 0.5, u) + 0.06 * (r - 0.35) + (i % 2 ? 0.035 : -0.035) - 0.12 * (f - 1), th1: sideOf(1, lerp(-6, -104, Math.pow(u, 0.85)) * d), w: W(0.027), h: 0.0105, root: 0.75, bow: -0.2 * d, arch: 0.005, tip: (0.01 + 0.012 * r) * mess, drop: -0.006 * mess, segs: 9 });
+    }
+    // the short way down the other side of the parting
+    const m = many(4);
+    for (let i = m - 1; i >= 0; i--) {
+      const u = i / (m - 1), r = hash(i * 4.1 + 9);
+      lock(c, s, { t0: lerp(0.9, 0.97, u), th0: sideOf(1, lerp(34, 62, u) * d), t1: lerp(0.62, 0.5, u) + 0.03 * r - 0.1 * (f - 1), th1: sideOf(1, lerp(52, 100, u) * d), w: W(0.024), h: 0.0095, root: 0.75, bow: 0.12 * d, arch: 0.004, tip: (0.008 + 0.012 * r) * mess, drop: -0.006 * mess, segs: 8 });
+    }
+    // and what will not lie down: a few curved tufts about the crown, a lock before either ear
+    // (each lies with the rest for half its length, leaves the head as the head turns away under it, and curls up)
+    if (!flatTop(c)) for (const [a0, t0, a1, t1, w, up] of [[38, 0.965, 88, 0.95, 0.021, 0.2], [50, 0.945, 104, 0.9, 0.023, 0.26], [22, 0.93, 78, 0.87, 0.022, 0.15], [74, 0.9, 118, 0.78, 0.026, 0.2], [176, 0.97, -92, 0.93, 0.032, 0.3], [-150, 0.9, -112, 0.8, 0.028, 0.16], [140, 0.93, 168, 0.8, 0.03, 0.22], [-170, 0.88, -146, 0.74, 0.028, 0.2]] as const)
+      lock(c, s, { t0, th0: sideOf(1, a0 * d), t1, th1: sideOf(1, (a0 - a1 > 180 ? a1 + 360 : a1) * d), w: W(w), h: 0.012, root: 0.6, fly: [lerp(0.52, 0.72, c.natural), up * Math.sqrt(mess) * (0.6 + 0.4 * long) * lerp(1, 0.5, c.natural)], segs: 11 });
+    // the ends at the temples and behind the ears turn out
+    if (!flatTop(c)) for (const [a0, t0, a1, t1] of [[-62, 0.72, -92, 0.5], [-92, 0.66, -122, 0.42], [96, 0.66, 124, 0.42], [-128, 0.6, -152, 0.34], [130, 0.6, 152, 0.34]] as const)
+      lock(c, s, { t0, th0: sideOf(1, a0 * d), t1, th1: sideOf(1, a1 * d), w: W(0.023), h: 0.009, root: 0.6, fly: [0.62, 0.2 * mess], segs: 10 });
+    for (const sgn of [1, -1]) lock(c, s, { t0: 0.62, th0: sideOf(sgn, 68), t1: 0.36 - 0.08 * (long - 1), th1: sideOf(sgn, 61), w: 0.012, h: 0.005, tip: 0.004 });
+  },
+  HAIR,
+  undefined,
+  { about: 'Medium-length hair with a mind of its own: parted high on one side and swept over the brow in broad loose locks, over the tops of the ears, with a few tufts standing up at the crown.' },
 );
 
 hairPart(

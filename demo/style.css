@@ -97,10 +97,13 @@ body {
 }
 .motion-tabs button:hover { color: var(--ink); }
 .motion-tabs button[aria-selected='true'] { color: var(--ink); border-bottom-color: var(--accent); }
+/* in the wood at dusk what is written on the stage itself is light */
+#stage.dusk :is(.brand, .readout, .motion-tabs) { --ink: #fbf6e6; --muted: #dfe8dc; color: #fbf6e6; text-shadow: 0 1px 3px #0b201ecc, 0 0 10px #0b201e99; }
 .motion-view { grid-area: view; justify-self: end; display: flex; gap: 6px; min-width: 0; }
 .face-pick { flex: none; width: 112px; }
 .motion .face-pick select { height: 100%; min-height: 0; padding: 0 26px 0 12px; font-size: 12px; border-radius: 999px; backdrop-filter: blur(6px); }
-.motion-clips { grid-area: clips; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; min-height: 29px; }
+/* (a group of seventy clips is not to stand before the character: it is a list to scroll) */
+.motion-clips { grid-area: clips; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; min-height: 29px; max-height: 24vh; overflow-y: auto; scrollbar-width: thin; }
 .motion-go { grid-area: go; justify-self: center; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 14px; }
 .go-range { display: flex; align-items: center; gap: 8px; font-size: 12px; }
 .go-range input { width: 170px; }

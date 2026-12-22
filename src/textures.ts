@@ -450,7 +450,7 @@ const UNWORN = new Set<MatKind>(['skin', 'hair', 'eye', 'glass', 'glow']);
  * with the pen and not shaded with it, keep theirs.
  */
 export function getTextures(kind: MatKind, wear = 0, hatch = 1): TextureSet | null {
-  if (kind === 'hair' || kind === 'fur') hatch = 1;
+  if ((kind === 'hair' || kind === 'fur') && hatch > 0.4) hatch = 1;
   const level = UNWORN.has(kind) ? 0 : Math.min(3, Math.max(0, Math.round(wear)));
   const p = PATTERNS[kind] ?? (level ? SCUFFED : undefined);
   if (!p) return null;

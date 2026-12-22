@@ -2,7 +2,8 @@ import { Color, DoubleSide, FrontSide, MeshStandardMaterial } from 'three';
 import { MatKind } from './parts/types';
 import { haired, skinned } from './flesh';
 import { realTextures } from './real';
-import { realOf, STYLES } from './style';
+import { photoOf, realOf, STYLES, surfaceKind } from './style';
+import { celled } from './cel';
 import { getTextures, uvRepeat } from './textures';
 
 const NAIL_BARE = new Color('#f4d3c8');
@@ -59,7 +60,7 @@ export interface MaterialOptions {
   opacity?: number;
   /** Wear level 0..3: fades the colour and swaps in a more scuffed and stained texture. */
   wear?: number;
-  /** `Style.surface`: from 0.4 down the tiles are what the material is made of (`real.ts`), over that they are inked. */
+  /** `Style.surface`: what the tiles and the shading are (`surfaceKind`): what the material is made of (`real.ts`), soft paint, ink, or flat colour (`cel.ts`). */
   surface?: number;
   /** Skip the shared detail textures (flat colour, smallest export). */
   textures?: boolean;
@@ -82,9 +83,11 @@ export function makeMaterial(name: string, kind: MatKind, color: string, opts: M
     metalness: look.metalness,
     side: kind === 'skin' || kind === 'eye' ? FrontSide : DoubleSide,
   });
-  const real = realOf(o.surface ?? STYLES.inked), grain = real > 0.4;
+  const v = o.surface ?? STYLES.inked, how = surfaceKind(v), real = photoOf(v), grain = real > 0, drawn = how === 'painted' || how === 'flat';
   // (hatching gives way in steps, so that a crowd shares a few tiles)
-  const tx = o.textures === false ? null : grain ? realTextures(kind, wear) : getTextures(kind, wear, 1 - Math.round(real * 4) / 4);
+  // (a cartoon has no grain, only what is a pattern or a stain)
+  const plain = how === 'flat' && !wear && kind !== 'stripe' && kind !== 'check' && kind !== 'camo' && kind !== 'mail';
+  const tx = o.textures === false || plain ? null : grain ? realTextures(kind, wear) : getTextures(kind, wear, drawn ? (kind === 'hair' || kind === 'fur' ? 0.6 : 0) : 1 - Math.round(realOf(v) * 4) / 4);
   if (tx) m.map = tx.map;
   if (tx?.normalMap) {
     m.normalMap = tx.normalMap;
@@ -105,13 +108,14 @@ export function makeMaterial(name: string, kind: MatKind, color: string, opts: M
     m.emissive = weathered(color, kind, wear);
     m.emissiveIntensity = 1.4 * [1, 0.85, 0.55, 0.3][wear];
   }
+  if (drawn && kind !== 'glass' && kind !== 'glow') celled(m, how);
   if (grain && kind === 'skin') skinned(m);
   if (grain && kind === 'hair') haired(m), (m.userData.flows = true);
   // painted shading is baked into the vertex colours (see paintShading); smooth, shiny and lit kinds stay clean
   const paint = kind === 'eye' || kind === 'glass' || kind === 'glow' ? 0 : kind === 'plastic' ? 0.6 : 1;
   if (paint > 0) m.vertexColors = true;
   // (light does by itself most of what the paint is there to say)
-  m.userData.paint = paint * (1 - 0.6 * real);
+  m.userData.paint = paint * (how === 'flat' ? 0.3 : 1 - 0.6 * real);
   m.userData.kind = kind;
   m.userData.wear = wear;
   m.userData.uvRepeat = tx ? tx.repeat : uvRepeat(kind);
