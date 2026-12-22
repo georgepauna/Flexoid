@@ -290,6 +290,10 @@ Every part is built at four wear levels. Read `WEAR.md`; the short version:
 - hard things do not tear: at `c.ragged` and `c.torn` they dent, crack, lose a piece, go dark – chosen with `c.rand(n)` so it is the same every build
 - nothing may float or break at any level
 
+## In the realistic style
+
+A part is written once, for the inked look, and the style dial does the rest (`docs/ARCHITECTURE.md`, "The style dial"). Three things make it work: lines go into the `INK` channel (they become seams of the cloth's colour), creases are drawn with `strokes` tapered, as they are by default (they become folds; `taper: false` is a seam), and the channel's `kind` is what the thing is made of (it chooses the weave). The first channel that is not ink is taken for the cloth the seams run in.
+
 ## Checklist
 
 1. `npm run typecheck` is clean.
