@@ -132,7 +132,7 @@ const ROWS: Record<ClipName, Rows> = {
   // ---- getting about on foot ----
   Walk: over(10, [0, 'calm'], [2.5, 'curious', { look: [0.8, 0.1], amount: 0.6 }], [3.6, 'calm'], [5, 'smile', { amount: 0.6 }], [6.5, 'calm'], [7.6, 'curious', { look: [-0.8, 0.15], amount: 0.6 }], [8.5, 'calm'], [9.3, 'whistle', { amount: 0.6 }]),
   Amble: over(6, [0, 'calm'], [1.2, 'curious', { look: [0.7, 0.1], amount: 0.5 }], [2.2, 'calm'], [3.1, 'smile', { amount: 0.5, look: [-0.5, 0.1] }], [4.2, 'calm', { blink: true }], [5.1, 'curious', { look: [-0.7, 0.2], amount: 0.5 }]),
-  Saunter: over(8, [0, 'calm'], [1.6, 'curious', { look: [0.8, 0.1], amount: 0.6 }], [2.8, 'calm'], [4, 'whistle', { amount: 0.6 }], [5.4, 'smile', { amount: 0.6, look: [-0.6, 0.1] }], [6.8, 'calm', { blink: true }]),
+  Saunter: over(8, [0, 'calm'], [1.6, 'curious', { look: [0.8, 0.1], amount: 0.6 }], [2.8, 'calm'], [4, 'whistle', { amount: 0.6 }], [5.4, 'smile', { amount: 0.6, look: [-0.6, 0.1] }], [6.8, 'curious', { amount: 0.4, look: [-0.8, 0.05] }]),
   Stride: over(10, [0, 'focus', { amount: 0.6 }], [2.5, 'calm'], [4, 'stern', { amount: 0.5 }], [5.5, 'breath', { amount: 0.6 }], [7, 'focus', { amount: 0.6, look: [0.5, 0.05] }], [8.4, 'calm']),
   Jog: over(8, [0, 'breath'], [2, 'puff', { amount: 0.6 }], [3, 'breath'], [4.5, 'focus'], [5.5, 'puff', { amount: 0.6 }], [6.5, 'smile', { amount: 0.5 }]),
   Run: over(8, [0, 'breath'], [1.5, 'effort', { amount: 0.5 }], [2.5, 'puff'], [3.5, 'breath'], [4.5, 'focus'], [5.5, 'puff'], [6.5, 'effort', { amount: 0.6 }]),
