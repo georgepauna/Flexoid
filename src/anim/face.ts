@@ -431,7 +431,7 @@ const ROWS: Record<ClipName, Rows> = {
   DownFall: [[0, 'shock', { ease: 0.02 }], [0.25, 'pain'], [['land', -0.03], 'wince', { ease: 0.03 }], [1, 'strain', { dart: 0.3 }]],
   DownAim: over(1, [0, 'strain', { amount: 0.8, dart: 0.3 }], [0.32, 'pain', { amount: 0.6, look: [0, -0.4] }], [0.55, 'stern', FIXED], [0.8, 'wince', { amount: 0.5, dart: 0.2 }]),
   DownFire: [[0, 'effort', { ease: 0.02, dart: 0 }], [0.18, 'strain', FIXED]],
-  DownDrag: over(2, [0, 'strain', FIXED], [0.6, 'pain', { amount: 0.8 }], [1.1, 'effort', { look: [0.6, 0] }], [1.7, 'strain', FIXED]),
+  DownDrag: over(2, [0, 'strain', FIXED], [0.6, 'pain', { amount: 0.8 }], [1.1, 'effort', { look: [0.6, 0] }], [1.7, 'wince', { amount: 0.5, dart: 0.2 }]),
   DownRise: [[0, 'pain', { look: [0, -0.5] }], [0.5, 'strain'], [1.3, 'effort', { amount: 0.7 }], [2.0, 'stern', { amount: 0.7 }]],
   ReviveGive: [[0, 'worried', { look: [0, -0.5] }], [['reach', 0], 'focus', { look: [0, -0.4] }], [['release', 0], 'calm', { look: [0, -0.2] }], [['reach', 0, 2], 'effort', { amount: 0.6 }], [['release', 0, 1], 'smile', { amount: 0.6 }]],
   ReviveTake: [[0, 'pain', { look: [0.7, 0.3] }], [['struck', 0], 'wince', { ease: 0.03 }], [1.9, 'breath', { look: [0.5, 0.3] }], [['reach', 0], 'effort', { amount: 0.6 }], [['release', 0], 'brave', { look: [0.6, 0.1] }]],

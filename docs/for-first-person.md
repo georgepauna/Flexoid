@@ -105,7 +105,7 @@ Commit `181773f`: "Down but alive, and brought back: a pistol from the ground, d
 
 ## The whole of it
 
-**The suite.** The first whole run found six faults that the runs of the pieces had not: `DownDrag` had no footfall mark, `ReviveGive` no `take` and `stow` for the injector, the faces of `DownAim` and `RadioGun` were squeezed into the first part of the clip, `KickDoor` had no answer in a second figure (it now has a kick's: `HitGut`, `Knockdown`, `Block`, `Dodge` at 0.8 m), and one count was old. They were put right in the commit after `167abf6`.
+**The suite.** The first whole run found faults that the runs of the pieces had not: `DownDrag`, `DownRise` and `ReviveTake` had no footfall marks, `ReviveGive` no `take` and `stow` for the injector, the faces of `DownAim` and `RadioGun` were squeezed into the first part of the clip, `KickDoor` had no answer in a second figure (it now has a kick's: `HitGut`, `Knockdown`, `Block`, `Dodge` at 0.8 m), and one count was old. They were put right in the two commits after `167abf6`.
 
 What was measured here was measured on a desktop in Node and in a software renderer. Nothing of these five was run on a handheld, in a WebView or over a network.
 

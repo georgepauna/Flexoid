@@ -912,7 +912,7 @@ A left-hander's file has the clips for the left hand under the usual names. A fi
 
 ### Moments in a clip
 
-A game hangs things on moments: the footstep on the footfall, the damage on the blow, the item changing hands as the hand closes on it. `CLIP_INFO[name].marks` lists them, in order and in seconds, for the 206 clips that have any:
+A game hangs things on moments: the footstep on the footfall, the damage on the blow, the item changing hands as the hand closes on it. `CLIP_INFO[name].marks` lists them, in order and in seconds, for the 207 clips that have any:
 
 ```ts
 CLIP_INFO.Walk.marks;     // [{ t: 0, kind: 'step', bone: 'LeftFoot' }, { t: 0.52, kind: 'step', bone: 'RightFoot' }]
@@ -1098,6 +1098,7 @@ give.play('ReviveGive'); take.play('ReviveTake');                      // take: 
 | 1.95 | `release`, right hand | |
 | 2.3 | `stow`, right hand: the injector back there | |
 | 2.75 | `reach`, left hand: hand in hand | `reach`, left hand |
+| 2.77 | | `step`, left foot: drawn in under them |
 | 4.3 | `release`, left hand: both stand | `release`, left hand |
 
 Either can be broken off by playing something else (`DownAim`, `Idle`) with a fade; a revival that takes longer in the game plays both slower (`speed`). Both hands are on the same path between the two, so they hold each other within a few centimetres on bodies from 1.6 to 1.9 m.
