@@ -25,7 +25,7 @@ hero.update(deltaSeconds);
 
 ## What you get
 
-- **Body** – life-size and heroic: broad shoulders, deep chest, tight waist, oversized hands, forearms and feet at the neutral sliders, hands modelled in one piece with knuckles, a ball of the thumb and fingernails that grow and take paint (`body.nails`, `colors.nails`), with 32 sliders for build, proportions, posture and face on top. Four words make ordinary people of it instead: an `age` (child, adult, elder), a `build` (slight, average, athletic, heavy, heroic), a `frame` (masculine, feminine) and `features` (ten kinds of face, from square to fine) set the sliders, the lines of the face, an elder's grey hair and bent back (see [Ordinary people](#ordinary-people)). Sculpted head with a modelled nose, lips, eye sockets, big readable eyes and ears; drawn muscles; hands with five jointed fingers. The body is one continuous skin: the trunk parts at the crotch into the legs and runs on down to the toes as a single surface, with a seat that has two cheeks and a fold under them (`body.seat` for how full: over 1 the cheeks round out and stand out higher up), a crease at the groin and a tendon at the heel; an arm is sewn into the trunk it comes out of, a hand into its forearm and a foot into its toes, vertex to vertex, so shoulders, hips, wrists, ankles and toes have no edge to open in any pose.
+- **Body** – life-size and heroic: broad shoulders, deep chest, tight waist, oversized hands, forearms and feet at the neutral sliders, hands modelled in one piece with knuckles, a ball of the thumb and fingernails that grow and take paint (`body.nails`, `colors.nails`), with 33 sliders for build, proportions, posture and face on top (and further than a person's for [a caricature](#ordinary-people)). Four words make ordinary people of it instead: an `age` (child, adult, elder), a `build` (slight, average, athletic, heavy, heroic), a `frame` (masculine, feminine) and `features` (ten kinds of face, from square to fine) set the sliders, the lines of the face, an elder's grey hair and bent back (see [Ordinary people](#ordinary-people)). Sculpted head with a modelled nose, lips, eye sockets, big readable eyes and ears; drawn muscles; hands with five jointed fingers. The body is one continuous skin: the trunk parts at the crotch into the legs and runs on down to the toes as a single surface, with a seat that has two cheeks and a fold under them (`body.seat` for how full: over 1 the cheeks round out and stand out higher up), a crease at the groin and a tendon at the heel; an arm is sewn into the trunk it comes out of, a hand into its forearm and a foot into its toes, vertex to vertex, so shoulders, hips, wrists, ankles and toes have no edge to open in any pose.
 - **Skeleton** – 90 bones, 52 of them with Unity Humanoid names (`Hips`, `LeftUpperArm`, `RightIndexProximal` …), T-pose rest with identity rotations, +Y up, facing +Z, metres. Four extra `Cape` bones drive capes, two `Hem` bones carry the cloth of a long skirt, robe or coat below the knee, ten more lay the cloth of a skirt, a robe or an apron on thighs that are lifted under it and hang it plumb from the knees (`LAP_BONES`: a seat, a squat; every clip turns them, and they are still while a figure stands or walks), four keep the skin of a shoulder whole under an arm that is lifted and turned (`TURN_BONES`: `Deltoid` points where the arm points, `ArmTwist` has half of the arm's turn about its own length; the character sets them from the upper arm each frame, and every clip has them baked), seven helper bones carry what a hand moves on the body (a scabbard laid level for the draw), eleven more are what hangs by one end (`HANG_BONES`: a necklace and a tie, a pouch or a lantern at the belt, earrings, a ponytail), which gravity swings in every clip and keeps off the body, and a grip point in each hand (`LeftGrip`, `RightGrip`) takes whatever the character holds.
 - **Parts** – 24 slots and 578 parts, each a swappable piece of geometry with its own colour channels. The catalogue covers six kinds of world: the stone age, the ancient world (Rome, Greece and the Nile), historic and fantasy, the present day, science fiction, and the wasteland the core gear was made for.
 
@@ -1340,7 +1340,7 @@ The outlines are a screen-space effect, so they work on any mesh in the scene an
 ```ts
 import { InkRenderer } from 'flexoid';
 
-const ink = new InkRenderer(renderer, { thickness: 1.1, silhouette: 2, creases: 0.6, valleys: 0.85 });
+const ink = new InkRenderer(renderer, { thickness: 1.1, silhouette: 2, creases: 0.6, valleys: 0.85, samples: 4 });
 ink.setSize(width, height);          // again on resize
 // every frame:
 ink.render(scene, camera);
@@ -1363,17 +1363,38 @@ Shadows that lights cast are never outlined: the lines come from shapes, not fro
 | `userData` | Does |
 | --- | --- |
 | `noInk = true` | No lines on this object or on anything under it. A solid mesh still hides the lines of what is behind it. For the floor, the terrain, the sky and the buildings, if only the people are to be inked: set it once on the level's root. |
+| `noInk = 'clear'` | No lines on it, and none round it where it stands before something: what is inked has a line along the edge of whatever covers it, and round something small (sparks, confetti, a shell) that line is bigger than the thing. |
 | `noInk = false` | Lines after all: on a see-through mesh that should have them (a glass bottle), or on one thing inside a `noInk` level. |
 | `ink = 'name'` | Meshes with the same name are one surface, with no line where they meet (a Flexoid's skin and head). On a see-through mesh it also asks for lines. |
 | `inkValleys = false` | No lines in the hollows of this mesh: a Flexoid's face has them painted on. |
 | `inkQuiet = index` | The same for the part of a skinned mesh that hangs on that bone of its skeleton or the next: a Flexoid's neck, whose bends are no creases. |
 
-`inkRoles(scene)` gives what the pass will make of every object without drawing anything, `'ink'`, `'mask'` (no lines, but hides them) or `'skip'`, for the day a line turns up where none was wanted.
+`inkRoles(scene)` gives what the pass will make of every object without drawing anything, `'ink'`, `'mask'` (no lines, but hides them), `'clear'` (the same, without a line round it) or `'skip'`, for the day a line turns up where none was wanted.
 
 - The heavy outline goes where something inked meets something that is not: a `noInk` floor, the empty background. In a world that is inked all over, sky and ground included, figures get the fine line only; mark the scenery `noInk` to set the people off.
 - The scene is drawn twice, once for the picture and once for the lines, and the result goes to the canvas with the renderer's tone mapping applied: `InkRenderer` takes the place of `renderer.render`, and is not a pass in a post-processing chain.
-- Lines keep their width in pixels however far away a figure is.
+- Lines keep their width in pixels however far away a figure is. `fade: { from: 12, to: 38, least: 0.45 }` makes them lighter with distance: as drawn up to 12 m, 45% as strong from 38 m on.
+- Every option can be changed while it runs: `ink.set({ samples: 0, thickness: 0.8 })`, for a setting for quality say. `samples` (4) is the smoothing of the picture; the lines have their own.
 - The pen looks for lines only in the part of the picture that inked things are in. A level marked `noInk` with a few people in it is therefore cheaper than one inked all over.
+
+**A finish of your own.** A glow, a grade, darker corners go into the same last pass, with no pass more:
+
+```ts
+ink.set({
+  // every frame, when the picture is drawn and the lines are not on it yet: linear, half floats
+  onPicture: (picture, renderer) => { bloom.render(renderer, picture.texture); },   // return a texture to have it under the lines instead
+  // GLSL on `vec3 rgb` (linear) between the ink and the tone mapping; `vUv`, `edge` (how much line is here) and `col` are there to read
+  finish: {
+    pars: 'uniform sampler2D myGlow; uniform float myDark;',
+    uniforms: { myGlow: { value: bloom.texture }, myDark: { value: 0.5 } },
+    code: 'rgb += texture2D(myGlow, vUv).rgb; rgb *= 1.0 - myDark * dot(vUv - 0.5, vUv - 0.5);',
+  },
+});
+```
+
+The uniforms are your own objects: change their `value` as you like. `finish: null` takes it out again.
+
+**Meshes that a shader bends** (grass, a flag) are drawn by the pass for lines in a material of its own, so it has to be told how: `ink.bend(material, { pars: 'uniform float uTime;', code: 'transformed.x += sin(uTime + position.y) * uv.y;', uniforms })`, with the GLSL and the uniforms of the material's own `onBeforeCompile`. It is run after the shapes and before the bones.
 
 ### What it costs to draw
 
@@ -1441,7 +1462,8 @@ interface FlexoidConfig {
                                 // headSize, neckLength, armLength, legLength, hands, feet, stoop,
                                 // jaw, faceWidth, cheeks, chin, eyeSize, eyeSpacing, eyeTilt, noseSize,
                                 // noseWidth, noseBridge, lips, mouthWidth, earSize, earPoint,
-                                // nails (0 cut short .. 1 very long)
+                                // nails (0 cut short .. 1 very long), forearms
+  caricature?: boolean;         // the sliders may go further than a person's: see "Caricature"
   colors?: { skin, hair, eyes, brows, mouth, nails };   // nails: painted; left out, unpainted
   face?: { mouth: 'neutral' | 'smile' | 'frown' | 'open';
            brows: 'soft' | 'thin' | 'thick' | 'angry' | 'worried' | 'none';
@@ -1566,6 +1588,14 @@ hero.setPerson({ build: 'heavy', features: 'round' });   // the sliders start ag
 - **`features`** – the kind of face, so that the people of one place are not one family. A face is told from another by a few things that go together, so each kind moves several face sliders at once: `even` (the default), `square` (broad jaw, strong chin, thin straight mouth), `long` (narrow, hollow-cheeked, a long high-bridged nose), `round` (wide, full cheeks, small chin, short turned-up nose), `heart` (wide cheekbones down to a small chin, large eyes, full lips), `hawk` (a big hooked nose between close, narrow eyes), `broad` (a broad flat nose, full lips, wide-set eyes), `fine` (small delicate features, large slanted eyes), `heavy` (jowls, a thick nose, a heavy chin, small eyes) and `lean` (sharp cheekbones, hollow cheeks, a long chin). Any of them goes with any age, build and frame; on a child it shows at half strength. `FEATURES` lists them, `FEATURES_ABOUT` describes them, and the presets each have one.
 
 Under the kinds are the sliders of the `Face` group, for a face nobody else has: `jaw`, `faceWidth`, `cheeks` (hollow to full), `chin` (small and set back to long and jutting), `eyeSize`, `eyeSpacing`, `eyeTilt`, `noseSize`, `noseWidth`, `noseBridge` (−1 scooped and turned up, +1 high and hooked), `lips`, `mouthWidth`, `earSize` and `earPoint`.
+
+**Caricature.** With `caricature: true` in the config (or `f.setCaricature(true)`) most sliders go further than a person's: the nose to 2.6 where it is 1.75 otherwise, the ears to 3, the eyes to 1.8, the forearms to 2, the waist to 2.1 (`wide` in `BODY_PARAMS`, `sliderRange(spec, true)`). It is all one build, so clothes, spectacles, moustaches, clips and expressions fit as ever:
+
+```ts
+new Flexoid({ caricature: true, body: { noseSize: 2.4, earSize: 2.2, headSize: 1.5, chest: 1.6, forearms: 1.9, hands: 1.6 }, parts: { … } });
+```
+
+Eyes grow as wide as the face has room for and taller from there: a wider face (`faceWidth`, `eyeSpacing`) has more. At the far ends of several sliders at once look at what you made: one layer may show through another. Without the word a slider past a person's end is brought back to it, as before, and people made by chance never have it.
 
 The four words only move where the sliders start (`personBody({ age, build, frame, features })` returns the values, `personFace` the face options): anything a config sets under `body`, `face` or `colors` still wins, and a config with none of the four builds what it always did.
 
@@ -1707,9 +1737,9 @@ The last column is how the levels are graded: by what is lost, not by a count. E
 
 **Levels 1 to 3 are made for distance.** They build the character at half detail and without drawn lines (the head starts as fine as the configuration's, and keeps its lids, its brows and the width of its eyes however far it is thinned); leave out every triangle that lies under another piece (skin under clothes, a shirt under a jacket; loose cloth such as skirts and cloaks hides nothing, since it swings away); thin the rest row by row to the budget, giving up triangles where bones bend the least and, at levels 1 and 2, where a stride, a crouch and a reach leave the surface as it was (so the skirt of a coat still covers the trousers in a run), keeping them longest on the face and on what is worn on it, and holding a hat, its band and the hair under it in their order; give each layer room over the coarser one under it (what a cover hides is tucked in, what lies on top is lifted); and pack the inked tiles, the face and the eyes into one atlas, shrunk to fit. They are one matte material: colours and the painted shading are in the vertex colours.
 
-**A sword or a pistol the outfit keeps has triangles of its own** at levels 1 to 3 (`thing`): thinned with the rest, a thing a few centimetres across is the first to go, a crossguard down to a sliver and a scabbard to a spike. It is thinned by itself to its budget instead, and what sheathes it keeps its shape round it. At home it is still part of the one mesh, and its triangles come out of the figure's budget. Taken out with `f.thing(id)` it is one stiff mesh beside the figure's, with the figure's material, and `f.stats().game.things` counts its triangles; the figure keeps its whole budget then. Level 0 thins a thing as it does everything else, by what is lost.
+**A sword or a pistol the outfit keeps has triangles of its own** at levels 1 to 3 (`thing`): thinned with the rest, a thing a few centimetres across is the first to go, a crossguard down to a sliver and a scabbard to a spike. It is thinned by itself to its budget instead, and what sheathes it keeps its shape round it. At home it is still part of the one mesh, and its triangles come out of the figure's budget. Taken out with `f.thing(id)` it is one stiff mesh beside the figure's, in a copy of the figure's material (the same pictures), and `f.stats().game.things` counts its triangles; the figure keeps its whole budget then. Level 0 thins a thing as it does everything else, by what is lost.
 
-At every level the result is one mesh, `game_opaque`, and a second, `game_glass`, only when something transparent is worn (a visor, a helmet bubble); with `face`, a third, `game_face`, is the face that moves, in the same material and texture. Each option of a level can be given on its own:
+At every level the result is one mesh, `game_opaque`, and a second, `game_glass`, only when something transparent is worn (a visor, a helmet bubble); with `face`, a third, `game_face`, is the face that moves, in a copy of the material on the same texture. (A copy, because three.js looks a material's program up again whenever the mesh before differed in having shapes: with one material for body and face that was at every draw. For the same reason each sort of mesh has a `customDepthMaterial` of its own for shadows.) To restyle a figure go through all of its meshes, not `game_opaque` alone. Each option of a level can be given on its own:
 
 | Option | Level 1 | |
 |---|---|---|
@@ -1724,6 +1754,9 @@ At every level the result is one mesh, `game_opaque`, and a second, `game_glass`
 | `face` | `false` | `true` gives the build the shapes of [a face that moves](#a-face-that-moves), on a second mesh, `game_face`, that is the face alone; using `expression` turns it on |
 | `thing` | 400 | triangles for each [thing the outfit keeps](#things-kept-on-the-body): 400, 250 and 120 at levels 1 to 3; `0` for no budget of its own (level 0) |
 | `smallest` | 0.004 | the smallest jewel that is still shown, in metres across: 0.004, 0.012 and 0.03 at levels 1 to 3, `0` for all of them (level 0). An earring reads as so big (a stud 9 mm, a hoop 21 mm, a drop 20 mm): under this it is left out whole, and otherwise it is kept as its plainest solid whatever else the budget takes (a stud 24 triangles an ear, a hoop 36 less what is inside the lobe, a drop 20). So studs are there at level 1, hoops and drops at level 2 as well, and none at level 3. The fingernails of a bare hand read as long as they are (19 mm cut short) and go the same way at level 3; a finger keeps its four corners where its width reads (22 mm), at levels 1 and 2, and is three-sided at level 3 |
+| `hatch` | 1 | how strong the pen's hatching and the marks of wear are in the picture, 0 to 1. On light, plain cloth a few metres off they repeat and read as dirt: 0.3 keeps a trace, 0 leaves the cloth clean. Hair and fur keep theirs, and the shading in the vertex colours stays |
+| `oneSurface` | `{}` | channels that are one surface with their part's `main`, by slot: `{ bottom: ['stripe'] }` draws no ink line round the stripes of pyjamas |
+| `channels` | `false` | `true` lists which vertices each colour is of, to change it without another bake ([below](#another-colour-without-another-bake)) |
 
 Everything else is as before: the same config builds the same character every time, the bones keep their names, `setPart`, `setColor`, `setBody` and the four wear levels all work (a change bakes the whole character again: about 0.5 s, 0.7–1 s at level 0; with a worker, below, off the page's thread), and `InkRenderer` draws its lines between the pieces of the one mesh as it does between the meshes of the full build. The grip points, `hold`, gestures over a gait, a clip's moments and seat, and `PaintHold` are the same at every level. The levels are skinned to the same bones, so an engine can hang them on one skeleton and switch by distance; Flexoid builds one level per character and does not switch them itself.
 
@@ -1796,6 +1829,30 @@ It is a whole character: skeleton, clips, face, carry points and its things, and
 - The block is as big as its arrays, nearly all of it texture: 1.4 MB at level 2 with a face, 0.5 MB at level 3, 4.7 MB at level 1. Nothing in it is compressed, so `unpackGame` copies nothing (the arrays are views into the block) and a transport's own gzip takes it to 183 kB, 97 kB and 333 kB.
 - Make the build with `'all'` (or the list of carry points whose things will be drawn): a thing that is taken out of a build made without it builds the character again at that moment.
 - The clips are not in it unless they are asked for; they are baked as they are first played, or taken from another (`clipsFrom`, below). A fifth argument names clips to keep with the build as this character plays them: `Flexoid.gameData(config, game, undefined, 'all', ['Sit', 'Write'])`. A character made from it has those as they were kept and bakes nothing for them (a bake is 9 to 13 ms each on a handheld). It is for the clips that stay a body's own even where clips are shared: one that sits, one that takes a thing from where the outfit keeps it, one done at a table. A clip is 16 kB in the block, 8 kB through gzip. They are its own for as long as it has the body and the carry points they were baked for: after a change to either it bakes again. `character.clipData(names)` gives the same arrays for any character (`data.clips`), and `clipOf` makes a clip of one.
+
+#### A crowd of one build
+
+Several characters of one build can share its geometry, its materials and its pictures:
+
+```ts
+const data = unpackGame(bytes);
+const crowd = Array.from({ length: 26 }, () => Flexoid.fromGameData(data, { share: true }));
+```
+
+Each has a skeleton, clips, a face and things of its own; what is on the graphics card is there once. `dispose` gives back what is lent, and only the last to go frees it. One that is changed (`setPart`, `setColor`) builds meshes of its own and leaves the others alone. Whatever is done to a material by hand is done to all of them. The levels of a build made with several are shared as well. `share` is about the same `data` object: unpack a file once, not once a figure.
+
+#### Another colour without another bake
+
+A game that colours a sash or a cap by player asks for the lists: `Flexoid.gameData(config, { lod: 1, channels: true })`. `data.opaque.channels` then has an entry a colour (`{ neck_main: { at: [first, count, …], color, grey }, … }`; `body_skin` and `hair_main` are there like any other), and `tintGame` gives the colours of the build with some of them changed:
+
+```ts
+const red = tintGame(data.opaque!, { neck_main: '#c02020' });            // a new array; the build is left as it was
+const mesh = figure.object.getObjectByName('game_opaque') as SkinnedMesh;
+mesh.geometry = mesh.geometry.clone();                                   // where it is shared with others
+mesh.geometry.setAttribute('color', new BufferAttribute(red, 3, true));
+```
+
+It is what a bake in that colour would have (within a hundredth of a per cent on the pyjamas it was measured on), shading, wear and all. A face (`data.face`) and a thing have lists of their own.
 
 ### Several levels on one skeleton
 
