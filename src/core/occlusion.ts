@@ -30,10 +30,10 @@ export function shadeOcclusion(geometries: BufferGeometry[], K: number, amount =
  * shading of each geometry as it was made, and the geometry's own colours, bytes (a quarter of
  * the size, and no visible difference), are written afresh from it. So a character can be shaded
  * again when one piece of it changes, without the others being built again. Returns the
- * geometries whose colours changed.
+ * geometries whose colours changed. `less` is the part of the shadows a geometry takes, for one that has others of its own.
  */
-export function shadeFrom(geometries: BufferGeometry[], base: (g: BufferGeometry) => Float32Array | undefined, K: number, amount = 1): BufferGeometry[] {
-  const shade = occlusion(geometries, K, amount);
+export function shadeFrom(geometries: BufferGeometry[], base: (g: BufferGeometry) => Float32Array | undefined, K: number, amount = 1, less?: (g: BufferGeometry) => number): BufferGeometry[] {
+  const shade = occlusion(geometries, K, amount, less);
   const changed: BufferGeometry[] = [];
   const byte = (v: number) => Math.max(0, Math.min(255, Math.round(Math.fround(v) * 255)));
   for (const g of geometries) {
@@ -66,7 +66,7 @@ export function shadeFrom(geometries: BufferGeometry[], base: (g: BufferGeometry
 /** For each vertex of a geometry, what its red, green and blue are to be multiplied by. */
 type Shade = (g: BufferGeometry, each: (i: number, r: number, g: number, b: number) => void) => void;
 
-function occlusion(geometries: BufferGeometry[], K: number, amount: number): Shade | null {
+function occlusion(geometries: BufferGeometry[], K: number, amount: number, less?: (g: BufferGeometry) => number): Shade | null {
   if (amount <= 0) return null;
   const V = 0.011 * K;
   const all = field(geometries, V);
@@ -87,7 +87,7 @@ function occlusion(geometries: BufferGeometry[], K: number, amount: number): Sha
   return (g, each) => {
     const at = g.userData.ownShade ? others : all;
     // (skin has its hollows painted deep already: with all of this over them, the crook under a jaw is a bruise)
-    const most = g.userData.bareSkin ? 0.42 : 0.62;
+    const most = g.userData.bareSkin ? 0.42 : 0.62, part = less ? less(g) : 1;
     const p = g.getAttribute('position').array as ArrayLike<number>;
     const n = g.getAttribute('normal').array as ArrayLike<number>;
     for (let i = 0; i < p.length; i += 3) {
@@ -102,7 +102,7 @@ function occlusion(geometries: BufferGeometry[], K: number, amount: number): Sha
       const mid = at(x + a * 4.5 * V, y + b * 4.5 * V, z + d * 4.5 * V);
       const far = at(x + a * 7.5 * V, y + b * 7.5 * V, z + d * 7.5 * V);
       let o = (1.5 * near + 1.3 * mid + 1.0 * far - 0.06) * amount;
-      o = o < 0 ? 0 : o > most ? most : o;
+      o = (o < 0 ? 0 : o > most ? most : o) * part;
       each(i, 1 - o * 1.04, 1 - o * 1.08, 1 - o * 0.96);
     }
   };

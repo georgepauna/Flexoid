@@ -5,6 +5,7 @@ import { Flexoid } from './Flexoid';
 import { ClipName } from './anim/clips';
 import { firstOf } from './game/lend';
 import { INK_ID } from './ink';
+import { HAIRS, UV_UNIT } from './core/builder';
 import { GRIP_NAMES } from './hold';
 import { hyp } from './core/math';
 
@@ -519,6 +520,17 @@ export async function exportGLTF(flexoid: Flexoid, options: ExportOptions = {}):
     swaps.push(() => void (mesh.material = own));
   });
   const skinned = root.children.filter((o) => (o as SkinnedMesh).isSkinnedMesh && o.visible) as SkinnedMesh[];
+  // what only this library's own shaders read stays out of a file, and hairs on a sheet get a place on the hair's tile
+  for (const m of skinned) {
+    const g = m.geometry, uv = g.getAttribute('uv'), flow = g.getAttribute('flow'), shade = g.getAttribute('shade');
+    if (shade) g.deleteAttribute('shade'), swaps.push(() => g.setAttribute('shade', shade));
+    if (!flow) continue;
+    const at = Float32Array.from(uv.array), k = (0.0011 / UV_UNIT) * (((firstOf(m) as MeshStandardMaterial).userData.uvRepeat as number) ?? 1);
+    for (let i = 0; i < at.length; i += 2) if (at[i] >= HAIRS - 4) at[i] = (at[i] - HAIRS) * k % 64;
+    g.deleteAttribute('flow');
+    g.setAttribute('uv', new BufferAttribute(at, 2));
+    swaps.push(() => (g.setAttribute('flow', flow), g.setAttribute('uv', uv)));
+  }
   const prune = (options.bones ?? (flexoid.gameOptions?.bones === 'few' ? 'used' : 'all')) === 'used';
   const ready = prepare(flexoid, skinned, !!options.merge && !flexoid.gameOptions, !!options.quantize, prune);
   const kept = ready.kept;

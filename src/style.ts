@@ -1,4 +1,5 @@
-import { ACESFilmicToneMapping, DirectionalLight, NeutralToneMapping, Scene, ToneMapping, WebGLRenderer } from 'three';
+import { ACESFilmicToneMapping, DirectionalLight, NeutralToneMapping, Scene, ToneMapping, WebGLRenderer, Texture } from 'three';
+import { studio } from './studio';
 import type { BodyParams } from './core/params';
 
 /**
@@ -59,13 +60,28 @@ export interface SceneLook {
 /**
  * The light and the ink that go with a style, and set on what is given of a scene: a comic is lit evenly, so that its
  * paint is seen; a real surface is told by one strong lamp and what falls dark beside it. The scene needs an
- * environment (`Scene.environment`) for metal and wet eyes to have something to mirror.
+ * environment (`Scene.environment`) for metal and wet eyes to have something to mirror; a real style brings its own
+ * (`studio`), and softer shadows that begin where things touch, and what was there comes back with a drawn one.
  */
 export function styleScene(style: StyleOption, on: { renderer?: WebGLRenderer; scene?: Scene; key?: DirectionalLight; rim?: DirectionalLight; ink?: { enabled: boolean } } = {}): SceneLook {
   const s = resolveStyle(style), r = realOf(s.surface), mix = (a: number, b: number) => a + (b - a) * r;
-  const look: SceneLook = { toneMapping: r > 0.4 ? ACESFilmicToneMapping : NeutralToneMapping, exposure: 1, key: mix(1.15, 3.2), rim: mix(0.7, 1.5), sky: mix(1.05, 0.45), ink: !modelled(s) };
+  const look: SceneLook = { toneMapping: r > 0.4 ? ACESFilmicToneMapping : NeutralToneMapping, exposure: 1, key: mix(1.15, 2.6), rim: mix(0.7, 1.2), sky: mix(1.05, 0.85), ink: !modelled(s) };
   if (on.renderer) (on.renderer.toneMapping = look.toneMapping), (on.renderer.toneMappingExposure = look.exposure);
-  if (on.scene) on.scene.environmentIntensity = look.sky;
+  if (on.scene) {
+    on.scene.environmentIntensity = look.sky;
+    const kept = on.scene.userData as { drawnSky?: Texture | null; studio?: Texture };
+    if (r > 0.4 && on.renderer) {
+      if (kept.drawnSky === undefined) kept.drawnSky = on.scene.environment;
+      on.scene.environment = kept.studio ??= studio(on.renderer);
+    } else if (kept.drawnSky !== undefined) (on.scene.environment = kept.drawnSky), delete kept.drawnSky;
+  }
+  if (on.key) {
+    const sh = on.key.shadow, kept = on.key.userData as { drawnShadow?: { radius: number; bias: number; normalBias: number } };
+    if (r > 0.4) {
+      kept.drawnShadow ??= { radius: sh.radius, bias: sh.bias, normalBias: sh.normalBias };
+      Object.assign(sh, { radius: 4, bias: -0.0005, normalBias: 0.004 });
+    } else if (kept.drawnShadow) Object.assign(sh, kept.drawnShadow), delete kept.drawnShadow;
+  }
   if (on.key) on.key.intensity = look.key;
   if (on.rim) on.rim.intensity = look.rim;
   if (on.ink) on.ink.enabled = look.ink;
@@ -81,12 +97,14 @@ const NATURAL: Partial<Record<keyof BodyParams, [number, number, number]>> = {
   legs: [0.9, 0.86, 0.8],
   hands: [0.86, 0.8, 0.5],
   feet: [0.9, 0.82, 0.5],
-  headSize: [1, 0.96, 0.6],
+  headSize: [1, 0.97, 0.6],
   eyeSize: [1, 0.8, 0.45],
   forearms: [1, 0.88, 0.8],
   neckLength: [1, 1.04, 1],
   jaw: [1, 0.97, 0.8],
   lips: [1, 0.96, 0.8],
+  eyeSpacing: [1, 0.885, 1],
+  mouthWidth: [1, 0.885, 1],
 };
 /** The sliders of a body as a style has them: at 0.7 as they are, at 0 with a person's proportions. */
 export function styledBody(p: BodyParams, shape: number): BodyParams {

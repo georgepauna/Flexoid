@@ -7,7 +7,9 @@ import { Person, personBody, personColors, personFace, personOf } from './person
 import { buildRig, Rig } from './core/rig';
 import { armTurn } from './core/turn';
 import { buildBody, DEFAULT_FACE, FaceOptions } from './body/body';
-import { beforeEyes, eyeTexture, faceTextures, faceTexturesSliced, FM, HeadGrid } from './body/head';
+import { beardHairs } from './body/whisker';
+import { eyed, flowing } from './flesh';
+import { beforeEyes, irisRho, eyeTexture, faceTextures, faceTexturesSliced, FM, HeadGrid } from './body/head';
 import { tuckCollar, tuckLegs, tuckWaist } from './parts/tuck';
 import { Cover, Ctx, getPart, madeAs, MatKind, PartDef, shapeOf, SlotId, SLOTS, wornAs } from './parts/types';
 import { clothOf, Trunk } from './parts/lie';
@@ -18,6 +20,7 @@ import { modelled, realOf, resolveStyle, Style, styledBody, styleJSON, StyleOpti
 import { Condition, CONDITIONS, DEFAULT_PALETTE, FlexoidConfig, Palette, PartSelection } from './config';
 import { bareNails, makeMaterial, weathered } from './materials';
 import { shadeFrom, shadeOcclusion } from './core/occlusion';
+import { skyShade } from './core/sky';
 import { actingHand, bakeClip, CLIP_INFO, ClipContacts, ClipInfo, ClipMark, ClipName, hangs, isHanded, itemHand, marksPassed, mouthHand, placesOf, swings, Workplace } from './anim/clips';
 import { gestureBones, GestureOptions, Gestures, halvesOf } from './anim/layer';
 import { ClipSource, fitClip, Stance, stanceOf } from './anim/fit';
@@ -43,6 +46,9 @@ const BODY_CHANNELS = {
   // the bowl of the ear, in shadow
   earIn: { kind: 'skin', color: '@skin', shade: 0.6 },
   eye: { kind: 'eye', color: '#ffffff' },
+  // brows and lashes, where they are hairs (a realistic style) and not paint
+  brow: { kind: 'hair', color: '@brows' },
+  lash: { kind: 'hair', color: '@brows', shade: 0.35 },
   // fingernails: a mesh of their own, so that they can be painted
   nail: { kind: 'plastic', color: '@nails' },
 } as const;
@@ -1078,7 +1084,7 @@ export class Flexoid {
   private layFace(of = (prefix: string): Mesh[] => [...this.meshes].filter(([key]) => key.startsWith(prefix)).map(([, mesh]) => mesh)): void {
     const head = of('body_head')[0];
     if (!this.headGrid || !head) return;
-    shapeFace(this.headGrid, this.rig.K, { head, eye: of('body_eye')[0], beard: of('beard_'), worn: [...of('hat_'), ...of('mask_')] });
+    shapeFace(this.headGrid, this.rig.K, { head, eye: of('body_eye')[0], hairs: { brow: of('body_brow')[0], lash: of('body_lash')[0] }, beard: of('beard_'), worn: [...of('hat_'), ...of('mask_')] });
     for (const mesh of this.meshes.values()) shadowSort(mesh);
     // where the eyes are, for a look at something: between the two, as the head bone has them
     const { centreL: e } = this.headGrid.eye, at = this.rig.joints.Head;
@@ -1588,7 +1594,7 @@ export class Flexoid {
 
   private faceColors() {
     const real = realOf(this.style.surface);
-    return { ...(real ? { real } : {}), skin: this.resolveColor('@skin'), brows: this.resolveColor('@brows'), mouth: this.resolveColor('@mouth') };
+    return { ...(real ? { real } : {}), ...(this.headGrid?.hairs ? { hairs: true } : {}), skin: this.resolveColor('@skin'), brows: this.resolveColor('@brows'), mouth: this.resolveColor('@mouth') };
   }
 
   /**
@@ -1679,10 +1685,10 @@ export class Flexoid {
    * clothes leaves it, and the clip playing, as they are. True if it changed.
    */
   private fit(body: BodyParams): boolean {
-    const key = JSON.stringify(body);
+    const real = realOf(this.style.shape), key = JSON.stringify(body) + real;
     if (key === this.rigKey) return false;
     this.rigKey = key;
-    this.rig = buildRig(body);
+    this.rig = buildRig(body, real);
     this.rigVersion++;
     const { joints, K } = this.rig;
     this.placeBones(); // a running clip is re-baked for it (`rebake`) and takes over again
@@ -2014,6 +2020,7 @@ export class Flexoid {
         c.begin(def, level, c.tears.conflict || !!redo?.keep, redo?.at ?? null);
         def.build(c);
       }
+      if (slot === 'beard' && c.combed) beardHairs(c, c.m('main'));
       c.tears.fray(c.b); // (first: the loose threads of a hem go into the boot with it)
       if (slot === 'bottom') (tuckLegs(c, c.b), tuckWaist(c, c.b));
       if (slot === 'top') tuckCollar(c, c.b);
@@ -2072,7 +2079,7 @@ export class Flexoid {
           const m = makeMaterial(`body_${ch}`, cd.kind, '#ffffff', { textures: false, surface: this.style.surface });
           this.paintFace(m, ch);
           // (wet: the light in it is the scene's own, not painted on)
-          if (ch === 'eye' && realOf(this.style.surface) > 0.4) m.roughness = 0.1, m.envMapIntensity = 0.7;
+          if (ch === 'eye' && realOf(this.style.surface) > 0.4) (m.roughness = 0.06), (m.envMapIntensity = 0.9), eyed(m, irisRho(this.headGrid?.eye.iris ?? 1));
           return m;
         }
         return makeMaterial(`body_${ch}`, cd.kind, this.bodyColor(ch as keyof typeof BODY_CHANNELS), { surface: this.style.surface });
@@ -2111,7 +2118,13 @@ export class Flexoid {
       this.setEyes([before[0] * K, before[1] * K]);
       for (const key of [...this.meshes.keys()]) if (!seen.has(key)) this.drop(key);
       // contact shadows between the pieces, over the shading each was painted with
-      shadeFrom([...this.meshes.values()].map((m) => m.geometry), (g) => this.base.get(g), K);
+      // (a real head and its hair have these from `skyOver`, and with both a chin over a beard is black)
+      const real = realOf(this.style.surface) > 0.4, own = new Set<BufferGeometry>();
+      if (real) for (const [key, m] of this.meshes) if (key === 'body_head' || key === 'body_brow' || (m.material as MeshStandardMaterial).userData.kind === 'hair') own.add(m.geometry);
+      shadeFrom([...this.meshes.values()].map((m) => m.geometry), (g) => this.base.get(g), K, 1, real ? (g) => (own.has(g) ? 0.35 : 1) : undefined);
+      if (real) this.skyOver();
+      // (a lamp's shadow of a beard is that of a solid, and lies on the chin and the lip as a black patch)
+      for (const [key, m] of this.meshes) if (key.startsWith('beard_')) m.castShadow = !real;
       if (this.live) {
         this.layFace();
         this.live.refresh();
@@ -2330,10 +2343,37 @@ export class Flexoid {
           this.base.set(geometry, col.array as Float32Array);
           geometry.setAttribute('color', new BufferAttribute(new Uint8Array(col.array.length), 3, true));
         }
+        if (mat(channel).userData.flows) flowing(geometry);
         this.place(key, geometry, mat(channel));
       }
     }
     return keys;
+  }
+
+  /** What of the light from all round does not get to the skin and the hair of the head (`skyShade`). */
+  private skyOver(): void {
+    const { dims: d, K } = this.rig, all: BufferGeometry[] = [], lit: BufferGeometry[] = [], sheer = new Set<BufferGeometry>();
+    for (const [key, m] of this.meshes) {
+      const mat = m.material as MeshStandardMaterial, kind = mat.userData.kind;
+      if (mat.transparent || key === 'body_lash' || key === 'body_brow') continue;
+      all.push(m.geometry);
+      if (kind === 'skin' || kind === 'hair') lit.push(m.geometry);
+      if (kind === 'hair') sheer.add(m.geometry);
+    }
+    const r = 0.2 * d.hs * K, z = d.headZ * K;
+    const lighten = () => {
+      // (inside a mouth it is dark when it is shut, which is when this is worked out; open, light gets in)
+      const g = this.headGrid, s = this.meshes.get('body_head')?.geometry.getAttribute('shade')?.array as Uint8Array | undefined;
+      if (!g || !s) return;
+      const vc = s.length / g.rows;
+      for (let i = g.row.lineL; i <= g.row.lineU; i++) for (let j = 0; j < vc; j++) {
+        // (past the corners these rows are slivers of cheek, with no say of their own)
+        const at = i * vc + j, f = (i - g.row.lineL + 1) / (g.row.lineU - g.row.lineL + 2);
+        s[at] = Math.abs(g.X[i * g.cols + (j % g.cols)]) < 0.98 * g.mouth.w ? Math.min(s[at], 120) : Math.round(s[(g.row.lineL - 1) * vc + j] * (1 - f) + s[(g.row.lineU + 1) * vc + j] * f);
+      }
+    };
+    skyShade(all, lit, [-r, d.shoulderY * K, z - r], [r, d.crownY * K + 0.09, z + r], K, sheer);
+    lighten();
   }
 
   /** Put a geometry in the scene under a name, in place of the mesh that had it before. */

@@ -1,5 +1,6 @@
 // Dev-only contact sheet: renders many characters / poses / angles into one image.
 import * as THREE from 'three';
+import { studio } from '../src/studio';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { BearingName, BoneName, CarryId, Cast, CLIP_INFO, HandledKind, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, handPads, HandShape, PRESETS, InkRenderer, Ragdoll, recolor, Cloth, Locomotion, Planter, PropId, SLEEVED , Workplace } from '../src';
@@ -141,6 +142,8 @@ interface Spec {
   key?: number;
   keyPos?: [number, number, number];
   env?: number;
+  /** Lit and shot as a photographer's portrait: the studio round it (`studio`), everything drawn four times as fine and brought down. */
+  photo?: boolean;
   /** The outline pass's options, or false for none. */
   ink?: InkOptions | false;
   /** Hold the paint in every cell that does not say otherwise. */
@@ -150,15 +153,15 @@ interface Spec {
 const spec: Spec = (window as any).__SPEC ?? JSON.parse(decodeURIComponent(location.hash.slice(1)));
 const rows = Math.ceil(spec.cells.length / spec.cols);
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-renderer.setPixelRatio(1);
+renderer.setPixelRatio(spec.photo ? 2 : 1);
 renderer.setSize(spec.cols * spec.w, rows * spec.h);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = spec.photo ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 renderer.toneMapping = spec.tone === 'aces' ? THREE.ACESFilmicToneMapping : THREE.NeutralToneMapping;
 renderer.toneMappingExposure = spec.exposure ?? 1;
 document.body.appendChild(renderer.domElement);
 const pmrem = new THREE.PMREMGenerator(renderer);
-const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const env = spec.photo ? studio(renderer) : pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
 const ink = new InkRenderer(renderer, spec.ink || {});
 ink.enabled = spec.ink !== false;
@@ -178,6 +181,8 @@ for (const [i, cell] of spec.cells.entries()) {
   Object.assign(key.shadow.camera, { left: -2.2, right: 2.2, top: 3.2, bottom: -1, near: 0.5, far: 12 });
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.01;
+  // (a large lamp: soft edges, and no shadow that begins a finger's breadth from what throws it)
+  if (spec.photo) Object.assign(key.shadow, { radius: 7, normalBias: 0.0022, bias: -0.0006 });
   scene.add(key);
   const ground = new THREE.Mesh(new THREE.CircleGeometry(3, 48), new THREE.MeshStandardMaterial({ color: '#8f99a3', roughness: 1 }));
   ground.rotation.x = -Math.PI / 2;

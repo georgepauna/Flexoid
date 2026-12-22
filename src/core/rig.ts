@@ -95,7 +95,31 @@ function chain3(a: BoneName, b: BoneName, c: BoneName, w1: (s: number) => number
   };
 }
 
-export function buildRig(input?: Partial<BodyParams>): Rig {
+/**
+ * A person's skull, ring for ring what `SKULL` is of the comic's: measured (the averages of grown men; the sliders make
+ * the rest of it), where the comic's is a fifth too wide and too deep for the face it carries. In the same units.
+ */
+const REAL_SKULL: [number, number, number, number, number, number, number][] = [
+  [0.013, 0.067, 0.047, 0.0165, 0.057, 2.0, 2.0],
+  [0.031, 0.0755, 0.036, 0.0235, 0.054, 2.0, 2.3],
+  [0.0615, 0.0805, 0.022, 0.0315, 0.038, 2.02, 2.8],
+  [0.1175, 0.085, 0.0, 0.0425, 0.012, 2.1, 2.5],
+  [0.179, 0.0885, -0.022, 0.0495, 0.0, 2.2, 2.25],
+  [0.2509, 0.0895, -0.047, 0.0548, -0.006, 2.25, 2.15],
+  [0.3432, 0.089, -0.063, 0.0592, -0.008, 2.3, 2.15],
+  [0.4459, 0.0885, -0.079, 0.0625, -0.008, 2.4, 2.04],
+  [0.5485, 0.0905, -0.0865, 0.0655, -0.01, 2.4, 2.06],
+  [0.6499, 0.0885, -0.088, 0.0682, -0.014, 2.35, 2.08],
+  [0.7502, 0.081, -0.082, 0.0635, -0.016, 2.12, 2.06],
+  [0.8253, 0.066, -0.068, 0.0512, -0.017, 2.05, 2.04],
+  [0.8754, 0.047, -0.051, 0.0365, -0.018, 2.02, 2.02],
+  [0.9047, 0.024, -0.034, 0.0208, -0.019, 2, 2],
+];
+/** Its height: over the brow it is a sixth lower, so that the eyes are half-way up the head. */
+const REAL_CROWN = 0.917, BROW_AT = 0.5536;
+
+/** The skeleton and the surfaces of a body. `real`: 0..1, how far its head is a person's and not the comic's (`Style.shape`). */
+export function buildRig(input?: Partial<BodyParams>, real = 0): Rig {
   // (whose sliders may go how far is the character's business: a rig takes a caricature's as well)
   const P = resolveBody(input, undefined, true);
   const { bust, belly } = P;
@@ -123,7 +147,8 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
   const headY = neckY + 0.07 * P.neckLength;
   const chinY = headY - 0.03 * hs;
   const hh = 0.25 * hs;
-  const crownY = chinY + hh;
+  const squat = lerp(1, (REAL_CROWN - BROW_AT) / (1 - BROW_AT), real), up = (f: number) => (f > BROW_AT ? BROW_AT + (f - BROW_AT) * squat : f);
+  const crownY = chinY + up(1) * hh;
   const headZ = 0.018;
   const K = P.height / crownY;
 
@@ -259,10 +284,10 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
       // (the slope gives out by degrees over three rings: a ring where it stops is a dent in the side of the neck)
       k(nbY, [0, nbY, -0.008], sym(0.0635 * nw, 0.0492, 0.069), 2),
       k(nmY, [0, nmY, -0.008], sym(0.0582 * nw, 0.0465, 0.0683), 2),
-      k(nmY + 0.24 * (neckTop - nmY), [0, nmY + 0.24 * (neckTop - nmY), -0.0085], sym(lerp(0.0552 * nw, 0.057 * nk * lerp(1, nw, 0.8), 0.25), 0.0448, 0.068), 2),
-      k(neckTop, [0, neckTop, -0.011], sym(0.057 * nk * lerp(1, nw, 0.8), 0.04 * nk, 0.07 * nk), 2),
+      k(nmY + 0.24 * (neckTop - nmY), [0, nmY + 0.24 * (neckTop - nmY), -0.0085], sym(lerp(0.0552 * nw, 0.057 * nk * lerp(1, nw, 0.8), 0.25), lerp(0.0448, 0.0495, real), 0.068), 2),
+      k(neckTop, [0, neckTop, -0.011], sym(0.057 * nk * lerp(1, nw, 0.8), lerp(0.04, 0.0535, real) * nk, 0.07 * nk), 2),
       // carries on up inside the skull, so the nape has no ledge
-      k(chinY + 0.46 * hh, [0, chinY + 0.46 * hh, 0], sym(0.062 * nk * lerp(1, nw, 0.5), 0.04 * nk, 0.076 * nk), 2),
+      k(chinY + 0.46 * hh, [0, chinY + 0.46 * hh, 0], sym(0.062 * nk * lerp(1, nw, 0.5), lerp(0.04, 0.0535, real) * nk, 0.076 * nk), 2),
     ],
     { crotch: hipY - 0.105, hips: hipY, belt: hipY + 0.075, waist: spineY, ribs: chestY - 0.02, chest: hipY + 0.39, shoulder: shoulderY + 0.002, collar: shoulderY + 0.038, neckBase: nbY, neckMid: nmY, neckTop: headY },
     (y, out) => {
@@ -351,7 +376,7 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
   const square = (f: number) => 0.5 * Math.max(0, jw - 1) * (1 - smoothstep(0.2, 0.34, f)) + 0.25 * Math.max(0, full) * bell(f, 0.26, 0.13);
   const skull: TubeKeyDef[] = [
     k(chinY, [0, chinY, headZ + (0.057 + 0.5 * fore(0)) * UH], 0),
-    ...SKULL.map(([f, zF, zB, rx, zc, e, eb]) => ({ ...k(chinY + f * hh, [0, chinY + f * hh, headZ + zc * UH], sym(rx * jf(f) * wide(f) * UH, (zF + fore(f) - zc) * UH, (zc - zB) * UH), e + square(f)), eb: eb + square(f) })),
+    ...(real ? SKULL.map((r, i) => r.map((v, k) => lerp(v, REAL_SKULL[i][k], real)) as (typeof SKULL)[number]) : SKULL).map(([f, zF, zB, rx, zc, e, eb]) => ({ ...k(chinY + f * hh, [0, chinY + f * hh, headZ + zc * UH], sym(rx * jf(f) * wide(f) * UH, (zF + fore(f) - zc) * UH, (zc - zB) * UH), e + square(f)), eb: eb + square(f) })),
     k(crownY, [0, crownY, headZ - 0.02 * UH], 0),
   ];
   const head = new Tube(
@@ -367,8 +392,8 @@ export function buildRig(input?: Partial<BodyParams>): Rig {
       ears: chinY + 0.392 * hh,
       eyes: chinY + 0.461 * hh,
       brow: chinY + 0.5536 * hh,
-      hatLine: chinY + 0.7127 * hh,
-      hairline: chinY + 0.7948 * hh,
+      hatLine: chinY + up(0.7127) * hh,
+      hairline: chinY + up(0.7948) * hh,
       crown: crownY,
     },
     headSkin,

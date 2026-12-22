@@ -110,12 +110,40 @@ describe('the style of a character', () => {
   it('goes into a file with its relief, and what is rough and what is metal', async () => {
     const f = new Flexoid({ ...LOOK, style: 'realistic', detail: 0.6 }, small);
     const glb = (await exportGLB(f, { animations: 'none' })) as ArrayBuffer, head = new DataView(glb).getUint32(12, true);
-    const { materials } = JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, head)));
+    const { materials, meshes } = JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, head)));
+    // (and nothing that only our own shaders read)
+    expect(meshes.flatMap((m: { primitives: { attributes: object }[] }) => m.primitives.flatMap((p) => Object.keys(p.attributes))).filter((k: string) => /shade|flow/i.test(k))).toEqual([]);
+    expect(f.object.getObjectByName('hair_main')).toMatchObject({ geometry: { attributes: { flow: expect.anything(), shade: expect.anything() } } });
     for (const name of ['body_head', 'top_main']) {
       const m = materials.find((x: { name: string }) => x.name === name);
       expect(m.normalTexture, name).toBeTruthy();
       expect(m.pbrMetallicRoughness.metallicRoughnessTexture, name).toBeTruthy();
     }
+    f.dispose();
+  }, 60000);
+
+  it('has brows, lashes, a beard and hair that are hairs, which go where the face goes, and an inked one has none of it', () => {
+    const f = new Flexoid({ ...LOOK, parts: { ...LOOK.parts, beard: 'full' }, style: 'realistic', detail: 0.6 }, small);
+    sound(f);
+    void f.expression;
+    const mesh = (name: string) => f.object.getObjectByName(name) as SkinnedMesh;
+    for (const name of ['body_brow', 'body_lash']) {
+      const g = mesh(name).geometry, shapes = mesh(name).morphTargetDictionary!;
+      expect(g.getAttribute('position').count, name).toBeGreaterThan(1000);
+      expect(Object.keys(shapes), name).toContain(name === 'body_brow' ? 'browUp' : 'blink');
+    }
+    for (const name of ['hair_main', 'beard_main', 'body_head', 'body_skin']) {
+      const g = mesh(name).geometry, shade = g.getAttribute('shade');
+      expect(shade.count, name).toBe(g.getAttribute('position').count);
+      expect((g.getAttribute('color').array as Uint8Array).some((v) => v > 0), name).toBe(true);
+    }
+    // (every hair of a beard has a colour: none is left at nothing)
+    const c = mesh('beard_main').geometry.getAttribute('color').array as Uint8Array;
+    expect(c.filter((v) => v === 0).length).toBeLessThan(c.length / 100);
+    f.setStyle('inked');
+    for (const name of ['body_brow', 'body_lash']) expect(mesh(name), name).toBeFalsy();
+    expect(mesh('hair_main').geometry.getAttribute('flow')).toBeFalsy();
+    expect(mesh('body_head').geometry.getAttribute('shade')).toBeFalsy();
     f.dispose();
   }, 60000);
 

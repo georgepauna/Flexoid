@@ -1,10 +1,11 @@
 import { CatmullRomCurve3, Matrix4, Vector3 } from 'three';
 import { BONE_COUNT, BONE_INDEX, Skin } from '../core/bones';
-import { addGrid, Sink, sweep } from '../core/builder';
+import { addGrid, HAIRS as SHEET, Sink, sweep, UV_UNIT } from '../core/builder';
 import { angDiff, clamp, DEG, hash, lerp, smoothstep, hyp } from '../core/math';
 import { ball, lathe, sheet, V3 } from '../core/prims';
 import { curve } from '../anim/pose';
 import { faceInfo } from '../body/body';
+import { whisker } from '../body/whisker';
 import { CZ, napeSide, napeSkin } from '../body/nape';
 import { ChannelDef, Ctx, PartDef, PartShape, registerPart } from './types';
 import { topLayer } from './util';
@@ -114,8 +115,9 @@ export type HairTune = keyof typeof HAIR_SHAPE;
 
 /** Where a slider of the hair being worn stands (its base where the style does not offer it, or nobody moved it). */
 export function tune(c: Ctx, k: HairTune): number {
-  const w = c.worn.hair;
-  return w?.shaped?.[k] ?? w?.shape?.[k]?.base ?? HAIR_SHAPE[k].base;
+  const w = c.worn.hair, v = w?.shaped?.[k] ?? w?.shape?.[k]?.base ?? HAIR_SHAPE[k].base;
+  // (hair that is hairs falls in finer locks than hair that is drawn)
+  return k === 'locks' && c.combed ? 0.66 * v : v;
 }
 
 
@@ -298,29 +300,32 @@ export function drawScalp(c: Ctx, s: Scalp, channel = 'main', warp?: (p: Vector3
     },
   });
   if (s.tone) for (let i = first; i < sink.count; i++) sink.tones[i] = s.tone;
-  if (c.combed && channel === 'main') down(c, s);
+  if (c.combed && channel === 'main') {
+    // it is hairs too: a sheet of them that come forward out of the crown and give out over the line, each where it will
+    for (let i = first; i < sink.count; i++) {
+      const y = sink.pos[i * 3 + 1], x = sink.pos[i * 3], z = sink.pos[i * 3 + 2], th = Math.atan2(z - c.d.headZ, x), over = c.t.head.tOf(y) - s.line(th);
+      sink.uv[i * 2] = SHEET + 50000 + (sink.uv[i * 2] * UV_UNIT) / 0.0011;
+      sink.uv[i * 2 + 1] = lerp(1.02, 0.2, smoothstep(-0.004, 0.07, over));
+    }
+    down(c, s);
+  }
 }
 
-/** The fine short hairs a real hairline starts with: single ones, out of the skin just before it and back into the hair. */
+/** The fine short hairs a real hairline starts with: single ones, more and longer ones toward the hair, that go back into it. */
 function down(c: Ctx, s: Scalp): void {
-  const hs = c.d.hs, head = c.t.head, sink = c.m('main'), hd = c.rigid('Head'), thin = 0.00042 * hs;
-  const combed = sink.combed;
-  sink.combed = false;
-  for (let k = 0, a = -84; a < 84; k++, a += 0.62) {
-    const r = (q: number) => hash(k * 7.31 + q), th = FRONT + (a + 0.8 * (r(1) - 0.5)) * DEG, line = s.line(th);
-    if (c.hatLine !== null && line > c.hatLine - 0.02) continue;
-    if ((s.bare ?? 0) > Math.abs(a) || line > 0.95) continue;
-    const t0 = line - 0.004 - 0.03 * r(2) * r(3), long = line - t0 + 0.006 + 0.012 * r(4), lean = 0.05 * (r(5) - 0.5) + 0.0009 * a, C: Vector3[] = [], N: Vector3[] = [];
-    for (const f of [0, 0.4, 1]) {
-      const t = Math.min(0.99, t0 + long * f), at = th + lean * f;
+  const hs = c.d.hs, head = c.t.head, sink = c.m('main'), hd = c.rigid('Head') as unknown as Float32Array, inner = s.inner ?? 0.55;
+  for (let k = 0; k < 1500; k++) {
+    const r = (q: number) => hash(k * 7.31 + q), a = 170 * (r(0) - 0.5), th = FRONT + a * DEG, line = s.line(th);
+    if ((c.hatLine !== null && line > c.hatLine - 0.02) || (s.bare ?? 0) > Math.abs(a) || line > 0.95) continue;
+    const before = 0.034 * r(2) * r(3) * r(6), t0 = line + 0.012 - before, long = (0.03 + 0.045 * r(4)) * (1 - 9 * before), lean = 0.09 * (r(5) - 0.5) + 0.0016 * a, C: Vector3[] = [], N = new Vector3();
+    for (let i = 0; i < 5; i++) {
+      const f = i / 4, t = Math.min(0.99, t0 + long * f), at = th + lean * f * f;
       head.surf(t, at, _p, _n);
-      C.push(_p.clone().addScaledVector(_n, Math.max(0.0004 * hs, t > line ? envAt(c, s, t, at) * (s.inner ?? 0.55) * smoothstep(line, line + 0.03, t) : 0) + 0.0006 * hs * f));
-      N.push(_n.clone());
+      if (!i) N.copy(_n);
+      C.push(_p.clone().addScaledVector(_n, (t > line ? envAt(c, s, t, at) * inner * smoothstep(line, line + 0.05, t) : 0) + (0.0002 + 0.0016 * f * (1 - 0.4 * f)) * hs));
     }
-    const first = sink.count;
-    strand(sink, C, N, (f) => thin * (0.35 + 0.65 * f), (f) => 0.5 * thin * (0.35 + 0.65 * f), hd);
+    whisker(sink, C, N, 0.00011 * hs * (0.6 + 0.6 * r(7)), hd, 0, null, 1.1);
   }
-  sink.combed = combed;
 }
 
 /** Top of the hair above the head's own surface (metres) at real head t; past the hairline it comes down onto the skin. */
@@ -418,37 +423,64 @@ export function strand(
 }
 
 /**
- * A lock as hair: the same blade, a little narrower and in its own shade, with fine strands laid over it side by side
- * that part from each other towards the tip and end each at its own length.
+ * A lock as hair: a dark core that nothing is seen through, and over it sheets a lock wide on which the hairs themselves
+ * are cut out by the material (`haired`), each with its own length, and a few that have come away. A sheet's texture
+ * place says that it is one (u from `SHEET` on): how many hairs across, whose lock, and how far along.
  */
 function combOut(sink: Sink, C: Vector3[], N: Vector3[], w: (f: number, i: number) => number, h: (f: number, i: number) => number, skinAt: Skin | ((p: Vector3, f: number) => Skin), under: number): void {
-  const n = C.length, first = sink.count, seed = hash(C[0].x * 913 + C[0].y * 377 + C[0].z * 631) * 97;
-  strand(sink, C, N, (f, i) => 0.8 * w(f, i), (f, i) => 0.7 * h(f, i), skinAt, under);
-  for (let v = first; v < sink.count; v++) sink.tones[v] *= 0.72;
+  const n = C.length, first = sink.count, seed = Math.floor(hash(C[0].x * 913 + C[0].y * 377 + C[0].z * 631) * 60);
+  strand(sink, C, N, (f, i) => 0.66 * w(f, i) * (1 - 0.5 * f), (f, i) => 0.5 * h(f, i), skinAt, under);
+  for (let v = first; v < sink.count; v++) sink.tones[v] *= 0.5;
   const side = C.map((_, i) => {
     const t = C[Math.min(i + 1, n - 1)].clone().sub(C[Math.max(i - 1, 0)]).normalize(), s = new Vector3().crossVectors(t, N[i]);
     return (s.lengthSq() < 1e-8 ? s.set(1, 0, 0) : s).normalize();
   });
-  const path = new CatmullRomCurve3(C), p = new Vector3();
-  // (as many as go beside each other at some four millimetres)
+  const path = new CatmullRomCurve3(C), p = new Vector3(), q = new Vector3(), nn = new Vector3();
   let widest = 0;
   for (let i = 0; i < n; i++) widest = Math.max(widest, w(i / (n - 1), i));
-  const many = clamp(Math.round(widest / 0.0021), 3, 11);
-  for (let k = 0; k < many; k++) {
-    const u = (0.9 * (2 * k + 1 - many)) / Math.max(1, many - 1), r = (q: number) => hash(seed + 13.7 * k + q), long = 0.84 + 0.2 * r(1), stray = 0.5 * (r(2) - 0.5), up = 0.1 + 0.34 * r(3), P: Vector3[] = [];
-    for (let i = 0; i < n; i++) {
-      // (its own way along the lock, which it leaves a little at the end)
-      const f = Math.min(1, (i / (n - 1)) * long), g = f * (n - 1), a = Math.min(n - 2, Math.floor(g)), b = g - a;
-      const wide = w(f, Math.round(g)), high = h(f, Math.round(g));
-      path.getPoint(f, p);
-      const out = p.clone().addScaledVector(side[a], (1 - b) * wide * (0.86 * u + stray * f)).addScaledVector(side[a + 1], b * wide * (0.86 * u + stray * f));
-      const nn = high * (up + 0.62 * Math.sqrt(Math.max(0, 1 - u * u))) + 0.05 * wide * f;
-      P.push(out.addScaledVector(N[a], (1 - b) * nn).addScaledVector(N[a + 1], b * nn));
+  const at = (f: number, u: number, up: number, out: Vector3, nor: Vector3) => {
+    const c = clamp(f, 0, 1), g = c * (n - 1), a = Math.min(n - 2, Math.floor(g)), b = g - a, wide = Math.max(w(c, Math.round(g)), 0.34 * widest * Math.pow(1 - c, 0.35)), high = h(c, Math.round(g));
+    path.getPoint(c, out);
+    q.copy(side[a]).lerp(side[a + 1], b).normalize();
+    nor.copy(N[a]).lerp(N[a + 1], b).normalize();
+    out.addScaledVector(q, wide * u).addScaledVector(nor, high * up * Math.sqrt(Math.max(0, 1 - 0.8 * u * u)));
+    nor.addScaledVector(q, 0.75 * u).normalize();
+  };
+  const rows = Math.max(6, n + 1), r = (k: number) => hash(seed * 0.731 + k);
+  /** A ribbon of hairs `of` a lock wide, `u` to its side and `up` over it at the root, `u1` and `up1` at its end. */
+  const ribbon = (k: number, u: number, u1: number, up: number, up1: number, of: number, start: number, long: number, tone: number, cols: number) => {
+    const hairs = clamp(Math.round((2 * widest * of) / 0.0011), 2, 40), sway = 0.16 * (r(k + 0.3) - 0.5), beat = 4 + 5 * r(k + 0.6);
+    for (let i = 0; i < rows; i++) {
+      const g = i / (rows - 1), f = lerp(start, long, g), sk = typeof skinAt === 'function' ? skinAt(path.getPoint(clamp(f, 0, 1), p), f).slice() : skinAt;
+      for (let j = 0; j < cols; j++) {
+        const v = (2 * j) / (cols - 1) - 1;
+        at(f, lerp(u, u1, g * g) + sway * Math.sin(beat * f) * g + of * v, lerp(up, up1, g), p, nn);
+        sink.vertex(p, nn, SHEET + (seed + (k % 9) * 7) * 100 + ((v + 1) / 2) * hairs, g, sk as Skin);
+        sink.tones[sink.count - 1] = tone * lerp(0.55, 1.08, smoothstep(0, 0.35, f));
+        if (i && j) {
+          const q = sink.count - 1;
+          sink.idx.push(q - cols - 1, q - cols, q - 1, q - cols, q, q - 1);
+        }
+      }
     }
-    const thick = (1.25 + 0.7 * r(4)) / many, from = sink.count, tone = 0.9 + 0.2 * r(5);
-    const end = (f: number) => Math.pow(Math.max(0, 1 - f ** 3), 0.8);
-    strand(sink, P, N, (f, i) => Math.max(w(f * long, i) * thick, 0.0007 * (1 - f)) * end(f), (f, i) => Math.min(0.3 * h(f * long, i), 0.55 * thick * w(f * long, i)) * end(f), skinAt, under);
-    for (let v = from; v < sink.count; v++) sink.tones[v] *= tone;
+  };
+  // two sheets as wide as it is, and over and beside them many narrow ones that go their own way a little: no lock has an edge
+  ribbon(0, 0, 0.2 * (r(1) - 0.5), 0.72, 0.72, 1.05, 0, 1, 0.84, 4);
+  ribbon(1, 0, 0.4 * (r(2) - 0.5), 0.95, 1, 0.8, 0.02, 0.96, 0.98, 4);
+  const many = Math.round(clamp(widest / 0.0011, 6, 15));
+  for (let k = 0; k < many; k++) {
+    const q = 10 + k * 7, u = 2.5 * ((k + r(q)) / many - 0.5), stray = r(q + 5) > 0.8 ? 1.6 : 0.6;
+    ribbon(q, u, u * lerp(0.35, 1.05, r(q + 1)) + stray * (r(q + 2) - 0.5), lerp(0.6, 1.25, r(q + 3)), lerp(0.5, 1.2 + 0.6 * stray, r(q + 4)), lerp(0.1, 0.26, r(q + 6)), 0.16 * r(q + 7) ** 2, lerp(0.72, 1.1, r(q + 8)), lerp(0.8, 1.22, r(q + 9)), 2);
+  }
+  // (and the ones that have come away)
+  for (let k = 0; k < 3; k++) {
+    const u = 1.7 * (r(k + 30) - 0.5), off = 1.1 * (r(k + 33) - 0.5), up = 1.2 + 1.5 * r(k + 36), wide = 0.00016, base = sink.count;
+    for (let i = 0; i < 6; i++) {
+      const f = i / 5, sk = typeof skinAt === 'function' ? skinAt(path.getPoint(f, p), f).slice() : skinAt;
+      at(f, u + off * f * f, lerp(1, up, f * f), p, nn);
+      for (const s of [-1, 1]) sink.vertex(q.copy(p).addScaledVector(side[Math.min(n - 1, Math.round(f * (n - 1)))], s * wide * (1.1 - f)), nn, SHEET - 2, f, sk as Skin);
+      if (i) sink.idx.push(base + i * 2 - 2, base + i * 2 - 1, base + i * 2, base + i * 2 - 1, base + i * 2 + 1, base + i * 2);
+    }
   }
 }
 
@@ -657,7 +689,8 @@ export function curtain(c: Ctx, channel: string, o: CurtainOpts): void {
       const theta = th0 + (th1 - th0) * u;
       const a = fromFront(theta);
       const edge = smoothstep(0, 0.1, u) * smoothstep(1, 0.9, u);
-      const y = lerp(yTop, o.bottom(a), v);
+      // (under locks of hairs it is only what is not seen through: it ends well above their tips, and unevenly)
+      const y = lerp(yTop, o.bottom(a) + (c.combed && channel === 'main' ? (0.03 + 0.012 * Math.sin(a * 0.9 + 3 * theta) + 0.008 * Math.sin(a * 2.3)) * hs : 0), v);
       const t = clamp(Math.max(head.tOf(y), hang), 0, 1);
       head.surf(t, theta, _p, _n);
       let g = (typeof o.gap === 'number' ? o.gap : o.gap(a)) * hs;

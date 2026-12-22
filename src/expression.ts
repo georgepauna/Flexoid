@@ -49,6 +49,8 @@ export type EyeShape = (typeof EYE_SHAPES)[number];
 export type FaceShape = (typeof FACE_SHAPES)[number];
 /** The shapes of the mouth: what a covered mouth does less of, and what lies on the lips goes along with. */
 const MOUTH_SHAPES: HeadShape[] = ['smile', 'frown', 'stretch', 'pucker', 'sneer', 'smirkLeft', 'smirkRight', 'press', 'pout', 'bare', 'puff'];
+/** What is no more or less for being drawn or real. */
+const WHOLE = new Set<HeadShape>(['mouthOpen', 'blink', 'winkLeft', 'winkRight', 'press']);
 /** The shapes of one side, each with its twin of the other. */
 const TWINS: [HeadShape, HeadShape][] = [['browLeft', 'browRight'], ['smirkLeft', 'smirkRight'], ['winkLeft', 'winkRight']];
 const STIFF = new Set(['metal', 'plastic', 'glass', 'glow']);
@@ -465,6 +467,8 @@ export interface FaceMeshes {
   /** The eyes: "body_eye". */
   eye?: Mesh;
   /** Hair on the jaw and the lips, which goes where they go. */
+  /** Brows and lashes, where they are hairs and not paint. */
+  hairs?: { brow?: Mesh; lash?: Mesh };
   beard: Mesh[];
   /** Hats and masks: what lies close on the jaw rides on it (a chin strap, a cloth mask); a shell that stands clear stays as it is. */
   worn: Mesh[];
@@ -541,7 +545,9 @@ export function shapeFace(g: HeadGrid, K: number, meshes: FaceMeshes): number {
   }
   // then it only stirs
   const open = hidden.filter(Boolean).length >= 4 ? QUIET : 1;
-  const scale = (name: HeadShape) => (name === 'mouthOpen' || MOUTH_SHAPES.includes(name) ? K * open : K);
+  // (the shapes were cut for a drawn face: a person's stirs less, but shuts its eyes and its mouth all the same)
+  const calm = (name: HeadShape) => (g.hairs && !WHOLE.has(name) ? (name === 'smile' || name === 'puff' ? 0.66 : 0.78) : 1);
+  const scale = (name: HeadShape) => (name === 'mouthOpen' || MOUTH_SHAPES.includes(name) ? K * open : K) * calm(name);
 
   // ---- the head ----
   const count = meshes.head.geometry.getAttribute('position').count;
@@ -571,6 +577,20 @@ export function shapeFace(g: HeadGrid, K: number, meshes: FaceMeshes): number {
   if (meshes.eye && g.eye.discs.length) {
     const at = meshes.eye.geometry.getAttribute('position');
     setShapes(meshes.eye, eyeShapes(g, K, at.count, (i, out) => out.fromBufferAttribute(at, i)));
+  }
+
+  // ---- brows and lashes that are hairs: each goes where the skin it grows from goes ----
+  for (const k of ['brow', 'lash'] as const) {
+    const mesh = meshes.hairs?.[k], roots = g.hairs?.[k];
+    if (!mesh || !roots) continue;
+    const shapes: Partial<Record<FaceShape, Float32Array>> = {};
+    for (const name of HEAD_SHAPES) {
+      const out = new Float32Array(roots.length * 3), s = scale(name);
+      let far = 0;
+      for (let v = 0; v < roots.length; v++) for (let q = 0; q < 3; q++) far = Math.max(far, Math.abs((out[v * 3 + q] = ref[name][roots[v] * 3 + q] * s)));
+      if (far > 0.0002 * U * K) shapes[name] = out;
+    }
+    setShapes(mesh, shapes);
   }
 
   // ---- what rides on the jaw and the lips ----
@@ -614,7 +634,7 @@ export function shapeFace(g: HeadGrid, K: number, meshes: FaceMeshes): number {
       if (stiff || z <= g.headZ || y > g.chinY + (FE - 0.07) * HH * U || y < g.chinY - 0.03 * U || on() <= 1e-4) continue;
       const from = nearest(x, y, z) * 3;
       for (const name of MOUTH_SHAPES) {
-        const k = K * open * on(), dx = ref[name][from] * k, dy = ref[name][from + 1] * k, dz = ref[name][from + 2] * k, d = hyp(dx, dy, dz);
+        const k = K * open * on() * calm(name), dx = ref[name][from] * k, dy = ref[name][from + 1] * k, dz = ref[name][from + 2] * k, d = hyp(dx, dy, dz);
         if (d < 1e-5 * U * K) continue;
         out(name).set([dx, dy, dz], v * 3);
         far[name] = Math.max(far[name] ?? 0, d);

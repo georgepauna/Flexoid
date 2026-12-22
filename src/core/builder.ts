@@ -146,6 +146,8 @@ export interface GridOpts {
 
 /** UVs are laid out at real size: one UV unit is this many reference metres. */
 export const UV_UNIT = 0.25;
+/** Texture places from here on (u) are not places on a tile but hairs on a sheet: see `combOut` in `parts/hair.ts`. */
+export const HAIRS = 100;
 
 /**
  * Append a rows×cols quad grid with smooth normals. Degenerate rows (poles)
@@ -736,7 +738,8 @@ export class MeshBuilder {
       geometry.setAttribute('normal', new BufferAttribute(new Float32Array(s.nor), 3));
       const uv = new Float32Array(s.uv);
       const rep = s.uniqueUV ? 1 : (uvRepeat?.(channel) ?? 1);
-      if (rep !== 1) for (let i = 0; i < uv.length; i++) uv[i] *= rep;
+      // (from `HAIRS` on they are hairs of a sheet and no places on a tile)
+      if (rep !== 1) for (let i = 0; i < uv.length; i += 2) if (uv[i] < HAIRS - 4) (uv[i] *= rep), (uv[i + 1] *= rep);
       geometry.setAttribute('uv', new BufferAttribute(uv, 2));
       const amount = paint ? paint(channel) : 0;
       if (amount > 0) {

@@ -65,6 +65,7 @@ The spec:
 | `label` | text in the cell's corner | – |
 | `wire` | `true` draws wireframe | – |
 | `clay` | `true` draws everything in one grey under a lamp from the upper left of the view, without paint or textures: the sculpt alone, which is how to judge a face or any other form. `"parts"` gives each mesh a tint of its own, to see which of two surfaces it is that shows; `"flat"` shades every triangle by itself, to see the mesh; `"soft"` has more light from all round; `"lamp"` lights from where the camera stands, so that every form darkens as it turns away, the way a modelling program shows a sculpt (with `"ink": false` and a light `bg` on the sheet) | – |
+| `photo` (on the sheet, not in a cell) | `true` looks at a realistic style as a camera would: twice the pixels, the studio's light, soft shadows. With `"fov": 13` and `"head"` it is a portrait | `false` |
 | `fov` | the camera's angle of view in degrees; a small one (14) from as much further off shows a head without the big nose of a close lens | 30 |
 | `roll` | the camera turned about its line of sight, degrees: a head held to one side, as a reference picture has it | 0 |
 | `detail` | overrides the config's detail | – |

@@ -1,5 +1,6 @@
 import { Color, DoubleSide, FrontSide, MeshStandardMaterial } from 'three';
 import { MatKind } from './parts/types';
+import { haired, skinned } from './flesh';
 import { realTextures } from './real';
 import { realOf, STYLES } from './style';
 import { getTextures, uvRepeat } from './textures';
@@ -103,6 +104,8 @@ export function makeMaterial(name: string, kind: MatKind, color: string, opts: M
     m.emissive = weathered(color, kind, wear);
     m.emissiveIntensity = 1.4 * [1, 0.85, 0.55, 0.3][wear];
   }
+  if (grain && kind === 'skin') skinned(m);
+  if (grain && kind === 'hair') haired(m), (m.userData.flows = true);
   // painted shading is baked into the vertex colours (see paintShading); smooth, shiny and lit kinds stay clean
   const paint = kind === 'eye' || kind === 'glass' || kind === 'glow' ? 0 : kind === 'plastic' ? 0.6 : 1;
   if (paint > 0) m.vertexColors = true;

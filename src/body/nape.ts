@@ -40,9 +40,11 @@ export function napeBlend(c: Ctx, from: number): Nape {
   const q = new Vector3();
   /** How far from the head the neck begins to turn out to it, by the way it faces. */
   const side = napeSide(c);
-  const reach = (dz: number) => hs * (0.001 + side * smoothstep(0.8, 0.02, dz) + 0.007 * smoothstep(0.1, -0.75, dz));
+  const under = 0.011 * c.natural;
+  const reach = (dz: number) => hs * (0.001 + Math.max(side * smoothstep(0.8, 0.02, dz), dz > 0 ? under : 0) + 0.007 * smoothstep(0.1, -0.75, dz));
   // the height at which each column's arc lands on the head: where a point as far out as the arc goes is on its skin
-  const N = 72, torso = t.torso;
+  const N = c.natural ? 288 : 72, torso = t.torso;
+  const steps = c.natural ? 60 : 20;
   let ends: Float64Array | null = null;
   const land = (): Float64Array => {
     const e = new Float64Array(N), at = new Vector3();
@@ -55,14 +57,14 @@ export function napeBlend(c: Ctx, from: number): Nape {
       // (behind the ear of a face with full cheeks a column may pass the head by a hair: it ends where it is nearest, or it
       // would run on to the crown and take its neighbours up with it)
       let a = from, b = HIGH, near = Infinity, hit = false;
-      for (let i = 1; i <= 20 && !hit; i++) {
-        const m = lerp(from, HIGH, i / 20), g = gap(m);
+      for (let i = 1; i <= steps && !hit; i++) {
+        const m = lerp(from, HIGH, i / steps), g = gap(m);
         if ((hit = g <= 0)) b = m;
         else if (g < near) (near = g), (e[j] = m);
         if (!hit) a = m;
       }
       if (!hit) continue;
-      for (let i = 0; i < 7; i++) {
+      for (let i = 0; i < (c.natural ? 12 : 7); i++) {
         const m = (a + b) / 2;
         if (gap(m) <= 0) b = m;
         else a = m;
@@ -70,7 +72,7 @@ export function napeBlend(c: Ctx, from: number): Nape {
       e[j] = b;
     }
     // where the edge of the jaw climbs to the ear it is steep: a column goes on up inside the head rather than stop far under the next
-    const most = 0.016 / torso.length;
+    const most = (0.016 * (72 / N)) / torso.length;
     for (const way of [1, N - 1]) for (let i = 0, j = 0; i < 2 * N; i++, j = (j + way) % N) e[(j + way) % N] = Math.max(e[(j + way) % N], e[j] - most);
     return e;
   };
@@ -84,7 +86,7 @@ export function napeBlend(c: Ctx, from: number): Nape {
       return [Math.min(a, u) - (h * h * k) / 4, a];
     };
     let u = 0;
-    const n = 6, [, ak] = at(k);
+    const n = c.natural ? 24 : 6, [, ak] = at(k);
     if (ak > 0) {
       // from outside in, to the first of the surface: the foot of the arc may be inside the head already
       if (at(0)[1] >= k) return;
@@ -118,8 +120,8 @@ export function napeBlend(c: Ctx, from: number): Nape {
     p.z += dz * u;
   };
   const q0 = new Vector3();
-  return {
-    place(p, theta, tt, bare) {
+  type Bare = Parameters<Nape['place']>[3];
+  const lay = (p: Vector3, theta: number, tt: number, bare: Bare): void => {
       ends ??= land();
       const u = ((((theta / (Math.PI * 2)) % 1) + 1) % 1) * N, j = Math.floor(u) % N, end = lerp(ends[j], ends[(j + 1) % N], u - Math.floor(u));
       const f = (tt - from) / (1 - from), over = Math.max(0, (f - LAST) / (1 - LAST));
@@ -130,6 +132,22 @@ export function napeBlend(c: Ctx, from: number): Nape {
       warp(q0);
       p.addScaledVector(q0.sub(p).normalize(), -TUCK * over);
       p.addScaledVector(q0.set(p.x, p.y - d.headY - 0.07 * hs, p.z).normalize(), -0.0015 * over);
+  };
+  const p1 = new Vector3(), p2 = new Vector3(), sum = new Vector3();
+  return {
+    place(p, theta, tt, bare) {
+      if (!c.natural) return lay(p, theta, tt, bare);
+      // (under a person's jaw the arc is wide, and one column of it lands on the flat of the jaw and the next beside it: what
+      // the arc does to the neck is taken as the mean of the columns about, or there are pleats)
+      sum.set(0, 0, 0);
+      for (let i = -3; i <= 3; i++) {
+        const at = theta + i * 0.045, k = (4 - Math.abs(i)) / 16;
+        lay(p1, at, tt, bare);
+        bare(p2, at, Math.min(tt, 1));
+        sum.addScaledVector(p1.sub(p2), k);
+      }
+      bare(p, theta, Math.min(tt, 1));
+      p.add(sum);
     },
     skin(s, p) {
       if (p.y < lo) return;

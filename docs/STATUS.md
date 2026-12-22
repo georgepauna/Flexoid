@@ -50,9 +50,11 @@ None of these break a build; they are things a close look will find.
 
 ### The realistic end of the style
 
-- Hair is the furthest from life: strands are solid blades, a parting shows as a step, and an afro is as smooth as rubber.
-- Skin has no light of its own under the surface: an ear with the sun behind it does not glow.
-- Movement is calmed only where that is safe: a fighter, a climber and whoever sits keep most or all of the comic's pose, and a face plays its expressions as strongly as ever.
+- A whole face is a good game character's, not yet a photograph's: the forms are sculpted by formula, so every face is a little too even and too symmetrical, and skin has no picture of real skin behind it. The next step up would be data from life (a scanned head, photographed skin), which this project does not use.
+- Hair falls in tidy locks whose roots show at a parting, and the short hair of a crop is a regular fence at the hairline; an afro is a mass of short strands and no curl.
+- Light does not go through an ear with the sun behind it.
+- Skin, eyes and hair have their own light only in a full build on the page (`src/flesh.ts`), not in a file or a game build.
+- Movement is calmed only where that is safe: a fighter, a climber and whoever sits keep most or all of the comic's pose. A face plays its expressions about three quarters as strongly.
 - The cartoon end, over 0.7, is not built.
 - One field of wrinkles serves every garment of a kind, so a long plain coat shows it twice.
 - Things of the library in a pack (`PropPack`) are inked; `Flexoid.prop` makes them in the character's style.

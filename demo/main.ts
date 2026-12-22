@@ -64,6 +64,7 @@ import {
   WALKS,
   InkRenderer,
   STYLE_ABOUT,
+  modelled,
   STYLE_NAMES,
   STYLES,
   styleScene,
@@ -223,7 +224,17 @@ function start(resumed: Saved): void {
   /** The scene lit and inked as the character is drawn; the Ink chip still turns the lines off. */
   const relight = () => {
     ink.enabled = styleScene(flex.getStyle(), { renderer, scene, key, rim }).ink && inked;
+    aim();
   };
+  /** The lamp's shadows drawn over the whole stage, or, for a face in a realistic style, over the head alone and as fine as skin wants them. */
+  function aim(): void {
+    const near = bust && modelled(flex.getStyle()), at = near ? flex.rig.params.height * 0.9 : 0, c = key.shadow.camera;
+    key.target.position.set(0, at, 0);
+    key.target.updateMatrixWorld();
+    key.position.set(3.5, 4.2 + (near ? at - 0.9 : 0), near ? 3.6 : 2.5);
+    Object.assign(c, near ? { left: -0.55, right: 0.55, top: 0.55, bottom: -0.55 } : { left: -2.2, right: 2.2, top: 3.2, bottom: -1 });
+    c.updateProjectionMatrix();
+  }
   relight();
 
   const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 60);
@@ -349,6 +360,7 @@ function start(resumed: Saved): void {
     controls.minDistance = bust ? dist * 0.4 : h * 0.6;
     controls.maxDistance = h * 6;
     framedHeight = h;
+    aim();
   }
 
   function resize(): void {

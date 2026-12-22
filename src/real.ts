@@ -204,8 +204,8 @@ export function skinGrain(u: number, v: number): number {
 function wrinkle(u: number, v: number, seed: number): number {
   const wu = u + 0.09 * (noise(u, v, 3, 2, seed) - 0.5) * 2, wv = v + 0.09 * (noise(u, v, 2, 3, seed + 1) - 0.5) * 2;
   const crest = (n: number, k: number) => Math.pow(1 - Math.min(1, Math.abs(n - 0.5) * k), 2);
-  const long = crest(noise(wu, wv, 3, 5, seed + 2), 3.4) * ss(0.3, 0.7, noise(u, v, 4, 4, seed + 3));
-  const short = crest(noise(wu, wv, 7, 9, seed + 4), 3) * ss(0.45, 0.8, noise(u, v, 5, 4, seed + 5));
+  const long = crest(noise(wu, wv, 3, 5, seed + 2), 2.1) * ss(0.3, 0.7, noise(u, v, 4, 4, seed + 3));
+  const short = crest(noise(wu, wv, 7, 9, seed + 4), 2) * ss(0.45, 0.8, noise(u, v, 5, 4, seed + 5));
   return 0.62 * long + 0.22 * short + 0.3 * noise(wu, wv, 3, 4, seed + 6);
 }
 
@@ -274,7 +274,7 @@ export function realTextures(kind: MatKind, wear = 0): TextureSet | null {
     // colour and roughness at half that
     map = new Uint8Array(SIZE * SIZE * 4), rough = new Uint8Array(SIZE * SIZE * 4);
     for (let y = 0, q = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++, q += 4) {
-      const w = 1 - 0.13 * (1 - Math.min(1, 1.7 * soft[2 * y * F + 2 * x]));
+      const w = 1 - 0.06 * (1 - Math.min(1, 1.7 * soft[2 * y * F + 2 * x]));
       const a = ((2 * y) % D) * D, b = ((2 * y + 1) % D) * D, x0 = (2 * x) % D, x1 = (2 * x + 1) % D;
       for (let c = 0; c < 4; c++) {
         const mean = (s: Uint8Array) => (s[(a + x0) * 4 + c] + s[(a + x1) * 4 + c] + s[(b + x0) * 4 + c] + s[(b + x1) * 4 + c]) / 4;
