@@ -394,9 +394,10 @@ export const PRESETS: Record<string, FlexoidConfig> = {
 
 export const PRESET_NAMES = Object.keys(PRESETS);
 
-/** The worlds of the presets that are not of the first world of their theme (the stone age, classical antiquity, medieval Europe, the present day, sci-fi, the wasteland). A new preset of the Nile or of anything `historic` but medieval Europe gets its name here. */
+/** The worlds of the presets that are not of the first world of their theme (the stone age, classical antiquity, medieval Europe, the present day, sci-fi, the wasteland). A new preset of the Nile, of iron-age Europe or of anything `historic` but medieval Europe gets its name here. */
 const AT: Partial<Record<WorldId, string>> = {
   nile: 'Scribe Dancer Weaver Pharaoh',
+  ironage: 'Northman',
   norse: 'Viking Reaver Huscarl',
   fantasy: 'Wizard Orc Witch Adventurer Ranger',
   caravan: 'Caravaneer Wayfinder Coffeeseller Porter Spicer Saltguard',

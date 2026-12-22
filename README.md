@@ -1558,6 +1558,7 @@ A **world** is a name for a few of them (`WORLDS`, `WORLD_IDS`). Those marked `�
 | `classical` | Classical antiquity | ancient | mediterranean |  |
 | `nile` · | Kingdoms of the Nile | ancient | nile |  |
 | `firstcities` · | The first cities | ancient | mideast |  |
+| `ironage` · | Iron-age Europe | ancient | europe |  |
 | `medieval` | Medieval Europe | medieval | europe |  |
 | `norse` · | The Norse north | medieval | norse |  |
 | `fantasy` | Fantasy realm | medieval, renaissance | europe | fantasy |
@@ -1577,6 +1578,8 @@ A **world** is a name for a few of them (`WORLDS`, `WORLD_IDS`). Those marked `�
 | `modern` | Present day | modern |  |  |
 | `scifi` | Sci-fi | scifi |  |  |
 | `wasteland` | Wasteland | wasteland |  |  |
+
+The ids are shared by convention with libraries that make the rest of such a world, so that a game can ask each of them for one setting. One of theirs is left out here on purpose: **`alien`**, for what was not built by people. A flexoid is a person, so nobody lives there to be dressed, and the id would only give the people of `scifi` under another name; for the people who go there, ask for `{ world: 'scifi' }`. An id that is not in `WORLD_IDS` asks for nothing and so gets the whole library, every age at once: a game that hands on ids from elsewhere should look there first. The id comes in when the library has bodies or dress that are not human.
 
 Whatever takes a theme takes a world, or an era, a culture and genres apart:
 

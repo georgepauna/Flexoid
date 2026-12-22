@@ -862,7 +862,8 @@ registerPart({
 registerPart({
   id: 'wraprobe',
   slot: 'top',
-  ...filed('ancient | medieval-machine africa'),
+  // (in antiquity one great cloth over the left shoulder is worn all round the warm seas and rivers, and not in the north)
+  ...filed('ancient mediterranean nile mideast southasia africa | medieval-machine africa'),
   label: 'Wrapped robe',
   about: 'One great cloth and nothing else: wound round the body from under the right arm to the ankle, its end carried up across the chest and thrown over the left shoulder to hang down the back, the right shoulder and arm left bare. Woven in broad bands of colour with a narrow stripe between. An elder at the council, a chief, a trader on a feast day. A ragged one has frayed at the hem; a torn one is short.',
   walks: ['gentry', 'townsfolk', 'learned', 'traveller'],
