@@ -124,6 +124,9 @@ export class Ragdoll {
   private free: Vector3[] = POINTS.map(() => new Vector3());
   private tipped = 0;
   private toppled = 0;
+  /** It has come to a halt sitting up, and for how long it has been let down from there. */
+  private sits = false;
+  private bowed = 0;
   private prev: Vector3[];
   private was: Vector3[];
   private seen: Vector3[];
@@ -249,7 +252,8 @@ export class Ragdoll {
     }
     this.state = 'on';
     this.frozen = false;
-    this.left = this.age = this.still = this.faded = this.tipped = this.speed = 0;
+    this.left = this.age = this.still = this.faded = this.tipped = this.toppled = this.bowed = this.speed = 0;
+    this.sits = false;
     this.pose();
   }
 
@@ -381,11 +385,13 @@ export class Ragdoll {
       P[end].at.x += (up.x / flat) * TOPPLE * s * STEP * STEP;
       P[end].at.z += (up.z / flat) * TOPPLE * s * STEP * STEP;
     }
-    // and a trunk that sits upright on its hips goes over too, the way it leans (against a wall it stays, once the time is up)
-    if (this.toppled < TOPPLE_FOR && this.age > 0.5) {
+    // and a trunk that has come to a halt upright on its hips goes over too, the way it leans (against a wall it stays, once the time is up)
+    if (this.still >= STILL_FOR / 2) this.sits = true;
+    if (this.sits && this.bowed < TOPPLE_FOR) {
       const up = a.copy(P[CHEST].at).sub(P[HIPS].at), flat = hyp(up.x, up.z), hips = P[HIPS].at;
-      if (up.y > 0.6 * up.length() && flat > 1e-6 && hips.y - ground.ground(hips.x, hips.z, hips.y) < P[HIPS].radius + 0.05 * s) {
-        standing = true;
+      if (up.y > 0.7 * up.length() && flat > 1e-6 && hips.y - ground.ground(hips.x, hips.z, hips.y) < P[HIPS].radius + 0.05 * s) {
+        this.still = 0;
+        this.bowed += STEP;
         for (const i of [CHEST, HEAD]) (P[i].at.x += (up.x / flat) * TOPPLE * s * STEP * STEP), (P[i].at.z += (up.z / flat) * TOPPLE * s * STEP * STEP);
       }
     }
