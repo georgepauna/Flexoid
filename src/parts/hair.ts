@@ -298,6 +298,29 @@ export function drawScalp(c: Ctx, s: Scalp, channel = 'main', warp?: (p: Vector3
     },
   });
   if (s.tone) for (let i = first; i < sink.count; i++) sink.tones[i] = s.tone;
+  if (c.combed && channel === 'main') down(c, s);
+}
+
+/** The fine short hairs a real hairline starts with: single ones, out of the skin just before it and back into the hair. */
+function down(c: Ctx, s: Scalp): void {
+  const hs = c.d.hs, head = c.t.head, sink = c.m('main'), hd = c.rigid('Head'), thin = 0.00042 * hs;
+  const combed = sink.combed;
+  sink.combed = false;
+  for (let k = 0, a = -84; a < 84; k++, a += 0.62) {
+    const r = (q: number) => hash(k * 7.31 + q), th = FRONT + (a + 0.8 * (r(1) - 0.5)) * DEG, line = s.line(th);
+    if (c.hatLine !== null && line > c.hatLine - 0.02) continue;
+    if ((s.bare ?? 0) > Math.abs(a) || line > 0.95) continue;
+    const t0 = line - 0.004 - 0.03 * r(2) * r(3), long = line - t0 + 0.006 + 0.012 * r(4), lean = 0.05 * (r(5) - 0.5) + 0.0009 * a, C: Vector3[] = [], N: Vector3[] = [];
+    for (const f of [0, 0.4, 1]) {
+      const t = Math.min(0.99, t0 + long * f), at = th + lean * f;
+      head.surf(t, at, _p, _n);
+      C.push(_p.clone().addScaledVector(_n, Math.max(0.0004 * hs, t > line ? envAt(c, s, t, at) * (s.inner ?? 0.55) * smoothstep(line, line + 0.03, t) : 0) + 0.0006 * hs * f));
+      N.push(_n.clone());
+    }
+    const first = sink.count;
+    strand(sink, C, N, (f) => thin * (0.35 + 0.65 * f), (f) => 0.5 * thin * (0.35 + 0.65 * f), hd);
+  }
+  sink.combed = combed;
 }
 
 /** Top of the hair above the head's own surface (metres) at real head t; past the hairline it comes down onto the skin. */

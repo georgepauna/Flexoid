@@ -50,7 +50,7 @@ None of these break a build; they are things a close look will find.
 
 ### The realistic end of the style
 
-- Hair is the furthest from life: strands are solid blades, the hairline is a clean edge with no down before it, and a parting shows as a step.
+- Hair is the furthest from life: strands are solid blades, a parting shows as a step, and an afro is as smooth as rubber.
 - Skin has no light of its own under the surface: an ear with the sun behind it does not glow.
 - Movement is the comic's still, broad poses and all; a dial for it is planned (`motion`), and so is the cartoon end over 0.7.
 - One field of wrinkles serves every garment of a kind, so a long plain coat shows it twice.
