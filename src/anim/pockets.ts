@@ -267,11 +267,12 @@ export const POCKETS: Record<string, ClipDef> = {
     group: 'Act',
     duration: 4,
     loop: true,
+    body: 0, // (every take ends in the start of it)
     hands: { R: { thing: 'what was taken out, or is to be put away: phone, flask, purse, tool', grip: 'item' } },
     fn: (() => {
-      const weight = shifts(4, [1.3, 0.25], [3.3, 0]);
+      const weight = shifts(4, [0.7, 0.25], [2.5, 0]);
       return (p: Pose, _t: number, u: number) => {
-      const a = -1.5 * breath(u, 1);
+      const a = -0.8 * (1 + breath(u, 1));
       heldItem(p, 1 - 0.25 * Math.max(0, Math.sin(u * TAU * 2)) * (u > 0.5 ? 1 : 0));
       p.q.Spine.multiply(rx(0.8 * a));
       p.q.Chest.multiply(rx(0.8 * a));
