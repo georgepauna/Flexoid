@@ -704,6 +704,18 @@ export const OWN_THIGH = { split: 0.045, blend: [0.04, -0.06] as [number, number
  */
 export const HIP_LENGTH = { clear: 0.02, crease: 0.01, seat: 0.06, ...OWN_THIGH };
 
+/**
+ * The flare of a long skirt worn as a slip: `flare` under a tunic, that ends above it; less than the gown's own under
+ * a closed gown that ends near its hem; and null under one that comes down past it, where nothing of it is seen, so
+ * it is not drawn: two skirts of one length show through each other, on the lap most of all. Tops are built before
+ * bottoms, so `c.skirts` has the gown.
+ */
+export function slipFlare(c: Ctx, hem: number, flare: number): number | null {
+  const gowns = c.skirts.filter((h) => h.slot === 'top' && !h.shape.theta && h.shape.hem < hem + 0.25);
+  if (gowns.some((h) => h.shape.hem < hem)) return null;
+  return gowns.reduce((f, h) => Math.max(0, Math.min(f, h.shape.flare * 0.6 - 0.04)), flare);
+}
+
 /** How much more room a skirt keeps over what is worn under it than over bare legs: bottoms say with a tag. */
 export function trouserRoom(c: Ctx, o: SkirtOpts): number {
   return o.room === false ? 0 : c.has('bottom', 'bulky') || c.has('bottom', 'full') ? 0.02 : c.has('bottom', 'trousers') ? 0.01 : 0;

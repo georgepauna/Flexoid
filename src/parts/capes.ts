@@ -40,8 +40,11 @@ export function shoulderClear(c: Ctx, gap: number): (p: Vector3, extra?: number)
 
 /**
  * The line a cloth hangs along behind the body: it touches the shoulder
- * blades (or the seat, if that sticks out further) and falls straight from
- * there instead of following the waist in. Returns a depth (positive, behind).
+ * blades and falls straight from there instead of following the waist in. If
+ * the seat sticks out further it is drawn taut from the one to the other: a
+ * step out over the seat was a sharper bend than the lining, with half the
+ * rows of the cloth, could follow, and it came through as a belt.
+ * Returns a depth (positive, behind).
  */
 export function backLine(c: Ctx): (y: number) => number {
   const torso = c.t.torso;
@@ -49,14 +52,23 @@ export function backLine(c: Ctx): (y: number) => number {
   const y0 = d.shoulderY + 0.02;
   const y1 = d.hipY - 0.09;
   const N = 24;
-  const env: number[] = [];
-  let run = 0;
+  const env: number[] = [], at: number[] = [];
   for (let i = 0; i <= N; i++) {
     const y = lerp(y0, y1, i / N);
     torso.pos(torso.tOf(y), BACK, _p);
     // a little extra room for whatever is worn on the seat
-    run = Math.max(run, -_p.z + (y < d.hipY + 0.1 ? 0.008 : 0));
-    env.push(run);
+    env.push(-_p.z + (y < d.hipY + 0.1 ? 0.008 : 0));
+    // the corners of the taut line so far: one that lies inside the line past it is not touched
+    while (at.length > 1) {
+      const [h, k] = at.slice(-2);
+      if ((env[k] - env[h]) * (i - h) > (env[i] - env[h]) * (k - h)) break;
+      at.pop();
+    }
+    at.push(i);
+  }
+  for (let j = 1; j < at.length; j++) {
+    const h = at[j - 1], k = at[j], a = env[h], b = Math.max(a, env[k]);
+    for (let i = h + 1; i <= k; i++) env[i] = lerp(a, b, (i - h) / (k - h));
   }
   return (y) => {
     const f = clamp((y0 - y) / (y0 - y1), 0, 1) * N;

@@ -174,6 +174,33 @@ describe('cloth that hangs from the hips, where the thighs are lifted under it',
     f.dispose();
   });
 
+  it('leaves out a long skirt that a gown covers to the hem, and cuts it narrow under one that is torn off above it', () => {
+    // how many corners the skirt is drawn with, and how far from the middle its hem stands
+    const skirt = (top: string | null, bottom: string, condition: FlexoidConfig['condition'] = 'pristine') => {
+      const f = new Flexoid({ frame: 'feminine', condition, parts: { top, bottom } }, { faceResolution: 64 });
+      let n = 0, wide = 0;
+      for (const m of f.getMeshes('bottom') as SkinnedMesh[]) {
+        const p = m.geometry.getAttribute('position');
+        n += p.count;
+        for (let i = 0; i < p.count; i++) if (p.getY(i) < 0.3 * f.rig.K) wide = Math.max(wide, Math.hypot(p.getX(i), p.getZ(i)));
+      }
+      f.dispose();
+      return { n, wide };
+    };
+    for (const bottom of ['longskirt', 'hitched']) {
+      const plain = skirt('shirt', bottom);
+      for (const gown of ['tubedress', 'seergown', 'peplos', 'robe']) expect(skirt(gown, bottom), `${bottom} under ${gown}`).toMatchObject({ wide: 0 });
+      // a tunic ends far above it, a closed coat a hand above its hem
+      const seen = skirt('checkedtunic', bottom).wide, coat = skirt('greatcoat', bottom).wide;
+      expect(seen, `${bottom} under a tunic`).toBeGreaterThan(plain.wide * 0.8);
+      expect(coat, `${bottom} under a greatcoat`).toBeGreaterThan(plain.wide * 0.5);
+      expect(coat, `${bottom} under a greatcoat`).toBeLessThan(seen);
+      const torn = skirt('stola', bottom, 'torn');
+      expect(torn.wide, `${bottom} under a torn stola`).toBeGreaterThan(0);
+      expect(torn.wide, `${bottom} under a torn stola`).toBeLessThan(skirt('shirt', bottom, 'torn').wide * 0.9);
+    }
+  });
+
   it('lies on the thighs of whoever sits or squats in it: a long skirt, an apron on it, a robe, a short dress on a child', () => {
     const WHO: [string, FlexoidConfig, SlotId, number, SlotId?][] = [
       ['a long skirt', { frame: 'feminine', parts: { top: 'shirt', bottom: 'longskirt' } }, 'bottom', 0.035],

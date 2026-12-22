@@ -22,6 +22,7 @@ import './sport';
 import './century';
 import './empire';
 import './ancient';
+import './ironage';
 import './prehistoric';
 import './modern';
 import './scifi';
