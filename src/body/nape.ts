@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { BONE_INDEX, Skin } from '../core/bones';
 import { clamp, lerp, smoothstep } from '../core/math';
-import { makeRing, Ring, Tube } from '../core/tube';
+import { makeRing, Tube } from '../core/tube';
 import type { Ctx } from '../parts/types';
 
 /** The neck's skin lands this far under the head's, so the two cross at a definite line where they run the same way. */
@@ -35,8 +35,8 @@ export const napeSide = (c: Ctx): number =>
  * on the surface of that, or a little under the head's own skin.
  */
 export function napeBlend(c: Ctx, from: number): Nape {
-  const { t, d } = c, hs = d.hs, field = ringField(t.head, 0.05 * hs), top = 0.045 * hs;
-  const lo = t.head.sOf(0) - top, cz = -0.011;
+  const { t, d } = c, hs = d.hs, cz = -0.011, field = ringField(t.head, 0.05 * hs), top = 0.045 * hs;
+  const lo = t.head.sOf(0) - top;
   const q = new Vector3();
   /** How far from the head the neck begins to turn out to it, by the way it faces. */
   const side = napeSide(c);
@@ -53,12 +53,12 @@ export function napeBlend(c: Ctx, from: number): Nape {
         return field(q.set(at.x + dx * k, at.y, at.z + dz * k)) + SINK <= 0;
       };
       let a = from, b = HIGH;
-      for (let i = 1; i <= 40; i++) {
-        b = lerp(from, HIGH, i / 40);
+      for (let i = 1; i <= 20; i++) {
+        b = lerp(from, HIGH, i / 20);
         if (inside(b)) break;
         a = b;
       }
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 7; i++) {
         const m = (a + b) / 2;
         if (inside(m)) b = m;
         else a = m;
@@ -80,7 +80,7 @@ export function napeBlend(c: Ctx, from: number): Nape {
       return [Math.min(a, u) - (h * h * k) / 4, a];
     };
     let u = 0;
-    const n = 8, [, ak] = at(k);
+    const n = 6, [, ak] = at(k);
     if (ak > 0) {
       // from outside in, to the first of the surface: the foot of the arc may be inside the head already
       if (at(0)[1] >= k) return;
@@ -137,34 +137,52 @@ export function napeBlend(c: Ctx, from: number): Nape {
   };
 }
 
+/** The angles its outline is noted at. */
+const WAYS = 180;
+
 /**
  * How far a point is outside a tube that is a stack of rings along Y (metres, under nought inside), up to `far`: to the
  * line that the rings draw in the plane through the point, not to the rings, which are far apart where it lies flat.
+ * What each ring is out from its middle is worked out once, by angle: it is asked for some ten thousand times.
  */
 function ringField(tube: Tube, far: number): (p: Vector3) => number {
-  const y0 = tube.sOf(0), n = Math.ceil((tube.sOf(1) - y0) / STEP), N = Math.ceil(far / STEP);
-  const rings: (Ring | undefined)[] = [];
-  const ring = (i: number): Ring => (rings[i] ??= tube.ring(clamp(tube.tOf(y0 + i * STEP), 0, 1), makeRing()));
-  /** How far out from the point the ring is, along the way from its middle. */
-  const out = (i: number, p: Vector3): number => {
-    const r = ring(i), dx = p.x - r.c.x, dz = p.z - r.c.z;
-    const rx = Math.max(1e-4, dx >= 0 ? r.r[0] : r.r[1]), rz = Math.max(1e-4, dz >= 0 ? r.r[2] : r.r[3]);
-    const e = dz >= 0 ? r.e : r.eb, g = Math.pow(Math.pow(Math.abs(dx) / rx, e) + Math.pow(Math.abs(dz) / rz, e), 1 / e);
-    return Math.hypot(dx, dz) * (1 / Math.max(g, 1e-3) - 1);
+  const y0 = tube.sOf(0), n = Math.ceil((tube.sOf(1) - y0) / STEP);
+  const rows: ({ x: number; z: number; out: Float64Array } | undefined)[] = [], g = makeRing();
+  const row = (i: number) => {
+    const had = rows[i];
+    if (had) return had;
+    const r = tube.ring(clamp(tube.tOf(y0 + i * STEP), 0, 1), g), out = new Float64Array(WAYS + 1);
+    for (let j = 0; j <= WAYS; j++) {
+      const a = (j / WAYS - 0.5) * Math.PI * 2, x = Math.cos(a), z = Math.sin(a), e = z >= 0 ? r.e : r.eb;
+      out[j] = 1 / Math.pow(Math.pow(Math.abs(x) / Math.max(1e-4, x >= 0 ? r.r[0] : r.r[1]), e) + Math.pow(Math.abs(z) / Math.max(1e-4, z >= 0 ? r.r[2] : r.r[3]), e), 1 / e);
+    }
+    return (rows[i] = { x: r.c.x, z: r.c.z, out });
+  };
+  /** How far out from a point the ring is, along the way from its middle. */
+  const out = (i: number, px: number, pz: number): number => {
+    const o = rows[i] ?? row(i), dx = px - o.x, dz = pz - o.z, a = (Math.atan2(dz, dx) / (Math.PI * 2) + 0.5) * WAYS, j = Math.min(WAYS - 1, Math.floor(a));
+    return o.out[j] + (o.out[j + 1] - o.out[j]) * (a - j) - Math.sqrt(dx * dx + dz * dz);
+  };
+  /** The square of how far the line between two rings is, `v0` up from the point to the lower one. */
+  const seg = (v0: number, s0: number, s1: number): number => {
+    const ds = s1 - s0, k = clamp(-(s0 * ds + v0 * STEP) / (ds * ds + STEP * STEP), 0, 1), x = s0 + ds * k, y = v0 + STEP * k;
+    return x * x + y * y;
   };
   return (p) => {
-    const at = (p.y - y0) / STEP, i0 = Math.max(0, Math.floor(at) - N), i1 = Math.min(n, Math.ceil(at) + N);
-    let best = far * far, inside = false, s0 = 0;
-    for (let i = i0; i <= i1; i++) {
-      const s = out(i, p);
-      if (i > i0) {
-        const v0 = (i - 1 - at) * STEP, ds = s - s0, f = clamp(-(s0 * ds + v0 * STEP) / (ds * ds + STEP * STEP), 0, 1);
-        const x = s0 + ds * f, y = v0 + STEP * f;
-        best = Math.min(best, x * x + y * y);
-        if (at >= i - 1 && at <= i) inside = s0 + ds * (at - i + 1) > 0;
-      }
-      s0 = s;
+    const at = (p.y - y0) / STEP, mid = Math.floor(at), within = mid >= 0 && mid < n, i0 = clamp(mid, 0, n), i1 = clamp(mid + 1, 0, n);
+    const a = out(i0, p.x, p.z), b = i1 === i0 ? a : out(i1, p.x, p.z);
+    let best = within ? Math.min(far * far, seg((mid - at) * STEP, a, b)) : far * far;
+    // up from the point and down from it, as long as anything there can be nearer
+    for (let i = i1, s0 = b; i < n && (i <= at || ((i - at) * STEP) ** 2 < best); i++) {
+      const s1 = out(i + 1, p.x, p.z);
+      best = Math.min(best, seg((i - at) * STEP, s0, s1));
+      s0 = s1;
     }
-    return inside ? -Math.sqrt(best) : Math.sqrt(best);
+    for (let i = i0, s1 = a; i > 0 && (i >= at || ((at - i) * STEP) ** 2 < best); i--) {
+      const s0 = out(i - 1, p.x, p.z);
+      best = Math.min(best, seg((i - 1 - at) * STEP, s0, s1));
+      s1 = s0;
+    }
+    return within && a + (b - a) * (at - mid) > 0 ? -Math.sqrt(best) : Math.sqrt(best);
   };
 }

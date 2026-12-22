@@ -162,7 +162,7 @@ Parts never test each other's ids. They read tags:
 | gloves | `cuffed` | cuff over the forearm | bracers, wear |
 | gloves | `onhand` | lies on the bare hand and leaves the fingers out (fingerless gloves) | the body: the hand is drawn without the pads, cords and knuckles that would come through it |
 | cape | `hood-up` | a raised hood | hair, hats |
-| neck, cape | `wound` | wound round the neck | the top: its collar lies down under it (`tuck.ts`) |
+| neck, cape, hat | `wound` | wound round the neck, or a hood with a collar of its own | the top: its collar lies down under it (`tuck.ts`) |
 | legs | `wound`, `over` | wound round the shin over the trousers; worn over them down the whole leg | the bottom: its legs are pressed in under it |
 | hat | `closed` | covers the whole face | `CLASHES`: no rigid mask under it |
 | hat | `sealed` | closed and tight at the neck | `CLASHES`: no long beard |

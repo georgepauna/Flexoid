@@ -58,9 +58,10 @@ function heave(ms: Belly[]): (x: number, a: number) => number {
   };
 }
 
-const bump = (x: number, x0: number, s: number) => Math.exp(-((x - x0) * (x - x0)) / (s * s));
+// (three widths off it is a thousandth of a millimetre)
+const bump = (x: number, x0: number, s: number) => { const q = (x - x0) / s; return q > 3 || q < -3 ? 0 : Math.exp(-q * q); };
 /** A mark at a place: `sx` metres along, `sa` degrees round. */
-const spot = (x: number, x0: number, sx: number, a: number, a0: number, sa: number) => bump(x, x0, sx) * bump(around(a, a0 * DEG), 0, sa * DEG);
+const spot = (x: number, x0: number, sx: number, a: number, a0: number, sa: number) => { const h = bump(x, x0, sx); return h && h * bump(around(a, a0 * DEG), 0, sa * DEG); };
 const run = (x: number, a: number, b: number, s: number) => smoothstep(a, a + s, x) * (1 - smoothstep(b - s, b, x));
 
 /**
@@ -112,7 +113,7 @@ export function armAnatomy(d: Dims, P: BodyParams, sgn: number, whole = false): 
     h += 0.0065 * spot(xa, E + 0.002, 0.015, a, 180, 26) - 0.0025 * k * (spot(xa, E - 0.004, 0.016, a, 138, 13) + spot(xa, E - 0.004, 0.016, a, 222, 13));
     h -= 0.0025 * spot(xa, E - 0.002, 0.012, a, 0, 40);
     // the edge of the bone down the back of the forearm, two tendons on the inside of the wrist, the knob outside it
-    h -= 0.002 * k * run(xa, E + 0.03, W - 0.05, 0.04) * bump(around(a, 178 * DEG), 0, 12 * DEG);
+    if (xa > E + 0.03) h -= 0.002 * k * run(xa, E + 0.03, W - 0.05, 0.04) * bump(around(a, 178 * DEG), 0, 12 * DEG);
     h += 0.0035 * spot(xa, W - 0.012, 0.011, a, 140, 24);
     p.y += (dy / q) * h;
     p.z += (p.z / q) * h;
@@ -163,10 +164,10 @@ export function legAnatomy(d: Dims, P: BodyParams, sgn: number, whole = false): 
     // the hollow of the knee, between the tendons
     h -= 0.004 * spot(dn, K + 0.002, 0.032, a, 270, 26);
     // the edge of the shin
-    h += 0.0028 * run(dn, K + 0.05, K + L - 0.06, 0.05) * bump(around(a, 108 * DEG), 0, 11 * DEG);
+    if (dn > K + 0.05) h += 0.0028 * run(dn, K + 0.05, K + L - 0.06, 0.05) * bump(around(a, 108 * DEG), 0, 11 * DEG);
     // the tendon of the heel, with a hollow to either side of it
     const low = run(dn, K + L * 0.6, K + L + 0.03, 0.08);
-    h += low * (0.0035 * bump(around(a, 270 * DEG), 0, 20 * DEG) - 0.004 * (bump(around(a, 222 * DEG), 0, 17 * DEG) + bump(around(a, 318 * DEG), 0, 17 * DEG)));
+    if (low) h += low * (0.0035 * bump(around(a, 270 * DEG), 0, 20 * DEG) - 0.004 * (bump(around(a, 222 * DEG), 0, 17 * DEG) + bump(around(a, 318 * DEG), 0, 17 * DEG)));
     h = h * smoothstep(0.05, 0.13, dn) * smoothstep(d.ankleY + 0.02, d.ankleY + 0.05, p.y) + own * form(dn, a);
     p.x += sgn * (dx / q) * h;
     p.z += (p.z / q) * h;

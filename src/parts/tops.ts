@@ -199,13 +199,13 @@ export function fittedSleeves(c: Ctx, channel: string, to: number, off: Fit, o: 
   });
 }
 
-/** The lines a shirt body needs: side seams, drag lines at the waist and out of the armpits. */
-export function bodyLines(c: Ctx, ink: string, off: Fit, hem: number, o: { front?: number; back?: boolean; armpit?: boolean } = {}): void {
+/** The lines a shirt body needs: side seams (up to `seam`, where an armhole is cut deeper than most), drag lines at the waist and out of the armpits. */
+export function bodyLines(c: Ctx, ink: string, off: Fit, hem: number, o: { front?: number; back?: boolean; armpit?: boolean; seam?: number } = {}): void {
   const t = c.t.torso;
   const w = t.m('waist');
   const L = t.length;
   const g = o.front ?? 0;
-  torsoStrokes(c, ink, off, [[hem + 0.012 / L, t.m('chest', o.armpit !== false ? 0.07 : 0.03), Math.PI / 2, Math.PI / 2]], { taper: false, width: 0.0018 });
+  torsoStrokes(c, ink, off, [[hem + 0.012 / L, o.seam ?? t.m('chest', o.armpit !== false ? 0.07 : 0.03), Math.PI / 2, Math.PI / 2]], { taper: false, width: 0.0018 });
   const front: [number, number, number, number][] = [
     [w + 0.02 / L, w - 0.012 / L, 1.3, Math.max(g + 0.08, 0.62)],
     [w - 0.03 / L, w - 0.06 / L, 1.36, Math.max(g + 0.12, 0.85)],
@@ -429,7 +429,8 @@ registerPart({
     // pulled tight across the chest (a bust has lines of its own, from bodyLines) and into the small of the back
     if (!c.rig.bust)
       torsoStrokes(c, 'ink', fit, [
-        [t.m('chest', 0.03), t.m('chest', 0.0), 1.15, 0.5],
+        // (from under the binding of the armhole)
+        [t.m('chest', 0.012), t.m('chest', -0.012), 1.0, 0.45],
         [t.m('ribs', 0.03), t.m('ribs', 0.015), 1.25, 0.55],
       ]);
     torsoStrokes(c, 'ink', fit, [[t.m('ribs', 0.04), t.m('ribs', 0.015), 1.2, 0.4]], {}, BACK);

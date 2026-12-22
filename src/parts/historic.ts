@@ -1514,6 +1514,7 @@ registerPart({
     pad: { label: 'Arming cap', color: '#b9a57c', kind: 'cloth' },
     ink: INK,
   },
+  tags: ['wound'],
   hat: { hair: 'hide', hidesEars: true },
   build(c) {
     const hs = c.d.hs;

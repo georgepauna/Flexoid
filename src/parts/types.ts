@@ -342,6 +342,13 @@ export class Ctx {
   set hoodUp(v: boolean) {
     this.head.hoodUp = v;
   }
+  private readonly bound = (): boolean => (['neck', 'cape', 'hat'] as const).some((k) => !!this.outfit[k]?.tags?.includes('wound'));
+  /** Something is wound round the neck, or comes down round it from a hood: a collar lies under that. Only the answer counts, not which part gives it. */
+  get wound(): boolean {
+    const v = this.bound();
+    this.reads.set('wound', v);
+    return v;
+  }
   /** What of the body the parts built so far cover (`Flexoid` builds the slots in their order, and `marks` is the last). */
   covered: Cover[] = [];
   /** The same, for a part that draws on the skin and stops where the clothes begin: it is drawn again when what is covered changes. */
@@ -351,7 +358,7 @@ export class Ctx {
   }
   /** Whether every answer in `reads` (as `[...c.reads]` of an earlier build) would be the same now. */
   same(reads: [string, unknown][]): boolean {
-    for (const [k, v] of reads) if ((k === 'skirts' ? JSON.stringify(this.hung) : k === 'under' ? JSON.stringify(this.covered) : k in this.head ? this.head[k as keyof typeof this.head] : this.outfit[k as SlotId]) !== v) return false;
+    for (const [k, v] of reads) if ((k === 'skirts' ? JSON.stringify(this.hung) : k === 'under' ? JSON.stringify(this.covered) : k === 'wound' ? this.bound() : k in this.head ? this.head[k as keyof typeof this.head] : this.outfit[k as SlotId]) !== v) return false;
     return true;
   }
   private memos = new Map<string, { value: unknown; reads: Map<string, unknown> }>();

@@ -89,9 +89,9 @@ export function tuckWaist(c: Ctx, b: MeshBuilder): void {
   press(b, t, c.has('top', 'open') ? 0.0062 : 0.009, 0.045, (s) => smoothstep(y, y + 0.012, s));
 }
 
-/** A collar goes under what is wound round the neck over it. */
+/** A collar goes under what is wound round the neck over it, or comes down over it from a hood. */
 export function tuckCollar(c: Ctx, b: MeshBuilder): void {
-  if (!c.has('neck', 'wound') && !c.has('cape', 'wound')) return;
+  if (!c.wound) return;
   const t = c.t.torso, y = t.sOf(t.m('neckBase', -0.05));
   press(b, t, 0.009, 0.05, (s) => smoothstep(y, y + 0.02, s));
 }

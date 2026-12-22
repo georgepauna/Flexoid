@@ -188,7 +188,7 @@ registerPart({
     // light cloth that hangs off the chest and stands a little clear at the hem
     const fit: Fit = (_th, tt) => O + 0.0045 * (1 - smoothstep(t.m('belt', 0.0), t.m('belt', 0.09), tt));
     bodice(c, 'main', hem, line, (_k, th, tt) => fit(th, tt));
-    for (const a of [TAU, Math.PI]) c.loft('panel', 'torso', { from: () => hem + 0.004 / L, to: (th) => line(th) - 0.014 / L, theta: [a - 0.36, a + 0.36], offset: (_k, th, tt) => fit(th, tt) + 0.0009, rows: 20, cols: 10 });
+    for (const a of [TAU, Math.PI]) c.loft('panel', 'torso', { from: () => hem + 0.004 / L, to: (th) => Math.min(line(th - 0.07), line(th), line(th + 0.07)) - 0.012 / L, theta: [a - 0.36, a + 0.36], offset: (_k, th, tt) => fit(th, tt) + 0.0009, rows: 20, cols: 16 }); // (under the binding, however steep that is)
     collarTrim(c, 'trim', line, O, 0.011);
     band(c, 'trim', 'torso', hem, hem + 0.012 / L, O + 0.005, 0.002);
     // the bib: a blank sheet with two bars where a number would be, gone when the vest is torn
@@ -197,7 +197,7 @@ registerPart({
       c.loft('bib', 'torso', { from: () => b0, to: () => b1, theta: [FRONT - 0.5, FRONT + 0.5], offset: (_k, th, tt) => fit(th, tt) + 0.0018, rows: 8, cols: 14, lipStart: 0.001, lipEnd: 0.001 });
       for (const k of [0.36, 0.64]) strokes(c, 'ink', 'torso', (th, tt) => fit(th, tt) + 0.0026, [[b0 + (b1 - b0) * k, b0 + (b1 - b0) * k, FRONT - 0.3, FRONT + 0.3]], { taper: false, width: 0.0035, n: 10 });
     }
-    bodyLines(c, 'ink', fit, hem + 0.012 / L, { armpit: false });
+    bodyLines(c, 'ink', fit, hem + 0.012 / L, { armpit: false, seam: line(0) - 0.012 / L });
   },
   covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.03), c.t.torso.m('chest', -0.03))],
 });

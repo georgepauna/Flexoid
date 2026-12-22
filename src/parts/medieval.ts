@@ -207,6 +207,7 @@ registerPart({
   about: 'A woollen hood that frames the face and covers the shoulders in a short cape with a cut edge, its point drawn out into a long tail that hangs down the back: anyone out of doors in the middle ages, from a ploughman to a poacher.',
   walks: ['labourer', 'traveller', 'rogue', 'townsfolk', 'guard'],
   channels: { main: { label: 'Wool', color: '#4f6a3a' }, trim: { label: 'Edge', color: '#2e3d22' } },
+  tags: ['wound'],
   hat: { hair: 'tuck', line: 0.76, hidesEars: true, low: 0.1 },
   build(c) {
     const hs = c.d.hs, hd = c.rigid('Head'), t = c.t.torso, L = t.length;
@@ -812,6 +813,7 @@ registerPart({
   about: 'A close hood of two colours with three stuffed horns, one over each ear and one behind, a bell at the tip of each, and a collar cut in points over the shoulders: a jester, a tumbler, the lord of a feast of fools.',
   walks: ['performer', 'rogue'],
   channels: { main: { label: 'Hood', color: '#b8323a' }, alt: { label: 'Horns & collar', color: '#e8b23a' }, bell: { label: 'Bells', color: '#d9b648', kind: 'metal' } },
+  tags: ['wound'],
   hat: { hair: 'tuck', line: 0.76, hidesEars: true, low: 0.1 },
   build(c) {
     const hs = c.d.hs, hd = c.rigid('Head'), t = c.t.torso, line = lineOf(c);
