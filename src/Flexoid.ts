@@ -1,5 +1,6 @@
 import { AnimationAction, AnimationClip, AnimationMixer, Bone, BufferAttribute, BufferGeometry, Color, Group, LoopOnce, LoopRepeat, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, Skeleton, SkinnedMesh, Vector3 } from 'three';
 import { BONE_DEFS, BONE_INDEX, BONE_NAMES, BoneName, TURN_BONES } from './core/bones';
+import { cullFigure } from './cull';
 import { MeshBuilder, Sink } from './core/builder';
 import { BODY_PARAMS, BodyParams, resolveBody } from './core/params';
 import { Person, personBody, personColors, personFace, personOf } from './person';
@@ -2186,7 +2187,6 @@ export class Flexoid {
       mesh.name = key;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
-      mesh.frustumCulled = false;
       // skin and face are one surface: no ink line where they meet
       if (key === 'body_skin' || key === 'body_head') mesh.userData.ink = 'skin';
       // (nor does the pen go into the bends of the neck, under the jaw and at the shoulder: they are no creases)
@@ -2197,6 +2197,7 @@ export class Flexoid {
       this.object.add(mesh);
       this.meshes.set(key, mesh);
     }
+    cullFigure(mesh);
   }
 
   private disposeMesh(mesh: SkinnedMesh): void {

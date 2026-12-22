@@ -2,6 +2,7 @@ import { Bone, Matrix4, Object3D, Quaternion, Vector3 } from 'three';
 import type { Hand } from '../hold';
 import type { BoneName } from '../core/bones';
 import { clampShoulder, limiting, shoulderOver } from './limits';
+import { hyp } from '../core/math';
 
 /** What `reachTo` needs of a character: a `Flexoid` is one. */
 export interface Reacher {
@@ -186,7 +187,7 @@ export function reachTo(f: Reacher, hand: Hand, target: Vector3, weight = 1, how
     if (s <= 0) return (ea = eb = ef = ek = 0);
     const round = Math.sqrt(s * (2 - s));
     (ea = (wide + r) * round), (ef = (thick + r) * round), (ek = (0.85 * thick + r) * round), (eb = cr.z < 0 ? ek : ef);
-    const e = Math.hypot(cr.x / ea, cr.z / eb);
+    const e = hyp(cr.x / ea, cr.z / eb);
     return e < 1 ? (1 - e) * eb : 0;
   };
   if (held) {
@@ -202,7 +203,7 @@ export function reachTo(f: Reacher, hand: Hand, target: Vector3, weight = 1, how
         // the back goes out by the back): to where that way leaves the trunk, whose front half is deeper than its back
         const g = 1 - mine / eb, A = ea * g, F = ef * g, B = ek * g;
         let dx = cr.x, dz = cr.z + SPINE * ek;
-        const len = Math.hypot(dx, dz);
+        const len = hyp(dx, dz);
         if (len < 1e-5) (dx = 0), (dz = 1);
         else (dx /= len), (dz /= len);
         const hit = (D: number): number => {

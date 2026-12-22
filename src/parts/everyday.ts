@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { Skin } from '../core/bones';
-import { angDiff, clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
+import { angDiff, clamp, DEG, lerp, smoothstep, TAU, hyp } from '../core/math';
 import { sweep } from '../core/builder';
 import { ball, box, facing, lathe } from '../core/prims';
 import type { FlexoidConfig } from '../config';
@@ -217,7 +217,7 @@ export function peak(c: Ctx, channel: string, t0: number, gap: number, o: { r1?:
     cols: 18,
     // rounded off towards the temples, and curved down at the sides
     warp: (p, a) => {
-      const r = Math.hypot(p.x, p.z);
+      const r = hyp(p.x, p.z);
       const rr = 0.97 + (r - 0.97) * Math.pow(Math.max(0, Math.cos(((a - FRONT) / reach) * 90 * DEG)), 0.5);
       p.x = Math.cos(a) * rr;
       p.z = Math.sin(a) * rr;

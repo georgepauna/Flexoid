@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { BONE_INDEX, Skin } from '../core/bones';
-import { clamp, lerp, smoothstep } from '../core/math';
+import { clamp, lerp, smoothstep, hyp } from '../core/math';
 import { makeRing, Tube } from '../core/tube';
 import type { Ctx } from '../parts/types';
 
@@ -49,7 +49,7 @@ export function napeBlend(c: Ctx, from: number): Nape {
     for (let j = 0; j < N; j++) {
       const gap = (tt: number) => {
         torso.pos(Math.min(1, tt), (j / N) * Math.PI * 2, at).y += Math.max(0, tt - 1) * torso.length;
-        const r = Math.hypot(at.x, at.z - cz) || 1, dx = at.x / r, dz = (at.z - cz) / r, k = reach(dz);
+        const r = hyp(at.x, at.z - cz) || 1, dx = at.x / r, dz = (at.z - cz) / r, k = reach(dz);
         return field(q.set(at.x + dx * k, at.y, at.z + dz * k)) + SINK;
       };
       // (behind the ear of a face with full cheeks a column may pass the head by a hair: it ends where it is nearest, or it
@@ -77,7 +77,7 @@ export function napeBlend(c: Ctx, from: number): Nape {
   /** Move a point of the neck out to the surface of the two together. */
   const warp = (p: Vector3): void => {
     if (p.y < lo) return;
-    const r = Math.hypot(p.x, p.z - cz) || 1, dx = p.x / r, dz = (p.z - cz) / r, k = reach(dz);
+    const r = hyp(p.x, p.z - cz) || 1, dx = p.x / r, dz = (p.z - cz) / r, k = reach(dz);
     /** Under nought inside the union of the two, `u` out from the neck. */
     const at = (u: number): [number, number] => {
       const a = field(q.set(p.x + dx * u, p.y, p.z + dz * u)) + SINK, h = Math.max(0, k - Math.abs(a - u)) / k;
@@ -156,7 +156,7 @@ export function napeSkin(c: Ctx): (y: number, az: number) => number {
       const th = 0.35 - (j / COLS) * (Math.PI + 0.7), ys = new Float64Array(ROWS), rs = new Float64Array(ROWS);
       for (let i = 0; i < ROWS; i++) {
         nape.place(p, th, lerp(from, 1, (LAST * i) / (ROWS - 1)), bare);
-        (ys[i] = p.y), (rs[i] = Math.hypot(p.x, p.z - CZ));
+        (ys[i] = p.y), (rs[i] = hyp(p.x, p.z - CZ));
         if (i === ROWS >> 1) A[j] = -Math.atan2(p.z - CZ, p.x);
       }
       if (j && A[j] < A[j - 1]) A[j] += Math.PI * 2;

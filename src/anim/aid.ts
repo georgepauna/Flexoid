@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
 import type { Rig } from '../core/rig';
-import { clamp, DEG, smoothstep, TAU } from '../core/math';
+import { clamp, DEG, smoothstep, TAU, hyp } from '../core/math';
 import { GRIP_AT, GRIP_CURL, GRIP_THUMB } from '../hold';
 import { Aid, STAFF_HOLD } from '../limbs';
 import type { ClipDef } from './gait';
@@ -135,7 +135,7 @@ export function aidLayer(def: ClipDef, rig: Rig, aid: Aid, b: AidBake): ((i: num
     // (a staff is stiff in a fist held up: it leans only as far as that arm can take the fist along)
     const most = staff ? { ahead: foot.z - under.z + 0.34, behind: 0.3 - (foot.z - under.z) } : { ahead: ease, behind: 0.7 * ease };
     let np = Math.max(2, Math.round(stance * (staff ? 0.66 : 0.58)));
-    const gone = (k: number) => Math.hypot(step(k).x - step(0).x, step(k).z - step(0).z);
+    const gone = (k: number) => hyp(step(k).x - step(0).x, step(k).z - step(0).z);
     while (np > 2 && gone(np) > most.ahead + most.behind) np--;
     const nsw = N - np;
     const travel = new Vector3().subVectors(step(np), step(0)).setY(0), L = travel.length(), from = travel.clone().multiplyScalar(-1 / Math.max(L, 1e-6));
@@ -177,7 +177,7 @@ export function aidLayer(def: ClipDef, rig: Rig, aid: Aid, b: AidBake): ((i: num
       b.write(i);
       // (by the chest's side, which a bow leaves level)
       way.set(1, 0, 0).applyQuaternion(f.chestQ);
-      if (Math.hypot(way.x, way.z) > 0.35) yaw = Math.atan2(-way.z, way.x);
+      if (hyp(way.x, way.z) > 0.35) yaw = Math.atan2(-way.z, way.x);
       at.set(home.x * s, home.y, home.z).applyAxisAngle(UP, yaw);
       under.copy(chest).add(at).setY(0);
       // how high the fist would be: under a chest that is bowed, no higher than its own shoulder lets it
@@ -211,7 +211,7 @@ export function aidLayer(def: ClipDef, rig: Rig, aid: Aid, b: AidBake): ((i: num
     b.write(i);
     const f = b.solve(), h = b.hand(f, side), c = chestOf(f);
     if (h.at.distanceTo(wrist0) > REST) rests = false;
-    if (Math.hypot(c.x - chest0.x, c.z - chest0.z) > STAYS || Math.abs(c.y - chest0.y) > STAYS) stays = false;
+    if (hyp(c.x - chest0.x, c.z - chest0.z) > STAYS || Math.abs(c.y - chest0.y) > STAYS) stays = false;
     tips.push(own(tipOf(h)));
     low = Math.min(low, tips[i].y);
     wrists.push(own(h.at.clone()));

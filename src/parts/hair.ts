@@ -1,7 +1,7 @@
 import { Matrix4, Vector3 } from 'three';
 import { BONE_COUNT, BONE_INDEX, Skin } from '../core/bones';
 import { addGrid, Sink, sweep } from '../core/builder';
-import { angDiff, clamp, DEG, hash, lerp, smoothstep } from '../core/math';
+import { angDiff, clamp, DEG, hash, lerp, smoothstep, hyp } from '../core/math';
 import { ball, lathe, sheet, V3 } from '../core/prims';
 import { curve } from '../anim/pose';
 import { faceInfo } from '../body/body';
@@ -250,7 +250,7 @@ export function maxHairAt(c: Ctx, t: number): number {
  */
 export function overNape(c: Ctx, p: Vector3, off: number): number {
   if (p.z > 0.02 || p.y > c.d.headY + 0.1 * c.d.hs) return 0;
-  const r = Math.hypot(p.x, p.z - CZ), most = napeSkin(c)(p.y, Math.atan2(p.z - CZ, p.x));
+  const r = hyp(p.x, p.z - CZ), most = napeSkin(c)(p.y, Math.atan2(p.z - CZ, p.x));
   if (most + off <= r || !most) return 0;
   const k = (most + off) / Math.max(1e-6, r);
   (p.x *= k), (p.z = CZ + (p.z - CZ) * k);
@@ -585,7 +585,7 @@ export function curtain(c: Ctx, channel: string, o: CurtainOpts): void {
       let g = (typeof o.gap === 'number' ? o.gap : o.gap(a)) * hs;
       if (o.gapTop !== undefined) g = Math.min(g, lerp(o.gapTop * hs, g, smoothstep(o.top, o.join ?? o.top - 0.1, head.tOf(y))));
       const gap = outer ? g : Math.max(0.002, g - o.thick * hs * edge * (0.35 + 0.65 * smoothstep(0, 0.25, v)));
-      const len = Math.hypot(_n.x, _n.z) || 1;
+      const len = hyp(_n.x, _n.z) || 1;
       // under the back of the skull the neck stands further out than the head: what hangs there lies on it
       // (its top edge stays where it was, under what it hangs from)
       // (behind, what reaches below the neck lies on the back, over what is worn there)
@@ -924,7 +924,7 @@ export function puffs(x: number, y: number, z: number): number {
     for (let b = -1; b <= 1; b++)
       for (let cc = -1; cc <= 1; cc++) {
         const n = (ix + a) * 17.31 + (iy + b) * 41.77 + (iz + cc) * 73.13;
-        const d = Math.hypot(ix + a + hash(n) - x, iy + b + hash(n + 5.3) - y, iz + cc + hash(n + 9.1) - z);
+        const d = hyp(ix + a + hash(n) - x, iy + b + hash(n + 5.3) - y, iz + cc + hash(n + 9.1) - z);
         if (d < d1) {
           d2 = d1;
           d1 = d;
@@ -1503,7 +1503,7 @@ export function hangLock(c: Ctx, s: Scalp, o: HangSpec): void {
     let g = o.gap(a) * hs;
     if (flat) g = Math.min(g, lerp(0.011 * hs, g, smoothstep(o.top, join, tr)));
     g += ((o.out ?? 0) + 0.45 * (o.wave ?? 0) * Math.sin(f * 11 + 1.6 + 2.2 * Math.sin(o.th * 2)) * smoothstep(0.35, 0.6, f)) * hs - hi * 0.3;
-    const len = Math.hypot(_n.x, _n.z) || 1;
+    const len = hyp(_n.x, _n.z) || 1;
     const v = clamp((yTop - y) / Math.max(1e-4, yTop - o.y1), 0, 1);
     const sc = 1 - (o.curl ?? 0) * smoothstep(0.55, 1, v);
     _m.set((_p.x + (_n.x / len) * g) * sc, y, cz + (_p.z - cz + (_n.z / len) * g) * sc);

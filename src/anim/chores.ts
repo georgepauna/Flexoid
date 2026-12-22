@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
-import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
+import { clamp, DEG, lerp, smoothstep, TAU, hyp } from '../core/math';
 import { curve, Pose } from './pose';
 import { ClipDef, ClipPlace, stride, Workplace } from './gait';
 import { mix3, mixArm, pulse, REST, stand, swung, V3, weigh } from './story';
@@ -1218,7 +1218,7 @@ export const CHORES: Record<string, ClipDef> = {
         const ty = tip[1](u) * lerp(1, b, smoothstep(0.2, 0.8, tip[1](u)));
         const T: V3 = [top[0](u) * b, Math.min(top[1](u) * b, ty + 0.99), top[2](u) * b];
         const dy = clamp(ty - T[1], -0.98, 0.98);
-        const hx = tip[0](u) - top[0](u), hz = tip[2](u) - top[2](u), h = Math.sqrt(Math.max(0.03, 1 - dy * dy)) / Math.hypot(hx, hz);
+        const hx = tip[0](u) - top[0](u), hz = tip[2](u) - top[2](u), h = Math.sqrt(Math.max(0.03, 1 - dy * dy)) / hyp(hx, hz);
         const D: V3 = unit([hx * h, dy, hz * h]);
         const k = apart(u);
         const low: V3 = [T[0] + D[0] * k, T[1] + D[1] * k, T[2] + D[2] * k];
@@ -1696,7 +1696,7 @@ export const CHORES: Record<string, ClipDef> = {
         // (where its mouth points while it is not at the lips: up, so that nothing runs out)
         const UP = mix3([0.2, 0.72, 0.66], [0.3, 0.85, 0.42], h);
         p.reach('R', { at: [0.17, -0.2 + 0.03 * left, 0.3], point: 'grip', along: [-UP[0], UP[1], UP[2]], elbow: [0.7, -1, 0], roll: 10, mix: h });
-        const d = mix3(LOW, HIGH, k), l = Math.hypot(d[0], d[1], d[2]) * p.size;
+        const d = mix3(LOW, HIGH, k), l = hyp(d[0], d[1], d[2]) * p.size;
         p.reachOver('R', { at: [(d[0] * OUT) / l, (d[1] * OUT) / l, (d[2] * OUT) / l], space: 'mouth', point: 'grip', along: [-d[0], -d[1], -d[2]], elbow: [1, -0.75 + 0.45 * k, 0.2 + 0.1 * k], roll: 0, mix: m });
         // the bottle lies as the fist has it on the way up and down; at the lips it is turned the little the wrist has not,
         // and at the side its mouth is kept up a little more than a hanging fist has it

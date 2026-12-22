@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { BONE_COUNT, Skin } from '../core/bones';
 import { LoftHole, LoftOpts, MeshBuilder, Sink, sweep } from '../core/builder';
-import { clamp, lerp, TAU } from '../core/math';
+import { clamp, lerp, TAU, hyp } from '../core/math';
 import { makeRing, Tube } from '../core/tube';
 import type { Cover, Ctx, MatKind, SlotId } from './types';
 
@@ -296,7 +296,7 @@ export class Tears {
     let theta = Math.atan2(spow(y / ry, e / 2), spow(x / rx, e / 2));
     if (theta < 0) theta += TAU;
     tube.point(ring, theta, _q).sub(ring.c);
-    return [t, theta, Math.hypot(x, y) - Math.hypot(_q.dot(tube.u), _q.dot(tube.v))];
+    return [t, theta, hyp(x, y) - hyp(_q.dot(tube.u), _q.dot(tube.v))];
   }
 
   /**

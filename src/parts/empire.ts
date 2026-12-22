@@ -1,7 +1,7 @@
 import { Matrix4, Vector3 } from 'three';
 import { sweep } from '../core/builder';
 import type { Skin } from '../core/bones';
-import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
+import { clamp, DEG, lerp, smoothstep, TAU, hyp } from '../core/math';
 import { ball, facing, lathe } from '../core/prims';
 import type { FlexoidConfig } from '../config';
 import { registerPart } from './types';
@@ -180,7 +180,7 @@ registerPart({
     const hs = c.d.hs, hd = c.rigid('Head'), GAP = gapOf(c, lineOf(c)), m = bandFrame(c, lineOf(c), GAP, { tilt: -4 }), R1 = 2.0;
     // front and back pinned up against the crown: a point over each shoulder
     const cock = (p: Vector3, a: number) => {
-      const r = Math.hypot(p.x, p.z), k = clamp((r - 1) / (R1 - 1), 0, 1.15);
+      const r = hyp(p.x, p.z), k = clamp((r - 1) / (R1 - 1), 0, 1.15);
       let fold = Math.pow(Math.abs(Math.sin(a)), 0.7);
       if (c.torn) fold *= 1 - 0.7 * near(a, 270 * DEG, 1.0);
       const rr = r * (1 - 0.42 * fold * k) * (1 + 0.1 * (1 - fold) * k);
@@ -220,7 +220,7 @@ registerPart({
     const limp = c.ragged ? 1 : 0;
     // forward round the face, down past the cheeks, and no more than a roll at the nape
     const poke = (p: Vector3) => {
-      const r = Math.hypot(p.x, p.z), k = clamp((r - 1) / 0.55, 0, 1), fz = p.z / r, fore = smoothstep(-0.25, 0.7, fz), side = 1 - Math.abs(fz);
+      const r = hyp(p.x, p.z), k = clamp((r - 1) / 0.55, 0, 1), fz = p.z / r, fore = smoothstep(-0.25, 0.7, fz), side = 1 - Math.abs(fz);
       const rr = 1 + (r - 1) * (0.12 + 0.88 * fore);
       p.x *= (rr / r) * (1 - 0.1 * k * fore);
       p.z = (p.z * rr) / r + 0.5 * fore * k;
@@ -295,7 +295,7 @@ registerPart({
     const limp = c.ragged ? 1 : 0;
     // a scoop: straight forward past the face and down past the cheeks, nothing at the nape
     const scoop = (p: Vector3) => {
-      const r = Math.hypot(p.x, p.z), k = clamp((r - 1) / 0.7, 0, 1), fz = p.z / r, fore = smoothstep(-0.3, 0.55, fz), side = 1 - Math.abs(fz);
+      const r = hyp(p.x, p.z), k = clamp((r - 1) / 0.7, 0, 1), fz = p.z / r, fore = smoothstep(-0.3, 0.55, fz), side = 1 - Math.abs(fz);
       const rr = 1 + (r - 1) * (0.04 + 0.5 * fore);
       p.x *= (rr / r) * (1 - 0.06 * k * fore);
       p.z = (p.z * rr) / r + 0.72 * fore * k;
@@ -309,7 +309,7 @@ registerPart({
     if (c.torn) return;
     // the curtain: from the band down over the nape, and nothing of it in front of the ears
     const nape = (p: Vector3) => {
-      const r = Math.hypot(p.x, p.z), fz = p.z / r, k = smoothstep(-0.55, 0.05, fz), rr = lerp(r, 1.0, k);
+      const r = hyp(p.x, p.z), fz = p.z / r, k = smoothstep(-0.55, 0.05, fz), rr = lerp(r, 1.0, k);
       p.x *= rr / r; p.z *= rr / r; p.y = lerp(p.y, 0.002, k);
       p.y -= 0.006 * Math.abs(Math.sin(Math.atan2(p.x, p.z) * 7)) * (1 - k);
     };
@@ -380,7 +380,7 @@ registerPart({
     const limp = c.ragged ? 1 : 0;
     // the brim: steep, and drawn out behind to shade the neck
     const shade = (p: Vector3) => {
-      const r = Math.hypot(p.x, p.z), k = clamp((r - 1) / 0.42, 0, 1), back = smoothstep(0.1, -0.9, p.z / r);
+      const r = hyp(p.x, p.z), k = clamp((r - 1) / 0.42, 0, 1), back = smoothstep(0.1, -0.9, p.z / r);
       p.z -= 0.2 * back * k;
       p.y -= (0.012 + 0.02 * limp) * back * k;
     };
@@ -412,7 +412,7 @@ registerPart({
     const t0 = lineOf(c) - 0.015, GAP = gapOf(c, t0), m = bandFrame(c, t0, GAP, { tilt: -14, lift: 0.004 });
     // the frill: short, rippled all the way round
     const ripple = (p: Vector3, a: number) => {
-      const r = Math.hypot(p.x, p.z), k = clamp((r - 1) / 0.26, 0, 1);
+      const r = hyp(p.x, p.z), k = clamp((r - 1) / 0.26, 0, 1);
       p.y += (0.012 * Math.sin(a * 16) - (c.ragged ? 0.02 : 0.004)) * k;
     };
     brim(c, m, { r1: 1.26, y: (r) => -0.002 - 0.05 * (r - 1), n: 4, sweat: 'main', warp: ripple, cols: 64 });
@@ -514,7 +514,7 @@ registerPart({
     const hs = c.d.hs, hd = c.rigid('Head'), t0 = lineOf(c) - 0.03, GAP = gapOf(c, t0), m = bandFrame(c, t0, GAP), H = 0.1;
     // the top tips forward: high at the back and low over the peak, and a crushed one sags
     const tip = (p: Vector3) => {
-      const k = clamp(p.y / H, 0, 1), r = Math.max(1, Math.hypot(p.x, p.z));
+      const k = clamp(p.y / H, 0, 1), r = Math.max(1, hyp(p.x, p.z));
       p.y -= (0.03 + (c.ragged ? 0.014 : 0)) * k * k * (0.5 + (0.5 * p.z) / r);
       p.z += 0.1 * k;
     };
@@ -542,7 +542,7 @@ registerPart({
     const hs = c.d.hs, hd = c.rigid('Head');
     const t0 = lineOf(c) - 0.02, GAP = gapOf(c, t0), m = bandFrame(c, t0, GAP, { tilt: -3 }), H = 0.105;
     const flop = (p: Vector3, a: number) => {
-      const k = clamp((Math.hypot(p.x, p.z) - 1) / 0.4, 0, 1);
+      const k = clamp((hyp(p.x, p.z) - 1) / 0.4, 0, 1);
       p.y += (0.014 * Math.sin(a * 3 + 0.6) - (c.ragged ? 0.03 : 0.008)) * k * k;
     };
     brim(c, m, { r1: 1.4, y: (r) => -0.004 - 0.09 * (r - 1), n: 6, sweat: 'band', warp: flop, cols: 40 });

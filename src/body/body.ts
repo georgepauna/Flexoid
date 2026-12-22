@@ -1,7 +1,7 @@
 import { stumpCap } from '../limbs';
 import { Vector3 } from 'three';
 import { sweep } from '../core/builder';
-import { clamp, DEG } from '../core/math';
+import { clamp, DEG, hyp } from '../core/math';
 import { Cover, Ctx } from '../parts/types';
 import { BONE_COUNT, BONE_INDEX, BoneName, FINGERS, FingerName, Skin } from '../core/bones';
 import { smoothstep } from '../core/math';
@@ -434,7 +434,7 @@ function anatomy(c: Ctx): { warp: (p: Vector3, k: number, theta: number, t: numb
     if (info.past > 0) {
       // under the arm's skin the torso drops away towards the arm's axis, so the two never lie in each other
       const dy = p.y - d.shoulderY;
-      const q = Math.hypot(dy, p.z);
+      const q = hyp(dy, p.z);
       const dive = Math.min(0.014 * smoothstep(0, 0.02, info.past), q * 0.5);
       if (q > 1e-5) {
         p.y -= (dy / q) * dive;
@@ -446,7 +446,7 @@ function anatomy(c: Ctx): { warp: (p: Vector3, k: number, theta: number, t: numb
   const muscle = (p: Vector3, theta: number, t: number, under = false): void => {
     shoulder(p, theta, t);
     if (p.y < d.hipY - 0.11) return;
-    const r = Math.hypot(p.x, p.z);
+    const r = hyp(p.x, p.z);
     if (r < 1e-4) return;
     const ax = Math.abs(p.x);
     let h = neck(p.y - d.shoulderY, Math.atan2(p.z + 0.006, p.x));
@@ -523,11 +523,11 @@ function torsoField(torso: Tube): (p: Vector3) => number {
       const r = torso.ring(torso.tOf(y));
       const dx = p.x - r.c.x, dz = p.z - r.c.z;
       const rx = Math.max(1e-4, dx >= 0 ? r.r[0] : r.r[1]), rz = Math.max(1e-4, dz >= 0 ? r.r[2] : r.r[3]);
-      const g = Math.pow(Math.pow(Math.abs(dx) / rx, r.e) + Math.pow(Math.abs(dz) / rz, r.e), 1 / r.e), q = Math.hypot(dx, dz);
+      const g = Math.pow(Math.pow(Math.abs(dx) / rx, r.e) + Math.pow(Math.abs(dz) / rz, r.e), 1 / r.e), q = hyp(dx, dz);
       gs[i + N] = g;
       if (i === 0) (g0 = g), (q0 = q);
       // the nearest point of this ring, along the ray from its centre
-      if (g > 1) best = Math.min(best, Math.hypot(q * (1 - 1 / g), i * STEP));
+      if (g > 1) best = Math.min(best, hyp(q * (1 - 1 / g), i * STEP));
     }
     // straight up or down: where the rings stop covering the point
     let vert = 1e9;
@@ -659,12 +659,12 @@ function rootOnTorso(c: Ctx, shoulder: ShoulderSkin): { on: boolean; warp: (p: V
     warp(p: Vector3): void {
       last = 1;
       if (!self.on || Math.abs(p.x) > d.shX + 0.07) return;
-      last = Math.hypot(p.y - d.shoulderY, p.z) < 1e-5 ? -1 : field(p);
+      last = hyp(p.y - d.shoulderY, p.z) < 1e-5 ? -1 : field(p);
     },
     skin(s: Skin, p: Vector3): void {
       if (last >= 1) return;
       // (sooner under the arm than over it)
-      const dy = p.y - d.shoulderY, q = Math.hypot(dy, p.z);
+      const dy = p.y - d.shoulderY, q = hyp(dy, p.z);
       const w = 1 - smoothstep(0, 0.034 - 0.01 * Math.max(0, q > 1e-6 ? -dy / q : 0), last);
       if (w <= 0) return;
       shoulder.trunk(p, tw);

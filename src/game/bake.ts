@@ -10,7 +10,7 @@ import { CoverMesh, Field, TOUCH, Touch, findCovered, lyingOn, settle } from './
 import { Lie, thin } from './simplify';
 import { INK_ID } from '../ink';
 import type { ClipData } from './pack';
-import { smoothstep } from '../core/math';
+import { smoothstep, hyp } from '../core/math';
 
 /**
  * The game build: the whole character as one skinned mesh with one texture
@@ -220,6 +220,8 @@ export interface GameData {
 
 /** The brightest a lamp's material is set (`makeMaterial`): the glow texture holds a share of this. */
 const GLOW = 1.4;
+/** What light a painted byte gives back. */
+const LIGHT = Float64Array.from({ length: 256 }, (_, i) => Math.pow(i / 255, 2.2));
 const CAPE = [BONE_INDEX.Cape1, BONE_INDEX.Cape2, BONE_INDEX.Cape3, BONE_INDEX.Cape4];
 /** Small things worn on the face: at a triangle budget they are the first to lose their shape, and the first to be looked at. */
 const FACE_WEAR = /^(glasses|beard|mask)_/;
@@ -242,7 +244,7 @@ const MITTEN = Uint8Array.from(BONE_NAMES, (n) => (/(Ring|Little)/.test(n) ? (n.
 function mittens(joints: ArrayLike<number>, K: number) {
   return (['Left', 'Right'] as const).map((P) => {
     const hand = BONE_INDEX[`${P}Hand`], prox = BONE_INDEX[`${P}MiddleProximal`], mid = BONE_INDEX[`${P}MiddleIntermediate`];
-    const at = [joints[prox * 3], joints[prox * 3 + 1], joints[prox * 3 + 2]], d = [joints[mid * 3] - at[0], joints[mid * 3 + 1] - at[1], joints[mid * 3 + 2] - at[2]], len = Math.hypot(d[0], d[1], d[2]) || 1;
+    const at = [joints[prox * 3], joints[prox * 3 + 1], joints[prox * 3 + 2]], d = [joints[mid * 3] - at[0], joints[mid * 3 + 1] - at[1], joints[mid * 3 + 2] - at[2]], len = hyp(d[0], d[1], d[2]) || 1;
     return { hand, prox, mid, at, dir: d.map((c) => c / len), len, r: 0.0088 * K };
   });
 }
@@ -278,7 +280,7 @@ export function spread(col: ArrayLike<number> | undefined, nor: ArrayLike<number
   const out = { col: col ? Float32Array.from(col) : null, nor: Float32Array.from(nor) };
   const box: number[] = [], tall: number[] = [], weight = new Map<number, number>();
   const light = (u: number) => col![u * 3] + col![u * 3 + 1] + col![u * 3 + 2];
-  const apart = (a: number, b: number) => Math.hypot(pos[a * 3] - pos[b * 3], pos[a * 3 + 1] - pos[b * 3 + 1], pos[a * 3 + 2] - pos[b * 3 + 2]);
+  const apart = (a: number, b: number) => hyp(pos[a * 3] - pos[b * 3], pos[a * 3 + 1] - pos[b * 3 + 1], pos[a * 3 + 2] - pos[b * 3 + 2]);
   for (let g = 0; g < grids.length; g += 3) {
     const base = grids[g], R = grids[g + 1], C = grids[g + 2];
     // per kept row or column: the first and last of the ones it stands for
@@ -319,7 +321,7 @@ export function spread(col: ArrayLike<number> | undefined, nor: ArrayLike<number
             z += nor[u * 3 + 2] * w;
           }
         }
-        const l = Math.hypot(x, y, z);
+        const l = hyp(x, y, z);
         if (l > (0.2 * all) / count) out.nor.set([x / l, y / l, z / l], v * 3);
         if (!col) continue;
         box.length = 0;
@@ -347,7 +349,7 @@ export function spread(col: ArrayLike<number> | undefined, nor: ArrayLike<number
     for (let c = 0; c < C && loop; c++) if (apart(base + c, base + (R - 1) * C + c) > 1e-6) loop = false;
     for (let c = 0; c < C && loop; c++) {
       const a = (base + c) * 3, b = (base + (R - 1) * C + c) * 3;
-      const x = out.nor[a] + out.nor[b], y = out.nor[a + 1] + out.nor[b + 1], z = out.nor[a + 2] + out.nor[b + 2], l = Math.hypot(x, y, z);
+      const x = out.nor[a] + out.nor[b], y = out.nor[a + 1] + out.nor[b + 1], z = out.nor[a + 2] + out.nor[b + 2], l = hyp(x, y, z);
       if (l > 0.2) for (const o of [a, b]) out.nor.set([x / l, y / l, z / l], o);
     }
   }
@@ -501,7 +503,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
             y0 = Math.min(y0, pos[v + 1]); y1 = Math.max(y1, pos[v + 1]);
             z0 = Math.min(z0, pos[v + 2]); z1 = Math.max(z1, pos[v + 2]);
           }
-          wide = Math.max(wide, Math.hypot(x1 - x0, y1 - y0, z1 - z0));
+          wide = Math.max(wide, hyp(x1 - x0, y1 - y0, z1 - z0));
         }
         if (wide < 0.006 * K && !small.has(k / 3)) lines.add(id);
       }
@@ -935,7 +937,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     if (strips.length < 6 && sofar <= 0.93 * whole) strips.push({ key, data: t.data, size: t.size, y: 0, deep: 1 + Math.min(1.5, t.ext) + 0.02 });
     else {
       let sum = 0;
-      for (let i = 0; i < t.data.length; i += 4) sum += Math.pow(t.data[i] / 255, 2.2);
+      for (let i = 0; i < t.data.length; i += 4) sum += LIGHT[t.data[i]];
       flat.set(key, sum / (t.data.length / 4));
     }
     sofar += t.area;

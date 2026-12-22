@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { lerp, smoothstep } from './math';
+import { lerp, smoothstep, hyp } from './math';
 import { leave, smin, solid } from './solid';
 import { makeRing, Tube } from './tube';
 
@@ -44,8 +44,8 @@ export function makeCheeks(full: number, hipY: number, wide: number, deep: numbe
 function cheekSolid({ at, r }: Cheeks): (q: Vector3) => number {
   const least = Math.min(r.x, r.y, r.z);
   return (q) => {
-    const x = Math.hypot(q.x, CHEEK.mid) - at.x, y = q.y - at.y, z = q.z - at.z, d = Math.hypot(x, y, z);
-    return d < 1e-9 ? -least : d * (1 - 1 / Math.hypot(x / r.x, y / r.y, z / r.z));
+    const x = hyp(q.x, CHEEK.mid) - at.x, y = q.y - at.y, z = q.z - at.z, d = hyp(x, y, z);
+    return d < 1e-9 ? -least : d * (1 - 1 / hyp(x / r.x, y / r.y, z / r.z));
   };
 }
 
@@ -120,7 +120,7 @@ export function seatRelief(torso: Tube, leg: Tube, cheeks: Cheeks | null): (p: V
     if (p.y <= y0 || p.y >= y1) return;
     table ??= build();
     const u = ((p.y - y0) / (y1 - y0)) * NY, i = Math.min(NY - 1, Math.floor(u)), fu = u - i;
-    const z0 = lerp(mid[i], mid[i + 1], fu), dz = p.z - z0, r = Math.hypot(p.x, dz);
+    const z0 = lerp(mid[i], mid[i + 1], fu), dz = p.z - z0, r = hyp(p.x, dz);
     if (r < 1e-6) return;
     const v = (Math.atan2(dz, Math.abs(p.x)) / Math.PI + 0.5) * NA, j = Math.min(NA - 1, Math.floor(v)), fv = v - j;
     const a = i * (NA + 1) + j, b = a + NA + 1;

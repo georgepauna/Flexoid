@@ -1,6 +1,6 @@
 import { Matrix4, Mesh, Object3D, Quaternion, Vector3 } from 'three';
 import { BONE_INDEX, BoneName, FINGERS, PHALANGES } from './core/bones';
-import { DEG, smoothstep } from './core/math';
+import { DEG, smoothstep, hyp } from './core/math';
 import { Rig } from './core/rig';
 import { Pose, Solver } from './anim/pose';
 import { clampForearm } from './anim/limits';
@@ -110,7 +110,7 @@ const _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _p = new Vecto
 export function girthIn(thing: Object3D, hand = 1, reach = 0.055 * hand): Girth | null {
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   const slab = 0.02 * hand, take = (p: Vector3) => {
-    if (Math.abs(p.y) > slab + 1e-6 || Math.hypot(p.x, p.z) > reach) return;
+    if (Math.abs(p.y) > slab + 1e-6 || hyp(p.x, p.z) > reach) return;
     (x0 = Math.min(x0, p.x)), (x1 = Math.max(x1, p.x)), (z0 = Math.min(z0, p.z)), (z1 = Math.max(z1, p.z));
   };
   thing.updateWorldMatrix(true, true);
@@ -188,7 +188,7 @@ export function fistOn(rig: Rig, hand: Hand, girth: Girth): Fist {
   const FOUR = FINGERS.filter((f) => f !== 'Thumb');
   const shape = (curl: number, thumb: number, span: number) => solver.solve(new Pose().fingers(hand, curl, null, thumb).hand(hand, 1, 0, span));
   // (in the thing: nearer its middle than its side and the finger's own thickness, a little less)
-  const inside = (p: Vector3, r: number) => Math.hypot((p.x - cx) / (a + r * FIST.press), (p.z - cz) / (b + r * FIST.press)) < 1;
+  const inside = (p: Vector3, r: number) => hyp((p.x - cx) / (a + r * FIST.press), (p.z - cz) / (b + r * FIST.press)) < 1;
   // closing from open, the first step at which it is in the thing; then to where it touches
   const close = (hits: (v: number) => boolean, from: number, most: number) => {
     let lo = from, hi = most;
@@ -391,7 +391,7 @@ export function levelBar(lower: Object3D, hand: Object3D, grip: Object3D, right:
   _la.setFromMatrixColumn(lower.matrixWorld, 0).normalize();
   _ly.setFromMatrixColumn(grip.matrixWorld, 1).normalize();
   // how high the bar's one end is over the other as the forearm turns: c + A cos(turn - at)
-  const along = _ly.dot(_la), c = along * _la.y, p = _ly.y - c, q = _lc.crossVectors(_la, _ly).y, A = Math.hypot(p, q), at = Math.atan2(q, p), most = Math.sin(HANG_LEVEL);
+  const along = _ly.dot(_la), c = along * _la.y, p = _ly.y - c, q = _lc.crossVectors(_la, _ly).y, A = hyp(p, q), at = Math.atan2(q, p), most = Math.sin(HANG_LEVEL);
   let turn = 0;
   if (Math.abs(_ly.y) > most && A > 1e-5) {
     const r = (Math.sign(_ly.y) * most - c) / A, wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));

@@ -32,6 +32,7 @@ export type { GestureOptions, GesturePart } from './anim/layer';
 export type { ClipName, ClipInfo, ClipGroup, ClipMark, ClipPlace, ClipContacts, HandUse, MarkKind, SeatInfo, Workplace } from './anim/clips';
 export { Pose, Solver, curve, threaded } from './anim/pose';
 export type { ArmPose, FootPose, GripAim, Reach } from './anim/pose';
+export { cullFigure } from './cull';
 export { exportGLB, exportGLTF, exportClips } from './export';
 export { fitClip } from './anim/fit';
 export { reachTo, reachEnd } from './anim/reach';

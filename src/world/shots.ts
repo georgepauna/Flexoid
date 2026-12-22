@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import type { Cast, Performer } from './perform';
 import { keepOut } from './perform';
+import { hyp } from '../core/math';
 
 /**
  * Where a camera stands to film flexoids that act: worked out from where their heads and shoulders are at that
@@ -107,7 +108,7 @@ export function overShoulder(of: Performer, on: Performer, opts: { side?: 'L' | 
   const near = side === 'L' ? L : R, other = side === 'L' ? R : L, back = (opts.back ?? 0.55) * K;
   // over the shoulder: above it, and a little out from the neck
   const top = steady(out, 1, near.clone().addScaledVector(_d.subVectors(near, other).setY(0).normalize(), 0.07 * K).setY(near.y + 0.13 * K), 0.03 * tall(of));
-  const line = _d.subVectors(top, face), reach = line.length(), slope = line.y / (Math.hypot(line.x, line.z) || 1);
+  const line = _d.subVectors(top, face), reach = line.length(), slope = line.y / (hyp(line.x, line.z) || 1);
   out.from.copy(top).addScaledVector(line.setY(0).normalize(), back);
   // (a little of the way the line itself goes up or down, and no more)
   out.from.y += Math.max(-0.05 * K, Math.min(0.14 * K, slope * back * 0.4));
@@ -127,7 +128,7 @@ export function overShoulder(of: Performer, on: Performer, opts: { side?: 'L' | 
 export function twoShot(a: Performer, b: Performer, opts: { side?: 1 | -1; fov?: number; aspect?: number; room?: number } = {}, out = framing()): Framing {
   const fov = opts.fov ?? 30, room = (opts.room ?? 0.45) * ((tall(a) + tall(b)) / 3.5), half = Math.tan((fov * DEG) / 2), aspect = opts.aspect ?? 16 / 9;
   // (how high the picture is that holds them: across, and up)
-  const holds = (A: Vector3, B: Vector3) => Math.max((Math.hypot(B.x - A.x, B.z - A.z) + 2 * room) / aspect, Math.abs(B.y - A.y) + 2 * room);
+  const holds = (A: Vector3, B: Vector3) => Math.max((hyp(B.x - A.x, B.z - A.z) + 2 * room) / aspect, Math.abs(B.y - A.y) + 2 * room);
   const high = holds(a.head(_a), b.head(_b)), A = steady(out, 0, _a, sway(high, tall(a))), B = steady(out, 1, _b, sway(high, tall(b))), far = holds(A, B) / (2 * half);
   const way = kept(out, Math.atan2(B.x - A.x, B.z - A.z), SLACK.line), d = _d.set(Math.sin(way), 0, Math.cos(way)), s = opts.side ?? 1;
   out.at.addVectors(A, B).multiplyScalar(0.5);
@@ -145,7 +146,7 @@ export function twoShot(a: Performer, b: Performer, opts: { side?: 1 | -1; fov?:
 export function clearView(cast: Cast, shot: Framing, room = 0.2): Framing {
   const p = shot.from;
   for (const who of cast.all) {
-    const dx = p.x - who.at.x, dz = p.z - who.at.z, d = Math.hypot(dx, dz), least = who.room.radius + room;
+    const dx = p.x - who.at.x, dz = p.z - who.at.z, d = hyp(dx, dz), least = who.room.radius + room;
     if (d >= least || p.y > who.at.y + tall(who) + room || p.y < who.at.y) continue;
     // (straight out, or where it stands right in the middle, back the way it looks)
     if (d > 1e-3) (p.x += (dx / d) * (least - d)), (p.z += (dz / d) * (least - d));

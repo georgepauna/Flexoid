@@ -1,4 +1,5 @@
 import { BONE_COUNT } from '../core/bones';
+import { hyp } from '../core/math';
 
 /**
  * Thinning for the game build. Nearly everything a character is made of is a
@@ -111,6 +112,7 @@ interface Cand {
   ver: number;
 }
 
+const sq = (x: number, y: number, z: number) => x * x + y * y + z * z;
 const _acc = new Float32Array(BONE_COUNT);
 const _p = [0, 0, 0], _new = [0, 0, 0], _was = [0, 0, 0];
 /** An outer layer under the one it lies on shows as a patch of the wrong colour: that is this many times worse than a surface as far out of place. */
@@ -207,13 +209,13 @@ export function thin(meshes: ThinMesh[], target: number, lever: number, toleranc
     }
   }
   const count = (s: Int32Array, C: number, r0: number, r1: number, c0: number, c1: number) => s[r1 * C + c1] - s[r0 * C + c1] - s[r1 * C + c0] + s[r0 * C + c0];
-  /** Walk the quads left in a grid; `emit` gets the corners of each triangle. */
-  const walk = (g: Grid, emit: ((a: number, b: number, c: number) => void) | null): number => {
+  /** Walk the quads left in a grid, all or those between some of its lines; `emit` gets the corners of each triangle. */
+  const walk = (g: Grid, emit: ((a: number, b: number, c: number) => void) | null, i0 = 0, i1 = g.rows.length - 1, j0 = 0, j1 = g.cols.length - 1): number => {
     const p = meshes[g.m].pos, s = g.sum, C = g.C;
     let n = 0;
-    for (let i = 0; i + 1 < g.rows.length; i++) {
+    for (let i = i0; i < i1; i++) {
       const r0 = g.rows[i], r1 = g.rows[i + 1];
-      for (let j = 0; j + 1 < g.cols.length; j++) {
+      for (let j = j0; j < j1; j++) {
         const c0 = g.cols[j], c1 = g.cols[j + 1];
         // a block is drawn if any of it shows: what is seen is never left out
         if (!count(s, C, r0, r1, c0, c1)) continue;
@@ -338,7 +340,8 @@ export function thin(meshes: ThinMesh[], target: number, lever: number, toleranc
     const uu = ux * ux + uy * uy + uz * uz;
     let t = uu > 1e-14 ? (wx * ux + wy * uy + wz * uz) / uu : 0.5;
     t = t < 0 ? 0 : t > 1 ? 1 : t;
-    const d = Math.hypot(wx - ux * t, wy - uy * t, wz - uz * t);
+    // (squared, till the furthest off is known)
+    let far = sq(wx - ux * t, wy - uy * t, wz - uz * t);
     const si = mesh.si, sw = mesh.sw;
     for (let k = 0; k < 4; k++) {
       _acc[si[q * 4 + k]] += sw[q * 4 + k];
@@ -346,19 +349,19 @@ export function thin(meshes: ThinMesh[], target: number, lever: number, toleranc
       _acc[si[b * 4 + k]] -= t * sw[b * 4 + k];
     }
     let w = 0;
-    for (let k = 0; k < 4; k++)
-      for (const v of [q, a, b]) {
-        const bone = si[v * 4 + k];
-        w += Math.abs(_acc[bone]);
-        _acc[bone] = 0;
-      }
-    let e = Math.max(d, 0.5 * w * lever);
-    for (const s of mesh.poses ?? []) e = Math.max(e, Math.hypot(s[q * 3] - (1 - t) * s[a * 3] - t * s[b * 3], s[q * 3 + 1] - (1 - t) * s[a * 3 + 1] - t * s[b * 3 + 1], s[q * 3 + 2] - (1 - t) * s[a * 3 + 2] - t * s[b * 3 + 2]));
+    for (let i = 0; i < 12; i++) {
+      const bone = si[(i % 3 === 0 ? q : i % 3 === 1 ? a : b) * 4 + ((i / 3) | 0)];
+      w += Math.abs(_acc[bone]);
+      _acc[bone] = 0;
+    }
+    const s0 = 1 - t, q3 = q * 3, a3 = a * 3, b3 = b * 3;
+    if (mesh.poses) for (const s of mesh.poses) far = Math.max(far, sq(s[q3] - s0 * s[a3] - t * s[b3], s[q3 + 1] - s0 * s[a3 + 1] - t * s[b3 + 1], s[q3 + 2] - s0 * s[a3 + 2] - t * s[b3 + 2]));
+    let e = Math.max(Math.sqrt(far), 0.5 * w * lever);
     const paint = mesh.paint;
     if (paint && uu > 1e-14) {
       const uv = paint.uv, au = uv[a * 2], av = uv[a * 2 + 1], du = uv[b * 2] - au, dv = uv[b * 2 + 1] - av, qu = uv[q * 2], qv = uv[q * 2 + 1];
       const dd = du * du + dv * dv;
-      const slide = dd > 1e-12 ? Math.hypot(qu - au - t * du, qv - av - t * dv) * Math.sqrt(uu / dd) : 0;
+      const slide = dd > 1e-12 ? hyp(qu - au - t * du, qv - av - t * dv) * Math.sqrt(uu / dd) : 0;
       if (slide > e * 0.25) {
         // how much the picture changes on the way from one neighbour over this point to the other
         let lo = 255, hi = 0;
@@ -372,7 +375,11 @@ export function thin(meshes: ThinMesh[], target: number, lever: number, toleranc
         e = Math.max(e, slide * Math.min(1, (hi - lo) / 64));
       }
     }
-    for (const m of mesh.moves ?? []) e = Math.max(e, Math.hypot(m[q * 3] - (1 - t) * m[a * 3] - t * m[b * 3], m[q * 3 + 1] - (1 - t) * m[a * 3 + 1] - t * m[b * 3 + 1], m[q * 3 + 2] - (1 - t) * m[a * 3 + 2] - t * m[b * 3 + 2]));
+    if (mesh.moves?.length) {
+      far = 0;
+      for (const m of mesh.moves) far = Math.max(far, sq(m[q3] - s0 * m[a3] - t * m[b3], m[q3 + 1] - s0 * m[a3 + 1] - t * m[b3 + 1], m[q3 + 2] - s0 * m[a3 + 2] - t * m[b3 + 2]));
+      e = Math.max(e, Math.sqrt(far));
+    }
     const col = shade ? mesh.col : null;
     if (col) for (let k = 0; k < 3; k++) e = Math.max(e, shade * Math.abs(col[q * 3 + k] - (1 - t) * col[a * 3 + k] - t * col[b * 3 + k]));
     return e;
@@ -400,7 +407,7 @@ export function thin(meshes: ThinMesh[], target: number, lever: number, toleranc
       const gone = count(g.gone, g.C, r0, r1, c0, c1);
       if (!gone || !count(g.sum, g.C, r0, r1, c0, c1)) continue;
       const a = P(g, r0, c0), b = P(g, r0, c1), c = P(g, r1, c0);
-      const area = Math.hypot(p[b] - p[a], p[b + 1] - p[a + 1], p[b + 2] - p[a + 2]) * Math.hypot(p[c] - p[a], p[c + 1] - p[a + 1], p[c + 2] - p[a + 2]);
+      const area = hyp(p[b] - p[a], p[b + 1] - p[a + 1], p[b + 2] - p[a + 2]) * hyp(p[c] - p[a], p[c + 1] - p[a + 1], p[c + 2] - p[a + 2]);
       const e = Math.sqrt((area * gone) / ((r1 - r0) * (c1 - c0)));
       if (e > worst) worst = e;
     }
@@ -515,14 +522,17 @@ export function thin(meshes: ThinMesh[], target: number, lever: number, toleranc
     const line = c.axis ? g.cols : g.rows;
     const k = line.indexOf(c.id);
     if (k <= 0 || k >= line.length - 1) continue;
-    if (!c.axis && g.loop && line.length === 4) line.splice(1, 2);
-    else line.splice(k, 1);
+    // (only the blocks either side of it change)
+    const whole = !c.axis && g.loop && line.length === 4, from = whole ? 0 : k - 1, lines = whole ? 2 : 1;
+    const beside = (to: number) => (c.axis ? walk(g, null, 0, g.rows.length - 1, from, to) : walk(g, null, from, to));
+    const were = beside(from + lines + 1);
+    line.splice(from + 1, lines);
     g.ver++;
     when++;
     g.held[c.axis].delete(c.id);
-    const n = walk(g, null);
-    total += n - g.tris;
-    g.tris = n;
+    const n = beside(from + 1) - were;
+    total += n;
+    g.tris += n;
     if (c.shape > worst) worst = c.shape;
     // a line of what lies on this grid that was dear for diving under it may be cheap now, and is offered again:
     // every so often, not at once (there are many, and most stay dear)

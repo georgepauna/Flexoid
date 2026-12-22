@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
-import { clamp, lerp, smoothstep, TAU } from '../core/math';
+import { clamp, lerp, smoothstep, TAU, hyp } from '../core/math';
 import { ArmPose, curve, GripAim, Pose, rz } from './pose';
 import { ClipDef, stride, strideThrown } from './gait';
 import { flight, late, settle } from './weight';
@@ -1717,7 +1717,7 @@ export const STORY: Record<string, ClipDef> = {
         p.arm('L', mixArm(REST, { raise: -62, swing: -12, elbow: 44, twist: -8 }, h));
         p.arm('R', { ...REST, shrug: 4 * h + 4 * Math.max(0, k) });
         p.reach('R', { at: [0.17, -0.18, 0.3], point: 'grip', along: [-0.25, 0.8, 0.5], elbow: [0.7, -1, 0], roll: 10, mix: h });
-        const l = Math.hypot(D[0], D[1], D[2]) * p.size;
+        const l = hyp(D[0], D[1], D[2]) * p.size;
         p.reachOver('R', { at: [(D[0] * OUT) / l, (D[1] * OUT) / l, (D[2] * OUT) / l], space: 'mouth', point: 'grip', along: [-D[0], -D[1], -D[2]], elbow: [1, -0.4, 0.2], roll: 0, mix: m });
         p.grip('R', { up: 'mouth', fwd: [0, -1, 0.2], free: [0.25, 0.8, 0.5], freed: 1 - smoothstep(0.4, 0.6, m), mix: 1 - smoothstep(0.02, 0.25, m) * (1 - smoothstep(0.75, 0.98, m)) });
         p.fingers('R', 0.9).fingers('L', lerp(0.45, 0.6, h));
@@ -1747,7 +1747,7 @@ export const STORY: Record<string, ClipDef> = {
         p.arm('L', mixArm(REST, { raise: -40, swing: 10, elbow: 50, twist: -8 }, h));
         p.arm('R', { ...REST, shrug: 4 * h });
         p.reach('R', { at: [0.17, -0.12, 0.3], point: 'grip', along: [-0.15, 0.6, 0.78], elbow: [0.7, -1, 0], roll: 10, mix: h });
-        const l = Math.hypot(D[0], D[1], D[2]) * p.size, on = (d: number): V3 => [(D[0] * d) / l, (D[1] * d) / l, (D[2] * d) / l];
+        const l = hyp(D[0], D[1], D[2]) * p.size, on = (d: number): V3 => [(D[0] * d) / l, (D[1] * d) / l, (D[2] * d) / l];
         p.reachOver('R', { at: on(BLOWPIPE.mouth + 0.005), space: 'mouth', point: 'grip', along: [-D[0], -D[1], -D[2]], elbow: [1, -0.5, 0.2], roll: 0, mix: m });
         p.grip('R', { up: 'mouth', fwd: [0, -1, 0.2], free: [-0.15, 0.6, 0.78], freed: 1 - smoothstep(0.4, 0.6, m), mix: 1 - smoothstep(0.02, 0.25, m) * (1 - smoothstep(0.75, 0.98, m)) });
         p.reachOver('L', { at: on(BLOWPIPE.mouth + BLOWPIPE.fore), space: 'mouth', point: 'grip', elbow: [1, -0.7, 0.1], roll: 0, mix: smoothstep(0.35, 1, m) });
@@ -1766,7 +1766,7 @@ export const STORY: Record<string, ClipDef> = {
       // its holes, the body sways with the tune and the head and the pipe go with it
       stand(p);
       const s = sin(u * TAU), b = sin(u * TAU * 2), late = sin(u * TAU - 0.5);
-      const D: V3 = [0.02, -0.8, 0.6], l = Math.hypot(D[0], D[1], D[2]) * p.size;
+      const D: V3 = [0.02, -0.8, 0.6], l = hyp(D[0], D[1], D[2]) * p.size;
       p.hips(0.008 * s, -0.02 - 0.004 * b, 0, 1, 0, 1.5 * s);
       weigh(p, 0.25 * s);
       p.spine(3 + b, 0, 2 * late);
@@ -2107,7 +2107,7 @@ export const STORY: Record<string, ClipDef> = {
       // and then the other, and the body goes with it
       stand(p);
       const turn = sin(u * TAU), late = sin(u * TAU - 0.35), beat = sin(u * TAU * 4), open = 0.5 + 0.5 * sin(u * TAU * 2 - 0.6);
-      const D: V3 = [0.2, -0.72, 0.62], l = Math.hypot(D[0], D[1], D[2]) * p.size, OUT = MICROPHONE + 0.045;
+      const D: V3 = [0.2, -0.72, 0.62], l = hyp(D[0], D[1], D[2]) * p.size, OUT = MICROPHONE + 0.045;
       p.hips(0.01 * turn, -0.02, 0, 0, 7 * turn, 0);
       weigh(p, 0.3 * turn);
       p.spine(1 + 1.5 * open, 5 * late, 0);
@@ -2276,7 +2276,7 @@ export const STORY: Record<string, ClipDef> = {
         p.arm('L', mixArm(REST, { raise: -64, swing: -10, elbow: 38, twist: -8 }, 0.6));
         p.arm('R', { ...REST, shrug: 3 * m });
         p.reach('R', { at: [0.14, 0.05, 0.29], point: 'grip', along: [-UP[0], UP[1], UP[2]], elbow: [0.7, -1, 0], roll: 10 });
-        const l = Math.hypot(D[0], D[1], D[2]) * p.size;
+        const l = hyp(D[0], D[1], D[2]) * p.size;
         p.reachOver('R', { at: [(D[0] * OUT) / l, (D[1] * OUT) / l, (D[2] * OUT) / l], space: 'mouth', point: 'grip', along: [-D[0], -D[1], -D[2]], elbow: [1, -0.75, 0.2], roll: 0, mix: m });
         p.grip('R', { up: 'mouth', free: UP, freed: 1 - smoothstep(0.4, 0.6, m), mix: 1 - smoothstep(0.02, 0.25, m) * (1 - smoothstep(0.75, 0.98, m)) });
         p.fingers('R', 0.8).fingers('L', 0.5);
@@ -2305,7 +2305,7 @@ export const STORY: Record<string, ClipDef> = {
         p.arm('L', mixArm(REST, { raise: 74, swing: 14, elbow: 16, twist: -8, shrug: 10 }, a));
         p.arm('R', { ...REST, shrug: 4 * m });
         p.reach('R', { at: [0.14, -0.08, 0.27], point: 'grip', along: [-UP[0], UP[1], UP[2]], elbow: [0.7, -1, 0], roll: 10, mix: smoothstep(0, 0.6, m) });
-        const l = Math.hypot(D[0], D[1], D[2]) * p.size;
+        const l = hyp(D[0], D[1], D[2]) * p.size;
         p.reachOver('R', { at: [(D[0] * OUT) / l, (D[1] * OUT) / l, (D[2] * OUT) / l], space: 'mouth', point: 'grip', along: [-D[0], -D[1], -D[2]], elbow: [1, -0.6, 0.2], roll: 0, mix: m });
         p.grip('R', { up: 'mouth', free: UP, freed: 1 - smoothstep(0.4, 0.6, m), mix: 1 - smoothstep(0.02, 0.25, m) * (1 - smoothstep(0.75, 0.98, m)) });
         p.fingers('R', 0.9).fingers('L', lerp(0.5, 0.04, clamp(a, 0, 1)));

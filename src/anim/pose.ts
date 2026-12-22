@@ -7,7 +7,7 @@ import { Rig } from '../core/rig';
 import { eyeOf, mouthOf } from '../body/head';
 import { Manner, NO_MANNER } from './manner';
 import type { Workplace } from './gait';
-import { clamp, DEG, lerp, smoothstep } from '../core/math';
+import { clamp, DEG, lerp, smoothstep, hyp } from '../core/math';
 
 const AX = new Vector3(1, 0, 0);
 const AY = new Vector3(0, 1, 0);
@@ -661,7 +661,7 @@ export class Solver {
 
     // over a mouth it leaves across its own length a hand has its fingers hooked in: all the way where the place's way out is 45 degrees or more from back along the hand
     const way = this.carry?.kept.inside ? this.carry.kept.pull : null;
-    const hooked = way ? smoothstep(0.02, 0.3, 1 + (way[1] * Math.sin(GRIP_LEAN * DEG) + way[2] * Math.cos(GRIP_LEAN * DEG)) / (Math.hypot(way[0], way[1], way[2]) || 1)) : 0;
+    const hooked = way ? smoothstep(0.02, 0.3, 1 + (way[1] * Math.sin(GRIP_LEAN * DEG) + way[2] * Math.cos(GRIP_LEAN * DEG)) / (hyp(way[0], way[1], way[2]) || 1)) : 0;
     // fingers: each joint bends about the axis that takes the finger towards the palm
     for (const side of ['L', 'R'] as const) {
       const s = side === 'L' ? 1 : -1;
@@ -1196,7 +1196,7 @@ export class Solver {
           for (const k of [0, 0.5, 1]) {
             const c = from.clone().lerp(to, k), q = c.clone().sub(chestP).applyQuaternion(back);
             if (q.y < -0.2 || q.y > 0.16 || q.z < 0) continue;
-            const ex = q.x / (wide + r), ez = q.z / (thick + r), e = Math.hypot(ex, ez);
+            const ex = q.x / (wide + r), ez = q.z / (thick + r), e = hyp(ex, ez);
             const into = (1 - e) * (thick + r) - 0.012;
             if (e < 1 && into > deep) (deep = into), (where = c), (out = new Vector3(ex / (wide + r), 0, ez / (thick + r)).normalize().applyQuaternion(chestQ));
           }

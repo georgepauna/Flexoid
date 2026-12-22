@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, Matrix3, Matrix4, Sphere, Vector3 } from 'three';
 import { BONE_COUNT, BONE_INDEX, BoneName, Skin } from './bones';
-import { Tube } from './tube';
-import { TAU } from './math';
+import { angles, Rings, Tube } from './tube';
+import { TAU, hyp } from './math';
 
 /**
  * A weld left for after thinning: the limb's ring, the points made for the band at each of the ring's (one for each
@@ -71,31 +71,55 @@ export class Sink {
   }
 
   vertex(p: Vector3, n: Vector3, u: number, v: number, s: Skin): number {
+    strongest(s, _four, 0);
+    return this.packed(p, n, u, v, _four, 0);
+  }
+
+  /** A vertex whose weights are worked out already: the `k`th of `s`. */
+  packed(p: Vector3, n: Vector3, u: number, v: number, s: Skins, k: number): number {
     const i = this.count;
     this.pos.push(p.x, p.y, p.z);
     this.nor.push(n.x, n.y, n.z);
     this.uv.push(u, v);
-    // keep the 4 strongest influences
-    let i0 = 0, i1 = 0, i2 = 0, i3 = 0, w0 = 0, w1 = 0, w2 = 0, w3 = 0;
-    for (let b = 0; b < BONE_COUNT; b++) {
-      const w = s[b];
-      if (w <= w3) continue;
-      if (w > w0) { i3 = i2; w3 = w2; i2 = i1; w2 = w1; i1 = i0; w1 = w0; i0 = b; w0 = w; }
-      else if (w > w1) { i3 = i2; w3 = w2; i2 = i1; w2 = w1; i1 = b; w1 = w; }
-      else if (w > w2) { i3 = i2; w3 = w2; i2 = b; w2 = w; }
-      else { i3 = b; w3 = w; }
-    }
-    const sum = w0 + w1 + w2 + w3 || 1;
-    this.si.push(i0, i1, i2, i3);
-    this.sw.push(w0 / sum, w1 / sum, w2 / sum, w3 / sum);
+    const o = k * 4;
+    this.si.push(s.i[o], s.i[o + 1], s.i[o + 2], s.i[o + 3]);
+    this.sw.push(s.w[o], s.w[o + 1], s.w[o + 2], s.w[o + 3]);
     return i;
   }
 }
 
+/** The weights of a run of points, the four strongest bones of each. */
+export interface Skins {
+  i: Uint8Array;
+  w: Float64Array;
+}
+const _four: Skins = { i: new Uint8Array(4), w: new Float64Array(4) };
+
+/** Keep the 4 strongest influences of `s`, as the `k`th of `out`. */
+function strongest(s: Skin, out: Skins, k: number): void {
+  let i0 = 0, i1 = 0, i2 = 0, i3 = 0, w0 = 0, w1 = 0, w2 = 0, w3 = 0;
+  for (let b = 0; b < BONE_COUNT; b++) {
+    const w = s[b];
+    if (w <= w3) continue;
+    if (w > w0) { i3 = i2; w3 = w2; i2 = i1; w2 = w1; i1 = i0; w1 = w0; i0 = b; w0 = w; }
+    else if (w > w1) { i3 = i2; w3 = w2; i2 = i1; w2 = w1; i1 = b; w1 = w; }
+    else if (w > w2) { i3 = i2; w3 = w2; i2 = b; w2 = w; }
+    else { i3 = b; w3 = w; }
+  }
+  const sum = w0 + w1 + w2 + w3 || 1;
+  const o = k * 4, { i, w } = out;
+  i[o] = i0;
+  i[o + 1] = i1;
+  i[o + 2] = i2;
+  i[o + 3] = i3;
+  w[o] = w0 / sum;
+  w[o + 1] = w1 / sum;
+  w[o + 2] = w2 / sum;
+  w[o + 3] = w3 / sum;
+}
+
 const _p = new Vector3();
 const _n = new Vector3();
-const _du = new Vector3();
-const _dv = new Vector3();
 const _q = new Vector3();
 const _hint = new Vector3();
 
@@ -126,13 +150,9 @@ export const UV_UNIT = 0.25;
  * are handled, and the facing is decided from the hint so callers never have
  * to think about winding or mirrored geometry.
  */
-export function addGrid(sink: Sink, rows: number, cols: number, P: Float32Array, skinAt: (i: number, j: number) => Skin, opts: GridOpts = {}): void {
+export function addGrid(sink: Sink, rows: number, cols: number, P: Float32Array, skinAt: ((i: number, j: number) => Skin) | Skins, opts: GridOpts = {}): void {
   const closed = !!opts.closed;
   const N = new Float32Array(rows * cols * 3);
-  const at = (i: number, j: number, out: Vector3) => {
-    const o = (i * cols + j) * 3;
-    return out.set(P[o], P[o + 1], P[o + 2]);
-  };
   let vote = 0;
   const degenerate: number[] = [];
   for (let i = 0; i < rows; i++) {
@@ -141,9 +161,9 @@ export function addGrid(sink: Sink, rows: number, cols: number, P: Float32Array,
       const jm = closed ? (j + cols - 1) % cols : Math.max(j - 1, 0);
       const ip = Math.min(i + 1, rows - 1);
       const im = Math.max(i - 1, 0);
-      at(i, jp, _du).sub(at(i, jm, _q));
-      at(ip, j, _dv).sub(at(im, j, _q));
-      _n.crossVectors(_du, _dv);
+      const a = (i * cols + jp) * 3, b = (i * cols + jm) * 3, c = (ip * cols + j) * 3, d = (im * cols + j) * 3;
+      const ux = P[a] - P[b], uy = P[a + 1] - P[b + 1], uz = P[a + 2] - P[b + 2], vx = P[c] - P[d], vy = P[c + 1] - P[d + 1], vz = P[c + 2] - P[d + 2];
+      _n.set(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
       const len = _n.length();
       const o = (i * cols + j) * 3;
       if (len < 1e-12) {
@@ -186,7 +206,7 @@ export function addGrid(sink: Sink, rows: number, cols: number, P: Float32Array,
   const U = new Float32Array(vc);
   const V = new Float32Array(rows);
   if (!opts.uvs) {
-    const dist = (a: number, b: number) => Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]);
+    const dist = (a: number, b: number) => hyp(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]);
     for (let j = 1; j < vc; j++) {
       let sum = 0, n = 0;
       for (let i = 0; i < rows; i++) {
@@ -221,7 +241,8 @@ export function addGrid(sink: Sink, rows: number, cols: number, P: Float32Array,
         u = opts.uvs[k];
         v = opts.uvs[k + 1];
       }
-      sink.vertex(_p, _n, u, v, skinAt(i, jj));
+      if (typeof skinAt === 'function') sink.vertex(_p, _n, u, v, skinAt(i, jj));
+      else sink.packed(_p, _n, u, v, skinAt, i * cols + jj);
     }
   }
   const same = (a: number, b: number) => {
@@ -371,14 +392,18 @@ export function loft(sink: Sink, tube: Tube, o: LoftOpts = {}): LoftGrid {
   const T = new Float32Array(rows * nCols);
   const P = new Float32Array(rows * nCols * 3);
   const H = new Float32Array(rows * nCols * 3);
-  const skins: Skin[] = new Array(rows * nCols);
+  const skins: Skins = { i: new Uint8Array(rows * nCols * 4), w: new Float64Array(rows * nCols * 4) };
   const rowSkin = new Float32Array(BONE_COUNT);
   const needNormal = !!offF || off0 !== 0 || !!o.lipStart || !!o.lipEnd;
   const holes = o.holes && o.holes.length ? o.holes : null;
   // per hole and column: the last row below the hole's middle (-1 where the hole does not reach)
   const split = holes ? holes.map(() => new Int32Array(nCols).fill(-1)) : null;
+  // where every column has its rows at the same places, what is asked of the tube there is asked once
+  const even = !fromF && !toF && !o.tearStart && !o.tearEnd && !holes, plainSkin = !o.skin && !o.lay;
+  const across: Rings[] = [], trig = new Float64Array(12);
   for (let j = 0; j < nCols; j++) {
     const theta = thetas[j];
+    angles(theta, trig);
     const a = fromF ? fromF(theta) : from;
     const b = toF ? toF(theta) : to;
     const span = b - a || 1e-9;
@@ -408,7 +433,8 @@ export function loft(sink: Sink, tube: Tube, o: LoftOpts = {}): LoftGrid {
       if (t !== a + (b - a) * k) k = (t - a) / span;
       const d = (offF ? offF(k, theta, t) : off0) - (dead ? 0 : inset[i]);
       if (needNormal) {
-        tube.surf(t, theta, _p, _hint);
+        if (even) tube.surfOn((across[i] ??= tube.rings(t)), trig, _p, _hint);
+        else tube.surf(t, theta, _p, _hint);
         _p.addScaledVector(_hint, d);
       } else {
         const ring = tube.ring(t);
@@ -418,14 +444,19 @@ export function loft(sink: Sink, tube: Tube, o: LoftOpts = {}): LoftGrid {
       if (o.warp) o.warp(_p, k, theta, t);
       const vi = i * nCols + j;
       T[vi] = t;
-      tube.skin(t, rowSkin);
-      if (o.skin) o.skin(rowSkin, k, theta, t, _p);
-      if (o.lay) o.lay(_p, theta, t, d + inset[i], rowSkin);
+      if (even && plainSkin && j) {
+        // (the row's first point has them)
+        for (let q = 0, to = vi * 4, of = i * nCols * 4; q < 4; q++) (skins.i[to + q] = skins.i[of + q]), (skins.w[to + q] = skins.w[of + q]);
+      } else {
+        tube.skin(t, rowSkin);
+        if (o.skin) o.skin(rowSkin, k, theta, t, _p);
+        if (o.lay) o.lay(_p, theta, t, d + inset[i], rowSkin);
+        strongest(rowSkin, skins, vi);
+      }
       P[vi * 3] = _p.x; P[vi * 3 + 1] = _p.y; P[vi * 3 + 2] = _p.z;
       // lips face the other way, so they do not vote on the facing
       const lip = inset[i] !== 0;
       H[vi * 3] = lip ? 0 : _hint.x; H[vi * 3 + 1] = lip ? 0 : _hint.y; H[vi * 3 + 2] = lip ? 0 : _hint.z;
-      skins[vi] = rowSkin.slice();
     }
   }
   const cut = split
@@ -436,7 +467,7 @@ export function loft(sink: Sink, tube: Tube, o: LoftOpts = {}): LoftGrid {
       }
     : undefined;
   const base = sink.count, vc = closed ? nCols + 1 : nCols, lead = o.lipStart ? 2 : 0, body = rows - lead - (o.lipEnd ? 2 : 0);
-  addGrid(sink, rows, nCols, P, (i, j) => skins[i * nCols + j], { closed, hint: H, flip: o.flip, uv: o.uv, cut });
+  addGrid(sink, rows, nCols, P, skins, { closed, hint: H, flip: o.flip, uv: o.uv, cut });
   return { base: base + lead * vc, rows: body, vc, closed, thetas, t: T.subarray(lead * nCols, (lead + body) * nCols) };
 }
 
@@ -569,14 +600,19 @@ export function paintShading(pos: ArrayLike<number>, nor: ArrayLike<number>, idx
   if (amount <= 0 || !idx.length) return col;
   // weld vertices that share a place, so shading runs across UV seams and hard edges
   const weld = new Int32Array(nv);
-  const at = new Map<number, number>();
+  // (a table of places twice as long as it can fill, each point looked for from where its place falls: a Map takes three times as long)
+  const size = 1 << (33 - Math.clz32(nv)), keys = new Float64Array(size), held = new Int32Array(size).fill(-1);
   let nw = 0;
   for (let i = 0; i < nv; i++) {
-    const k = Math.round(pos[i * 3] * 2500) + 8192 + 16384 * (Math.round(pos[i * 3 + 1] * 2500) + 8192 + 16384 * (Math.round(pos[i * 3 + 2] * 2500) + 8192));
-    let w = at.get(k);
-    if (w === undefined) at.set(k, (w = nw++));
-    weld[i] = w;
+    const x = Math.round(pos[i * 3] * 2500) + 8192, y = Math.round(pos[i * 3 + 1] * 2500) + 8192, z = Math.round(pos[i * 3 + 2] * 2500) + 8192;
+    const k = x + 16384 * (y + 16384 * z);
+    let s = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)) & (size - 1);
+    while (held[s] >= 0 && keys[s] !== k) s = (s + 1) & (size - 1);
+    if (held[s] < 0) (keys[s] = k), (held[s] = nw++);
+    weld[i] = held[s];
   }
+  const I = new Int32Array(idx.length);
+  for (let t = 0; t < I.length; t++) I[t] = weld[idx[t]];
   const P = new Float32Array(nw * 3);
   const N = new Float32Array(nw * 3);
   for (let i = 0; i < nv; i++) {
@@ -589,7 +625,7 @@ export function paintShading(pos: ArrayLike<number>, nor: ArrayLike<number>, idx
     N[w + 2] += nor[i * 3 + 2];
   }
   for (let w = 0; w < nw; w++) {
-    const l = Math.hypot(N[w * 3], N[w * 3 + 1], N[w * 3 + 2]) || 1;
+    const l = hyp(N[w * 3], N[w * 3 + 1], N[w * 3 + 2]) || 1;
     N[w * 3] /= l;
     N[w * 3 + 1] /= l;
     N[w * 3 + 2] /= l;
@@ -606,7 +642,7 @@ export function paintShading(pos: ArrayLike<number>, nor: ArrayLike<number>, idx
     cnt[a]++;
   };
   for (let t = 0; t < idx.length; t += 3) {
-    const a = weld[idx[t]], b = weld[idx[t + 1]], c = weld[idx[t + 2]];
+    const a = I[t], b = I[t + 1], c = I[t + 2];
     edge(a, b); edge(b, a); edge(b, c); edge(c, b); edge(c, a); edge(a, c);
   }
   let cur = new Float32Array(nw);
@@ -616,10 +652,11 @@ export function paintShading(pos: ArrayLike<number>, nor: ArrayLike<number>, idx
   }
   const smooth = (src: Float32Array, times: number): Float32Array => {
     let a = src;
+    const acc = new Float32Array(nw);
     for (let k = 0; k < times; k++) {
-      const acc = new Float32Array(nw);
-      for (let t = 0; t < idx.length; t += 3) {
-        const x = weld[idx[t]], y = weld[idx[t + 1]], z = weld[idx[t + 2]];
+      acc.fill(0);
+      for (let t = 0; t < I.length; t += 3) {
+        const x = I[t], y = I[t + 1], z = I[t + 2];
         acc[x] += a[y] + a[z];
         acc[y] += a[x] + a[z];
         acc[z] += a[x] + a[y];

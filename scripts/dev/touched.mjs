@@ -35,6 +35,8 @@ const AREAS = [
   [/^src\/handling\.ts$/, ['perform: things that say how they are handled', 'perform: things the scene has, and what the cast tells of them', 'perform: hands that show']],
   // skin, paint and ink
   [/^src\/(paint|textures|materials)\.ts$|^src\/core\/(occlusion|weather)\.ts$/, ['catalogue: look', "catalogue: paint under a game's light", 'wear: condition: goes from pristine', 'game: game build: bakes the full build']],
+  [/^src\/(cull|ink)\.ts$/, ['cull', 'export', 'catalogue: ink in a game scene']],
+  [/^src\/textures\.ts$/, ['cull']],
   [/^src\/ink\.ts$/, ['catalogue: ink in a game scene']],
   [/^src\/core\/bust\.ts$/, ['people: people: gives a body with a bust', 'game: live changes: keeps what hangs over a skirt']],
   [/^src\/body\/hand\.ts$/, ['people: a bare hand', 'animation: things in hands', 'perform: things that say how they are handled']],

@@ -1,5 +1,5 @@
 import type { Vector3 } from 'three';
-import { clamp, smoothstep } from '../core/math';
+import { clamp, smoothstep, hyp } from '../core/math';
 import type { BodyParams } from '../core/params';
 import type { Dims } from '../core/rig';
 
@@ -35,20 +35,24 @@ const around = (a: number, b: number) => {
 
 /** The bellies of a limb together: the highest at each place, run into the next one over a rounded valley. */
 function heave(ms: Belly[]): (x: number, a: number) => number {
-  // what a belly is at a length of the limb is the same all round it, and a surface is mostly asked for ring by ring
-  const mid = new Float64Array(ms.length), wide = new Float64Array(ms.length), high = new Float64Array(ms.length);
-  let at = NaN, n = 0;
+  // what a belly is at a length of the limb is the same all round it, and a surface asks for the same few lengths over and
+  // over, column by column: what was worked out for one is kept, in a slot by where it lies, till another needs the slot
+  const M = ms.length, SLOTS = 512, at = new Float64Array(SLOTS).fill(NaN), many = new Uint8Array(SLOTS);
+  const mid = new Float64Array(SLOTS * M), wide = new Float64Array(SLOTS * M), high = new Float64Array(SLOTS * M);
   return (x, a) => {
-    if (x !== at) {
-      (at = x), (n = 0);
+    const slot = Math.imul((x * 1e7) | 0, 0x9e3779b1) >>> 23, from = slot * M;
+    let n = many[slot];
+    if (x !== at[slot]) {
+      (at[slot] = x), (n = 0);
       for (const m of ms) {
         if (x <= m.x0 || x >= m.x1) continue;
         const u = (x - m.x0) / (m.x1 - m.x0), full = Math.sin(Math.PI * Math.pow(u, m.at));
-        (mid[n] = m.a0 + (m.a1 - m.a0) * u), (wide[n] = m.w * Math.pow(full, 0.55) + 1e-6), (high[n++] = m.h * Math.pow(full, 0.85));
+        (mid[from + n] = m.a0 + (m.a1 - m.a0) * u), (wide[from + n] = m.w * Math.pow(full, 0.55) + 1e-6), (high[from + n++] = m.h * Math.pow(full, 0.85));
       }
+      many[slot] = n;
     }
     let s = 0;
-    for (let i = 0; i < n; i++) {
+    for (let i = from; i < from + n; i++) {
       const q = around(a, mid[i]) / wide[i];
       if (q >= 1) continue;
       const r = high[i] * (1 - q * q) * (1 - q * q);
@@ -105,7 +109,7 @@ export function armAnatomy(d: Dims, P: BodyParams, sgn: number, whole = false): 
   return (p) => {
     const xa = sgn * p.x - d.shX;
     if (xa < -0.03 || xa > W + 0.01) return;
-    const dy = p.y - d.shoulderY, q = Math.hypot(dy, p.z);
+    const dy = p.y - d.shoulderY, q = hyp(dy, p.z);
     if (q < 1e-5) return;
     const a = Math.atan2(dy, p.z);
     let h = own * form(xa, a);
@@ -154,7 +158,7 @@ export function legAnatomy(d: Dims, P: BodyParams, sgn: number, whole = false): 
   return (p) => {
     const dn = d.hipY - p.y;
     if (dn < 0.05 || p.y < d.ankleY + 0.02) return;
-    const dx = (p.x - cx) * sgn, q = Math.hypot(dx, p.z);
+    const dx = (p.x - cx) * sgn, q = hyp(dx, p.z);
     if (q < 1e-5) return;
     const a = Math.atan2(p.z, dx);
     let h = 0;
@@ -176,16 +180,16 @@ export function legAnatomy(d: Dims, P: BodyParams, sgn: number, whole = false): 
 
 /** How high a belly drawn straight on the front or the back of the trunk stands at a point: from (x0, y0) to (x1, y1), `w` metres to either side. */
 function strap(x: number, y: number, x0: number, y0: number, x1: number, y1: number, w: number, h: number, ends = 0.75): number {
-  const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy);
+  const dx = x1 - x0, dy = y1 - y0, l = hyp(dx, dy);
   const u = ((x - x0) * dx + (y - y0) * dy) / (l * l);
   // (past its ends it is round)
-  const s = clamp(u, 0, 1), out = Math.hypot(x - x0 - s * dx, y - y0 - s * dy);
+  const s = clamp(u, 0, 1), out = hyp(x - x0 - s * dx, y - y0 - s * dy);
   const q = out / (w * (ends + (1 - ends) * Math.sin(Math.PI * s)));
   return q >= 1 ? 0 : h * (1 - q * q) * (1 - q * q);
 }
 /** A line cut along the same. */
 const cut = (x: number, y: number, x0: number, y0: number, x1: number, y1: number, w: number): number => {
-  const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy), u = ((x - x0) * dx + (y - y0) * dy) / (l * l);
+  const dx = x1 - x0, dy = y1 - y0, l = hyp(dx, dy), u = ((x - x0) * dx + (y - y0) * dy) / (l * l);
   const v = ((x - x0) * dy - (y - y0) * dx) / l;
   return Math.exp(-(v * v) / (w * w)) * smoothstep(-0.05, 0.2, u) * (1 - smoothstep(0.8, 1.05, u));
 };
@@ -273,7 +277,7 @@ function chart(x0: number, x1: number, nx: number, b0: number, b1: number, nb: n
 export function armRelief(d: Dims, P: BodyParams): (p: Vector3) => void {
   const f = armForm(d, P), h = chart(-0.01, d.wristX - d.shX, 88, -Math.PI, Math.PI, 60, (x, a) => FORM * f(x, a));
   return (p) => {
-    const dy = p.y - d.shoulderY, q = Math.hypot(dy, p.z);
+    const dy = p.y - d.shoulderY, q = hyp(dy, p.z);
     if (q < 1e-5) return;
     const k = 1 + h(p.x - d.shX, Math.atan2(dy, p.z)) / q;
     p.y = d.shoulderY + dy * k;
@@ -284,7 +288,7 @@ export function armRelief(d: Dims, P: BodyParams): (p: Vector3) => void {
 export function legRelief(d: Dims, P: BodyParams): (p: Vector3) => void {
   const f = legForm(d, P), h = chart(0.05, d.hipY - d.ankleY, 110, -Math.PI, Math.PI, 60, (x, a) => FORM * f(x, a));
   return (p) => {
-    const dx = p.x - d.hipX, q = Math.hypot(dx, p.z);
+    const dx = p.x - d.hipX, q = hyp(dx, p.z);
     if (q < 1e-5) return;
     const k = 1 + h(d.hipY - p.y, Math.atan2(p.z, dx)) / q;
     p.x = d.hipX + dx * k;
@@ -299,7 +303,7 @@ export function trunkCloth(P: BodyParams): (ax: number, y: number, z: number) =>
 export function trunkRelief(d: Dims, P: BodyParams): (p: Vector3) => void {
   const h = trunkCloth(P);
   return (p) => {
-    const r = Math.hypot(p.x, p.z);
+    const r = hyp(p.x, p.z);
     if (r < 1e-4) return;
     const k = 1 + h(Math.abs(p.x), p.y - d.hipY, p.z) / r;
     p.x *= k;

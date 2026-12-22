@@ -1,5 +1,6 @@
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, RGBAFormat, SRGBColorSpace, UnsignedByteType } from 'three';
 import type { MatKind } from './parts/types';
+import { hyp } from './core/math';
 
 /**
  * Procedural, tileable comic-style textures: one small hand-inked tile per
@@ -29,16 +30,24 @@ function h2(x: number, y: number, seed: number): number {
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 const sm = (t: number) => t * t * (3 - 2 * t);
 
+// the corners of the cells asked about, per noise (its cells and its seed): drawn once, asked for by every texel of the tile
+let lattices = new Map<number, Float64Array>();
 /** Value noise with fx × fy cells per tile (u, v in 0..1). */
 function noise(u: number, v: number, fx: number, fy: number, seed: number): number {
+  const id = fx + 256 * (fy + 256 * seed);
+  let at = lattices.get(id);
+  if (!at) {
+    lattices.set(id, (at = new Float64Array(fx * fy)));
+    for (let y = 0; y < fy; y++) for (let x = 0; x < fx; x++) at[y * fx + x] = h2(x, y, seed);
+  }
   const x = u * fx;
   const y = v * fy;
   const ix = Math.floor(x);
   const iy = Math.floor(y);
   const tx = sm(x - ix);
   const ty = sm(y - iy);
-  const x0 = mod(ix, fx), x1 = mod(ix + 1, fx), y0 = mod(iy, fy), y1 = mod(iy + 1, fy);
-  const a = h2(x0, y0, seed), b = h2(x1, y0, seed), c = h2(x0, y1, seed), d = h2(x1, y1, seed);
+  const x0 = mod(ix, fx), x1 = mod(ix + 1, fx), y0 = mod(iy, fy) * fx, y1 = mod(iy + 1, fy) * fx;
+  const a = at[y0 + x0], b = at[y0 + x1], c = at[y1 + x0], d = at[y1 + x1];
   return a + (b - a) * tx + (c - a) * ty + (a - b - c + d) * tx * ty;
 }
 function fbm(u: number, v: number, f: number, oct: number, seed: number): number {
@@ -63,7 +72,7 @@ function cells(u: number, v: number, f: number, seed: number, out: [number, numb
       const cx = ix + dx, cy = iy + dy;
       const px = cx + h2(mod(cx, f), mod(cy, f), seed);
       const py = cy + h2(mod(cx, f), mod(cy, f), seed + 91);
-      const d = Math.hypot(px - x, py - y);
+      const d = Math.sqrt((px - x) * (px - x) + (py - y) * (py - y));
       if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) f2 = d;
     }
   out[0] = f1;
@@ -105,9 +114,9 @@ function strokes(seed: number, sp: StrokeSpec): Float32Array {
     const x0 = Math.floor(x - r - 1), x1 = Math.ceil(x + r + 1), y0 = Math.floor(y - r - 1), y1 = Math.ceil(y + r + 1);
     for (let yy = y0; yy <= y1; yy++)
       for (let xx = x0; xx <= x1; xx++) {
-        const d = Math.hypot(xx + 0.5 - x, yy + 0.5 - y);
-        const c = a * sat(r + 0.6 - d);
-        if (c <= 0) continue;
+        const ex = xx + 0.5 - x, ey = yy + 0.5 - y, d = ex * ex + ey * ey;
+        if (d >= (r + 0.6) * (r + 0.6)) continue;
+        const c = a * sat(r + 0.6 - Math.sqrt(d));
         const i = mod(yy, SIZE) * SIZE + mod(xx, SIZE);
         if (c > out[i]) out[i] = c;
       }
@@ -282,7 +291,7 @@ const PATTERNS: Partial<Record<MatKind, Pattern>> = {
       const row = Math.floor(v * n);
       const x = fr(u * n + (row % 2) * 0.5) - 0.5;
       const y = fr(v * n) - 0.5;
-      const d = Math.hypot(x, y * 1.15);
+      const d = hyp(x, y * 1.15);
       const ring = 1 - ss(0.06, 0.13, Math.abs(d - 0.34));
       const lit = ring * ss(0.0, 0.3, -y) * 0.5;
       const hole = 1 - ss(0.12, 0.24, d);
@@ -377,9 +386,10 @@ export function normalsFromHeight(h: Float32Array, w: number, hgt: number, stren
   };
   for (let y = 0; y < hgt; y++)
     for (let x = 0; x < w; x++) {
-      const dx = (h[ix(x + 1, y)] - h[ix(x - 1, y)]) * strength;
-      const dy = (h[ix(x, y + 1)] - h[ix(x, y - 1)]) * strength;
-      const il = 1 / Math.hypot(dx, dy, 1);
+      const at = y * w + x, inner = x > 0 && x < w - 1 && y > 0 && y < hgt - 1;
+      const dx = (inner ? h[at + 1] - h[at - 1] : h[ix(x + 1, y)] - h[ix(x - 1, y)]) * strength;
+      const dy = (inner ? h[at + w] - h[at - w] : h[ix(x, y + 1)] - h[ix(x, y - 1)]) * strength;
+      const il = 1 / Math.sqrt(dx * dx + dy * dy + 1);
       const o = (y * w + x) * 4;
       out[o] = Math.round((-dx * il * 0.5 + 0.5) * 255);
       out[o + 1] = Math.round((dy * il * 0.5 + 0.5) * 255);
@@ -389,7 +399,16 @@ export function normalsFromHeight(h: Float32Array, w: number, hgt: number, stren
   return out;
 }
 
-const toSRGB = (x: number) => Math.round(255 * Math.pow(sat(x), 1 / 2.2));
+/** Linear 0 to 1 as an sRGB byte: `Math.round(255 * x ** (1 / 2.2))`, looked up (a guess, then up to where the next byte begins). */
+const STARTS = Float64Array.from({ length: 257 }, (_, v) => (v < 1 ? -Infinity : v > 255 ? Infinity : Math.pow((v - 0.5) / 255, 2.2)));
+const GUESS = Uint8Array.from({ length: 4097 }, (_, i) => Math.round(255 * Math.pow(Math.max(0, i - 0.01) / 4096, 1 / 2.2)));
+export function toSRGB(x: number): number {
+  if (!(x > 0)) return 0;
+  if (x >= 1) return 255;
+  let v = GUESS[(x * 4096) | 0];
+  while (x >= STARTS[v + 1]) v++;
+  return v;
+}
 const CACHE = new Map<string, TextureSet>();
 // smooth kinds have no texture of their own, but they do scuff
 const SCUFFED: Pattern = {
@@ -429,12 +448,12 @@ export function getTextures(kind: MatKind, wear = 0): TextureSet | null {
       const i = y * SIZE + x;
       let up = worn ? (p.light ?? 0.2) * worn[i] : 0;
       // ink is mixed by eye, not in linear light: otherwise a pen line dries to mid grey
-      let down = ink ? Math.pow(1 - (p.dark ?? 0.5) * ink[i], 2.2) : 1;
+      let down = ink && ink[i] ? Math.pow(1 - (p.dark ?? 0.5) * ink[i], 2.2) : 1;
       let sr = 1, sg = 1, sb = 1;
       if (level) {
         const u = (x + 0.5) / SIZE, v = (y + 0.5) / SIZE;
         up += (hard ? 0.3 : 0.1 + 0.03 * level) * scuff![i];
-        if (fray) down *= Math.pow(1 - (hard ? 0.55 : 0.5) * fray[i], 2.2);
+        if (fray && fray[i]) down *= Math.pow(1 - (hard ? 0.55 : 0.5) * fray[i], 2.2);
         // stains with an edge: brown on cloth, rust on metal
         const st = ss(0.64 - 0.05 * level, 0.69 - 0.05 * level, fbm(u, v, 3, 3, seed + 900));
         const sp = level > 1 ? ss(0.7, 0.73, fbm(u, v, 9, 2, seed + 901)) : 0;
@@ -454,6 +473,7 @@ export function getTextures(kind: MatKind, wear = 0): TextureSet | null {
       alb[i * 4 + 2] = toSRGB((o.b + up) * down * sb);
       alb[i * 4 + 3] = 255;
     }
+  lattices = new Map();
   set = { map: tex(alb, true), repeat: p.repeat };
   set.map.name = level ? `${kind}_ink_${level}` : `${kind}_ink`;
   CACHE.set(key, set);

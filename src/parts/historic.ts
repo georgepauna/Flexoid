@@ -1,7 +1,7 @@
 import { Matrix4, Vector3 } from 'three';
 import { BONE_COUNT, BONE_INDEX, BoneName, Skin } from '../core/bones';
 import { sweep } from '../core/builder';
-import { angDiff, clamp, DEG, lerp, noise1, smoothstep, TAU } from '../core/math';
+import { angDiff, clamp, DEG, lerp, noise1, smoothstep, TAU, hyp } from '../core/math';
 import { ball, box, cyl, facing, lathe, sheet, xf } from '../core/prims';
 import { Tube } from '../core/tube';
 import type { FlexoidConfig } from '../config';
@@ -602,7 +602,7 @@ function onSkirt(c: Ctx, o: SkirtOpts, theta: number, y: number, lift = 0): Pt {
   }
   let x = _p.x * grow + _n.x * gap;
   let z = _p.z * grow + _n.z * gap;
-  const r = Math.hypot(x, z) || 1e-6;
+  const r = hyp(x, z) || 1e-6;
   const cx = x / r;
   const cz = z / r;
   const need = outsideThighs(c, o)(cx, cz, y);
@@ -1286,7 +1286,7 @@ registerPart({
     const R1 = 1.9;
     // three sides pinned up against the crown: a point over the brow and one behind each ear
     const cock = (p: Vector3, a: number) => {
-      const r = Math.hypot(p.x, p.z);
+      const r = hyp(p.x, p.z);
       const k = clamp((r - 1) / (R1 - 1), 0, 1.15);
       let fold = Math.pow(0.5 + 0.5 * Math.cos(3 * (a - 30 * DEG)), 0.75);
       // a side that has come unpinned sags
@@ -1595,7 +1595,7 @@ registerPart({
     lathe(c.m('main'), prof, m, hd, { cols: 36, warp: dent });
     // a broad brim sloping down all round
     const bend = (p: Vector3, a: number) => {
-      const k = clamp((Math.hypot(p.x, p.z) - 1) / 0.7, 0, 1);
+      const k = clamp((hyp(p.x, p.z) - 1) / 0.7, 0, 1);
       if (c.torn) p.y -= 0.05 * k * k * near(a, 205 * DEG, 0.6);
     };
     brim(c, m, { r1: 1.7, y: (r) => 0.004 - 0.062 * Math.pow(Math.max(0, r - 1) / 0.7, 1.25), n: 7, cols: 44, edge: 'trim', sweat: 'strap', warp: bend, thick: 0.004 });
@@ -1694,7 +1694,7 @@ registerPart({
     const R1 = 1.62;
     // the brim is turned up behind and drawn out into a long point over the brow
     const peak = (p: Vector3, a: number) => {
-      const r = Math.hypot(p.x, p.z);
+      const r = hyp(p.x, p.z);
       const k = clamp((r - 1) / (R1 - 1), 0, 1.15);
       const f = Math.pow(near(a, FRONT, 1.5), 1.4);
       const rr = r * (1 + 0.5 * f * f * k) * (1 - 0.3 * (1 - f) * k);
@@ -2182,7 +2182,7 @@ function hung(c: Ctx, at: BeltAt, th: number, dy: number, lift = 0): Pt {
   // the hips stop a little way down: below that it hangs straight, off whichever is wider, belt line or hip
   const a = at(th, lift, 0);
   const b = at(th, lift, Math.max(dy, -0.055));
-  const base = Math.hypot(b.p.x, b.p.z) > Math.hypot(a.p.x, a.p.z) ? b : a;
+  const base = hyp(b.p.x, b.p.z) > hyp(a.p.x, a.p.z) ? b : a;
   const n = a.n.clone().setY(0).normalize();
   return { p: new Vector3(base.p.x, a.p.y + dy, base.p.z).addScaledVector(n, skirted), n };
 }

@@ -1,4 +1,4 @@
-import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
+import { clamp, DEG, lerp, smoothstep, TAU, hyp } from '../core/math';
 import { ArmPose, curve, Pose, rx, rz } from './pose';
 import { ClipDef } from './gait';
 import { at, HAMMER, unit } from './chores';
@@ -821,7 +821,7 @@ export const SOCIAL: Record<string, ClipDef> = {
         // a tall body's hand comes down to the spade where the blade is in the ground: it is no longer for it
         const T: V3 = [top[0](u) * b, Math.min(top[1](u) * b, ty + 0.99), top[2](u) * b];
         const dy = ty - T[1];
-        const hx = tip[0](u) - top[0](u), hz = tip[2](u) - top[2](u), h = Math.sqrt(Math.max(0.03, 1 - dy * dy)) / Math.hypot(hx, hz);
+        const hx = tip[0](u) - top[0](u), hz = tip[2](u) - top[2](u), h = Math.sqrt(Math.max(0.03, 1 - dy * dy)) / hyp(hx, hz);
         const D: V3 = unit([hx * h, dy, hz * h]);
         const k = apart(u);
         const low: V3 = [T[0] + D[0] * k, T[1] + D[1] * k, T[2] + D[2] * k];

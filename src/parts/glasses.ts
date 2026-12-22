@@ -1,6 +1,6 @@
 import { Matrix4, Vector3 } from 'three';
 import { sweep } from '../core/builder';
-import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
+import { clamp, DEG, lerp, smoothstep, TAU, hyp } from '../core/math';
 import { ball, box, lathe } from '../core/prims';
 import { faceInfo } from '../body/body';
 import { curve } from '../anim/pose';
@@ -125,8 +125,8 @@ export function clearHead(c: Ctx, p: Vector3, clear: number): Vector3 {
     head.surf(t, theta, _p, _n);
     theta += Math.atan2(p.z - cz, p.x) - Math.atan2(_p.z - cz, _p.x);
   }
-  const rs = Math.hypot(_p.x, _p.z - cz) + browEnd(c, t, theta) + clear;
-  const rp = Math.hypot(p.x, p.z - cz);
+  const rs = hyp(_p.x, _p.z - cz) + browEnd(c, t, theta) + clear;
+  const rp = hyp(p.x, p.z - cz);
   if (rp < rs) {
     p.x *= rs / rp;
     p.z = cz + ((p.z - cz) * rs) / rp;

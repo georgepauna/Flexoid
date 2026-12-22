@@ -3,6 +3,7 @@ import type { BoneName } from '../core/bones';
 import type { Rig } from '../core/rig';
 import { Contact, FLAT, onTread, Stairs, Terrain } from './contact';
 import { clipsOwn, forget, leg, shiftBone, Side, stepped, stepTo, stillOurs } from './legs';
+import { hyp } from '../core/math';
 
 /** What a `Planter` needs of a character: a `Flexoid` is one. */
 export interface Planted {
@@ -134,7 +135,7 @@ export class Planter {
   private heel(ankle: Vector3, ball: Vector3, out: Vector3): Vector3 {
     const j = this.f.rig.joints, K = this.f.rig.K;
     // the heel in the frame of the line from ankle to ball, as the foot is built
-    const ry = (j.LeftToes.y - j.LeftFoot.y) * K, rz = (j.LeftToes.z - j.LeftFoot.z) * K, r = Math.hypot(ry, rz);
+    const ry = (j.LeftToes.y - j.LeftFoot.y) * K, rz = (j.LeftToes.z - j.LeftFoot.z) * K, r = hyp(ry, rz);
     const hy = -j.LeftFoot.y * K, hz = -0.05 * K;
     const along = (hy * ry + hz * rz) / r, up = (hy * rz - hz * ry) / r;
     d.copy(ball).sub(ankle).normalize();
@@ -293,7 +294,7 @@ export class Planter {
       ankle.getWorldPosition(A).add(foot.off);
       // as long as the leg is, or as the clip itself has it stretched
       const len = (this.reach[foot.side === 'L' ? 0 : 1] = Math.max((hip.distanceTo(lower.getWorldPosition(T)) + T.distanceTo(ankle.getWorldPosition(v))) * 0.995, hip.distanceTo(v) + 1e-4));
-      const flat = Math.hypot(A.x - hip.x, A.z - hip.z);
+      const flat = hyp(A.x - hip.x, A.z - hip.z);
       if (flat < len) sink = Math.min(sink, A.y + Math.sqrt(len * len - flat * flat) - hip.y);
     }
     // let down a hand's breadth for a foot left behind, no more: past that the foot is dragged
@@ -316,7 +317,7 @@ export class Planter {
       A.y -= this.sink;
       // further than the leg is long: the foot comes along over the ground, and is held from where that leaves it
       upper.getWorldPosition(hip);
-      const len = this.reach[foot.side === 'L' ? 0 : 1], dy = A.y - hip.y, flat = Math.hypot(A.x - hip.x, A.z - hip.z), most = Math.sqrt(Math.max(len * len - dy * dy, 0));
+      const len = this.reach[foot.side === 'L' ? 0 : 1], dy = A.y - hip.y, flat = hyp(A.x - hip.x, A.z - hip.z), most = Math.sqrt(Math.max(len * len - dy * dy, 0));
       if (drag && flat > most + 1e-4 && flat > 1e-6) {
         const pull = (flat - most) / flat, px = (hip.x - A.x) * pull, pz = (hip.z - A.z) * pull;
         A.x += px;

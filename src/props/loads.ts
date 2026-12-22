@@ -1,6 +1,6 @@
 import { Matrix4, Vector3 } from 'three';
 import { sweep } from '../core/builder';
-import { DEG, TAU } from '../core/math';
+import { DEG, TAU, hyp } from '../core/math';
 import { ball, box, cyl, sheet, xf } from '../core/prims';
 import { reg } from './base';
 import { hung, PAIL, pail, sackLines } from './house';
@@ -232,8 +232,8 @@ reg({
     // a bow with its top on the shoulder: the front of it comes down through the fist, the back goes down behind as far
     const c = D(crest[0], crest[1] + R + 0.004, crest[2]), far = c.length(), y = c.clone().normalize(), lean = new Vector3(0, 1, 0).transformDirection(G), x = y.clone().cross(lean).normalize();
     // (plumb as the one who carries it stands: the fist of `CarryShoulder` is tipped back from the frame the sack is drawn in)
-    const up = lean.clone().applyAxisAngle(x, TILT), back = y.clone().addScaledVector(up, -y.dot(up)).normalize(), fall = (y.dot(up) * far) / (Math.hypot(far, E) - E), run = Math.sqrt(1 - fall * fall);
-    const line = Array.from({ length: 17 }, (_, i) => { const s = (i / 8 - 1) * (LEN / 2); return c.clone().addScaledVector(back, s * run).addScaledVector(up, -fall * (Math.hypot(s, E) - E)); });
+    const up = lean.clone().applyAxisAngle(x, TILT), back = y.clone().addScaledVector(up, -y.dot(up)).normalize(), fall = (y.dot(up) * far) / (hyp(far, E) - E), run = Math.sqrt(1 - fall * fall);
+    const line = Array.from({ length: 17 }, (_, i) => { const s = (i / 8 - 1) * (LEN / 2); return c.clone().addScaledVector(back, s * run).addScaledVector(up, -fall * (hyp(s, E) - E)); });
     sweep(m('handle'), line, (f) => R * (1 - 0.3 * Math.abs(2 * f - 1)), sk, { cols: 8, caps: true });
     if (worn >= 3) sweep(m('rope'), [line[11], line[12]], R + 0.004, sk, { cols: 8 });
     // a pail plumb under each end: a notch and a turn of rope on the pole, three cords down to the rim

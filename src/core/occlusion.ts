@@ -135,8 +135,9 @@ function field(geometries: BufferGeometry[], V: number, within?: number[]): ((x:
   const rows = ny * nz;
   const hit = new Uint8Array(rows);
   const mark = (x: number, y: number, z: number) => {
-    const row = Math.floor((y - oy) / V) + ny * Math.floor((z - oz) / V);
-    occ[Math.floor((x - ox) / V) + nx * row] = 255;
+    // (never under nought: cut off is rounded down)
+    const row = (((y - oy) / V) | 0) + ny * (((z - oz) / V) | 0);
+    occ[(((x - ox) / V) | 0) + nx * row] = 255;
     hit[row] = 1;
   };
   for (const g of geometries) {

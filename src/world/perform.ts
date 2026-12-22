@@ -12,6 +12,7 @@ import { Planter } from './plant';
 import type { Solid } from './ragdoll';
 import { Met, Rooms, steer } from './room';
 import { SKIN } from './solids';
+import { hyp } from '../core/math';
 
 /**
  * Flexoids that act in a place: told where to go, which way to face, what to look at and what to lay a hand on, they
@@ -478,7 +479,7 @@ export function wayRound(from: Vector3, to: Vector3, solids: Solid[], room = 0.3
         if (b.hx + g > 0 && b.hz + g > 0 && span(b, x0, z0, x1, z1, g) > 0) return Infinity;
         tight += span(b, x0, z0, x1, z1, ease[i] - SLACK);
       }
-      return Math.hypot(x1 - x0, z1 - z0) * (1 + TIGHT * tight);
+      return hyp(x1 - x0, z1 - z0) * (1 + TIGHT * tight);
     };
     const direct = leg(0, 1);
     if (direct <= from.distanceTo(to) + 1e-9) return [to.clone()];
@@ -509,7 +510,7 @@ export function wayRound(from: Vector3, to: Vector3, solids: Solid[], room = 0.3
       if (at < 0 || at === 1) break;
       done[at] = true;
       for (let i = 1; i < n; i++) {
-        if (done[i] || far[at] + Math.hypot(nodes[i][0] - nodes[at][0], nodes[i][1] - nodes[at][1]) >= far[i]) continue;
+        if (done[i] || far[at] + hyp(nodes[i][0] - nodes[at][0], nodes[i][1] - nodes[at][1]) >= far[i]) continue;
         const d = far[at] + leg(at, i);
         if (d < far[i]) (far[i] = d), (by[i] = at);
       }
@@ -983,7 +984,7 @@ export class Performer {
     led.to.set(x, y ?? this.cast.terrain.ground(x, z, this.at.y), z);
     led.yaw = yaw;
     const K = this.flexoid.rig.params.height / 1.75;
-    if (first || Math.hypot(x - this.at.x, z - this.at.z) > 3 * K) {
+    if (first || hyp(x - this.at.x, z - this.at.z) > 3 * K) {
       if (!this.fixed) this.at.copy(led.to), yaw !== null && (this.yaw = yaw), this.feet.reset();
       led.going.set(0, 0, 0);
       led.every = 0;
@@ -1952,13 +1953,13 @@ export class Performer {
     } else if (this.state === 'going' && this.bound) {
       let way = this.way;
       // a mark on the way is passed near it, the last one is gone to
-      while (way.length > 1 && Math.hypot(way[0].x - at.x, way[0].z - at.z) < 0.3 * K) this.passed = way.shift()!;
-      let near = Math.hypot(way[0].x - at.x, way[0].z - at.z);
+      while (way.length > 1 && hyp(way[0].x - at.x, way[0].z - at.z) < 0.3 * K) this.passed = way.shift()!;
+      let near = hyp(way[0].x - at.x, way[0].z - at.z);
       // (no nearer the next mark for a while: steered round the others to behind a solid, the way is found again from here)
       if (way[0] !== this.making || near < this.best - 0.01 * K) (this.making = way[0]), (this.best = near), (this.stall = 0);
       else if ((this.stall += dt) > 1.2 && !this.bound.straight && !this.clearTo(way[0])) {
         way = this.way = wayRound(at, this.goal, this.solids(), 0.34 * K, room.height);
-        (this.passed = null), (this.making = way[0]), (this.best = near = Math.hypot(way[0].x - at.x, way[0].z - at.z)), (this.stall = 0);
+        (this.passed = null), (this.making = way[0]), (this.best = near = hyp(way[0].x - at.x, way[0].z - at.z)), (this.stall = 0);
       }
       const d = _a.set(way[0].x - at.x, 0, way[0].z - at.z);
       let left = near;
@@ -2008,7 +2009,7 @@ export class Performer {
         // over the gap: the leap is up for as long as takes it to the other side at the speed it ran (`leap(far)`), and
         // what is left of the way is fitted to what is left of that time (no foot is down to slip), by a little
         if (!j.off) (j.off = true), (j.y = at.y), this.cast.tell({ kind: 'leapt', who: this });
-        speed = Math.min(1.15 * speed, Math.max(speed, Math.hypot(j.to.x - at.x, j.to.z - at.z) / Math.max(this.legs.flight, dt)));
+        speed = Math.min(1.15 * speed, Math.max(speed, hyp(j.to.x - at.x, j.to.z - at.z) / Math.max(this.legs.flight, dt)));
       } else if (j && (j.off || (j.t += dt) > 0.8)) this.jump = null; // (down again; or the legs never found the foot for it)
       const go = fast ? 0 : Math.max(speed, Math.min(asked, 0.3 * K));
       room.going.set(Math.sin(this.yaw) * go, 0, Math.cos(this.yaw) * go);
@@ -2178,12 +2179,12 @@ export class Performer {
     if (g) {
       seen = spot(g.on, _c);
       const from = this.eyes(_d), dx = seen.x - from.x, dz = seen.z - from.z;
-      let to = wrap(Math.atan2(dx, dz) - this.yaw) / DEG, dip = Math.atan2(from.y - seen.y, Math.hypot(dx, dz)) / DEG;
+      let to = wrap(Math.atan2(dx, dz) - this.yaw) / DEG, dip = Math.atan2(from.y - seen.y, hyp(dx, dz)) / DEG;
       // (one that lies has its own left, ahead and up: where the thing is, is asked in those)
       if (lying) {
         const m = this.lain.matrixWorld.elements, way = _lw.copy(seen).sub(from);
         const x = way.x * m[0] + way.y * m[1] + way.z * m[2], y = way.x * m[4] + way.y * m[5] + way.z * m[6], z = way.x * m[8] + way.y * m[9] + way.z * m[10];
-        (to = Math.atan2(x, z) / DEG), (dip = Math.atan2(-y, Math.hypot(x, z)) / DEG);
+        (to = Math.atan2(x, z) / DEG), (dip = Math.atan2(-y, hyp(x, z)) / DEG);
       }
       // (not at what is behind it; and once it has let go, not again until that is well round to the side)
       if (Math.abs(to) < (this.lost ? 110 : 128)) {
@@ -2493,10 +2494,10 @@ export class Performer {
     // the shoulder, and hardly to what is over it (nobody bows to reach up). Measured in the plane of the way to
     // the thing and the vertical.
     const rise = to.y / long, most = rise > 0 ? BOW.level + (BOW.up - BOW.level) * ease(clamp01(rise / 0.5)) : BOW.level + (BOW.down - BOW.level) * ease(clamp01((-rise - 0.1) / 0.5));
-    const level = Math.hypot(to.x, to.z) || 1, hx = to.x / level, hz = to.z / level, waist = f.getBone('Spine').getWorldPosition(_e);
+    const level = hyp(to.x, to.z) || 1, hx = to.x / level, hz = to.z / level, waist = f.getBone('Spine').getWorldPosition(_e);
     const rx = s.x - waist.x, rz = s.z - waist.z, ra = rx * hx + rz * hz, ru = Math.max(0.2 * K, s.y - waist.y), rs = rz * hx - rx * hz;
     const tx = at.x - waist.x, tz = at.z - waist.z, ta = tx * hx + tz * hz, tu = at.y - waist.y, ts = tz * hx - tx * hz;
-    const far = (t: number) => Math.hypot(ta - (ra * Math.cos(t) + ru * Math.sin(t)), tu - (ru * Math.cos(t) - ra * Math.sin(t)), ts - rs);
+    const far = (t: number) => hyp(ta - (ra * Math.cos(t) + ru * Math.sin(t)), tu - (ru * Math.cos(t) - ra * Math.sin(t)), ts - rs);
     let bow = most;
     if (far(bow) <= reach) {
       let lo = 0;

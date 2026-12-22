@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { addGrid, Sink } from '../core/builder';
 import { BONE_COUNT, BONE_INDEX, Skin, skinMirror } from '../core/bones';
-import { clamp, lerp, smoothstep } from '../core/math';
+import { clamp, lerp, smoothstep, hyp } from '../core/math';
 import { HOLLOW, hipsSolid } from '../core/seat';
 import { leave, onto, smin, solid } from '../core/solid';
 import { makeRing, Tube } from '../core/tube';
@@ -230,7 +230,7 @@ export function lower(c: Ctx, o: LowerOpts) {
     }
     const len = (src: Float64Array, at: number, m: number): number => {
       cum[0] = 0;
-      for (let k = 1, a = at + 3; k <= m; k++, a += 3) cum[k] = cum[k - 1] + Math.hypot(src[a] - src[a - 3], src[a + 1] - src[a - 2], src[a + 2] - src[a - 1]);
+      for (let k = 1, a = at + 3; k <= m; k++, a += 3) cum[k] = cum[k - 1] + hyp(src[a] - src[a - 3], src[a + 1] - src[a - 2], src[a + 2] - src[a - 1]);
       return cum[m];
     };
     const cum = new Float64Array(Math.max(MA, MB) + 1);

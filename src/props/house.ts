@@ -1,7 +1,7 @@
 import { Matrix4, PlaneGeometry, Quaternion, Vector3 } from 'three';
 import { Skin } from '../core/bones';
 import { addGeometry, Sink, sweep } from '../core/builder';
-import { clamp, DEG, TAU } from '../core/math';
+import { clamp, DEG, TAU, hyp } from '../core/math';
 import { ball, box, cyl, lathe, xf } from '../core/prims';
 import { SLUNG } from '../hold';
 import { arc, circle, cut, DEFS, EDGE, FLAT, PALM, PropKind, reg, ring, rod } from './base';
@@ -395,7 +395,7 @@ export function pail(m: (channel: string) => Sink, sk: Skin, at: Matrix4, worn: 
   // a groove between each two staves, and one chipped at the rim when it is worn
   const stave = (q: Vector3, a: number) => {
     const i = Math.round((a / TAU) * 24), n = Math.floor(i / 2);
-    if (i % 2 && Math.hypot(q.x, q.z) > R0 - 0.02 * k) (q.x *= 0.965), (q.z *= 0.965);
+    if (i % 2 && hyp(q.x, q.z) > R0 - 0.02 * k) (q.x *= 0.965), (q.z *= 0.965);
     if (worn >= 2 && n === 4 && q.y > H - 0.01) q.y -= 0.02;
     if (worn >= 3 && n === 9 && q.y > H - 0.01) q.y -= 0.035;
   };
@@ -798,7 +798,7 @@ reg({
     const trace: [number, number][] = [[-0.032, 0], [-0.02, 0.002], [-0.014, -0.004], [-0.008, 0.013], [-0.002, -0.01], [0.004, 0.004], [0.013, 0], [0.019, 0.003], [0.032, 0.001]];
     for (let i = 1; i < trace.length; i++) {
       const [ax, ay] = trace[i - 1], [bx, by] = trace[i];
-      flat('lines', (ax + bx) / 2, C + 0.001 + (ay + by) / 2, Z + 0.0005, Math.hypot(bx - ax, by - ay) + 0.0012, 0.0019, Math.atan2(by - ay, bx - ax));
+      flat('lines', (ax + bx) / 2, C + 0.001 + (ay + by) / 2, Z + 0.0005, hyp(bx - ax, by - ay) + 0.0012, 0.0019, Math.atan2(by - ay, bx - ax));
     }
     for (const [i, w] of [0.012, 0.007, 0.016, 0.009].entries()) on(-0.032 + i * 0.017, C - 0.019, w, 0.0045);
     if (worn >= 2) {

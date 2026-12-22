@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { BONE_COUNT, BONE_INDEX, LAP_BEND, LAP_TURN, Skin } from '../core/bones';
 import { LoftOpts } from '../core/builder';
-import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
+import { clamp, DEG, lerp, smoothstep, TAU, hyp } from '../core/math';
 import { loft, sweep } from '../core/builder';
 import { ball, facing, sheet } from '../core/prims';
 import { Dims, TubeName } from '../core/rig';
@@ -90,7 +90,7 @@ export function skinAt(tube: Tube, t: number): Skin {
 
 type Off = number | ((k: number, theta: number, t: number) => number);
 const tubeOf = (c: Ctx, tube: Tube | TubeName): Tube => (typeof tube === 'string' ? c.t[tube] : tube);
-const extent = (g: Ring, cs: number, sn: number) => g.c.x * cs + g.c.z * sn + Math.hypot((cs >= 0 ? g.r[0] : g.r[1]) * cs, (sn >= 0 ? g.r[2] : g.r[3]) * sn);
+const extent = (g: Ring, cs: number, sn: number) => g.c.x * cs + g.c.z * sn + hyp((cs >= 0 ? g.r[0] : g.r[1]) * cs, (sn >= 0 ? g.r[2] : g.r[3]) * sn);
 
 /**
  * Wearing ease: a little extra gap that lets cloth hang between two torso
@@ -278,7 +278,7 @@ export function shoulderCloth(c: Ctx, gap: (theta: number, t: number, ax: number
   const pts = g.pos.map((p, v) => {
     const x = Math.abs(p.x), k = gap(g.th[v], g.t[v], x), nr = g.nor[v];
     const y = p.y + nr.y * k - d.shoulderY, z = p.z + nr.z * k;
-    return [(x + nr.x * k - X0) / DX, (Math.atan2(y, z) / TAU) * NA, Math.hypot(y, z)];
+    return [(x + nr.x * k - X0) / DX, (Math.atan2(y, z) / TAU) * NA, hyp(y, z)];
   });
   const tri = (a: number, b: number, e: number) => {
     if (g.past[a] > 0.002 || g.past[b] > 0.002 || g.past[e] > 0.002) return;
@@ -333,7 +333,7 @@ export function sleeveTube(c: Ctx, channel: string, tube: Tube, to: number, off:
     warp: (p) => {
       const x = Math.abs(p.x);
       if (!cloth || x > d.shX + 0.095) return;
-      const dy = p.y - d.shoulderY, q = Math.hypot(dy, p.z), r = cloth(x, Math.atan2(dy, p.z));
+      const dy = p.y - d.shoulderY, q = hyp(dy, p.z), r = cloth(x, Math.atan2(dy, p.z));
       if (r <= q || q < 1e-5) return;
       p.y = d.shoulderY + (dy * r) / q;
       p.z *= r / q;
@@ -355,7 +355,7 @@ export function armholeSeam(c: Ctx, channel: string, off: (theta: number, t: num
     const th = (k / N) * TAU, t = c.t.armL.tOf(seamAt(d, th));
     c.t.armL.surf(t, th, p, n);
     p.addScaledVector(n, off(th, t));
-    return Math.max(Math.hypot(p.y - d.shoulderY, p.z), c.shoulderCloth?.(seamAt(d, th), th) ?? 0) + 0.0006;
+    return Math.max(hyp(p.y - d.shoulderY, p.z), c.shoulderCloth?.(seamAt(d, th), th) ?? 0) + 0.0006;
   });
   c.sides((side, sgn) => {
     if (only && side !== only) return;
@@ -426,14 +426,14 @@ export function shoulderCaps(c: Ctx, channel: string, offset: number | ((ax: num
         p.copy(_a).addScaledVector(_d, cloth(th, t, Math.abs(_a.x)) - (body ? 0 : 0.003 * (1 - smoothstep(0, 0.003, h))));
         // past the seam it goes under the sleeve
         if (!whole && past <= 0) {
-          const dy = p.y - d.shoulderY, q = Math.hypot(dy, p.z), under = q > 1e-5 && q < 0.13 ? 0.008 * smoothstep(0.004, 0.012, Math.abs(p.x) - seamAt(d, Math.atan2(dy, p.z))) : 0;
+          const dy = p.y - d.shoulderY, q = hyp(dy, p.z), under = q > 1e-5 && q < 0.13 ? 0.008 * smoothstep(0.004, 0.012, Math.abs(p.x) - seamAt(d, Math.atan2(dy, p.z))) : 0;
           p.y -= (dy / (q || 1)) * under;
           p.z -= (p.z / (q || 1)) * under;
         }
         if (past > 0) {
           // past where it lands on the arm the cap goes under the sleeve for good, as the skin does under the arm's
           const dy = p.y - d.shoulderY;
-          const q = Math.hypot(dy, p.z);
+          const q = hyp(dy, p.z);
           const dive = Math.min(0.012 * smoothstep(0, 0.015, past), q * 0.5);
           if (q > 1e-5) {
             p.y -= (dy / q) * dive;
@@ -690,12 +690,12 @@ export function outsideThighs(c: Ctx, o: SkirtOpts): (cx: number, cz: number, y:
     // nearest of the lines that touch them does, which is less wherever it does not go through the middle of a thigh:
     // 2 cm at the front corners, where a coat's fronts hang
     const ux = Math.abs(cx);
-    const across = ux * d.hipX + Math.hypot(rx * ux, (cz >= 0 ? zf : zb) * cz) + clear;
+    const across = ux * d.hipX + hyp(rx * ux, (cz >= 0 ? zf : zb) * cz) + clear;
     let need = across;
     if (hard < 1) {
       for (const [fc, fs] of FAN) {
         const ax = ux * fc - cz * fs, az = cz * fc + ux * fs;
-        need = Math.min(need, (Math.abs(ax) * d.hipX + Math.hypot(rx * ax, (az >= 0 ? zf : zb) * az) + clear) / fc);
+        need = Math.min(need, (Math.abs(ax) * d.hipX + hyp(rx * ax, (az >= 0 ? zf : zb) * az) + clear) / fc);
       }
       need = lerp(need, across, hard);
     }
@@ -790,7 +790,7 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
       seats.set(theta, (m = new Float32Array(SEAT_ROWS + 1)));
       for (let i = SEAT_ROWS; i >= 0; i--) {
         torso.surf((widest * i) / SEAT_ROWS, theta, _q, _n);
-        m[i] = Math.max(i === 0 ? 0 : Math.hypot(_q.x, _q.z), i < SEAT_ROWS ? m[i + 1] : 0);
+        m[i] = Math.max(i === 0 ? 0 : hyp(_q.x, _q.z), i < SEAT_ROWS ? m[i + 1] : 0);
       }
     }
     const u = k * SEAT_ROWS, i = Math.min(SEAT_ROWS - 1, Math.floor(u));
@@ -827,12 +827,12 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
     // and what is worn under a skirt lies on it, thick trousers further out over the cheeks than thin ones. From where
     // the seat is fullest the cloth hangs: it does not go in under it
     if (y < hipsY + 0.03) {
-      const now = Math.hypot(x, z), cheeks = seatRoom * smoothstep(hipsY + 0.03, hipsY - 0.03, y) * smoothstep(0, -0.6, z / now);
+      const now = hyp(x, z), cheeks = seatRoom * smoothstep(hipsY + 0.03, hipsY - 0.03, y) * smoothstep(0, -0.6, z / now);
       const rs = y < hipsY ? seatOut(theta, Math.max(0, torso.tOf(y)) / widest) + gap + cheeks : now + cheeks;
       if (rs > now) (x *= rs / now), (z *= rs / now);
     }
     // never let a thigh show through: stay outside both legs at this height
-    const r = Math.hypot(x, z) || 1e-6;
+    const r = hyp(x, z) || 1e-6;
     const cx = x / r;
     const cz = z / r;
     const need = thighs(cx, cz, y);
@@ -871,7 +871,7 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
     // off the leg, so that it comes down on a lifted thigh and hangs from the knee. Passing from one piece to the next
     // by degrees as well would be eight bones to a point between the legs, where a mesh has four.
     const soft = smoothstep(kneeY + 0.03, kneeY - 0.16, p.y);
-    const r = Math.hypot(p.x, p.z) || 1, bx = p.x - (shift * p.x) / r, bz = p.z - (shift * p.z) / r;
+    const r = hyp(p.x, p.z) || 1, bx = p.x - (shift * p.x) / r, bz = p.z - (shift * p.z) / r;
     const front = o.sweep ? o.sweep * smoothstep(-0.5, -0.08, Math.atan2(p.z, Math.abs(p.x) - d.hipX)) : 0;
     const hard = lapness * (1 - front) * smoothstep(-0.04, 0.01, bz);
     // (what lies on a leg is the leg's alone: a twenty-fifth of it left with the hips is a centimetre into a thigh that is level)
@@ -965,7 +965,7 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
       }
       if (!ft && !fv) return;
       // an edge that crosses cells has to clear their ridges
-      const r = Math.hypot(out.x, out.z) || 1;
+      const r = hyp(out.x, out.z) || 1;
       const nx = out.x / r;
       const nz = out.z / r;
       const dv = 1 / on.rows;

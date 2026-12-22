@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { BONE_COUNT, Skin } from '../core/bones';
-import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
+import { clamp, DEG, lerp, smoothstep, TAU, hyp } from '../core/math';
 import { sheet } from '../core/prims';
 import type { Ctx } from './types';
 import { seamAt, shoulderGrid } from './util';
@@ -28,8 +28,8 @@ export function drape(c: Ctx, gap: number, arm: number, from: number): Drape {
   // how far out the cloth is, by direction and elevation from a point between the shoulders
   type P3 = [number, number, number];
   const to = (p: Vector3): P3 => {
-    const y = p.y - Y0, h = Math.hypot(p.x, p.z);
-    return [(Math.atan2(p.z, p.x) / TAU) * NA, ((Math.atan2(y, h) - E0) / (E1 - E0)) * (NE - 1), Math.hypot(h, y)];
+    const y = p.y - Y0, h = hyp(p.x, p.z);
+    return [(Math.atan2(p.z, p.x) / TAU) * NA, ((Math.atan2(y, h) - E0) / (E1 - E0)) * (NE - 1), hyp(h, y)];
   };
   const tri = (a: P3, b: P3, e: P3) => {
     const wrap = (x: number) => x - NA * Math.round((x - a[0]) / NA), ba = wrap(b[0]), ea = wrap(e[0]);

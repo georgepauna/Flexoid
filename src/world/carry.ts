@@ -6,6 +6,7 @@ import type { Hand } from '../hold';
 import type { ClipName } from '../anim/clips';
 import { Carryable, carryWay, CarryWay } from './contact';
 import { handEnd, handTo, leanTrunk } from './legs';
+import { hyp } from '../core/math';
 
 /** What carrying needs of a character: a `Flexoid` is one. */
 export interface Bearer {
@@ -33,7 +34,7 @@ const UPPER = 0.045, FORE = 0.036, PALM = 0.03;
 /** How deep a ball is in a box of half sizes `half` about the origin, `at` in the box's own frame: over 0 it is inside. */
 function into(at: Vector3, r: number, half: Vector3): number {
   const dx = Math.abs(at.x) - half.x, dy = Math.abs(at.y) - half.y, dz = Math.abs(at.z) - half.z;
-  const out = Math.hypot(Math.max(dx, 0), Math.max(dy, 0), Math.max(dz, 0));
+  const out = hyp(Math.max(dx, 0), Math.max(dy, 0), Math.max(dz, 0));
   return r - (out > 0 ? out : Math.max(dx, dy, dz));
 }
 /** The deepest a limb gets into it: a capsule from `a` to `b`, both in the box's frame. */

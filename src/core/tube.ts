@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { Skin, skinMirror } from './bones';
-import { clamp, spow } from './math';
+import { clamp } from './math';
 
 /**
  * A Tube is a parametric body segment: a stack of super-elliptic rings along a
@@ -28,17 +28,47 @@ export interface Ring {
   s: number;
 }
 
+/** A place along a tube: its ring, and the two beside it that tell which way the surface leans there. */
+export interface Rings {
+  t: number;
+  own: Ring;
+  before: Ring;
+  after: Ring;
+}
+/**
+ * An angle round a tube, and the ones a little further on and a little further back, for `surfOn`: of each its cosine
+ * and sine and the logarithms of their sizes, by which a ring raises them to a power for a fraction of what `Math.pow` takes.
+ */
+export function angles(theta: number, out = new Float64Array(12)): Float64Array {
+  for (let k = 0; k < 3; k++) {
+    const a = theta + (k === 0 ? 0 : k === 1 ? 4e-3 : -4e-3), c = Math.cos(a), s = Math.sin(a);
+    out[k * 4] = c;
+    out[k * 4 + 1] = s;
+    out[k * 4 + 2] = Math.log(Math.abs(c));
+    out[k * 4 + 3] = Math.log(Math.abs(s));
+  }
+  return out;
+}
+
 export const makeRing = (): Ring => ({ c: new Vector3(), r: new Float64Array(4), e: 2, eb: 2, s: 0 });
 
 const CH = 9; // cx cy cz r0² r1² r2² r3² e eb
 const _f = new Float64Array(CH);
 const _ring = makeRing();
-const _ringA = makeRing();
-const _ringB = makeRing();
+const _rings: Rings = { t: 0, own: makeRing(), before: makeRing(), after: makeRing() };
+const _angles = new Float64Array(12);
+const _one = new Float64Array(4);
 const _a = new Vector3();
 const _b = new Vector3();
 const _c = new Vector3();
 const _d = new Vector3();
+
+function onRing(ring: Ring, u: Vector3, v: Vector3, at: Float64Array, k: number, out: Vector3): Vector3 {
+  const c = at[k], s = at[k + 1], p = 2 / (s >= 0 ? ring.e : ring.eb), { r, c: m } = ring;
+  const a = c >= 0 ? r[0] * (p === 1 ? c : Math.exp(p * at[k + 2])) : r[1] * (p === 1 ? c : -Math.exp(p * at[k + 2]));
+  const b = s >= 0 ? r[2] * (p === 1 ? s : Math.exp(p * at[k + 3])) : r[3] * (p === 1 ? s : -Math.exp(p * at[k + 3]));
+  return out.set(m.x + u.x * a + v.x * b, m.y + u.y * a + v.y * b, m.z + u.z * a + v.z * b);
+}
 
 export class Tube {
   readonly n: number;
@@ -174,17 +204,21 @@ export class Tube {
 
   /** Point on a ring. */
   static ringPoint(ring: Ring, u: Vector3, v: Vector3, theta: number, out: Vector3): Vector3 {
-    const c = Math.cos(theta);
-    const s = Math.sin(theta);
-    const p = 2 / (s >= 0 ? ring.e : ring.eb);
-    const a = (c >= 0 ? ring.r[0] : ring.r[1]) * spow(c, p);
-    const b = (s >= 0 ? ring.r[2] : ring.r[3]) * spow(s, p);
-    return out.copy(ring.c).addScaledVector(u, a).addScaledVector(v, b);
+    const c = (_one[0] = Math.cos(theta)), s = (_one[1] = Math.sin(theta));
+    _one[2] = Math.log(Math.abs(c));
+    _one[3] = Math.log(Math.abs(s));
+    return onRing(ring, u, v, _one, 0, out);
   }
 
   /** Point of the surface on a ring of this tube: the ring's own point, and whatever relief lies over it. */
   point(ring: Ring, theta: number, out: Vector3): Vector3 {
     Tube.ringPoint(ring, this.u, this.v, theta, out);
+    if (this.relief) this.relief(out);
+    return out;
+  }
+  /** The same, by an angle worked out before (`angles`, from place `k`). */
+  private pointAt(ring: Ring, at: Float64Array, k: number, out: Vector3): Vector3 {
+    onRing(ring, this.u, this.v, at, k, out);
     if (this.relief) this.relief(out);
     return out;
   }
@@ -195,16 +229,26 @@ export class Tube {
 
   /** Surface point and outward unit normal. */
   surf(t: number, theta: number, outP: Vector3, outN: Vector3): void {
+    this.surfOn(this.rings(t, _rings), angles(theta, _angles), outP, outN);
+  }
+
+  /** The rings `surf` needs for a place along the tube: its own, and one close by to either side. A loft, whose columns all cross the same rows, has them once a row. */
+  rings(t: number, out: Rings = { t, own: makeRing(), before: makeRing(), after: makeRing() }): Rings {
     const et = 2e-3;
-    const eh = 4e-3;
-    const ring = this.ring(t, _ring);
-    this.point(ring, theta, outP);
-    this.point(ring, theta + eh, _a);
-    this.point(ring, theta - eh, _b);
-    const t0 = Math.max(0, t - et);
-    const t1 = Math.min(1, t + et);
-    this.point(this.ring(t0, _ringA), theta, _c);
-    this.point(this.ring(t1, _ringB), theta, _d);
+    out.t = t;
+    this.ring(t, out.own);
+    this.ring(Math.max(0, t - et), out.before);
+    this.ring(Math.min(1, t + et), out.after);
+    return out;
+  }
+
+  surfOn(r: Rings, a: Float64Array, outP: Vector3, outN: Vector3): void {
+    const ring = r.own, t = r.t;
+    this.pointAt(ring, a, 0, outP);
+    this.pointAt(ring, a, 4, _a);
+    this.pointAt(ring, a, 8, _b);
+    this.pointAt(r.before, a, 0, _c);
+    this.pointAt(r.after, a, 0, _d);
     _a.sub(_b); // d/dtheta
     _d.sub(_c); // d/dt
     outN.crossVectors(_a, _d);

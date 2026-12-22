@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { clamp } from './math';
+import { clamp, hyp } from './math';
 import { makeRing, Ring, Tube } from './tube';
 
 // The body as one solid: each tube a field that is negative inside it and grows with the distance outside, and two
@@ -13,12 +13,14 @@ export const smin = (a: number, b: number, k: number): number => {
 
 /** How far outside a ring a point of its plane is, along the line from the ring's middle (negative inside): `du`, `dv` from the middle along the ring's axes. */
 function off(r: Ring, du: number, dv: number): number {
-  const q = Math.hypot(du, dv);
+  const q = hyp(du, dv);
   const ru = du >= 0 ? r.r[0] : r.r[1], rv = dv >= 0 ? r.r[2] : r.r[3];
   if (ru < 1e-6 || rv < 1e-6) return q;
   if (q < 1e-9) return -Math.min(ru, rv);
   const e = dv >= 0 ? r.e : r.eb, x = Math.abs(du) / ru, y = Math.abs(dv) / rv;
-  return q * (1 - 1 / (e === 2 ? Math.hypot(x, y) : Math.pow(Math.pow(x, e) + Math.pow(y, e), 1 / e)));
+  // (on an axis the powers undo each other)
+  if (x === 0 || y === 0) return q * (1 - 1 / (x + y));
+  return q * (1 - 1 / (e === 2 ? hyp(x, y) : Math.pow(Math.pow(x, e) + Math.pow(y, e), 1 / e)));
 }
 
 /** A tube as a solid: how far outside its rings a point is (`off`), and past an end that closes in a point, how far from that point. */

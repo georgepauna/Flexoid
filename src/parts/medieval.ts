@@ -1,6 +1,6 @@
 import { Matrix4, Vector3 } from 'three';
 import { sweep } from '../core/builder';
-import { clamp, DEG, lerp, noise1, smoothstep, TAU } from '../core/math';
+import { clamp, DEG, lerp, noise1, smoothstep, TAU, hyp } from '../core/math';
 import { ball, facing, lathe } from '../core/prims';
 import { Skin } from '../core/bones';
 import type { FlexoidConfig } from '../config';
@@ -476,7 +476,7 @@ registerPart({
     brim(c, m, {
       r1: 1.5, y: (r) => 0.002 - 0.012 * (r - 1), n: 6, cols: 44, edge: 'trim', sweat: 'strap', thick: 0.004,
       warp: (p, a) => {
-        const k = clamp((Math.hypot(p.x, p.z) - 1) / 0.5, 0, 1), e = Math.pow(Math.abs(Math.sin(a)), 4);
+        const k = clamp((hyp(p.x, p.z) - 1) / 0.5, 0, 1), e = Math.pow(Math.abs(Math.sin(a)), 4);
         p.z *= 1 + 0.3 * k * e;
         p.x *= 1 - 0.16 * k * (1 - e);
         p.y += (c.torn && Math.sin(a) < 0 ? -0.03 : 0.062) * k * k * e - 0.012 * k * (1 - e);
@@ -684,7 +684,7 @@ registerPart({
     const hs = c.d.hs, GAP = gapOf(c, lineOf(c)), m = bandFrame(c, lineOf(c), GAP, { tilt: -4 }), hd = c.rigid('Head');
     const up = c.torn ? 0.02 : 0.105;
     const turned = (p: Vector3, a: number) => {
-      const r = Math.hypot(p.x, p.z), k = clamp((r - 1) / 0.75, 0, 1), front = Math.max(0, Math.sin(a)) ** 2;
+      const r = hyp(p.x, p.z), k = clamp((r - 1) / 0.75, 0, 1), front = Math.max(0, Math.sin(a)) ** 2;
       // the front goes up and in against the crown; the back and the sides droop a little
       p.y += up * front * k ** 1.2 - 0.022 * (1 - front) * k * k;
       const rr = r * (1 - 0.2 * front * k * (up / 0.105));
@@ -857,7 +857,7 @@ registerPart({
       cols: N * 6,
       arc: c.torn ? [FRONT + 0.25, FRONT + TAU - 0.25] : undefined,
       warp: (q, a) => {
-        const k = (Math.hypot(q.x, q.z) - r0) / W;
+        const k = (hyp(q.x, q.z) - r0) / W;
         q.y += 0.014 * k * Math.sin(a * N) - limp * k * k;
       },
     });

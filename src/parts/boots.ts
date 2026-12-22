@@ -1,7 +1,7 @@
 import { Matrix4, Vector3 } from 'three';
 import { BoneName, Skin } from '../core/bones';
 import { LoftOpts, Sink, sweep } from '../core/builder';
-import { clamp, DEG, lerp, noise1, smoothstep, spow, TAU } from '../core/math';
+import { clamp, DEG, lerp, noise1, smoothstep, spow, TAU, hyp } from '../core/math';
 import { ball, box, facing } from '../core/prims';
 import { makeRing, Tube } from '../core/tube';
 import { Cover, Ctx, registerPart, Side } from './types';
@@ -334,7 +334,7 @@ export function rim(sh: Shoe, n: number, out: number, height: (z: number) => num
   for (let i = 0; i < M; i++) {
     const a = raw[i];
     const b = raw[(i + 1) % M];
-    acc.push(acc[i] + Math.hypot(b.x - a.x, b.z - a.z));
+    acc.push(acc[i] + hyp(b.x - a.x, b.z - a.z));
   }
   const total = acc[M];
   const cx = sh.c.d.hipX * sh.sgn;

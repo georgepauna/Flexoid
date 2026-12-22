@@ -6,6 +6,7 @@ import type { Flexoid } from '../Flexoid';
 import { stumpsOf } from '../limbs';
 import { FLAT, Terrain } from './contact';
 import { clampHip, clipsOwn, forget, madeOf } from './legs';
+import { hyp } from '../core/math';
 
 /**
  * The points of the doll: each on a joint of the rig, with the size of the ball that lies on the ground there
@@ -373,8 +374,8 @@ export class Ragdoll {
       if (this.short[end]) continue;
       const up = a.copy(P[end].at).sub(P[mid].at), tall = up.y / up.length();
       b.copy(P[mid].at).sub(P[root].at);
-      if (Math.hypot(b.x, b.z) > 0.4 * b.length()) up.copy(b);
-      const flat = Math.hypot(up.x, up.z);
+      if (hyp(b.x, b.z) > 0.4 * b.length()) up.copy(b);
+      const flat = hyp(up.x, up.z);
       if (tall < 0.75 || flat < 1e-6 || P[mid].at.y - ground.ground(P[mid].at.x, P[mid].at.z, P[mid].at.y) > P[mid].radius + 0.03 * s) continue;
       standing = true;
       P[end].at.x += (up.x / flat) * TOPPLE * s * STEP * STEP;
@@ -439,7 +440,7 @@ export class Ragdoll {
       const y = ground.ground(p.at.x, p.at.z, p.at.y) + p.radius;
       if (p.at.y >= y) return;
       // it is rubbed to a stop as hard as it is pressed down, and does not spring back up
-      const prev = this.prev[i], slid = Math.hypot(p.at.x - prev.x, p.at.z - prev.z);
+      const prev = this.prev[i], slid = hyp(p.at.x - prev.x, p.at.z - prev.z);
       const held = rub && slid > 1e-9 ? Math.min((GRIP * (y - p.at.y)) / slid, 1) : 0;
       p.at.x -= (p.at.x - prev.x) * held;
       p.at.z -= (p.at.z - prev.z) * held;
@@ -479,7 +480,7 @@ export class Ragdoll {
       else if (ex < ez) (n.set(cs, 0, -sn).multiplyScalar(lx < 0 ? -1 : 1), (depth = ex));
       else (n.set(sn, 0, cs).multiplyScalar(lz < 0 ? -1 : 1), (depth = ez));
     } else {
-      const far = Math.hypot(dx, dz), side = solid.radius + r - far;
+      const far = hyp(dx, dz), side = solid.radius + r - far;
       if (side <= 0) return;
       if (top <= side) (n.set(0, 1, 0), (depth = top));
       else (far > 1e-6 ? n.set(dx / far, 0, dz / far) : n.set(1, 0, 0), (depth = side));

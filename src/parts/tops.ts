@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { BONE_COUNT, BONE_INDEX, Skin } from '../core/bones';
 import { loft, LoftHole, LoftOpts, sweep } from '../core/builder';
-import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
+import { clamp, DEG, lerp, smoothstep, TAU, hyp } from '../core/math';
 import { ball, facing, xf } from '../core/prims';
 import { Ctx, Cover, registerPart } from './types';
 import { BACK, band, creases, finer, FRONT, HIP_LENGTH, INK, OWN_THIGH, joint, LAYER, near, patch, piping, pleatLines, ridge, rivets, armholeSeam, shoulderCaps, shoulderPoint, sleeveTube, skinAt, skirt, skirtLines, spread, strokes, torsoEase, torsoStrokes, underBriefs, underBriefsCovers } from './util';
@@ -862,7 +862,7 @@ registerPart({
       tube.surf(et, 180 * DEG, _q, _m);
       const er = 0.04 * Math.pow(c.rig.params.arms, 0.6);
       const es = skinAt(tube, et);
-      ball(c.m('main'), facing(_q.clone().addScaledVector(_m, -0.014), _m, [er * 1.15, er, er * 0.85]), es, { rows: 7, cols: 12, warp: (q) => void (q.z += 0.35 * Math.max(0, q.z) * Math.max(0, 1 - 2.2 * Math.hypot(q.x, q.y))) });
+      ball(c.m('main'), facing(_q.clone().addScaledVector(_m, -0.014), _m, [er * 1.15, er, er * 0.85]), es, { rows: 7, cols: 12, warp: (q) => void (q.z += 0.35 * Math.max(0, q.z) * Math.max(0, 1 - 2.2 * hyp(q.x, q.y))) });
       ball(c.m('trim'), facing(_q.clone().addScaledVector(_m, er * 0.78), _m, [er * 0.22, er * 0.22, er * 0.16]), es, { rows: 4, cols: 8 });
       tube.surf(et, 90 * DEG, _q, _m);
       ball(c.m('main'), facing(_q.clone().addScaledVector(_m, 0.004), _m, [er * 0.95, er * 0.8, er * 0.22]), es, { rows: 5, cols: 10 });

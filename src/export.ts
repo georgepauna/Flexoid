@@ -5,6 +5,7 @@ import { Flexoid } from './Flexoid';
 import { ClipName } from './anim/clips';
 import { INK_ID } from './ink';
 import { GRIP_NAMES } from './hold';
+import { hyp } from './core/math';
 
 export interface ExportOptions {
   /** Which built-in animations to embed. Default: all of them. */
@@ -327,7 +328,7 @@ function shrink(tex: Texture, size: number, unit: boolean): Texture {
       for (let c = 0; c < 4; c++) sum[c] /= f * f;
       if (unit) {
         // a normal map: the mean of unit vectors is shorter than one
-        const l = Math.hypot(sum[0] - 127.5, sum[1] - 127.5, sum[2] - 127.5) || 1;
+        const l = hyp(sum[0] - 127.5, sum[1] - 127.5, sum[2] - 127.5) || 1;
         for (let c = 0; c < 3; c++) sum[c] = 127.5 + ((sum[c] - 127.5) / l) * 127.5;
       }
       for (let c = 0; c < 4; c++) out[(y * w + x) * 4 + c] = Math.round(sum[c]);

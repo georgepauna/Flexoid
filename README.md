@@ -1362,6 +1362,20 @@ Shadows that lights cast are never outlined: the lines come from shapes, not fro
 - The heavy outline goes where something inked meets something that is not: a `noInk` floor, the empty background. In a world that is inked all over, sky and ground included, figures get the fine line only; mark the scenery `noInk` to set the people off.
 - The scene is drawn twice, once for the picture and once for the lines, and the result goes to the canvas with the renderer's tone mapping applied: `InkRenderer` takes the place of `renderer.render`, and is not a pass in a post-processing chain.
 - Lines keep their width in pixels however far away a figure is.
+- The pen looks for lines only in the part of the picture that inked things are in. A level marked `noInk` with a few people in it is therefore cheaper than one inked all over.
+
+### What it costs to draw
+
+A figure that the camera does not see is not drawn, and one outside a light's view casts no shadow, whatever clip it plays and wherever the clip takes it: each mesh carries a sphere round its hips as wide as the mesh can reach in any pose. A `Flexoid` has this by itself. A copy or a figure from a file does not know its hips; tell it once:
+
+```ts
+import { cullFigure } from 'flexoid';
+import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
+
+const twin = cullFigure(clone(hero.object));   // or cullFigure(gltf.scene)
+```
+
+Until then a copy is always drawn, seen or not. The full build is for a few people close by: thirty to fifty-five meshes and about 100,000 triangles each, drawn once for the picture, once for the lines and once for each light with shadows. For a crowd, or a phone, use a [game build](#for-games-one-mesh-one-texture).
 
 The lines are not part of the exported GLB: in another engine, use its own outline or toon post-process — the textures and shapes carry the rest of the style.
 

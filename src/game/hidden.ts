@@ -1,3 +1,4 @@
+import { hyp } from '../core/math';
 /**
  * What lies on what, found in the rest pose for the game build.
  *
@@ -50,16 +51,17 @@ export class Field {
   private start: Int32Array = new Int32Array(2);
   private bucket: Int32Array = new Int32Array(0);
   /** Per triangle: its mesh and three vertices, and its piece. */
-  readonly tri: number[] = [];
-  private tPiece: number[] = [];
+  readonly tri: Int32Array = new Int32Array(0);
+  private tPiece: Int32Array = new Int32Array(0);
   /** Per triangle: 1 when it is cloth that hangs free. */
-  readonly free: number[] = [];
+  readonly free: Uint8Array = new Uint8Array(0);
+  /** Per triangle, side by side for the rays: its first corner, the way to the other two, its normal (as long as twice its area) and how steeply at least a ray has to meet it. */
+  private geo: Float64Array = new Float64Array(0);
   private seen: Int32Array = new Int32Array(0);
   private stamp = 0;
   readonly ok: boolean;
 
-  constructor(private meshes: CoverMesh[], private h: number) {
-    const pad = 0;
+  constructor(meshes: CoverMesh[], private h: number) {
     const lo = this.lo, hi = [-Infinity, -Infinity, -Infinity];
     for (const m of meshes) {
       const p = m.pos;
@@ -70,38 +72,42 @@ export class Field {
     }
     this.ok = isFinite(lo[0]);
     if (!this.ok) return;
-    for (let a = 0; a < 3; a++) {
-      lo[a] -= pad + h;
-      this.n[a] = Math.floor((hi[a] + pad + h - lo[a]) / h) + 1;
-    }
+    // (cells half as wide, where that is not too many of them: a ray meets a quarter of the triangles in each)
+    const many = (w: number) => this.n.map((_, a) => Math.floor((hi[a] - lo[a]) / w + 2) + 1);
+    if (many(h / 2).reduce((a, b) => a * b) < 3e6) h = this.h = h / 2;
+    this.n = many(h);
+    for (let a = 0; a < 3; a++) lo[a] -= h;
     const [nx, ny, nz] = this.n;
     if (nx * ny * nz > 8e6) { this.ok = false; return; }
-    const cells: number[] = []; // (cell, triangle) pairs, sorted into buckets below
+    let nt = 0;
+    for (const m of meshes) if (m.solid) nt += m.idx.length / 3;
+    const tri = (this.tri = new Int32Array(nt * 4)), piece = (this.tPiece = new Int32Array(nt)), free = (this.free = new Uint8Array(nt)), geo = (this.geo = new Float64Array(nt * GEO));
+    const N = nx * ny * nz, start = (this.start = new Int32Array(N + 1)), span = new Int32Array(nt * 6);
+    let id = 0;
     meshes.forEach((m, mi) => {
       if (!m.solid) return;
       const p = m.pos, ix = m.idx;
-      for (let t = 0; t < ix.length; t += 3) {
-        const a = ix[t], b = ix[t + 1], c = ix[t + 2];
-        const id = this.tPiece.length;
-        this.tri.push(mi, a, b, c);
-        this.tPiece.push(m.piece[a]);
-        this.free.push(m.loose && (m.loose[a] || m.loose[b] || m.loose[c]) ? 1 : 0);
-        const c0 = [0, 0, 0], c1 = [0, 0, 0];
+      for (let t = 0; t < ix.length; t += 3, id++) {
+        const a = ix[t], b = ix[t + 1], c = ix[t + 2], g = id * GEO, q = id * 6;
+        tri[id * 4] = mi; tri[id * 4 + 1] = a; tri[id * 4 + 2] = b; tri[id * 4 + 3] = c;
+        piece[id] = m.piece[a];
+        free[id] = m.loose && (m.loose[a] || m.loose[b] || m.loose[c]) ? 1 : 0;
         for (let k = 0; k < 3; k++) {
-          c0[k] = this.cell(Math.min(p[a * 3 + k], p[b * 3 + k], p[c * 3 + k]) - pad, k);
-          c1[k] = this.cell(Math.max(p[a * 3 + k], p[b * 3 + k], p[c * 3 + k]) + pad, k);
+          const u = p[a * 3 + k], v = p[b * 3 + k], w = p[c * 3 + k];
+          geo[g + k] = u; geo[g + 3 + k] = v - u; geo[g + 6 + k] = w - u;
+          span[q + k] = this.cell(Math.min(u, v, w), k);
+          span[q + 3 + k] = this.cell(Math.max(u, v, w), k);
         }
-        for (let z = c0[2]; z <= c1[2]; z++) for (let y = c0[1]; y <= c1[1]; y++) for (let x = c0[0]; x <= c1[0]; x++) cells.push(x + nx * (y + ny * z), id);
+        const x = geo[g + 4] * geo[g + 8] - geo[g + 5] * geo[g + 7], y = geo[g + 5] * geo[g + 6] - geo[g + 3] * geo[g + 8], z = geo[g + 3] * geo[g + 7] - geo[g + 4] * geo[g + 6];
+        geo[g + 9] = x; geo[g + 10] = y; geo[g + 11] = z;
+        geo[g + 12] = Math.max(1e-18, 0.3 * hyp(x, y, z));
+        for (let z = span[q + 2]; z <= span[q + 5]; z++) for (let y = span[q + 1]; y <= span[q + 4]; y++) for (let x = span[q]; x <= span[q + 3]; x++) start[x + nx * (y + ny * z) + 1]++;
       }
     });
-    const N = nx * ny * nz;
-    this.start = new Int32Array(N + 1);
-    for (let i = 0; i < cells.length; i += 2) this.start[cells[i] + 1]++;
-    for (let i = 0; i < N; i++) this.start[i + 1] += this.start[i];
-    const fill = this.start.slice(0, N);
-    this.bucket = new Int32Array(cells.length / 2);
-    for (let i = 0; i < cells.length; i += 2) this.bucket[fill[cells[i]]++] = cells[i + 1];
-    this.seen = new Int32Array(this.tPiece.length).fill(-1);
+    for (let i = 0; i < N; i++) start[i + 1] += start[i];
+    const fill = start.slice(0, N), bucket = (this.bucket = new Int32Array(start[N]));
+    for (let i = 0, q = 0; i < nt; i++, q += 6) for (let z = span[q + 2]; z <= span[q + 5]; z++) for (let y = span[q + 1]; y <= span[q + 4]; y++) for (let x = span[q]; x <= span[q + 3]; x++) bucket[fill[x + nx * (y + ny * z)]++] = i;
+    this.seen = new Int32Array(nt).fill(-1);
   }
 
   private cell(x: number, a: number): number {
@@ -116,44 +122,42 @@ export class Field {
    */
   cast(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, far: number, me: number, hit: (piece: number, t: number, behind: boolean, tri: number, u: number, w: number) => void): void {
     if (!this.ok) return;
-    const [nx, ny] = this.n;
-    const steps = Math.max(1, Math.ceil(far / (this.h * 0.3)));
-    const { tri, tPiece, seen, meshes, start, bucket } = this;
+    const { geo, tPiece, seen, start, bucket, h } = this, [nx, ny, nz] = this.n, [lx, ly, lz] = this.lo;
     const stamp = ++this.stamp;
-    let last = -1;
-    for (let s = 0; s <= steps; s++) {
-      const f = (s / steps) * far;
-      const cell = this.cell(ox + dx * f, 0) + nx * (this.cell(oy + dy * f, 1) + ny * this.cell(oz + dz * f, 2));
-      if (cell === last) continue;
-      last = cell;
-      for (let k = start[cell]; k < start[cell + 1]; k++) {
+    // from cell to cell along the ray: how far off the next wall is each way, and how far apart they are
+    let X = Math.floor((ox - lx) / h), Y = Math.floor((oy - ly) / h), Z = Math.floor((oz - lz) / h);
+    let toX = dx ? (lx + (dx > 0 ? X + 1 : X) * h - ox) / dx : Infinity, toY = dy ? (ly + (dy > 0 ? Y + 1 : Y) * h - oy) / dy : Infinity, toZ = dz ? (lz + (dz > 0 ? Z + 1 : Z) * h - oz) / dz : Infinity;
+    const onX = Math.abs(h / dx), onY = Math.abs(h / dy), onZ = Math.abs(h / dz);
+    for (let at = 0; at <= far; ) {
+      const cell = X < 0 || Y < 0 || Z < 0 || X >= nx || Y >= ny || Z >= nz ? -1 : X + nx * (Y + ny * Z);
+      if (toX <= toY && toX <= toZ) (at = toX), (toX += onX), (X += dx > 0 ? 1 : -1);
+      else if (toY <= toZ) (at = toY), (toY += onY), (Y += dy > 0 ? 1 : -1);
+      else (at = toZ), (toZ += onZ), (Z += dz > 0 ? 1 : -1);
+      if (cell < 0) continue;
+      for (let k = start[cell], e = start[cell + 1]; k < e; k++) {
         const t = bucket[k];
         if (seen[t] === stamp) continue;
         seen[t] = stamp;
         if (tPiece[t] === me) continue;
-        const m = meshes[tri[t * 4]], p = m.pos, a = tri[t * 4 + 1] * 3, b = tri[t * 4 + 2] * 3, c = tri[t * 4 + 3] * 3;
-        const ax = p[a], ay = p[a + 1], az = p[a + 2], bx = p[b], by = p[b + 1], bz = p[b + 2], cx = p[c], cy = p[c + 1], cz = p[c + 2];
-        // Möller–Trumbore
-        const e1x = bx - ax, e1y = by - ay, e1z = bz - az, e2x = cx - ax, e2y = cy - ay, e2z = cz - az;
-        const px = dy * e2z - dz * e2y, py = dz * e2x - dx * e2z, pz = dx * e2y - dy * e2x;
-        const det = e1x * px + e1y * py + e1z * pz;
-        if (Math.abs(det) < 1e-18) continue;
-        const tx = ox - ax, ty = oy - ay, tz = oz - az;
-        const u = (tx * px + ty * py + tz * pz) / det;
-        if (u < -1e-4 || u > 1.0001) continue;
-        const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x;
-        const w = (dx * qx + dy * qy + dz * qz) / det;
-        if (w < -1e-4 || u + w > 1.0001) continue;
-        const dist = (e2x * qx + e2y * qy + e2z * qz) / det;
+        const g = t * GEO, gx = geo[g + 9], gy = geo[g + 10], gz = geo[g + 11];
+        const run = gx * dx + gy * dy + gz * dz, lim = geo[g + 12];
+        if (run < lim && run > -lim) continue; // grazing: says nothing
+        const tx = ox - geo[g], ty = oy - geo[g + 1], tz = oz - geo[g + 2];
+        const dist = -(tx * gx + ty * gy + tz * gz) / run;
         if (dist < -1e-5 || dist > far) continue;
-        const gx = e1y * e2z - e1z * e2y, gy = e1z * e2x - e1x * e2z, gz = e1x * e2y - e1y * e2x;
-        const facing = (gx * dx + gy * dy + gz * dz) / (Math.hypot(gx, gy, gz) || 1);
-        if (Math.abs(facing) < 0.3) continue; // grazing: says nothing
-        hit(tPiece[t], dist, facing > 0, t * 4, u, w);
+        // where on the plane of the triangle that is
+        const vx = dy * tz - dz * ty, vy = dz * tx - dx * tz, vz = dx * ty - dy * tx;
+        const u = (vx * geo[g + 6] + vy * geo[g + 7] + vz * geo[g + 8]) / run;
+        if (u < -1e-4 || u > 1.0001) continue;
+        const w = -(vx * geo[g + 3] + vy * geo[g + 4] + vz * geo[g + 5]) / run;
+        if (w < -1e-4 || u + w > 1.0001) continue;
+        hit(tPiece[t], dist, run > 0, t * 4, u, w);
       }
     }
   }
 }
+/** How many numbers of a triangle `Field.geo` holds. */
+const GEO = 13;
 
 /**
  * Of the given pieces (thin ones: line work), those that lie on another
@@ -373,7 +377,7 @@ export function findCovered(field: Field, meshes: CoverMesh[], reach: number, ma
         const wa = s === 3 ? 1 / 3 : s === 0 ? 0 : 0.5, wb = s === 3 ? 1 / 3 : s === 1 ? 0 : 0.5, wc = 1 - wa - wb;
         const x = p[a * 3] * wa + p[b * 3] * wb + p[c * 3] * wc, y = p[a * 3 + 1] * wa + p[b * 3 + 1] * wb + p[c * 3 + 1] * wc, z = p[a * 3 + 2] * wa + p[b * 3 + 2] * wb + p[c * 3 + 2] * wc;
         let dx = n[a * 3] * wa + n[b * 3] * wb + n[c * 3] * wc, dy = n[a * 3 + 1] * wa + n[b * 3 + 1] * wb + n[c * 3 + 1] * wc, dz = n[a * 3 + 2] * wa + n[b * 3 + 2] * wb + n[c * 3 + 2] * wc;
-        const l = Math.hypot(dx, dy, dz) || 1;
+        const l = hyp(dx, dy, dz) || 1;
         dx /= l; dy /= l; dz /= l;
         if (!probe(m, a, x, y, z, dx, dy, dz, m.piece[a])) {
           covered = false;
@@ -501,12 +505,12 @@ export function settle(meshes: CoverMesh[], full: Field, over: Map<number, numbe
     // from well under the surface outwards, and from further under where the surface goes down itself
     const lo = most - Math.min(0, lift[mi][ix[t]], lift[mi][ix[t + 1]], lift[mi][ix[t + 2]]);
     // points a centimetre apart: a coarse triangle is looked at in more places than a fine one
-    const N = Math.max(3, Math.min(8, Math.ceil(Math.max(Math.hypot(p[a] - p[b], p[a + 1] - p[b + 1], p[a + 2] - p[b + 2]), Math.hypot(p[b] - p[c], p[b + 1] - p[c + 1], p[b + 2] - p[c + 2]), Math.hypot(p[c] - p[a], p[c + 1] - p[a + 1], p[c + 2] - p[a + 2])) / (5 * gap))));
+    const N = Math.max(3, Math.min(8, Math.ceil(Math.max(hyp(p[a] - p[b], p[a + 1] - p[b + 1], p[a + 2] - p[b + 2]), hyp(p[b] - p[c], p[b + 1] - p[c + 1], p[b + 2] - p[c + 2]), hyp(p[c] - p[a], p[c + 1] - p[a + 1], p[c + 2] - p[a + 2])) / (5 * gap))));
     for (let i = 0; i <= N; i++) for (let j = 0; j <= N - i; j++) {
       const wa = i / N, wb = j / N, wc = (N - i - j) / N;
       let need = -Infinity;
       let dx = n[a] * wa + n[b] * wb + n[c] * wc, dy = n[a + 1] * wa + n[b + 1] * wb + n[c + 1] * wc, dz = n[a + 2] * wa + n[b + 2] * wb + n[c + 2] * wc;
-      const l = Math.hypot(dx, dy, dz);
+      const l = hyp(dx, dy, dz);
       if (l < 1e-6) continue;
       dx /= l; dy /= l; dz /= l;
       // what is found at `lo` is level with the surface

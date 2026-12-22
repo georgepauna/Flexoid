@@ -1,4 +1,4 @@
-import { DEG, lerp, smoothstep, TAU } from '../core/math';
+import { DEG, lerp, smoothstep, TAU, hyp } from '../core/math';
 import { Skin } from '../core/bones';
 import { sweep } from '../core/builder';
 import { Matrix4, Vector3 } from 'three';
@@ -248,7 +248,7 @@ registerPart({
       n: 4,
       sweat: 'band',
       warp: (p, a) => {
-        const r = Math.hypot(p.x, p.z), back = Math.pow(Math.max(0, -Math.sin(a)), 1.6);
+        const r = hyp(p.x, p.z), back = Math.pow(Math.max(0, -Math.sin(a)), 1.6);
         const rr = r + Math.max(0, r - 0.985) * 3.4 * back;
         p.x = Math.cos(a) * rr;
         p.z = Math.sin(a) * rr;

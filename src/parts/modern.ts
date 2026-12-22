@@ -2,7 +2,7 @@ import { Matrix4, Vector3 } from 'three';
 import type { FlexoidConfig } from '../config';
 import { BONE_COUNT, BONE_INDEX, BoneName, Skin } from '../core/bones';
 import { sweep } from '../core/builder';
-import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
+import { clamp, DEG, lerp, smoothstep, TAU, hyp } from '../core/math';
 import { ball, box, cyl, facing, lathe, sheet, xf } from '../core/prims';
 import { makeRing, Tube } from '../core/tube';
 import { Ctx, Side, registerPart } from './types';
@@ -185,11 +185,11 @@ function peplum(c: Ctx, channel: string, o: Peplum): void {
       let x = _p.x * (1 + Math.max(0, d.hipY - y) * 0.12) + _n.x * gap;
       let z = _p.z * (1 + Math.max(0, d.hipY - y) * 0.12) + _n.z * gap;
       // stay outside both thighs, from the crease of the hip down
-      const r = Math.hypot(x, z) || 1e-6;
+      const r = hyp(x, z) || 1e-6;
       const cx = x / r;
       const cz = z / r;
       leg.ring(leg.tOf(Math.max(0.02, d.hipY - y)), _ring);
-      const need = Math.abs(cx) * d.hipX + Math.hypot(_ring.r[0] * cx, (cz >= 0 ? _ring.r[2] : _ring.r[3]) * cz) + clear + 0.009 * Math.max(0, -cz) + extra - (inLip ? lip : 0);
+      const need = Math.abs(cx) * d.hipX + hyp(_ring.r[0] * cx, (cz >= 0 ? _ring.r[2] : _ring.r[3]) * cz) + clear + 0.009 * Math.max(0, -cz) + extra - (inLip ? lip : 0);
       const k = smoothstep(d.hipY + 0.05, d.hipY + 0.005, y);
       if (need > r) {
         const rr = lerp(r, need, k);
@@ -200,7 +200,7 @@ function peplum(c: Ctx, channel: string, o: Peplum): void {
       const ts = torso.tOf(y);
       if (ts < widest && ts > 0) {
         torso.surf(ts, theta, _p, _n);
-        const rs = Math.hypot(_p.x + _n.x * gap, _p.z + _n.z * gap), now = Math.hypot(x, z);
+        const rs = hyp(_p.x + _n.x * gap, _p.z + _n.z * gap), now = hyp(x, z);
         if (rs > now) (x *= rs / now), (z *= rs / now);
       }
       out.set(x, y, z);
@@ -1566,7 +1566,7 @@ registerPart({
       n: 4,
       sweat: 'band',
       warp: (p, a) => {
-        const r = Math.hypot(p.x, p.z);
+        const r = hyp(p.x, p.z);
         const rr = r + Math.max(0, r - 0.985) * 1.9 * Math.pow(Math.max(0, Math.sin(a)), 2);
         p.x = Math.cos(a) * rr;
         p.z = Math.sin(a) * rr;
@@ -1675,7 +1675,7 @@ registerPart({
       n: 7,
       sweat: 'band',
       warp: (p, a) => {
-        const r = Math.hypot(p.x, p.z);
+        const r = hyp(p.x, p.z);
         const k = clamp((r - 1) / 0.46, 0, 1);
         p.y += k * k * (0.03 * Math.max(0, -Math.sin(a)) - 0.03 * Math.max(0, Math.sin(a)) + 0.012 * Math.abs(Math.cos(a))) + limp * 0.012 * k * Math.sin(a * 5 + 1);
       },
@@ -1786,7 +1786,7 @@ registerPart({
     const limp = c.ragged ? 1 : 0;
     const yAt = (r: number) => -0.004 - 0.085 * (r - 1) - 0.03 * (r - 1) * (r - 1);
     const wave = (p: Vector3, a: number) => {
-      const r = Math.hypot(p.x, p.z);
+      const r = hyp(p.x, p.z);
       p.y += clamp((r - 1) / 0.5, 0, 1) * (0.008 * Math.sin(a * 3 + 0.6) + limp * 0.016 * Math.sin(a * 5 + 2));
     };
     H.brim(c, m, { r1: 1.5, y: yAt, n: 5, sweat: 'band', warp: wave });
@@ -2941,7 +2941,7 @@ registerPart({
       q.z -= 0.42 * q.x * q.x;
       if (q.y < 0) q.x *= 1 - 0.1 * q.y * q.y;
     };
-    ball(c.m('main'), L.m.clone().multiply(xf([0, 0, Dp * 0.55], [0, 0, 0], [0.086, 0.046, Dp])), sk, { rows: 8, cols: 16, warp: (q) => (q.multiplyScalar(1 / Math.max(Math.abs(q.x) * 0.9, Math.abs(q.y), 0.72, Math.hypot(q.x, q.y) * 0.86)), wrap(q)) });
+    ball(c.m('main'), L.m.clone().multiply(xf([0, 0, Dp * 0.55], [0, 0, 0], [0.086, 0.046, Dp])), sk, { rows: 8, cols: 16, warp: (q) => (q.multiplyScalar(1 / Math.max(Math.abs(q.x) * 0.9, Math.abs(q.y), 0.72, hyp(q.x, q.y) * 0.86)), wrap(q)) });
     // a front pocket (ripped off a torn one)
     if (!c.torn) ball(c.m('trim'), L.m.clone().multiply(xf([0, -0.01, front - 0.004], [0, 0, 0], [0.05, 0.024, 0.011])), sk, { rows: 6, cols: 12, warp: (q) => (q.multiplyScalar(1 / Math.max(Math.abs(q.x), Math.abs(q.y), 0.75)), void (q.z -= 0.18 * q.x * q.x)) });
     // zips: one along the top of the bag, one on the pocket

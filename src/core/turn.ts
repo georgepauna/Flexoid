@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
-import { smoothstep } from './math';
+import { smoothstep, hyp } from './math';
 
 const _d = new Vector3(), _t = new Quaternion();
 
@@ -13,7 +13,7 @@ const _d = new Vector3(), _t = new Quaternion();
  * so the place where the two halves jump apart is where no shoulder goes. `right`: a right arm's bone.
  */
 export function armTurn(upper: Quaternion, right: boolean, swing: Quaternion, half: Quaternion): void {
-  if (Math.hypot(upper.x, upper.w) < 1e-6) return void (swing.copy(upper), half.identity()); // straight through the chest
+  if (hyp(upper.x, upper.w) < 1e-6) return void (swing.copy(upper), half.identity()); // straight through the chest
   // as a left arm: x out to the side, y up, z ahead (the turn about x reads the same on both sides)
   _d.set(right ? -1 : 1, 0, 0).applyQuaternion(upper);
   const behind = smoothstep(0.3, 0.9, -_d.z), from = (Math.PI / 2) * (behind - smoothstep(0, 0.8, _d.y) * (1 - behind));

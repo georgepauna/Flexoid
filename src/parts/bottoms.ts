@@ -1,4 +1,4 @@
-import { DEG, smoothstep, TAU } from '../core/math';
+import { DEG, smoothstep, TAU, hyp } from '../core/math';
 import { ball, facing } from '../core/prims';
 import { Vector3 } from 'three';
 import { Ctx, registerPart } from './types';
@@ -389,7 +389,7 @@ registerPart({
       tube.surf(kt, 90 * DEG, p, n);
       const r = 0.052 * Math.pow(c.rig.params.legs, 0.6);
       for (const dy of [0.04, -0.04]) ball(c.m('main'), facing(p.clone().addScaledVector(n, -0.016).add(new Vector3(0, dy, 0)), n, [r * 0.95, r * 0.6, r * 0.6]), ks, { rows: 5, cols: 10 });
-      ball(c.m('main'), facing(p.clone().addScaledVector(n, -0.012), n, [r, r * 1.05, r * 0.72]), ks, { rows: 7, cols: 12, warp: (q) => void (q.z += 0.4 * Math.max(0, q.z) * Math.max(0, 1 - 2.2 * Math.hypot(q.x, q.y))) });
+      ball(c.m('main'), facing(p.clone().addScaledVector(n, -0.012), n, [r, r * 1.05, r * 0.72]), ks, { rows: 7, cols: 12, warp: (q) => void (q.z += 0.4 * Math.max(0, q.z) * Math.max(0, 1 - 2.2 * hyp(q.x, q.y))) });
       ball(c.m('trim'), facing(p.clone().addScaledVector(n, r * 0.66), n, [r * 0.2, r * 0.2, r * 0.16]), ks, { rows: 4, cols: 8 });
       tube.surf(kt, outer(sgn), p, n);
       ball(c.m('main'), facing(p.clone().addScaledVector(n, 0.012), n, [r * 0.7, r * 0.95, r * 0.16]), ks, { rows: 5, cols: 10 });

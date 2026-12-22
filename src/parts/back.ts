@@ -1,7 +1,7 @@
 import { Matrix4, Vector3 } from 'three';
 import { BONE_COUNT, Skin } from '../core/bones';
 import { Sink, sweep } from '../core/builder';
-import { clamp, DEG, lerp, smoothstep, spow, TAU } from '../core/math';
+import { clamp, DEG, lerp, smoothstep, spow, TAU, hyp } from '../core/math';
 import { ball, box, cyl, lathe, sheet, xf } from '../core/prims';
 import { backLine, topGap } from './capes';
 import { ITEM } from '../carry';
@@ -230,7 +230,7 @@ registerPart({
       cols: 14,
       warp: (p) => {
         // a rolled blanket: a drum with flat, slightly dished ends
-        const r = Math.hypot(p.x, p.z) || 1e-6;
+        const r = hyp(p.x, p.z) || 1e-6;
         const e = Math.min(1, r / 0.5);
         p.x *= e / r;
         p.z *= e / r;
@@ -559,7 +559,7 @@ registerPart({
       for (let i = 0; i <= 6; i++) {
         const u = i / 6;
         const z = lerp(-0.075, 0.075, u);
-        pts.push(new Vector3(x, face(Math.hypot(x, z)) - 0.013 - 0.012 * Math.sin(Math.PI * u), z).applyMatrix4(M));
+        pts.push(new Vector3(x, face(hyp(x, z)) - 0.013 - 0.012 * Math.sin(Math.PI * u), z).applyMatrix4(M));
       }
       sweep(c.m('strap'), pts, (): [number, number] => [0.012, 0.0028], chest, { cols: 6, caps: true, up: new Vector3(1, 0, 0) });
     }

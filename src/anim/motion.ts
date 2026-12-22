@@ -2,6 +2,7 @@ import { Quaternion, Vector3 } from 'three';
 import type { BoneName } from '../core/bones';
 import { CLIP_INFO, ClipName } from './clips';
 import { GRAVITY, massCentre } from './weight';
+import { hyp } from '../core/math';
 
 /** What `clipMotion` needs of a character: a `Flexoid` is one. */
 export interface Mover {
@@ -87,11 +88,11 @@ function outside(x: number, z: number, h: [number, number][]): number {
   let far = -Infinity, near = Infinity;
   for (let i = 0; i < h.length; i++) {
     const a = h[i], b = h[(i + 1) % h.length];
-    const ex = b[0] - a[0], ez = b[1] - a[1], len = Math.hypot(ex, ez) || 1;
+    const ex = b[0] - a[0], ez = b[1] - a[1], len = hyp(ex, ez) || 1;
     // anticlockwise: outside is to the right of each edge
     far = Math.max(far, ((x - a[0]) * ez - (z - a[1]) * ex) / len);
     const k = Math.min(Math.max(((x - a[0]) * ex + (z - a[1]) * ez) / (len * len), 0), 1);
-    near = Math.min(near, Math.hypot(x - a[0] - k * ex, z - a[1] - k * ez));
+    near = Math.min(near, hyp(x - a[0] - k * ex, z - a[1] - k * ez));
   }
   return far <= 0 ? 0 : near;
 }
@@ -141,7 +142,7 @@ export function clipMotion(f: Mover, name: ClipName): ClipMotion {
       const points: [number, number][] = [];
       r.feet.forEach((ft, s) => {
         if (!down[s]) return;
-        const dx = ft.toes.x - ft.ankle.x, dz = ft.toes.z - ft.ankle.z, len = Math.hypot(dx, dz) || 1;
+        const dx = ft.toes.x - ft.ankle.x, dz = ft.toes.z - ft.ankle.z, len = hyp(dx, dz) || 1;
         const ux = dx / len, uz = dz / len;
         // heel to toe tips, the width of a sole
         for (const [along, wide] of [[-0.07, 0.04], [-0.07, -0.04], [len + 0.08, 0.05], [len + 0.08, -0.05]]) points.push([ft.ankle.x + ux * along + uz * wide, ft.ankle.z + uz * along - ux * wide]);
@@ -151,7 +152,7 @@ export function clipMotion(f: Mover, name: ClipName): ClipMotion {
     frames.push({ t: i / FPS, com: r.com, v, a: acc, down, off });
     if (-acc.y > worst.fall) worst.fall = -acc.y;
     if (acc.y > worst.push) worst.push = acc.y;
-    worst.side = Math.max(worst.side, Math.hypot(acc.x, acc.z));
+    worst.side = Math.max(worst.side, hyp(acc.x, acc.z));
     if (off > worst.off) (worst.off = off), (worst.offAt = i / FPS);
     if (i > 0) {
       const was = raw[i + SPAN - 1];

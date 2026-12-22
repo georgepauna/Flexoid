@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { lerp, smoothstep } from './math';
+import { lerp, smoothstep, hyp } from './math';
 
 /**
  * The bust: two rounded forms on the front of the rib cage. They are part of the torso's own surface, so clothes are
@@ -45,7 +45,7 @@ export function makeBust(size: number, hipY: number, half: number): Bust {
   const HANG = 1.45;
   const form = (x: number, y: number, bare: boolean): number => {
     // rounded across the middle, where the two sides of what spans it meet
-    const dx = Math.hypot(x, 0.012) - apexX;
+    const dx = hyp(x, 0.012) - apexX;
     const u = dx / (dx > 0 ? wide : bare ? inSkin : inCloth);
     const v = (y - apexY) / (y > apexY ? up : bare ? down : down * HANG);
     const q = u * u + v * v;

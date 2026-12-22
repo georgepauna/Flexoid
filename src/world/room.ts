@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import type { BoneName } from '../core/bones';
 import type { Contact, Room } from './contact';
+import { hyp } from '../core/math';
 
 /**
  * How two bodies meet. `clear`: they pass with room to spare. `brush`: their shoulders would just touch; neither slows,
@@ -160,7 +161,7 @@ export class Rooms {
         for (const [me, way, mine] of [[a, 1, sa], [b, -1, sb]] as const) {
           _n.copy(p.normal).multiplyScalar(way);
           _s.copy(p.side).multiplyScalar(way);
-          const speed = Math.hypot(me.room.going.x, me.room.going.z);
+          const speed = hyp(me.room.going.x, me.room.going.z);
           // which side of it the other passes on, and whether it is in front: by the way it faces, or the way it goes
           const yaw = me.yaw ?? (speed > 0.05 ? Math.atan2(me.room.going.x, me.room.going.z) : undefined);
           const left = yaw === undefined ? 0 : Math.sign(_s.x * Math.cos(yaw) - _s.z * Math.sin(yaw)) || 1;
@@ -242,7 +243,7 @@ export class Rooms {
  */
 export function steer(me: Room, others: Room[], want: Vector3, care = 1, ahead = 1.6, out = new Vector3()): Vector3 {
   out.copy(want);
-  const speed = Math.hypot(want.x, want.z);
+  const speed = hyp(want.x, want.z);
   if (speed < 0.05 || care <= 0) return out;
   const self: Room = { ...me, going: want }, p = passing();
   let aside = 0, hold = 1;

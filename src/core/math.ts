@@ -15,8 +15,11 @@ export function band(a: number, b: number, c: number, d: number, x: number): num
   return smoothstep(a, b, x) * (1 - smoothstep(c, d, x));
 }
 
+/** The length of a vector: `Math.hypot`, which minds numbers too big or small to be squared and takes twice the time for it. */
+export const hyp = (x: number, y: number, z = 0) => Math.sqrt(x * x + y * y + z * z);
+
 /** Signed power: keeps the sign of x. */
-export const spow = (x: number, p: number) => (x < 0 ? -Math.pow(-x, p) : Math.pow(x, p));
+export const spow = (x: number, p: number) => (p === 1 ? x : x < 0 ? -Math.pow(-x, p) : Math.pow(x, p));
 
 /** Cheap deterministic hash noise in [0,1). */
 export function hash(n: number): number {

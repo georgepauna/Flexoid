@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { BONE_COUNT, BONE_INDEX, Skin } from '../core/bones';
 import { sweep } from '../core/builder';
-import { angDiff, clamp, DEG, hash, lerp, noise1, smoothstep } from '../core/math';
+import { angDiff, clamp, DEG, hash, lerp, noise1, smoothstep, hyp } from '../core/math';
 import { ball, facing, lathe, sheet, xf } from '../core/prims';
 import { Ctx, registerPart } from './types';
 import { BACK, FRONT, INK, near, topLayer } from './util';
@@ -31,7 +31,7 @@ export function shoulderClear(c: Ctx, gap: number): (p: Vector3, extra?: number)
     const sx = p.x < 0 ? -d.shX : d.shX;
     const dx = p.x - sx;
     const dy = p.y - d.shoulderY;
-    const dist = Math.hypot(dx, dy, p.z);
+    const dist = hyp(dx, dy, p.z);
     const R = ballR + extra;
     if (dist < R && dist > 1e-5) p.set(sx + (dx * R) / dist, d.shoulderY + (dy * R) / dist, (p.z * R) / dist);
     return p;

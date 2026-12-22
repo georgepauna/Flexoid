@@ -1,4 +1,4 @@
-import { DEG, lerp, smoothstep, TAU } from '../core/math';
+import { DEG, lerp, smoothstep, TAU, hyp } from '../core/math';
 import { sweep } from '../core/builder';
 import { lathe } from '../core/prims';
 import type { Skin } from '../core/bones';
@@ -339,7 +339,7 @@ registerPart({
   hat: { hair: 'tuck' },
   build(c) {
     const hs = c.d.hs, hd = c.rigid('Head'), t0 = lineOf(c) - 0.012, m = bandFrame(c, t0, gapOf(c, t0), { tilt: -4 });
-    const sag = (p: Vector3) => void (p.y -= (c.ragged ? 0.012 : 0.003) * smoothstep(1.05, 1.25, Math.hypot(p.x, p.z)));
+    const sag = (p: Vector3) => void (p.y -= (c.ragged ? 0.012 : 0.003) * smoothstep(1.05, 1.25, hyp(p.x, p.z)));
     lathe(c.m('main'), [[1.0, -0.004], [1.012, 0], [1.014, 0.034], [1.2, 0.052], [1.24, 0.062], [1.2, 0.072], [0.6, 0.079], [0, 0.08]], m, hd, { cols: 36, warp: sag });
     lathe(c.m('band'), [[1.016, 0.003], [1.024, 0.006], [1.024, 0.03], [1.016, 0.033]], m, hd, { cols: 36 });
     if (c.torn) return;

@@ -3,9 +3,12 @@ import {
   Color,
   DepthTexture,
   DoubleSide,
+  Frustum,
   HalfFloatType,
+  InstancedMesh,
   Material,
   Matrix3,
+  Matrix4,
   Mesh,
   NearestFilter,
   NoBlending,
@@ -16,12 +19,15 @@ import {
   Scene,
   ShaderMaterial,
   SkinnedMesh,
+  Sphere,
   Texture,
   UnsignedIntType,
   Vector2,
+  Vector4,
   WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
+import { FigureSphere } from './cull';
 
 export interface InkOptions {
   /** Line colour. */
@@ -135,6 +141,7 @@ uniform float uCrease;
 uniform float uValley;
 uniform float uProj;
 uniform vec3 uInk;
+uniform vec4 uWhere;
 varying vec2 vUv;
 
 // alpha holds the surface id (1..127), plus 128 where hollows are not to be drawn
@@ -148,30 +155,39 @@ float lin(float d) {
   return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear));
 }
 
-void main() {
-  vec4 col = texture2D(tColor, vUv);
-  vec4 i0 = texture2D(tInk, vUv);
+// the way to the k-th of eight neighbours, and for hollows the way half a step on from it
+vec2 way(int k) {
+  float a = 0.70710678;
+  return k == 0 ? vec2(1.0, 0.0) : k == 1 ? vec2(a, a) : k == 2 ? vec2(0.0, 1.0) : k == 3 ? vec2(-a, a) : k == 4 ? vec2(-1.0, 0.0) : k == 5 ? vec2(-a, -a) : k == 6 ? vec2(0.0, -1.0) : vec2(a, -a);
+}
+vec2 between(int k) {
+  return k == 0 ? vec2(0.92386, 0.38272) : k == 1 ? vec2(0.38265, 0.92389) : k == 2 ? vec2(-0.38272, 0.92386) : vec2(-0.92389, 0.38265);
+}
+
+float stroke(vec4 i0) {
   float z0 = lin(texture2D(tDepth, vUv).x);
   vec3 n0 = i0.rgb * 2.0 - 1.0;
   float inner = 0.0;
   float outer = 0.0;
   for (int k = 0; k < 8; k++) {
-    float a = float(k) * 0.7853982;
-    vec2 dir = vec2(cos(a), sin(a));
+    vec2 dir = way(k);
     vec2 uv = vUv + dir * uTexel * uThick;
     vec4 s = texture2D(tInk, uv);
-    float z = lin(texture2D(tDepth, uv).x);
-    float any = step(0.002, max(s.a, i0.a));
-    float both = step(0.002, min(s.a, i0.a));
-    // where two materials meet
-    float e = step(0.5, abs(sid(s.a) - sid(i0.a)));
-    // a step in depth: one thing in front of another; grazing surfaces are given slack
-    float slack = 1.0 + 6.0 * (1.0 - abs(n0.z));
-    e = max(e, any * smoothstep(0.012, 0.03, abs(z - z0) / (min(z, z0) * slack)));
-    // creases
-    vec3 n1 = s.rgb * 2.0 - 1.0;
-    e = max(e, both * uCrease * smoothstep(0.55, 1.0, 1.0 - dot(n0, n1)));
-    inner += e;
+    // (between two places with nothing on them there is no line)
+    if (max(s.a, i0.a) >= 0.002) {
+      // where two materials meet
+      float e = step(0.5, abs(sid(s.a) - sid(i0.a)));
+      // and else a step in depth: one thing in front of another; grazing surfaces are given slack
+      if (e < 0.5) {
+        float z = lin(texture2D(tDepth, uv).x);
+        float slack = 1.0 + 6.0 * (1.0 - abs(n0.z));
+        e = smoothstep(0.012, 0.03, abs(z - z0) / (min(z, z0) * slack));
+        // creases
+        vec3 n1 = s.rgb * 2.0 - 1.0;
+        e = max(e, step(0.002, min(s.a, i0.a)) * uCrease * smoothstep(0.55, 1.0, 1.0 - dot(n0, n1)));
+      }
+      inner += e;
+    }
     // the outer silhouette is heavier: look further out for the edge of the figure
     vec4 so = texture2D(tInk, vUv + dir * uTexel * uThick * uSil);
     outer += step(0.002, abs(step(0.002, so.a) - step(0.002, i0.a)));
@@ -187,8 +203,7 @@ void main() {
     // (both ends of a diameter or neither: half a ring, beside an edge, leans inwards on anything round,
     // and from close by that is a brown stripe along every outline)
     for (int k = 0; k < 4; k++) {
-      float a = float(k) * 0.7853982 + 0.3927;
-      vec2 dir = vec2(cos(a), sin(a));
+      vec2 dir = between(k);
       vec2 off = dir * uTexel * rad;
       vec4 s = texture2D(tInk, vUv + off);
       vec4 t = texture2D(tInk, vUv - off);
@@ -202,6 +217,14 @@ void main() {
     float v = step(5.5, n) * smoothstep(0.12, 0.2, -div / max(n, 1.0));
     edge = max(edge, uValley * v);
   }
+  return edge;
+}
+
+void main() {
+  vec4 col = texture2D(tColor, vUv);
+  // (outside the part of the screen that inked things are in there is nothing to look for)
+  bool among = all(greaterThanEqual(vUv, uWhere.xy)) && all(lessThanEqual(vUv, uWhere.zw));
+  float edge = among ? stroke(texture2D(tInk, vUv)) : 0.0;
   vec3 rgb = mix(col.rgb, uInk, edge);
   gl_FragColor = vec4(rgb, max(col.a, edge));
   #include <tonemapping_fragment>
@@ -244,6 +267,31 @@ export function inkRoles(root: Object3D, into = new Map<Object3D, InkRole>()): M
   return into;
 }
 
+const _frustum = new Frustum(), _view = new Matrix4(), _sphere = new Sphere(), _on = new Vector4();
+/** Let `where` (with `_frustum` set to what the camera sees), a rectangle of the screen (0 to 1 each way), take in what a mesh may cover of it. */
+function spread(where: Vector4, mesh: Mesh, camera: Camera): void {
+  if (where.x <= 0 && where.y <= 0 && where.z >= 1 && where.w >= 1) return;
+  // (one that is never left out may be anywhere, and so may one moved by bones whose sphere does not move with them)
+  if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+  const own = (mesh as SkinnedMesh).isSkinnedMesh || (mesh as unknown as InstancedMesh).isInstancedMesh ? (mesh as SkinnedMesh).boundingSphere : mesh.geometry.boundingSphere;
+  if (!mesh.frustumCulled || !own || !isFinite(own.radius) || ((mesh as SkinnedMesh).isSkinnedMesh && !(own instanceof FigureSphere))) return void where.set(0, 0, 1, 1);
+  _sphere.copy(own).applyMatrix4(mesh.matrixWorld);
+  if (!_frustum.intersectsSphere(_sphere)) return;
+  const { center, radius } = _sphere.applyMatrix4(camera.matrixWorldInverse);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let k = 0; k < 8; k++) {
+    const c = _on.set(center.x + (k & 1 ? radius : -radius), center.y + (k & 2 ? radius : -radius), center.z + (k & 4 ? radius : -radius), 1).applyMatrix4(camera.projectionMatrix);
+    // (beside the camera or behind it)
+    if (c.w <= 1e-4) return void where.set(0, 0, 1, 1);
+    const x = (c.x / c.w) * 0.5 + 0.5, y = (c.y / c.w) * 0.5 + 0.5;
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (y < y0) y0 = y;
+    if (y > y1) y1 = y;
+  }
+  where.set(Math.min(where.x, x0), Math.min(where.y, y0), Math.max(where.z, x1), Math.max(where.w, y1));
+}
+
 /**
  * Draws a scene with comic-book ink lines: a heavy outline round every figure
  * and finer lines wherever two materials meet or one surface passes in front
@@ -275,6 +323,10 @@ export class InkRenderer {
   private counts = new WeakMap<object, number>();
   private size = new Vector2(1, 1);
   private thickness: number;
+  private clear = new Color();
+  private swapped: [Mesh, Material | Material[]][] = [];
+  private hidden = new Map<Material, boolean>();
+  private ids = new Map<string, number>();
 
   constructor(
     private renderer: WebGLRenderer,
@@ -302,6 +354,7 @@ export class InkRenderer {
         uValley: { value: options.valleys ?? 0.85 },
         uProj: { value: 1000 },
         uInk: { value: new Color(options.color ?? '#140f0c') },
+        uWhere: { value: new Vector4(0, 0, 1, 1) },
       },
     });
     this.quad = new Mesh(new PlaneGeometry(2, 2), this.post);
@@ -382,10 +435,10 @@ export class InkRenderer {
     r.render(scene, camera);
 
     // 2. normals and a surface id per mesh; what is see-through or no mesh at all is left out of this pass
-    const swapped: [Mesh, Material | Material[]][] = [];
-    const hidden = new Map<Material, boolean>();
-    const ids = new Map<string, number>();
+    const { swapped, hidden, ids } = this, where = this.post.uniforms.uWhere.value as Vector4;
     let next = 0;
+    where.set(1, 1, 0, 0);
+    _frustum.setFromProjectionMatrix(_view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem);
     this.roles.clear();
     for (const [o, role] of inkRoles(scene, this.roles)) {
       const mesh = o as Mesh;
@@ -406,25 +459,37 @@ export class InkRenderer {
           next += this.surfaces(mesh);
         }
         if (mesh.userData.inkValleys === false) id += 128;
+        spread(where, mesh, camera);
       }
       swapped.push([mesh, mesh.material]);
       mesh.material = this.inkMaterial(mesh, id);
     }
     const bg = scene.background;
     scene.background = null;
-    const clearColor = r.getClearColor(new Color());
+    const clearColor = r.getClearColor(this.clear);
     const clearAlpha = r.getClearAlpha();
     const shadows = r.shadowMap.autoUpdate;
     r.shadowMap.autoUpdate = false;
     r.setClearColor(0x000000, 0);
     r.setRenderTarget(this.ink);
+    // (every bone and mesh is where the first pass put it)
+    const moves = scene.matrixWorldAutoUpdate, turns = camera.matrixWorldAutoUpdate;
+    scene.matrixWorldAutoUpdate = camera.matrixWorldAutoUpdate = false;
     r.render(scene, camera);
+    scene.matrixWorldAutoUpdate = moves;
+    camera.matrixWorldAutoUpdate = turns;
     r.setClearColor(clearColor, clearAlpha);
     r.shadowMap.autoUpdate = shadows;
     scene.background = bg;
     for (const [mesh, mat] of swapped) mesh.material = mat;
     for (const [m, visible] of hidden) m.visible = visible;
     this.roles.clear();
+    swapped.length = 0;
+    hidden.clear();
+    ids.clear();
+    // as far beyond them as the pen looks and a line is wide
+    const { uTexel, uThick, uSil } = this.post.uniforms, pen = uThick.value * Math.max(1, uSil.value) + 2;
+    where.set(where.x - pen * uTexel.value.x, where.y - pen * uTexel.value.y, where.z + pen * uTexel.value.x, where.w + pen * uTexel.value.y);
 
     // 3. ink the picture
     const cam = camera as PerspectiveCamera;

@@ -1,4 +1,4 @@
-import { DEG } from '../core/math';
+import { DEG, hyp } from '../core/math';
 import { Tube } from '../core/tube';
 import { armGap, BARE, legGap, shinGap, strap } from './gear';
 import { Ctx, registerPart } from './types';
@@ -49,7 +49,7 @@ export function sewnPatch(c: Ctx, cloth: string, thread: string, tube: Tube, t: 
 /** A rip stitched shut: the line of the tear, and cross stitches pulling it closed. It runs from (t0, a0) to (t1, a1). */
 export function mend(c: Ctx, tear: string, thread: string, tube: Tube, t0: number, a0: number, t1: number, a1: number, r: number, gap: Gap): void {
   const L = tube.length;
-  const len = Math.hypot((t1 - t0) * L, (a1 - a0) * r);
+  const len = hyp((t1 - t0) * L, (a1 - a0) * r);
   strokes(c, tear, tube, (th, t) => gap(th, t) + 0.0004, [[t0, t1, a0, a1]], { taper: true, width: 0.0019 });
   const n = Math.max(3, Math.round(len / 0.012));
   // across the tear: turn its direction a quarter

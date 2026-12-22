@@ -1,5 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
 import type { BoneName } from '../core/bones';
+import { hyp } from '../core/math';
 
 /**
  * How far a human body bends, joint by joint, in degrees: what a supple, trained body reaches, and a margin of a
@@ -86,7 +87,7 @@ function apartAbout(q: Quaternion, axis: Vector3, out: number[]): number[] {
   out[0] = 2 * Math.atan2(_t.x * axis.x + _t.y * axis.y + _t.z * axis.z, _t.w) * DEG;
   _s.copy(q).multiply(_q.copy(_t).invert());
   if (_s.w < 0) _s.set(-_s.x, -_s.y, -_s.z, -_s.w);
-  const n = Math.hypot(_s.x, _s.y, _s.z), k = n < 1e-9 ? 0 : (2 * Math.atan2(n, _s.w) * DEG) / n;
+  const n = hyp(_s.x, _s.y, _s.z), k = n < 1e-9 ? 0 : (2 * Math.atan2(n, _s.w) * DEG) / n;
   out[1] = _s.x * k;
   out[2] = _s.y * k;
   out[3] = _s.z * k;
@@ -94,7 +95,7 @@ function apartAbout(q: Quaternion, axis: Vector3, out: number[]): number[] {
 }
 /** And back: the swing of a rotation vector (degrees), then the turn about `axis` under it. */
 function together(turn: number, sx: number, sy: number, sz: number, axis: Vector3, out: Quaternion): Quaternion {
-  const n = Math.hypot(sx, sy, sz);
+  const n = hyp(sx, sy, sz);
   if (n < 1e-9) out.identity();
   else out.setFromAxisAngle(_v.set(sx / n, sy / n, sz / n), n / DEG);
   return out.multiply(_q.setFromAxisAngle(axis, turn / DEG));
@@ -157,7 +158,7 @@ export function measure(get: (bone: BoneName) => Quaternion, out: Turn[] = []): 
     // the thigh on the pelvis
     apartAbout(bone('LowerLeg'), AX, m);
     const knee = m[0];
-    const kneeSide = Math.hypot(m[2], m[3]);
+    const kneeSide = hyp(m[2], m[3]);
     _a.copy(bone('UpperLeg'));
     _d.set(0, -1, 0).applyQuaternion(_a);
     const flexRange = rangeOf('hip', 'flex');
@@ -248,7 +249,7 @@ export function clampShoulder(right: boolean, collar: Quaternion, upper: Quatern
     const rest = Math.sqrt(Math.max(0, 1 - (across - a1 > 1e-4 ? x * x : 0) - (behind - b1 > 1e-4 ? z * z : 0)));
     if (across - a1 > 1e-4 && behind - b1 > 1e-4) _e.y = (Math.sign(_d.y) || -1) * rest;
     else {
-      const free = across - a1 > 1e-4 ? Math.hypot(_d.y, _d.z) : Math.hypot(_d.x, _d.y), k = free < 1e-6 ? 0 : rest / free;
+      const free = across - a1 > 1e-4 ? hyp(_d.y, _d.z) : hyp(_d.x, _d.y), k = free < 1e-6 ? 0 : rest / free;
       if (across - a1 > 1e-4) (_e.y = _d.y * k), (_e.z = _d.z * k);
       else (_e.x = _d.x * k), (_e.y = _d.y * k);
     }

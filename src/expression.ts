@@ -1,5 +1,5 @@
 import { BufferAttribute, Material, Matrix4, Mesh, Object3D, Vector3 } from 'three';
-import { DEG, clamp, lerp, smoothstep as ss } from './core/math';
+import { DEG, clamp, lerp, smoothstep as ss, hyp } from './core/math';
 import { FE, FM, FN, headNormals, HH, inside, LID_GAP, HeadGrid } from './body/head';
 
 /**
@@ -308,7 +308,7 @@ export function headShapes(g: HeadGrid): Record<HeadShape, Float32Array> {
       if (fw <= 0 || (i > row.lineL && i < row.lineU && Math.abs(X[v]) < wm)) continue;
       const o = v * 3, x = X[v], y = Y[v], ax = Math.abs(x), sgn = x >= 0 ? 1 : -1;
       const nx = N[o], ny = N[o + 1], nz = N[o + 2];
-      const lx = Math.hypot(1 - nx * nx, nx * ny, nx * nz), ly = Math.hypot(nx * ny, 1 - ny * ny, ny * nz);
+      const lx = hyp(1 - nx * nx, nx * ny, nx * nz), ly = hyp(nx * ny, 1 - ny * ny, ny * nz);
       if (lx < 0.2 || ly < 0.2) continue;
       // (the rows of an eye: free below it and from the brow up, the lids' own between)
       const lidded = i <= row.eyeLo ? 1 : i < row.lidL ? sm(row.lidL, row.eyeLo, i) : i <= row.crease ? 0 : i < row.eyeHi ? sm(row.crease, row.eyeHi, i) : 1;
@@ -414,7 +414,7 @@ export function headShapes(g: HeadGrid): Record<HeadShape, Float32Array> {
   // (the falloffs run on for ever, and a file lists every vertex that moves: what goes less than a fiftieth of a millimetre stays)
   for (const name of [...MOUTH_SHAPES, 'browUp', 'browDown', 'browSad', 'browLeft', 'browRight', 'squint', 'winkLeft', 'winkRight'] as const) {
     const out = S[name];
-    for (let o = 0; o < out.length; o += 3) if (Math.hypot(out[o], out[o + 1], out[o + 2]) < 0.00002 * U) out[o] = out[o + 1] = out[o + 2] = 0;
+    for (let o = 0; o < out.length; o += 3) if (hyp(out[o], out[o + 1], out[o + 2]) < 0.00002 * U) out[o] = out[o + 1] = out[o + 2] = 0;
   }
   return S;
 }
@@ -561,7 +561,7 @@ export function shapeFace(g: HeadGrid, K: number, meshes: FaceMeshes): number {
         out[to + 1] = ref[name][from + 1] * k;
         out[to + 2] = ref[name][from + 2] * k;
         // (less than a degree is not seen, and a file lists every vertex that turns)
-        if (Math.hypot(N1[from] - N0[from], N1[from + 1] - N0[from + 1], N1[from + 2] - N0[from + 2]) > 0.015) for (let q = 0; q < 3; q++) turn[to + q] = N1[from + q] - N0[from + q];
+        if (hyp(N1[from] - N0[from], N1[from + 1] - N0[from + 1], N1[from + 2] - N0[from + 2]) > 0.015) for (let q = 0; q < 3; q++) turn[to + q] = N1[from + q] - N0[from + q];
         if (tint[name]) for (let q = 0; q < 3; q++) hue[to + q] = tint[name]![from + q] * part;
       }
   }
@@ -614,7 +614,7 @@ export function shapeFace(g: HeadGrid, K: number, meshes: FaceMeshes): number {
       if (stiff || z <= g.headZ || y > g.chinY + (FE - 0.07) * HH * U || y < g.chinY - 0.03 * U || on() <= 1e-4) continue;
       const from = nearest(x, y, z) * 3;
       for (const name of MOUTH_SHAPES) {
-        const k = K * open * on(), dx = ref[name][from] * k, dy = ref[name][from + 1] * k, dz = ref[name][from + 2] * k, d = Math.hypot(dx, dy, dz);
+        const k = K * open * on(), dx = ref[name][from] * k, dy = ref[name][from + 1] * k, dz = ref[name][from + 2] * k, d = hyp(dx, dy, dz);
         if (d < 1e-5 * U * K) continue;
         out(name).set([dx, dy, dz], v * 3);
         far[name] = Math.max(far[name] ?? 0, d);
@@ -1209,7 +1209,7 @@ export class Expression {
     if (this.target && this.head && (this.firm || !cue?.look)) {
       // the point as the head sees it: so far to its left, so far up
       _v.copy(this.target).applyMatrix4(_m.copy(this.head.matrixWorld).invert()).sub(this.eyeAt);
-      const yaw = Math.atan2(_v.x, _v.z), pitch = Math.atan2(_v.y, Math.hypot(_v.x, _v.z));
+      const yaw = Math.atan2(_v.x, _v.z), pitch = Math.atan2(_v.y, hyp(_v.x, _v.z));
       const x = yaw / GAZE.side, y = pitch / (pitch > 0 ? GAZE.up : GAZE.down);
       // (a point they cannot reach is let go, and taken up again once it is well within reach)
       z.lost = Math.max(Math.abs(x), Math.abs(y)) > (z.lost ? 1.15 : 1.6) ? 1 : 0;
@@ -1235,7 +1235,7 @@ export class Expression {
     } else (z.ox = z.oy = 0), (z.away = true);
     let gx = clamp(tx + z.ox, -1, 1), gy = clamp(ty + z.oy, -1, 1);
     // (as far to the side as they go, eyes do not also go as far up as they go)
-    const far = Math.hypot(gx, gy) / 1.15, quick = now ? 1 : 1 - Math.exp(-dt / 0.028);
+    const far = hyp(gx, gy) / 1.15, quick = now ? 1 : 1 - Math.exp(-dt / 0.028);
     if (far > 1) (gx /= far), (gy /= far);
     z.x += (gx - z.x) * quick;
     z.y += (gy - z.y) * quick;

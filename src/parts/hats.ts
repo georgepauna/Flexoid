@@ -1,6 +1,6 @@
 import { Matrix4, Vector3 } from 'three';
 import { sweep } from '../core/builder';
-import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
+import { clamp, DEG, lerp, smoothstep, TAU, hyp } from '../core/math';
 import { ball, box, lathe } from '../core/prims';
 import { curve } from '../anim/pose';
 import { Ctx, registerPart } from './types';
@@ -193,7 +193,7 @@ registerPart({
       arc: [FRONT - reach, FRONT + reach],
       cols: 18,
       warp: (p, a) => {
-        const r = Math.hypot(p.x, p.z);
+        const r = hyp(p.x, p.z);
         const shape = Math.pow(Math.max(0, Math.cos(((a - FRONT) / reach) * 90 * DEG)), 0.5);
         const rr = 0.97 + (r - 0.97) * shape;
         p.x = Math.cos(a) * rr;
@@ -253,7 +253,7 @@ registerPart({
     // a soft disc pulled down over the character's right ear
     const slump = (p: Vector3) => {
       const h = Math.max(0, p.y - 0.012);
-      const r = Math.hypot(p.x, p.z);
+      const r = hyp(p.x, p.z);
       p.x -= h * 2.6 + 0.1 * smoothstep(1.0, 1.3, r);
       p.z -= h * 0.9;
       if (p.x < 0) p.y -= 0.035 * smoothstep(0.9, 1.5, r) * Math.min(1, -p.x);
@@ -286,7 +286,7 @@ registerPart({
       edge: 'band',
       warp: (p, a) => {
         // the brim curls up at the sides and dips front and back
-        const k = clamp((Math.hypot(p.x, p.z) - 1) / 0.42, 0, 1);
+        const k = clamp((hyp(p.x, p.z) - 1) / 0.42, 0, 1);
         p.y += (0.03 * Math.cos(a) ** 2 - 0.008 * Math.sin(a) ** 2) * k ** 1.6;
       },
     });
@@ -315,7 +315,7 @@ registerPart({
       y: () => 0.004,
       edge: 'band',
       warp: (p, a) => {
-        const k = clamp((Math.hypot(p.x, p.z) - 1) / 0.3, 0, 1), flat = c.ragged && Math.cos(a) > 0 ? 0.3 : 1;
+        const k = clamp((hyp(p.x, p.z) - 1) / 0.3, 0, 1), flat = c.ragged && Math.cos(a) > 0 ? 0.3 : 1;
         p.y += (0.024 * flat * Math.cos(a) ** 2 - 0.006 * Math.sin(a) ** 2) * k ** 1.5;
       },
     });
@@ -352,7 +352,7 @@ registerPart({
       n: 8,
       sweat: 'band',
       warp: (p, a) => {
-        const r = Math.hypot(p.x, p.z);
+        const r = hyp(p.x, p.z);
         const k = clamp((r - 1) / 0.9, 0, 1);
         // sides roll up, front and back dip
         p.y += 0.085 * Math.abs(Math.cos(a)) ** 1.5 * k ** 1.8 - 0.02 * Math.sin(a) ** 2 * k;
@@ -403,7 +403,7 @@ registerPart({
       n: 7,
       warp: (p, a) => {
         // a soft, uneven edge
-        const k = clamp((Math.hypot(p.x, p.z) - 1) / 0.8, 0, 1);
+        const k = clamp((hyp(p.x, p.z) - 1) / 0.8, 0, 1);
         p.y += (0.014 * Math.sin(a * 3 + 0.7) + 0.008 * Math.sin(a * 5 + 2)) * k * k;
       },
     });
@@ -427,7 +427,7 @@ registerPart({
       cols: 28,
       warp: (p, a) => {
         const k = clamp((p.y - 0.003) / H, 0, 1);
-        const r = Math.hypot(p.x, p.z) * (1 + 0.06 * Math.sin(a * 3 + k * 11) * Math.sin(Math.PI * k));
+        const r = hyp(p.x, p.z) * (1 + 0.06 * Math.sin(a * 3 + k * 11) * Math.sin(Math.PI * k));
         const b = bend(k);
         const [ay, az] = axis[Math.round(k * 40)];
         // band units → head units for the part of the ring that leaves the horizontal
@@ -464,7 +464,7 @@ registerPart({
       y: (r) => -0.028 * Math.max(0, r - 1) ** 1.5,
       n: 8,
       warp: (p, a) => {
-        const k = clamp((Math.hypot(p.x, p.z) - 1) / 1.05, 0, 1);
+        const k = clamp((hyp(p.x, p.z) - 1) / 1.05, 0, 1);
         p.y += 0.008 * Math.sin(a * 2 + 0.6) * k * k + 0.012 * k * k * k;
       },
     });
@@ -500,7 +500,7 @@ registerPart({
   build(c) {
     const hs = c.d.hs, GAP = gapOf(c, lineOf(c)), m = bandFrame(c, lineOf(c), GAP, { tilt: -3 }), hd = c.rigid('Head');
     // (an old one has lost its stiffening: the brim waves)
-    brim(c, m, { r1: 1.82, y: () => 0.001, n: 6, sweat: 'band', warp: c.ragged ? (p, a) => void (p.y += 0.016 * Math.sin(a * 3 + 1) * clamp((Math.hypot(p.x, p.z) - 1) / 0.8, 0, 1) ** 2) : undefined });
+    brim(c, m, { r1: 1.82, y: () => 0.001, n: 6, sweat: 'band', warp: c.ragged ? (p, a) => void (p.y += 0.016 * Math.sin(a * 3 + 1) * clamp((hyp(p.x, p.z) - 1) / 0.8, 0, 1) ** 2) : undefined });
     // the crown: four dents between front, back and sides, deeper the higher, the top a small peak
     const H = 0.165;
     lathe(c.m('main'), [[1.02, 0.002], [1.0, 0.04], [0.9, 0.085], [0.66, 0.122], [0.36, 0.148], [0.12, H - 0.004], [0, H]], m, hd, {
@@ -533,7 +533,7 @@ registerPart({
     lathe(c.m('band'), [[1.012, -0.004], [1.022, 0], [1.02, 0.012], [1.008, 0.014]], m, hd, { cols: 36 });
     // down over the nape between the flaps, close to the skull, and nothing of it in front of the ears
     const nape = (p: Vector3) => {
-      const r = Math.hypot(p.x, p.z), k = smoothstep(-0.5, 0.0, p.z / r);
+      const r = hyp(p.x, p.z), k = smoothstep(-0.5, 0.0, p.z / r);
       p.y = lerp(p.y, 0.004, k);
     };
     lathe(c.m('main'), [[0.9, -0.1], [0.93, -0.092], [1.0, -0.05], [1.016, 0.006]], m, hd, { cols: 36, warp: nape });

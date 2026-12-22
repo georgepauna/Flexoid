@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { clamp, DEG } from '../core/math';
+import { clamp, DEG, hyp } from '../core/math';
 import { sweep } from '../core/builder';
 import { ball, box, cyl, lathe, xf } from '../core/prims';
 import { cut, EDGE, reg, ring, rod } from './base';
@@ -77,7 +77,7 @@ reg({
   build({ m, sk, hand, worn }) {
     const k = Math.min(1.1, Math.max(0.9, hand)), at = xf([0, 0, 0], [0, 0, 0], [k, 1, k]);
     // staves with a groove between each two, a little wider at the foot
-    const stave = (q: Vector3, a: number) => void (Math.round((a / (2 * Math.PI)) * 20) % 2 && Math.hypot(q.x, q.z) > 0.03 && ((q.x *= 0.955), (q.z *= 0.955)));
+    const stave = (q: Vector3, a: number) => void (Math.round((a / (2 * Math.PI)) * 20) % 2 && hyp(q.x, q.z) > 0.03 && ((q.x *= 0.955), (q.z *= 0.955)));
     lathe(m('main'), [[0, -0.05], [0.04, -0.05], [0.036, 0.078], [0.031, 0.078], [0.033, -0.04], [0, -0.04]], at, sk, { cols: 20, warp: stave });
     for (const y of [-0.03, 0.05]) sweep(m('trim'), ring(y, (0.0395 - 0.03 * (y + 0.05) + 0.001) * k, 12), 0.0036, sk, { closed: true, cols: 4 });
     // a head of froth, gone from one that has stood

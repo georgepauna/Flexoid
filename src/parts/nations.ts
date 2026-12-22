@@ -1,6 +1,6 @@
 import { Matrix4, Vector3 } from 'three';
 import { sweep } from '../core/builder';
-import { clamp, DEG, lerp, noise1, smoothstep, TAU } from '../core/math';
+import { clamp, DEG, lerp, noise1, smoothstep, TAU, hyp } from '../core/math';
 import { ball, facing, lathe } from '../core/prims';
 import type { FlexoidConfig } from '../config';
 import { registerPart } from './types';
@@ -188,7 +188,7 @@ registerPart({
     const at = new Matrix4().makeTranslation((f0.x + b0.x) / 2, crown.y - 0.1 * hs, (f0.z + b0.z) / 2 - 0.006 * hs);
     // (a cone 44 cm across; a dip in its rim where a worn one has been sat on)
     const R = 0.22 * hs, H = 0.105 * hs, y = (r: number) => 0.03 * hs + H * (1 - r / R);
-    const dent = c.ragged || c.torn ? (q: Vector3, a: number) => void (q.y -= (c.torn ? 0.03 : 0.015) * hs * Math.max(0, Math.cos(a - 2.2)) * (Math.hypot(q.x, q.z) / R)) : undefined;
+    const dent = c.ragged || c.torn ? (q: Vector3, a: number) => void (q.y -= (c.torn ? 0.03 : 0.015) * hs * Math.max(0, Math.cos(a - 2.2)) * (hyp(q.x, q.z) / R)) : undefined;
     lathe(c.m('main'), [[0, y(0)], [R * 0.5, y(R * 0.5)], [R, y(R)], [R - 0.004, y(R) - 0.006 * hs], [R * 0.5, y(R * 0.5) - 0.008 * hs], [0, y(0) - 0.012 * hs]], at, hd, { cols: 28, warp: dent });
     for (const r of [0.28, 0.52, 0.76, 0.985]) lathe(c.m('trim'), [[R * r - 0.004 * hs, y(R * r - 0.004 * hs) + 0.0016], [R * r + 0.004 * hs, y(R * r + 0.004 * hs) + 0.0016]], at, hd, { cols: 28, warp: dent });
     lathe(c.m('trim'), [[0, y(0) + 0.008 * hs], [0.014 * hs, y(0) - 0.002 * hs], [0, y(0) - 0.004 * hs]], at, hd, { cols: 8 });
@@ -583,7 +583,7 @@ registerPart({
     const f0 = onHead(c, 0.78, FRONT, 0).p, b0 = onHead(c, 0.78, BACK, 0).p, top = onHead(c, 1, FRONT, 0).p;
     const at = new Matrix4().makeTranslation((f0.x + b0.x) / 2, (f0.y + b0.y) / 2, (f0.z + b0.z) / 2);
     const r = f0.distanceTo(b0) / 2 + 0.022 * hs, H = top.y - (f0.y + b0.y) / 2 + 0.085 * hs, R = 0.285 * hs;
-    const flop = c.ragged || c.torn ? (q: Vector3, a: number) => void (Math.hypot(q.x, q.z) > r * 1.3 && (q.y -= (c.torn ? 0.05 : 0.022) * hs * Math.max(0, Math.cos(a - 1.1)) * (Math.hypot(q.x, q.z) / R))) : undefined;
+    const flop = c.ragged || c.torn ? (q: Vector3, a: number) => void (hyp(q.x, q.z) > r * 1.3 && (q.y -= (c.torn ? 0.05 : 0.022) * hs * Math.max(0, Math.cos(a - 1.1)) * (hyp(q.x, q.z) / R))) : undefined;
     // the crown, a little pinched in under its round top; the brim, dished and turned up at the edge
     lathe(c.m('main'), [[r, 0], [r * 0.9, H * 0.55], [r * 0.82, H * 0.86], [r * 0.5, H], [0, H + 0.004 * hs]], at, hd, { cols: 24 });
     lathe(c.m('main'), [[r - 0.004 * hs, 0.004 * hs], [R * 0.6, -0.012 * hs], [R * 0.9, 0.004 * hs], [R, 0.04 * hs], [R - 0.006 * hs, 0.036 * hs], [R * 0.88, -0.004 * hs], [R * 0.6, -0.02 * hs], [r - 0.004 * hs, -0.006 * hs]], at, hd, { cols: 32, warp: flop });
@@ -1057,7 +1057,7 @@ registerPart({
     const limp = c.ragged ? 1 : 0;
     // short and turned up at the brow, long and falling at the nape
     const wave = (p: Vector3) => {
-      const r = Math.hypot(p.x, p.z), k = clamp((r - 1) / 0.5, 0, 1), back = smoothstep(0.2, -0.9, p.z / r), fore = smoothstep(0.3, 1, p.z / r);
+      const r = hyp(p.x, p.z), k = clamp((r - 1) / 0.5, 0, 1), back = smoothstep(0.2, -0.9, p.z / r), fore = smoothstep(0.3, 1, p.z / r);
       p.z -= 0.85 * back * k * Math.abs(p.z / r) + 0.18 * fore * k;
       p.y += k * (0.022 * fore - (0.05 + 0.012 * limp) * back * k);
     };

@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { ball } from '../core/prims';
-import { clamp, DEG, hash, lerp, smoothstep } from '../core/math';
+import { clamp, DEG, hash, lerp, smoothstep, hyp } from '../core/math';
 import { BACK, comb, cover, CROP, curtain, drapedThick, fall, fromFront, FRONT, gapOf, HAIR, HAIR_BAND, hairline, hairPart, hangLock, hangRing, hangSkin, hangW, knot, lieOn, limitAt, lock, LONG_GAP, near, offBack, onHead, parted, plait, puffs, Scalp, side, slicked, stand, strand, swept, T, tail, thinned, tiedScalp, tune, underHat, wornOver, _n, _p, _x } from './hair';
 import { filed } from './worlds';
 import type { Ctx } from './types';
@@ -84,7 +84,7 @@ hairPart(
   (c) => {
     const head = c.t.head, hs = c.d.hs, P = new Vector3(), N = new Vector3();
     // how far out the head goes at its widest, all round: the sides stand plumb over that
-    const out = (th: number) => (head.pos(T(c, 0.68), th, P), Math.hypot(P.x, P.z - c.d.headZ));
+    const out = (th: number) => (head.pos(T(c, 0.68), th, P), hyp(P.x, P.z - c.d.headZ));
     const Y = head.sOf(1) + (0.004 + 0.02 * tune(c, 'length')) * hs;
     return {
       line: hairline(c, { front: 0.77, temple: 0.755, burn: 0.52, ear: 0.58, behind: 0.38, nape: 0.25 }),
@@ -92,7 +92,7 @@ hairPart(
       thick: (th, t) => {
         const wide = out(th) + 0.012 * hs;
         head.surf(t, th, P, N);
-        const up = N.y > 0.02 ? (Y - P.y) / N.y : 1, flat = Math.hypot(N.x, N.z), aside = flat > 0.02 ? (wide - Math.hypot(P.x, P.z - c.d.headZ)) / flat : 1;
+        const up = N.y > 0.02 ? (Y - P.y) / N.y : 1, flat = hyp(N.x, N.z), aside = flat > 0.02 ? (wide - hyp(P.x, P.z - c.d.headZ)) / flat : 1;
         return 0.0045 + clamp(Math.min(up, aside) / hs, 0, 0.08) * smoothstep(0.66, 0.76, t);
       },
       inner: 1,
@@ -514,7 +514,7 @@ hairPart(
         } else {
           const h = (f - 0.52) / 0.48, y = lerp(b.y, y1, h), t = Math.max(head.tOf(y), T(c, 0.5)), wave = 0.0055 * tune(c, 'wave') * Math.sin(h * 7 + 2 * Math.sin(th * 2)) * h;
           head.surf(t, th + wave / 0.09, _p, _n);
-          const l = Math.hypot(_n.x, _n.z) || 1, out = (gap(fromFront(th)) + 0.003 * odd) * hs;
+          const l = hyp(_n.x, _n.z) || 1, out = (gap(fromFront(th)) + 0.003 * odd) * hs;
           const q = new Vector3(_p.x + (_n.x / l) * out, y, _p.z + (_n.z / l) * out);
           C.push(q);
           N.push(new Vector3(_n.x / l, 0, _n.z / l));
