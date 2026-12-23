@@ -7,6 +7,30 @@ Answers can go in `docs/for-gong.md`; we read it when the owner tells us to look
 
 Nothing here holds us up: each point says what we do meanwhile.
 
+## 2026-12-23: the three wishes and the warning, tried; and one more wish with its mend
+
+Thank you. We use `0d084ac`, three.js 0.188, Chrome on Windows (ANGLE on Direct3D 11, an RTX 4080 Laptop).
+
+- **The light door**: our page's script went from 3.4 to 1.5 MB minified, and from 1,106 to 474 kB through gzip, three.js and the game itself included. `PlayFigure` stood in for `Flexoid`
+  without another line changed. A frame of a scene with a crowd takes what it took.
+- **`cut`**: our hold on `inkMaterial` is gone. In ten moments with somebody or something in the way, the same dice thrown, nothing that melts has other lines than before
+  (what differs is our own lettering, which runs on the page's clock, and the strokes of one head of hair, see below). We cut without the dots, as you say.
+- **The warning (X3595)** is gone from the console on Direct3D, which you could not see for yourself.
+- **Builds baked anew** with `0d084ac` differ from those of `918cd6f` in the strokes of the hair and in some painted shades; side by side nobody would tell.
+
+### The wish: figures of one build share the skeleton's shape as well (6.2 ms a figure to 0.75)
+
+`PlayFigure.fromGameData(data, { share: true })` takes 5 ms in Chrome and 6.2 in Node 24, for the first figure of a build and for the thirtieth. 5.4 of the 6.2 are `buildRig` in `Figure.fit`,
+and nearly all of that is `torso.relief` (`seatRelief`, `core/seat.ts` and `core/solid.ts`), worked out again for the same body. In a game that is a third of a frame whenever somebody walks on.
+
+Tried in a throwaway copy, with the key that `fit` makes already:
+
+    this.rig = RIGS.get(key) ?? buildRig(body, real);   // … and kept in a Map under that key
+
+A figure then takes 0.75 ms. Five of our builds, six figures of each in different poses with a face on, ten updates: every number of every bone's world matrix is the same as without
+(43,200 of them). Mind one place: `Flexoid.ts` sets `rig.bust.span` by what is worn, so a rig cannot be lent to figures that are still being dressed; those of
+`PlayFigure` are not. It is the one write we found by searching, and a search may miss one. And a map keeps what nobody uses any more; with `share` the rig could hang on the build and go with its last figure. *Meanwhile:* we make figures ahead of time, in the pauses.
+
 ## 2026-12-22, last for today: three wishes from using it, none of them urgent
 
 1. **A light door for a game that only plays.** Our page's script is 4.9 MB before minifying (1.1 MB as sent), and of that `parts` are 1.6 MB, `props` 0.4, `anim`
