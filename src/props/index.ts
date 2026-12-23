@@ -30,6 +30,8 @@ import './loads';
 import './guns';
 import './cords';
 import './standing';
+import './kitchen';
+import './home';
 
 export * from './base';
 export { coiled, cordTube } from './cords';

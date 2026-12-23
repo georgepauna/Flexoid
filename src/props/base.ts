@@ -60,6 +60,10 @@ export type PropId =
   // food.ts, desk.ts, play.ts, tech.ts
   // guns.ts
   | GunId | 'fraggrenade' | 'smokegrenade' | 'flashgrenade' | 'breachcharge'
+  // kitchen.ts, home.ts, and later for desk.ts
+  | 'cheese' | 'chopsticks' | 'teacup' | 'saucer' | 'messtin' | 'rationpack' | 'lunchbox' | 'ricebowl' | 'skewer' | 'whisk' | 'quern' | 'gourd' | 'thermos' | 'servingdish'
+  | 'washtub' | 'washboard' | 'featherduster' | 'matchbox' | 'chamberstick' | 'pillow' | 'clothesiron' | 'spindle' | 'knitting' | 'knitneedle' | 'comb' | 'hairbrush' | 'razor' | 'handbell' | 'parasol' | 'baby' | 'doll' | 'toyhorse'
+  | 'stamp' | 'inkwell' | 'ledger' | 'abacus' | 'megaphone' | 'ticket' | 'bankcard' | 'chalk' | 'paintbrush' | 'palette' | 'easel' | 'claytablet' | 'papyrus'
   | 'loaf' | 'apple' | 'bowl' | 'tankard' | 'waterskin' | 'coin' | 'ball' | 'injector' | 'holoprojector' | 'phone';
 
 /** What a thing is for: what a catalogue is asked by (`listProps({ kind })`). */
@@ -221,6 +225,8 @@ export const propFingers = (def: PropDef): boolean | 'pinch' => (def.pinch ? 'pi
 
 /** How far under its grip point the palm of an open hand is (an adult's): what lies on a hand has its underside there. */
 export const PALM = 0.018;
+/** What lies on an open right hand held out (`Give`): x across the palm, y along the fingers, z up off it. */
+export const onPalm = () => new Matrix4().makeBasis(new Vector3(0, 1, 0), new Vector3(0, 0, 1), new Vector3(1, 0, 0)).setPosition(0.003, 0, 0.03);
 
 export const DEFS = new Map<PropId, PropDef>();
 export const reg = (def: PropDef) => {

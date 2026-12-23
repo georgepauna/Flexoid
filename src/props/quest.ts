@@ -2,7 +2,7 @@ import { Matrix4, Vector3 } from 'three';
 import { sweep } from '../core/builder';
 import { clamp, DEG, smoothstep, TAU } from '../core/math';
 import { ball, box, cyl, lathe, xf } from '../core/prims';
-import { cut, EDGE, FLAT, PALM, reg, ring, rod } from './base';
+import { cut, EDGE, FLAT, onPalm, PALM, reg, ring, rod } from './base';
 import { collar } from './field';
 import { bound } from './arms';
 import { BOTTLE, hung } from './house';
@@ -444,9 +444,6 @@ reg({
     for (const side of [-1, 1]) strip(m('paint'), y0 + H * 0.38, y1 - H * 0.38, side * 0.0022);
   },
 });
-
-/** What lies on an open hand: x across the palm, y along the fingers, z up off it. */
-const onPalm = () => new Matrix4().makeBasis(new Vector3(0, 1, 0), new Vector3(0, 0, 1), new Vector3(1, 0, 0)).setPosition(0.003, 0, 0.03);
 
 reg({
   id: 'orb',

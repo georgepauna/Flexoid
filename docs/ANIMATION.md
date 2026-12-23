@@ -28,6 +28,7 @@ There are no keyframe files. A clip is a function that describes a pose at a tim
 | `src/anim/combat.ts` | melee and ranged: slash, stab, parry, knockdown, get up, aim, fire, reload, cast, channel |
 | `src/anim/roped.ts` | what is done with a rope: a whip cracked, a beast led, a sling, a noose and a hook whirled and thrown, a hose held, a net cast; where each rope's end is and when it goes there (`ROPE_ENDS`, `ROPE_THROWS`), and how it is whirled (`WHIRLS`) |
 | `src/anim/worked.ts` | what is done to a part of a thing (`WORKED`: when; `WORKED_PARTS`: which part, how far, in which hand) and what is thrown and caught (`TOSSED`): a crossbow spanned, a musket rammed, a cell changed, a beacon set, a ball dribbled, three juggled; the bellows, the anvil and the cart of older clips too |
+| `src/anim/hearth.ts` | the rest of a house (`HEARTH`): cloth washed, ironed, dusted over, wool spun and knitted, hair combed and a chin shaved, a child rocked (`BABY_BORNE`), tea sipped from a saucer, a bell rung, a paper stamped, meal ground on a quern, a picture painted; each posed to its thing (`tests/trades.test.ts` holds the tool to its work at three sizes) |
 | `src/anim/afield.ts` | ropes and riders and snow: up a rope and down it, along a line, under a parachute, skis, skates, into the water, onto a horse and off it, behind its rider, on the box of a cart |
 | `src/anim/company.ts` | with others and before them: a waltz (`WALTZ`: how far apart the two stand and the beat), a ring, a folk dance, an auction, a mime's wall; linen folded, a sheep shorn |
 | `src/anim/view.ts` | one's own hands before one's own eyes (group `View`): the gun posed as a thing, frame by frame in metres from between the eyes, and the hands sent to where they are on it (`handOn`), for whichever gun `Workplace.gun` names; what the gun's parts do meanwhile (`works`) |
@@ -41,7 +42,7 @@ There are no keyframe files. A clip is a function that describes a pose at a tim
 | `src/anim/motion.ts` | and for judging them: `clipMotion` (what a clip does with the weight), `LIMITS`, `HELD_UP`, `weightFaults` |
 | `src/carry.ts`, `src/anim/carry.ts` | the carry points (names, what they say of themselves, their mirror images); where a clip takes its thing from on one body (`clipCarry`, `usualCarry`) |
 
-All sets are merged into one table in `clips.ts` (`DEFS`); 427 clips and the T-pose, in nine groups: `Basics`, `Move`, `Traverse`, `Talk`, `Feel`, `Act`, `Work`, `Fight`, `Ranged`.
+All sets are merged into one table in `clips.ts` (`DEFS`); 440 clips and the T-pose, in nine groups: `Basics`, `Move`, `Traverse`, `Talk`, `Feel`, `Act`, `Work`, `Fight`, `Ranged`.
 
 ## A clip
 
