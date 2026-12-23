@@ -212,7 +212,7 @@ describe('look', () => {
     expect(changes.map((c) => c.path)).toEqual(['parts.top.variant', 'parts.hair.variant']);
     // and the catalogue says which parts are made another way
     const tops = describeCatalogue().slots.find((s) => s.id === 'top')!.parts;
-    expect(tops.filter((p) => p.variants).map((p) => p.id).sort()).toEqual(['peasant', 'shirt', 'trailjacket', 'tunic']);
+    expect(tops.filter((p) => p.variants).map((p) => p.id).sort()).toEqual(['openshirt', 'peasant', 'shirt', 'trailjacket', 'tunic', 'tunica']);
     expect(tops.find((p) => p.id === 'shirt')!.variants).toEqual({ rolled: 'Sleeves rolled to the elbow' });
     expect(catalogueText()).toContain('variant "rolled"');
     // to the other parts a rolled shirt has half sleeves, the shirt itself still long ones
@@ -229,6 +229,20 @@ describe('look', () => {
     expect(out(plain, 'arms')).toEqual(out(used, 'arms'));
     plain.dispose();
     used.dispose();
+  });
+
+  it('stripes a tunic down the middle when asked: one broad stripe before and behind, where there were two narrow ones', () => {
+    // how much of the stripe's cloth lies within a hand of the middle line, in front and behind
+    const middle = (variant?: string) => {
+      const f = new Flexoid({ parts: { top: { id: 'tunica', variant } } }), mesh = f.getMeshes('top').find((m) => m.name === 'top_stripe')!, p = mesh.geometry.getAttribute('position');
+      let on = 0;
+      for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i)) < 0.05) on++;
+      const share = on / p.count;
+      f.dispose();
+      return share;
+    };
+    expect(middle()).toBeLessThan(0.05);
+    expect(middle('broad')).toBeGreaterThan(0.5);
   });
 
   it('lets clothes share the shoulder with the arm, as the skin does', () => {

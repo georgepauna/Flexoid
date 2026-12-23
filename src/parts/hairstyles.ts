@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import { sweep } from '../core/builder';
 import { ball } from '../core/prims';
 import { clamp, DEG, hash, lerp, smoothstep, hyp } from '../core/math';
 import { BACK, comb, cover, CROP, curtain, drapedThick, fall, flatTop, fromFront, FRONT, gapOf, HAIR, HAIR_BAND, hairline, hairPart, hangLock, hangRing, hangSkin, hangW, knot, lieOn, limitAt, lock, LONG_GAP, near, offBack, onHead, parted, plait, puffs, Scalp, side, slicked, stand, strand, swept, T, tail, tailSkin, thinned, tiedScalp, tune, underHat, wornOver, _n, _p, _x, frizz } from './hair';
@@ -399,6 +400,27 @@ hairPart(
     ball(c.m('band'), stand(p.clone().addScaledVector(n, -r * 0.72), n, [r * 0.7, r * 0.3, r * 0.7]), c.rigid('Head'), { rows: 5, cols: 12 });
   },
   HAIR_BAND,
+);
+
+hairPart(
+  'sideknot',
+  'Knot at the temple',
+  (c) => tiedScalp(c),
+  (c, s) => {
+    // all of it combed over to one side and tied in a knot over the right temple, the end wound round and tucked through
+    const hs = c.d.hs, low = c.hatLine !== null, at = low ? 0.6 : 0.77, side = FRONT + 74 * DEG;
+    comb(c, s, rim(c, s, many(c, 30)), [T(c, at), side], 0.0062);
+    if (c.hoodUp || low) return;
+    const { p, n } = onHead(c, T(c, at), side, 0.017), r = 0.027 * hs * (0.5 + 0.5 * tune(c, 'volume'));
+    knot(c, p, n, r, 1.05);
+    // the loop that stands out of the knot, twisted
+    const up = new Vector3(0, 1, 0).addScaledVector(n, 0.35).normalize(), fore = new Vector3().crossVectors(n, up).normalize(), pts = Array.from({ length: 15 }, (_, i) => { const a = -0.5 + (i / 14) * (Math.PI + 1); return p.clone().addScaledVector(n, r * (0.55 + 0.5 * Math.sin(a))).addScaledVector(up, r * (0.15 + 1.25 * Math.sin(a))).addScaledVector(fore, r * 1.15 * Math.cos(a)); });
+    sweep(c.m('main'), pts, (f) => r * (0.42 + 0.07 * Math.sin(f * 40)) * (1 - 0.35 * f), c.rigid('Head'), { cols: 9, caps: true });
+    ball(c.m('band'), stand(p.clone().addScaledVector(n, -r * 0.55), n, [r * 0.82, r * 0.3, r * 0.82]), c.rigid('Head'), { rows: 5, cols: 12 });
+  },
+  HAIR_BAND,
+  undefined,
+  { ...filed('ancient-medieval europe') },
 );
 
 /** Long hair with what grows at the temples drawn back. */

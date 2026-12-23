@@ -96,7 +96,7 @@ export function lacing(c: Ctx, laceCh: string, eyeCh: string | null, rows: LaceR
 
 // ---- the shoe -------------------------------------------------------------------
 
-export type Toe = 'round' | 'cap' | 'point' | 'curl';
+export type Toe = 'round' | 'cap' | 'point' | 'long' | 'curl';
 
 export interface BootSpec {
   /** Gap between the foot and the upper. */
@@ -147,6 +147,12 @@ export function toeWarp(c: Ctx, sgn: number, kind: Toe): (p: Vector3) => void {
       p.x = cx + (p.x - cx) * (1 - 0.5 * f);
       p.z += 0.14 * len * f * f;
       p.y *= 1 - 0.12 * f;
+    } else if (kind === 'long') {
+      // drawn out half as long again as the toes are, to a tip that lifts a little off the ground
+      const g = clamp((p.z - z0) / (z1 - z0), 0, 1), w = Math.pow(g, 1.7);
+      p.x = cx + (p.x - cx) * (1 - 0.5 * smoothstep(0, 1, g)) * (1 - 0.35 * g * g);
+      p.z += 0.42 * len * w * g;
+      p.y = p.y * (1 - 0.4 * w) + 0.045 * len * w * w;
     } else {
       // curl: stretch the tip forward, then roll it up and back
       const g = clamp((p.z - z0) / (z1 - z0), 0, 1);

@@ -983,6 +983,7 @@ export const TUNES: Record<string, string> = {
   cornrows: 'length volume line locks',
   puffs: 'volume line locks mess part tie',
   topknot: 'volume line locks mess tie',
+  sideknot: 'volume line locks mess',
   halfup: 'length volume line locks mess wave tie',
   crownbraid: 'volume line locks mess part',
   chignon: 'volume line locks mess part',

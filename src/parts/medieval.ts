@@ -430,12 +430,14 @@ registerPart({
   about: 'A full linen shirt worn open to the breastbone with its laces hanging, a broad soft collar and sleeves gathered into the wrist: a deckhand, a duellist, a poet, a smith at the end of the day.',
   walks: ['labourer', 'rogue', 'traveller', 'performer'],
   tags: ['ease', 'sleeves', 'lowneck'],
+  variants: { tucked: { label: 'Tucked in at the belt' } },
   channels: { main: { label: 'Linen', color: '#e6dcc6', kind: 'cloth' }, trim: { label: 'Collar & cuffs', color: '#d6cab0', kind: 'cloth' }, lace: { label: 'Laces', color: '#6b5137', kind: 'leather' }, ink: INK },
   build(c) {
     const t = c.t.torso, L = t.length, arm = c.t.armL, O = LAYER.top + 0.002, ease = torsoEase(c);
     const DEEP = 0.17, WIDE = 0.42;
-    const neck = vneck(c, DEEP, WIDE), hem = t.m('hips', 0.01);
-    const fit: Fit = (th, tt) => O + ease(th, tt);
+    const neck = vneck(c, DEEP, WIDE), tucked = c.variant === 'tucked', hem = tucked ? t.m('belt', -0.012) : t.m('hips', 0.01);
+    // (tucked in, it bags a little over the waistband and goes in under it)
+    const fit: Fit = (th, tt) => { const f = O + ease(th, tt); return tucked ? lerp(LAYER.under + 0.002, f + 0.003 * near(tt, t.m('belt', 0.085), 0.06), smoothstep(t.m('belt', 0.03), t.m('belt', 0.07), tt)) : f; };
     bodice(c, 'main', hem, neck, (_k, th, tt) => fit(th, tt));
     collarTrim(c, 'trim', neck, O + 0.001, 0.03);
     // the lacing: slack across the opening, and its two ends hanging from the bottom of it
@@ -454,7 +456,7 @@ registerPart({
     fittedSleeves(c, 'main', wrist, sl, { ink: 'ink', neck });
     cuffs(c, 'trim', wrist, sl(0, wrist) - 0.005, 0.03, 0.004);
   },
-  covers: (c) => [torsoCover(c, c.t.torso.m('hips', 0.01), c.t.torso.m('neckBase', -0.21)), ...armCover(c.t.armL.m('wrist', -0.02))],
+  covers: (c) => [torsoCover(c, c.variant === 'tucked' ? c.t.torso.m('belt', 0.01) : c.t.torso.m('hips', 0.01), c.t.torso.m('neckBase', -0.21)), ...armCover(c.t.armL.m('wrist', -0.02))],
 });
 
 registerPart({

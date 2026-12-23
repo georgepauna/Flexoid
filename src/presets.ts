@@ -9,7 +9,11 @@ import { ANCIENT_PRESETS } from './parts/ancient';
 import { IRONAGE_PRESETS } from './parts/ironage';
 import { WAYFARER_PRESETS } from './parts/wayfarer';
 import { NORSE_PRESETS } from './parts/norse';
+import { ANTIQUITY_PRESETS } from './parts/antiquity';
+import { ESTATES_PRESETS } from './parts/estates';
 import { FIRSTCITIES_PRESETS } from './parts/firstcities';
+import { HOMELAND_PRESETS } from './parts/homelands';
+import { HUNTER_PRESETS } from './parts/hunters';
 import { NILE_PRESETS } from './parts/nile';
 import { SOUTHSEAS_PRESETS } from './parts/southseas';
 import { AFRICA_PRESETS } from './parts/africa';
@@ -396,6 +400,10 @@ export const PRESETS: Record<string, FlexoidConfig> = {
   ...HISTORIC_PRESETS,
   ...MEDIEVAL_PRESETS,
   ...NORSE_PRESETS,
+  ...HUNTER_PRESETS,
+  ...ANTIQUITY_PRESETS,
+  ...ESTATES_PRESETS,
+  ...HOMELAND_PRESETS,
   ...FIRSTCITIES_PRESETS,
   ...NILE_PRESETS,
   ...SOUTHSEAS_PRESETS,
@@ -421,21 +429,21 @@ export const PRESET_NAMES = Object.keys(PRESETS);
 /** The worlds of the presets that are not of the first world of their theme (the stone age, classical antiquity, medieval Europe, the present day, sci-fi, the wasteland). A new preset of the Nile, of iron-age Europe or of anything `historic` but medieval Europe gets its name here. */
 const AT: Partial<Record<WorldId, string>> = {
   nile: 'Scribe Dancer Weaver Pharaoh Rivermonarch Chariotrunner Embalmer Sunsinger Reedcutter Beerbrewer Tombrobber Bargepilot',
-  firstcities: 'Cornerking Wallbreaker Moonpriest Bullharper Tabletscribe Brickcarrier Donkeydriver Sealthief',
-  ironage: 'Northman Chieftain ClanMother Shieldman Seer Bard Crofter Spinner Cattlethief Salttrader',
+  firstcities: 'Cornerking Wallbreaker Moonpriest Bullharper Tabletscribe Brickcarrier Donkeydriver Sealthief Satrapsrider',
+  ironage: 'Northman Chieftain ClanMother Shieldman Seer Bard Crofter Spinner Cattlethief Salttrader Forestspear',
   norse: 'Viking Reaver Huscarl Jarl Stemsman Seeress Wolfshead Skald Netmender Keykeeper Exile Furtrader',
   fantasy: 'Wizard Orc Witch Adventurer Ranger Tuskdoorman Hornedseer',
   caravan: 'Caravaneer Wayfinder Coffeeseller Porter Spicer Saltguard Gatecaptain Sanddancer Storyteller Roadmaster Rugseller Wellwoman Muleteer',
-  steppe: 'Herder Lancer Hundredcaptain Eaglehunter Horsefiddler Tentmistress',
-  eastasia: 'Samurai Ronin Shinobi Teamaster Scholar Official Tailor Planter Mountainporter',
+  steppe: 'Herder Lancer Hundredcaptain Eaglehunter Horsefiddler Tentmistress Winterfarmer Gatewarden Passrider',
+  eastasia: 'Samurai Ronin Shinobi Teamaster Scholar Official Tailor Planter Mountainporter Clogwalker Hatscholar Belllady',
   southasia: 'Cowherd Dyer Clothseller Princeling Fortguard Templedancer Wanderingteacher',
   southseas: 'Boatman Reefchief Clubbearer Shipmistress Starpilot Netfisher Barkbeater Wreckpicker Drumdancer',
-  africa: 'Marketwoman Marketqueen Elder Quiltrider Lionhunter Harpkeeper Veiledking Cattleherd Indigodyer Nightpoacher Masquedancer',
-  americas: 'Plainsrider Councillor Lookout Rounddancer Relayrunner Loomwoman Maizegrower Canoeman Marketweaver',
-  renaissance: 'Duelist PlagueDoctor Pikeman Cavalier Courtier Dragoon',
-  sail: 'Corsair Commodore Fusilier Magistrate Debutante Governess Reveller Dairymaid Miller Farmer',
-  frontier: 'Sheriff Gambler Homesteader Bluecoat Vaquero',
-  gaslight: 'Belle Housemaid Banker Pitman Innkeeper Wayfarer',
+  africa: 'Marketwoman Marketqueen Elder Quiltrider Lionhunter Harpkeeper Veiledking Cattleherd Indigodyer Nightpoacher Masquedancer Tailkilt',
+  americas: 'Plainsrider Councillor Lookout Rounddancer Relayrunner Loomwoman Maizegrower Canoeman Marketweaver Knottedlord Cottonguard Icereader',
+  renaissance: 'Duelist PlagueDoctor Pikeman Cavalier Courtier Dragoon Doublepay Hoopmistress Plainpreacher Horseguard',
+  sail: 'Corsair Commodore Fusilier Magistrate Debutante Governess Reveller Dairymaid Miller Farmer Haymaker Hillpiper',
+  frontier: 'Sheriff Gambler Homesteader Bluecoat Vaquero Plainsdrover',
+  gaslight: 'Belle Housemaid Banker Pitman Innkeeper Wayfarer Smockfisher',
   gothic: 'Mummy Vampire',
   interwar: 'Colonel Gendarme Correspondent Skipper Deckhand Flapper',
   modern: 'Surveyor Trawlerman',
@@ -444,10 +452,10 @@ const FIRST: Record<Theme, WorldId> = { prehistoric: 'stoneage', ancient: 'class
 const BY_THEME: [Theme, string[]][] = [
   ['wasteland', ['Outlaw', 'Scrapper', 'Bruiser', 'Gunslinger', 'Mechanic', 'Nomad', 'Scavenger', 'Liquidator']],
   ['modern', ['Street', 'Biker', 'Detective', 'Athlete', 'Hiker', 'Boxer', 'Cowboy', ...Object.keys(MODERN_PRESETS)]],
-  ['historic', ['Adventurer', 'Wizard', 'Knight', 'Royal', 'Viking', 'Ranger', 'Orc', ...Object.keys(OTHERFOLK_PRESETS), ...Object.keys(HISTORIC_PRESETS), ...Object.keys(MEDIEVAL_PRESETS), ...Object.keys(NORSE_PRESETS), ...Object.keys(SOUTHSEAS_PRESETS), ...Object.keys(AFRICA_PRESETS), ...Object.keys(SOUTHASIA_PRESETS), ...Object.keys(STEPPE_PRESETS), ...Object.keys(AMERICAS_PRESETS), ...Object.keys(CARAVAN_PRESETS), ...Object.keys(NATIONS_PRESETS), ...Object.keys(EMPIRE_PRESETS), ...Object.keys(WAYFARER_PRESETS)]],
+  ['historic', ['Adventurer', 'Wizard', 'Knight', 'Royal', 'Viking', 'Ranger', 'Orc', ...Object.keys(OTHERFOLK_PRESETS), ...Object.keys(HISTORIC_PRESETS), ...Object.keys(MEDIEVAL_PRESETS), ...Object.keys(ESTATES_PRESETS), ...Object.keys(HOMELAND_PRESETS), ...Object.keys(NORSE_PRESETS), ...Object.keys(SOUTHSEAS_PRESETS), ...Object.keys(AFRICA_PRESETS), ...Object.keys(SOUTHASIA_PRESETS), ...Object.keys(STEPPE_PRESETS), ...Object.keys(AMERICAS_PRESETS), ...Object.keys(CARAVAN_PRESETS), ...Object.keys(NATIONS_PRESETS), ...Object.keys(EMPIRE_PRESETS), ...Object.keys(WAYFARER_PRESETS)]],
   ['scifi', [...Object.keys(SCIFI_PRESETS), ...Object.keys(FUTURE_PRESETS)]],
-  ['ancient', [...Object.keys(ANCIENT_PRESETS), ...Object.keys(IRONAGE_PRESETS), ...Object.keys(FIRSTCITIES_PRESETS), ...Object.keys(NILE_PRESETS)]],
-  ['prehistoric', Object.keys(PREHISTORIC_PRESETS)],
+  ['ancient', [...Object.keys(ANCIENT_PRESETS), ...Object.keys(ANTIQUITY_PRESETS), ...Object.keys(IRONAGE_PRESETS), ...Object.keys(FIRSTCITIES_PRESETS), ...Object.keys(NILE_PRESETS)]],
+  ['prehistoric', [...Object.keys(PREHISTORIC_PRESETS), ...Object.keys(HUNTER_PRESETS)]],
 ];
 for (const [theme, names] of BY_THEME) names.push(...Object.keys(EVERYDAY_PRESETS).filter((n) => EVERYDAY_PRESETS[n].theme === theme && !names.includes(n)));
 const worldOf = (name: string, theme: Theme): WorldId => (Object.keys(AT) as WorldId[]).find((w) => AT[w]!.split(' ').includes(name)) ?? FIRST[theme];

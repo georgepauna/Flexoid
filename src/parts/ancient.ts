@@ -72,6 +72,7 @@ registerPart({
   about: 'A knee-length wool tunic with short loose sleeves and two dyed stripes from shoulder to hem, bloused over a cord belt: what nearly everyone in an ancient town works and walks in.',
   walks: ['labourer', 'townsfolk', 'traveller', 'rogue', 'guard'],
   tags: ['skirted', 'halfsleeves'],
+  variants: { broad: { label: 'One broad stripe down the middle, a senator\'s' } },
   channels: { main: { label: 'Wool', color: '#d8ccb0' }, stripe: { label: 'Stripes', color: '#8a2f2f' }, belt: { label: 'Cord belt', color: '#5a3f28', kind: 'leather' }, ink: INK },
   build(c) {
     const t = c.t.torso, L = t.length, O = LAYER.top + 0.001;
@@ -81,15 +82,15 @@ registerPart({
     underBriefs(c, 'main');
     bodice(c, 'main', waist, neck, (_k, th, tt) => fit(th, tt));
     // the stripes run over the shoulders and down to the hem, front and back
-    const S = 0.46;
-    for (const a of [FRONT - S, FRONT + S, BACK - S, BACK + S]) ridge(c, 'stripe', 'torso', waist, neck(a) - 0.004 / L, a, 0.085, (_k, th, tt) => fit(th, tt) + 0.0004, 0.001, 30);
+    const S = 0.46, broad = c.variant === 'broad', bars = broad ? [FRONT, BACK] : [FRONT - S, FRONT + S, BACK - S, BACK + S], half = broad ? 0.27 : 0.085;
+    for (const a of bars) ridge(c, 'stripe', 'torso', waist, neck(a) - 0.004 / L, a, half, (_k, th, tt) => fit(th, tt) + 0.0004, 0.001, 30);
     torsoStrokes(c, 'ink', fit, [[waist + 0.03 / L, t.m('chest', 0.07), Math.PI / 2, Math.PI / 2]], { taper: false, width: 0.0018 });
     torsoStrokes(c, 'ink', (th, tt) => fit(th, tt) + 0.0004, [[t.m('waist', 0.07), t.m('waist', 0.03), 1.3, 0.75], [t.m('waist', 0.1), t.m('waist', 0.075), 1.05, 0.2], [t.m('chest', 0.07), t.m('chest', 0.03), 1.38, 0.85]]);
     torsoStrokes(c, 'ink', (th, tt) => fit(th, tt) + 0.0004, [[t.m('waist', 0.08), t.m('waist', 0.04), 1.3, 0.75], [t.m('chest', 0.06), t.m('chest', 0.03), 1.3, 0.8]], {}, BACK);
     bustLines(c, 'ink', fit);
     const shape = { top: t.sOf(waist), hem: c.d.hipY - 0.31, offset: O, flare: 0.05, pleats: 7, pleatDepth: 0.014, cols: 44, ...HIP_LENGTH, bloom: 0.009 };
     skirt(c, 'main', shape);
-    for (const a of [FRONT - S, FRONT + S, BACK - S, BACK + S]) skirt(c, 'stripe', { ...shape, theta: [a - 0.085, a + 0.085], range: [0.02, 1], extra: 0.0012, lip: 0, cols: 2 });
+    for (const a of bars) skirt(c, 'stripe', { ...shape, theta: [a - half, a + half], range: [0.02, 1], extra: 0.0012, lip: 0, cols: broad ? 6 : 2 });
     skirtLines(c, 'ink', shape, pleatLines(shape), [0.3, 0.9]);
     const end = c.t.armL.m('bicep', 0.05);
     const sl = fitted(c, O, { tight: 0.005, slack: 0.004 });

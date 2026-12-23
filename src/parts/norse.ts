@@ -492,7 +492,7 @@ registerPart({
 registerPart({
   id: 'wolfhead',
   slot: 'hat',
-  ...filed('medieval norse'),
+  ...filed('prehistoric | medieval norse'),
   label: 'Wolf\'s head',
   about: 'The skin of a wolf\'s head worn over one\'s own, the ears up, the muzzle with its teeth jutting over the brow, the ruff hanging to the shoulders: a fighter who says there is a wolf inside too, an outlaw who wants to be left alone.',
   walks: ['rogue', 'guard', 'performer'],

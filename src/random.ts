@@ -285,17 +285,17 @@ const ARMED: Walk[] = ['guard', 'rogue', 'traveller', 'gentry'];
 /** Hair by who wears it; a cut not named here is picked like any other part. */
 const HAIR_ODDS: Record<'man' | 'woman' | 'boy' | 'girl' | 'oldman' | 'oldwoman', Record<string, number>> = {
   man: { short: 4, buzz: 2, quiff: 2, balding: 1, spiky: 1, afro: 1, ponytail: 0.6, long: 0.6, bun: 0.3, bob: 0.2, pigtails: 0, braid: 0.2, plaits: 0,
-    undercut: 1.6, sidepart: 2.5, flattop: 0.5, bowl: 0.4, pixie: 0, mullet: 0.4, curls: 1.6, ringlets: 0.1, locs: 0.5, cornrows: 0.4, puffs: 0, topknot: 0.4, halfup: 0.1, crownbraid: 0, chignon: 0, sidebraid: 0, tonsure: 1.5, sidecut: 0.2, beehive: 0, spacebuns: 0 },
+    undercut: 1.6, sidepart: 2.5, flattop: 0.5, bowl: 0.4, pixie: 0, mullet: 0.4, curls: 1.6, ringlets: 0.1, locs: 0.5, cornrows: 0.4, puffs: 0, topknot: 0.4, sideknot: 0.8, halfup: 0.1, crownbraid: 0, chignon: 0, sidebraid: 0, tonsure: 1.5, sidecut: 0.2, beehive: 0, spacebuns: 0 },
   woman: { ponytail: 3, bob: 3, long: 3, bun: 2.5, short: 1, afro: 1, pigtails: 0.5, quiff: 0.3, buzz: 0.2, spiky: 0.2, balding: 0, braid: 2, plaits: 1,
-    undercut: 0.2, sidepart: 0.2, flattop: 0, bowl: 0.1, pixie: 1.4, mullet: 0.1, curls: 0.8, ringlets: 1.6, locs: 0.6, cornrows: 0.4, puffs: 0.3, topknot: 0.2, halfup: 1.8, crownbraid: 1, chignon: 1.8, sidebraid: 1.4, tonsure: 0, sidecut: 0.5, beehive: 0.4, spacebuns: 0.3 },
+    undercut: 0.2, sidepart: 0.2, flattop: 0, bowl: 0.1, pixie: 1.4, mullet: 0.1, curls: 0.8, ringlets: 1.6, locs: 0.6, cornrows: 0.4, puffs: 0.3, topknot: 0.2, sideknot: 0, halfup: 1.8, crownbraid: 1, chignon: 1.8, sidebraid: 1.4, tonsure: 0, sidecut: 0.5, beehive: 0.4, spacebuns: 0.3 },
   boy: { short: 4, spiky: 2, quiff: 1, afro: 1, buzz: 1, bob: 0.6, ponytail: 0.2, long: 0.2, bun: 0, pigtails: 0, balding: 0, mohawk: 0, braid: 0, plaits: 0,
-    undercut: 0.6, sidepart: 1, flattop: 0.2, bowl: 1.5, pixie: 0, mullet: 0.1, curls: 1.6, ringlets: 0, locs: 0.2, cornrows: 0.4, puffs: 0, topknot: 0, halfup: 0, crownbraid: 0, chignon: 0, sidebraid: 0, tonsure: 0, sidecut: 0, beehive: 0, spacebuns: 0 },
+    undercut: 0.6, sidepart: 1, flattop: 0.2, bowl: 1.5, pixie: 0, mullet: 0.1, curls: 1.6, ringlets: 0, locs: 0.2, cornrows: 0.4, puffs: 0, topknot: 0, sideknot: 0, halfup: 0, crownbraid: 0, chignon: 0, sidebraid: 0, tonsure: 0, sidecut: 0, beehive: 0, spacebuns: 0 },
   girl: { pigtails: 3, ponytail: 3, bob: 2.5, long: 2, short: 1, afro: 1, bun: 0.6, spiky: 0.2, quiff: 0.1, buzz: 0, balding: 0, mohawk: 0, braid: 2, plaits: 2.5,
-    undercut: 0, sidepart: 0, flattop: 0, bowl: 0.5, pixie: 0.5, mullet: 0, curls: 0.8, ringlets: 1.5, locs: 0.3, cornrows: 0.6, puffs: 1.2, topknot: 0, halfup: 1.2, crownbraid: 0.5, chignon: 0, sidebraid: 1, tonsure: 0, sidecut: 0, beehive: 0, spacebuns: 1 },
+    undercut: 0, sidepart: 0, flattop: 0, bowl: 0.5, pixie: 0.5, mullet: 0, curls: 0.8, ringlets: 1.5, locs: 0.3, cornrows: 0.6, puffs: 1.2, topknot: 0, sideknot: 0, halfup: 1.2, crownbraid: 0.5, chignon: 0, sidebraid: 1, tonsure: 0, sidecut: 0, beehive: 0, spacebuns: 1 },
   oldman: { balding: 4, short: 3, buzz: 1.5, long: 0.4, ponytail: 0.3, quiff: 0.3, afro: 0.3, spiky: 0, bun: 0, bob: 0, pigtails: 0, mohawk: 0, braid: 0, plaits: 0,
-    undercut: 0, sidepart: 2, flattop: 0.1, bowl: 0.2, pixie: 0, mullet: 0.1, curls: 0.6, ringlets: 0, locs: 0.2, cornrows: 0, puffs: 0, topknot: 0.1, halfup: 0, crownbraid: 0, chignon: 0, sidebraid: 0, tonsure: 1.5, sidecut: 0, beehive: 0, spacebuns: 0 },
+    undercut: 0, sidepart: 2, flattop: 0.1, bowl: 0.2, pixie: 0, mullet: 0.1, curls: 0.6, ringlets: 0, locs: 0.2, cornrows: 0, puffs: 0, topknot: 0.1, sideknot: 0.2, halfup: 0, crownbraid: 0, chignon: 0, sidebraid: 0, tonsure: 1.5, sidecut: 0, beehive: 0, spacebuns: 0 },
   oldwoman: { bun: 4, bob: 3, short: 2, long: 1, ponytail: 0.6, afro: 0.5, pigtails: 0, quiff: 0, buzz: 0, spiky: 0, balding: 0, mohawk: 0, braid: 1.5, plaits: 0.3,
-    undercut: 0, sidepart: 0.1, flattop: 0, bowl: 0.2, pixie: 1.2, mullet: 0, curls: 2, ringlets: 0.2, locs: 0.2, cornrows: 0, puffs: 0, topknot: 0, halfup: 0.2, crownbraid: 0.8, chignon: 2.5, sidebraid: 0.2, tonsure: 0, sidecut: 0, beehive: 0.5, spacebuns: 0 },
+    undercut: 0, sidepart: 0.1, flattop: 0, bowl: 0.2, pixie: 1.2, mullet: 0, curls: 2, ringlets: 0.2, locs: 0.2, cornrows: 0, puffs: 0, topknot: 0, sideknot: 0, halfup: 0.2, crownbraid: 0.8, chignon: 2.5, sidebraid: 0.2, tonsure: 0, sidecut: 0, beehive: 0.5, spacebuns: 0 },
 };
 /** How the clothes of each walk of life have been kept: pristine, worn, ragged, torn. */
 const KEPT: Record<Walk, number[]> = {

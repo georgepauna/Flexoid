@@ -42,6 +42,7 @@ const ABOUT: Partial<Record<SlotId, Record<string, [Walk[] | null, string]>>> = 
     locs: [null, 'Long hair in many rope-like locs, falling loose past the shoulders.'],
     cornrows: [null, 'Hair braided to the scalp in rows from the brow to the nape, with the ends hanging in thin plaits; athletes, musicians, fighters, children.'],
     puffs: [null, 'Tight curls parted down the middle and tied up in two round puffs high on the head; girls and the young.'],
+    sideknot: [null, 'Long hair combed over to one side and twisted into a hard knot over the right temple, its loop standing out like a handle; warriors of the northern forests, who add a finger to their height that way.'],
     topknot: [null, 'Clipped sides and the hair on top drawn up into a small knot; swordsmen, wrestlers, wanderers, bartenders.'],
     halfup: [null, 'Long loose hair with the front and the temples drawn back over it and tied behind; ladies, elves of the story books, students.'],
     crownbraid: [null, 'One thick plait laid all round the head like a crown; country women, brides, ladies of a hall.'],

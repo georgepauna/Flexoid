@@ -1411,7 +1411,7 @@ registerPart({
 });
 
 /** A yoke lying over the shoulders round the neck: point at torso (t, theta), `extra` above the top that is worn. */
-function yokeOn(c: Ctx, over = 0.011): { at: (t: number, theta: number, extra: number, out: Vector3) => Vector3; gap: number } {
+export function yokeOn(c: Ctx, over = 0.011): { at: (t: number, theta: number, extra: number, out: Vector3) => Vector3; gap: number } {
   const torso = c.t.torso;
   const gap = topGap(c) + over;
   const clear = shoulderClear(c, gap);
