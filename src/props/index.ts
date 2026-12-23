@@ -32,6 +32,8 @@ import './cords';
 import './standing';
 import './kitchen';
 import './home';
+import './farm';
+import './trade';
 
 export * from './base';
 export { coiled, cordTube } from './cords';

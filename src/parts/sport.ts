@@ -690,6 +690,58 @@ registerPart({
   },
   covers: (c) => B.bootCovers(c, raised(c, 0.02)),
 });
+/** How far off the snow the sole of a boot on a snowshoe is. */
+const SNOWSHOE = 0.026;
+const snowSpec = (c: Ctx): B.BootSpec => ({ off: 0.0125, top: Math.min(0.23, c.d.legL * 0.52), sole: 0.013 + SNOWSHOE, margin: 0.003, lift: SNOWSHOE, toe: 'round', throat: 0.02, fit: B.SHAFT, shaftOff: (k) => B.SHAFT + 0.007 + 0.004 * k, crisp: 0.3 });
+registerPart({
+  id: 'snowshoes',
+  slot: 'boots',
+  ...filed('prehistoric ancient medieval-modern norse americas steppe frontier'),
+  label: 'Snowshoes',
+  about: 'Soft hide boots with a fur top, laced to a pair of snowshoes: a hoop of bent ash 58 cm long and 17 wide under each, its front turned up, webbed with rawhide between two cross bars and drawn together to a short tail. They are bound by the toes alone, as the real ones are, so that in a walk the heel lifts off them and they stay flat on the snow.',
+  walks: ['traveller', 'labourer', 'guard'],
+  tags: ['tall'],
+  channels: {
+    main: { label: 'Hide', color: '#8a6642', kind: 'leather' },
+    fur: { label: 'Fur', color: '#d9ccb2', kind: 'fur' },
+    trim: { label: 'Thongs', color: '#5a3d26', kind: 'leather' },
+    sole: { label: 'Sole', color: '#4a3524', kind: 'leather' },
+    wood: { label: 'Ash', color: '#b98d58', kind: 'plastic' },
+    web: { label: 'Rawhide', color: '#efe3c2', kind: 'leather' },
+  },
+  build(c) {
+    const s = snowSpec(c);
+    c.sides((side, sgn) => {
+      const sh = B.shoe(c, side, sgn, s), sk = c.rigid(B.sideBone(side, 'Toes')), k = sh.ft, up = new Vector3(0, 1, 0);
+      const a = sh.foot.ring(0.2).c.clone(), dir = sh.foot.ring(0.6).c.clone().sub(a).setY(0).normalize().lerp(new Vector3(0, 0, 1), 0.7).normalize(), out = new Vector3(dir.z, 0, -dir.x);
+      B.upper(sh, 'main', 20);
+      B.sole(sh, 'sole');
+      B.shaft(sh, 'main', 0, { cols: 16 });
+      // the fur turned down over the top, a thong wound round the shaft and one across the instep
+      B.shaftBand(sh, 'fur', s.top - 0.05, s.top + 0.012, 0.003, 0.0085, { steps: 5 });
+      for (const e of [1, -1]) B.shaftSeam(sh, 'trim', (f) => [lerp(0.03, s.top - 0.055, f), e * f * 2.4 * Math.PI + Math.PI / 2], 0.001, 0.0032, 26);
+      B.seam(sh, 'trim', (f) => [sh.fz(0.07), lerp(8, 172, f) * DEG], 0.001, 0.0034, 9);
+      // the frame: a hoop with its front turned up and its ends brought together behind; a little to the outside, so that one clears the other
+      const at = (x: number, z: number, y = 0) => a.clone().setY(0.0085 + y).addScaledVector(dir, z * k).addScaledVector(out, x + sgn * 0.012);
+      const half: [number, number, number][] = [[0, 0.345, 0.062], [0.042, 0.33, 0.05], [0.072, 0.28, 0.022], [0.084, 0.2, 0.004], [0.086, 0.08, 0], [0.08, -0.03, 0], [0.058, -0.12, 0], [0.026, -0.175, 0], [0.008, -0.2, 0.001], [0.0065, -0.235, 0.002]];
+      const hoop = [...half.slice(1).reverse().map(([x, z, y]) => at(-x, z, y)), ...half.map(([x, z, y]) => at(x, z, y))];
+      if (c.torn && sgn < 0) hoop.splice(0, 1);
+      sweep(c.m('wood'), hoop, (): [number, number] => [0.012, 0.0068], sk, { cols: 6, up, caps: true });
+      const wide = (z: number) => { for (let i = 1; i < half.length; i++) if (z >= half[i][1]) { const f = (z - half[i][1]) / (half[i - 1][1] - half[i][1]); return [lerp(half[i][0], half[i - 1][0], f), lerp(half[i][2], half[i - 1][2], f)]; } return [0.006, 0]; };
+      const line = (ch: string, x0: number, z0: number, x1: number, z1: number, r: number) => { const y0 = wide(z0)[1], y1 = wide(z1)[1]; sweep(c.m(ch), [at(x0, z0, y0), at((x0 + x1) / 2, (z0 + z1) / 2, (y0 + y1) / 2 - 0.002), at(x1, z1, y1)], (): [number, number] => [0.0016, r], sk, { cols: 4, up }); };
+      for (const z of [0.2, -0.035]) { const w = wide(z)[0]; sweep(c.m('wood'), [at(-w, z, 0.002), at(w, z, 0.002)], (): [number, number] => [0.0045, 0.0095], sk, { cols: 5, up }); }
+      // the webbing: slanting both ways between the bars, finer before and behind them
+      for (const [z0, z1, n] of [[0.315, 0.21, 2], [0.19, -0.025, 4], [-0.045, -0.165, 2]] as const) for (let i = 0; i < n; i++) for (const e of [1, -1]) {
+        if (c.ragged && (i * 3 + (e > 0 ? 1 : 0)) % 4 === 1) continue;
+        const p = lerp(z0, z1, i / n), q = lerp(z0, z1, (i + 1.35) / n), g = Math.max(z1, q); line('web', -e * wide(p)[0], p, e * wide(g)[0], g, 0.0036);
+      }
+      // the thong over the toes that binds it, and its ends tied down on either side
+      for (const e of [1, -1]) sweep(c.m('trim'), [at(e * 0.056, 0.115, 0.002), at(e * 0.05, 0.118, 0.026)], (): [number, number] => [0.0024, 0.0062], sk, { cols: 4 });
+      B.seam(sh, 'trim', (f) => [sh.fz(0.125), lerp(4, 176, f) * DEG], 0.0014, 0.0052, 9);
+    });
+  },
+  covers: (c) => B.bootCovers(c, snowSpec(c)),
+});
 registerPart({
   id: 'iceskates',
   slot: 'boots',

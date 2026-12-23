@@ -10,7 +10,7 @@ import { filed } from '../parts/worlds';
 // What is shot with, age by age, in the two frames the clips have: the pistol's and the rifle's.
 
 /** The guard round a trigger, and the trigger in it: under a long gun's action, just ahead of the fist. */
-function guard(sink: Parameters<typeof box>[0], sk: Parameters<typeof box>[3]): void {
+export function guard(sink: Parameters<typeof box>[0], sk: Parameters<typeof box>[3]): void {
   sweep(sink, [new Vector3(0, 0.034, 0.04), new Vector3(0, 0.004, 0.05), new Vector3(0, 0, 0.08), new Vector3(0, 0.014, 0.108), new Vector3(0, 0.034, 0.112)], () => [0.007, 0.003], sk, { cols: 4, up: new Vector3(1, 0, 0) });
   box(sink, xf([0, 0.022, 0.072], [-20 * DEG, 0, 0]), [0.006, 0.022, 0.006], sk);
 }

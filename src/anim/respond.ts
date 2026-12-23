@@ -128,7 +128,8 @@ const ROWS: Record<ClipName, Row[]> = {
   Waltz: at(WALTZ.apart, join('WaltzFollow', 0)), WaltzFollow: at(WALTZ.apart, join('Waltz', 0)), CarryBody: at(SLUNG_OVER, join('CarriedBody', 0)), CarriedBody: at(SLUNG_OVER, join('CarryBody', 0)), Dress: [], RingDance: [], FolkDance: at(1.6, answer('FolkDance', 0), answer('Clap', 0.4), answer('Laugh', 0.6)),
   Auction: at(3, answer('Nod', 1), answer('ShakeHead', 1.4), answer('Think', 0.5)), MimeWall: at(2, answer('Laugh', 1), answer('Clap', 1.5)), Fold: [], Shear: [],
   Iron: [], Spin: [], Knit: [], Comb: [], Shave: [], Stamp: [], PaintPicture: [], GrindQuern: [], WashClothes: [], Dust: [],
-  RingBell: at(5, answer('Listen', 0.9), answer('LookAround', 0.4)), Cradle: at(1.1, answer('Listen', 0.5), answer('Nod', 0.8)), SipTea: at(1.4, answer('SipTea', 0.8), answer('Nod', 1)),
+  Churn: [], Plough: [], Winnow: [], Bore: [], Plane: [], File: [], Weave: [], ThrowPot: [], Pan: [], SetTrap: [], Pole: [], Steer: [],
+  Falcon: at(2.7, answer('LookAround', 0.4), answer('Point', 0.8)), RingBell: at(5, answer('Listen', 0.9), answer('LookAround', 0.4)), Cradle: at(1.1, answer('Listen', 0.5), answer('Nod', 0.8)), SipTea: at(1.4, answer('SipTea', 0.8), answer('Nod', 1)),
   Lead: [], Span: [], Ramrod: [], SwapCell: [], SetBeacon: [], Scry: at(1.1, answer('Listen'), answer('Startled', 0.4)), Dribble: [], Juggle: at(2.2, answer('Clap', 0.6), answer('Laugh', 0.6)),
   ThrowHook: [], Hose: [], CastNet: [], Lasso: at(4.6, answer('Stumble', ROPE_THROWS.noose + 1), answer('Startled', ROPE_THROWS.noose + 0.6), evade('Dodge')),
   Hoe: [], Mow: [], Saw: [], Paddle: [], Fiddle: [], PlayLute: [], Smoke: [], Conduct: [], Reap: [], ReadMap: [], Paint: [], Sow: [], Haul: [], Plant: [], Weld: [], Fry: [], RollDough: [], Cycle: [], Curl: [], Measure: [], Pitch: [], Milk: [], HangWash: [], Barrow: [], Snip: [], Pump: [], Thresh: [], Lay: [], Jackhammer: [], Chainsaw: [], Drill: [], Row: [], Wring: [], Forge: [], Sew: [], PresentArms: at(1.6, answer('Salute', 0.4)),
@@ -168,7 +169,7 @@ const ROWS: Record<ClipName, Row[]> = {
 
   // from a distance
   Cast: shot(4),
-  ThrowSpear: shot(6), Sling: shot(8), BlowDart: shot(7),
+  ThrowSpear: shot(6), Atlatl: shot(6), Sling: shot(8), BlowDart: shot(7),
   WandCast: shot(4),
   Shoot: shot(5),
   FirePistol: shot(4),

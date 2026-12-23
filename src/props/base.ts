@@ -2,7 +2,7 @@ import { BufferGeometry, ExtrudeGeometry, Group, Matrix3, Matrix4, Mesh, MeshSta
 import { Skin } from '../core/bones';
 import { addGeometry, MeshBuilder, rigid, Sink, sweep } from '../core/builder';
 import { clamp, DEG, TAU } from '../core/math';
-import { ball, box, cyl, lathe, xf } from '../core/prims';
+import { ball, box, cyl, lathe, xf, facing } from '../core/prims';
 import { Condition, CONDITIONS } from '../config';
 import { SLUNG } from '../hold';
 import { makeMaterial } from '../materials';
@@ -64,6 +64,9 @@ export type PropId =
   | 'cheese' | 'chopsticks' | 'teacup' | 'saucer' | 'messtin' | 'rationpack' | 'lunchbox' | 'ricebowl' | 'skewer' | 'whisk' | 'quern' | 'gourd' | 'thermos' | 'servingdish'
   | 'washtub' | 'washboard' | 'featherduster' | 'matchbox' | 'chamberstick' | 'pillow' | 'clothesiron' | 'spindle' | 'knitting' | 'knitneedle' | 'comb' | 'hairbrush' | 'razor' | 'handbell' | 'parasol' | 'baby' | 'doll' | 'toyhorse'
   | 'stamp' | 'inkwell' | 'ledger' | 'abacus' | 'megaphone' | 'ticket' | 'bankcard' | 'chalk' | 'paintbrush' | 'palette' | 'easel' | 'claytablet' | 'papyrus'
+  // farm.ts, trade.ts
+  | 'twomansaw' | 'billhook' | 'winnowbasket' | 'diggingstick' | 'dibber' | 'handfork' | 'splittingmaul' | 'wedge' | 'milkingstool' | 'churn' | 'goad' | 'feedbucket' | 'eggbasket' | 'gardenhose' | 'plough' | 'creel' | 'fishstring' | 'snare' | 'jawtrap' | 'gamebird' | 'rabbit' | 'bola' | 'boomerang' | 'atlatl' | 'falcon'
+  | 'plumbline' | 'spiritlevel' | 'tapemeasure' | 'brace' | 'handplane' | 'adze' | 'broadaxe' | 'pulleyblock' | 'paintroller' | 'handfile' | 'awl' | 'leatherknife' | 'loom' | 'shuttle' | 'distaff' | 'potterswheel' | 'solderingiron' | 'anglegrinder' | 'boltcutters' | 'drillsteel' | 'drillhammer' | 'goldpan' | 'dynamite' | 'geohammer' | 'sampletube' | 'mininglaser' | 'saddlebag' | 'ridingcrop' | 'puntpole' | 'tiller' | 'sextant' | 'hourglass' | 'tentpole' | 'tentpeg' | 'iceaxe' | 'passport'
   | 'loaf' | 'apple' | 'bowl' | 'tankard' | 'waterskin' | 'coin' | 'ball' | 'injector' | 'holoprojector' | 'phone';
 
 /** What a thing is for: what a catalogue is asked by (`listProps({ kind })`). */
@@ -245,6 +248,8 @@ export function rod(sink: Sink, sk: Skin, r: number, y0: number, y1: number, o: 
 
 /** Along the prop's own axes: the outline's x and y as given, its thickness along z. */
 export const FLAT = new Matrix4();
+/** A frame at `pos` with its +Y along `dir`: for what is drawn along Y (`cyl`, `lathe`) and points somewhere else. */
+export const along = (pos: Vector3, dir: Vector3) => facing(pos, dir).multiply(xf([0, 0, 0], [Math.PI / 2, 0, 0]));
 /** Edge on: the outline's x along the prop's z, its y along y, its thickness along x (a blade). */
 export const EDGE = new Matrix4().makeBasis(new Vector3(0, 0, 1), new Vector3(0, 1, 0), new Vector3(1, 0, 0));
 

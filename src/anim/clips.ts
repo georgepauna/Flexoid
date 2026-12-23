@@ -21,6 +21,7 @@ import { SOCIAL } from './social';
 import { BASKET_BORNE, CHORES, CRATE_BORNE, deskAt, PAIL, SACK_BORNE, SACK_SHOULDER, SACK_STANDS, SACK_TIMES, SACK_TUGGED, WORKPLACES as PLACED } from './chores';
 import { COMBAT, track } from './combat';
 import { VIEW, VIEW_MARKS } from './view';
+import { TRADE_CLIPS, TRADE_MARKS, TRADE_PARTS, TRADE_PLACES } from './trades';
 import { BABY_BORNE, HEARTH_CLIPS, HEARTH_MARKS, HEARTH_PARTS, HEARTH_PLACES } from './hearth';
 import { TOSSED, WORKED, WORKED_CLIPS, WORKED_MARKS, WORKED_PARTS, WORKED_PLACES } from './worked';
 import { AFIELD, AFIELD_MARKS } from './afield';
@@ -331,7 +332,7 @@ const BASICS: Record<string, ClipDef> = {
   },
 };
 
-const DEFS: Record<string, ClipDef> = { ...BASICS, ...GAITS, ...AFOOT, ...STORY, ...MOVES, ...SOCIAL, ...CHORES, ...COMBAT, ...HANDLE, ...POCKETS, ...VIEW, ...SOLDIER, ...DOWNED, ...ROPED, ...WORKED_CLIPS, ...AFIELD, ...COMPANY_CLIPS, ...HEARTH_CLIPS };
+const DEFS: Record<string, ClipDef> = { ...BASICS, ...GAITS, ...AFOOT, ...STORY, ...MOVES, ...SOCIAL, ...CHORES, ...COMBAT, ...HANDLE, ...POCKETS, ...VIEW, ...SOLDIER, ...DOWNED, ...ROPED, ...WORKED_CLIPS, ...AFIELD, ...COMPANY_CLIPS, ...HEARTH_CLIPS, ...TRADE_CLIPS };
 
 export type ClipName =
   | 'TPose' | 'Idle' | 'Sit' | 'Crouch' | 'Kneel' | 'KneelBoth' | 'Squat' | 'SitKnees' | 'SitFloorCross' | 'Faint' | 'Hide' | 'Wake' | 'SearchBody' | 'Cuff' | 'Cuffed' | 'Drag' | 'TieBoot' | 'KickBall' | 'Wash' | 'Sleep' | 'Lie' | 'SitGround' | 'Lean' | 'ArmsCrossed' | 'HandsOnHips' | 'Wait' | 'CheckWatch' | 'Stretch' | 'Meditate' | 'Stand' | 'StandEasy' | 'HandsClasped' | 'AtEase' | 'Captive' | 'SitDown' | 'StandUp'
@@ -342,6 +343,7 @@ export type ClipName =
   | 'ClimbRope' | 'Rappel' | 'ZipLine' | 'Parachute' | 'Ski' | 'Skate' | 'Dive' | 'RidePillion' | 'Mount' | 'Dismount' | 'DriveCart'
   | 'Waltz' | 'WaltzFollow' | 'RingDance' | 'FolkDance' | 'Auction' | 'MimeWall' | 'Fold' | 'Shear' | 'Dress' | 'CarryBody' | 'CarriedBody'
   | 'Iron' | 'Spin' | 'Knit' | 'Comb' | 'Shave' | 'RingBell' | 'Cradle' | 'Stamp' | 'PaintPicture' | 'SipTea' | 'GrindQuern' | 'WashClothes' | 'Dust'
+  | 'Churn' | 'Plough' | 'Winnow' | 'Bore' | 'Plane' | 'File' | 'Weave' | 'ThrowPot' | 'Pan' | 'SetTrap' | 'Atlatl' | 'Falcon' | 'Pole' | 'Steer'
   | 'SwapCell' | 'SetBeacon' | 'Dribble' | 'Juggle' | 'Announce' | 'Weigh' | 'FanSelf' | 'Pet' | 'Haggle' | 'Lecture' | 'Deal' | 'Grind' | 'Drum' | 'Fiddle' | 'PlayLute' | 'Smoke' | 'Conduct' | 'PresentArms' | 'ReadMap' | 'Paint' | 'Sow' | 'Haul' | 'Plant' | 'Preach' | 'Weld' | 'Fry' | 'RollDough' | 'Cycle' | 'Curl' | 'Bat' | 'Measure' | 'Pitch' | 'Milk' | 'HangWash' | 'Snip' | 'Pump' | 'Thresh' | 'Lay' | 'Jackhammer' | 'Chainsaw' | 'Drill' | 'Row' | 'Wring' | 'Forge' | 'Sew' | 'ShowPapers' | 'Photograph' | 'Sing' | 'Jeer' | 'PickFruit' | 'Feed' | 'CarryTray' | 'BlowHorn' | 'BlowDart' | 'BlowWhistle' | 'PlayPipe' | 'Greet' | 'Kowtow' | 'Knead' | 'ScrubFloor' | 'WaveFlag' | 'BearStandard' | 'Toast' | 'RollDice' | 'Bless' | 'PickUp' | 'Lift' | 'Interact' | 'Give' | 'Take' | 'Drink' | 'Pour' | 'PourJug' | 'PourOut' | 'OfferCup' | 'Throw' | 'Eat' | 'Read' | 'Type' | 'Catch' | 'Search' | 'Drive' | 'Ride' | 'GlovesOff'
   | 'Chop' | 'Mine' | 'Dig' | 'Hammer' | 'Chisel' | 'Fish' | 'Gather' | 'Water' | 'Spray' | 'StrikeLight' | 'Repair' | 'Stir' | 'Slice' | 'Sweep' | 'Wipe' | 'Write' | 'TakeNotes' | 'Lever' | 'Spyglass' | 'ReadGauge' | 'Swig' | 'Prune' | 'CarryHung' | 'CarryCrook' | 'SetDownPail' | 'TakeUpPail' | 'CarryShoulder' | 'CarryArms' | 'ShoulderSack' | 'SetDownSack' | 'TugSack' | 'HoldTorch' | 'RaiseLantern' | 'Umbrella' | 'Strum' | 'WandCast' | 'Knock' | 'PressButton' | 'Swipe' | 'PullLever' | 'WarmHands' | 'Pray' | 'TellBeads' | 'Shout' | 'Whisper' | 'Count' | 'Curtsy' | 'Whistle' | 'Attention' | 'Sneeze' | 'Cough' | 'Examine' | 'Inject' | 'BowDeep' | 'HandOnHeart' | 'FistSalute' | 'CountFingers' | 'Peek' | 'OpenDoor' | 'Binoculars' | 'ReadCompass' | 'Text' | 'Hoe' | 'Mow' | 'Saw' | 'Paddle' | 'Reap' | 'Lead' | 'Lasso' | 'ThrowHook' | 'Hose' | 'CastNet'
   | 'Attack' | 'Guard' | 'Punch' | 'Kick' | 'Block' | 'Hit' | 'HitHead' | 'HitGut' | 'Die' | 'Slash' | 'Stab' | 'Smash' | 'GreatSlash' | 'Parry' | 'Uppercut' | 'Roundhouse' | 'Knockdown' | 'GetUp' | 'GetUpFront' | 'Stunned' | 'Stumble' | 'StaggerSide' | 'Shove' | 'Stagger' | 'Duck' | 'Tackle' | 'ShieldGuard' | 'ShieldBlock' | 'ShieldBash' | 'Lunge' | 'SpearThrust' | 'SpearGuard' | 'StaffStrike' | 'Crack'
@@ -372,17 +374,17 @@ const LONG_GUNS: PropId[] = ['carbine', 'compactsmg', 'lmg', 'pumpgun', 'marksma
 /** What the hands have hold of, clip by clip. Where a clip is not listed its hands are empty; the pocket clips say theirs, and their marks, where they are made (pockets.ts). */
 const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   // (a blow is struck with what the fighter has: the thing drawn from the outfit, or the one the game names with `prefer`; none is made unasked)
-  Attack: { R: { ...handle('one-handed weapon: sword, club, hand axe, or what is to hand'), also: ['sword', 'club', 'hatchet', 'mace', 'truncheon', 'dagger', 'sabre', 'machete', 'bat', 'prybar', 'wrench', 'hammer', 'mallet', 'sickle', 'torch', 'gladius', 'stoneaxe', 'flintknife', 'skinningknife', 'handaxe', 'katana', 'rapier', 'warhammer', 'cleaver', 'cutlass', 'scimitar', 'throwknife', 'arcblade', 'shockbaton', 'stoneclub', 'fryingpan', 'rollingpin', 'poker', 'trowel'] } },
-  Slash: { R: { ...handle('blade'), also: ['sword', 'sabre', 'machete', 'dagger', 'sickle', 'gladius', 'katana', 'rapier', 'cutlass', 'scimitar', 'arcblade'] } },
+  Attack: { R: { ...handle('one-handed weapon: sword, club, hand axe, or what is to hand'), also: ['sword', 'club', 'hatchet', 'mace', 'truncheon', 'dagger', 'sabre', 'machete', 'bat', 'prybar', 'wrench', 'hammer', 'mallet', 'sickle', 'torch', 'gladius', 'stoneaxe', 'flintknife', 'skinningknife', 'handaxe', 'katana', 'rapier', 'warhammer', 'cleaver', 'cutlass', 'scimitar', 'throwknife', 'arcblade', 'shockbaton', 'stoneclub', 'fryingpan', 'rollingpin', 'poker', 'trowel', 'iceaxe', 'boltcutters', 'geohammer', 'billhook'] } },
+  Slash: { R: { ...handle('blade'), also: ['sword', 'sabre', 'machete', 'dagger', 'sickle', 'gladius', 'katana', 'rapier', 'cutlass', 'scimitar', 'arcblade', 'billhook', 'ridingcrop'] } },
   Stab: { R: { ...handle('blade, or a short spear'), also: ['gladius', 'sword', 'dagger', 'sabre', 'stabspear', 'spear', 'javelin', 'harpoon', 'trident', 'flintknife', 'skinningknife', 'rapier', 'katana', 'halberd', 'cutlass', 'throwknife', 'arcblade'] } },
   Crack: { R: of('whip', handle('a whip: its handle in the fist, the thong out past the thumb')) },
-  SpearThrust: { R: of('spear', handle('spear or staff, the rear fist a third of the way up the shaft'), 'staff', 'trident', 'javelin', 'harpoon', 'wizardstaff', 'halberd'), L: second('spear or staff, the lead fist 46 cm nearer the point') },
+  SpearThrust: { R: of('spear', handle('spear or staff, the rear fist a third of the way up the shaft'), 'staff', 'trident', 'javelin', 'harpoon', 'wizardstaff', 'halberd', 'goad'), L: second('spear or staff, the lead fist 46 cm nearer the point') },
   ShieldGuard: { L: of('shield', handle('shield, by the bar behind its boss: the board before the knuckles'), 'scutum', 'kiteshield', 'riotshield', 'hideshield', 'signshield'), R: { ...handle('one-handed weapon, low beside the shield'), also: ['sword', 'hatchet', 'mace', 'club', 'sabre', 'machete', 'dagger', 'truncheon', 'shockbaton', 'stabspear'] } },
   ShieldBlock: { L: of('shield', handle('shield, by the bar behind its boss: thrown up and tipped back'), 'scutum', 'kiteshield', 'riotshield', 'hideshield', 'signshield'), R: { ...handle('one-handed weapon, low beside the shield'), also: ['sword', 'hatchet', 'mace', 'club', 'sabre', 'machete', 'dagger', 'truncheon', 'shockbaton', 'stabspear'] } },
   ShieldBash: { L: of('shield', handle('shield, by the bar behind its boss: driven out flat at who stands before it'), 'scutum', 'kiteshield', 'riotshield', 'hideshield', 'signshield'), R: { ...handle('one-handed weapon, low beside the shield'), also: ['sword', 'hatchet', 'mace', 'club', 'sabre', 'machete', 'dagger', 'truncheon', 'shockbaton', 'stabspear'] } },
   Lunge: { R: { ...handle('thrusting blade, its point at the target'), also: ['rapier', 'sword', 'sabre', 'gladius', 'dagger', 'katana', 'cutlass', 'arcblade'] } },
   HoldTorch: { R: of('torch', handle('a light held up before the shoulder, its flame above the fist: torch, candlestick'), 'candle', 'wizardstaff', 'banner', 'flare', 'beacon', 'sunsymbol', 'sceptre', 'flag', 'ritetorch', 'chamberstick') },
-  RaiseLantern: { R: { ...of('hurricane', handle('a lamp or a lantern by its bail, held up at the side level with the face: it hangs straight down from the fist'), 'lantern', 'oillamp'), hangs: true } },
+  RaiseLantern: { R: { ...of('hurricane', handle('a lamp or a lantern by its bail, held up at the side level with the face: it hangs straight down from the fist'), 'lantern', 'oillamp', 'plumbline', 'fishstring', 'gamebird', 'rabbit'), hangs: true } },
   BearStandard: { R: of('banner', handle('a standard or a flag by its pole, upright before the right hip: the fist low on it'), 'flag', 'halberd', 'spear', 'staff', 'wizardstaff', 'ritetorch'), L: second('the same pole a forearm higher, across the body') },
   TellBeads: { R: { ...of('prayerbeads', handle('a string of beads over the fingers of the fist, before the breast: the loop hangs under it')), hangs: true } },
   WaveFlag: { R: of('flag', handle('a flag or a standard, swung overhead by its staff'), 'banner') },
@@ -410,17 +412,17 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   SpearGuard: { R: of('spear', handle('spear or staff, the rear fist a third of the way up the shaft: held level, its point at a chest'), 'staff', 'trident', 'javelin', 'harpoon', 'wizardstaff', 'halberd'), L: second('spear or staff, the lead fist 46 cm nearer the point') },
   StaffStrike: { R: of('staff', handle('staff or pole arm, the rear fist a third of the way up the shaft: its top comes down from over the shoulder onto a head'), 'wizardstaff', 'halberd', 'spear'), L: second('the same shaft, the lead fist 46 cm nearer the top') },
   GreatSlash: { R: of('greatsword', handle('two-handed sword or great axe, the fist under the cross: its edge goes round level, at the height of the chest'), 'greataxe', 'halberd'), L: second('the same grip, a fist nearer the pommel') },
-  Smash: { R: of('maul', handle('two-handed weapon: maul, great axe'), 'sledgehammer', 'greataxe', 'greatsword', 'bat'), L: second('two-handed weapon: maul, great axe') },
+  Smash: { R: of('maul', handle('two-handed weapon: maul, great axe'), 'sledgehammer', 'greataxe', 'greatsword', 'bat', 'splittingmaul', 'broadaxe'), L: second('two-handed weapon: maul, great axe') },
   AimPistol: { R: of('pistol', handle('pistol'), 'revolver', 'blaster', 'flintlock', 'raygun', 'stungun', 'sidearm'), L: second('pistol') },
   FirePistol: { R: of('pistol', handle('pistol'), 'revolver', 'blaster', 'flintlock', 'raygun', 'stungun', 'sidearm'), L: second('pistol') },
-  AimKneel: { R: of('rifle', handle('long gun, by its grip: on one knee'), 'huntingrifle', 'sniperrifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle', ...LONG_GUNS), L: second('long gun, under its fore-end') },
-  AimRifle: { R: of('rifle', handle('long gun, by its grip'), 'huntingrifle', 'sniperrifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle', ...LONG_GUNS), L: second('long gun, under its fore-end') },
+  AimKneel: { R: of('rifle', handle('long gun, by its grip: on one knee'), 'huntingrifle', 'sniperrifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle', 'mininglaser', ...LONG_GUNS), L: second('long gun, under its fore-end') },
+  AimRifle: { R: of('rifle', handle('long gun, by its grip'), 'huntingrifle', 'sniperrifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle', 'mininglaser', ...LONG_GUNS), L: second('long gun, under its fore-end') },
   AimProne: { R: of('sniperrifle', handle('long gun, by its grip: lying on the front, up on both elbows'), 'huntingrifle', 'rifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle', ...LONG_GUNS), L: second('long gun, under its fore-end') },
   DropProne: { R: of('sniperrifle', handle('long gun, by its grip: taken down from the standing aim onto the ground'), 'huntingrifle', 'rifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle', ...LONG_GUNS), L: second('long gun, under its fore-end') },
   RiseProne: { R: of('sniperrifle', handle('long gun, by its grip: brought up off the ground into the standing aim'), 'huntingrifle', 'rifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle', ...LONG_GUNS), L: second('long gun, under its fore-end') },
   FireProne: { R: of('sniperrifle', handle('long gun, by its grip: lying on the front, up on both elbows'), 'huntingrifle', 'rifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle', ...LONG_GUNS), L: second('long gun, under its fore-end') },
-  FireKneel: { R: of('rifle', handle('long gun, by its grip: on one knee'), 'huntingrifle', 'sniperrifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle', ...LONG_GUNS), L: second('long gun, under its fore-end') },
-  FireRifle: { R: of('rifle', handle('long gun, by its grip'), 'huntingrifle', 'sniperrifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle', ...LONG_GUNS), L: second('long gun, under its fore-end') },
+  FireKneel: { R: of('rifle', handle('long gun, by its grip: on one knee'), 'huntingrifle', 'sniperrifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle', 'mininglaser', ...LONG_GUNS), L: second('long gun, under its fore-end') },
+  FireRifle: { R: of('rifle', handle('long gun, by its grip'), 'huntingrifle', 'sniperrifle', 'shotgun', 'crossbow', 'blastrifle', 'musket', 'smg', 'plasmarifle', 'mininglaser', ...LONG_GUNS), L: second('long gun, under its fore-end') },
   Rack: { R: of('shotgun', handle('pump gun, by its grip, at the aim'), 'pumpgun'), L: second('the slide under the barrel: hauled back 9 cm and shoved home') },
   // what one sees of one's own hands (view.ts): the gun is the one the character was told (`Flexoid.armed`)
   ...Object.fromEntries((Object.keys(VIEW) as ClipName[]).map((n) => [n, { R: of('carbine', handle('gun, by its grip'), ...LONG_GUNS.slice(1), 'sidearm'), L: handle('gun, by its fore-end: and what the clip has that hand take, a magazine, a shell') }])),
@@ -436,14 +438,14 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   ReloadPistol: { R: of('pistol', handle('pistol, drawn back before the chest with its muzzle up'), 'blaster', 'raygun', 'stungun', 'sidearm'), L: second('the pistol, and the magazine or the cell that goes up into its grip') },
   Reload: { R: of('rifle', handle('long gun, by its grip'), 'blastrifle', 'smg', 'carbine', 'compactsmg', 'lmg', 'marksman'), L: second('long gun, and the magazine that goes into it') },
   Shoot: { L: of('bow', handle('bow, by its grip: upright, its string toward the other hand and drawn by it (`ClipProp.strung`), the arrow the bow\'s own'), 'longbow'), R: item('the string, hooked by the fingers under the arrow, from the nocking to the loose', 0.5, 1.65) },
-  Chop: { R: of('axe', handle('felling axe, held near the end of the haft'), 'fireaxe'), L: second('felling axe, on the haft beside the other fist') },
-  Mine: { R: of('pickaxe', handle('pickaxe, held near the end of the haft')), L: second('pickaxe, on the haft beside the other fist') },
-  Dig: { R: of('spade', handle('spade or shovel, by the crossbar at its top: the bar in the fist, the shaft out along the knuckles (+Z), a metre to the point of the blade'), 'shovel', 'pitchfork'), L: second('spade or shovel, lower on its shaft') },
-  Hammer: { R: of('hammer', handle('hammer, or a heavier one: its face out past the thumb, 20 to 26 cm from the fist'), 'mallet', 'handaxe'), L: fixed('the work on the bench or anvil') },
-  Chisel: { R: of('mallet', handle('mallet: its face 26 cm up the haft and 7 cm off it, down on the head of the chisel'), 'hammer', 'stonehammer'), L: of('chisel', handle('chisel: its edge on the work, 13.5 cm under the fist, its head 8 cm over it'), 'stonechisel') },
-  Repair: { R: of('wrench', handle('wrench, spanner or screwdriver'), 'screwdriver', 'pliers', 'multitool'), L: fixed('the machine being mended') },
+  Chop: { R: of('axe', handle('felling axe, held near the end of the haft'), 'fireaxe', 'splittingmaul', 'adze', 'broadaxe'), L: second('felling axe, on the haft beside the other fist') },
+  Mine: { R: of('pickaxe', handle('pickaxe, held near the end of the haft'), 'iceaxe'), L: second('pickaxe, on the haft beside the other fist') },
+  Dig: { R: of('spade', handle('spade or shovel, by the crossbar at its top: the bar in the fist, the shaft out along the knuckles (+Z), a metre to the point of the blade'), 'shovel', 'pitchfork', 'diggingstick'), L: second('spade or shovel, lower on its shaft') },
+  Hammer: { R: of('hammer', handle('hammer, or a heavier one: its face out past the thumb, 20 to 26 cm from the fist'), 'mallet', 'handaxe', 'drillhammer', 'geohammer'), L: fixed('the work on the bench or anvil') },
+  Chisel: { R: of('mallet', handle('mallet: its face 26 cm up the haft and 7 cm off it, down on the head of the chisel'), 'hammer', 'stonehammer', 'drillhammer', 'geohammer'), L: of('chisel', handle('chisel: its edge on the work, 13.5 cm under the fist, its head 8 cm over it'), 'stonechisel', 'wedge', 'drillsteel', 'tentpeg') },
+  Repair: { R: of('wrench', handle('wrench, spanner or screwdriver'), 'screwdriver', 'pliers', 'multitool', 'awl', 'solderingiron'), L: fixed('the machine being mended') },
   Stir: { R: of('spoon', handle('spoon or ladle, its bowl 23 cm from the fist and down in the pot'), 'ladle', 'whisk'), L: of('pot', fixed('the pot, by its handle at the rim, palm down: held level there, it stands on the stove')) },
-  Slice: { R: of('knife', handle('kitchen knife, edge down'), 'flintknife', 'skinningknife', 'cleaver', 'scalpel'), L: fixed('what is cut, held down on the board') },
+  Slice: { R: of('knife', handle('kitchen knife, edge down'), 'flintknife', 'skinningknife', 'cleaver', 'scalpel', 'leatherknife'), L: fixed('what is cut, held down on the board') },
   Sweep: { R: of('broom', handle('broom or rake, held near the top of its stick, its head 1.17 m down from the fist'), 'rake', 'mop'), L: second('broom, a forearm down the stick') },
   Hoe: { R: of('hoe', handle('hoe, held near the top of its stick, its blade 1.17 m down from the fist')), L: second('hoe, 38 cm down the stick') },
   Mow: { R: of('scythe', handle('scythe, by the top of its snath, the heel of the blade 1.3 m down from the fist')), L: second('scythe, 46 cm down the snath') },
@@ -454,11 +456,11 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   Conduct: { R: of('baton', handle('baton, by its grip: the tip 32 cm out past the thumb'), 'wand', 'drumstick') },
   PresentArms: { R: of('rifle', handle('long gun, by its grip: upright before the middle of the body, its muzzle up'), 'huntingrifle', 'musket', 'shotgun', 'blastrifle', 'plasmarifle'), L: second('long gun, on its fore-end') },
   Reap: { R: of('sickle', handle('sickle, its blade out past the thumb and hooked round the stalks')), L: fixed('the stalks, a bunch of them gathered in the fist at the height of the knee') },
-  Paint: { R: of('wallbrush', handle('wall brush, its hairs out past the thumb: down into the can, then flat on a wall half a metre ahead')), L: { ...of('paintcan', handle('paint can, by its bail: it hangs from the fist before the left hip')), hangs: true } },
+  Paint: { R: of('wallbrush', handle('wall brush, its hairs out past the thumb: down into the can, then flat on a wall half a metre ahead'), 'paintroller'), L: { ...of('paintcan', handle('paint can, by its bail: it hangs from the fist before the left hip')), hangs: true } },
   Sow: { L: { ...of('seedbag', handle('seed bag, by its strap: it hangs from the fist before the left hip')), hangs: true }, R: fixed('the seed: a handful out of the bag, flung wide') },
   Haul: { R: fixed('a rope that runs down from ahead and above (through 1.2 m up, 0.38 m ahead) to the belly: taken hand over hand'), L: fixed('the rope, half a round after the other hand') },
-  Plant: { L: fixed('a seedling, by its stem: brought from a tray at the left and held upright in its hole, 0.4 m ahead'), R: fixed('the earth, drawn in round the stem and pressed down') },
-  Weld: { R: of('weldtorch', handle('welding torch, by its grip: the nozzle turned down to a seam on a bench, 0.9 m up and 0.44 m ahead'), 'plasmacutter'), L: fixed('the work on the bench, held flat') },
+  Plant: { L: fixed('a seedling, by its stem: brought from a tray at the left and held upright in its hole, 0.4 m ahead'), R: { ...fixed('the earth, drawn in round the stem and pressed down; or a small tool that does it'), also: ['dibber', 'handfork', 'trowel'] } },
+  Weld: { R: of('weldtorch', handle('welding torch, by its grip: the nozzle turned down to a seam on a bench, 0.9 m up and 0.44 m ahead'), 'plasmacutter', 'solderingiron', 'anglegrinder'), L: fixed('the work on the bench, held flat') },
   Forge: { R: of('mallet', handle('heavy hammer, or a lighter one: its face 23 cm up the haft, down on the iron on an anvil 0.76 m up and 0.46 m ahead'), 'hammer'), L: of('tongs', handle('tongs: their jaws 42 cm out past the thumb, the iron in them on the anvil')) },
   Sew: { R: of('needle', item('needle, pinched, its point to the cloth: in, and drawn out to the right')), L: item('the cloth that is sewn, held up before the belly') },
   Row: { R: of('oar', handle('oar, by its grip: in a rowlock 60 cm out past the thumb and 0.72 m to that side of the thwart, the blade beyond')), L: of('oar', handle('the other oar, in the rowlock at the other side')) },
@@ -473,38 +475,38 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   Barrow: { R: of('wheelbarrow', handle('wheelbarrow, by its right handle with the thumb forward: the fists 0.62 m up beside the hips, its wheel on the ground 1.3 m ahead')), L: second('the other handle, 56 cm to the left') },
   Milk: both(fixed('what is milked: a teat in each fist, half a metre up and ahead of the stool, a pail under them')),
   HangWash: { R: of('cloth', item('a piece of washing from the basket: held up to the line by its edge till it is pegged', 0, 2.1), 'towel', 'sheet'), L: fixed('the line: a peg pushed on beside the other hand, the piece smoothed along') },
-  Measure: { L: of('rule', item('rule, flat on the table under the flat of the hand: its length across the palm, most of it out to the right, its marked edge away from the body')), R: of('pen', item('pencil, in the fingertips with its point down: it ticks the table at the far edge of the rule'), 'stylus') },
+  Measure: { L: of('rule', item('rule, flat on the table under the flat of the hand: its length across the palm, most of it out to the right, its marked edge away from the body'), 'tapemeasure'), R: of('pen', item('pencil, in the fingertips with its point down: it ticks the table at the far edge of the rule'), 'stylus') },
   Pitch: { R: of('pitchfork', handle('hay fork, by the crossbar at its top: the bar in the fist, the shaft out along the knuckles (+Z), a metre to the points of the tines')), L: second('hay fork, lower on its shaft') },
   ThrowSpear: { R: { ...of('javelin', handle('javelin or light spear, lying in the upturned hand beside the ear: its point out past the thumb, at the mark'), 'spear', 'harpoon'), to: 0.66 } },
   Curl: both(of('dumbbell', handle('dumbbell, by its bar: a weight at each end of the fist'))),
   Cycle: { R: of('bicycle', handle('bicycle, by the right grip of its bar with the knuckles forward: the bar 1.02 m up and half a metre ahead of the hips, its wheels on the ground')), L: second('the other grip, 42 cm to the left') },
   Fry: { R: of('fryingpan', handle('frying pan, by its long handle: the pan ahead of the fist on a stove 0.9 m up, open upward')), L: fixed('the edge of the stove, leaned on') },
   RollDough: { R: of('rollingpin', handle('rolling pin, by one handle: the roller out past the thumb across a table 0.9 m up')), L: second('rolling pin, by its other handle, 33 cm from the first') },
-  ShowPapers: { R: of('badge', item('badge, pass or paper, on the open hand: held up before the shoulder with its face to whoever asks'), 'letter', 'keycard', 'sheet', 'banknotes', 'ticket', 'bankcard') },
+  ShowPapers: { R: of('badge', item('badge, pass or paper, on the open hand: held up before the shoulder with its face to whoever asks'), 'letter', 'keycard', 'sheet', 'banknotes', 'ticket', 'bankcard', 'passport') },
   ReadMap: { L: of('map', item('map, open on the hand as the book of `Read` is: its fold on the palm, its drawn face to the grip\'s +Z')), R: second('map: under its other half, then off it to point the way') },
-  Saw: { R: of('saw', handle('hand saw: the blade out along the knuckles, its teeth down')), L: fixed('the board that is sawn, held down') },
+  Saw: { R: of('saw', handle('hand saw: the blade out along the knuckles, its teeth down'), 'twomansaw'), L: fixed('the board that is sawn, held down') },
   Wipe: { R: of('cloth', item('cloth, flat under the hand'), 'towel', 'scrubbrush'), L: fixed('the table top, leaned on') },
   Write: { R: of('pen', item('pen or pencil, in the fingertips with its point down'), 'quill', 'brush'), L: fixed('the paper, held flat on the desk') },
   TakeNotes: { L: of('board', item('clipboard, pad or slate, lying on the open hand: its back on the palm (1.8 cm under the grip point), its face to the grip\'s +Z and 1 cm under the point, its top to +Y, the hand under its left half'), 'slate', 'datapad', 'waxtablet', 'laptop', 'claytablet'), R: of('pen', item('pen or pencil, in the fingertips with its point down'), 'stylus', 'chalk') },
-  Lever: { R: of('prybar', handle('pry bar or iron bar, by its end with the hand on top of it: the claw 72 cm out past the thumb and turned up, to the back of the hand')), L: second('the bar, a forearm along it from the other fist') },
-  CarryHung: { R: { ...of('bucket', handle('a pail, a basket, a lantern or a kettle by the bail or the handle over its top: it hangs straight down from the fist'), 'basket', 'lantern', 'kettle', 'lasso', 'grapplinghook', 'climbingrope', 'suitcase', 'briefcase', 'shoppingbag', 'toolbox', 'jerrycan', 'extinguisher', 'amphora', 'firstaid', 'handbag', 'oxybottle', 'ropecoil', 'oillamp', 'milkpail', 'cablecoil', 'castnet', 'paintcan', 'seedbag', 'minelamp', 'tote', 'lunchbox', 'clothesiron'), hangs: true } },
-  CarryCrook: { R: of('basket', second('a basket by its hoop in the crook of this elbow: it is in no hand but hangs from the forearm (`ClipInfo.borne`, `ClipProp.borne`), the hand loosely shut before the ribs')) },
+  Lever: { R: of('prybar', handle('pry bar or iron bar, by its end with the hand on top of it: the claw 72 cm out past the thumb and turned up, to the back of the hand'), 'boltcutters'), L: second('the bar, a forearm along it from the other fist') },
+  CarryHung: { R: { ...of('bucket', handle('a pail, a basket, a lantern or a kettle by the bail or the handle over its top: it hangs straight down from the fist'), 'basket', 'lantern', 'kettle', 'lasso', 'grapplinghook', 'climbingrope', 'suitcase', 'briefcase', 'shoppingbag', 'toolbox', 'jerrycan', 'extinguisher', 'amphora', 'firstaid', 'handbag', 'oxybottle', 'ropecoil', 'oillamp', 'milkpail', 'cablecoil', 'castnet', 'paintcan', 'seedbag', 'minelamp', 'tote', 'lunchbox', 'clothesiron', 'feedbucket', 'eggbasket', 'creel', 'fishstring', 'gamebird', 'rabbit', 'plumbline', 'pulleyblock', 'saddlebag'), hangs: true } },
+  CarryCrook: { R: of('basket', second('a basket by its hoop in the crook of this elbow: it is in no hand but hangs from the forearm (`ClipInfo.borne`, `ClipProp.borne`), the hand loosely shut before the ribs'), 'eggbasket') },
   CarryArms: { R: of('grainsack', second('a tied sack in both arms against the belly: it is in no hand but borne on the chest (`ClipInfo.borne`, `ClipProp.borne`), this arm round its side'), 'parcel', 'blanket', 'firewood', 'kindling', 'pillow'), L: second('the sack: this forearm under its foot') },
   SetDownPail: { R: { ...of('bucket', handle('the pail of `CarryHung`, by its bail: stood down beside the foot on that side (`ClipInfo.world`), and the hand off it'), 'milkpail'), hangs: true, to: PAIL.leave } },
   TakeUpPail: { R: { ...of('bucket', handle('a pail that stands beside the foot on that side (`ClipInfo.world`), by its bail: taken up to hang from the fist, where `CarryHung` has it'), 'milkpail'), hangs: true, from: PAIL.take } },
   ShoulderSack: { R: { ...of('sack', handle('a sack that stands on the floor before the feet (`ClipInfo.world`), by its neck: swung up round the side of that arm onto the shoulder, where `CarryShoulder` has it')), from: SACK_TIMES.take } },
   SetDownSack: { R: { ...of('sack', handle('the sack off the shoulder: swung down round the side of that arm and stood on the floor before the feet (`ClipInfo.world`)')), to: SACK_TIMES.leave } },
   TugSack: { R: of('grainsack', fixed('a tied sack that stands on the floor before the feet (`ClipInfo.world`): a fistful of the cloth of its shoulder, hauled at; the sack stays where it is')) },
-  CarryShoulder: { R: of('sack', handle('a sack slung over the shoulder, by its gathered neck: the neck goes back over the shoulder past the thumb, the sack lies on the back; or a length of timber or a stick with a bundle on the shoulder, the fist round it'), 'timber', 'bindle', 'carrypole', 'ladder') },
-  Prune: { R: of('shears', handle('pruning shears, the blades out past the thumb and across what is cut, 8 cm from the fist'), 'scissors'), L: fixed('the shoot that is cut, taken by its tip, nearer than the cut; the cutting goes with the hand and is dropped') },
+  CarryShoulder: { R: of('sack', handle('a sack slung over the shoulder, by its gathered neck: the neck goes back over the shoulder past the thumb, the sack lies on the back; or a length of timber or a stick with a bundle on the shoulder, the fist round it'), 'timber', 'bindle', 'carrypole', 'ladder', 'tentpole') },
+  Prune: { R: of('shears', handle('pruning shears, the blades out past the thumb and across what is cut, 8 cm from the fist'), 'scissors', 'billhook'), L: fixed('the shoot that is cut, taken by its tip, nearer than the cut; the cutting goes with the hand and is dropped') },
   ReadGauge: { R: of('gauge', handle('hand gauge, meter or scanner, by its grip: the dial or the screen 11 cm out past the thumb, its face to the reader'), 'scanner') },
-  Examine: { R: of('magnifier', handle('magnifying glass, or a vial or a flask held up to the light: what is looked at 10 cm out past the thumb and turned to the eye'), 'testtube', 'labflask', 'potion', 'medbottle', 'fish', 'skull', 'handmirror') },
+  Examine: { R: of('magnifier', handle('magnifying glass, or a vial or a flask held up to the light: what is looked at 10 cm out past the thumb and turned to the eye'), 'testtube', 'labflask', 'potion', 'medbottle', 'fish', 'skull', 'handmirror', 'spiritlevel', 'sampletube') },
   Cuff: { R: of('handcuffs', item('handcuffs, on the open hand: clapped onto the wrists somebody holds out (`ClipInfo.world`)', 0, 1.74)), L: fixed('the forearm of the one who is cuffed') },
   Inject: { R: of('syringe', handle('syringe: its needle 12 cm out past the thumb, into the other upper arm'), 'injector') },
   Binoculars: { R: of('binoculars', handle('binoculars, round the right barrel: the eyepieces 7 cm out past the thumb, the other barrel 11 cm to the left')), L: second('binoculars, round the left barrel') },
   ReadCompass: { R: of('compass', item('compass, flat on the open palm before the belly: its face up'), 'holoprojector') },
   Text: { R: of('phone', item('phone, lying along the fingers of the open hand before the chest, its screen up to the face')) },
-  Spyglass: { R: of('telescope', handle('hand telescope, round its barrel: the eyepiece 16 cm out past the thumb, the big glass the other way')) },
+  Spyglass: { R: of('telescope', handle('hand telescope, round its barrel: the eyepiece 16 cm out past the thumb, the big glass the other way'), 'sextant') },
   Pour: { R: of('kettle', handle('kettle or teapot, hung from the fist by the handle over its top: it hangs down the forearm, its spout out past the thumb'), 'teapot'), L: of('cup', handle('cup, held round and upright')) },
   PourJug: { R: of('jug', handle('jug or pitcher, by the handle at its back: upright in the fist, its lip 19 cm out along the knuckles and 8.5 cm over the fist')), L: of('cup', handle('cup, held round and upright'), 'goblet', 'tankard') },
   PourOut: { R: of('kettle', handle('kettle or teapot, hung from the fist by the handle over its top, as in `Pour`: tipped over a cup that stands on a table or is held out by somebody else (`ClipInfo.world`)'), 'teapot') },
@@ -512,7 +514,7 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   Fish: { R: of('rod', handle('fishing rod')), L: second('the reel') },
   StrikeLight: { R: of('firesteel', handle('fire steel, the fist through its loop and its striking edge before the knuckles')), L: of('stone', item('a flint, held still for the steel to be struck down')) },
   Spray: { R: { ...of('extinguisher', handle('fire extinguisher, hung from the fist by the lever over its top, before the right hip')), hangs: true }, L: second('the horn on its hose, ahead of the bottle and under the fist: swept from side to side') },
-  Water: { R: of('wateringcan', handle('watering can, by the handle at its back')) },
+  Water: { R: of('wateringcan', handle('watering can, by the handle at its back'), 'gardenhose') },
   Gather: { R: item('what is picked', 0.6, 1.85) },
   PickUp: { R: item('what is picked up', 0.85) },
   DrawSword: { R: { ...handle('sword, from its scabbard'), from: 0.4 } },
@@ -528,9 +530,9 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   SlateTake: { R: { ...item('datapad or slate out of its sleeve: on the open hand, its back on the palm, its face to the grip\'s +Z and its top to +Y, as `TakeNotes` has one'), from: 0.5 } },
   SlatePut: { R: { ...item('datapad or slate, back into its sleeve'), to: 1.4 } },
   // (what is handed over, thrown and caught is the game's to name: `prefer`)
-  Give: { R: { ...item('what is handed over, on the open hand', 0, 1.1), also: ['loaf', 'apple', 'ball', 'coin', 'sheet', 'key', 'phone', 'purse', 'stone', 'letter', 'football', 'basketball', 'flowers', 'giftbox', 'keycard', 'datachip', 'bandage', 'herbs', 'nails', 'banknotes', 'radio', 'brick', 'orb', 'holoprojector', 'handcuffs', 'dice', 'pocketwatch', 'cards', 'badge', 'towel', 'gem', 'egg', 'bone', 'powercell', 'tinderbox', 'cheese', 'rationpack', 'matchbox', 'doll', 'toyhorse', 'inkwell', 'ticket', 'bankcard'] } },
-  Take: { R: { ...item('what is handed over, taken from under', 0.5), also: ['loaf', 'apple', 'ball', 'coin', 'sheet', 'key', 'phone', 'purse', 'stone', 'letter', 'football', 'basketball', 'flowers', 'giftbox', 'keycard', 'datachip', 'bandage', 'herbs', 'nails', 'banknotes', 'radio', 'brick', 'orb', 'holoprojector', 'handcuffs', 'dice', 'pocketwatch', 'cards', 'badge', 'towel', 'gem', 'egg', 'bone', 'powercell', 'tinderbox', 'cheese', 'rationpack', 'matchbox', 'doll', 'toyhorse', 'inkwell', 'ticket', 'bankcard'] } },
-  Throw: { R: { ...item('what is thrown', 0, 0.58), also: ['ball', 'apple', 'stone', 'grenade', 'football', 'basketball', 'throwknife', 'brick', 'dice', 'egg', 'bone'] } },
+  Give: { R: { ...item('what is handed over, on the open hand', 0, 1.1), also: ['loaf', 'apple', 'ball', 'coin', 'sheet', 'key', 'phone', 'purse', 'stone', 'letter', 'football', 'basketball', 'flowers', 'giftbox', 'keycard', 'datachip', 'bandage', 'herbs', 'nails', 'banknotes', 'radio', 'brick', 'orb', 'holoprojector', 'handcuffs', 'dice', 'pocketwatch', 'cards', 'badge', 'towel', 'gem', 'egg', 'bone', 'powercell', 'tinderbox', 'cheese', 'rationpack', 'matchbox', 'doll', 'toyhorse', 'inkwell', 'ticket', 'bankcard', 'snare', 'sampletube', 'dynamite', 'hourglass', 'passport'] } },
+  Take: { R: { ...item('what is handed over, taken from under', 0.5), also: ['loaf', 'apple', 'ball', 'coin', 'sheet', 'key', 'phone', 'purse', 'stone', 'letter', 'football', 'basketball', 'flowers', 'giftbox', 'keycard', 'datachip', 'bandage', 'herbs', 'nails', 'banknotes', 'radio', 'brick', 'orb', 'holoprojector', 'handcuffs', 'dice', 'pocketwatch', 'cards', 'badge', 'towel', 'gem', 'egg', 'bone', 'powercell', 'tinderbox', 'cheese', 'rationpack', 'matchbox', 'doll', 'toyhorse', 'inkwell', 'ticket', 'bankcard', 'snare', 'sampletube', 'dynamite', 'hourglass', 'passport'] } },
+  Throw: { R: { ...item('what is thrown', 0, 0.58), also: ['ball', 'apple', 'stone', 'grenade', 'football', 'basketball', 'throwknife', 'brick', 'dice', 'egg', 'bone', 'dynamite', 'boomerang'] } },
   Catch: { R: { ...item('what is caught', 0.5), also: ['ball', 'apple'] }, L: second('what is caught') },
   Bat: { R: of('bat', handle('bat or club, by the grip above its knob: the top hand of the two'), 'club'), L: second('bat, on the grip under the other fist') },
   Drink: { R: of('cup', { ...handle('cup or mug, held round'), mouth: true }, 'tankard', 'goblet', 'drinkinghorn', 'wineglass', 'papercup', 'chalice', 'tincan') },
@@ -554,7 +556,7 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   Drive: both(fixed('steering wheel')),
   Ride: { L: of('reins', handle('reins, both of them: one goes ahead to the bit from here')), R: second('the other rein, part of the way along it') },
   Lead: { R: of('leadrope', handle('a rope or the reins of a beast that comes behind that shoulder')) },
-  Sling: { R: of('sling', handle('a sling, the ends of its strings in the fist')) },
+  Sling: { R: of('sling', handle('a sling, the ends of its strings in the fist'), 'bola') },
   Lasso: { L: of('lasso', handle('the coil of the lasso, hung from the fist')), R: { ...second('the line, a metre from the coil: let go as it is thrown'), from: 0, to: ROPE_THROWS.noose } },
   ThrowHook: { L: of('grapplinghook', handle('the coil of the line, hung from the fist')), R: { ...second('the line, a metre from the iron: let go as it is thrown'), from: 0, to: ROPE_THROWS.hook } },
   Hose: { R: of('firehose', handle('the branch of a fire hose, by its handle: the water out past the thumb')), L: second('the nozzle, 27 cm ahead of the other fist') },
@@ -593,6 +595,20 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   PaintPicture: { R: of('paintbrush', item('brush in the fingertips, its hairs 10 cm out past them')), L: of('palette', item('palette, the thumb through it: its face up')) },
   SipTea: { R: of('teacup', { ...handle('teacup by its ear: the cup 5 cm ahead of the fist'), mouth: true }), L: of('saucer', item('saucer, level on the open fingers')) },
   GrindQuern: both(fixed('the rubbing stone of a quern, a palm on each end of it')),
+  Churn: both(fixed('the dash of a churn, one fist over the other')),
+  Plough: both(fixed('the handles of a plough, the ends of them in the fists')),
+  Winnow: { R: of('winnowbasket', handle('a broad shallow basket by its rim, held level: the middle of it 27 cm to the left')), L: second('the rim of the basket across from the other fist') },
+  Bore: { L: of('brace', handle('brace, by the pad at its top with the palm over it: the bit straight down, 42 cm')), R: second('the crank of the brace, 9.5 cm out from its line') },
+  Plane: { R: of('handplane', handle('bench plane, by the handle at its back: its sole flat on the board, 7.4 cm under the fist')), L: second('the knob at the front of the plane') },
+  File: { R: of('handfile', handle('file, by its handle: laid level across the work, its cut face down')), L: second('the end of the file, in the fingertips') },
+  Weave: { R: of('shuttle', handle('weaver\'s shuttle, round its middle: one point to the left, the way it goes')), L: fixed('the rod of the loom, drawn out and let home') },
+  ThrowPot: both(fixed('the wall of the pot, between the fingers of the two hands')),
+  Pan: { R: of('goldpan', handle('a gold pan by its rim, held level: the middle of it 19 cm to the left')), L: second('the rim of the pan across from the other fist') },
+  SetTrap: { L: { ...fixed('the far jaw of a trap, pressed down flat'), from: 1.05, to: 3.05 }, R: { ...fixed('the near jaw'), from: 1.05, to: 3.05 } },
+  Atlatl: { R: of('atlatl', handle('spear thrower, by its near end with the dart lying on it: the point ahead past the thumb, the hook behind')) },
+  Falcon: { L: of('falcon', handle('a hawk or a falcon on the gloved fist: its feet on the thumb and the forefinger')) },
+  Pole: { R: of('puntpole', handle('a boat pole, upright on the right: 2.2 m of it below the fist')), L: second('the same pole a forearm higher, across the body') },
+  Steer: { R: fixed('the end of a tiller, behind the hip') },
   WashClothes: { R: of('cloth', item('the wet cloth, bunched under both hands')), L: second('the wet cloth') },
   Dust: { R: of('featherduster', handle('feather duster, its feathers out past the thumb')) },
   DrawCut: { R: { ...handle('a long blade with an edge, from its scabbard straight into the cut'), from: 0.36, also: ['katana', 'sword', 'sabre', 'scimitar', 'cutlass'] } },
@@ -614,6 +630,7 @@ const WORKPLACES: Partial<Record<ClipName, ClipPlace[]>> = {
   Snip: [{ thing: 'table: the cloth on it, where the cut begins; it goes 0.2 m on from there, away from the cutter', at: [-0.06, 0.9, 0.28] }],
   ...WORKED_PLACES,
   ...HEARTH_PLACES,
+  ...TRADE_PLACES,
   ...COMPANY_PLACES,
   DriveCart: [{ thing: 'the harness: the ring the rein on the left goes through, on its way to the bit', at: ROPE_ENDS.ring, end: 'near' }, { thing: 'the same, on the right', at: [-ROPE_ENDS.ring[0], ROPE_ENDS.ring[1], ROPE_ENDS.ring[2]], end: 'off' }],
   HangWash: [{ thing: 'washing line: where the piece is hung', at: [0, 1.62, 0.38] }, { thing: 'basket, on something knee high: where the next piece is taken from', at: [0.2, 0.8, 0.36] }],
@@ -635,7 +652,7 @@ const WORKPLACES: Partial<Record<ClipName, ClipPlace[]>> = {
   Prune: [{ thing: 'a shoot that sticks out toward the figure, rising a little to its tip: where it is cut, 7.5 cm behind the hand that has the tip', at: [0.06, 1.04, 0.43] }, { thing: 'a second shoot, higher: where it is cut', at: [-0.03, 1.18, 0.43] }],
 };
 for (const [name, world] of Object.entries(WORKPLACES)) DEFS[name].world = world;
-for (const [name, works] of Object.entries({ ...WORKED_PARTS, ...COMPANY_PARTS, ...HEARTH_PARTS })) DEFS[name].works = works;
+for (const [name, works] of Object.entries({ ...WORKED_PARTS, ...COMPANY_PARTS, ...HEARTH_PARTS, ...TRADE_PARTS })) DEFS[name].works = works;
 for (const [name, tossed] of Object.entries(TOSSED)) DEFS[name].tossed = tossed;
 DEFS.ShoulderSack.world = DEFS.SetDownSack.world = [SACK_STANDS];
 DEFS.TugSack.world = [SACK_TUGGED, SACK_SHOULDER];
@@ -685,6 +702,7 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   TieBoot: [stepR(0.6, 4.15)],
   KickBall: [kick(0.5), stepR(0.97)],
   Push: [stepL(0), stepR(0.6)],
+  Plough: [stepL(0), stepR(0.62)],
   Pull: [stepL(0), stepR(0.65)],
   Drag: [stepL(0), stepR(0.75)],
   Carry: [stepL(0), stepR(0.55)],
@@ -834,7 +852,7 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   ReloadPistol: [reachL(0.45), releaseL(0.95)], // a hand to the belt for the magazine, and the magazine home
   Reload: [reachL(0.45), releaseL(0.85)], // a hand to the belt for the magazine, and the magazine home
 };
-for (const [name, marks] of Object.entries({ ...VIEW_MARKS, ...SOLDIER_MARKS, ...DOWNED_MARKS, ...WORKED_MARKS, ...AFIELD_MARKS, ...COMPANY_MARKS, ...HEARTH_MARKS })) DEFS[name].marks = marks;
+for (const [name, marks] of Object.entries({ ...VIEW_MARKS, ...SOLDIER_MARKS, ...DOWNED_MARKS, ...WORKED_MARKS, ...AFIELD_MARKS, ...COMPANY_MARKS, ...HEARTH_MARKS, ...TRADE_MARKS })) DEFS[name].marks = marks;
 for (const [name, marks] of Object.entries(MARKS)) DEFS[name].marks = marks.flat().sort((a, b) => a.t - b.t);
 
 /** What the seated clips sit on. Where that is depends on the body: `bakeClip` works it out for each (`clip.userData.contacts`). */
@@ -845,6 +863,7 @@ const SEATS: Partial<Record<ClipName, SeatInfo>> = {
   SitFloorCross: { on: 'ground', thing: 'the floor, the shins crossed before the seat' },
   Write: { on: 'chair', thing: 'chair at a desk or a table whose top is just under the hands, the paper under the right one', desk: [-0.03, 0.74, 0.36] },
   Knit: { on: 'chair', thing: 'chair, bench or doorstep' },
+  ThrowPot: { on: 'chair', thing: 'the bench of a potter\'s wheel, a knee to each side of it' },
   Milk: { on: 'chair', thing: 'milking stool, lower than a chair, beside the animal: the knees wide round a pail' },
   Cycle: { on: 'saddle', thing: 'saddle of a bicycle: both hands on the bar ahead, the feet on pedals that go round' },
   Row: { on: 'chair', thing: 'thwart of a boat, the back to the bow: a rowlock 0.72 m out at each side and 0.72 m up, feet braced ahead' },
@@ -861,6 +880,7 @@ for (const [name, seat] of Object.entries(SEATS)) DEFS[name].seat = seat;
 const over = (part: GesturePart, ...names: ClipName[]): [ClipName, GesturePart][] => names.map((n) => [n, part]);
 const GESTURES: [ClipName, GesturePart][] = [
   ...over('L', 'CheckWatch'),
+  ...over('both', 'Falcon'),
   ...over('R', 'CarryBody', 'Lead', 'Wave', 'Point', 'Salute', 'ThumbsUp', 'Beckon', 'Halt', 'HighFive', 'Facepalm', 'LookAround', 'Give', 'Take', 'Drink', 'HoldItem', 'RaiseLantern', 'CarryHung', 'CarryCrook', 'CarryShoulder', 'HoldTorch', 'Umbrella', 'RingBell'),
   // the trunk goes with the arm that draws: the hand is on the hilt whatever the gait under it does with the body
   ...over('upper', 'DrawSword', 'SheatheSword', 'DrawDagger', 'SheatheDagger', 'DrawPistol', 'HolsterPistol', 'DrawBack', 'SheatheBack', 'BeltTake', 'BeltPut', 'SlateTake', 'SlatePut'),

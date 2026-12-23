@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { Object3D, Scene, Vector3 } from 'three';
 import '../src/node';
+import { TRADES } from '../src/anim/trades';
 import { CLIP_INFO, ClipName, Flexoid, mouthOf, PropId, propSpots } from '../src';
 import { IRON, NEEDLE } from '../src/props/home';
+import { CHURN, JAWTRAP, PLOUGH, WINNOW } from '../src/props/farm';
+import { BRACE, FILE, GOLDPAN, LOOM, PLANE, POTTERSWHEEL, TILLER } from '../src/props/trade';
 
 // What is done with a thing in the hand is done where the thing works: for each clip that has a tool of its own, the point
 // of the tool that does the work and where that has to be at the moment it does it, on a small body, a usual one and a big one.
@@ -35,6 +38,10 @@ function stage(name: ClipName, body: object = {}) {
   return s;
 }
 type Stage = ReturnType<typeof stage>;
+/** A point of a thing that is made to the measure of whoever has it. */
+const grown = (s: Stage, p: V3) => p.map((x) => x * s.f.rig.K) as V3;
+/** Between the two hands. */
+const hands = (s: Stage) => at(s.f.grips.L).add(at(s.f.grips.R)).multiplyScalar(0.5);
 
 /** clip, seconds, what is measured, what it is to be near, how near (metres; three of them: across, up, ahead), and the bodies it holds for (all). */
 const WORKS: [clip: ClipName, times: number[], what: string, a: (s: Stage) => Vector3, b: (s: Stage) => Vector3, near: number | V3, heights?: number[]][] = [
@@ -44,10 +51,26 @@ const WORKS: [clip: ClipName, times: number[], what: string, a: (s: Stage) => Ve
   ['SipTea', [1.95, 2.1], 'the rim of the cup at the lips', (s) => s.on('teacup', 'mouth'), (s) => s.lips(), 0.065],
   ['SipTea', [0.1, 5], 'the cup on its saucer', (s) => s.on('teacup', 'foot'), (s) => s.on('saucer', 'cup'), 0.025],
   ['Knit', [0.3, 1.1, 3, 5.5], 'the points of the needles together', (s) => s.on('knitting', [0, NEEDLE - 0.03, 0]), (s) => s.on('knitneedle', [0, NEEDLE - 0.03, 0]), 0.075],
-  ['GrindQuern', [0, 0.4, 0.85, 1.3], 'the palms on the rubbing stone', (s) => at(s.f.grips.L).add(at(s.f.grips.R)).multiplyScalar(0.5), (s) => at(s.props.find((p) => p.id === 'quern')!.object.getObjectByName('rubber')!).add(new Vector3(0, 0.055, -0.1)), 0.07],
-  ['WashClothes', [0.05, 0.4, 1], 'the cloth on the board', (s) => at(s.f.grips.L).add(at(s.f.grips.R)).multiplyScalar(0.5), (s) => s.on('washboard', [0, 0.3, -0.045]), [0.02, 0.12, 0.13]],
+  ['GrindQuern', [0, 0.4, 0.85, 1.3], 'the palms on the rubbing stone', hands, (s) => at(s.props.find((p) => p.id === 'quern')!.object.getObjectByName('rubber')!).add(new Vector3(0, 0.055, -0.1)), 0.07],
+  ['WashClothes', [0.05, 0.4, 1], 'the cloth on the board', hands, (s) => s.on('washboard', [0, 0.3, -0.045]), [0.02, 0.12, 0.13]],
   ['PaintPicture', [2.2, 3.2], 'the point of the brush at the canvas', (s) => s.on('paintbrush', [0, -0.095, 0]), (s) => s.on('easel', [0, 1.3, -0.02]), [0.17, 0.11, 0.05]],
   ['PaintPicture', [0.6], 'the point of the brush at the palette', (s) => s.on('paintbrush', [0, -0.095, 0]), (s) => s.on('palette', [0.03, 0.09, 0]), 0.05],
+  // field and craft
+  ['Churn', [0.1, 0.5, 0.9, 1.6], 'the hands on the stick of the churn', hands, (s) => s.on('churn', [0, CHURN.hold, 0]), [0.03, 0.4, 0.05]],
+  ['Plough', [0.1, 0.5, 1], 'the left hand on its handle', (s) => at(s.f.grips.L), (s) => s.on('plough', grown(s, [PLOUGH.apart / 2, PLOUGH.tall, 0])), 0.08],
+  ['Plough', [0.1, 0.5, 1], 'the right hand on its handle', (s) => at(s.f.grips.R), (s) => s.on('plough', grown(s, [-PLOUGH.apart / 2, PLOUGH.tall, 0])), 0.08],
+  ['Winnow', [0.1, 0.6, 1.2], 'the left hand on the rim of the basket', (s) => at(s.f.grips.L), (s) => s.on('winnowbasket', [-2 * WINNOW.r, 0, 0]), 0.06],
+  ['Bore', [0.2, 1, 2], 'the end of the bit in the beam', (s) => s.on('brace', [0, BRACE.tip, 0]), (s) => s.place(0), [0.05, 0.05, 0.05]],
+  ['Plane', [0.3, 0.7, 1.1], 'the sole of the plane on the board', (s) => s.on('handplane', [0, -PLANE.sole, 0.08]), (s) => s.place(0), [0.06, 0.03, 0.3]],
+  ['File', [0.2, 0.6, 1], 'the file on the work in the vice', (s) => s.on('handfile', [0, FILE / 2, 0]), (s) => s.place(0), [0.12, 0.05, 0.2]],
+  ['Weave', [0.4, 1.5, 2.4, 3.6], 'the hands at the threads, over the cloth that is woven', hands, (s) => s.on('loom', [0, LOOM.fell + 0.05, 0]), [0.35, 0.16, 0.16]],
+  ['ThrowPot', [0.5, 2, 4], 'the hands on either side of the pot', hands, (s) => s.on('potterswheel', [0, POTTERSWHEEL.top + POTTERSWHEEL.h * 0.72 + POTTERSWHEEL.rise / 2, 0]), [0.02, 0.05, 0.03]],
+  ['Pan', [0.4, 1.2, 2.2], 'the other hand on the rim of the pan', (s) => at(s.f.grips.L), (s) => s.on('goldpan', [-2 * GOLDPAN.r, 0, 0]), 0.06],
+  ['SetTrap', [TRADES.Trap.flat, 2.5], 'the hands on the jaws of the trap', hands, (s) => s.on('jawtrap', [0, JAWTRAP.y, 0]), [0.06, 0.09, 0.06]],
+  ['Steer', [0.5, 3, 6], 'the hand on the end of the tiller', (s) => at(s.f.grips.R), (s) => s.props.find((p) => p.id === 'tiller')!.object.getObjectByName('bar')!.localToWorld(new Vector3(...grown(s, [0, TILLER.tall, TILLER.long]))), 0.06],
+  ['Milk', [0, 1], 'the one who milks on the stool', (s) => at(s.f.bones.Hips), (s) => s.on('milkingstool', grown(s, [0, 0.33, 0])), [0.05, 0.2, 0.12]],
+  ['Spin', [0.2, 2, 4], 'the wool of the distaff by the hand', (s) => at(s.f.grips.L), (s) => s.on('distaff', [0, 0.5, 0]), 0.21],
+  ['Chisel', [0.2], 'the head of the wedge under the hammer', (s) => s.on('chisel', 'head'), (s) => at(s.f.grips.L), 0.12],
 ];
 
 describe('the tool is where it works', () => {
