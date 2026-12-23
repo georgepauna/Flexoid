@@ -445,7 +445,11 @@ export function loft(sink: Sink, tube: Tube, o: LoftOpts = {}): LoftGrid {
         tube.point(ring, theta, _p);
         _hint.copy(_p).sub(ring.c);
       }
-      if (o.warp) o.warp(_p, k, theta, t);
+      if (o.warp) {
+        o.warp(_p, k, theta, t);
+        // (where a warp takes the angle for something else, a share of the way round, the way out is from where it put the point)
+        if (o.theta) _hint.copy(_p).sub(tube.ring(t).c);
+      }
       const vi = i * nCols + j;
       T[vi] = t;
       if (even && plainSkin && j) {

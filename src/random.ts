@@ -100,11 +100,11 @@ const STONES = ['#e9e4d6', '#8a1c2a', '#2f8a7a', '#2c5fa8', '#c8862a', '#1c1c22'
  * the rest and are drawn from a stream of their own, as what is for a missing limb is, so that a seed gives the
  * character it always gave. `single` is how many of the wearers have one ear done and not both.
  */
-function randomEars(seed: number, among: Asked | null, often: number, single = 0.1): PartSelection | string | null {
+function randomEars(seed: number, among: Asked | null, often: number, single = 0.1, suits: (p: PartDef) => boolean = () => true): PartSelection | string | null {
   const r = rng(Math.imul(seed + 17, 0x2c1b3c6d) ^ 0x297a2d39);
   const any = r(), which = r(), one = r(), side = r(), set = r(), stone = r(), silver = r();
   // (the jewels that hang in a lobe: what else is worn in an ear is not put there by chance)
-  const options = listParts('ears', among).filter((p) => p.tags?.includes('jewel'));
+  const options = listParts('ears', among).filter((p) => p.tags?.includes('jewel') && suits(p));
   if (!options.length || any >= often) return null;
   const def = options[Math.floor(which * options.length)], sel: PartSelection = { id: def.id }, colors: Record<string, string> = {};
   if (one < single) sel.variant = side < 0.5 ? 'left' : 'right';
@@ -430,7 +430,7 @@ export function randomPerson(seed: number = Math.floor(Math.random() * 2 ** 31),
   }
   for (const { drop } of findClashes(worn)) parts[drop] = null;
   // women's ears mostly, a few men's (one ear as often as two) and fewer children's, and none under what covers the ears
-  parts.ears = worn.hat?.hat?.hidesEars ? null : randomEars(seed, among, chance('ears') * (man ? 0.2 : 1) * (age === 'child' ? 0.35 : 1), man ? 0.5 : 0.06);
+  parts.ears = worn.hat?.hat?.hidesEars ? null : randomEars(seed, among, chance('ears') * (man ? 0.2 : 1) * (age === 'child' ? 0.35 : 1), man ? 0.5 : 0.06, suits);
   parts.hair = ownHair(seed, parts.hair);
   const jaw = typeof parts.beard === 'string' && getPart('beard', parts.beard)?.tags?.includes('jaw');
   face.stubble = man && age !== 'child' && !jaw && shadow < 0.3 ? (shadow < 0.18 ? 'light' : 'heavy') : 'none';

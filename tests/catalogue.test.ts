@@ -85,9 +85,9 @@ describe('look', () => {
       return b;
     };
     const worn = (ears: unknown, more: Partial<FlexoidConfig> = {}) => new Flexoid({ ...more, parts: { hair: 'bun', bottom: 'jeans', ears, ...more.parts } } as FlexoidConfig);
-    // three jewels that hang in the lobe, and one thing that is seated in the ear itself
-    const JEWELS = ['stud', 'hoop', 'drop'];
-    expect(listParts('ears').map((p) => p.id)).toEqual([...JEWELS, 'neuraljack']);
+    // jewels that hang in the lobe or through it, and one thing that is seated in the ear itself
+    const JEWELS = ['stud', 'hoop', 'drop', 'earspools'];
+    expect(listParts('ears').map((p) => p.id).sort()).toEqual([...JEWELS, 'neuraljack'].sort());
     expect(listParts('ears', 'wasteland')).toEqual([]);
     for (const { id, channels, variants } of listParts('ears')) {
       const hung = JEWELS.includes(id);

@@ -3,6 +3,7 @@ import { Object3D, Scene, Vector3 } from 'three';
 import '../src/node';
 import { ALOFT } from '../src/anim/aloft';
 import { ARTS } from '../src/anim/arts';
+import { drawn, PASTIMES } from '../src/anim/pastimes';
 import { RITES } from '../src/anim/rites';
 import { TRADES } from '../src/anim/trades';
 import { CLIP_INFO, ClipName, eyeOf, Flexoid, mouthOf, PropId, propSpots } from '../src';
@@ -11,6 +12,8 @@ import { IRON, NEEDLE } from '../src/props/home';
 import { CHURN, JAWTRAP, PLOUGH, WINNOW } from '../src/props/farm';
 import { CONTROLLER, PANEL, PLACARD, PLANTFLAG } from '../src/props/gadget';
 import { BLACKBOARD, MICROSCOPE, STRETCHER } from '../src/props/learn';
+import { DETONATOR, GLASSPIPE } from '../src/props/oddments';
+import { ACCORDION, BAGPIPES, SKIPROPE } from '../src/props/pastimes';
 import { BRACE, FILE, GOLDPAN, LOOM, PLANE, POTTERSWHEEL, TILLER } from '../src/props/trade';
 
 // What is done with a thing in the hand is done where the thing works: for each clip that has a tool of its own, the point
@@ -103,6 +106,19 @@ const WORKS: [clip: ClipName, times: number[], what: string, a: (s: Stage) => Ve
   ['Console', [0.3, 1.2, 1.7, 7], 'the right hand on the knob of the slider', (s) => tip(s, 'Right'), (s) => at(s.props.find((p) => p.id === 'controlpanel')!.object.getObjectByName('slider')!), 0.06],
   ...ALOFT.Console.flicks.map((t, i): (typeof WORKS)[number] => ['Console', [t], `the right hand on the switch, ${i + 1}`, (s) => tip(s, 'Right'), (s) => s.on('controlpanel', [PANEL.switches[0] + i * PANEL.switches[3], PANEL.switches[1], PANEL.switches[2]]), 0.09]),
   ['Console', [ALOFT.Console.press], 'the left hand on the button', (s) => tip(s, 'Left'), (s) => s.on('controlpanel', [0, 1, 2].map((i) => (i ? PANEL.near[i - 1] + (PANEL.far[i - 1] - PANEL.near[i - 1]) * PANEL.button[1] : PANEL.button[0])) as V3), 0.05],
+  // what few do and somebody does
+  ['Blow', [1, 2, 4.2], 'the mouthpiece of the pipe at the lips', (s) => s.on('glasspipe', [0, GLASSPIPE.mouth, 0]), (s) => s.lips(), 0.03],
+  ['Blow', [1, 4.2, 6], 'the left hand on the pipe', (s) => at(s.f.grips.L), (s) => s.on('glasspipe', [0, GLASSPIPE.other, 0]), 0.04],
+  ['Plunge', [0.9, 1.5], 'the hands on the bar that is up', hands, (s) => s.on('detonator', [0, DETONATOR.bar, DETONATOR.ahead]), 0.05],
+  ['Plunge', [PASTIMES.Plunge.down + 0.05, 2.8], 'the hands on the bar that is down', hands, (s) => s.on('detonator', [0, DETONATOR.bar - DETONATOR.down, DETONATOR.ahead]), 0.05],
+  ['SkipRope', [0.1, 0.3, 0.45], 'the left hand on the other handle', (s) => at(s.f.grips.L), (s) => s.on('skippingrope', grown(s, [0, -SKIPROPE.apart, 0])), 0.05],
+  ['PlayBagpipes', [0.4, 1.5, 3], 'the blowpipe at the lips', (s) => s.on('bagpipes', grown(s, BAGPIPES.mouth)), (s) => s.lips(), 0.035],
+  ['PlayBagpipes', [0.4, 1.5, 3], 'the left hand on the chanter', (s) => at(s.f.grips.L), (s) => s.on('bagpipes', [0, BAGPIPES.other, 0]), 0.04],
+  ...[0.4, 1, 1.9, 3.2].map((t): (typeof WORKS)[number] => ['PlayAccordion', [t], `the left hand on the end that is drawn out, ${t} s`, (s) => at(s.f.grips.L), (s) => s.on('accordion', [ACCORDION.apart + ACCORDION.drawn * drawn(t / 4), 0, 0]), 0.06]),
+  ['ListenChest', [1, 3.6], 'the disc on the breast that is listened to', (s) => at(s.f.grips.R), (s) => s.place(0), [0.12, 0.09, 0.12]],
+  ['Dowse', [0.4, 3.1, 4.5], 'the left hand on the other arm of the rod', (s) => at(s.f.grips.L), (s) => s.on('diviningrod', [0.26, 0, 0]), 0.04],
+  ['PickLitter', [PASTIMES.PickLitter.shut], 'the claws on the litter', (s) => s.on('litterpicker', [0, 0.05, 0.9]), (s) => s.place(0), [0.07, 0.1, 0.07]],
+  ['PickLitter', [PASTIMES.PickLitter.open], 'the claws over the mouth of the bin', (s) => s.on('litterpicker', [0, 0.05, 0.9]), (s) => s.place(1), [0.08, 0.14, 0.08]],
 ];
 
 describe('the tool is where it works', () => {

@@ -966,6 +966,8 @@ export const TUNES: Record<string, string> = {
   wig: 'length volume line locks',
   bun: 'volume line locks mess tie',
   pigtails: 'length volume line locks mess part tie',
+  sidelock: 'length volume',
+  queue: 'length volume line',
   braid: 'length volume line locks mess',
   plaits: 'length volume line locks mess part',
   bob: 'length volume locks mess wave:0 fringe',

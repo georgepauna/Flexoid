@@ -28,7 +28,7 @@ const add = (a: V3, b: readonly number[], k = 1): V3 => [a[0] + b[0] * k, a[1] +
 const across = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
 /** A way in the character's space as the head has it, which is bent forward and turned to its left by so many degrees: a place given from the mouth turns with it. */
-const headed = (v: V3, bent: number, turned: number): V3 => {
+export const headed = (v: V3, bent: number, turned: number): V3 => {
   const b = bent * DEG, y = turned * DEG, x = v[0] * cos(y) - v[2] * sin(y), z = v[0] * sin(y) + v[2] * cos(y);
   return [x, v[1] * cos(b) + z * sin(b), z * cos(b) - v[1] * sin(b)];
 };

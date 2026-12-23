@@ -38,6 +38,8 @@ import './callings';
 import './fixtures';
 import './pageant';
 import './beyond';
+import './heyday';
+import './kindred';
 import './southseas';
 import './nile';
 import './firstcities';

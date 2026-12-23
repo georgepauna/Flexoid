@@ -40,6 +40,8 @@ import './rite';
 import './arts';
 import './learn';
 import './gadget';
+import './oddments';
+import './pastimes';
 
 export * from './base';
 export { coiled, cordTube } from './cords';

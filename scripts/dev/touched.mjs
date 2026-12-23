@@ -21,9 +21,9 @@ const AREAS = [
   // clothes: a file of one slot is that slot built, a file of many is the catalogue built
   [/^src\/parts\/(\w+)\.ts$/, (m) => ({ tops: slots('top'), bottoms: slots('bottom'), boots: slots('boots'), hats: slots('hat'), hair: [...slots('hair'), 'catalogue: look: gives a hairstyle'], hairstyles: [...slots('hair'), 'catalogue: look: gives a hairstyle', 'worlds', 'people: people: draws the people'], beards: slots('beard'), glasses: slots('glasses'), ears: slots('ears'), marks: slots('marks'), gloves: slots('gloves'), neck: slots('neck'), back: slots('back'), capes: [...slots('cape'), 'cloth'], limbs: [...slots('falseleg', 'falsehand', 'aid'), 'limbs'], gear: slots('arms', 'belt', 'harness', 'legs', 'neck') })[m[1]]],
   // (a part of any file may keep a thing: the test that every part that says so gives the point; the sporran went eight releases without)
-  [/^src\/parts\/(historic|medieval|nations|empire|future|ancient|ironage|norse|caravan|americas|steppe|southasia|africa|southseas|nile|firstcities|hunters|antiquity|estates|homelands|salon|callings|fixtures|pageant|beyond|prehistoric|modern|scifi|otherfolk|everyday|casual|sport|century|wayfarer|service|wear|tear|util|types|drape|floor|tuck|all)\.ts$/, ['catalogue: catalogue', 'catalogue: look', 'wear', 'carry: things kept on the body: gives a carry point']],
+  [/^src\/parts\/(historic|medieval|nations|empire|future|ancient|ironage|norse|caravan|americas|steppe|southasia|africa|southseas|nile|firstcities|hunters|antiquity|estates|homelands|salon|callings|fixtures|pageant|beyond|heyday|kindred|prehistoric|modern|scifi|otherfolk|everyday|casual|sport|century|wayfarer|service|wear|tear|util|types|drape|floor|tuck|all)\.ts$/, ['catalogue: catalogue', 'catalogue: look', 'wear', 'carry: things kept on the body: gives a carry point']],
   // (a preset named as another is hides it, and only the presets tests see that)
-  [/^src\/parts\/(historic|medieval|nations|empire|future|ancient|ironage|norse|caravan|americas|steppe|southasia|africa|southseas|nile|firstcities|hunters|antiquity|estates|homelands|salon|callings|fixtures|pageant|beyond|prehistoric|modern|scifi|otherfolk)\.ts$/, ['presets', 'worlds', 'people: people: draws a face']],
+  [/^src\/parts\/(historic|medieval|nations|empire|future|ancient|ironage|norse|caravan|americas|steppe|southasia|africa|southseas|nile|firstcities|hunters|antiquity|estates|homelands|salon|callings|fixtures|pageant|beyond|heyday|kindred|prehistoric|modern|scifi|otherfolk)\.ts$/, ['presets', 'worlds', 'people: people: draws a face']],
   [/^src\/parts\/(util|floor|tuck)\.ts$/, ['cloth: cloth that hangs from the hips, where the thighs are lifted under it', 'carry: things kept on the body: leaves the front of a coat']],
   [/^src\/parts\/(everyday|casual|sport|century|wayfarer|service|worlds|about|clash|all)\.ts$/, ['presets', 'worlds', 'people: people: has ordinary people', 'people: people: draws the people', 'limbs: a limb missing: is in the catalogue']],
   // (the style's tiles and its dial; what the inked ones look like is asked elsewhere)
@@ -35,7 +35,7 @@ const AREAS = [
   [/^src\/hold\.ts$/, ['animation: things in hands', 'limbs: a limb missing: holds nothing', 'perform: flexoids that sit, handle things and say when they are done']],
   [/^src\/(cord|props\/cords|anim\/roped)\.ts$/, ['cord']],
   [/^src\/(works|props\/standing|anim\/worked)\.ts$/, ['worked']],
-  [/^src\/(props\/(kitchen|home|desk|farm|trade|melee|shot|rite|arts|learn|gadget)|anim\/(hearth|trades|rites|arts|aloft))\.ts$/, ['trades']],
+  [/^src\/(props\/(kitchen|home|desk|farm|trade|melee|shot|rite|arts|learn|gadget|oddments|pastimes)|anim\/(hearth|trades|rites|arts|aloft|pastimes))\.ts$/, ['trades']],
   [/^src\/props\//,['animation: things in hands', 'animation: animation: cooks, cleans', 'game: a pack of props']],
   [/^src\/handling\.ts$/, ['perform: things that say how they are handled', 'perform: things the scene has, and what the cast tells of them', 'perform: hands that show']],
   // skin, paint and ink

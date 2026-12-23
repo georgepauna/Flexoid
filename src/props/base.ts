@@ -75,7 +75,10 @@ export type PropId =
   | 'tambourine' | 'smallharp' | 'trumpet' | 'panpipes' | 'boneflute' | 'conch' | 'chesspiece' | 'tennisracket' | 'golfclub' | 'hockeystick' | 'foil' | 'barbell' | 'trophy'
   | 'pillbottle' | 'thermometer' | 'stretcher' | 'poulticebowl' | 'beaker' | 'pipette' | 'microscope' | 'specimenjar' | 'tweezers' | 'samplebag' | 'astrolabe' | 'measuringrod' | 'callipers' | 'blackboard' | 'pointer' | 'biocanister'
   | 'menu' | 'cashbox' | 'squeegee' | 'vacuum' | 'newsbundle' | 'placard' | 'remote' | 'gamepad' | 'dronecontroller' | 'fuelrod' | 'sampledrill' | 'magclamp' | 'tetherreel' | 'foamgun' | 'creditchit' | 'stim' | 'artefact' | 'containmentjar' | 'plantflag' | 'probe' | 'controlpanel'
-  | 'loaf' | 'apple' | 'bowl' | 'tankard' | 'waterskin' | 'coin' | 'ball' | 'injector' | 'holoprojector' | 'phone';
+  | 'loaf' | 'apple' | 'bowl' | 'tankard' | 'waterskin' | 'coin' | 'ball' | 'injector' | 'holoprojector' | 'phone'
+  // oddments.ts, pastimes.ts: the rare ones
+  | 'corkscrew' | 'nutcracker' | 'rugbeater' | 'soap' | 'chamberpot' | 'typewriter' | 'telegraphkey' | 'signalflag' | 'tallystick' | 'bambooslips' | 'quipu' | 'beesmoker' | 'fruitpicker' | 'leafblower' | 'hedgetrimmer' | 'ard' | 'glasspipe' | 'chalkline' | 'nailgun' | 'carjack' | 'detonator' | 'crabpot' | 'duckcall' | 'boathook' | 'anchor' | 'scooter' | 'signallamp' | 'shopsign' | 'stoppaddle' | 'litterpicker' | 'hairdryer' | 'shoebrush' | 'balloon'
+  | 'pavise' | 'kukri' | 'swordcane' | 'handdart' | 'throwstar' | 'matchlock' | 'handcannon' | 'pepperspray' | 'tranqgun' | 'harpoongun' | 'netgun' | 'needlegun' | 'diviningrod' | 'crowncushion' | 'prayerwheel' | 'ramshorn' | 'bagpipes' | 'accordion' | 'hoop' | 'skippingrope' | 'kite' | 'discus' | 'surfboard' | 'stopwatch' | 'puppet' | 'stickmask' | 'leechjar' | 'bonesaw' | 'armillary' | 'globe';
 
 /** What a thing is for: what a catalogue is asked by (`listProps({ kind })`). */
 export const PROP_KINDS = ['tool', 'weapon', 'vessel', 'food', 'light', 'writing', 'load', 'device', 'token', 'toy', 'stand'] as const;
