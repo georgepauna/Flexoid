@@ -1,6 +1,7 @@
 import type { BoneName } from '../core/bones';
 import { CUP } from './chores';
 import { SLUNG_OVER, WALTZ } from './company';
+import { BUMPED, CLASPED } from './greetings';
 import { ROPE_THROWS } from './roped';
 import { CLIP_INFO, ClipName, MarkKind } from './clips';
 
@@ -129,6 +130,8 @@ const ROWS: Record<ClipName, Row[]> = {
   Auction: at(3, answer('Nod', 1), answer('ShakeHead', 1.4), answer('Think', 0.5)), MimeWall: at(2, answer('Laugh', 1), answer('Clap', 1.5)), Fold: [], Shear: [],
   Iron: [], Spin: [], Knit: [], Comb: [], Shave: [], Stamp: [], PaintPicture: [], GrindQuern: [], WashClothes: [], Dust: [],
   Churn: [], Plough: [], Winnow: [], Bore: [], Plane: [], File: [], Weave: [], ThrowPot: [], Pan: [], SetTrap: [], Pole: [], Steer: [],
+  Float: [], PushOff: [], MagWalk: [], JetHover: [], JetDash: [], Teleport: at(4, answer('Startled', 0.1)), Stasis: [], Levitate: [], Console: [], Hack: [],
+  OpenHand: at(5, answer('OpenHand', 0.9), answer('Nod', 1.2)), ClaspArm: at(CLASPED, join('ClaspArm'), answer('ShakeHead', 0.5)), SweepBow: at(2.5, answer('SweepBow', 0.6), answer('Curtsy', 0.6), answer('Nod', 1)), TipHat: at(4, answer('TipHat', 0.5), answer('Nod', 0.7)), FistBump: at(BUMPED, join('FistBump')), FlickSalute: at(5, answer('FlickSalute', 0.5), answer('Wave', 0.6)),
   Serve: at(8, evade('Dodge')), Swing: at(6, answer('Clap', 0.8), evade('Duck')), PressBar: [], PlayTrumpet: [], PlayPanpipes: [], Game: [], Drip: [], Peer: [], ChalkUp: [], BearStretcher: [], Protest: [], PlantFlag: at(3, answer('Salute', 0.8), answer('Cheer', 0.6)),
   SwingCenser: [], CastLots: [], Shake: [], HoldRegalia: at(3, answer('Bow', 0.8), answer('Kneel', 0.8)), Couch: at(4, evade('Dodge')), ShoulderFire: at(8, struck('Knockdown'), struck('Die'), evade('Dodge'), duck),
   Falcon: at(2.7, answer('LookAround', 0.4), answer('Point', 0.8)), RingBell: at(5, answer('Listen', 0.9), answer('LookAround', 0.4)), Cradle: at(1.1, answer('Listen', 0.5), answer('Nod', 0.8)), SipTea: at(1.4, answer('SipTea', 0.8), answer('Nod', 1)),

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Object3D, Scene, Vector3 } from 'three';
 import '../src/node';
+import { ALOFT } from '../src/anim/aloft';
 import { ARTS } from '../src/anim/arts';
 import { RITES } from '../src/anim/rites';
 import { TRADES } from '../src/anim/trades';
@@ -8,7 +9,7 @@ import { CLIP_INFO, ClipName, eyeOf, Flexoid, mouthOf, PropId, propSpots } from 
 import { BARBELL, GOLFCLUB, PANPIPES, RACKET, TRUMPET } from '../src/props/arts';
 import { IRON, NEEDLE } from '../src/props/home';
 import { CHURN, JAWTRAP, PLOUGH, WINNOW } from '../src/props/farm';
-import { CONTROLLER, PLACARD, PLANTFLAG } from '../src/props/gadget';
+import { CONTROLLER, PANEL, PLACARD, PLANTFLAG } from '../src/props/gadget';
 import { BLACKBOARD, MICROSCOPE, STRETCHER } from '../src/props/learn';
 import { BRACE, FILE, GOLDPAN, LOOM, PLANE, POTTERSWHEEL, TILLER } from '../src/props/trade';
 
@@ -47,6 +48,8 @@ function stage(name: ClipName, body: object = {}) {
 type Stage = ReturnType<typeof stage>;
 /** A point of a thing that is made to the measure of whoever has it. */
 const grown = (s: Stage, p: V3) => p.map((x) => x * s.f.rig.K) as V3;
+/** The tip of a forefinger. */
+const tip = (s: Stage, side: 'Left' | 'Right') => at(s.f.bones[`${side}IndexDistal`]).multiplyScalar(1.8).addScaledVector(at(s.f.bones[`${side}IndexIntermediate`]), -0.8);
 /** Between the two hands. */
 const hands = (s: Stage) => at(s.f.grips.L).add(at(s.f.grips.R)).multiplyScalar(0.5);
 
@@ -96,6 +99,10 @@ const WORKS: [clip: ClipName, times: number[], what: string, a: (s: Stage) => Ve
   ['Protest', [0.2, 1.3], 'the left fist on the stick', (s) => at(s.f.grips.L), (s) => s.on('placard', [0, PLACARD.other, 0]), 0.03],
   ['PlantFlag', [ARTS.Flag.in, 1.5], 'the lower fist on the pole', (s) => at(s.f.grips.L), (s) => s.on('plantflag', [0, PLANTFLAG.other, 0]), 0.04],
   ['PlantFlag', [ARTS.Flag.home + 0.1], 'the flag where it is to stand', (s) => s.on('plantflag', [0, 0, 0]), (s) => s.place(0), [0.03, 0.03, 0.03]],
+  // at the panel of a ship
+  ['Console', [0.3, 1.2, 1.7, 7], 'the right hand on the knob of the slider', (s) => tip(s, 'Right'), (s) => at(s.props.find((p) => p.id === 'controlpanel')!.object.getObjectByName('slider')!), 0.06],
+  ...ALOFT.Console.flicks.map((t, i): (typeof WORKS)[number] => ['Console', [t], `the right hand on the switch, ${i + 1}`, (s) => tip(s, 'Right'), (s) => s.on('controlpanel', [PANEL.switches[0] + i * PANEL.switches[3], PANEL.switches[1], PANEL.switches[2]]), 0.09]),
+  ['Console', [ALOFT.Console.press], 'the left hand on the button', (s) => tip(s, 'Left'), (s) => s.on('controlpanel', [0, 1, 2].map((i) => (i ? PANEL.near[i - 1] + (PANEL.far[i - 1] - PANEL.near[i - 1]) * PANEL.button[1] : PANEL.button[0])) as V3), 0.05],
 ];
 
 describe('the tool is where it works', () => {

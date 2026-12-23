@@ -32,6 +32,8 @@ There are no keyframe files. A clip is a function that describes a pose at a tim
 | `src/anim/trades.ts` | the farm, the workshop, the hunt and the water (`TRADES`): butter churned, a furrow ploughed, corn winnowed, a hole bored, a board planed, iron filed, cloth woven, a pot thrown, gold panned, a trap set, a dart thrown with a board, a falcon on the fist, a boat poled and steered; posed to the measures of `props/farm.ts` and `props/trade.ts`, and held to them by `tests/trades.test.ts` |
 | `src/anim/rites.ts` | arms and rites with a movement of their own (`RITES`): a lance couched at the gallop, a rocket off the shoulder, a censer swung, lots cast and read, a rattle shaken, crook and flail held crossed |
 | `src/anim/arts.ts` | play, learning and service (`ARTS`): a ball served, a club swung, a bar pressed; trumpet and pan pipes, a game controller; microscope, blackboard, a drop let fall; a stretcher for two bearers, a placard, a flag planted; held to its things by `tests/trades.test.ts` |
+| `src/anim/aloft.ts` | what is done without weight, in a jet harness and at a panel (`ALOFT`): afloat, pushed off a wall, in magnet boots, hovering and dashing, come out of a beam, held in a field, cross-legged off the floor, a ship's panel, a screen on the forearm |
+| `src/anim/greetings.ts` | greetings by age (`GREETINGS`; `CLASPED` and `BUMPED` say how far apart the two stand): the open hand held up, forearms clasped, a deep bow with a sweep of the arm, a hat tipped, fists bumped, two fingers from the brow |
 | `src/anim/afield.ts` | ropes and riders and snow: up a rope and down it, along a line, under a parachute, skis, skates, into the water, onto a horse and off it, behind its rider, on the box of a cart |
 | `src/anim/company.ts` | with others and before them: a waltz (`WALTZ`: how far apart the two stand and the beat), a ring, a folk dance, an auction, a mime's wall; linen folded, a sheep shorn |
 | `src/anim/view.ts` | one's own hands before one's own eyes (group `View`): the gun posed as a thing, frame by frame in metres from between the eyes, and the hands sent to where they are on it (`handOn`), for whichever gun `Workplace.gun` names; what the gun's parts do meanwhile (`works`) |
@@ -45,7 +47,7 @@ There are no keyframe files. A clip is a function that describes a pose at a tim
 | `src/anim/motion.ts` | and for judging them: `clipMotion` (what a clip does with the weight), `LIMITS`, `HELD_UP`, `weightFaults` |
 | `src/carry.ts`, `src/anim/carry.ts` | the carry points (names, what they say of themselves, their mirror images); where a clip takes its thing from on one body (`clipCarry`, `usualCarry`) |
 
-All sets are merged into one table in `clips.ts` (`DEFS`); 472 clips and the T-pose, in nine groups: `Basics`, `Move`, `Traverse`, `Talk`, `Feel`, `Act`, `Work`, `Fight`, `Ranged`.
+All sets are merged into one table in `clips.ts` (`DEFS`); 488 clips and the T-pose, in nine groups: `Basics`, `Move`, `Traverse`, `Talk`, `Feel`, `Act`, `Work`, `Fight`, `Ranged`.
 
 ## A clip
 

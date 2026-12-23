@@ -463,3 +463,48 @@ reg({
   },
   spots: () => ({ foot: [0, -0.088, 0] as [number, number, number], up: [0, 1, 0] as [number, number, number] }),
 });
+
+/** The panel, in the space of whoever stands at it (metres; left, up, ahead): its sloping face from the near edge to the far one, the slider's row and its two ends (shares of the slope), the keys, the button, and the first switch on the upright with how far the next is. */
+export const PANEL = { near: [0.93, 0.36], far: [1.06, 0.66], slider: [-0.21, 0.24, 0.68], keys: [0.14, 0.3], button: [0.3, 0.72], switches: [-0.25, 1.17, 0.655, 0.085] } as const;
+
+reg({
+  id: 'controlpanel',
+  label: 'Control panel',
+  about: 'The panel of a ship or a plant, to stand at: a sloping desk 93 cm up at its near edge with keys, a slider (`slider`), lamps and one big button on it, an upright behind that with a screen and a row of switches (`switch1`, `switch2`), its face to whoever works it (-Z). `Console`.',
+  kind: 'stand',
+  ...filed('modern scifi wasteland'),
+  channels: { main: { label: 'Housing', color: '#59636c', kind: 'metal' }, dark: { label: 'Face & keys', color: '#22272c', kind: 'plastic' }, trim: { label: 'Edges & knobs', color: '#c3c9cc', kind: 'metal' }, warn: { label: 'Button', color: '#c8342a', kind: 'plastic' }, glow: { label: 'Screen & lamps', color: '#6fe0ff', kind: 'glow' } },
+  grip: 'item',
+  tall: 1.46,
+  moves: {
+    slider: { about: 'the knob of the slider, pushed up its slot', at: [PANEL.slider[0], lerp(PANEL.near[0], PANEL.far[0], PANEL.slider[1]), lerp(PANEL.near[1], PANEL.far[1], PANEL.slider[1])], slide: [0, (PANEL.far[0] - PANEL.near[0]) * (PANEL.slider[2] - PANEL.slider[1]), (PANEL.far[1] - PANEL.near[1]) * (PANEL.slider[2] - PANEL.slider[1])] },
+    switch1: { about: 'the first switch of the row, pressed down', at: [PANEL.switches[0], PANEL.switches[1], PANEL.switches[2] + 0.024], turn: [-38, 0, 0] },
+    switch2: { about: 'the second switch of the row, pressed down', at: [PANEL.switches[0] + PANEL.switches[3], PANEL.switches[1], PANEL.switches[2] + 0.024], turn: [-38, 0, 0] },
+  },
+  build({ m, part, sk, worn }) {
+    const { near: N, far: F, slider: S, keys: Q, button: B, switches: W } = PANEL, slope = Math.atan2(F[0] - N[0], F[1] - N[1]), nrm = v3(0, Math.cos(slope), -Math.sin(slope));
+    // on the slope: x to the left, how far up it, how far off it; and a box laid there
+    const on = (x: number, f: number, off = 0) => v3(x, lerp(N[0], F[0], f), lerp(N[1], F[1], f)).addScaledVector(nrm, off), lay = (x: number, f: number, off = 0) => xf(on(x, f, off).toArray(), [-slope, 0, 0]), HW = 0.5, mid = (N[1] + F[1]) / 2, run = Math.hypot(F[0] - N[0], F[1] - N[1]);
+    box(m('main'), lay(0, 0.5, -0.022), [HW * 2, 0.04, run + 0.02], sk); box(m('dark'), lay(0, 0.5, 0), [HW * 2 - 0.05, 0.004, run - 0.02], sk);
+    box(m('main'), xf([0, 0.45, mid + 0.06]), [HW * 1.6, 0.86, 0.22], sk); box(m('dark'), xf([0, 0.04, mid + 0.06]), [HW * 1.7, 0.08, 0.26], sk);
+    for (const s of [-1, 1]) { cut(m('main'), sk, [[-0.13, 0], [0.24, 0], [0.24, 0.5], [0.17, 0.5], [-0.17, 0.02]], 0.022, { m: xf([s * (HW - 0.011), F[0] - 0.14 - 0.02, mid]).multiply(EDGE) }); }
+    sweep(m('trim'), [v3(-HW, N[0] - 0.012, N[1] - 0.014), v3(HW, N[0] - 0.012, N[1] - 0.014)], 0.013, sk, { cols: 8, caps: true });
+    // the upright, leaning back a little: the screen in the middle and left of it, a row of switches to the right
+    const lean = 8 * DEG, U = F[0] - 0.01, up = (x: number, y: number, off = 0) => v3(x, U + y * Math.cos(lean) + off * Math.sin(lean), F[1] + 0.012 + y * Math.sin(lean) - off * Math.cos(lean)), put = (x: number, y: number, off = 0) => xf(up(x, y, off).toArray(), [lean, 0, 0]);
+    box(m('main'), put(0, 0.2, -0.032), [HW * 2, 0.4, 0.06], sk); box(m('dark'), put(0.13, 0.215, 0.002), [0.64, 0.31, 0.012], sk); box(m('glow'), put(0.13, 0.215, 0.0085), [0.58, 0.25, 0.002], sk);
+    // what the screen shows: a frame of bars, a curve and a cross
+    for (let i = 0; i < 6; i++) box(m('dark'), put(0.36 - i * 0.03, 0.135 + 0.012 * ((i * 5) % 7) / 2, 0.0098), [0.018, 0.03 + 0.012 * ((i * 5) % 7), 0.001], sk);
+    sweep(m('dark'), Array.from({ length: 15 }, (_, i) => up(0.12 - i * 0.017, 0.22 + 0.045 * Math.sin(i * 0.75) * Math.cos(i * 0.21), 0.0102)), 0.0022, sk, { cols: 4, caps: true }); box(m('dark'), put(0, 0.29, 0.0098), [0.24, 0.004, 0.001], sk); box(m('dark'), put(0.32, 0.31, 0.0098), [0.12, 0.012, 0.001], sk);
+    // switches: a plate each, a lever, a lamp over it (the last two are only there to be looked at)
+    for (let i = 0; i < 4; i++) { const X = i < 2 ? W[0] + i * W[3] : W[0] - (i - 1) * W[3]; if (Math.abs(X) > HW - 0.04) continue; box(m('dark'), xf([X, W[1], W[2] + 0.026], [lean, 0, 0]), [0.04, 0.062, 0.008], sk); ball(m(worn >= 2 && i === 2 ? 'dark' : 'glow'), xf([X, W[1] + 0.052, W[2] + 0.026]).multiply(round(0.0075)), sk, { rows: 4, cols: 8 }); const s = i < 2 ? part(`switch${i + 1}`) : m; sweep(s('trim'), [v3(X, W[1], W[2] + 0.026), v3(X, W[1] + 0.012, W[2] + 0.008), v3(X, W[1] + 0.016, W[2] - 0.004)], (f) => 0.004 + 0.0022 * f, sk, { cols: 6, caps: true }); }
+    // the slot with its marks and the knob in it
+    box(m('trim'), lay(S[0], (S[1] + S[2]) / 2, 0.002), [0.07, 0.003, run * (S[2] - S[1]) + 0.05], sk); box(m('dark'), lay(S[0], (S[1] + S[2]) / 2, 0.0036), [0.009, 0.002, run * (S[2] - S[1]) + 0.03], sk); for (let i = 0; i <= 5; i++) box(m('dark'), lay(S[0] + 0.022, lerp(S[1], S[2], i / 5), 0.0036), [0.014, 0.001, 0.0025], sk);
+    { const k = part('slider'); box(k('dark'), lay(S[0], S[1], 0.013), [0.034, 0.02, 0.026], sk); box(k('trim'), lay(S[0], S[1], 0.0235), [0.036, 0.003, 0.006], sk); }
+    // three rows of keys and what is lit among them, the button under its ring, a row of lamps along the top
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) box(m((r * 6 + i) % 7 === 3 ? 'glow' : 'trim'), lay(Q[0] + (i - 2.5) * 0.029, Q[1] + r * 0.085 - 0.04, 0.006), [0.023, 0.009, 0.02], sk);
+    { const P = lay(B[0], B[1]); lathe(m('trim'), [[0.033, 0], [0.033, 0.008], [0.027, 0.011], [0.026, 0.004]], P, sk, { cols: 18 }); lathe(m('warn'), [[0.024, 0.002], [0.024, 0.014], [0.017, 0.02], [0, 0.0215]], P, sk, { cols: 16 }); }
+    for (let i = 0; i < 6; i++) { if (worn >= 2 && i % 4 === 1) continue; ball(m('glow'), lay(-0.36 + i * 0.06, 0.9, 0.003).multiply(round(0.0075)), sk, { rows: 4, cols: 8 }); }
+    for (const [x, f] of [[-0.36, 0.3], [-0.36, 0.55], [-0.08, 0.45]]) { const P = lay(x, f); lathe(m('trim'), [[0.017, 0], [0.0165, 0.012], [0.013, 0.016], [0, 0.0165]], P, sk, { cols: 12 }); box(m('dark'), P.clone().multiply(xf([0, 0.0165, 0.007])), [0.003, 0.002, 0.012], sk); }
+  },
+  spots: () => ({ foot: [0, 0, 0] as [number, number, number], up: [0, 1, 0] as [number, number, number] }),
+});

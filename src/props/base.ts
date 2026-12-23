@@ -74,7 +74,7 @@ export type PropId =
   // arts.ts, learn.ts, gadget.ts
   | 'tambourine' | 'smallharp' | 'trumpet' | 'panpipes' | 'boneflute' | 'conch' | 'chesspiece' | 'tennisracket' | 'golfclub' | 'hockeystick' | 'foil' | 'barbell' | 'trophy'
   | 'pillbottle' | 'thermometer' | 'stretcher' | 'poulticebowl' | 'beaker' | 'pipette' | 'microscope' | 'specimenjar' | 'tweezers' | 'samplebag' | 'astrolabe' | 'measuringrod' | 'callipers' | 'blackboard' | 'pointer' | 'biocanister'
-  | 'menu' | 'cashbox' | 'squeegee' | 'vacuum' | 'newsbundle' | 'placard' | 'remote' | 'gamepad' | 'dronecontroller' | 'fuelrod' | 'sampledrill' | 'magclamp' | 'tetherreel' | 'foamgun' | 'creditchit' | 'stim' | 'artefact' | 'containmentjar' | 'plantflag' | 'probe'
+  | 'menu' | 'cashbox' | 'squeegee' | 'vacuum' | 'newsbundle' | 'placard' | 'remote' | 'gamepad' | 'dronecontroller' | 'fuelrod' | 'sampledrill' | 'magclamp' | 'tetherreel' | 'foamgun' | 'creditchit' | 'stim' | 'artefact' | 'containmentjar' | 'plantflag' | 'probe' | 'controlpanel'
   | 'loaf' | 'apple' | 'bowl' | 'tankard' | 'waterskin' | 'coin' | 'ball' | 'injector' | 'holoprojector' | 'phone';
 
 /** What a thing is for: what a catalogue is asked by (`listProps({ kind })`). */

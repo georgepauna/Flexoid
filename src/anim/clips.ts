@@ -21,6 +21,8 @@ import { SOCIAL } from './social';
 import { BASKET_BORNE, CHORES, CRATE_BORNE, deskAt, PAIL, SACK_BORNE, SACK_SHOULDER, SACK_STANDS, SACK_TIMES, SACK_TUGGED, WORKPLACES as PLACED } from './chores';
 import { COMBAT, track } from './combat';
 import { VIEW, VIEW_MARKS } from './view';
+import { ALOFT_CLIPS, ALOFT_MARKS, ALOFT_PARTS, ALOFT_PLACES } from './aloft';
+import { GREETING_CLIPS, GREETING_MARKS, GREETING_PLACES } from './greetings';
 import { ARTS, ARTS_CLIPS, ARTS_MARKS, ARTS_PARTS, ARTS_PLACES } from './arts';
 import { RITE_CLIPS, RITE_MARKS, RITE_PARTS, RITE_PLACES, RITES } from './rites';
 import { TRADE_CLIPS, TRADE_MARKS, TRADE_PARTS, TRADE_PLACES } from './trades';
@@ -334,7 +336,7 @@ const BASICS: Record<string, ClipDef> = {
   },
 };
 
-const DEFS: Record<string, ClipDef> = { ...BASICS, ...GAITS, ...AFOOT, ...STORY, ...MOVES, ...SOCIAL, ...CHORES, ...COMBAT, ...HANDLE, ...POCKETS, ...VIEW, ...SOLDIER, ...DOWNED, ...ROPED, ...WORKED_CLIPS, ...AFIELD, ...COMPANY_CLIPS, ...HEARTH_CLIPS, ...TRADE_CLIPS, ...RITE_CLIPS, ...ARTS_CLIPS };
+const DEFS: Record<string, ClipDef> = { ...BASICS, ...GAITS, ...AFOOT, ...STORY, ...MOVES, ...SOCIAL, ...CHORES, ...COMBAT, ...HANDLE, ...POCKETS, ...VIEW, ...SOLDIER, ...DOWNED, ...ROPED, ...WORKED_CLIPS, ...AFIELD, ...COMPANY_CLIPS, ...HEARTH_CLIPS, ...TRADE_CLIPS, ...RITE_CLIPS, ...ARTS_CLIPS, ...ALOFT_CLIPS, ...GREETING_CLIPS };
 
 export type ClipName =
   | 'TPose' | 'Idle' | 'Sit' | 'Crouch' | 'Kneel' | 'KneelBoth' | 'Squat' | 'SitKnees' | 'SitFloorCross' | 'Faint' | 'Hide' | 'Wake' | 'SearchBody' | 'Cuff' | 'Cuffed' | 'Drag' | 'TieBoot' | 'KickBall' | 'Wash' | 'Sleep' | 'Lie' | 'SitGround' | 'Lean' | 'ArmsCrossed' | 'HandsOnHips' | 'Wait' | 'CheckWatch' | 'Stretch' | 'Meditate' | 'Stand' | 'StandEasy' | 'HandsClasped' | 'AtEase' | 'Captive' | 'SitDown' | 'StandUp'
@@ -348,6 +350,8 @@ export type ClipName =
   | 'Churn' | 'Plough' | 'Winnow' | 'Bore' | 'Plane' | 'File' | 'Weave' | 'ThrowPot' | 'Pan' | 'SetTrap' | 'Atlatl' | 'Falcon' | 'Pole' | 'Steer'
   | 'Couch' | 'ShoulderFire' | 'SwingCenser' | 'CastLots' | 'Shake' | 'HoldRegalia'
   | 'Serve' | 'Swing' | 'PressBar' | 'PlayTrumpet' | 'PlayPanpipes' | 'Game' | 'Drip' | 'Peer' | 'ChalkUp' | 'BearStretcher' | 'Protest' | 'PlantFlag'
+  | 'Float' | 'PushOff' | 'MagWalk' | 'JetHover' | 'JetDash' | 'Teleport' | 'Stasis' | 'Levitate' | 'Console' | 'Hack'
+  | 'OpenHand' | 'ClaspArm' | 'SweepBow' | 'TipHat' | 'FistBump' | 'FlickSalute'
   | 'SwapCell' | 'SetBeacon' | 'Dribble' | 'Juggle' | 'Announce' | 'Weigh' | 'FanSelf' | 'Pet' | 'Haggle' | 'Lecture' | 'Deal' | 'Grind' | 'Drum' | 'Fiddle' | 'PlayLute' | 'Smoke' | 'Conduct' | 'PresentArms' | 'ReadMap' | 'Paint' | 'Sow' | 'Haul' | 'Plant' | 'Preach' | 'Weld' | 'Fry' | 'RollDough' | 'Cycle' | 'Curl' | 'Bat' | 'Measure' | 'Pitch' | 'Milk' | 'HangWash' | 'Snip' | 'Pump' | 'Thresh' | 'Lay' | 'Jackhammer' | 'Chainsaw' | 'Drill' | 'Row' | 'Wring' | 'Forge' | 'Sew' | 'ShowPapers' | 'Photograph' | 'Sing' | 'Jeer' | 'PickFruit' | 'Feed' | 'CarryTray' | 'BlowHorn' | 'BlowDart' | 'BlowWhistle' | 'PlayPipe' | 'Greet' | 'Kowtow' | 'Knead' | 'ScrubFloor' | 'WaveFlag' | 'BearStandard' | 'Toast' | 'RollDice' | 'Bless' | 'PickUp' | 'Lift' | 'Interact' | 'Give' | 'Take' | 'Drink' | 'Pour' | 'PourJug' | 'PourOut' | 'OfferCup' | 'Throw' | 'Eat' | 'Read' | 'Type' | 'Catch' | 'Search' | 'Drive' | 'Ride' | 'GlovesOff'
   | 'Chop' | 'Mine' | 'Dig' | 'Hammer' | 'Chisel' | 'Fish' | 'Gather' | 'Water' | 'Spray' | 'StrikeLight' | 'Repair' | 'Stir' | 'Slice' | 'Sweep' | 'Wipe' | 'Write' | 'TakeNotes' | 'Lever' | 'Spyglass' | 'ReadGauge' | 'Swig' | 'Prune' | 'CarryHung' | 'CarryCrook' | 'SetDownPail' | 'TakeUpPail' | 'CarryShoulder' | 'CarryArms' | 'ShoulderSack' | 'SetDownSack' | 'TugSack' | 'HoldTorch' | 'RaiseLantern' | 'Umbrella' | 'Strum' | 'WandCast' | 'Knock' | 'PressButton' | 'Swipe' | 'PullLever' | 'WarmHands' | 'Pray' | 'TellBeads' | 'Shout' | 'Whisper' | 'Count' | 'Curtsy' | 'Whistle' | 'Attention' | 'Sneeze' | 'Cough' | 'Examine' | 'Inject' | 'BowDeep' | 'HandOnHeart' | 'FistSalute' | 'CountFingers' | 'Peek' | 'OpenDoor' | 'Binoculars' | 'ReadCompass' | 'Text' | 'Hoe' | 'Mow' | 'Saw' | 'Paddle' | 'Reap' | 'Lead' | 'Lasso' | 'ThrowHook' | 'Hose' | 'CastNet'
   | 'Attack' | 'Guard' | 'Punch' | 'Kick' | 'Block' | 'Hit' | 'HitHead' | 'HitGut' | 'Die' | 'Slash' | 'Stab' | 'Smash' | 'GreatSlash' | 'Parry' | 'Uppercut' | 'Roundhouse' | 'Knockdown' | 'GetUp' | 'GetUpFront' | 'Stunned' | 'Stumble' | 'StaggerSide' | 'Shove' | 'Stagger' | 'Duck' | 'Tackle' | 'ShieldGuard' | 'ShieldBlock' | 'ShieldBash' | 'Lunge' | 'SpearThrust' | 'SpearGuard' | 'StaffStrike' | 'Crack'
@@ -631,6 +635,13 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   BearStretcher: { R: of('stretcher', handle('stretcher, by its right pole: the poles go on ahead to whoever bears the other end')), L: second('its other pole, 58 cm to the left') },
   Protest: { R: of('placard', handle('a board on a stick, the lower of two fists: the board 92 cm up')), L: second('the stick, 30 cm higher') },
   PlantFlag: { R: { ...of('plantflag', handle('a flag on a pointed pole, the upper of two fists: its point 1.2 m under it')), to: ARTS.Flag.lets }, L: second('the pole, 26 cm lower') },
+  JetHover: both(fixed('the grips at the ends of the two arms of a jetpack, ahead of the hips')),
+  JetDash: both(fixed('the grips of a jetpack, drawn in to the hips')),
+  Console: { R: fixed('the slider, the switches and then the edge of the panel'), L: fixed('its keys, its button and then its edge') },
+  Hack: { R: fixed('the screen on the back of the left forearm, from 4 to 13 cm over the wrist (`wristcomp` has it there)') },
+  ClaspArm: { R: fixed('the forearm of whoever is greeted, under the elbow') },
+  TipHat: { R: fixed('the front of the brim') },
+  FistBump: { R: fixed('the fist of whoever is greeted') },
   Punch: { R: { ...handle('the fist: bare, or in iron'), also: ['knuckledusters'] } },
   Uppercut: { R: { ...handle('the fist: bare, or in iron'), also: ['knuckledusters'] } },
   WashClothes: { R: of('cloth', item('the wet cloth, bunched under both hands')), L: second('the wet cloth') },
@@ -657,6 +668,8 @@ const WORKPLACES: Partial<Record<ClipName, ClipPlace[]>> = {
   ...TRADE_PLACES,
   ...RITE_PLACES,
   ...ARTS_PLACES,
+  ...ALOFT_PLACES,
+  ...GREETING_PLACES,
   ...COMPANY_PLACES,
   DriveCart: [{ thing: 'the harness: the ring the rein on the left goes through, on its way to the bit', at: ROPE_ENDS.ring, end: 'near' }, { thing: 'the same, on the right', at: [-ROPE_ENDS.ring[0], ROPE_ENDS.ring[1], ROPE_ENDS.ring[2]], end: 'off' }],
   HangWash: [{ thing: 'washing line: where the piece is hung', at: [0, 1.62, 0.38] }, { thing: 'basket, on something knee high: where the next piece is taken from', at: [0.2, 0.8, 0.36] }],
@@ -679,7 +692,7 @@ const WORKPLACES: Partial<Record<ClipName, ClipPlace[]>> = {
   Prune: [{ thing: 'a shoot that sticks out toward the figure, rising a little to its tip: where it is cut, 7.5 cm behind the hand that has the tip', at: [0.06, 1.04, 0.43] }, { thing: 'a second shoot, higher: where it is cut', at: [-0.03, 1.18, 0.43] }],
 };
 for (const [name, world] of Object.entries(WORKPLACES)) DEFS[name].world = world;
-for (const [name, works] of Object.entries({ ...WORKED_PARTS, ...COMPANY_PARTS, ...HEARTH_PARTS, ...TRADE_PARTS, ...RITE_PARTS, ...ARTS_PARTS })) DEFS[name].works = works;
+for (const [name, works] of Object.entries({ ...WORKED_PARTS, ...COMPANY_PARTS, ...HEARTH_PARTS, ...TRADE_PARTS, ...RITE_PARTS, ...ARTS_PARTS, ...ALOFT_PARTS })) DEFS[name].works = works;
 for (const [name, tossed] of Object.entries(TOSSED)) DEFS[name].tossed = tossed;
 DEFS.ShoulderSack.world = DEFS.SetDownSack.world = [SACK_STANDS];
 DEFS.TugSack.world = [SACK_TUGGED, SACK_SHOULDER];
@@ -879,7 +892,7 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   ReloadPistol: [reachL(0.45), releaseL(0.95)], // a hand to the belt for the magazine, and the magazine home
   Reload: [reachL(0.45), releaseL(0.85)], // a hand to the belt for the magazine, and the magazine home
 };
-for (const [name, marks] of Object.entries({ ...VIEW_MARKS, ...SOLDIER_MARKS, ...DOWNED_MARKS, ...WORKED_MARKS, ...AFIELD_MARKS, ...COMPANY_MARKS, ...HEARTH_MARKS, ...TRADE_MARKS, ...RITE_MARKS, ...ARTS_MARKS })) DEFS[name].marks = marks;
+for (const [name, marks] of Object.entries({ ...VIEW_MARKS, ...SOLDIER_MARKS, ...DOWNED_MARKS, ...WORKED_MARKS, ...AFIELD_MARKS, ...COMPANY_MARKS, ...HEARTH_MARKS, ...TRADE_MARKS, ...RITE_MARKS, ...ARTS_MARKS, ...ALOFT_MARKS, ...GREETING_MARKS })) DEFS[name].marks = marks;
 for (const [name, marks] of Object.entries(MARKS)) DEFS[name].marks = marks.flat().sort((a, b) => a.t - b.t);
 
 /** What the seated clips sit on. Where that is depends on the body: `bakeClip` works it out for each (`clip.userData.contacts`). */
@@ -908,9 +921,9 @@ for (const [name, seat] of Object.entries(SEATS)) DEFS[name].seat = seat;
 const over = (part: GesturePart, ...names: ClipName[]): [ClipName, GesturePart][] => names.map((n) => [n, part]);
 const GESTURES: [ClipName, GesturePart][] = [
   ...over('L', 'CheckWatch'),
-  ...over('both', 'Falcon', 'HoldRegalia', 'PlayTrumpet', 'PlayPanpipes', 'Game', 'Drip', 'Protest'),
+  ...over('both', 'OpenHand', 'SweepBow', 'Hack', 'Falcon', 'HoldRegalia', 'PlayTrumpet', 'PlayPanpipes', 'Game', 'Drip', 'Protest'),
   ...over('R', 'Shake'),
-  ...over('R', 'CarryBody', 'Lead', 'Wave', 'Point', 'Salute', 'ThumbsUp', 'Beckon', 'Halt', 'HighFive', 'Facepalm', 'LookAround', 'Give', 'Take', 'Drink', 'HoldItem', 'RaiseLantern', 'CarryHung', 'CarryCrook', 'CarryShoulder', 'HoldTorch', 'Umbrella', 'RingBell'),
+  ...over('R', 'ClaspArm', 'TipHat', 'FistBump', 'FlickSalute', 'CarryBody', 'Lead', 'Wave', 'Point', 'Salute', 'ThumbsUp', 'Beckon', 'Halt', 'HighFive', 'Facepalm', 'LookAround', 'Give', 'Take', 'Drink', 'HoldItem', 'RaiseLantern', 'CarryHung', 'CarryCrook', 'CarryShoulder', 'HoldTorch', 'Umbrella', 'RingBell'),
   // the trunk goes with the arm that draws: the hand is on the hilt whatever the gait under it does with the body
   ...over('upper', 'DrawSword', 'SheatheSword', 'DrawDagger', 'SheatheDagger', 'DrawPistol', 'HolsterPistol', 'DrawBack', 'SheatheBack', 'BeltTake', 'BeltPut', 'SlateTake', 'SlatePut'),
   // and with the arm that has a glass at the eye or a bottle at the lips: the back and the head go with it, and the thing stays where they have it
