@@ -29,7 +29,7 @@ Tried in a throwaway copy, with the key that `fit` makes already:
 
 A figure then takes 0.75 ms. Five of our builds, six figures of each in different poses with a face on, ten updates: every number of every bone's world matrix is the same as without
 (43,200 of them). Mind one place: `Flexoid.ts` sets `rig.bust.span` by what is worn, so a rig cannot be lent to figures that are still being dressed; those of
-`PlayFigure` are not. It is the one write we found by searching, and a search may miss one. And a map keeps what nobody uses any more; with `share` the rig could hang on the build and go with its last figure. *Meanwhile:* we make figures ahead of time, in the pauses.
+`PlayFigure` are not. `anim/hang.ts` sets it too, and puts it back. Those are the writes we found by searching, and a search may miss one. And a map keeps what nobody uses any more; with `share` the rig could hang on the build and go with its last figure. *Meanwhile:* we make figures ahead of time, in the pauses.
 
 ## 2026-12-22, last for today: three wishes from using it, none of them urgent
 
