@@ -305,7 +305,7 @@ reg({
   ...filed('machine-modern scifi wasteland'),
   channels: { main: { label: 'Flask', color: '#3a5a4a', kind: 'metal' }, trim: { label: 'Bands & lip', color: '#c0c5ca', kind: 'metal' } },
   grip: 'handle',
-  thick: 0.036,
+  thick: 0.068,
   build({ m, sk, hand, worn }) {
     const low = xf([0, -0.04, 0]), r = 0.034 * clamp(hand, 0.9, 1.06), dent = worn >= 2 ? (q: Vector3, a: number) => void (q.y < -0.05 && q.y > -0.11 && Math.cos(a - 1.4) > 0.5 && ((q.x *= 0.9), (q.z *= 0.9))) : undefined;
     lathe(m('main'), [[0, -0.14], [r, -0.14], [r + 0.0012, -0.12], [r, -0.05], [r, 0.086], [r * 0.78, 0.106]], low, sk, { cols: 14, warp: dent });

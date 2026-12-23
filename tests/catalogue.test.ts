@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ACESFilmicToneMapping, AgXToneMapping, Box3, BufferGeometry, Vector3, DirectionalLight, Group, Line, Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, NoToneMapping, Object3D, Points, ReinhardToneMapping, Scene, ShaderChunk, ShaderLib, ShaderMaterial, SkinnedMesh, Sprite, WebGLRenderer } from 'three';
 import '../src/node';
 import { BONE_NAMES, catalogueText, describeCatalogue, exportGLB, Flexoid, FlexoidConfig, getPart, heldShader, InkRenderer, inkRole, inkRoles, listParts, PaintHold, PRESETS, SLOTS, unAces, validateConfig } from '../src';
+import { MeshBuilder, rigid, sweep } from '../src/core/builder';
 import { BODIES, check } from './kit';
 import { standoff, through } from '../scripts/dev/through';
 
@@ -648,6 +649,30 @@ describe("paint under a game's light", () => {
     new PaintHold().add(f.object);
     expect(await file()).toEqual(before);
   });
+});
+
+describe('a tube swept along a path', () => {
+  const v = (x: number, y: number, z = 0) => new Vector3(x, y, z), arch = (n: number, from: number, to: number, lean = 0) => Array.from({ length: n + 1 }, (_, i) => { const a = from + ((to - from) * i) / n; return v(Math.cos(a), Math.sin(a), lean * Math.sin(a * 2)); });
+  const paths: [string, Vector3[], boolean][] = [
+    ['the bail of a pail', arch(12, 0, Math.PI), false],
+    ['a bail that leans', arch(12, 0, Math.PI, 0.2), false],
+    ['a stick that leans one way and then the other', [v(0, 0), v(0.1, 1), v(0, 2), v(-0.1, 3)], false],
+    ['straight up, and then away', [v(0, 0), v(0, 1), v(0, 2), v(0, 2.8, 0.6), v(0.4, 3.2, 1.2)], false],
+    ['a cross bar', [v(-1, 0), v(0, 0), v(1, 0)], false],
+    ['a ring that stands', arch(16, 0, Math.PI * 2 * (15 / 16)).slice(0, 16), true],
+    ['a ring that lies', arch(16, 0, Math.PI * 2 * (15 / 16)).slice(0, 16).map((p) => v(p.x, 0, p.y)), true],
+  ];
+  for (const [what, pts, closed] of paths)
+    it(`is as thick between two rows as at them: ${what}`, () => {
+      // (a row that is turned half round against the last one wrings the wall between them to a thread, which stood in every pail's bail for a month)
+      const b = new MeshBuilder(), r = 0.05, cols = 8, sink = b.sink('x');
+      sweep(sink, pts, r, rigid('Hips'), { cols, closed });
+      const P = sink.pos, at = (row: number, j: number) => new Vector3().fromArray(P as unknown as number[], (row * (cols + 1) + j) * 3), rows = P.length / 3 / (cols + 1); // (the seam is there twice)
+      for (let i = 0; i + 1 < rows; i++) {
+        const mid = pts[i % pts.length].clone().add(pts[(i + 1) % pts.length]).multiplyScalar(0.5);
+        for (let j = 0; j < cols; j++) expect(at(i, j).add(at(i + 1, j)).multiplyScalar(0.5).distanceTo(mid), `row ${i}, corner ${j}`).toBeGreaterThan(r * 0.68);
+      }
+    });
 });
 
 describe('catalogue', () => {

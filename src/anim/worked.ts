@@ -25,7 +25,7 @@ const BOWED = stood([0, 0.06, CROSSBOW.foot - 0.006], [-0.075, 0.004, 0.31], [0.
 // the musket of `Ramrod`, its butt on the ground before the feet and its muzzle leant to the chest, the ramrod on the near side
 const MUSKETED = stood([0, -0.01, MUSKET.butt], [0.085, 0.002, 0.66], [-0.09, 0.93, -0.32], [0, 0.32, 0.93]);
 /** The cell in its socket on a wall, `SwapCell`; and the beacon on the ground, by its grip, `SetBeacon`. */
-const SOCKET: V3 = [-0.03, 1.2, 0.5], STOOD: V3 = [-0.14, 0.088, 0.4];
+const SOCKET: V3 = [-0.03, 1.2, 0.5], STOOD: V3 = [-0.155, 0.088, 0.33];
 
 /** When what is done in each, seconds. */
 export const WORKED = {
@@ -177,8 +177,8 @@ export const WORKED_CLIPS: Record<string, ClipDef> = {
         stand(p);
         const K = p.size, k = clamp(low(t), 0, 1), s = clamp(step(t), 0, 1), r = pulse(t, 0.25, put - 0.06, put + 0.32, put + 0.8), l = pulse(t, put, lit - 0.08, lit + 0.12, lit + 0.55), press = pulse(t, put - 0.1, put + 0.02, put + 0.12, put + 0.3), e = Math.max(r, l);
         const onL = pulse(t, 0, 0.14, 0.42, 0.7) + pulse(t, 1.95, 2.2, 2.6, 2.9);
-        p.hips(-0.01 * k + 0.07 * onL, -0.03 - 0.5 * k - 0.012 * press, -0.3 * k, 4 + 26 * e, 0, -3 * onL);
-        p.spine(3 + 42 * e + 4 * press, 7 * l - 5 * r, 0);
+        p.hips(-0.01 * k + 0.07 * onL, -0.03 - 0.5 * k - 0.012 * press, -0.3 * k, 4 + 32 * e, 0, -3 * onL);
+        p.spine(3 + 50 * e + 4 * press, 7 * l - 5 * r, 0);
         p.head(4 - 6 * e, 4 * r - 5 * l, 0);
         p.arm('R', mixArm({ ...REST, elbow: 52, raise: -64, twist: 10 }, REST, smoothstep(put + 0.3, 2.4, t)));
         p.reach('R', { at: at('R', [STOOD[0], STOOD[1] + 0.12 * (1 - smoothstep(put - 0.24, put, t)) + 0.16 * smoothstep(put + 0.1, put + 0.55, t), STOOD[2]], K), space: 'world', point: 'grip', elbow: [0.9, 0, -0.6], mix: r });
@@ -311,7 +311,7 @@ export const WORKED_PLACES: Record<string, ClipPlace[]> = {
     { thing: 'the spent cell, in its clips', at: SOCKET, up: [1, 0, 0], fwd: [0, 0, 1], prop: 'powercell', hand: 'R' },
     { thing: 'the new cell, in its clips', at: SOCKET, up: [-1, 0, 0], fwd: [0, 0, 1], prop: 'powercell', hand: 'L' },
   ],
-  SetBeacon: [{ thing: 'ground: the beacon is stood here, upright, by its grip', at: STOOD, prop: 'beacon' }],
+  SetBeacon: [{ thing: 'ground: the beacon is stood here, upright, by its grip', at: STOOD, up: [0, 1, 0], fwd: [0.35, 0, 1], prop: 'beacon' }],
   Pump: [{ thing: 'pump handle: the middle of the bar across its end, up', at: [0, 1.304, 0.456] }, { thing: 'the same, down', at: [0, 0.778, 0.465] }, { thing: 'its pivot', at: [0, 1.05, 1] }, { thing: 'floor: a bellows stands here, under that pivot', at: [0, 0, 1], up: [0, 1, 0], fwd: [0, 0, -1], prop: 'bellows' }],
   Forge: [{ thing: 'the anvil: the middle of its face, 0.76 m up', at: [-0.03, 0.76, 0.47], prop: 'anvil', made: { tall: 0.76 } }],
   Push: [{ thing: 'what is pushed: the middle of its near end on the ground, the palms flat on it a metre up; it goes along', at: [0, 0, 0.745], prop: 'minecart', made: { tall: MINECART.tall }, body: true, goes: true }],

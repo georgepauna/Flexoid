@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { AnimationMixer, Box3, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, SkinnedMesh, Vector3 } from 'three';
+import { AnimationMixer, Box3, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, Scene, SkinnedMesh, Vector3 } from 'three';
 import '../src/node';
 import * as FLEXOID from '../src/index';
 import { BOTTLE, BOW, ClipProp, clipsOf, placesOf, describeProps, eyeOf, mouthOf, gripFrame, GAUGE, SCANNER, TELESCOPE, getProp, listProps, makeProp, PROP_IDS, PROP_KINDS, PropId, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, ClipName, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, Gestures, GRIP_NAMES, HandGrip, LEADS, lowerBody, marksPassed, PRESETS, randomPerson, reachEnd, reachTo, RESPONSES, upperBody, propHandling, propSpots, Pose } from '../src';
@@ -302,7 +302,7 @@ describe('animation', () => {
     expect(CLIP_INFO.Sweep.hands).toMatchObject({ R: { grip: 'handle' }, L: { grip: 'support' } });
     expect(CLIP_INFO.TakeNotes).toMatchObject({ gesture: 'both', hands: { L: { grip: 'item' }, R: { grip: 'item' } } });
     // the ones done at a thing with its own size say where it is, in metres whoever does them (what is only the far end of a rope is not one)
-    expect(Flexoid.animations.filter((n) => CLIP_INFO[n].world?.some((w) => !w.end))).toEqual(['Push', 'Stir', 'Slice', 'Hoe', 'Mow', 'Saw', 'Sweep', 'Forge', 'Chainsaw', 'Drill', 'Jackhammer', 'Thresh', 'Lay', 'Snip', 'Pump', 'Milk', 'HangWash', 'Cycle', 'Measure', 'Pitch', 'Wipe', 'Lever', 'PourOut', 'OfferCup', 'Prune', 'ShoulderSack', 'SetDownSack', 'SetDownPail', 'TakeUpPail', 'TugSack', 'Span', 'Ramrod', 'SwapCell', 'SetBeacon', 'Auction', 'MimeWall', 'Fold', 'Shear', 'Iron', 'Spin', 'Stamp', 'PaintPicture', 'GrindQuern', 'WashClothes', 'Dust', 'Churn', 'Plough', 'Bore', 'Plane', 'File', 'Weave', 'ThrowPot', 'Pan', 'SetTrap', 'Pole', 'Steer']);
+    expect(Flexoid.animations.filter((n) => CLIP_INFO[n].world?.some((w) => !w.end))).toEqual(['Push', 'Stir', 'Slice', 'Hoe', 'Mow', 'Saw', 'Sweep', 'Forge', 'Chainsaw', 'Drill', 'Jackhammer', 'Thresh', 'Lay', 'Snip', 'Pump', 'Milk', 'HangWash', 'Cycle', 'Measure', 'Pitch', 'Wipe', 'Lever', 'PourOut', 'OfferCup', 'Prune', 'ShoulderSack', 'SetDownSack', 'SetDownPail', 'TakeUpPail', 'TugSack', 'Span', 'Ramrod', 'SwapCell', 'SetBeacon', 'Auction', 'MimeWall', 'Fold', 'Shear', 'Iron', 'Spin', 'Stamp', 'PaintPicture', 'GrindQuern', 'WashClothes', 'Dust', 'Churn', 'Plough', 'Bore', 'Plane', 'File', 'Weave', 'ThrowPot', 'Pan', 'SetTrap', 'Pole', 'Steer', 'CastLots', 'Serve', 'Swing', 'Peer', 'ChalkUp', 'BearStretcher', 'PlantFlag']);
     const place = (name: ClipName, i: number) => new Vector3(...CLIP_INFO[name].world![i].at);
     for (const config of [{ body: { height: 1.52 }, frame: 'feminine' }, { body: { height: 1.98 }, build: 'heavy' }] as FlexoidConfig[]) {
       const f = new Flexoid(config, { faceResolution: 64 });
@@ -620,7 +620,7 @@ describe('things in hands', () => {
       for (const mesh of meshes) {
         const p = mesh.geometry.getAttribute('position');
         expect(p.count, mesh.name).toBeGreaterThan(3);
-        for (let i = 0; i < p.count; i++) expect(Math.hypot(p.getX(i), p.getY(i), p.getZ(i)), mesh.name).toBeLessThan(2.6);
+        for (let i = 0; i < p.count; i++) expect(Math.hypot(p.getX(i), p.getY(i), p.getZ(i)), mesh.name).toBeLessThan(3.1);
         expect(mesh.geometry.getAttribute('skinIndex'), mesh.name).toBeUndefined();
       }
     }
@@ -637,7 +637,7 @@ describe('things in hands', () => {
     expect(describeProps().find((p) => p.id === 'cup')).toMatchObject({ grip: 'handle', fingers: true, channels: { main: { kind: 'metal' } } });
     expect(describeProps().find((p) => p.id === 'telescope')).toMatchObject({ grip: 'handle', fingers: false });
     // what has a bail says that it hangs
-    expect(describeProps().filter((p) => p.hangs).map((p) => p.id)).toEqual(['bucket', 'basket', 'lantern', 'oillamp', 'milkpail', 'seedbag', 'paintcan', 'minelamp', 'suitcase', 'briefcase', 'shoppingbag', 'tote', 'toolbox', 'jerrycan', 'extinguisher', 'handbag', 'oxybottle', 'hurricane', 'amphora', 'firstaid', 'prayerbeads', 'ropecoil', 'cablecoil', 'lasso', 'grapplinghook', 'climbingrope', 'castnet', 'lunchbox', 'clothesiron', 'spindle', 'feedbucket', 'eggbasket', 'creel', 'fishstring', 'gamebird', 'rabbit', 'plumbline', 'pulleyblock', 'saddlebag']);
+    expect(describeProps().filter((p) => p.hangs).map((p) => p.id)).toEqual(['bucket', 'basket', 'lantern', 'oillamp', 'milkpail', 'seedbag', 'paintcan', 'minelamp', 'suitcase', 'briefcase', 'shoppingbag', 'tote', 'toolbox', 'jerrycan', 'extinguisher', 'handbag', 'oxybottle', 'hurricane', 'amphora', 'firstaid', 'prayerbeads', 'ropecoil', 'cablecoil', 'lasso', 'grapplinghook', 'climbingrope', 'castnet', 'lunchbox', 'clothesiron', 'spindle', 'feedbucket', 'eggbasket', 'creel', 'fishstring', 'gamebird', 'rabbit', 'plumbline', 'pulleyblock', 'saddlebag', 'fightnet', 'censer', 'samplebag', 'astrolabe', 'biocanister', 'cashbox', 'fuelrod', 'tetherreel', 'containmentjar']);
     // in a colour of the caller's, and the other way round for the other hand
     const colour = (g: Group, name: string) => ((g.getObjectByName(name) as Mesh).material as MeshStandardMaterial).color.getHex();
     expect(colour(makeProp('pen', { colors: { main: '#aa2222' } }), 'pen_main')).not.toBe(colour(makeProp('pen'), 'pen_main'));
@@ -1589,6 +1589,34 @@ describe('things in hands', () => {
     }
   });
 
+  it('leaves a thing where it was let go, and takes it from where it stood: nothing jumps out of a hand or into one', () => {
+    const f = new Flexoid({}, { game: { lod: 2 } }), scene = new Scene(), marks = [new Vector3(), new Vector3(0, 0.3, 0), new Vector3(0, 0, 0.3)];
+    scene.add(f.object);
+    let seen = 0;
+    for (const name of Flexoid.animations) {
+      const info = CLIP_INFO[name], props = info.group === 'View' ? [] : f.propsFor(name);
+      if (!props.some((p) => p.stands && (p.from !== undefined || p.to !== undefined))) continue;
+      const act = f.play(name, { fade: 0 });
+      const where = (t: number) => {
+        act.time = t;
+        f.update(0);
+        for (const p of props) f.propAt(p, t);
+        scene.updateMatrixWorld(true);
+        return props.map((p) => marks.map((v) => p.object.localToWorld(v.clone())));
+      };
+      props.forEach((p, i) => {
+        if (p.stands) for (const t of [p.from, p.to]) {
+          if (t === undefined || t < 0.02 || t > info.duration - 0.02) continue;
+          const a = where(t - 0.005)[i], b = where(t + 0.005)[i];
+          expect(Math.max(...a.map((v, j) => v.distanceTo(b[j]))), `${name}: the ${p.id} at ${t.toFixed(2)} s`).toBeLessThan(0.03);
+          seen++;
+        }
+      });
+      for (const p of props) p.object.removeFromParent();
+    }
+    expect(seen).toBeGreaterThan(6);
+  });
+
   it('writes the grip points, the closed hand and the tool tracks into the exported file', async () => {
     const f = new Flexoid(PRESETS.Farmer);
     const glb = await exportGLB(f, { animations: ['Idle', 'Chop'] });
@@ -1900,7 +1928,7 @@ describe('somewhere to sit', () => {
   const bone = (f: Flexoid, name: (typeof BONE_NAMES)[number]) => f.bones[name].getWorldPosition(new Vector3());
 
   it('says which clips sit and on what, and nothing of a clip that stands', () => {
-    expect(Flexoid.animations.filter((n) => CLIP_INFO[n].seat).sort()).toEqual([...SITS, 'Write', 'Knit', 'ThrowPot', 'Row', 'Milk', 'Cycle', 'SitFloorCross', 'RidePillion', 'DriveCart'].sort()); // and one at a desk, which has a test of its own, one on a thwart, one behind a rider
+    expect(Flexoid.animations.filter((n) => CLIP_INFO[n].seat).sort()).toEqual([...SITS, 'Write', 'Knit', 'ThrowPot', 'Row', 'Milk', 'Cycle', 'SitFloorCross', 'RidePillion', 'DriveCart', 'Couch'].sort()); // and one at a desk, which has a test of its own, one on a thwart, one behind a rider
     expect(SITS.map((n) => CLIP_INFO[n].seat!.on)).toEqual(['chair', 'ground', 'chair', 'saddle']);
     for (const n of SITS) expect(CLIP_INFO[n].seat!.thing.length, n).toBeGreaterThan(10);
     expect(SITS.filter((n) => CLIP_INFO[n].seat!.wheel)).toEqual(['Drive']);
@@ -2104,7 +2132,7 @@ describe('gestures over a gait', () => {
 
   it('names the clips whose arms and head read over a gait, and which of them', () => {
     const named = Flexoid.animations.filter((n) => CLIP_INFO[n].gesture);
-    expect(named.length).toBe(91);
+    expect(named.length).toBe(98);
     for (const n of named) {
       expect(PARTS, n).toContain(CLIP_INFO[n].gesture);
       expect(CLIP_INFO[n].speed, `${n}: a gait is what is under a gesture, not one`).toBeUndefined();

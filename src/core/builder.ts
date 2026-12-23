@@ -486,6 +486,34 @@ export interface SweepOpts {
 }
 
 /**
+ * For a closed ring of a round section that no one "up" does for (a coil that stands: straight up at its side, level at
+ * its top): a frame carried on from row to row, and what is left over when it comes round again taken out a little at a
+ * row. Null where the frames of `up` do, or where the section is not round.
+ */
+function spun(pts: Vector3[], up: Vector3, radius: number | ((f: number) => number | [number, number])): Vector3[] | null {
+  const n = pts.length, tans: Vector3[] = [], side = new Vector3(1, 0, 0);
+  for (let i = 0; i < n; i++) {
+    const r = typeof radius === 'number' ? radius : radius(i / n);
+    if (typeof r !== 'number' && Math.abs(r[0] - r[1]) > 1e-4) return null;
+    tans.push(pts[(i + 1) % n].clone().sub(pts[(i + n - 1) % n]).normalize());
+  }
+  const own = tans.map((t) => { const b = new Vector3().crossVectors(t, up); if (b.lengthSq() < 1e-6) b.crossVectors(t, side); return b.normalize(); });
+  let bad = false;
+  for (let i = 1, s = 1; i <= n && !bad; i++) { const d = own[i % n].dot(own[i - 1]) * s; if (d < 0) s = -s; bad = Math.abs(d) < 0.6; }
+  if (!bad) return null;
+  const out = [own[0].clone()], b = own[0].clone();
+  for (let i = 1; i <= n; i++) {
+    const t = tans[i % n];
+    b.addScaledVector(t, -b.dot(t));
+    if (b.lengthSq() < 0.05) b.crossVectors(t, side);
+    b.normalize();
+    if (i < n) out.push(b.clone());
+  }
+  const over = Math.atan2(new Vector3().crossVectors(b, out[0]).dot(tans[0]), b.dot(out[0]));
+  return out.map((v, i) => v.applyAxisAngle(tans[i], (over * i) / n));
+}
+
+/**
  * Sweep a round or elliptical cross-section along a polyline: straps, rims,
  * ponytails, horns, cords. radius may vary along the path (f = 0..1).
  */
@@ -507,6 +535,8 @@ export function sweep(
   const tan = new Vector3();
   const nrm = new Vector3();
   const bin = new Vector3();
+  const pb = new Vector3();
+  const pn = new Vector3();
   const up = o.up ?? new Vector3(0, 1, 0);
   let row = 0;
   const emit = (c: Vector3, f: number, scale: number) => {
@@ -524,6 +554,7 @@ export function sweep(
     row++;
   };
   const total = closed ? n : n - 1;
+  const wrung = closed ? spun(pts, up, radius) : null;
   for (let i = 0; i < (closed ? n + 1 : n); i++) {
     const ii = i % n;
     const prev = pts[closed ? (ii + n - 1) % n : Math.max(ii - 1, 0)];
@@ -531,10 +562,32 @@ export function sweep(
     tan.copy(next).sub(prev).normalize();
     // frame: keep "up" as stable as possible along the path
     bin.crossVectors(tan, up);
-    if (bin.lengthSq() < 1e-6) bin.crossVectors(tan, new Vector3(1, 0, 0));
+    if (bin.lengthSq() < 1e-6) bin.crossVectors(tan, Math.abs(tan.x) > 0.9 ? new Vector3(0, 0, 1) : new Vector3(1, 0, 0));
     bin.normalize();
     nrm.crossVectors(bin, tan).normalize();
     const f = i / total;
+    // where the path goes past "up" (the top of a bail, a stick that leans one way and then the other) that frame turns
+    // half round from one row to the next, and the surface between them would be wrung to a thread: the row is the same
+    // ring either way about, so it keeps the side the last one had. A round one that would still be turned a quarter
+    // (straight up, then leaning) goes on from the last row's frame
+    if (wrung) {
+      bin.copy(wrung[ii]);
+      if (i === n) bin.copy(wrung[0]);
+      nrm.crossVectors(bin, tan).normalize();
+    } else if (i) {
+      if (bin.dot(pb) + nrm.dot(pn) < 0) { bin.negate(); nrm.negate(); }
+      if (!closed && bin.dot(pb) + nrm.dot(pn) < 1.2) {
+        const r = typeof radius === 'number' ? radius : radius(f);
+        if (typeof r === 'number' || Math.abs(r[0] - r[1]) < 1e-4) {
+          bin.copy(pb).addScaledVector(tan, -pb.dot(tan));
+          if (bin.lengthSq() < 0.05) bin.crossVectors(tan, pn);
+          bin.normalize();
+          nrm.crossVectors(bin, tan).normalize();
+        }
+      }
+    }
+    pb.copy(bin);
+    pn.copy(nrm);
     if (caps && i === 0) emit(pts[0], 0, 0);
     emit(pts[ii], f, 1);
     if (caps && i === n - 1) emit(pts[n - 1], 1, 0);

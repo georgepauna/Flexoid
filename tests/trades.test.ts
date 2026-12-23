@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { Object3D, Scene, Vector3 } from 'three';
 import '../src/node';
+import { ARTS } from '../src/anim/arts';
+import { RITES } from '../src/anim/rites';
 import { TRADES } from '../src/anim/trades';
-import { CLIP_INFO, ClipName, Flexoid, mouthOf, PropId, propSpots } from '../src';
+import { CLIP_INFO, ClipName, eyeOf, Flexoid, mouthOf, PropId, propSpots } from '../src';
+import { BARBELL, GOLFCLUB, PANPIPES, RACKET, TRUMPET } from '../src/props/arts';
 import { IRON, NEEDLE } from '../src/props/home';
 import { CHURN, JAWTRAP, PLOUGH, WINNOW } from '../src/props/farm';
+import { CONTROLLER, PLACARD, PLANTFLAG } from '../src/props/gadget';
+import { BLACKBOARD, MICROSCOPE, STRETCHER } from '../src/props/learn';
 import { BRACE, FILE, GOLDPAN, LOOM, PLANE, POTTERSWHEEL, TILLER } from '../src/props/trade';
 
 // What is done with a thing in the hand is done where the thing works: for each clip that has a tool of its own, the point
@@ -16,7 +21,7 @@ const at = (o: Object3D) => o.getWorldPosition(new Vector3());
 function stage(name: ClipName, body: object = {}) {
   const f = new Flexoid({ body }, { game: { lod: 2 } }), scene = new Scene();
   scene.add(f.object);
-  const act = f.play(name, { fade: 0 }), props = f.propsFor(name), lips = mouthOf(f.rig).clone().sub(f.rig.joints.Head).multiplyScalar(f.rig.K);
+  const act = f.play(name, { fade: 0 }), props = f.propsFor(name), lips = mouthOf(f.rig).clone().sub(f.rig.joints.Head).multiplyScalar(f.rig.K), eye = eyeOf(f.rig).sub(f.rig.joints.Head);
   const s = {
     f, props,
     to(t: number) {
@@ -33,6 +38,8 @@ function stage(name: ClipName, body: object = {}) {
       return new Vector3(...(typeof p === 'string' ? propSpots(id)![p] : p)).applyMatrix4(thing!.object.matrixWorld);
     },
     lips: () => lips.clone().applyMatrix4(f.bones.Head.matrixWorld),
+    /** The right eye. */
+    eye: () => f.bones.Head.localToWorld(eye.clone().setX(-eye.x)),
     place: (i: number) => new Vector3(...CLIP_INFO[name].world![i].at),
   };
   return s;
@@ -71,6 +78,24 @@ const WORKS: [clip: ClipName, times: number[], what: string, a: (s: Stage) => Ve
   ['Milk', [0, 1], 'the one who milks on the stool', (s) => at(s.f.bones.Hips), (s) => s.on('milkingstool', grown(s, [0, 0.33, 0])), [0.05, 0.2, 0.12]],
   ['Spin', [0.2, 2, 4], 'the wool of the distaff by the hand', (s) => at(s.f.grips.L), (s) => s.on('distaff', [0, 0.5, 0]), 0.21],
   ['Chisel', [0.2], 'the head of the wedge under the hammer', (s) => s.on('chisel', 'head'), (s) => at(s.f.grips.L), 0.12],
+  // arms and rites
+  ['ShoulderFire', [0.2, 0.8, 2], 'the left hand under the front of the launcher', (s) => at(s.f.grips.L), (s) => s.on('rocketlauncher', 'fore'), 0.04],
+  ['CastLots', [RITES.Lots.cast - 0.05], 'the lots over the cloth', (s) => at(s.f.grips.R), (s) => s.place(0), [0.3, 0.8, 0.3]],
+  // play, learning and service
+  ['Serve', [ARTS.Serve.hit], 'the strings of the racket at the ball', (s) => s.on('tennisracket', [0, RACKET.mid, 0]), (s) => s.place(0), 0.12, [1.75]],
+  ['Swing', [0.2, ARTS.Swing.hit], 'the head of the club at the ball', (s) => s.on('golfclub', [0, GOLFCLUB, 0]), (s) => s.place(0), [0.06, 0.06, 0.06]],
+  ['PressBar', [0.1, 1.8], 'the left fist on the bar', (s) => at(s.f.grips.L), (s) => s.on('barbell', [0, BARBELL.apart, 0]), 0.03],
+  ['PlayTrumpet', [0.6, 1.4, 2.6], 'the mouthpiece at the lips', (s) => s.on('trumpet', TRUMPET.mouth), (s) => s.lips(), 0.03],
+  ['PlayTrumpet', [0.6, 2.6], 'the left hand round its tubes', (s) => at(s.f.grips.L), (s) => s.on('trumpet', TRUMPET.other), 0.03],
+  ['PlayPanpipes', [0.2, 1.4, 3.2], 'the lips on the row of reeds', (s) => s.lips(), (s) => s.on('panpipes', [PANPIPES.mouth[0], PANPIPES.mouth[1], PANPIPES.half]), [PANPIPES.half + 0.02, 0.05, 0.03]],
+  ['Game', [0.4, 2, 4], 'the left hand on its horn', (s) => at(s.f.grips.L), (s) => s.on('gamepad', [CONTROLLER.apart, 0, 0]), 0.05],
+  ['Drip', ARTS.Drip.drops, 'the point of the pipette over the mouth of the glass', (s) => s.on('pipette', [0, -0.19, 0]), (s) => s.on('testtube', [0, 0.08, 0]), [0.02, 0.03, 0.02]],
+  ['Peer', [0.5, 2.5, 4], 'the right eye at the eyepiece', (s) => s.eye(), (s) => s.on('microscope', MICROSCOPE.eye), 0.04],
+  ['ChalkUp', [1.4, 2.7, 4.1], 'the point of the chalk on the board, along its line', (s) => s.on('chalk', [0, -0.033, 0]), (s) => s.on('blackboard', [0, BLACKBOARD.line, 0]), [BLACKBOARD.wide / 2, 0.03, 0.03]],
+  ['BearStretcher', [0.1, 0.6], 'the left hand on the other pole', (s) => at(s.f.grips.L), (s) => s.on('stretcher', [STRETCHER.apart, 0, 0]), 0.03],
+  ['Protest', [0.2, 1.3], 'the left fist on the stick', (s) => at(s.f.grips.L), (s) => s.on('placard', [0, PLACARD.other, 0]), 0.03],
+  ['PlantFlag', [ARTS.Flag.in, 1.5], 'the lower fist on the pole', (s) => at(s.f.grips.L), (s) => s.on('plantflag', [0, PLANTFLAG.other, 0]), 0.04],
+  ['PlantFlag', [ARTS.Flag.home + 0.1], 'the flag where it is to stand', (s) => s.on('plantflag', [0, 0, 0]), (s) => s.place(0), [0.03, 0.03, 0.03]],
 ];
 
 describe('the tool is where it works', () => {

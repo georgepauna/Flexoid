@@ -333,7 +333,7 @@ export function arrow(shaft: Sink, fletch: Sink, point: Sink, sk: Skin, at: Matr
 }
 
 // one stave for both bows: `H` is half its length, `long` the plain round stave of a longbow
-const bowOf = (id: 'bow' | 'longbow', label: string, about: string, at: string, H: number, long: boolean) =>
+const bowOf = (id: 'bow' | 'longbow' | 'horsebow', label: string, about: string, at: string, H: number, long: boolean, curl = 0) =>
   reg({
     id,
     label,
@@ -343,14 +343,17 @@ const bowOf = (id: 'bow' | 'longbow', label: string, about: string, at: string, 
     channels: { main: { label: 'Limbs', color: '#8a5a32', kind: 'plastic' }, grip: { label: 'Grip', color: '#4a3020', kind: 'leather' }, trim: { label: 'Tips', color: '#d8cba6', kind: 'plastic' }, cord: { label: 'String', color: '#e6dcc0', kind: 'straw' }, arrow: { label: 'Arrow shaft', color: '#c9a56c', kind: 'plastic' }, fletch: { label: 'Feathers', color: '#b8402e', kind: 'felt' }, point: { label: 'Arrowhead', color: '#8f979c', kind: 'metal' } },
     grip: 'handle',
     build({ m, sk, hand, worn }) {
-      const { brace: B, nock: N } = BOW, bend = (y: number) => B * Math.pow(Math.abs(y) / H, 1.7), n = 20;
+      const { brace: B, nock: N } = BOW, n = curl ? 32 : 20;
+      // (`curl`: the ears of a horseman's bow turn away from the string past four fifths of the limb)
+      const bend = (y: number) => { const u = Math.abs(y) / H, e = Math.max(0, (u - 0.72) / 0.28); return curl ? B * 1.06 * Math.pow(Math.min(u, 0.78) / 0.78, 1.35) - curl * e * e : B * Math.pow(u, 1.7); };
       // the stave: thick and round in the fist, broad and flat down each limb, thin at the tips (a torn one is bound where it split)
       sweep(m('main'), Array.from({ length: n + 1 }, (_, i) => ((y) => new Vector3(0, y, bend(y)))(-H + (2 * H * i) / n)), (f) => ((u) => (long ? [0.0128 - 0.0062 * u, 0.0135 * hand - 0.0068 * u] : [0.0125 + 0.006 * Math.sin(Math.min(1, u * 2.2) * Math.PI) - 0.0055 * u, 0.0125 * hand - 0.0075 * Math.min(1, u * 1.6)]))(Math.abs(2 * f - 1)), sk, { cols: 8, caps: true, up: new Vector3(1, 0, 0) });
       rod(m('grip'), sk, 0.0152 * hand, -0.058, 0.058);
       for (const s of [-1, 1]) cyl(m('trim'), xf([0, s * (H - 0.012), bend(H - 0.012)], [s * 0.36, 0, 0]), 0.0085, 0.0085, 0.034, sk, 6);
       if (worn >= 3) cyl(m('grip'), xf([0, 0.36, bend(0.36)], [0.2, 0, 0]), 0.0175, 0.0175, 0.05, sk, 6);
       // the string from tip to tip through the nocking point, and the thread served round it there
-      sweep(m('cord'), [new Vector3(0, -H + 0.016, B), new Vector3(0, N, B), new Vector3(0, H - 0.016, B)], 0.0028, sk, { cols: 4 });
+      const ends = (s: number) => (curl ? [new Vector3(0, s * (H - 0.014), bend(H - 0.014) + 0.01), new Vector3(0, s * H * 0.86, bend(H * 0.86) + 0.012), new Vector3(0, s * H * 0.78, B + 0.012)] : [new Vector3(0, s * (H - 0.016), B)]);
+      sweep(m('cord'), [...ends(-1), new Vector3(0, N, B), ...ends(1).reverse()], 0.0028, sk, { cols: 4 });
       cyl(m('cord'), xf([0, N, B]), 0.0042, 0.0042, 0.07, sk, 5);
       // the arrow on it, beside the stave over the fist, its head 62 cm out before the bow until it is drawn
       arrow(m('arrow'), m('fletch'), m('point'), sk, xf([-0.0185, N, B], [-90 * DEG, 0, 0]), 0.78, worn);
@@ -372,6 +375,7 @@ const bowOf = (id: 'bow' | 'longbow', label: string, about: string, at: string, 
   });
 
 bowOf('bow', 'Bow', 'A hunting bow of 1.44 m, braced: a leather grip in the fist, the limbs up and down the fist\'s own line, the string 16 cm from the grip to +Z, toward the one who draws it. The string is drawn (`PropDef.draws`): while an arrow is on it (`ClipProp.strung`, `Flexoid.propAt`) the nock goes where the other hand is, up to 60 cm back, the limbs bend, and the arrow lies on the fist; with no arrow on it the string is straight and there is no arrow. `Shoot`.', 'prehistoric ancient medieval renaissance wasteland', BOW.half, false);
+bowOf('horsebow', 'Horseman\'s bow', 'A short bow of horn and sinew for the saddle, 1.2 m from tip to tip, its ends turned forward away from the string (which lies along them until it is drawn), braced and drawn as the `bow` is and by the same hands: the grip in the fist, the string 16 cm to +Z, the arrow its own. `Shoot`.', 'ancient medieval renaissance steppe mideast eastasia', 0.6, false, 0.085);
 bowOf('longbow', 'Longbow', 'A war bow as tall as its archer, 1.84 m of plain round stave with horn at the tips, braced and drawn as the `bow` is and by the same hands: the grip in the fist, the string 16 cm to +Z, the arrow its own. `Shoot`.', 'ancient medieval renaissance wasteland', 0.92, true);
 
 reg({

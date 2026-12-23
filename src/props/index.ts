@@ -34,6 +34,12 @@ import './kitchen';
 import './home';
 import './farm';
 import './trade';
+import './melee';
+import './shot';
+import './rite';
+import './arts';
+import './learn';
+import './gadget';
 
 export * from './base';
 export { coiled, cordTube } from './cords';
@@ -175,6 +181,7 @@ export function makeProp(id: PropId, o: PropOptions = {}): Group {
     mesh.name = `${id}_${channel}`;
     mesh.userData.channel = channel;
     mesh.castShadow = mesh.receiveShadow = true;
+    if (def.channels[channel].ink === false) mesh.userData.noInk = 'clear';
     if (part && cordParts(def)[part]) (mesh.name = `${id}_${part}_${channel}`), (cords[part] ??= []).push(mesh), g.add(mesh);
     else if (part) (mesh.name = `${id}_${part}_${channel}`), nodes[part].add(mesh.translateX(-nodes[part].position.x).translateY(-nodes[part].position.y).translateZ(-nodes[part].position.z));
     else g.add(mesh);

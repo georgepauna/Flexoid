@@ -390,7 +390,7 @@ reg({
     lathe(m('trim'), [[0.082, H - 0.012], [0.095, H - 0.008], [0.095, H + 0.004], [0.082, H + 0.006]], at, sk, { cols: 16 });
     lathe(m('seed'), [[0, H - (worn >= 2 ? 0.05 : 0.015)], [0.05, H - (worn >= 2 ? 0.055 : 0.022)], [0.084, H - 0.05]], at, sk, { cols: 12 });
     if (worn >= 2) box(m('trim'), at.clone().multiply(xf([0.1, 0.07, 0], [0, 0, 0.1])), [0.004, 0.05, 0.045], sk); // a patch on a bag that has been mended
-    sweep(m('trim'), bail(0.088, RISE), (): [number, number] => [0.003, 0.011], sk, { cols: 4 });
+    sweep(m('trim'), bail(0.088, RISE), (): [number, number] => [0.011, 0.003], sk, { cols: 4, up: new Vector3(1, 0, 0) });
     cyl(m('trim'), xf(), 0.009 * hand, 0.009 * hand, 0.06, sk, 6);
   },
   spots: () => ({ foot: [0, 0, 0.3], up: [0, 0, -1] }),

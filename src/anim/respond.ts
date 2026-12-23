@@ -129,6 +129,8 @@ const ROWS: Record<ClipName, Row[]> = {
   Auction: at(3, answer('Nod', 1), answer('ShakeHead', 1.4), answer('Think', 0.5)), MimeWall: at(2, answer('Laugh', 1), answer('Clap', 1.5)), Fold: [], Shear: [],
   Iron: [], Spin: [], Knit: [], Comb: [], Shave: [], Stamp: [], PaintPicture: [], GrindQuern: [], WashClothes: [], Dust: [],
   Churn: [], Plough: [], Winnow: [], Bore: [], Plane: [], File: [], Weave: [], ThrowPot: [], Pan: [], SetTrap: [], Pole: [], Steer: [],
+  Serve: at(8, evade('Dodge')), Swing: at(6, answer('Clap', 0.8), evade('Duck')), PressBar: [], PlayTrumpet: [], PlayPanpipes: [], Game: [], Drip: [], Peer: [], ChalkUp: [], BearStretcher: [], Protest: [], PlantFlag: at(3, answer('Salute', 0.8), answer('Cheer', 0.6)),
+  SwingCenser: [], CastLots: [], Shake: [], HoldRegalia: at(3, answer('Bow', 0.8), answer('Kneel', 0.8)), Couch: at(4, evade('Dodge')), ShoulderFire: at(8, struck('Knockdown'), struck('Die'), evade('Dodge'), duck),
   Falcon: at(2.7, answer('LookAround', 0.4), answer('Point', 0.8)), RingBell: at(5, answer('Listen', 0.9), answer('LookAround', 0.4)), Cradle: at(1.1, answer('Listen', 0.5), answer('Nod', 0.8)), SipTea: at(1.4, answer('SipTea', 0.8), answer('Nod', 1)),
   Lead: [], Span: [], Ramrod: [], SwapCell: [], SetBeacon: [], Scry: at(1.1, answer('Listen'), answer('Startled', 0.4)), Dribble: [], Juggle: at(2.2, answer('Clap', 0.6), answer('Laugh', 0.6)),
   ThrowHook: [], Hose: [], CastNet: [], Lasso: at(4.6, answer('Stumble', ROPE_THROWS.noose + 1), answer('Startled', ROPE_THROWS.noose + 0.6), evade('Dodge')),

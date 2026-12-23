@@ -104,6 +104,8 @@ export interface ChannelDef {
   kind?: MatKind;
   /** 0..1, only for glass. */
   opacity?: number;
+  /** `false` on a thing's channel (`props/`): no ink lines round it. For what is thin and light, chalk on a board or the strings of a racket, which the lines would cover. */
+  ink?: false;
 }
 
 /** A stretch of a body tube that a part hides completely (saves triangles). */

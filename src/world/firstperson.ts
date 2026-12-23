@@ -128,7 +128,7 @@ export class FirstPerson {
     const name = this.now?.name, info = name ? CLIP_INFO[name] : null, gunHand = this.now?.mirror ? 'L' : 'R', other = gunHand === 'R' ? 'L' : 'R';
     if (this.gun) {
       // (a clip whose first hand has something else: the gun is away meanwhile)
-      this.gun.visible = !info?.hands?.R || !!info.hands.R.also;
+      this.gun.visible = !info?.hands?.R || (info.hands.R.prop ?? '') in GUNS;
       workGun(this.gun, info?.works, t, this.arms.grips[other], { empty: this.empty });
     }
     const it = this.thing;

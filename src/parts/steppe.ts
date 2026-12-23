@@ -363,7 +363,7 @@ registerPart({
       sweep(c.m('ring'), spread(0, TAU * 0.9, 10).map((x) => q.clone().add(new Vector3(0.0085 * Math.cos(x), 0.0085 * Math.sin(x) - 0.006, 0))), 0.002, skinAt(arm, t2), { closed: true, cols: 5 });
     });
   },
-  covers: (c) => gloveCovers(c, HAWK * 0.55, false),
+  covers: (c) => gloveCovers(c, HAWK * 0.55, false).filter((x) => x.tube.endsWith('L')), // (the right hand is bare)
 });
 
 registerPart({

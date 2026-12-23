@@ -67,6 +67,14 @@ export type PropId =
   // farm.ts, trade.ts
   | 'twomansaw' | 'billhook' | 'winnowbasket' | 'diggingstick' | 'dibber' | 'handfork' | 'splittingmaul' | 'wedge' | 'milkingstool' | 'churn' | 'goad' | 'feedbucket' | 'eggbasket' | 'gardenhose' | 'plough' | 'creel' | 'fishstring' | 'snare' | 'jawtrap' | 'gamebird' | 'rabbit' | 'bola' | 'boomerang' | 'atlatl' | 'falcon'
   | 'plumbline' | 'spiritlevel' | 'tapemeasure' | 'brace' | 'handplane' | 'adze' | 'broadaxe' | 'pulleyblock' | 'paintroller' | 'handfile' | 'awl' | 'leatherknife' | 'loom' | 'shuttle' | 'distaff' | 'potterswheel' | 'solderingiron' | 'anglegrinder' | 'boltcutters' | 'drillsteel' | 'drillhammer' | 'goldpan' | 'dynamite' | 'geohammer' | 'sampletube' | 'mininglaser' | 'saddlebag' | 'ridingcrop' | 'puntpole' | 'tiller' | 'sextant' | 'hourglass' | 'tentpole' | 'tentpeg' | 'iceaxe' | 'passport'
+  // melee.ts, shot.ts, rite.ts
+  | 'pike' | 'glaive' | 'lance' | 'falchion' | 'warflail' | 'morningstar' | 'fightnet' | 'buckler' | 'knuckledusters' | 'chain' | 'brokenbottle' | 'boneclub' | 'obsidianclub' | 'khopesh' | 'tomahawk' | 'chainblade' | 'vibroknife'
+  | 'horsebow' | 'throwaxe' | 'firebottle' | 'blunderbuss' | 'rocketlauncher' | 'flamethrower' | 'flaregun' | 'railgun'
+  | 'censer' | 'offeringbowl' | 'incense' | 'ritualknife' | 'runestones' | 'runecloth' | 'fatecards' | 'stateorb' | 'crookofoffice' | 'flailofoffice' | 'heraldtrumpet' | 'laurelwreath' | 'spiritdrum' | 'rattle' | 'featherfan' | 'totemstaff'
+  // arts.ts, learn.ts, gadget.ts
+  | 'tambourine' | 'smallharp' | 'trumpet' | 'panpipes' | 'boneflute' | 'conch' | 'chesspiece' | 'tennisracket' | 'golfclub' | 'hockeystick' | 'foil' | 'barbell' | 'trophy'
+  | 'pillbottle' | 'thermometer' | 'stretcher' | 'poulticebowl' | 'beaker' | 'pipette' | 'microscope' | 'specimenjar' | 'tweezers' | 'samplebag' | 'astrolabe' | 'measuringrod' | 'callipers' | 'blackboard' | 'pointer' | 'biocanister'
+  | 'menu' | 'cashbox' | 'squeegee' | 'vacuum' | 'newsbundle' | 'placard' | 'remote' | 'gamepad' | 'dronecontroller' | 'fuelrod' | 'sampledrill' | 'magclamp' | 'tetherreel' | 'foamgun' | 'creditchit' | 'stim' | 'artefact' | 'containmentjar' | 'plantflag' | 'probe'
   | 'loaf' | 'apple' | 'bowl' | 'tankard' | 'waterskin' | 'coin' | 'ball' | 'injector' | 'holoprojector' | 'phone';
 
 /** What a thing is for: what a catalogue is asked by (`listProps({ kind })`). */

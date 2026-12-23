@@ -167,7 +167,7 @@ reg({
   ...filed('ancient-machine wasteland'),
   channels: { main: { label: 'Iron', color: '#5a6168', kind: 'metal' }, edge: { label: 'Bright metal', color: '#a4acb2', kind: 'metal' } },
   grip: 'handle',
-  thick: [0.026, 0.018],
+  thick: [0.052, 0.026],
   build({ m, sk, hand }) {
     sweep(m('main'), [v3(0, 0.07, 0), v3(0, 0, 0), v3(0, -0.12, 0)], (f): [number, number] => [0.026 * hand, 0.019 * hand * (1 - 0.86 * f)], sk, { cols: 4, caps: true, up: new Vector3(1, 0, 0) });
     box(m('edge'), xf([0, -0.127, 0]), [0.052 * hand, 0.016, 0.0035], sk);

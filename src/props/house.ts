@@ -229,7 +229,7 @@ reg({
   id: 'slate',
   label: 'Slate',
   about: 'A writing slate in a wooden frame, chalked with a tally: it lies on the open left hand as the clipboard does, for `TakeNotes` where there is no paper.',
-  channels: { main: { label: 'Frame', color: '#8a6a45', kind: 'plastic' }, face: { label: 'Slate', color: '#3a4046', kind: 'plastic' }, lines: { label: 'Chalk', color: '#e6e2d4', kind: 'felt' } },
+  channels: { main: { label: 'Frame', color: '#8a6a45', kind: 'plastic' }, face: { label: 'Slate', color: '#3a4046', kind: 'plastic' }, lines: { label: 'Chalk', color: '#e6e2d4', kind: 'felt', ink: false } },
   grip: 'item',
   build({ m, sk, hand, worn }) {
     // where the clipboard is, and its face as far under the grip point as the board's paper: the pen of `TakeNotes` writes on either

@@ -2633,6 +2633,75 @@ registerPart({
   covers: (c) => gloveCovers(c, 0.04, false),
 });
 
+/** The one power fist: how far up the forearm its housing goes. */
+const POWERFIST = 0.18;
+registerPart({
+  id: 'powerfist',
+  slot: 'gloves',
+  ...filed('scifi wasteland'),
+  label: 'Power fist',
+  about: 'One great machine of a fist over the right hand: a drum of a housing round the forearm with a cell and a lit gauge on it, two pistons from that to a block on the back of the hand, thick plates down every finger and four blunt studs across the knuckles; the left hand bare but for a strap. It opens and shuts as the hand in it does. `Punch`, `Uppercut`, `Guard`.',
+  walks: ['guard', 'labourer', 'rogue'],
+  tags: ['cuffed'],
+  channels: {
+    main: { label: 'Plates', color: '#b0632e', kind: 'metal' },
+    trim: { label: 'Steel', color: '#7d868c', kind: 'metal' },
+    grip: { label: 'Under-glove', color: '#1f2226', kind: 'rubber' },
+    strap: { label: 'Strap', color: '#3a2f28', kind: 'leather' },
+    glow: { ...GLOW, color: '#ffb03a', label: 'Gauge' },
+  },
+  build(c) {
+    const hs = handScale(c);
+    c.sides((side, sgn) => {
+      const arm = c.tube('arm', side), h = c.tube('hand', side);
+      if (side === 'L') { band(c, 'strap', arm, arm.m('wrist', -0.03), arm.m('wrist', -0.008), 0.0036 + (c.worn.top ? LAYER.top + 0.003 : 0), 0.002, { steps: 3 }); return; }
+      const hb = c.rigid(sideBone(side, 'Hand')), len = Math.min(POWERFIST, (c.d.wristX - c.d.elbowX) * 0.76), e = arm.m('wrist', -len), sleeve = c.worn.top ? 0.01 : 0;
+      handGlove(c, 'grip', side, sgn, PALM + 0.001, GROW);
+      // plates down the fingers, one on every bone of them, wider than the finger; the thumb has two
+      const knuckles: Vector3[] = [], ahead = digit(c, 'Middle', sgn).dir.clone();
+      for (const f of FINGERS) {
+        const dg = digit(c, f, sgn), [l0, l1, l2] = dg.len, T = f === 'Thumb';
+        const bones: [number, number][] = [[T ? l0 * 0.45 : 0.006, l0 - 0.001], [l0 + 0.001, l0 + l1 - 0.001], [l0 + l1 + 0.001, l0 + l1 + l2 * 0.9]];
+        bones.forEach(([a, b], i) => {
+          if (lost(c, 60 + i + f.length, 0.25)) return;
+          const m = (a + b) / 2, q = dg.on(m, 0, GROW + 0.0016);
+          slab(c.m('main'), { p: q, n: dg.nrm }, dg.dir, (2 * dg.r0 + 0.0064) * (T ? 1.06 : 1), b - a, 0.0135 - 0.002 * i, dg.skin(m), { square: 0.7, rows: 5, cols: 12 });
+        });
+        if (!T) knuckles.push(dg.on(-0.004 * hs, 0, 0.008));
+      }
+      // the bar across the knuckles with its four studs, which are what lands
+      const K0 = knuckles[0], K3 = knuckles[3], mid = knuckles.reduce((q, k) => q.add(k), new Vector3()).multiplyScalar(0.25), across = K0.clone().sub(K3), wide = across.length() + 0.034 * hs;
+      slab(c.m('main'), { p: mid.clone().addScaledVector(Y, 0.001), n: Y }, ahead, wide, 0.036 * hs, 0.036 * hs, hb, { square: 0.75, rows: 6, cols: 14 });
+      for (const k of knuckles) lathe(c.m('trim'), [[0.0098 * hs, 0], [0.0098 * hs, 0.006], [0.0066 * hs, 0.013], [0, 0.0148]], stand(k.clone().addScaledVector(Y, 0.011 * hs).addScaledVector(ahead, 0.0165 * hs), ahead, [1, 1, 1]), hb, { cols: 8 });
+      // the block on the back of the hand, its vents, and a plate that guards the thumb side
+      const back = on(h, lerp(h.m('wrist'), h.m('knuckles'), 0.4), 90 * DEG, 0.002);
+      slab(c.m('main'), back, h.axis, 0.082 * hs, 0.064 * hs, 0.036 * hs, hb, { square: 0.75, rows: 7, cols: 14 });
+      for (let i = -1; i <= 1; i++) slab(c.m('grip'), { p: back.p.clone().addScaledVector(back.n, 0.036 * hs).addScaledVector(h.axis, i * 0.015 * hs), n: back.n }, h.axis, 0.046 * hs, 0.006, 0.0024, hb, { square: 0.8, rows: 3, cols: 8 });
+      // the housing round the forearm: a drum with a lip at each end, a ribbed joint between it and the hand
+      const gap = (k: number) => 0.0215 + sleeve + 0.006 * Math.sin(Math.PI * clamp(k, 0, 1));
+      c.loft('main', arm, { from: e, to: arm.m('wrist', -0.018), steps: 8, cols: 20, offset: gap, lipStart: 0.012, lipEnd: 0.01 });
+      for (const [a, b] of [[-len - 0.004, -len + 0.016], [-0.034, -0.014]]) band(c, 'trim', arm, arm.m('wrist', a), arm.m('wrist', b), 0.0235 + sleeve, 0.0056, { steps: 4 });
+      bellows(c, 'grip', arm, arm.m('wrist', -0.02), 1, 0.008, 0.0065, 0.011);
+      // the cell along the back of it with a lit gauge, and a hose from that down to the hand
+      const t0 = arm.m('wrist', -len * 0.62), cell = on(arm, t0, 90 * DEG, gap(0.4)), sk = skinAt(arm, t0), lay = new Matrix4().makeBasis(Z, arm.axis, new Vector3().crossVectors(Z, arm.axis)).setPosition(cell.p.clone().addScaledVector(cell.n, 0.013));
+      cyl(c.m('trim'), lay, 0.0165, 0.0165, 0.074, sk, 12);
+      cyl(c.m(lit(c, 'grip', 3)), lay, 0.0172, 0.0172, 0.026, sk, 12);
+      for (const y of [-0.0165, 0.0165]) cyl(c.m('main'), lay.clone().multiply(xf([0, y, 0])), 0.0182, 0.0182, 0.006, sk, 12);
+      // two pistons over the wrist: their sleeves on the housing and their rods on the hand
+      for (const a of [38, 142]) {
+        if (lost(c, 70 + a, 0.4)) continue;
+        const f = on(arm, arm.m('wrist', -0.055), a * DEG, gap(0.8) + 0.006), g = on(h, lerp(h.m('wrist'), h.m('knuckles'), 0.24), a * DEG, 0.017 * hs), m = f.p.clone().lerp(g.p, 0.52), fs = skinAt(arm, arm.m('wrist', -0.055));
+        sweep(c.m('main'), [f.p, m], 0.0082, fs, { cols: 8, caps: true });
+        sweep(c.m('trim'), [m.clone().lerp(f.p, 0.3), g.p], 0.0048, (_q, v) => (v < 0.5 ? fs : hb), { cols: 7, caps: true });
+        ball(c.m('trim'), facing(g.p, g.n, 0.0078), hb, { rows: 4, cols: 8 });
+      }
+      const hose = on(arm, arm.m('wrist', -0.04), 118 * DEG, gap(0.8) + 0.012);
+      if (!c.torn) sweep(c.m('grip'), [cell.p.clone().addScaledVector(arm.axis, 0.036).addScaledVector(cell.n, 0.013), hose.p.clone().addScaledVector(hose.n, 0.006), back.p.clone().addScaledVector(back.n, 0.024 * hs).addScaledVector(h.axis, -0.026 * hs)], 0.0046, (_q, v) => (v < 0.6 ? sk : hb), { cols: 6 });
+    });
+  },
+  covers: (c) => [{ tube: 'armR', from: c.t.armR.m('wrist', -POWERFIST * 0.5), to: 1 }, { tube: 'handR', from: 0, to: 1 }],
+});
+
 // ---- neck ----------------------------------------------------------------------------
 
 registerPart({

@@ -55,7 +55,7 @@ export const TRADE_CLIPS: Record<string, ClipDef> = {
     fn: (() => {
       // both fists on the dash, one over the other: driven down with the shoulders and drawn up again, the eyes now and
       // then off it, since it takes half an hour
-      const eyes = looks(TRADES.Churn.beat * 2, [0, 0, 0], [1.2, 0.2, 0.3]);
+      const eyes = looks(TRADES.Churn.beat * 2, [0, 0, 0], [1.2, 9, 10]);
       return (p: Pose, t: number, u: number) => {
         const v = (u * 2) % 1, k = dash(v), fall = Math.max(0, sin(TAU * v)), K = p.size, b = 1 - k;
         p.hips(0.012 * sin(u * TAU), -0.04 - 0.024 * b, -0.03, 9 + 5 * b, 4 * sin(u * TAU), 0);
@@ -69,7 +69,7 @@ export const TRADE_CLIPS: Record<string, ClipDef> = {
         }
         p.foot('L', { x: 0.17, z: 0.1, yaw: 16 });
         p.foot('R', { x: -0.17, z: -0.08, yaw: 24 });
-        lookWith(p, eyes(t), 0.2, 0);
+        lookWith(p, eyes(u), 0.2, 0);
       };
     })(),
   },
@@ -135,7 +135,6 @@ export const TRADE_CLIPS: Record<string, ClipDef> = {
     fn: (() => {
       // bent over the brace with the left hand on its pad and the weight of the chest behind that, the right hand taking the
       // crank round and round: two turns, slower where the arm is far from the body
-      const eyes = looks(2.4, [0, 0, 0]);
       return (p: Pose, t: number, u: number) => {
         const K = p.size, th = u * 2 * TAU, x = BRACE.out * sin(th), z = BRACE.out * cos(th), S = small(K), press = 0.5 + 0.5 * cos(th + 1);
         const pad: V3 = [BEAM[0], BEAM[1] - BRACE.tip, BEAM[2]], Lg = large(K);
@@ -151,7 +150,6 @@ export const TRADE_CLIPS: Record<string, ClipDef> = {
         p.fingers('R', 0.86);
         p.foot('L', { x: 0.14, z: 0.2, yaw: 12 });
         p.foot('R', { x: -0.15, z: -0.2, pitch: 6, yaw: 34 });
-        lookWith(p, eyes(t), 0, 0);
       };
     })(),
   },
@@ -253,7 +251,7 @@ export const TRADE_CLIPS: Record<string, ClipDef> = {
     fn: (() => {
       // seated astride the wheel, the elbows held in: the wall of the pot is drawn up between the hands in two slow pulls and
       // pressed down again, while a foot keeps the wheel going
-      const eyes = looks(6, [0, 0, 0], [4.7, 0.16, 0.16]);
+      const eyes = looks(6, [0, 0, 0], [4.7, 6, 6]);
       return (p: Pose, t: number, u: number) => {
         const d = 0.512, k = wall(u), K = p.size, { top: T, r: R, h: H } = POTTERSWHEEL, kick = pulse((u * 3) % 1, 0.1, 0.3, 0.36, 0.62), br = breath(u, 2);
         p.hips(0, -d + 0.01, -0.05, 14 - 6 * small(K), 0, 0);
@@ -267,7 +265,7 @@ export const TRADE_CLIPS: Record<string, ClipDef> = {
         }
         p.foot('L', { x: 0.31, z: d - 0.02, yaw: 20 });
         p.foot('R', { x: -0.31 + 0.02 * kick, z: d - 0.04 + 0.05 * kick, y: 0.07 + 0.02 * kick, pitch: 4 - 10 * kick, yaw: 6 });
-        lookWith(p, eyes(t), 0.06, 0);
+        lookWith(p, eyes(u), 0.06, 0);
       };
     })(),
   },
@@ -280,7 +278,7 @@ export const TRADE_CLIPS: Record<string, ClipDef> = {
     fn: (() => {
       // on the knees at the water's edge: the pan goes round and round just under the water, then is tipped away to let the
       // light stuff over its lip, and is looked into
-      const eyes = looks(4.8, [0, 0, 0], [3.4, 0, 0.12]);
+      const eyes = looks(4.8, [0, 0, 0], [3.4, 0, 7]);
       return (p: Pose, t: number, u: number) => {
         const K = p.size, S = small(K), tip = pulse(u, 0.56, 0.66, 0.74, 0.84), rise = pulse(u, 0.6, 0.78, 0.9, 0.99), round = pulse(u, 0, 0.07, 0.5, 0.6), th = t * TAU * 1.25;
         const cx = 0.032 * round * cos(th), cz = 0.03 * round * sin(th), y = 0.3 + 0.13 * rise + 0.01 * round * sin(th + 1), pitch = -0.32 * tip + 0.1 * rise + 0.05 * round * sin(th), roll = 0.06 * round * cos(th);
@@ -294,7 +292,7 @@ export const TRADE_CLIPS: Record<string, ClipDef> = {
           p.foot(side, { x: s * 0.13, z: -0.52 + 0.1 * S, pitch: 75, yaw: -s * 3 });
         }
         p.grip('R', { up: unit([0, pitch, 1]), fwd: unit([-roll, 1, -pitch]) });
-        lookWith(p, eyes(t), 0.1, 0);
+        lookWith(p, eyes(u), 0.1, 0);
       };
     })(),
   },
@@ -369,7 +367,7 @@ export const TRADE_CLIPS: Record<string, ClipDef> = {
     fn: (() => {
       // the gloved fist held out from the body as a perch; the bird looks about, opens its wings and settles, and whoever has
       // it leans off from the wings and then strokes its breast with the back of a finger
-      const b = shifts(7, [2.5, -1], [6, 1]), eyes = looks(7, [0, 0.34, 0.12], [1.4, -0.5, -0.08], [2.4, 0.34, 0.14], [5.9, 0.1, 0]);
+      const b = shifts(7, [2.5, -1], [6, 1]), eyes = looks(7, [0, 16, 5], [1.4, -24, -3], [2.4, 16, 6], [5.9, 4, 0]);
       return (p: Pose, t: number, u: number) => {
         const w = open(t), s = pulse(t, 4.35, 4.95, 5.7, 6.3), br = breath(u, 2), jolt = 0.012 * w * sin(t * 26);
         stand(p);
@@ -384,7 +382,7 @@ export const TRADE_CLIPS: Record<string, ClipDef> = {
         p.arm('R', { ...REST, shrug: 3 * s });
         p.reach('R', { at: mix3([0.1, -0.34, 0.1], [-0.075, 0.12 + 0.035 * sin((t - 4.95) * 7) * s, 0.43], s), space: 'body', point: 'pinch', elbow: [0.9, -0.7, 0], roll: 20, mix: s });
         p.fingers('R', 0.45 + 0.2 * s, lerp(0.4, 0.2, s), 0.5);
-        lookWith(p, eyes(t), 0.4, 0);
+        lookWith(p, eyes(u), 0.4, 0);
       };
     })(),
   },
@@ -427,7 +425,7 @@ export const TRADE_CLIPS: Record<string, ClipDef> = {
     fn: (() => {
       // stood before the rudder with the tiller in the right fist behind the hip: small corrections, the knees giving as the
       // boat does, the eyes ahead and up at the sail
-      const eyes = looks(8, [0, 0, 0], [2.2, 0.2, -0.5], [3.4, 0, 0], [5.6, -0.7, 0], [6.7, 0, 0.05]);
+      const eyes = looks(8, [0, 0, 0], [2.2, 9, -20], [3.4, 0, 0], [5.6, -30, 0], [6.7, 0, 2]);
       return (p: Pose, t: number, u: number) => {
         const k = helm(u), a = u * TAU, sway = sin(a), heave = sin(2 * a + 0.8), th = k * TILLER.over * DEG, br = breath(u, 2);
         p.hips(0.018 * sway, -0.03 - 0.008 * heave, 0.0, 1 + 1.5 * heave, -9 + 5 * k, 1.8 * sway);
@@ -441,7 +439,7 @@ export const TRADE_CLIPS: Record<string, ClipDef> = {
         p.fingers('L', 0.35);
         p.foot('L', { x: 0.17, z: 0.05, yaw: 16 });
         p.foot('R', { x: -0.15, z: -0.03, yaw: 22 });
-        lookWith(p, eyes(t), 0.6, 0);
+        lookWith(p, eyes(u), 0.6, 0);
       };
     })(),
   },

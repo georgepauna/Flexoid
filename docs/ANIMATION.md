@@ -20,7 +20,7 @@ There are no keyframe files. A clip is a function that describes a pose at a tim
 | `src/anim/hang.ts` | gravity on what hangs: `Swing` (every weight on one body, a step at a time), `swingAll` (a clip's frames gone through with it) |
 | `src/anim/layer.ts` | gestures over a gait: `upperBody` / `lowerBody` (a clip's tracks split by bone), `Gestures` (lays one over whatever a mixer plays, by weight) |
 | `src/hold.ts` | the grip points: where they sit in the hand and which way they face (`gripFrame`), the closed hand (`closedHand`, `HandGrip`) and the fist fitted to what is in it (`fistOn`), how big a body's hand is (`handSize`) |
-| `src/props/` | the props the work clips were drawn with (`makeProp`, `PropDef`): each in the held thing's frame, one mesh a colour channel |
+| `src/props/` | the props the work clips were drawn with (`makeProp`, `PropDef`): each in the held thing's frame, one mesh a colour channel. A channel of thin light marks says `ink: false` (the chalk on a board, the strings of a harp): the ink lines round them would cover them |
 | `src/anim/story.ts` | adventure and story clips: talking, feeling, handling things, a fight from guard to defeat; `REST`, `mixArm` |
 | `src/anim/moves.ts` | getting around: turns, roll, slide, crawl, swim, hang, mantle, vault, sitting and waiting poses |
 | `src/anim/social.ts` | gestures, emotions, eating, reading, typing, driving, riding, tool work |
@@ -30,6 +30,8 @@ There are no keyframe files. A clip is a function that describes a pose at a tim
 | `src/anim/worked.ts` | what is done to a part of a thing (`WORKED`: when; `WORKED_PARTS`: which part, how far, in which hand) and what is thrown and caught (`TOSSED`): a crossbow spanned, a musket rammed, a cell changed, a beacon set, a ball dribbled, three juggled; the bellows, the anvil and the cart of older clips too |
 | `src/anim/hearth.ts` | the rest of a house (`HEARTH`): cloth washed, ironed, dusted over, wool spun and knitted, hair combed and a chin shaved, a child rocked (`BABY_BORNE`), tea sipped from a saucer, a bell rung, a paper stamped, meal ground on a quern, a picture painted; each posed to its thing (`tests/trades.test.ts` holds the tool to its work at three sizes) |
 | `src/anim/trades.ts` | the farm, the workshop, the hunt and the water (`TRADES`): butter churned, a furrow ploughed, corn winnowed, a hole bored, a board planed, iron filed, cloth woven, a pot thrown, gold panned, a trap set, a dart thrown with a board, a falcon on the fist, a boat poled and steered; posed to the measures of `props/farm.ts` and `props/trade.ts`, and held to them by `tests/trades.test.ts` |
+| `src/anim/rites.ts` | arms and rites with a movement of their own (`RITES`): a lance couched at the gallop, a rocket off the shoulder, a censer swung, lots cast and read, a rattle shaken, crook and flail held crossed |
+| `src/anim/arts.ts` | play, learning and service (`ARTS`): a ball served, a club swung, a bar pressed; trumpet and pan pipes, a game controller; microscope, blackboard, a drop let fall; a stretcher for two bearers, a placard, a flag planted; held to its things by `tests/trades.test.ts` |
 | `src/anim/afield.ts` | ropes and riders and snow: up a rope and down it, along a line, under a parachute, skis, skates, into the water, onto a horse and off it, behind its rider, on the box of a cart |
 | `src/anim/company.ts` | with others and before them: a waltz (`WALTZ`: how far apart the two stand and the beat), a ring, a folk dance, an auction, a mime's wall; linen folded, a sheep shorn |
 | `src/anim/view.ts` | one's own hands before one's own eyes (group `View`): the gun posed as a thing, frame by frame in metres from between the eyes, and the hands sent to where they are on it (`handOn`), for whichever gun `Workplace.gun` names; what the gun's parts do meanwhile (`works`) |
@@ -43,7 +45,7 @@ There are no keyframe files. A clip is a function that describes a pose at a tim
 | `src/anim/motion.ts` | and for judging them: `clipMotion` (what a clip does with the weight), `LIMITS`, `HELD_UP`, `weightFaults` |
 | `src/carry.ts`, `src/anim/carry.ts` | the carry points (names, what they say of themselves, their mirror images); where a clip takes its thing from on one body (`clipCarry`, `usualCarry`) |
 
-All sets are merged into one table in `clips.ts` (`DEFS`); 454 clips and the T-pose, in nine groups: `Basics`, `Move`, `Traverse`, `Talk`, `Feel`, `Act`, `Work`, `Fight`, `Ranged`.
+All sets are merged into one table in `clips.ts` (`DEFS`); 472 clips and the T-pose, in nine groups: `Basics`, `Move`, `Traverse`, `Talk`, `Feel`, `Act`, `Work`, `Fight`, `Ranged`.
 
 ## A clip
 

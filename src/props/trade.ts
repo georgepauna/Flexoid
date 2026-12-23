@@ -43,7 +43,7 @@ reg({
   ...filed('steam-scifi'),
   channels: { main: { label: 'Body', color: '#d9a520', kind: 'metal' }, trim: { label: 'Ends', color: '#26292d', kind: 'plastic' }, vial: { label: 'Vials', color: '#9fd04a', kind: 'glass' }, lines: { label: 'Lines', color: '#1c1e21', kind: 'plastic' } },
   grip: 'handle',
-  thick: [0.011, 0.027],
+  thick: [0.021, 0.05],
   build({ m, sk, worn }) {
     const Y0 = -0.09, L = 0.6, W = 0.05, T = 0.021;
     box(m('main'), xf([0, Y0 + L / 2, 0]), [T, L, W], sk);
@@ -308,7 +308,7 @@ reg({
   ...filed('ancient medieval-machine norse africa americas'),
   channels: { main: { label: 'Wood', color: '#a5713c', kind: 'plastic' }, yarn: { label: 'Yarn', color: '#8f3b34', kind: 'straw' }, metal: { label: 'Tips', color: '#8d959b', kind: 'metal' } },
   grip: 'handle',
-  thick: [0.0125, 0.015],
+  thick: [0.0285, 0.033],
   build({ m, sk, hand }) {
     const Y = 0.03, L = 0.13;
     sweep(m('main'), [-1, -0.8, -0.45, 0, 0.45, 0.8, 1].map((f) => v3(0, Y + f * L, 0)), (f) => { const k = Math.sqrt(Math.max(0, 1 - (2 * f - 1) ** 2)); return [(0.002 + 0.0125 * k) * hand, (0.002 + 0.0145 * k) * hand]; }, sk, { cols: 8, caps: true, up: new Vector3(1, 0, 0) });
@@ -408,7 +408,7 @@ reg({
   ...filed('modern scifi wasteland'),
   channels: { main: { label: 'Body', color: '#1f6b57', kind: 'plastic' }, trim: { label: 'Grip', color: '#23262a', kind: 'rubber' }, metal: { label: 'Head & guard', color: '#9ba3a9', kind: 'metal' }, disc: { label: 'Disc', color: '#3a3d42', kind: 'felt' } },
   grip: 'handle',
-  thick: 0.0235,
+  thick: 0.048,
   build({ m, sk, hand, worn }) {
     const r = 0.0235 * hand;
     rod(m('main'), sk, r, -0.1, 0.075, { r1: r * 1.06, segs: 12 });
@@ -435,7 +435,7 @@ reg({
   ...filed('machine-scifi wasteland'),
   channels: { main: { label: 'Handles', color: '#c2352e', kind: 'metal' }, grip: { label: 'Grips', color: '#1d1f22', kind: 'rubber' }, metal: { label: 'Jaws', color: '#6d757b', kind: 'metal' } },
   grip: 'handle',
-  thick: [0.0135, 0.02],
+  thick: [0.0225, 0.04],
   build({ m, sk, hand }) {
     for (const s of [-1, 1]) {
       const z = s * 0.0105 * hand;
@@ -558,7 +558,7 @@ reg({
   ...filed('modern scifi wasteland'),
   channels: { main: { label: 'Tube', color: '#cfe0e4', kind: 'glass' }, trim: { label: 'Caps', color: '#8d959b', kind: 'metal' }, core: { label: 'Core', color: '#9a7a5c', kind: 'plastic' }, seam: { label: 'Seams', color: '#4d6a78', kind: 'plastic' }, label: { label: 'Label', color: '#e8e3d2', kind: 'plastic' } },
   grip: 'handle',
-  thick: 0.0165,
+  thick: 0.0285,
   build({ m, sk, hand, worn }) {
     const r = 0.0165 * hand, y0 = -0.075, y1 = 0.195;
     for (const [a, b] of [[y0, y0 + 0.02], [y1 - 0.02, y1]]) { rod(m('trim'), sk, r * 1.1, a, b, { segs: 12 }); for (let i = 0; i < 3; i++) rod(m('trim'), sk, r * 1.16, a + 0.003 + i * 0.006, a + 0.0055 + i * 0.006, { segs: 12 }); }
@@ -789,7 +789,7 @@ reg({
   ...filed('prehistoric ancient medieval-modern wasteland'),
   channels: { main: { label: 'Wood', color: '#a37d4b', kind: 'plastic' }, cut: { label: 'Fresh wood', color: '#d8b983', kind: 'plastic' }, rope: { label: 'Rope', color: '#cbb78c', kind: 'straw' } },
   grip: 'handle',
-  thick: [0.0125, 0.016],
+  thick: [0.026, 0.0325],
   build({ m, sk, hand }) {
     const w = 0.0165 * hand, t = 0.026 * hand;
     cut(m('main'), sk, [[-w, 0.074], [w, 0.074], [w, 0.066], [w * 0.4, 0.052], [w, 0.04], [w * 0.95, -0.07], [0.002, -0.135], [-0.002, -0.135], [-w * 0.95, -0.07]], t, { m: EDGE });
@@ -819,7 +819,7 @@ reg({
     const teeth: [number, number][] = worn >= 3 ? [[0.12, Y - 0.028]] : [[0.17, Y - 0.05], [0.158, Y - 0.036], [0.15, Y - 0.042], [0.138, Y - 0.029], [0.13, Y - 0.034], [0.118, Y - 0.023]];
     cut(m('main'), sk, [[0.01, Y + 0.02], [0.08, Y + 0.012], [0.15, Y - 0.014], [0.2, Y - 0.056], ...teeth, [0.06, Y - 0.012], [0.01, Y - 0.018]], 0.0072, { m: EDGE });
     sweep(m('main'), [v3(0, Y + 0.004, -0.016), v3(0, Y + 0.004, -0.05), v3(0, Y - 0.01, -0.098)], (f): [number, number] => [0.012 + 0.018 * f, 0.0042 - 0.002 * f], sk, { cols: 4, caps: true, up: new Vector3(1, 0, 0) });
-    sweep(m('strap'), [v3(0, Y - 0.03, 0.016), v3(0.03, 0.42, 0.034), v3(0.035, 0.28, 0.04), v3(0.02, 0.17, 0.034), v3(-0.006, 0.17, 0.034), v3(-0.012, 0.3, 0.032), v3(0, Y - 0.03, 0.016)], (): [number, number] => [0.0075, 0.0014], sk, { cols: 4 });
+    sweep(m('strap'), [v3(0, Y - 0.03, 0.016), v3(0.03, 0.42, 0.034), v3(0.035, 0.28, 0.04), v3(0.02, 0.17, 0.034), v3(-0.006, 0.17, 0.034), v3(-0.012, 0.3, 0.032), v3(0, Y - 0.03, 0.016)], (): [number, number] => [0.0075, 0.0014], sk, { up: v3(0, 0, 1), cols: 4 });
   },
 });
 

@@ -79,7 +79,7 @@ export const HEARTH_CLIPS: Record<string, ClipDef> = {
       // and lets go, comes up to the wool and draws it out thinner, a pull and another, while the spindle sinks; and down to twirl again
       const down = curve([[0, 1], [0.1, 1], [0.32, 0], [0.8, 0.06], [0.97, 1], [1, 1]], true);
       const draw = curve([[0, 0], [0.3, 0], [0.42, 1], [0.48, 0.1], [0.6, 1], [0.66, 0.1], [0.78, 1], [0.84, 0.2], [1, 0]], true);
-      const eyes = looks(5, [0, 0.12, -0.7], [1.4, 0.1, 0.05], [4.1, 0.12, -0.7]);
+      const eyes = looks(5, [0, 4, -20], [1.4, 2, 2], [4.1, 4, -20]);
       const rest = shifts(5, [0, -0.5], [2.4, 0.4], [4.4, -0.5]);
       return (p: Pose, t: number, u: number) => {
         const d = clamp(down(u), 0, 1), w = draw(u) * (1 - d), K = p.size, twirl = pulse(u, 0.0, 0.05, 0.07, 0.12);
@@ -98,7 +98,7 @@ export const HEARTH_CLIPS: Record<string, ClipDef> = {
         p.reach('R', { at: at('R', mix3(thread, stick, d), K), space: 'world', point: 'pinch', elbow: [0.9, -0.7 + 0.2 * d, -0.2], roll: lerp(-4, 14 + 40 * twirl, d) });
         p.fingers('R', 0.62, 0.55, 0.45);
         shiftWith(p, rest(t), 0.008);
-        lookWith(p, eyes(t), 0.2, 0);
+        lookWith(p, eyes(u), 0.2, 0);
       };
     })(),
   },
@@ -111,7 +111,7 @@ export const HEARTH_CLIPS: Record<string, ClipDef> = {
     fn: (() => {
       // eight stitches, seated: the right needle in under the left one, round with the yarn, through and off, small and even;
       // the hands go on by themselves while the eyes leave them for somebody across the room, and come back to count
-      const eyes = looks(6.4, [0, 0, 0], [2.9, 0.42, 0.62], [4.9, 0.05, 0.02]);
+      const eyes = looks(6.4, [0, 0, 0], [2.9, 16, 24], [4.9, 1, 1]);
       return (p: Pose, t: number, u: number) => {
         const d = 0.512, n = u * 8 * TAU, a = sin(n), b = cos(n), off = Math.max(0, sin(n - 0.6)), br = breath(u, 2);
         p.hips(0, -d + 0.03, -0.09, -3, 0, 0);
@@ -128,7 +128,7 @@ export const HEARTH_CLIPS: Record<string, ClipDef> = {
         p.fingers('both', 0.9);
         p.foot('L', { x: 0.1, z: d - 0.1, yaw: 8 });
         p.foot('R', { x: -0.095, z: d - 0.02, yaw: 8 });
-        lookWith(p, eyes(t), 0.12, 0);
+        lookWith(p, eyes(u), 0.12, 0);
       };
     })(),
   },
@@ -226,7 +226,7 @@ export const HEARTH_CLIPS: Record<string, ClipDef> = {
     fn: (() => {
       // the child along both forearms, its head in the crook of the left elbow: rocked from foot to foot with a bend of the
       // knees at each end, the face bent over it; a look up, and down again
-      const eyes = looks(5.6, [0, 0.16, 0], [3.1, -0.35, 0.72], [4.3, 0.16, 0]);
+      const eyes = looks(5.6, [0, 4, 0], [3.1, -14, 24], [4.3, 4, 0]);
       return (p: Pose, t: number, u: number) => {
         const a = u * 2 * TAU, s = sin(a), after = sin(a - 0.6), dip = 0.5 - 0.5 * cos(2 * a), br = breath(u, 2);
         stand(p);
@@ -239,7 +239,7 @@ export const HEARTH_CLIPS: Record<string, ClipDef> = {
         p.reach('L', { at: [0.035, -0.262, 0.255], elbow: [0.9, -0.5, -0.1], roll: 72 });
         p.reach('R', { at: [0.075, -0.19, 0.335], elbow: [0.9, -0.6, -0.1], roll: 40 });
         p.fingers('L', 0.34).fingers('R', 0.36);
-        lookWith(p, eyes(t), 0.15, 0);
+        lookWith(p, eyes(u), 0.15, 0);
       };
     })(),
   },
@@ -329,7 +329,7 @@ export const HEARTH_CLIPS: Record<string, ClipDef> = {
       const T = HEARTH.Tea;
       const up = curve([[0, 0], [T.lift - 0.25, 0], [T.sip, 1], [2.45, 1], [2.75, 0.72], [3.0, 0.7], [T.down + 0.4, 0], [6, 0]]);
       const tip = (t: number) => pulse(t, T.sip - 0.12, T.sip + 0.22, 2.2, 2.5);
-      const eyes = looks(6, [0, 0, -0.1], [1.2, 0, -0.55], [2.7, 0.35, 0.18], [4.9, 0, -0.1]);
+      const eyes = looks(6, [0, 0, -4], [1.2, 0, 0], [2.7, 15, 6], [4.9, 0, -4]);
       return (p: Pose, t: number, u: number) => {
         const k = clamp(up(t), 0, 1), s = tip(t), br = breath(u, 2);
         weigh(p, 0.3);
@@ -348,7 +348,7 @@ export const HEARTH_CLIPS: Record<string, ClipDef> = {
         if (k > 0.001) p.reach('R', { at: mix3([onSaucer[0], onSaucer[1] - 0.29, onSaucer[2] - 0.08], [z * way[0] + 0.014, -0.03 + 0.014 * s, 0.046 - z * way[2]], smoothstep(0, 1, k)), space: 'mouth', point: 'grip', elbow: [0.9, -0.8 + 0.3 * k, 0], roll: 10 });
         p.grip('R', { up: unit([0.0, 1, -0.75 * s]), fwd: unit([way[0], 0.0, way[2]]) });
         p.fingers('R', 0.86);
-        lookWith(p, eyes(t), 0.15, 0);
+        lookWith(p, eyes(u), 0.15, 0);
       };
     })(),
   },
