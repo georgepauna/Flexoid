@@ -62,6 +62,7 @@ import {
   WALK_ABOUT,
   WALK_LABELS,
   WALKS,
+  Hologram,
   InkRenderer,
   STYLE_ABOUT,
   modelled,
@@ -94,6 +95,8 @@ interface Saved {
   tab?: string;
   spin?: boolean;
   ink?: boolean;
+  /** Shown as a picture made of light. */
+  holo?: boolean;
   world?: WorldId | null;
   walk?: Walk | null;
   /** The level of the game build shown; null or missing: the full build. */
@@ -131,6 +134,7 @@ function start(resumed: Saved): void {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let spin = saved.spin ?? !calm;
   let inked = saved.ink ?? true;
+  let holo = saved.holo ?? false;
   let talk = false;
   // the face: wearing what the clip asks, blinking, the eyes about; or one expression held; and the eyes kept on whoever looks
   let alive = saved.face ?? true;
@@ -185,7 +189,7 @@ function start(resumed: Saved): void {
   };
   const state = (): Saved => {
     stash();
-    return { config: flex.toJSON(), anim, tab, spin, ink: inked, world, walk, build: level, face: alive, body, bust, wood: wooded, ...(cast ? { cast: keepCast(cast, who) } : {}) };
+    return { config: flex.toJSON(), anim, tab, spin, ink: inked, holo, world, walk, build: level, face: alive, body, bust, wood: wooded, ...(cast ? { cast: keepCast(cast, who) } : {}) };
   };
   let saveTimer = 0;
   const persist = () => {
@@ -226,6 +230,7 @@ function start(resumed: Saved): void {
   const rim = new THREE.DirectionalLight(0xdfe8ff, 0.7);
   rim.position.set(-3, 2.5, -3);
   scene.add(rim);
+  const picture = new Hologram();
   /** The scene lit and inked as the character is drawn; the Ink chip still turns the lines off. */
   let wood: Forest | null = null, woodOf = '';
   const relight = () => {
@@ -602,6 +607,22 @@ function start(resumed: Saved): void {
             },
           },
           'Ink',
+        ),
+        el(
+          'button',
+          {
+            class: 'chip',
+            type: 'button',
+            ariaPressed: String(holo),
+            title: 'Shown as a hologram: a picture made of light, with the room to be seen through it',
+            onclick: () => {
+              holo = !holo;
+              if (!holo) picture.remove();
+              paintMotion();
+              persist();
+            },
+          },
+          'Hologram',
         ),
         el(
           'button',
@@ -1682,6 +1703,8 @@ function start(resumed: Saved): void {
       wood.light(lamp && lampBox.setFromObject(lamp).getCenter(lampAt));
       wood.update(clock.elapsedTime);
     }
+    // (what has been drawn anew since is taken in as well; what is held is passed over)
+    if (holo) for (const f of shown()) picture.add(f.object);
     ink.render(scene, camera);
   });
 

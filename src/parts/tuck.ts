@@ -83,7 +83,8 @@ export function tuckLegs(c: Ctx, b: MeshBuilder): void {
 export function tuckWaist(c: Ctx, b: MeshBuilder): void {
   // (a top with a skirt says only what of it is close to the body)
   const t = c.t.torso, over = c.has('top', 'skirted') ? { from: 0 } : coverOf(c, 'top', 'torso');
-  if (!over) return;
+  // (a bib and its braces go on over the top, unless that has a skirt or is plate: `bib`)
+  if (!over || (c.has('bottom', 'bib') && !c.has('top', 'skirted') && !c.has('top', 'armor'))) return;
   const y = t.sOf(over.from) + (over.from ? 0.012 : -0.02);
   // (the shirt under a jacket or a waistcoat lies closer than one worn alone)
   press(b, t, c.has('top', 'open') ? 0.0062 : 0.009, 0.045, (s) => smoothstep(y, y + 0.012, s));

@@ -1409,7 +1409,8 @@ export class Flexoid extends Figure<ClipName> {
       c.hideEars ||= !!hood.hidesEars;
     }
 
-    if (c.worn.cape?.tags?.includes('hood-up')) {
+    // (a hood that is up, or a veil that falls behind: what is knotted or let down there has no room under it)
+    if (c.worn.cape?.tags?.includes('hood-up') || c.worn.hat?.tags?.includes('hood-up')) {
       c.hoodUp = true;
       if (!c.hideHair && c.hatLine === null) c.hatLine = this.rig.tubes.head.m('ears', -0.02);
     }

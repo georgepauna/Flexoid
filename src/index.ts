@@ -92,6 +92,8 @@ export { InkRenderer, INK_ID, inkRole, inkRoles } from './ink';
 export type { InkBend, InkFinish, InkOptions, InkRole } from './ink';
 export { PaintHold, heldShader, unAces } from './paint';
 export type { PaintHoldOptions } from './paint';
+export { Hologram, hologramShader } from './hologram';
+export type { HologramOptions } from './hologram';
 export { gameSettings, gameMeshes, gameBuffers, tintGame } from './game/data';
 export type { GameOptions, GameBuild, GameData, GameArrays, GameChannel, GameMesh } from './game/data';
 export { serveBuilds, localWorker } from './game/serve';

@@ -127,6 +127,8 @@ export { INK_ID, inkRole, InkRenderer, inkRoles } from './ink';
 export type { InkBend, InkFinish, InkOptions, InkRole } from './ink';
 export { heldShader, PaintHold, unAces } from './paint';
 export type { PaintHoldOptions } from './paint';
+export { Hologram, hologramShader } from './hologram';
+export type { HologramOptions } from './hologram';
 export { cullFigure } from './cull';
 export { resolveStyle, STYLES, styleScene } from './style';
 export type { SceneLook, Style, StyleName, StyleOption } from './style';

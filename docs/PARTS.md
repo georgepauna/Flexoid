@@ -158,10 +158,11 @@ Parts never test each other's ids. They read tags:
 | top, bottom | `armor` | plate thickness (`LAYER.armor`) | everything strapped over it, gloves, mending patches |
 | bottom | `trousers`, `bulky`, `short` | leg coverage and thickness | leg gear, boots, skirts and tails worn over them |
 | bottom | `full` | full in the thigh though not thick all over (knee breeches) | skirts and tails worn over them, which give it the room of `bulky` |
+| bottom | `bib` | has a bib and braces, which go on over the top unless that is `skirted` or `armor` | `tuckWaist` (`tuck.ts`), which lays the waist of other trousers flat under a top |
 | boots | `tall` | shaft reaches the shin | shin gear, trouser tuck |
 | gloves | `cuffed` | cuff over the forearm | bracers, wear |
 | gloves | `onhand` | lies on the bare hand and leaves the fingers out (fingerless gloves) | the body: the hand is drawn without the pads, cords and knuckles that would come through it |
-| cape | `hood-up` | a raised hood | hair, hats |
+| cape, hat | `hood-up` | a raised hood, or a hat with a veil that falls behind | hair (nothing is knotted or let down there), hats |
 | neck, cape, hat | `wound` | wound round the neck, or a hood with a collar of its own | the top: its collar lies down under it (`tuck.ts`) |
 | legs | `wound`, `over` | wound round the shin over the trousers; worn over them down the whole leg | the bottom: its legs are pressed in under it |
 | hat | `closed` | covers the whole face | `CLASHES`: no rigid mask under it |

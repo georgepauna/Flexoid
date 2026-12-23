@@ -46,14 +46,14 @@ const tubeOf = (c: Ctx, tube: Tube | TubeName): Tube => (typeof tube === 'string
 const gapFn = (g: number | Gap): Gap => (typeof g === 'function' ? g : () => g);
 
 /** The channel a light is drawn in: lit, or `dead` (a dark one of the same part) once the piece is torn, and for the odd lamp of a ragged one. */
-function lit(c: Ctx, dead: string, n = 0): string {
+export function lit(c: Ctx, dead: string, n = 0): string {
   return c.torn || (c.ragged && c.rand(40 + n) < 0.3) ? dead : 'glow';
 }
 /** True when a torn piece has lost its n-th optional bit. */
-const lost = (c: Ctx, n: number, chance = 0.5): boolean => c.torn && c.rand(n) < chance;
+export const lost = (c: Ctx, n: number, chance = 0.5): boolean => c.torn && c.rand(n) < chance;
 
 /** A ribbed rubber joint round a tube: rounded ribs with sharp valleys, about `pitch` metres apart. */
-function bellows(c: Ctx, channel: string, tube: Tube | TubeName, t0: number, t1: number, base: number | Gap, depth = 0.006, pitch = 0.015, o: Partial<LoftOpts> = {}): void {
+export function bellows(c: Ctx, channel: string, tube: Tube | TubeName, t0: number, t1: number, base: number | Gap, depth = 0.006, pitch = 0.015, o: Partial<LoftOpts> = {}): void {
   const tb = tubeOf(c, tube);
   const g = gapFn(base);
   const n = Math.max(2, Math.round(((t1 - t0) * tb.length) / pitch));
@@ -110,7 +110,7 @@ const RING: [number, number][] = [[0, 0], [0.1, 1], [0.36, 1], [0.44, 0.6], [0.5
 const ring = (h: number): [number, number][] => RING.map(([k, v]) => [k, v * h]);
 
 /** A flat strip (a light, a tape) lying on a tube along a path of [t, theta]; it sits from `off` to `off + thick`. */
-function strip(c: Ctx, channel: string, tube: Tube | TubeName, path: (f: number) => [number, number], off: number | Gap, halfW = 0.004, n = 12, thick = 0.0024): void {
+export function strip(c: Ctx, channel: string, tube: Tube | TubeName, path: (f: number) => [number, number], off: number | Gap, halfW = 0.004, n = 12, thick = 0.0024): void {
   const tb = tubeOf(c, tube);
   const g = gapFn(off);
   const lift = tb === c.t.torso ? shoulderLift(c) : null;
@@ -134,7 +134,7 @@ function strip(c: Ctx, channel: string, tube: Tube | TubeName, path: (f: number)
 }
 
 /** Panel lines: the outline of a rectangle on a tube, and loose lines, drawn as even strokes. */
-function lines(c: Ctx, channel: string, tube: Tube | TubeName, off: number | Gap, list: Stroke[], width = 0.0017): void {
+export function lines(c: Ctx, channel: string, tube: Tube | TubeName, off: number | Gap, list: Stroke[], width = 0.0017): void {
   strokes(c, channel, tube, off, list, { taper: false, width });
 }
 const rect = (t0: number, t1: number, a0: number, a1: number): Stroke[] => [[t0, t0, a0, a1], [t1, t1, a0, a1], [t0, t1, a0, a0], [t0, t1, a1, a1]];
@@ -147,18 +147,18 @@ function hose(sink: Sink, keys: Vector3[], r: number, skin: Skin | ((p: Vector3,
 }
 
 /** A pipe stub standing on a surface: a flange, a neck and an open mouth. */
-function port(sink: Sink, pos: Vector3, dir: Vector3, r: number, len: number, skin: Skin, cols = 10): void {
+export function port(sink: Sink, pos: Vector3, dir: Vector3, r: number, len: number, skin: Skin, cols = 10): void {
   lathe(sink, [[r * 1.3, 0], [r * 1.3, len * 0.3], [r, len * 0.4], [r, len], [r * 0.65, len], [r * 0.65, len * 0.5]], stand(pos, dir, [1, 1, 1], Math.abs(dir.z) > 0.9 ? Y : Z), skin, { cols });
 }
 
 /** A status light: a bezel with a lens set in it. */
-function lamp(c: Ctx, at: Pt, up: Vector3, w: number, h: number, skin: Skin, housing: string, glow: string, d = 0.004): void {
+export function lamp(c: Ctx, at: Pt, up: Vector3, w: number, h: number, skin: Skin, housing: string, glow: string, d = 0.004): void {
   slab(c.m(housing), at, up, w + 0.007, h + 0.007, d, skin, { square: 0.86, rows: 4, cols: 8 });
   slab(c.m(glow), { p: at.p.clone().addScaledVector(at.n, d * 0.8), n: at.n }, up, w, h, d * 0.55, skin, { square: 0.8, rows: 4, cols: 8 });
 }
 
 /** A bevelled block lying on a surface (squarer than a pouch). */
-function block(sink: Sink, at: Pt, up: Vector3, w: number, h: number, d: number, skin: Skin, square = 0.87): void {
+export function block(sink: Sink, at: Pt, up: Vector3, w: number, h: number, d: number, skin: Skin, square = 0.87): void {
   slab(sink, at, up, w, h, d, skin, { square, rows: 6, cols: 12 });
 }
 

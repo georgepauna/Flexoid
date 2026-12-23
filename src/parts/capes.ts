@@ -117,6 +117,8 @@ export interface CloakSpec {
   noYoke?: boolean;
   /** Extra stand-off, for a second layer over another cloak. */
   over?: number;
+  /** The part of the width that is cloth at all (default [-1, 1]): something slung from one shoulder ends beside the spine. */
+  span?: [number, number];
 }
 
 export interface Cloak {
@@ -218,7 +220,8 @@ export function cloak(c: Ctx, main: string, lining: string, s: CloakSpec): Cloak
     if (drop < 0.3) clear(out, inset ? -inset : 0);
     return out;
   };
-  const cols = c.n(Math.round((rag ? rag.cols : (s.cols ?? 26)) * 1.5));
+  const [a0, a1] = s.span ?? [-1, 1];
+  const cols = c.n(Math.round((rag ? rag.cols : (s.cols ?? 26)) * 1.5 * Math.max(0.5, (a1 - a0) / 2)));
   const rows = Math.max(6, Math.round(lenFull * 21 * c.detail));
   const thick = 0.007;
   const bySkin = (p: Vector3) => skinOf(p.y);
@@ -231,21 +234,21 @@ export function cloak(c: Ctx, main: string, lining: string, s: CloakSpec): Cloak
       const j = Math.round(u * (cols + 2));
       const i = Math.round(v * (rows + 1));
       const lip = j === 0 || j === cols + 2 || i === rows + 1;
-      const a = clamp((j - 1) / cols, 0, 1) * 2 - 1;
+      const a = lerp(a0, a1, clamp((j - 1) / cols, 0, 1));
       point(a, Math.min(1, i / rows), lip ? thick : 0, out);
     },
     bySkin,
     new Vector3(0, 0, -1),
   );
-  sheet(c.m(lining), Math.max(4, Math.round(rows * 0.5)), cols, (u, v, out) => point(u * 2 - 1, v, thick, out), bySkin, new Vector3(0, 0, 1));
+  sheet(c.m(lining), Math.max(4, Math.round(rows * 0.5)), cols, (u, v, out) => point(lerp(a0, a1, u), v, thick, out), bySkin, new Vector3(0, 0, 1));
   if (s.ink) {
     // a pen stroke down every crease, heavy below the shoulders and tapering to nothing above the hem
     const phase = (a: number) => a * Math.PI * s.folds + 0.5 * Math.sin(a * 5.3 + 1.1);
     let n = 0;
     for (let i = 1; i < 400; i++) {
-      const a0 = -1 + (2 * (i - 1)) / 400;
-      const a1 = -1 + (2 * i) / 400;
-      if (Math.floor(phase(a0) / (2 * Math.PI)) === Math.floor(phase(a1) / (2 * Math.PI)) || Math.abs(a1) > 0.93) continue;
+      const b0 = -1 + (2 * (i - 1)) / 400;
+      const b1 = -1 + (2 * i) / 400;
+      if (Math.floor(phase(b0) / (2 * Math.PI)) === Math.floor(phase(b1) / (2 * Math.PI)) || b1 < a0 + 0.07 || b1 > a1 - 0.07) continue;
       const v0 = 0.16 + 0.07 * (n % 2);
       const v1 = 0.93 - 0.1 * ((n + 1) % 2);
       n++;
@@ -253,7 +256,7 @@ export function cloak(c: Ctx, main: string, lining: string, s: CloakSpec): Cloak
         c.m(s.ink),
         Math.max(6, Math.round(rows * 0.6)),
         2,
-        (u, v, out) => point(a1 + (u - 0.5) * 0.03 * Math.pow(Math.sin(Math.PI * Math.min(1, v * 0.85 + 0.15)), 0.7), lerp(v0, v1, v), -0.0012, out),
+        (u, v, out) => point(b1 + (u - 0.5) * 0.03 * Math.pow(Math.sin(Math.PI * Math.min(1, v * 0.85 + 0.15)), 0.7), lerp(v0, v1, v), -0.0012, out),
         bySkin,
         new Vector3(0, 0, -1),
       );

@@ -13,6 +13,11 @@ import { ANTIQUITY_PRESETS } from './parts/antiquity';
 import { ESTATES_PRESETS } from './parts/estates';
 import { FIRSTCITIES_PRESETS } from './parts/firstcities';
 import { HOMELAND_PRESETS } from './parts/homelands';
+import { SALON_PRESETS } from './parts/salon';
+import { CALLINGS_PRESETS } from './parts/callings';
+import { FIXTURE_PRESETS } from './parts/fixtures';
+import { PAGEANT_PRESETS } from './parts/pageant';
+import { BEYOND_PRESETS } from './parts/beyond';
 import { HUNTER_PRESETS } from './parts/hunters';
 import { NILE_PRESETS } from './parts/nile';
 import { SOUTHSEAS_PRESETS } from './parts/southseas';
@@ -404,6 +409,11 @@ export const PRESETS: Record<string, FlexoidConfig> = {
   ...ANTIQUITY_PRESETS,
   ...ESTATES_PRESETS,
   ...HOMELAND_PRESETS,
+  ...SALON_PRESETS,
+  ...CALLINGS_PRESETS,
+  ...FIXTURE_PRESETS,
+  ...PAGEANT_PRESETS,
+  ...BEYOND_PRESETS,
   ...FIRSTCITIES_PRESETS,
   ...NILE_PRESETS,
   ...SOUTHSEAS_PRESETS,
@@ -432,7 +442,7 @@ const AT: Partial<Record<WorldId, string>> = {
   firstcities: 'Cornerking Wallbreaker Moonpriest Bullharper Tabletscribe Brickcarrier Donkeydriver Sealthief Satrapsrider',
   ironage: 'Northman Chieftain ClanMother Shieldman Seer Bard Crofter Spinner Cattlethief Salttrader Forestspear',
   norse: 'Viking Reaver Huscarl Jarl Stemsman Seeress Wolfshead Skald Netmender Keykeeper Exile Furtrader',
-  fantasy: 'Wizard Orc Witch Adventurer Ranger Tuskdoorman Hornedseer',
+  fantasy: 'Wizard Orc Witch Adventurer Ranger Tuskdoorman Hornedseer Nativityangel',
   caravan: 'Caravaneer Wayfinder Coffeeseller Porter Spicer Saltguard Gatecaptain Sanddancer Storyteller Roadmaster Rugseller Wellwoman Muleteer',
   steppe: 'Herder Lancer Hundredcaptain Eaglehunter Horsefiddler Tentmistress Winterfarmer Gatewarden Passrider',
   eastasia: 'Samurai Ronin Shinobi Teamaster Scholar Official Tailor Planter Mountainporter Clogwalker Hatscholar Belllady',
@@ -441,19 +451,20 @@ const AT: Partial<Record<WorldId, string>> = {
   africa: 'Marketwoman Marketqueen Elder Quiltrider Lionhunter Harpkeeper Veiledking Cattleherd Indigodyer Nightpoacher Masquedancer Tailkilt',
   americas: 'Plainsrider Councillor Lookout Rounddancer Relayrunner Loomwoman Maizegrower Canoeman Marketweaver Knottedlord Cottonguard Icereader',
   renaissance: 'Duelist PlagueDoctor Pikeman Cavalier Courtier Dragoon Doublepay Hoopmistress Plainpreacher Horseguard',
-  sail: 'Corsair Commodore Fusilier Magistrate Debutante Governess Reveller Dairymaid Miller Farmer Haymaker Hillpiper',
-  frontier: 'Sheriff Gambler Homesteader Bluecoat Vaquero Plainsdrover',
-  gaslight: 'Belle Housemaid Banker Pitman Innkeeper Wayfarer Smockfisher',
+  sail: 'Corsair Commodore Fusilier Magistrate Debutante Governess Reveller Dairymaid Miller Farmer Haymaker Hillpiper Silkcountess Grenadier Hussar Nightcoachman',
+  frontier: 'Sheriff Gambler Homesteader Bluecoat Vaquero Plainsdrover Saloonsinger',
+  gaslight: 'Belle Housemaid Banker Pitman Innkeeper Wayfarer Smockfisher Promenader Nightbeat',
   gothic: 'Mummy Vampire',
-  interwar: 'Colonel Gendarme Correspondent Skipper Deckhand Flapper',
+  interwar: 'Colonel Gendarme Correspondent Skipper Deckhand Flapper Wardsister Fairwayman Trainguard',
   modern: 'Surveyor Trawlerman',
+  wasteland: 'Bonecollector',
 };
 const FIRST: Record<Theme, WorldId> = { prehistoric: 'stoneage', ancient: 'classical', historic: 'medieval', modern: 'modern', scifi: 'scifi', wasteland: 'wasteland' };
 const BY_THEME: [Theme, string[]][] = [
   ['wasteland', ['Outlaw', 'Scrapper', 'Bruiser', 'Gunslinger', 'Mechanic', 'Nomad', 'Scavenger', 'Liquidator']],
-  ['modern', ['Street', 'Biker', 'Detective', 'Athlete', 'Hiker', 'Boxer', 'Cowboy', ...Object.keys(MODERN_PRESETS)]],
-  ['historic', ['Adventurer', 'Wizard', 'Knight', 'Royal', 'Viking', 'Ranger', 'Orc', ...Object.keys(OTHERFOLK_PRESETS), ...Object.keys(HISTORIC_PRESETS), ...Object.keys(MEDIEVAL_PRESETS), ...Object.keys(ESTATES_PRESETS), ...Object.keys(HOMELAND_PRESETS), ...Object.keys(NORSE_PRESETS), ...Object.keys(SOUTHSEAS_PRESETS), ...Object.keys(AFRICA_PRESETS), ...Object.keys(SOUTHASIA_PRESETS), ...Object.keys(STEPPE_PRESETS), ...Object.keys(AMERICAS_PRESETS), ...Object.keys(CARAVAN_PRESETS), ...Object.keys(NATIONS_PRESETS), ...Object.keys(EMPIRE_PRESETS), ...Object.keys(WAYFARER_PRESETS)]],
-  ['scifi', [...Object.keys(SCIFI_PRESETS), ...Object.keys(FUTURE_PRESETS)]],
+  ['modern', ['Street', 'Biker', 'Detective', 'Athlete', 'Hiker', 'Boxer', 'Cowboy', ...Object.keys(MODERN_PRESETS), ...Object.keys(CALLINGS_PRESETS), ...Object.keys(FIXTURE_PRESETS), ...Object.keys(PAGEANT_PRESETS)]],
+  ['historic', ['Adventurer', 'Wizard', 'Knight', 'Royal', 'Viking', 'Ranger', 'Orc', ...Object.keys(OTHERFOLK_PRESETS), ...Object.keys(HISTORIC_PRESETS), ...Object.keys(MEDIEVAL_PRESETS), ...Object.keys(ESTATES_PRESETS), ...Object.keys(HOMELAND_PRESETS), ...Object.keys(SALON_PRESETS), ...Object.keys(NORSE_PRESETS), ...Object.keys(SOUTHSEAS_PRESETS), ...Object.keys(AFRICA_PRESETS), ...Object.keys(SOUTHASIA_PRESETS), ...Object.keys(STEPPE_PRESETS), ...Object.keys(AMERICAS_PRESETS), ...Object.keys(CARAVAN_PRESETS), ...Object.keys(NATIONS_PRESETS), ...Object.keys(EMPIRE_PRESETS), ...Object.keys(WAYFARER_PRESETS)]],
+  ['scifi', [...Object.keys(SCIFI_PRESETS), ...Object.keys(FUTURE_PRESETS), ...Object.keys(BEYOND_PRESETS)]],
   ['ancient', [...Object.keys(ANCIENT_PRESETS), ...Object.keys(ANTIQUITY_PRESETS), ...Object.keys(IRONAGE_PRESETS), ...Object.keys(FIRSTCITIES_PRESETS), ...Object.keys(NILE_PRESETS)]],
   ['prehistoric', [...Object.keys(PREHISTORIC_PRESETS), ...Object.keys(HUNTER_PRESETS)]],
 ];

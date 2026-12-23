@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { studio } from '../src/studio';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { BearingName, BoneName, CarryId, Cast, CLIP_INFO, ClipProp, cordsOf, HandledKind, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, PaintHold, PaintHoldOptions, handPads, HandShape, PRESETS, InkRenderer, Ragdoll, recolor, Cloth, Locomotion, Planter, PropId, SLEEVED , Workplace } from '../src';
+import { BearingName, BoneName, CarryId, Cast, CLIP_INFO, ClipProp, cordsOf, HandledKind, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, Hologram, HologramOptions, PaintHold, PaintHoldOptions, handPads, HandShape, PRESETS, InkRenderer, Ragdoll, recolor, Cloth, Locomotion, Planter, PropId, SLEEVED , Workplace } from '../src';
 import { forest } from './forest';
 import { REVIVE, Aimer, FirstPerson, makeProp, PROP_IDS, propPart, propSpots, PropPack, propPackData, styleScene } from '../src';
 import { clutter, furniture, KINDS, PROPS, SETS } from './props';
@@ -106,6 +106,8 @@ interface Cell {
   clutter?: boolean | 'marked';
   /** Hold the paint against the light (PaintHold), to see what it does under a hard sun; the sheet's own `paint` is for every cell that does not say. */
   paint?: boolean | PaintHoldOptions;
+  /** Shown as a hologram (Hologram): `true` or its options, at 0 seconds unless they say when. */
+  hologram?: boolean | HologramOptions;
   /** The game-ready build (one mesh, one texture) instead of the full one; an object passes `GameOptions`, a list of them gives it levels. */
   game?: boolean | GameOptions | GameOptions[];
   /** Of a `game` given as a list: the level changed to once the clip, the face and the hands are set, as a game changes it by distance (a list: one after the other). */
@@ -426,6 +428,7 @@ for (const [i, cell] of spec.cells.entries()) {
   const cam0 = { x: Math.sin(((cell.yaw ?? 20) * Math.PI) / 180), z: Math.cos(((cell.yaw ?? 20) * Math.PI) / 180) };
   const paint = cell.paint ?? spec.paint;
   if (paint) new PaintHold(paint === true ? {} : paint).add(cell.glb ? (window as any).__gltf.scene : f.object);
+  if (cell.hologram) new Hologram({ time: 0, flicker: 0, ...(cell.hologram === true ? {} : cell.hologram) }).add(cell.glb ? (window as any).__gltf.scene : f.object);
   if ((cell as any).hide) scene.traverse((o: any) => { if (o.isMesh && new RegExp((cell as any).hide).test(o.name)) o.visible = false; });
   if (cell.wire) scene.traverse((o: any) => { if (o.isMesh && !o.userData.noInk) o.material.wireframe = true; });
   const h = f.rig.params.height;

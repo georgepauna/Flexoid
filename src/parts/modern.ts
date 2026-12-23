@@ -914,7 +914,7 @@ registerPart({
   slot: 'bottom',
   ...filed('steam machine europe frontier | modern wasteland'),
   keeps: { ...FRONT_POCKETS, ...SEAT_POCKETS },
-  tags: ['trousers'],
+  tags: ['trousers', 'bib'],
   label: 'Bib overalls',
   channels: {
     main: { label: 'Denim', color: '#42628f', kind: 'denim' },
@@ -936,7 +936,7 @@ registerPart({
     const open = under && c.has('top', 'open');
     const bib = !under || open;
     const inside = under || c.has('top', 'armor');
-    const base = !c.worn.top ? LAYER.bottom + 0.002 : inside ? LAYER.top + 0.0015 : topLayer(c) + 0.0025;
+    const base = !c.worn.top ? LAYER.bottom + 0.002 : inside ? LAYER.top + 0.0015 : topLayer(c) + 0.004;
     const ease = topEase(c);
     const hips = t.m('hips');
     const dist = (th: number, a: number) => {

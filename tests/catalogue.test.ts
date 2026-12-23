@@ -245,6 +245,23 @@ describe('look', () => {
     expect(middle('broad')).toBeGreaterThan(0.5);
   });
 
+  it('wears a bib over the shirt, and under a coat', () => {
+    // how far the front of a piece stands out at the breastbone, a hand over the waist
+    const front = (f: Flexoid, name: string) => {
+      const p = f.getMeshes(name.split('_')[0] as never).find((m) => m.name === name)!.geometry.getAttribute('position'), y = f.rig.dims.chestY - 0.08;
+      let z = -1;
+      for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i)) < 0.05 && Math.abs(p.getY(i) - y) < 0.015) z = Math.max(z, p.getZ(i));
+      return z;
+    };
+    for (const bottom of ['overalls', 'waders'])
+      for (const [top, over] of [['tee', true], ['longsleeve', true], ['tunic', false]] as const) {
+        const f = new Flexoid({ parts: { top, bottom } }), d = front(f, 'bottom_main') - front(f, 'top_main');
+        if (over) expect(d, `${bottom} over ${top}`).toBeGreaterThan(0.001);
+        else expect(d, `${bottom} under ${top}`).toBeLessThan(0);
+        f.dispose();
+      }
+  });
+
   it('lets clothes share the shoulder with the arm, as the skin does', () => {
     const f = new Flexoid({ parts: { top: 'longsleeve' } });
     // (at the shoulder the arm's skin is on the bone that points with it, `TURN_BONES`, and the trunk's beside the joint on the collar bone)

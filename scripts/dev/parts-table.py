@@ -11,7 +11,7 @@ SLOTS = ['hair', 'beard', 'hat', 'glasses', 'ears', 'mask', 'top', 'bottom', 'bo
 cols = {'core': {}, 'prehistoric': {}, 'ancient': {}, 'historic': {}, 'modern': {}, 'scifi': {}, 'everyday': {}}
 for f in sorted(glob.glob('src/parts/*.ts')):
     name = os.path.basename(f)[:-3]
-    col = name if name in cols else 'everyday' if name in ('casual', 'service', 'sport', 'wayfarer') else 'modern' if name == 'century' else 'prehistoric' if name == 'hunters' else 'ancient' if name in ('ironage', 'nile', 'firstcities', 'antiquity') else 'historic' if name in ('medieval', 'nations', 'norse', 'caravan', 'americas', 'steppe', 'southasia', 'africa', 'southseas', 'estates', 'homelands') else 'scifi' if name == 'future' else 'historic' if name == 'otherfolk' else 'core'
+    col = name if name in cols else 'everyday' if name in ('casual', 'service', 'sport', 'wayfarer', 'callings', 'fixtures') else 'modern' if name in ('century', 'pageant') else 'prehistoric' if name == 'hunters' else 'ancient' if name in ('ironage', 'nile', 'firstcities', 'antiquity') else 'historic' if name in ('medieval', 'nations', 'norse', 'caravan', 'americas', 'steppe', 'southasia', 'africa', 'southseas', 'estates', 'homelands', 'salon') else 'scifi' if name in ('future', 'beyond') else 'historic' if name == 'otherfolk' else 'core'
     for m in re.finditer(r"registerPart\(\{\n  id: '([^']+)',\n  slot: '([^']+)',", open(f, encoding='utf-8').read()):
         cols[col].setdefault(m.group(2), []).append(m.group(1))
     # (hairstyles are registered through a helper)
