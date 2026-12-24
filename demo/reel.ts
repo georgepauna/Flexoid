@@ -1,5 +1,5 @@
 // Dev tool: clips as strips of moments, all from one figure, so that the whole library can be looked through in minutes.
-// A sheet (`sheet.ts`) shows a few pictures as the Workshop draws them; this has no ink and shows how things move.
+// A sheet (`sheet.ts`) shows a few pictures as the page draws them; this has no ink and shows how things move.
 // scripts/reel.cjs drives it: node scripts/reel.cjs outdir [clips,…|group:Work] [--yaw 30] [--config Scrapper] [--n 12] [--rows 6]
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';

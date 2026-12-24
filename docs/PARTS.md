@@ -194,7 +194,7 @@ For rolled sleeves the helpers are in `tops.ts`: `rolled(tags, from?)` is the `v
 
 ## Sliders on a part
 
-A part can have sliders of its own: `shape: { length: { label, min, max, base, about } }` on the definition, asked for as `{ id, shape: { length: 1.3 } }`. Only what is moved off its `base` is kept, so a part left alone says nothing and builds what it always did. A part reads them from `c.worn[slot].shaped` (`wornAs` puts them there), and so does any other part that asks about it: a hat on hair that is made fuller is made again with it. The catalogue, the check of a config, the Workshop's panel and the cast file take them from the definition.
+A part can have sliders of its own: `shape: { length: { label, min, max, base, about } }` on the definition, asked for as `{ id, shape: { length: 1.3 } }`. Only what is moved off its `base` is kept, so a part left alone says nothing and builds what it always did. A part reads them from `c.worn[slot].shaped` (`wornAs` puts them there), and so does any other part that asks about it: a hat on hair that is made fuller is made again with it. The catalogue, the check of a config, the page's panel and the cast file take them from the definition.
 
 Hair is the one slot that uses them. `HAIR_SHAPE` has the nine there are, `TUNES` which style offers which (and a base of its own where the cut starts elsewhere: `wave:0`), and `tune(c, 'volume')` reads one. `line` is applied in `hairline`, `volume` to every scalp as it is finished, `locks` and `mess` in `cover`, `comb` and `hangRing`; a style only has to do something itself for what is its own (`length`, `fringe`, `tie`, `part`). A slider at its base must change nothing.
 

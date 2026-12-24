@@ -20,8 +20,8 @@ android {
         applicationId = "dev.flexoid.preview"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 2
+        versionName = "0.2"
         // where the latest build of the page is published (the `preview` workflow)
         buildConfigField("String", "SITE", "\"https://georgepauna.github.io/Flexoid/preview/\"")
     }

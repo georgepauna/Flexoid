@@ -1,14 +1,15 @@
 // Two characters on one clock, placed against each other, with the distance between chosen points of them read out:
 // the bench for what two people do together.
 import * as THREE from 'three';
-import { BoneName, ClipMark, ClipName, CLIP_GROUPS, CLIP_INFO, LEADS, reachEnd, reachTo, Response, RESPONSES } from '../../src';
+import { BoneName, ClipMark, ClipName, CLIP_GROUPS, CLIP_INFO, getProp, LEADS, PropId, reachEnd, reachTo, Response, RESPONSES } from '../../src';
 import { PROPS } from '../props';
 import type { Actor } from './actor';
 import type { App, View } from './app';
-import { filterLabel, filterMenu, randomise } from './filter';
-import { choice, presetItem, stepPreset } from './lists';
+import { randomise } from './filter';
+import { chips, choice, stepPreset } from './lists';
 import { gridFloor } from './stage';
-import { Action, el, Item, Menu, Option } from './ui';
+import { anyone } from './steps';
+import { Action, Block, el, Option, Page, Tool } from './ui';
 
 /** A point of a figure to measure from or to: a hand is its grip point, the middle of the fist. */
 type Point = 'handR' | 'handL' | BoneName;
@@ -56,11 +57,14 @@ const cm = (m: number) => `${(m * 100).toFixed(0)} cm`;
 export class Duo implements View {
   name = 'duo';
   label = 'Duo';
+  icon = 'duo' as const;
+  place = 'play' as const;
+  private open: 'does' | 'who' | 'placing' = 'does';
   private root = new THREE.Group();
   private ring = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.46, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#f2c230', toneMapped: false }));
   private line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: '#15181c', depthTest: false }));
   private tag = el('div', 'tag');
-  private place = [{ pos: new THREE.Vector3(-0.45, 0, 0), yaw: Math.PI / 2 }, { pos: new THREE.Vector3(0.45, 0, 0), yaw: -Math.PI / 2 }];
+  private spots = [{ pos: new THREE.Vector3(-0.45, 0, 0), yaw: Math.PI / 2 }, { pos: new THREE.Vector3(0.45, 0, 0), yaw: -Math.PI / 2 }];
   private facing = true;
   private loop = true;
   /** Seconds B waits after A starts. */
@@ -99,11 +103,11 @@ export class Duo implements View {
     return [this.app.actor(0), this.app.actor(1)];
   }
   private get gap(): number {
-    return this.place[0].pos.distanceTo(this.place[1].pos);
+    return this.spots[0].pos.distanceTo(this.spots[1].pos);
   }
   /** The two moved along the line between them until they are this far apart. */
   private setGap(d: number): void {
-    const [a, b] = this.place, mid = a.pos.clone().add(b.pos).multiplyScalar(0.5);
+    const [a, b] = this.spots, mid = a.pos.clone().add(b.pos).multiplyScalar(0.5);
     const dir = b.pos.clone().sub(a.pos);
     if (dir.lengthSq() < 1e-6) dir.set(1, 0, 0);
     dir.normalize();
@@ -123,6 +127,8 @@ export class Duo implements View {
       a.onEnd = (_clip, who) => (this.done[who === this.actors[0] ? 0 : 1] = true);
     }
     hud.overlay.append(this.tag);
+    stage.inset = { top: 44, bottom: 52 };
+    stage.scaleTo(1);
     stage.minDist = 0.6;
     stage.maxDist = 16;
     this.set(this.lead, this.pick);
@@ -130,6 +136,7 @@ export class Duo implements View {
   }
   leave(): void {
     this.app.stage.scene.remove(this.root);
+    this.app.stage.inset = { top: 0, bottom: 0 };
     this.giveBack();
     for (const key of this.reached) reachEnd(this.actors[+key[0]].flex, key[1] as Hand);
     this.reached.clear();
@@ -145,8 +152,8 @@ export class Duo implements View {
 
   private frame(snap = false): void {
     const { stage } = this.app, [a, b] = this.actors, h = Math.max(a.height, b.height);
-    const mid = this.place[0].pos.clone().add(this.place[1].pos).multiplyScalar(0.5).setY(h * 0.5);
-    stage.place(snap ? 0 : stage.goal.yaw, 0.12, h * 2.5 + this.gap, mid, snap);
+    const mid = this.spots[0].pos.clone().add(this.spots[1].pos).multiplyScalar(0.5).setY(h * 0.5);
+    stage.place(snap ? 0 : stage.goal.yaw, 0.12, stage.fit(this.gap + 1.1 * h, h * 1.16), mid, snap);
   }
 
   /** Both from the start of their clips, B after its wait. */
@@ -199,7 +206,7 @@ export class Duo implements View {
     const out: Option[] = [];
     for (const g of CLIP_GROUPS) {
       const of = LEADS.filter((c) => CLIP_INFO[c].group === g);
-      if (of.length) out.push({ label: g, head: true }, ...of.map((c) => ({ label: CLIP_INFO[c].label, current: c === this.lead, pick: () => this.set(c) })));
+      if (of.length) out.push({ label: g, head: true }, ...of.map((c) => ({ label: CLIP_INFO[c].label, pic: `clip:${c}`, current: c === this.lead, pick: () => this.set(c) })));
     }
     return out;
   }
@@ -247,7 +254,7 @@ export class Duo implements View {
       const to = new THREE.Vector3();
       plans.forEach((plan, k) => {
         if (k === 0 && this.response.as !== 'join') return;
-        const me = [a, b][k], other = [a, b][1 - k], s = other.height / 1.75, yaw = this.place[k].yaw, theirs = this.place[1 - k].yaw;
+        const me = [a, b][k], other = [a, b][1 - k], s = other.height / 1.75, yaw = this.spots[k].yaw, theirs = this.spots[1 - k].yaw;
         for (const m of plan) {
           if (m.strike) continue;
           me.grip(m.hand, p);
@@ -332,15 +339,15 @@ export class Duo implements View {
 
   private eyed = [new THREE.Vector3(), new THREE.Vector3()];
   update(dt: number, sim: number): void {
-    const { input, stage, hud } = this.app, [a, b] = this.actors, i = this.app.active, me = this.place[i];
+    const { input, stage, hud } = this.app, [a, b] = this.actors, i = this.app.active, me = this.spots[i];
     // the stick moves the one that has the pad, over the floor as the camera sees it
     const cy = stage.now.yaw, v = 0.9 * dt;
     me.pos.x += (Math.cos(cy) * input.lx + Math.sin(cy) * input.ly) * v;
     me.pos.z += (-Math.sin(cy) * input.lx + Math.cos(cy) * input.ly) * v;
     if (this.facing && this.gap > 0.01) {
-      const d = this.place[1].pos.clone().sub(this.place[0].pos);
-      this.place[0].yaw = Math.atan2(d.x, d.z);
-      this.place[1].yaw = this.place[0].yaw + Math.PI;
+      const d = this.spots[1].pos.clone().sub(this.spots[0].pos);
+      this.spots[0].yaw = Math.atan2(d.x, d.z);
+      this.spots[1].yaw = this.spots[0].yaw + Math.PI;
     }
     for (const t of input.taps) {
       // a finger on a figure gives it the pad
@@ -352,12 +359,12 @@ export class Duo implements View {
     const comes = this.response.comes;
     if (comes && sim > 0 && this.hold[1] <= 0 && b.clip === this.response.clip) {
       const want = (comes * (a.height + b.height)) / 3.5, step = (CLIP_INFO[b.clip].speed ?? 1.3) * (b.height / 1.75) * sim;
-      if (this.gap - step > want) this.place[1].pos.addScaledVector(this.place[0].pos.clone().sub(this.place[1].pos).normalize(), step);
+      if (this.gap - step > want) this.spots[1].pos.addScaledVector(this.spots[0].pos.clone().sub(this.spots[1].pos).normalize(), step);
       else b.play('Idle', { fade: 0.25 });
     }
     [a, b].forEach((x, k) => {
-      x.root.position.copy(this.place[k].pos);
-      x.root.rotation.y = this.place[k].yaw;
+      x.root.position.copy(this.spots[k].pos);
+      x.root.rotation.y = this.spots[k].yaw;
       // each has its eyes on the other's
       x.eyesOn = [b, a][k].eyes(this.eyed[k]);
       const wait = Math.min(this.hold[k], sim);
@@ -372,7 +379,7 @@ export class Duo implements View {
     const shots = [a, b].map((x) => !CLIP_INFO[x.clip].loop && x.clip !== 'TPose');
     if (this.loop && shots.some(Boolean) && shots.every((s, k) => !s || this.done[k]) && (this.again += sim) > 0.7) this.restart();
     this.ring.position.set(me.pos.x, 0.008, me.pos.z);
-    const mid = this.place[0].pos.clone().add(this.place[1].pos).multiplyScalar(0.5);
+    const mid = this.spots[0].pos.clone().add(this.spots[1].pos).multiplyScalar(0.5);
     stage.goal.target.x = mid.x;
     stage.goal.target.z = mid.z;
 
@@ -412,7 +419,7 @@ export class Duo implements View {
   who(): string {
     const [a, b] = this.actors;
     const one = (x: Actor) => `${x.tag} ${x.preset ?? 'custom'} · ${CLIP_INFO[x.clip].label} ${x.time.toFixed(2)}`;
-    return `${one(a)}   |   ${one(b)}${this.said}`;
+    return this.measuring ? `${one(a)}   |   ${one(b)}${this.said}` : '';
   }
 
   actions(): Action[] {
@@ -422,8 +429,8 @@ export class Duo implements View {
       { keys: ['b'], label: `Has the pad: ${me.tag}`, run: () => ((app.active = 1 - app.active), app.changed()) },
       { keys: ['y'], label: 'Both from the start', run: () => this.restart() },
       { keys: ['x'], label: 'Random', run: () => randomise(me) },
-      { keys: ['l1'], label: `A: ${CLIP_INFO[this.lead].label}`, run: () => this.set(LEADS[(LEADS.indexOf(this.lead) + 1) % LEADS.length]), hold: () => ({ title: 'A does', list: () => this.leads() }) },
-      { keys: ['r1'], label: `B: ${CLIP_INFO[this.response.clip].label}`, run: () => this.set(this.lead, (this.pick + 1) % RESPONSES[this.lead].length), hold: () => ({ title: `B, to ${CLIP_INFO[this.lead].label}`, list: () => this.responses() }) },
+      { keys: ['l1'], label: `A: ${CLIP_INFO[this.lead].label}`, run: () => this.set(LEADS[(LEADS.indexOf(this.lead) + 1) % LEADS.length]) },
+      { keys: ['r1'], label: `B: ${CLIP_INFO[this.response.clip].label}`, run: () => this.set(this.lead, (this.pick + 1) % RESPONSES[this.lead].length) },
       app.paused ? { keys: ['left', 'right'], label: 'Frame', repeat: true, run: (d) => this.stepFrame(d) } : { keys: ['left', 'right'], label: `Preset of ${me.tag}`, repeat: true, run: (d) => stepPreset(me, d) },
       { keys: ['down', 'up'], label: 'Nearer, further', repeat: true, run: (d) => this.setGap(this.gap + d * 0.02) },
       { keys: ['l3'], label: `Speed ${app.speed}×`, run: () => app.slower(), on: app.speed !== 1 },
@@ -433,29 +440,59 @@ export class Duo implements View {
     ];
   }
 
-  menu(): Menu {
-    const app = this.app, me = this.actors[app.active], spot = this.place[app.active];
-    const props = ['', ...Object.keys(PROPS)];
-    const items: Item[] = [
-      choice('Has the pad', [0, 1], app.active, (i) => ((app.active = i), app.changed()), (i) => 'AB'[i]),
-      presetItem(me, `Preset of ${me.tag}`),
-      { kind: 'sub', label: 'Random from', value: filterLabel(), menu: () => filterMenu(me, () => app.changed()) },
-      { kind: 'pick', label: 'A does', value: CLIP_INFO[this.lead].label, step: (d) => this.set(LEADS[(LEADS.indexOf(this.lead) + d + LEADS.length) % LEADS.length]), list: () => this.leads() },
-      { kind: 'pick', label: 'B responds', value: `${CLIP_INFO[this.response.clip].label} · ${AS[this.response.as]}`, step: (d) => this.set(this.lead, (this.pick + d + RESPONSES[this.lead].length) % RESPONSES[this.lead].length), list: () => this.responses() },
-      choice(`Right hand of ${me.tag}`, props, me.props.R ?? '', (p) => (me.setProps({ ...me.props, R: p || undefined }), this.restart(), app.changed()), (p) => p || 'Empty'),
-      { kind: 'do', label: 'Both from the start', run: () => this.restart() },
-      { kind: 'head', label: 'Placing' },
-      { kind: 'range', label: 'Apart', value: +this.gap.toFixed(2), min: 0.15, max: 4, step: 0.05, set: (v) => this.setGap(v), show: (v) => cm(v) },
-      { kind: 'range', label: 'B waits', value: +this.delay.toFixed(2), min: -1, max: 2.5, step: 0.05, set: (v) => ((this.delay = v), app.changed()), show: (v) => `${v.toFixed(2)} s` },
-      { kind: 'toggle', label: 'Face each other', on: this.facing, flip: () => ((this.facing = !this.facing), app.changed()) },
-      ...(this.facing ? [] : [{ kind: 'range', label: `Turn ${me.tag}`, value: Math.round(THREE.MathUtils.radToDeg(spot.yaw)), min: -180, max: 180, step: 5, set: (v: number) => ((spot.yaw = THREE.MathUtils.degToRad(v)), app.changed()), show: (v: number) => `${v}°` } as Item]),
-      { kind: 'toggle', label: 'Hands meet, blows land', on: this.reaching, flip: () => ((this.reaching = !this.reaching), app.changed()) },
-      { kind: 'toggle', label: 'Go round together', on: this.loop, flip: () => ((this.loop = !this.loop), app.changed()) },
-      { kind: 'toggle', label: 'Show a distance', on: this.measuring, flip: () => ((this.measuring = !this.measuring), app.changed()) },
-      ...(this.measuring ? [choice('Measure', [-1, ...MEASURES.map((_, i) => i)], this.measure, (i) => ((this.measure = i), (this.least = { d: Infinity, t: 0 }), app.changed()), (i) => (i < 0 ? 'Whatever is nearest' : MEASURES[i].label))] : []),
-      { kind: 'do', label: `Dress ${me.tag} in the wardrobe`, run: () => app.show('wardrobe') },
-      app.displayMenu(),
+  resized(): void {
+    this.frame();
+  }
+  deck(): { label: string; at: number } {
+    const [a, b] = this.actors;
+    return { label: `${CLIP_INFO[this.lead].label} · ${CLIP_INFO[this.response.clip].label}`, at: Math.min(1, this.clock / Math.max(a.duration, b.duration + Math.max(0, this.delay), 0.1)) };
+  }
+  /** Both at a moment of what they do together. */
+  scrub(u: number): void {
+    const [a, b] = this.actors, t = u * Math.max(a.duration, b.duration + Math.max(0, this.delay));
+    a.seek(Math.max(0, t + Math.min(0, this.delay)));
+    b.seek(Math.max(0, t - Math.max(0, this.delay)));
+    this.hold = [0, 0];
+    this.clock = t;
+  }
+  tools(): Tool[] {
+    const app = this.app;
+    return [
+      { icon: 'again', label: 'Both from the start', run: () => this.restart() },
+      { icon: 'dice', label: 'Two new people', run: () => this.actors.forEach(randomise) },
+      { icon: 'whole', label: 'Both in the picture', run: () => this.frame() },
+      { icon: 'spin', label: 'Go round together', on: this.loop, run: () => ((this.loop = !this.loop), app.changed()) },
     ];
-    return { title: 'Duo', items };
+  }
+
+  page(): Page {
+    const app = this.app, me = this.actors[app.active], spot = this.spots[app.active], o = this.open, to = (x: typeof o) => () => void (this.open = x);
+    const flip = (label: string, on: boolean, run: () => void, note?: string): Block => ({ kind: 'toggle', label, note, on, flip: () => (run(), app.changed()) });
+    const which = chips('Of the two', [0, 1], app.active, (i) => ((app.active = i), app.changed()), (i) => `${'AB'[i]}: ${this.actors[i].preset ?? 'their own'}`);
+    const things = ['', ...Object.keys(PROPS)];
+    const blocks: Block[] =
+      o === 'who' ? [which, ...anyone(app, me)]
+      : o === 'placing' ? [
+        { kind: 'range', label: 'Apart', value: +this.gap.toFixed(2), min: 0.15, max: 4, step: 0.05, set: (v) => this.setGap(v), show: (v) => cm(v) },
+        { kind: 'range', label: 'B waits', value: +this.delay.toFixed(2), min: -1, max: 2.5, step: 0.05, set: (v) => ((this.delay = v), app.changed()), show: (v) => `${v.toFixed(2)} s` },
+        flip('Hands meet, blows land', this.reaching, () => (this.reaching = !this.reaching), 'The arms go the rest of the way'),
+        flip('Go round together', this.loop, () => (this.loop = !this.loop)),
+        flip('Face each other', this.facing, () => (this.facing = !this.facing)),
+        which,
+        ...(this.facing ? [] : [{ kind: 'range', label: `Turn ${me.tag}`, value: Math.round(THREE.MathUtils.radToDeg(spot.yaw)), min: -180, max: 180, step: 5, set: (v: number) => ((spot.yaw = THREE.MathUtils.degToRad(v)), app.changed()), show: (v: number) => `${v}°` } as Block]),
+        { kind: 'pick', label: `Right hand of ${me.tag}`, value: me.props.R ? (getProp(me.props.R as PropId)?.label ?? me.props.R) : 'Empty', step: (d) => this.give(me, things[(things.indexOf(me.props.R ?? '') + d + things.length) % things.length]), list: () => things.map((p) => ({ label: p ? (getProp(p as PropId)?.label ?? p) : 'Empty', pic: p ? `thing:${p}` : undefined, current: (me.props.R ?? '') === p, pick: () => this.give(me, p) })) },
+        flip('Show a distance', this.measuring, () => (this.measuring = !this.measuring)),
+        ...(this.measuring ? [choice('Measure', [-1, ...MEASURES.map((_, i) => i)], this.measure, (i) => ((this.measure = i), (this.least = { d: Infinity, t: 0 }), app.changed()), (i) => (i < 0 ? 'Whatever is nearest' : MEASURES[i].label))] : []),
+      ]
+      : [
+        { kind: 'chips', label: `A: ${CLIP_INFO[this.lead].label}. What B does`, options: this.responses() },
+        { kind: 'tiles', shape: 'square', options: this.leads() },
+      ];
+    return { title: 'Duo', strip: [{ label: 'What they do', current: o === 'does', pick: to('does') }, { label: 'Who they are', current: o === 'who', pick: to('who') }, { label: 'How they stand', current: o === 'placing', pick: to('placing') }], blocks };
+  }
+  private give(a: Actor, thing: string): void {
+    a.setProps({ ...a.props, R: thing || undefined });
+    this.restart();
+    this.app.changed();
   }
 }

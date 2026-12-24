@@ -8,7 +8,7 @@ import { Player, Show } from './cues';
 import { SceneDef, SCENES } from './scenes';
 import type { StageSet } from './set';
 import { SKY } from './stage';
-import { Action, el, Menu } from './ui';
+import { Action, Block, el, Page, Tool } from './ui';
 
 /** One scene as it stands in the view: its place, its cast as far as it is made, and the show once all are there. */
 interface Playing {
@@ -23,9 +23,15 @@ interface Playing {
 /** The side of a face painted for a scene, pixels: fine enough for a head that fills the picture, and a second and a half each on a handheld. */
 const FACE = 768;
 
+/** Who is in it, for whoever chooses a scene (a crowd has no names). */
+const cast = (d: SceneDef) => Object.values(d.names).filter((n) => n.trim()).join(', ');
+
 export class Scene implements View {
   name = 'scene';
-  label = 'Scene';
+  label = 'Scenes';
+  icon = 'scene' as const;
+  place = 'play' as const;
+  film = true;
   private now: Playing | null = null;
   /** Which of the scenes is played. */
   picked = 0;
@@ -36,12 +42,13 @@ export class Scene implements View {
   look: { from: THREE.Vector3; at: THREE.Vector3; fov: number } | null = null;
   private loop = true;
   private held = 0;
-  private line = el('div', 'line');
+  private line = el('div', 'said');
   /** What a scene lays over its picture: black for a cut to black, and the bars of a picture wider than the screen. */
   private black = el('div', 'black');
   private mattes = [el('div', 'matte top'), el('div', 'matte low')];
   private wide = { from: new THREE.Vector3(), at: new THREE.Vector3(), fov: 30 };
   private said = '';
+  private shotShown = -1;
   private shown = false;
   private light: { key: number; env: number; rim: number } | null = null;
 
@@ -109,6 +116,8 @@ export class Scene implements View {
     if (i < names.length) {
       const name = names[i], actor = new Actor(n.def.casting[name], this.app.settings.level, n.def.names[name], false);
       actor.rest = null;
+      // (not to be seen before all are there and stand where the scene has them)
+      actor.root.visible = false;
       n.set.root.add(actor.root);
       n.players.push({ name, actor, body: n.cast.add(actor.flex, { root: actor.root, play: (clip, opts) => actor.play(clip, opts) }) });
       this.app.hud.toast(`${n.def.names[name]} (${i + 1}/${names.length})`);
@@ -123,6 +132,7 @@ export class Scene implements View {
       this.app.hud.toast(`${n.def.names[p.name]}'s face (${n.faces + 1}/${names.length})`);
       return void p.actor.fine(FACE, 40).then(done, done);
     }
+    for (const p of n.players) p.actor.root.visible = true;
     const staged = n.def.stage(n.set);
     staged.furnish?.(Object.fromEntries(n.players.map((p) => [p.name, p])));
     this.show = new Show(n.cast, n.players, staged.sheet, staged.length, staged.begin);
@@ -137,6 +147,7 @@ export class Scene implements View {
     this.shown = true;
     this.raise();
     hud.overlay.append(...this.mattes, this.black, this.line);
+    stage.scaleTo(1);
     stage.minDist = 0.6;
     stage.maxDist = 14;
     stage.place(0.5, 0.25, 8, new THREE.Vector3(0, 1, 0), true);
@@ -175,6 +186,7 @@ export class Scene implements View {
     this.wide.from.copy(seen.from);
     this.wide.at.copy(seen.at);
     this.wide.fov = over > 1 ? 2 * Math.atan(Math.tan((seen.fov * Math.PI) / 360) * over) * (180 / Math.PI) : seen.fov;
+    if (s.view.shot !== this.shotShown) (this.shotShown = s.view.shot), this.app.changed();
     stage.shot = this.free ? null : this.wide;
     this.lit(this.now!.set);
     this.black.style.opacity = String(this.free ? 0 : s.black);
@@ -187,8 +199,20 @@ export class Scene implements View {
   }
 
   who(): string {
-    const s = this.show;
-    return s ? `${SCENES[this.picked].title}: ${s.view.name}  ·  ${s.time.toFixed(1)} / ${s.length} s` : 'building the cast…';
+    return '';
+  }
+  deck(): { label: string; at: number | null } {
+    const s = this.show, title = SCENES[this.picked].title;
+    return s ? { label: `${title}: ${s.view.name}`, at: Math.min(1, s.time / s.length) } : { label: `${title}: the cast is coming`, at: null };
+  }
+  scrub(u: number): void {
+    if (this.show) this.seek(u * this.show.length);
+  }
+  tools(): Tool[] {
+    return [
+      { icon: 'again', label: 'From the top', run: () => this.seek(0) },
+      { icon: 'near', label: 'Your own camera', on: this.free, run: () => ((this.free = !this.free), this.app.changed()) },
+    ];
   }
 
   actions(): Action[] {
@@ -201,18 +225,15 @@ export class Scene implements View {
     ];
   }
 
-  menu(): Menu {
-    const s = this.show;
-    return {
-      title: 'Scene',
-      items: [
-        { kind: 'pick', label: 'Scene', value: SCENES[this.picked].title, step: (d) => this.pick(this.picked + d), list: () => SCENES.map((d, i) => ({ label: d.title, current: i === this.picked, pick: () => this.pick(i) })) },
-        { kind: 'do', label: 'From the top', run: () => this.seek(0) },
-        { kind: 'pick', label: 'Shot', value: s ? s.view.name : '…', step: (d) => this.cut(d), list: () => (s ? s.shots.map((c, i) => ({ label: `${c.t.toFixed(1)}  ${c.shot.name ?? `shot ${i + 1}`}`, current: i === s.view.shot, pick: () => this.seek(c.t + 0.02) })) : []) },
-        { kind: 'toggle', label: 'Own camera', on: this.free, flip: () => ((this.free = !this.free), this.app.changed()) },
-        { kind: 'toggle', label: 'Again when it ends', on: this.loop, flip: () => ((this.loop = !this.loop), this.app.changed()) },
-        this.app.displayMenu(),
-      ],
-    };
+  page(): Page {
+    const s = this.show, def = SCENES[this.picked];
+    const blocks: Block[] = [
+      { kind: 'chips', label: 'Scene', options: SCENES.map((d, i) => ({ label: d.title, note: cast(d), current: i === this.picked, pick: () => this.pick(i) })) },
+      { kind: 'head', label: def.title, note: `With ${cast(def)}.` },
+      ...(s ? [{ kind: 'chips', label: 'Shots', options: s.shots.map((c, i) => ({ label: `${c.t.toFixed(0)} s  ${c.shot.name ?? `shot ${i + 1}`}`, current: i === s.view.shot, pick: () => this.seek(c.t + 0.02) })) } as Block] : [{ kind: 'note', label: 'The cast is being dressed, one after another.' } as Block]),
+      { kind: 'toggle', label: 'Your own camera', note: 'Go round the scene while it plays', on: this.free, flip: () => ((this.free = !this.free), this.app.changed()) },
+      { kind: 'toggle', label: 'Again when it ends', on: this.loop, flip: () => ((this.loop = !this.loop), this.app.changed()) },
+    ];
+    return { title: 'Scenes', blocks };
   }
 }

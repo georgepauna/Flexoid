@@ -1,9 +1,9 @@
 import { Flexoid, FlexoidConfig } from '../src';
 
 /**
- * A cast file: a file of named people (a game's, say), opened in the Workshop to be tuned one after another and
+ * A cast file: a file of named people (a game's, say), opened in the page (demo/preview/take.ts) to be tuned one after another and
  * written back as it was but for whoever was changed. (Not the library's `Cast`, which is who acts in a scene.) Nothing here touches the page, so the tests run it in Node, and nothing in the
- * library knows of it: a cast is a thing of the Workshop.
+ * library knows of it: a cast is a thing of the page.
  *
  * Two shapes of file are read, and each is written back in its own:
  *
@@ -133,7 +133,7 @@ export function overlayOf(raw: FlexoidConfig, edited: FlexoidConfig, say: (c: Fl
   return { with: d, exact: gives(d) };
 }
 
-/** A person as tuned in the Workshop. */
+/** A person as tuned in the page. */
 export interface Tuned {
   preset: string | null;
   mood: string | null;
@@ -184,7 +184,7 @@ export function readCast(text: string, file: string, presets: Record<string, Fle
     }
   } else {
     // one character's config has names too, and they are not people
-    if (Object.keys(root).some((k) => ['body', 'colors', 'face', 'parts'].includes(k))) throw new Error('this is one character, not a cast; the Config button takes it');
+    if (Object.keys(root).some((k) => ['body', 'colors', 'face', 'parts'].includes(k))) throw new Error('this is one character, not a cast; The description takes it');
     for (const [name, entry] of Object.entries(root)) {
       if (!isObj(entry)) throw new Error(`"${name}" is not a config; a cast is { "people": [ … ] }, or a name for every config`);
       people.push({ name, preset: null, mood: null, entry, now: null });

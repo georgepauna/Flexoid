@@ -1,4 +1,4 @@
-// A scene of the preview played headless from the top, with stand-in actors (the bodies, not the Workshop's level of
+// A scene of the preview played headless from the top, with stand-in actors (the bodies, not the page's level of
 // detail): each performer's changes of state as they come, and anyone still on the way after 8 s, which is a walk
 // that will not arrive. A check for the acting API that the tests do not make: npx tsx scripts/dev/scene-run.ts [name]
 // (`breakfast` if none is named; the names are `SCENES` in demo/preview/scenes.ts).

@@ -2,13 +2,17 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Flexoid Preview</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Flexoid</title>
+<meta name="description" content="Make, dress and move people and animals for games: every garment, coat and clip is code.">
+<meta name="claude:search" content="A character creator in the look of an inked comic, with the 3D figure always in view. Pick one of hundreds of people or animals, change body, face, hair, clothes and colours, play animations, and save the result as a GLB model for a game. There is also a small world to walk around in, two figures face to face, and short filmed scenes. Also known as an avatar maker, dress-up tool or character customizer.">
 <link rel="stylesheet" href="./preview/preview.css">
 </head>
 <body>
-<canvas id="view"></canvas>
-<div id="ui"></div>
+<div id="app">
+<main id="stage"><canvas id="view"></canvas></main>
+<aside id="panel" aria-label="What to choose"></aside>
+</div>
 <script type="module" src="./preview/main.ts"></script>
 </body>
 </html>

@@ -18,7 +18,7 @@ const { chromium } = require('playwright');
   await page.goto(`http://localhost:${process.env.PORT || 5173}/preview.html`);
   await page.waitForFunction(() => window.app && window.app.views && window.app.views.length, null, { timeout: 60000 });
   await page.evaluate((scene) => { window.app.show('scene'); if (scene) window.app.view.pick(scene); window.app.pause(true); }, process.env.SCENE || '');
-  await page.addStyleTag({ content: '.bar, .stats, .actions, .ticker, .toast, .dock, .side { display: none !important; }' });
+  await page.addStyleTag({ content: '#panel, .bar, .stats, .ticker, .toast, .deck, .tools, .hints, .glass, .who { display: none !important; }' });
   await page.waitForFunction(() => window.app.view.ready, null, { timeout: 120000 });
   const shots = [];
   for (const spec of times.split(/\s+/).filter(Boolean)) {

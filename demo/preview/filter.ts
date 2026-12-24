@@ -2,11 +2,11 @@
 // for anybody. One filter for the whole page, kept between visits. With nothing set, anything goes with anything.
 import {
   asked, belongs, Culture, CULTURE_LABELS, CULTURES, culturesIn, Era, ERA_LABELS, ERAS, filings, Genre, GENRE_LABELS, GENRES, genresIn, labelOf, listParts, listProps, PartDef, presetGroupsIn, randomConfig,
-  Setting, SLOTS, Walk, WALK_LABELS, WALKS, WORLD_IDS, worldHolds, WorldId, WORLDS,
+  Setting, SLOTS, Walk, WALK_ABOUT, WALK_LABELS, WALKS, WORLD_IDS, worldHolds, WorldId, WORLDS,
 } from '../../src';
 import type { Actor } from './actor';
-import { choice } from './lists';
-import type { Item, Menu } from './ui';
+import { chips } from './lists';
+import type { Block, Option, Page } from './ui';
 
 interface Filter {
   world: WorldId | null;
@@ -54,10 +54,6 @@ const parts = (s: Setting | null): PartDef[] => SLOTS.flatMap((slot) => listPart
 export function holds(s: Setting | null = setting()): { parts: number; presets: number; things: number } {
   return { parts: parts(s).length, presets: presetGroupsIn(s).reduce((n, g) => n + g.names.length, 0), things: listProps({ among: s }).length };
 }
-const count = (s: Setting | null, things = true) => {
-  const h = holds(s);
-  return `${h.parts} parts · ${h.presets} people${things ? ` · ${h.things} things` : ''}`;
-};
 
 let seed = Math.floor(Math.random() * 1e6);
 /** A new character from what the filter leaves: each drawn from one world, and where the world has every culture in it, from one of them. */
@@ -69,48 +65,45 @@ export function anything(actor: Actor): void {
   actor.setConfig(randomConfig(++seed));
 }
 
-/** The rows that set the filter. `changed` redraws what shows it. */
-export function filterMenu(actor: Actor, changed: () => void): Menu {
+/** The page that sets the filter. Everything that is listed is narrowed with it: people, clothes, things to hold. */
+export function filterPage(actor: Actor, changed: () => void): Page {
   const put = (c: Partial<Filter>) => (set(c), changed());
-  const s = setting();
-  const w = filter.world ? WORLDS[filter.world] : null;
+  const s = setting(), w = filter.world ? WORLDS[filter.world] : null;
   // an era or a culture is counted with everything else as it is set now
   const withEra = (era: Era | null): Setting => ({ world: filter.world, era, culture: filter.culture, genres: filter.genres });
-  const withCulture = (culture: Culture | null): Setting => ({ world: filter.world, era: filter.era, culture, genres: filter.genres });
-  const eras = asked(withCulture(null))?.eras ?? [];
+  const eras = asked({ world: filter.world, era: filter.era, culture: null, genres: filter.genres })?.eras ?? [];
   /** The parts that are the dress of a culture, in the eras asked. */
   const ownOf = (c: Culture) => parts({ era: [...eras], culture: c, genres: filter.genres }).filter((p) => filings(p).some((f) => f.cultures?.includes(c) && belongs(f, { era: [...eras], genres: 'all' }))).length;
-  const more = (g: Genre) => parts({ ...(s ?? {}), genres: [...new Set([...filter.genres, g])] }).filter((p) => genresIn(p)?.includes(g)).length;
-  const items: Item[] = [
-    { kind: 'head', label: `${filterLabel()}: ${count(s)}` },
-    { kind: 'do', label: 'Random from this', run: () => randomise(actor) },
-    {
-      kind: 'pick',
-      label: 'World',
-      value: w ? w.label : 'Any',
-      step: (d) => put({ world: [null, ...WORLD_IDS][([null, ...WORLD_IDS].indexOf(filter.world) + d + WORLD_IDS.length + 1) % (WORLD_IDS.length + 1)], era: null, culture: null, genres: [] }),
-      list: () => [
-        { label: `Any  ·  ${count(null, false)}`, current: !filter.world, pick: () => put({ world: null, era: null, culture: null, genres: [] }) },
-        ...[true, false].flatMap((standing) => [
-          { label: standing ? 'With a wardrobe of their own' : 'Mostly in what anyone wears', head: true },
-          ...WORLD_IDS.filter((id) => worldHolds(id).standing === standing).map((id) => ({
-            label: `${WORLDS[id].label}  ·  ${count({ world: id }, false)}${standing ? '' : ` · ${worldHolds(id).own} its own`}`,
-            current: filter.world === id,
-            // a world is its own eras, cultures and genres: what was set apart goes
-            pick: () => put({ world: id, era: null, culture: null, genres: [...WORLDS[id].genres] }),
-          })),
-        ]),
-      ],
-    },
-    choice<Era | null>('Era', [null, ...ERAS], filter.era, (era) => put({ era }), (e) => (e ? `${ERA_LABELS[e]}  ·  ${parts(withEra(e)).length} parts` : w ? `As the world: ${w.eras.map((x) => ERA_LABELS[x]).join(', ')}` : 'Any')),
-    choice<Culture | null>('Culture', [null, ...CULTURES], filter.culture, (culture) => put({ culture }), (c) => (c ? `${CULTURE_LABELS[c]}  ·  ${ownOf(c)} its own` : w?.cultures.length ? `As the world: ${w.cultures.map((x) => CULTURE_LABELS[x]).join(', ')}` : 'Any, one to a person')),
-    // (with nothing else set everything is in already, fantasy and horror with it)
-    ...(s ? GENRES : []).map((g): Item => ({ kind: 'toggle', label: `${GENRE_LABELS[g]}  ·  ${more(g)} more`, on: filter.genres.includes(g), flip: () => put({ genres: filter.genres.includes(g) ? filter.genres.filter((x) => x !== g) : [...filter.genres, g] }) })),
-    choice<Walk | null>('Walk of life', [null, ...WALKS], filter.walk, (walk) => put({ walk }), (x) => (x ? WALK_LABELS[x] : 'Anybody, any body')),
-    { kind: 'do', label: 'Clear the filter', run: () => put({ ...NONE }) },
-    { kind: 'do', label: 'Random from everything', value: 'whatever is set here', run: () => anything(actor) },
-  ];
-  return { title: 'Random from', items };
+  const h = holds(s);
+  return {
+    title: 'Narrow it down',
+    blocks: [
+      { kind: 'head', label: filterLabel(), note: `${h.parts} things to wear, ${h.presets} people, ${h.things} things to hold. Lists and Surprise me keep to it.` },
+      { kind: 'bar', options: [{ label: 'Surprise me', pick: () => randomise(actor) }, { label: 'Clear', off: !s && !filter.walk, pick: () => put({ ...NONE }) }] },
+      worlds(put),
+      chips<Era | null>('Era', [null, ...ERAS], filter.era, (era) => put({ era }), (e) => (e ? ERA_LABELS[e] : w ? 'As the world' : 'Any'), (e) => (e ? `${parts(withEra(e)).length} things to wear` : undefined)),
+      chips<Culture | null>('Culture', [null, ...CULTURES], filter.culture, (culture) => put({ culture }), (c) => (c ? CULTURE_LABELS[c] : w?.cultures.length ? 'As the world' : 'Any, one to a person'), (c) => (c ? `${ownOf(c)} things of its own` : undefined)),
+      // (with nothing else set everything is in already, fantasy and horror with it)
+      ...(s ? [{ kind: 'chips' as const, label: 'And with it', options: GENRES.map((g) => ({ label: GENRE_LABELS[g], current: filter.genres.includes(g), pick: () => put({ genres: filter.genres.includes(g) ? filter.genres.filter((x) => x !== g) : [...filter.genres, g] }) })) }] : []),
+      chips<Walk | null>('Surprise me makes', [null, ...WALKS], filter.walk, (walk) => put({ walk }), (x) => (x ? WALK_LABELS[x] : 'Anybody'), (x) => (x ? WALK_ABOUT[x] : undefined)),
+      { kind: 'do', label: 'Surprise me from everything', value: 'whatever is set', run: () => anything(actor) },
+    ],
+  };
+}
+/** A world is its own eras, cultures and genres: what was set apart goes. */
+const toWorld = (id: WorldId | null): Partial<Filter> => ({ world: id, era: null, culture: null, genres: id ? [...WORLDS[id].genres] : [] });
+export const setWorld = (id: WorldId | null): void => set(toWorld(id));
+const worlds = (put: (c: Partial<Filter>) => void): Block => ({
+  kind: 'chips',
+  label: 'World',
+  options: [null, ...WORLD_IDS].map((id) => ({ label: id ? WORLDS[id].label : 'Everything', note: id ? `${worldHolds(id).parts} things to wear, ${worldHolds(id).own} its own` : undefined, current: filter.world === id && (!!id || !setting()), pick: () => put(toWorld(id)) })),
+});
+/** The worlds along the top of a page. */
+export const worldStrip = (changed: () => void): Option[] => (worlds((c) => (set(c), changed())) as Extract<Block, { kind: 'chips' }>).options;
+/** Who of the ready-made people the filter leaves; null: all of them. */
+export function peopleIn(): Set<string> | undefined {
+  const s = setting();
+  return s ? new Set(presetGroupsIn(s).flatMap((g) => g.names)) : undefined;
 }
 
 /** The dress of the filter's cultures alone, for a world that has them: what a row of the outfit can say is "its own". */

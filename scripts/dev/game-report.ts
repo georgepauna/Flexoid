@@ -24,7 +24,7 @@ const atlas = option('--atlas');
 if (atlas) game.atlas = Number(atlas);
 const bones = option('--bones');
 if (bones === 'few') game.bones = 'few';
-// level 0 is the full build as it stands; the others are measured against the Workshop's usual density
+// level 0 is the full build as it stands; the others are measured against the page's usual density
 const detail = game.lod === 0 ? 1 : 0.6;
 const label = game.lod === undefined ? 'game' : `level ${game.lod}`;
 const CLIPS: ClipName[] = ['Idle', 'Walk', 'Run', 'Sneak', 'Carry', 'Jump', 'Sit', 'Crouch', 'Sleep', 'Wave', 'Talk', 'Nod', 'PickUp', 'Interact', 'Give', 'Eat', 'Drink', 'Chop', 'Dig', 'Gather'];

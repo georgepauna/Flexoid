@@ -150,7 +150,7 @@ interface Spec {
   h: number;
   cells: Cell[];
   bg?: string;
-  /** A game's light in place of the Workshop's: 'aces' for ACES Filmic tone mapping (otherwise Neutral) and its exposure, the lamp's strength and place, the room's strength. */
+  /** A game's light in place of the page's own: 'aces' for ACES Filmic tone mapping (otherwise Neutral) and its exposure, the lamp's strength and place, the room's strength. */
   tone?: 'aces';
   exposure?: number;
   key?: number;
@@ -158,7 +158,7 @@ interface Spec {
   env?: number;
   /** Lit and shot as a photographer's portrait: the studio round it (`studio`), everything drawn four times as fine and brought down. */
   photo?: boolean;
-  /** Every cell lit and inked as its own style asks (`styleScene`), as the Workshop does. */
+  /** Every cell lit and inked as its own style asks (`styleScene`), as the page does. */
   styled?: boolean;
   /** With `styled`: a place to stand in instead of the plain floor (`forest.ts`). */
   stage?: 'forest';
@@ -194,7 +194,7 @@ for (const [i, cell] of spec.cells.entries()) {
   const key = new THREE.DirectionalLight(0xffffff, spec.key ?? 1.15);
   key.position.set(...(spec.keyPos ?? [3.5, 4.2, 2.5]));
   key.castShadow = true;
-  // (the Workshop's own shadows, or a sheet shows a face another light fell on)
+  // (the page's own shadows, or a sheet shows a face another light fell on)
   key.shadow.mapSize.set(2048, 2048);
   Object.assign(key.shadow.camera, { left: -2.2, right: 2.2, top: 3.2, bottom: -1, near: 0.5, far: 12 });
   key.shadow.bias = -0.0004;

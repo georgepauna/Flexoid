@@ -12,6 +12,7 @@ const { chromium } = require('playwright');
   await page.goto(`http://localhost:${process.env.PORT || 5173}/preview.html`);
   await page.waitForFunction(() => window.app && window.app.views && window.app.views.length, null, { timeout: 60000 });
   await page.evaluate(() => { window.app.show('world'); });
+  await page.addStyleTag({ content: '#panel, .bar, .tools, .glass, .hints { display: none !important; }' });
   await page.waitForTimeout(2500);
   for (const step of script.split(';').map((s) => s.trim()).filter(Boolean)) {
     const [verb, ...rest] = step.split(' '), arg = rest.join(' ');

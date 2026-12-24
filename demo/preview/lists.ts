@@ -1,24 +1,10 @@
-// The presets and the clips in the order they are flicked through, and the menu rows and steps that choose among them.
-import { ClipName, CLIP_GROUPS, CLIP_INFO, CONDITIONS, Flexoid, PRESET_GROUPS, PRESETS, WorldId } from '../../src';
+// The people and the clips in the order they are listed, the steps through them, and the blocks that choose among plain values.
+import { ClipName, CLIP_GROUPS, CLIP_INFO, ClipGroup, Flexoid, PRESET_GROUPS, PRESETS, WorldId } from '../../src';
 import type { Actor } from './actor';
-import type { Chip, Item, Option } from './ui';
+import type { Block, Option } from './ui';
 
 export const PRESET_LIST: { name: string; world: WorldId; label: string }[] = PRESET_GROUPS.flatMap((g) => g.names.map((name) => ({ name, world: g.world, label: g.label })));
 export const CLIP_LIST: ClipName[] = CLIP_GROUPS.flatMap((g) => Flexoid.animations.filter((n) => CLIP_INFO[n].group === g));
-
-/** Chips with a heading before each group, and which chip is which entry. */
-function grouped<T>(list: T[], group: (t: T) => string, label: (t: T) => string, img: boolean): { chips: Chip[]; at: number[] } {
-  const chips: Chip[] = [], at: number[] = [];
-  let last = '';
-  for (const t of list) {
-    if (group(t) !== last) chips.push({ label: (last = group(t)), head: true });
-    at.push(chips.length);
-    chips.push({ label: label(t), img: img ? '' : undefined });
-  }
-  return { chips, at };
-}
-export const presetChips = () => grouped(PRESET_LIST, (p) => p.label, (p) => p.name, true);
-export const clipChips = () => grouped(CLIP_LIST, (c) => CLIP_INFO[c].group, (c) => CLIP_INFO[c].label, false);
 
 const wrap = (i: number, n: number) => ((i % n) + n) % n;
 
@@ -29,62 +15,46 @@ export function stepPreset(actor: Actor, d: number): void {
   const i = PRESET_LIST.findIndex((p) => p.name === actor.preset);
   setPreset(actor, PRESET_LIST[i < 0 ? 0 : wrap(i + d, PRESET_LIST.length)].name);
 }
-/** To the first preset of the next world, or of the one before. */
-export function stepWorld(actor: Actor, d: number): void {
-  const i = Math.max(0, PRESET_LIST.findIndex((p) => p.name === actor.preset));
-  const g = PRESET_GROUPS.findIndex((x) => x.world === PRESET_LIST[i].world);
-  setPreset(actor, PRESET_GROUPS[wrap(g + d, PRESET_GROUPS.length)].names[0]);
+export function setClip(actor: Actor, name: ClipName): void {
+  actor.gesture(null);
+  actor.play(name);
 }
 export function stepClip(actor: Actor, d: number): void {
-  actor.gesture(null);
-  actor.play(CLIP_LIST[wrap(CLIP_LIST.indexOf(actor.chosen) + d, CLIP_LIST.length)]);
-}
-export function stepWear(actor: Actor, d = 1): void {
-  actor.change((f) => f.setCondition(CONDITIONS[wrap(CONDITIONS.indexOf(f.getCondition()) + d, CONDITIONS.length)]), true);
+  setClip(actor, CLIP_LIST[wrap(CLIP_LIST.indexOf(actor.chosen) + d, CLIP_LIST.length)]);
 }
 
-export function presetItem(actor: Actor, label = 'Preset'): Item {
-  return {
-    kind: 'pick',
-    label,
-    value: actor.preset ?? 'custom',
-    step: (d) => stepPreset(actor, d),
-    list: () => {
-      const out: Option[] = [];
-      for (const g of PRESET_GROUPS) {
-        out.push({ label: g.label, head: true });
-        for (const name of g.names) out.push({ label: name, current: name === actor.preset, pick: () => setPreset(actor, name) });
-      }
-      return out;
-    },
-  };
+/** The ready-made people as pictures, world by world; `among`: only these. */
+export function people(current: string | null, pick: (name: string) => void, among?: Set<string>): Option[] {
+  const out: Option[] = [];
+  for (const g of PRESET_GROUPS) {
+    const names = g.names.filter((n) => !among || among.has(n));
+    if (names.length) out.push({ label: g.label, head: true }, ...names.map((name) => ({ label: name, pic: `people:${name}`, current: name === current, pick: () => pick(name) })));
+  }
+  return out;
 }
-export function clipItem(actor: Actor, label = 'Clip', only?: (c: ClipName) => boolean): Item {
-  const list = only ? CLIP_LIST.filter(only) : CLIP_LIST;
-  return {
-    kind: 'pick',
-    label,
-    value: CLIP_INFO[actor.chosen].label,
-    step: (d) => (actor.gesture(null), actor.play(list[wrap(list.indexOf(actor.chosen) + d, list.length)])),
-    list: () => {
-      const out: Option[] = [];
-      for (const g of CLIP_GROUPS) {
-        out.push({ label: g, head: true });
-        for (const c of list) if (CLIP_INFO[c].group === g) out.push({ label: CLIP_INFO[c].label, current: c === actor.chosen, pick: () => (actor.gesture(null), actor.play(c)) });
-      }
-      return out;
-    },
-  };
+export const clipOption = (c: ClipName, current: boolean, pick: () => void): Option => ({ label: CLIP_INFO[c].label, pic: `clip:${c}`, current, pick });
+/** Clips as pictures, under a heading for each group they are of. */
+export function clips(list: readonly ClipName[], current: ClipName | null, pick: (c: ClipName) => void): Option[] {
+  const out: Option[] = [];
+  for (const g of CLIP_GROUPS) {
+    const of = list.filter((c) => CLIP_INFO[c].group === g);
+    if (of.length) out.push({ label: g, head: true }, ...of.map((c) => clipOption(c, c === current, () => pick(c))));
+  }
+  return out;
+}
+export const ofGroup = (g: ClipGroup): ClipName[] => CLIP_LIST.filter((c) => CLIP_INFO[c].group === g);
+
+export function presetItem(actor: Actor, label: string): Block {
+  return { kind: 'pick', label, value: actor.preset ?? 'Their own', step: (d) => stepPreset(actor, d), list: () => people(actor.preset, (n) => setPreset(actor, n)) };
 }
 /** A row that goes through a list of plain values. */
-export function choice<T>(label: string, options: readonly T[], current: T, set: (v: T) => void, show: (v: T) => string = String, swatch?: (v: T) => string): Item {
+export function choice<T>(label: string, options: readonly T[], current: T, set: (v: T) => void, show: (v: T) => string = String): Block {
   const i = options.indexOf(current);
-  return {
-    kind: 'pick',
-    label,
-    value: i < 0 ? show(current) : show(options[i]),
-    swatch: swatch?.(current),
-    step: (d) => set(options[wrap(i + d, options.length)]),
-    list: () => options.map((o) => ({ label: show(o), current: o === current, swatch: swatch?.(o), pick: () => set(o) })),
-  };
+  return { kind: 'pick', label, value: show(i < 0 ? current : options[i]), step: (d) => set(options[wrap(i + d, options.length)]), list: () => options.map((o) => ({ label: show(o), current: o === current, pick: () => set(o) })) };
 }
+/** The same few values, all in sight. */
+export function chips<T>(label: string | undefined, options: readonly T[], current: T, set: (v: T) => void, show: (v: T) => string = String, about?: (v: T) => string | undefined, line = false): Block {
+  return { kind: 'chips', label, line, options: options.map((o) => ({ label: show(o), note: about?.(o), current: o === current, pick: () => set(o) })) };
+}
+/** 'lightBrown' as it is read: 'Light brown'. */
+export const capital = (s: string): string => s.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase()).replace(/ [A-Z]/g, (c) => c.toLowerCase());

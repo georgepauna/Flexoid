@@ -88,7 +88,7 @@ const AREAS = [
   [/^scripts\/dev\/through\.ts$/, ['catalogue: look: keeps the seat of the trousers', 'catalogue: look: hangs a coat']],
   // a test that changed is run itself; the rest (demo, docs, scripts, the app) has no test: `npm run typecheck`
   [/^tests\/(\w+)\.test\.ts$/, (m) => [m[1]]],
-  // (the one part of the Workshop that is logic and no page: a cast file read, tuned and written back)
+  // (the one part of the page that is logic and no picture: a cast file read, tuned and written back)
   [/^demo\/castfile\.ts$/, ['castfile']],
   [/^(demo|docs|scripts|android|\.claude|\.github|\.vscode)\/|^[^/]+\.(md|html|json|ts|cjs|mjs)$|^\.[^/]+$/, []],
 ];

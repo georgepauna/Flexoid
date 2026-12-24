@@ -1,4 +1,4 @@
-// Every species there is, in the order the Workshop shows them in within their group.
+// Every species there is, in the order the page shows them in within their group.
 import './dog';
 import './cat';
 import './rabbit';

@@ -9,7 +9,7 @@ const BIT = Object.fromEntries(BUTTONS.map((b, i) => [b, 1 << i])) as Record<But
 /** The keyboard as a pad: WASD the left stick, IJKL the right, the arrows the cross. */
 const KEYS: Record<string, Button> = {
   Space: 'a', Escape: 'b', Backspace: 'b', KeyX: 'x', KeyY: 'y', KeyQ: 'l1', KeyE: 'r1', KeyF: 'l3', KeyR: 'r3',
-  Enter: 'start', Tab: 'select', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+  Enter: 'start', KeyM: 'select', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
 };
 const DEAD = 0.16;
 const dead = (v: number) => (Math.abs(v) < DEAD ? 0 : (Math.sign(v) * (Math.abs(v) - DEAD)) / (1 - DEAD));
@@ -22,8 +22,8 @@ export class Input {
   ry = 0;
   lt = 0;
   rt = 0;
-  /** What was used last: the hints on screen follow it. */
-  mode: 'pad' | 'touch' = 'touch';
+  /** What was used last: the hints on screen follow it. `keys`: the keyboard, standing in for the pad. */
+  mode: 'pad' | 'keys' | 'touch' = 'touch';
   /** Fingers on the picture since the last frame: a drag in pixels, a pinch as a factor, two fingers moved up or down. */
   dragX = 0;
   dragY = 0;
@@ -52,12 +52,16 @@ export class Input {
       this.native = { axes, bits };
       this.hits |= hits;
     };
-    // a button that has the focus would be pressed by the keys that stand in for the pad
-    document.addEventListener('focusin', (e) => e.target instanceof HTMLButtonElement && e.target.blur());
+    // a button that was clicked would keep the focus, and be pressed again by the keys that stand in for the pad; one that Tab has gone to keeps it
+    document.addEventListener('pointerup', () => setTimeout(() => document.activeElement instanceof HTMLButtonElement && document.activeElement.blur()));
     addEventListener('keydown', (e) => {
-      if (e.target instanceof HTMLInputElement) return;
+      const t = e.target as HTMLElement;
+      if (e.ctrlKey || e.metaKey || e.altKey || t.matches('textarea, input:not([type=range])')) return;
+      if (t.matches('button') && (e.code === 'Space' || e.code === 'Enter')) return;
+      if (t.matches('input') && e.code.startsWith('Arrow')) return;
       if (KEYS[e.code] || /^Key[WASDIJKLZC]$/.test(e.code)) e.preventDefault();
       this.keys.add(e.code);
+      if (KEYS[e.code] && !e.repeat) this.hits |= BIT[KEYS[e.code]];
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
@@ -67,7 +71,7 @@ export class Input {
     document.body.append(this.knob);
     surface.addEventListener('pointerdown', (e) => {
       surface.setPointerCapture(e.pointerId);
-      const stick = this.thumb && this.mode === 'touch' && e.pointerType === 'touch' && e.clientX < innerWidth * 0.4 && ![...this.pointers.values()].some((p) => p.stick);
+      const box = surface.getBoundingClientRect(), stick = this.thumb && this.mode === 'touch' && e.pointerType === 'touch' && e.clientX - box.left < box.width * 0.5 && ![...this.pointers.values()].some((p) => p.stick);
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), stick });
       this.mode = 'touch';
       if (stick) {
@@ -111,7 +115,10 @@ export class Input {
         this.knob.hidden = true;
         this.knob.style.setProperty('--x', '0px');
         this.knob.style.setProperty('--y', '0px');
-      } else if (e.type === 'pointerup' && performance.now() - p.t < 300 && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) < 10) this.taps.push({ x: e.clientX, y: e.clientY });
+      } else if (e.type === 'pointerup' && performance.now() - p.t < 300 && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) < 10) {
+        const box = surface.getBoundingClientRect();
+        this.taps.push({ x: e.clientX - box.left, y: e.clientY - box.top });
+      }
     };
     surface.addEventListener('pointerup', up);
     surface.addEventListener('pointercancel', up);
@@ -124,11 +131,12 @@ export class Input {
 
   /** Once a frame, before anything reads the state. */
   poll(dt: number): void {
-    let bits = 0;
+    let bits = this.hits & ~this.now;
+    // (let go and pressed again within one long frame: up for this one, down in the next)
+    const twice = (this.hits &= this.now);
     const ax = [0, 0, 0, 0, 0, 0];
     if (this.native) {
-      bits |= this.native.bits | (this.hits & ~this.now);
-      this.hits = 0;
+      bits |= this.native.bits;
       this.native.axes.forEach((v, i) => (ax[i] = v));
     } else if (navigator.getGamepads) {
       for (const pad of navigator.getGamepads()) {
@@ -143,14 +151,16 @@ export class Input {
     const k = (code: string) => (this.keys.has(code) ? 1 : 0);
     for (const code of this.keys) if (KEYS[code]) bits |= BIT[KEYS[code]];
     const key = [k('KeyD') - k('KeyA'), k('KeyS') - k('KeyW'), k('KeyL') - k('KeyJ'), k('KeyK') - k('KeyI'), k('KeyZ'), k('KeyC')];
-    const padded = bits !== 0 || ax.some((v) => Math.abs(v) > 0.5) || key.some((v) => v !== 0);
-    if (padded) this.mode = 'pad';
+    const keyed = this.keys.size > 0 && (key.some((v) => v !== 0) || [...this.keys].some((c) => KEYS[c]));
+    if (keyed) this.mode = 'keys';
+    else if (bits !== 0 || ax.some((v) => Math.abs(v) > 0.5)) this.mode = 'pad';
     this.lx = dead(ax[0]) + key[0] + this.stick.x;
     this.ly = dead(ax[1]) + key[1] + this.stick.y;
     this.rx = dead(ax[2]) + key[2];
     this.ry = dead(ax[3]) + key[3];
     this.lt = Math.max(ax[4], key[4], bits & BIT.l2 ? 1 : 0);
     this.rt = Math.max(ax[5], key[5], bits & BIT.r2 ? 1 : 0);
+    bits &= ~twice;
     this.before = this.now;
     this.now = bits;
     this.again = 0;

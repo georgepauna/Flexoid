@@ -17,7 +17,7 @@ const LIST = `{
   ]
 }
 `;
-/** Open someone as the Workshop does: build what the file asks for, and keep what the character says back. */
+/** Open someone as the page does: build what the file asks for, and keep what the character says back. */
 function show(cast: ReturnType<typeof readCast>, name: string) {
   const p = cast.people.find((q) => q.name === name)!;
   const config = say(castConfig(cast, p, PRESETS));

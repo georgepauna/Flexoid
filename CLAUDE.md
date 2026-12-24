@@ -9,7 +9,7 @@ Flexoid is a procedural, rigged, animated humanoid in TypeScript + three.js. The
 | `docs/WEAR.md` | wear levels: fading, grime, tearing, and how a part cooperates |
 | `docs/INTERACTION.md` | the character in the world: contacts, planted feet, stairs, ladders, ledges, carrying, and what is designed for blows and crowds |
 | `docs/ANIMATION.md` | the pose language, how a body with weight moves, adding a clip, baking, the cape |
-| `docs/DEVELOPMENT.md` | commands, looking at renders, tests, export, building the Workshop |
+| `docs/DEVELOPMENT.md` | commands, looking at renders, tests, export, the page (`demo/preview/`) and its app |
 | `docs/ANIMALS.md` | animals (`src/animals/`, the door `flexoid/animals`): writing a species, its coat, its clips and what it wears |
 | `docs/STATUS.md` | what exists, known weak spots, ideas not built |
 
@@ -17,13 +17,12 @@ Flexoid is a procedural, rigged, animated humanoid in TypeScript + three.js. The
 
 ```bash
 npm ci
-npm run dev -- --port 5173 --strictPort   # Workshop at /, contact sheets at /sheet.html
+npm run dev -- --port 5173 --strictPort   # the page at /preview.html, contact sheets at /sheet.html
 npm run typecheck                          # must stay clean
 npm run test:touched                       # the tests of what has changed since the last commit
 npx vitest run -t "every top"              # one test by name; `npx vitest run tests/wear.test.ts` one file
 npm run export -- Knight out.glb           # GLB from a preset or a saved config
-npm run build:demo                         # the Workshop as static files in dist-demo/
-npm run build:preview                      # the preview page (demo/preview, /preview.html in dev) in dist-preview/; android/ wraps it
+npm run build:preview                      # the page (demo/preview, /preview.html in dev) in dist-preview/; android/ wraps it
 ```
 
 ## Things that will save you time
@@ -41,6 +40,7 @@ npm run build:preview                      # the preview page (demo/preview, /pr
 - **Hands and arms do not go through each other or the chest.** The solver makes room (`apart` in `src/anim/pose.ts`), but a pose that asks two hands to one place still looks wrong: `npx tsx scripts/dev/hands.ts MyClip` should show under about 2 cm, and the hands are looked at close up (a sheet cell with `"z": 0.36` aims at hands held out in front).
 - **No joint bends further than a body's does** (`docs/ANIMATION.md`, "A body that bends as a body does"; the ranges are in `src/anim/limits.ts`). The solver holds every clip to them, so `npx tsx scripts/dev/limits.ts MyClip` must print `within`; run it with `--asked` as well, and where that shows a foot on the ground or a hand on a thing held back by more than a few degrees, pose it again instead of leaving it to the solver.
 - **Animals are looked at and measured by their own two tools**: `node scripts/animals.cjs out.png --species dog` (`--breeds`, `--clips`, `--wear`; the dev server must run) and `npx tsx scripts/dev/animal-check.ts dog`, which must end in `no faults`. After adding one: `src/animals/species/index.ts`, then `npx tsx scripts/dev/animals-table.ts` for the README.
+- **The page shows a picture of everything there is to choose**, drawn beforehand: after adding or changing a part, a clip, a preset, a face, a thing or an animal run `node scripts/pictures.cjs` (dev server running; `--check` says what lacks one). After a change to the page itself, `node scripts/dev/page-check.cjs` must end in `no faults` (`docs/DEVELOPMENT.md`, "The page").
 - Parts react to each other through **tags**, never through ids (`c.has('top', 'thicksleeves')`). A new garment that should be treated like a jacket only needs the tag.
 - One mesh per colour channel, named `<slot>_<channel>`. Every channel is user-recolourable.
 - Code style: compact, a short comment where the *why* is not obvious, no banners. Helpers in part files are exported so the next part can reuse them.
@@ -55,5 +55,5 @@ Every design is an original, generic archetype (a space suit, a gambeson, a park
 
 - No licence has been chosen for this project; do not add one unasked.
 - Keep the parts table and the counts in `README.md` true when parts are added (`python3 scripts/dev/parts-table.py`).
-- **Finished work ships without asking** (the owner's standing wish, 2026-12-22): once the whole suite has passed, commit, push to `main`, republish the Workshop and see that the preview app gets the build.
-- The Workshop demo is also published by hand as a hosted page from `dist-demo/`; rebuilding it does not update that page. The preview app fetches its page from GitHub Pages, which the `preview` workflow fills on a push to `main`; its APK is a file on a GitHub release and is only built by hand (`docs/DEVELOPMENT.md`).
+- **Finished work ships without asking** (the owner's standing wish, 2026-12-22): once the whole suite has passed, commit, push to `main`, update the hosted page and see that the preview app gets the build.
+- The page is also published by hand as a hosted page from `dist-preview/`; rebuilding it does not update that one. The preview app fetches its page from GitHub Pages, which the `preview` workflow fills on a push to `main`; its APK is a file on a GitHub release and is only built by hand (`docs/DEVELOPMENT.md`).

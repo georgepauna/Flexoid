@@ -1,6 +1,6 @@
 // One character on the stage: a Flexoid, where it stands, what it plays, and what goes into its hands.
 import * as THREE from 'three';
-import { BoneName, BuildWorker, CarryId, ClipMark, ClipName, CLIP_INFO, FaceName, Flexoid, FlexoidConfig, ITEM, itemHand, localWorker, StyleName } from '../../src';
+import { BoneName, BuildWorker, CarryId, ClipMark, ClipName, ClipProp, CLIP_INFO, FaceName, Flexoid, FlexoidConfig, ITEM, itemHand, localWorker, StyleName } from '../../src';
 import { PROPS } from '../props';
 
 let builder: BuildWorker | null = null;
@@ -29,10 +29,13 @@ export class Actor {
   /** A clip whose arms are laid over the one that plays. */
   over: ClipName | null = null;
   /** The face: it wears what the clips ask for, blinks, and the eyes move about (`alive`); the mouth at words; one expression held whatever plays. */
-  readonly face = { alive: true, talking: false, held: null as FaceName | null };
+  readonly face = { alive: true, talking: false, held: null as FaceName | null, body: true };
   /** What the eyes keep to where the clip leaves them free: a point of the scene. */
   eyesOn: THREE.Vector3 | null = null;
   props: { L?: string; R?: string } = {};
+  /** With the things its clips were drawn with (a broom, a pen, an open book) in its hands while they play, where the hand is free. */
+  furnished = false;
+  private things: ClipProp[] = [];
   /** What is played when a one-shot has ended; null: it stays in its last pose. */
   rest: ClipName | null = 'Idle';
   onMark: ((mark: ClipMark, clip: ClipName, actor: Actor) => void) | null = null;
@@ -61,7 +64,7 @@ export class Actor {
   }
 
   /** The style every character is drawn in, whatever its configuration says. */
-  static style: StyleName = 'inked';
+  static style: StyleName | number = 'inked';
   restyle(): void {
     this.change((f) => f.setStyle(Actor.style), true);
   }
@@ -89,6 +92,7 @@ export class Actor {
       (e) => console.error('build failed', e),
     );
     this.held = {};
+    this.things = [];
     this.setProps(this.props);
     this.replay();
     this.polish();
@@ -151,12 +155,25 @@ export class Actor {
       if (hand) f.release(hand);
       thing.removeFromParent();
     }
+    this.furnish(name);
+  }
+  /** The clip's own things made for this body, and those of the clip before thrown away. */
+  private furnish(name: ClipName | null): void {
+    const f = this.flex;
+    for (const p of this.things) {
+      if (f.holding(p.hand) === p.object) f.release(p.hand);
+      p.object.removeFromParent();
+      p.object.traverse((o) => (o as THREE.Mesh).isMesh && ((o as THREE.Mesh).geometry.dispose(), ((o as THREE.Mesh).material as THREE.Material).dispose()));
+    }
+    this.things = name && this.furnished ? f.propsFor(name).filter((p) => p.world || p.borne || !this.held[p.hand]) : [];
+    for (const p of this.things) f.propAt(p);
   }
 
   play(name: ClipName, opts: { fade?: number; speed?: number; loop?: boolean; mirror?: boolean; at?: number } = {}): THREE.AnimationAction | null {
     this.wait = null;
     this.clip = this.chosen = name;
     if (name === 'TPose') {
+      this.furnish(null);
       this.flex.stop();
       return (this.action = null);
     }
@@ -208,6 +225,7 @@ export class Actor {
     e.acting = e.blinking = e.wandering = this.face.alive;
     e.talking = this.face.talking;
     e.face = this.face.held;
+    this.flex.bearing.follow = this.face.body;
   }
   /** Where its eyes are, in the scene. */
   eyes(out = new THREE.Vector3()): THREE.Vector3 {
@@ -217,6 +235,8 @@ export class Actor {
   update(dt: number): void {
     this.flex.expression.lookAt(this.eyesOn);
     this.flex.update(dt);
+    // (what a clip takes up or leaves is in the hand or stands, as the clip has it now)
+    for (const p of this.things) if (p.from !== undefined || p.to !== undefined || p.strung || p.cords || p.whirl || p.works || p.tossed) this.flex.propAt(p, this.flex.clipTime);
     if (this.wait && dt > 0 && (this.wait.left -= dt) <= 0) this.goOn(this.wait.next);
   }
 

@@ -4,7 +4,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { InkRenderer } from '../../src';
 import type { Input } from './input';
 
-export const SKY = '#aab3bd';
+export const SKY = '#a9d3de';
 
 export class Stage {
   readonly renderer: THREE.WebGLRenderer;
@@ -20,14 +20,22 @@ export class Stage {
   shot: { from: THREE.Vector3; at: THREE.Vector3; fov: number } | null = null;
   minDist = 0.6;
   maxDist = 12;
-  /** CSS pixels at the top and the bottom of the picture that lie under the bar and the strips: the camera aims at the middle of what is left. */
-  inset: { top: number; bottom: number; right?: number } = { top: 0, bottom: 0 };
+  /** CSS pixels at the top and the bottom of the picture that lie under the signs and the bar of the clip: the camera aims at the middle of what is left. */
+  inset = { top: 0, bottom: 0 };
+  /** How big what is looked at is, against a person: the lamp and its shadows go with it. */
+  size = 1;
+  /** How high the lamp hangs. Over a turntable lower than over a world: a face wants light under the brow, and it is the light the paint was made for (`src/paint.ts`). */
+  lamp = 6;
   /** Part of the device's own resolution that is drawn. */
   scale = 1;
   fps = 60;
   ms = 16;
   triangles = 0;
   calls = 0;
+
+  /** The picture is another size than it was. */
+  onSize: () => void = () => {};
+  private was = '';
 
   constructor(readonly canvas: HTMLCanvasElement) {
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }));
@@ -47,7 +55,8 @@ export class Stage {
     this.scene.add(key, key.target);
     this.rim.position.set(-3, 2.5, -3);
     this.scene.add(this.rim);
-    new ResizeObserver(() => this.resize()).observe(canvas);
+    // (a canvas that changes size is empty until it is drawn on: drawn at once, or it blinks while the panel is pulled up)
+    new ResizeObserver(() => (this.resize(), this.render(0))).observe(canvas);
     this.resize();
   }
 
@@ -59,18 +68,30 @@ export class Stage {
     this.ink.setSize(w, h);
     this.camera.aspect = w / h;
     this.aim();
+    if (this.was !== (this.was = `${w} ${h}`)) this.onSize();
   }
   /** The picture's middle moved to the middle of what the insets leave. */
   aim(): void {
-    const w = this.canvas.clientWidth, h = this.canvas.clientHeight, off = (this.inset.bottom - this.inset.top) / 2, across = (this.inset.right ?? 0) / 2;
-    if (off || across) this.camera.setViewOffset(w, h, across, off, w, h);
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight, off = (this.inset.bottom - this.inset.top) / 2;
+    if (off) this.camera.setViewOffset(w, h, 0, off, w, h);
     else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
   }
-  /** How much further off the camera has to be for what filled the whole picture to fill what the insets leave. */
-  get room(): number {
-    const h = this.canvas.clientHeight || 1;
-    return h / Math.max(h * 0.4, h - this.inset.top - this.inset.bottom);
+  /** How far off the camera has to be for something `w` wide and `h` high to fill what the insets leave of the picture. */
+  fit(w: number, h: number): number {
+    const cw = this.canvas.clientWidth || 1, ch = this.canvas.clientHeight || 1, free = Math.max(ch * 0.4, ch - this.inset.top - this.inset.bottom);
+    return Math.max((h * ch) / free, (w * ch) / cw) / 2 / Math.tan((this.camera.fov * Math.PI) / 360);
+  }
+  /** The lamp, its shadows and how near and far is seen, for something that much bigger or smaller than a person. */
+  scaleTo(size: number): void {
+    this.size = size;
+    const c = this.key.shadow.camera, s = 4 * size;
+    Object.assign(c, { left: -s, right: s, top: s, bottom: -s, near: 0.5 * size, far: 24 * size });
+    c.updateProjectionMatrix();
+    this.key.shadow.normalBias = 0.01 * size;
+    this.camera.near = 0.05 * Math.min(1, size);
+    this.camera.far = 200 * Math.max(1, size);
+    this.aim();
   }
 
   /** The right stick, the triggers and the fingers move the camera in every view. */
@@ -111,7 +132,8 @@ export class Stage {
     this.camera.lookAt(at);
     if (this.camera.fov !== fov) (this.camera.fov = fov), this.camera.updateProjectionMatrix();
     // the lamp goes with what is looked at, so the shadow map stays on it
-    this.key.position.set(at.x + 3.5, 6, at.z + 2.5);
+    const s = this.size;
+    this.key.position.set(at.x + 3.5 * s, this.lamp * s, at.z + 2.5 * s);
     this.key.target.position.set(at.x, 0, at.z);
     this.renderer.info.reset();
     this.ink.render(this.scene, this.camera);
@@ -121,34 +143,6 @@ export class Stage {
       this.ms += (dt * 1000 - this.ms) * 0.06;
       this.fps = 1000 / this.ms;
     }
-  }
-
-  /**
-   * A small picture of another scene, inked, as an image: drawn into a corner of the canvas and copied out before
-   * the frame proper is drawn over it.
-   */
-  snapshot(scene: THREE.Scene, camera: THREE.PerspectiveCamera, w: number, h: number, out = 1): string {
-    const r = this.renderer, pr = r.getPixelRatio();
-    this.ink.setSize(w, h);
-    r.setViewport(0, 0, w, h);
-    r.setScissor(0, 0, w, h);
-    r.setScissorTest(true);
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-    const inked = this.ink.enabled;
-    this.ink.enabled = true;
-    this.ink.render(scene, camera);
-    this.ink.enabled = inked;
-    // drawn larger than it is kept: the lines are as wide in pixels at any size, and would fill a small picture
-    const cv = document.createElement('canvas');
-    cv.width = Math.round(w * out);
-    cv.height = Math.round(h * out);
-    const g = cv.getContext('2d')!;
-    g.imageSmoothingQuality = 'high';
-    g.drawImage(r.domElement, 0, r.domElement.height - Math.round(h * pr), Math.round(w * pr), Math.round(h * pr), 0, 0, cv.width, cv.height);
-    r.setScissorTest(false);
-    this.resize();
-    return cv.toDataURL('image/webp', 0.82);
   }
 
   /** Where a point of the scene is on the glass, in CSS pixels; null behind the camera. */
@@ -169,6 +163,42 @@ export function drawn(w: number, h: number, draw: (g: CanvasRenderingContext2D) 
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   return tex;
+}
+
+/** What a figure is turned on, a metre and a bit from its middle to its rim, marked every five degrees and where its front is. */
+export function turntable(): THREE.Mesh {
+  const map = drawn(512, 512, (g) => {
+    g.fillStyle = '#f7f5ea';
+    g.fillRect(0, 0, 512, 512);
+    g.translate(256, 256);
+    g.strokeStyle = '#16181b';
+    g.lineWidth = 5;
+    g.beginPath();
+    g.arc(0, 0, 251, 0, Math.PI * 2);
+    g.stroke();
+    for (let i = 0; i < 72; i++) {
+      g.lineWidth = i % 6 ? 1.5 : 4;
+      g.beginPath();
+      g.moveTo(0, i % 6 ? 236 : 222);
+      g.lineTo(0, 250);
+      g.stroke();
+      g.rotate(Math.PI / 36);
+    }
+    g.fillStyle = '#ffd21f';
+    g.lineWidth = 4;
+    g.beginPath();
+    g.moveTo(-18, 190);
+    g.lineTo(18, 190);
+    g.lineTo(0, 224);
+    g.closePath();
+    g.fill();
+    g.stroke();
+  });
+  const m = new THREE.Mesh(new THREE.CircleGeometry(1.05, 72), new THREE.MeshStandardMaterial({ roughness: 1, map }));
+  m.rotation.x = -Math.PI / 2;
+  m.receiveShadow = true;
+  m.userData.noInk = true;
+  return m;
 }
 
 /** A floor of metre squares, every fifth line heavier: something to judge a stride against. */

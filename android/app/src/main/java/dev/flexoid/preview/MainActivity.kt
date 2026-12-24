@@ -3,11 +3,18 @@ package dev.flexoid.preview
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Presentation
+import android.content.ActivityNotFoundException
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.hardware.display.DisplayManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.provider.MediaStore
+import android.util.Base64
 import android.util.Log
 import android.view.Display
 import android.view.Gravity
@@ -21,6 +28,7 @@ import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -42,14 +50,17 @@ import kotlin.math.max
 
 private const val TAG = "FlexoidPreview"
 
+/** The answer to a file asked for. */
+private const val PICK = 1
+
 /** The page is served from the app's own files under this name, so it has one origin whichever copy runs. */
 private const val HOST = "flexoid.preview"
 private const val HOME = "https://$HOST/preview.html"
 
 /**
  * A shell round the preview page (demo/preview.html): it fetches the latest build of the page on start, serves the
- * copy it has to a WebView, hands the controller to the page, and shows the page's menu on a second screen where
- * there is one. Everything the app does is in the page.
+ * copy it has to a WebView, hands the controller to the page, shows the page's panel on a second screen where there
+ * is one, and saves and opens files for it. Everything the app does is in the page.
  */
 class MainActivity : Activity() {
     private lateinit var web: WebView
@@ -60,6 +71,9 @@ class MainActivity : Activity() {
     @Volatile private var siteDir: File? = null
     @Volatile private var info = JSONObject()
     private var panel: Presentation? = null
+
+    /** Who waits for the file that is being chosen. */
+    private var picking: ValueCallback<Array<Uri>>? = null
 
     // the controller: sticks and triggers, and the buttons as bits in the order of the web's standard gamepad
     private val axes = FloatArray(6)
@@ -143,7 +157,30 @@ class MainActivity : Activity() {
                 Log.println(if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR) Log.ERROR else Log.INFO, TAG, "${m.message()} (${m.sourceId()}:${m.lineNumber()})")
                 return true
             }
+
+            /** A file asked for by the page (a cast, a description). */
+            override fun onShowFileChooser(v: WebView, done: ValueCallback<Array<Uri>>, asked: FileChooserParams): Boolean {
+                picking?.onReceiveValue(null)
+                picking = done
+                // (any kind of file: what a device calls JSON is anybody's guess)
+                val open = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                try {
+                    startActivityForResult(open, PICK)
+                } catch (e: ActivityNotFoundException) {
+                    picking = null
+                    done.onReceiveValue(null)
+                }
+                return true
+            }
         }
+    }
+
+    @Deprecated("The page's file fields are all that is asked for")
+    override fun onActivityResult(request: Int, result: Int, data: Intent?) {
+        if (request != PICK) return super.onActivityResult(request, result, data)
+        val file = data?.data?.takeIf { result == RESULT_OK }
+        picking?.onReceiveValue(if (file == null) null else arrayOf(file))
+        picking = null
     }
 
     /** Where builds are fetched from. */
@@ -237,6 +274,8 @@ class MainActivity : Activity() {
     private fun download(remote: JSONObject, text: String): File {
         val version = remote.getString("version").filter { it.isLetterOrDigit() || it == '-' || it == '.' }
         val files = remote.getJSONArray("files")
+        // what is in assets/ is named after what is in it: a file the last build had already is the same file
+        val had = File(site, "current").takeIf { it.exists() }?.let { File(site, it.readText().trim()) }
         val tmp = File(site, "tmp")
         tmp.deleteRecursively()
         tmp.mkdirs()
@@ -247,7 +286,9 @@ class MainActivity : Activity() {
             say("Flexoid Preview\n\nfetching build $version\n${i + 1} of ${files.length()}")
             val to = File(tmp, path)
             to.parentFile?.mkdirs()
-            fetch(URL(from + path)) { input -> to.outputStream().use { input.copyTo(it) } }
+            val same = had?.let { File(it, path) }?.takeIf { path.startsWith("assets/") && it.isFile && it.length() == f.getLong("size") }
+            if (same != null) same.copyTo(to, true)
+            else fetch(URL(from + path)) { input -> to.outputStream().use { input.copyTo(it) } }
             if (to.length() != f.getLong("size")) throw IOException("$path is ${to.length()} bytes, not ${f.getLong("size")}")
         }
         File(tmp, "version.json").writeText(text)
@@ -275,6 +316,7 @@ class MainActivity : Activity() {
             "svg" -> "image/svg+xml"
             "png" -> "image/png"
             "jpg" -> "image/jpeg"
+            "webp" -> "image/webp"
             "wasm" -> "application/wasm"
             else -> "application/octet-stream"
         }
@@ -291,11 +333,29 @@ class MainActivity : Activity() {
         /** The page has drawn its first picture. */
         @JavascriptInterface fun up() = runOnUiThread { status.visibility = View.GONE }
 
-        /** Whether there is a second screen to put the menu on. */
+        /** Whether there is a second screen to put the panel on. */
         @JavascriptInterface fun hasPanel(): Boolean = second() != null
 
-        /** Shows the page's menu on the second screen (the same page, opened with `#panel`), or takes it away. */
+        /** Shows the page's panel on the second screen (the same page, opened with `#panel`), or takes it away. */
         @JavascriptInterface fun panel(on: Boolean) = runOnUiThread { if (on) openPanel() else closePanel() }
+
+        /** Puts a file (base64) into the device's Downloads. What goes wrong is thrown, and the page says so. */
+        @JavascriptInterface fun save(name: String, type: String, data: String) {
+            val file = name.replace(Regex("[^A-Za-z0-9._-]"), "-")
+            val bytes = Base64.decode(data, Base64.DEFAULT)
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                // (the common folder wants a permission there: the app's own does not)
+                File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), file).writeBytes(bytes)
+                return
+            }
+            val about = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, file)
+                put(MediaStore.MediaColumns.MIME_TYPE, type)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+            }
+            val at = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, about) ?: throw IOException("no place for $file")
+            contentResolver.openOutputStream(at)?.use { it.write(bytes) } ?: throw IOException("$file could not be written")
+        }
     }
 
     private fun second(): Display? =

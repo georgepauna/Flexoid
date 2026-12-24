@@ -2,7 +2,7 @@
  * Export characters to .glb from the command line.
  *
  *   npm run export -- Knight                 → exports/Knight.glb
- *   npm run export -- my-hero.json hero.glb  → from a config saved in the workshop
+ *   npm run export -- my-hero.json hero.glb  → from a description saved from the page
  *   npm run export -- --all                  → every preset into exports/
  *   npm run export -- --random 42            → a seeded random character
  *

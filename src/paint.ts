@@ -7,7 +7,7 @@ export interface PaintHoldOptions {
   shade?: number;
   /**
    * The light the paint is pulled towards: 1 is the light in which a white surface sends back its own colour.
-   * Default 2, the Workshop's own light on the side that faces its lamp, which is what the paint was made for.
+   * Default 2, the light over the page's turntable on the side that faces its lamp, which is what the paint was made for.
    */
   level?: number;
   /** What is left of the shine of what is matte, 0..1. Metal, glass and whatever is polished keep theirs. Default 0.3. */

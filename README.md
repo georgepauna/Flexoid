@@ -60,7 +60,7 @@ hero.update(deltaSeconds);
 
   The last column is everyday working dress: aprons, a flat cap and a utility cap, scrubs, a crew jumpsuit and a work coverall (each a top with legs to match), a vest of pockets.
 
-  A part can be made **another way**, asked for by name: `{ id: 'shirt', variant: 'rolled' }` is the shirt with its sleeves rolled to the elbow, and `peasant` and `tunic` are made so too (the tunic's short sleeve is then a longer one, rolled); `{ id: 'tunica', variant: 'broad' }` has a senator's one broad stripe for its two narrow ones, and an `openshirt` can be `'tucked'` in at the belt. Colours, condition and the rest stay as they are, a name the part does not offer is dropped, and the other parts treat a rolled shirt as one with half sleeves: a watch sits on the skin and a long glove goes up to the roll. `listParts` and `describeCatalogue` say which parts have `variants`; the Workshop shows them as a row "Made" on the part's card. The roll is the first of them; a shirt worn `ragged` rolls its sleeves of itself, as it always did, and a sleeve torn off at `torn` has no roll.
+  A part can be made **another way**, asked for by name: `{ id: 'shirt', variant: 'rolled' }` is the shirt with its sleeves rolled to the elbow, and `peasant` and `tunic` are made so too (the tunic's short sleeve is then a longer one, rolled); `{ id: 'tunica', variant: 'broad' }` has a senator's one broad stripe for its two narrow ones, and an `openshirt` can be `'tucked'` in at the belt. Colours, condition and the rest stay as they are, a name the part does not offer is dropped, and the other parts treat a rolled shirt as one with half sleeves: a watch sits on the skin and a long glove goes up to the roll. `listParts` and `describeCatalogue` say which parts have `variants`; the page shows them as "Made" on the slot's page. The roll is the first of them; a shirt worn `ragged` rolls its sleeves of itself, as it always did, and a sleeve torn off at `torn` has no roll.
 
   **Hairstyles have sliders of their own.** `{ id: 'long', shape: { length: 1.4, wave: 2, part: 0.6 } }` is the long hair, longer, wavier and parted to one side. Which a style has is what makes sense on it (`listParts('hair')`, `describeCatalogue` and the catalogue's text say so, with the ends of each):
 
@@ -76,7 +76,7 @@ hero.update(deltaSeconds);
   | `fringe` | 0.5 … 1.6 (1) | how far it comes down over the brow |
   | `tie` | -1 … 1 (0) | how high up it is tied |
 
-  One left out stays as the style is cut, a value past its end is brought back to it, and hats, bands and straps sit on the hair as it then is. In the Workshop they are under the colours of the Hair panel.
+  One left out stays as the style is cut, a value past its end is brought back to it, and hats, bands and straps sit on the hair as it then is. On the page they are under *Face*, *Hair*, *Shape*.
 
   **Earrings** are a slot of their own, `ears`: a `stud` (a stone in a round setting), a plain `hoop` and a `drop` (a stone hung under the lobe on a link), for `historic`, `modern` and `scifi`, and for the old Americas `earspools` (two discs of green stone, each as big as an eye, through a stretched lobe), with the metal on `main` and the stone on `stone`. They are worn in both ears, or in one: `{ id: 'hoop', variant: 'left' }` (the character's own left) or `'right'`. They hang from the lobe of whatever ear the sliders give (`earSize`, `earPoint`) and are one size on all of them, nothing is drawn under a helm or a hood that covers the ears, at `torn` the stone is gone from its setting, and a hoop and a drop swing in the lobe. People drawn by chance wear them from a stream of draws of their own, so every seed still gives who it gave: women more than men, gentry and performers most, a man as often in one ear as in two, and each only what somebody of that walk of life would wear. In a game build see `smallest`, below. The fifth part of the slot is not a jewel: `neuraljack` (`scifi`), a socket seated in the ear with a lit ring and a lead; people drawn by chance get the jewels only (the tag `jewel`).
 
@@ -95,7 +95,7 @@ hero.update(deltaSeconds);
 
   `randomConfig(seed)` makes more.
 - **Animations** – 499 clips, enough to cover most kinds of game: standing about, eight-way movement and turning, traversal (jump, roll, crawl, swim, ledges, ladders), conversation, feelings, handling things, a hand into a pocket, a pouch or a bag and out with what was in it, tool work, the work of a kitchen, a broom and a desk, melee from guard to knockdown and back up, drawing a sword, a dagger or a pistol and putting it away, a canteen, a flashlight or a radio lifted off the belt and hung back, a datapad slid out of its sleeve onto the open hand, a pail, a basket or a lantern carried hanging from one hand, a sack over a shoulder, a spyglass put to the eye, a gauge held up and read, a swig from a bottle, and pistols, rifles, bows and spells (the list is under [Animations](#animations)). They are exaggerated on purpose, authored procedurally with leg and arm IK and baked per character, so feet stay planted and hands land on the chin, the knee or the floor whatever the proportions. Each clip lists its moments for a game to hang things on: every footfall, the instant a blow lands or a shot goes off, the hand closing on the thing (see [Moments in a clip](#moments-in-a-clip)). The clips that sit say what on, and where each body's seat, back, feet and hands are, for the game's chair, wheel or mount (see [Somewhere to sit](#somewhere-to-sit)). A wave, a phone call or a nod can be laid over a walk or a run (see [A gesture over a gait](#a-gesture-over-a-gait)). Capes swing with the motion; fingers relax, point and make fists.
-- **A face that moves** – 165 expressions by name (`grin`, `wry`, `evasive`, `grief`, `resolve`, `stunned` …), eyes that glance about and can be kept on a point, blinks, and a mouth with teeth and a tongue in it that talks, by twenty-two shapes on the head (a brow cocked, a smirk, a wink, bared teeth and blown-out cheeks among them) and irises that turn. The body can go with the face: `f.express('ashamed', { body: true })` bows the head, `'startled'` starts back (see [Body language](#body-language)). Every clip says what its face does while it plays: a punch grits its teeth as it lands, a walk looks about and whistles, a sleeper's mouth falls open. Touch `f.expression` once and the character acts; in the Workshop under **Face**, **Talk**, **Eyes** and **Body**, and in an exported file all the same (see [A face that moves](#a-face-that-moves)).
+- **A face that moves** – 165 expressions by name (`grin`, `wry`, `evasive`, `grief`, `resolve`, `stunned` …), eyes that glance about and can be kept on a point, blinks, and a mouth with teeth and a tongue in it that talks, by twenty-two shapes on the head (a brow cocked, a smirk, a wink, bared teeth and blown-out cheeks among them) and irises that turn. The body can go with the face: `f.express('ashamed', { body: true })` bows the head, `'startled'` starts back (see [Body language](#body-language)). Every clip says what its face does while it plays: a punch grits its teeth as it lands, a walk looks about and whistles, a sleeper's mouth falls open. Touch `f.expression` once and the character acts; on the page under *Face*, *Expression*, and in an exported file all the same (see [A face that moves](#a-face-that-moves)).
 - **Export** – `.glb` with meshes, skeleton, textures, tangents, the animation clips you pick (all of them by default) and, if you ask, the face shapes.
 - **A build for games** – the same character as one mesh with one texture, at four levels of detail: from the full build baked whole for close-ups down to 2,500 triangles for a crowd, what clothes cover left out, and clips that can be shared between bodies: see [For games](#for-games-one-mesh-one-texture).
 
@@ -109,11 +109,17 @@ npm install
 npm run dev
 ```
 
-Opens the **Flexoid Workshop**: pick parts, drag sliders, recolour, preview the animations with the faces they wear and the props they were drawn with in the hands (or hold any expression, have the character talk, and keep its eyes on you), switch the ink lines on and off, look at the character as the full build or as any level of the game build (*Build*), then download a GLB of what is shown or copy the character's JSON.
+Opens the **Flexoid page**, with everything the library has: on a phone held upright, on its side, on a desk and on a handheld with a pad. The figure stays in view while you choose.
 
-A project that keeps its people in one file can tune them all here. **Cast** (under the buttons) opens such a file, from disk or pasted: `{ "people": [ { "name": "ana", "preset": "Mechanic", "mood": "focus", "with": { … } } ] }`, where a person is a preset by name with `with` laid over it (an object goes over an object key by key, anything else takes the place of what was there, `null` takes a key away) and `mood` is the expression they rest in; or a plain map of a name to a whole config. Each person is a chip: pick one, change them with everything the Workshop has (another preset from the list is then the one they are like), look at head and shoulders with **Bust**, and **Export** gives the file back to copy or download. Whoever was not changed is in it byte for byte, whoever was is their preset and the least `with` that makes them again, and whatever else the file holds stays. The file is kept in the browser's own storage until the cast is closed, and goes nowhere else.
+- **People**: *Who* (442 of them, or *Surprise me*), *Body*, *Face*, *Wear* (every part by slot, its colours, how it is made and how worn it is) and *Move* (the clips with the faces and the things they were drawn with, a gesture over a walk, something else in the hands, any speed). Two characters are kept, A and B, each with undo.
+- **Animals**: 83 of them in 753 breeds, their shape, coat, things to wear and clips.
+- **Play**: a test world to walk whoever you made through (a treadmill, a fan, a swinging ball and bars that knock them down, stairs, a ladder, ledges, a crate to push, and others to walk into); A and B face to face, their clips on one clock and the distance between their hands measured; and six short scenes, each played by its own cast in its own set and filmed shot by shot.
 
-`/preview.html` on the same server is **Flexoid Preview**, a page for a handheld with a pad and a touch screen: a wardrobe, a test world to walk the character through (a treadmill, a fan, a swinging ball and bars that knock it down, stairs, a ladder, ledges, a crate to push, and two others to walk into), two characters face to face with their clips on one clock and the distance between their hands measured, and six short scenes, each played by its own cast in its own set and filmed shot by shot. `android/` wraps it as an app that fetches the latest build when it starts: see [development](docs/DEVELOPMENT.md#the-preview-app).
+The three buttons at the top right **find** anything by its name, **save and load** (a GLB of the full build or any level of the game build with the clips you want, or the character's description as JSON to copy, change and paste) and set the **display**: the four styles and the dial between them, the ground behind, ink lines, a hologram, the build.
+
+A project that keeps its people in one file can tune them all here. **Save and load**, *A cast*, opens such a file, from disk or pasted: `{ "people": [ { "name": "ana", "preset": "Mechanic", "mood": "focus", "with": { … } } ] }`, where a person is a preset by name with `with` laid over it (an object goes over an object key by key, anything else takes the place of what was there, `null` takes a key away) and `mood` is the expression they rest in; or a plain map of a name to a whole config. They are then at the top of *Who*: pick one, change them with everything there is (another person from the list is then the one they are like), and save the file again. Whoever was not changed is in it byte for byte, whoever was is their preset and the least `with` that makes them again, and whatever else the file holds stays. The file is kept in the browser's own storage until the cast is closed, and goes nowhere else.
+
+`npm run build:preview` writes the page as static files to `dist-preview/`. `android/` wraps it as an app that fetches the latest build when it starts and takes a pad and a second screen: see [development](docs/DEVELOPMENT.md#the-page).
 
 ## Use it in three.js
 
@@ -1262,7 +1268,7 @@ mixer.update(dt);
 for (const mark of marksPassed(action.getClip(), before, action.time)) play(mark);   // a CLIP_INFO entry works too
 ```
 
-The Workshop shows each moment under its title as the clip goes through it. `marksPassed` gives the marks after the first time up to and including the second, and follows a loop round: a mark belongs to the step that arrives at it, which is the frame that shows it, also where fixed steps add up a hair short of it or a file has rounded its times. Only a mark at the very start belongs to the step that begins there. Times are seconds into the clip, whatever speed it plays at. The clips without marks are the ones in which nothing lands, arrives or lets go (`Idle`, `Talk`, `Guard`, `Block` …) and the ones with no floor under them (`Swim`, `Tread`, `Fly`, `Fall`, `Hang`, `Crawl`).
+The page shows each moment as the clip goes through it (*Display*, *Moments of the clips*). `marksPassed` gives the marks after the first time up to and including the second, and follows a loop round: a mark belongs to the step that arrives at it, which is the frame that shows it, also where fixed steps add up a hair short of it or a file has rounded its times. Only a mark at the very start belongs to the step that begins there. Times are seconds into the clip, whatever speed it plays at. The clips without marks are the ones in which nothing lands, arrives or lets go (`Idle`, `Talk`, `Guard`, `Block` …) and the ones with no floor under them (`Swim`, `Tread`, `Fly`, `Fall`, `Hang`, `Crawl`).
 
 ### Somewhere to sit
 
@@ -1331,7 +1337,7 @@ f.gesture('Phone', { part: 'L' });    // the left hand to the ear
 f.gesture('Halt');                    // the right hand up, the phone staying where it is
 f.gesture('ShakeHead');               // and the head shaken over both
 ```
- Its moments on the arms reach `onMark` (the `launch` of a `Throw`); the footfalls are the gait's. The Workshop has it under **Layer**.
+ Its moments on the arms reach `onMark` (the `launch` of a `Throw`); the footfalls are the gait's. The page has it under *Move*, *With the arms*.
 
 A game that plays a loaded file through its own mixer uses the same thing by itself. The file says which clips are gestures (`clip.userData.gesture`):
 
@@ -1846,11 +1852,11 @@ The lines are not part of the exported GLB: in another engine, use its own outli
 
 ### In a game's own light
 
-The paint was made for the Workshop's light: a bright room all round, a weak lamp, and `NeutralToneMapping`. That light is flat and strong. A white surface gets about twice the light it would need to show as white on the side that faces the lamp, and 0.7 times on the side away from it, so the colours in the textures are darker than what you see. A game with a sun and a filmic tone mapping shows the same figure differently, for three reasons:
+The paint was made for the light of the page's turntable: a bright room all round, a weak lamp, and `NeutralToneMapping`. That light is flat and strong. A white surface gets about twice the light it would need to show as white on the side that faces the lamp, and 0.7 times on the side away from it, so the colours in the textures are darker than what you see. A game with a sun and a filmic tone mapping shows the same figure differently, for three reasons:
 
 | What you see | Why | What helps |
 | --- | --- | --- |
-| the sunlit side pale and washed out, the other side near black | a sun several times as strong as the light from the sky; the Workshop's two sides are under 3 to 1 | more light from all round (a hemisphere light, an environment) against the sun, or `PaintHold` |
+| the sunlit side pale and washed out, the other side near black | a sun several times as strong as the light from the sky; the two sides on the page are under 3 to 1 | more light from all round (a hemisphere light, an environment) against the sun, or `PaintHold` |
 | a pale sheen on cloth, skin and hair, like plastic | every standard material has a highlight: it is nothing in a soft light and plain under a hard one | `PaintHold` |
 | every colour lighter and greyer | `ACESFilmicToneMapping` does that to all colours, by design (AgX more so): at the same light a skin tone keeps about two thirds of its colour | `renderer.toneMapping = THREE.NeutralToneMapping`, or `PaintHold` |
 
@@ -1867,7 +1873,7 @@ It changes how the standard materials under what it is given are shaded, at run 
 
 | Option | Does | Default |
 | --- | --- | --- |
-| `level` | The light the paint is pulled towards. | 2, the Workshop's |
+| `level` | The light the paint is pulled towards. | 2, the page's |
 | `hold` | How far the paint holds against light stronger than `level`: 0 is lit as any material, 1 gets no brighter than at `level`. | 0.6 |
 | `shade` | The same against weaker light: the side away from the sun, a cast shadow, night. | 0.5 |
 | `shine` | What is left of the highlight of what is matte. Metal, glass and anything polished keep theirs. | 0.3 |
@@ -1906,7 +1912,7 @@ Somebody who is not here: a picture made of light, one colour in all its shades,
 | `flicker` | How restless it is: 0 holds still, 1 is a bad line. | 0.25 |
 | `time` | The moment it is drawn at, in seconds, for a game with a clock of its own. Left out, the page's clock. | – |
 
-All of them are fields, to change at any time (`color` is a three.js `Color`). It holds the materials it was given: after a change to the character (`setPart`, `setBody`, a game build) add it again, once for every change or simply every frame; what is held is passed over. One `Hologram` can hold any number of figures; a figure is given back with `remove(object)`. Nothing of it is in an exported file. In the Workshop it is the chip `Hologram`; a thing that throws such a picture is `holoprojector`.
+All of them are fields, to change at any time (`color` is a three.js `Color`). It holds the materials it was given: after a change to the character (`setPart`, `setBody`, a game build) add it again, once for every change or simply every frame; what is held is passed over. One `Hologram` can hold any number of figures; a figure is given back with `remove(object)`. Nothing of it is in an exported file. On the page it is under *Display*; a thing that throws such a picture is `holoprojector`.
 
 ### Config
 
@@ -2214,13 +2220,13 @@ const glb = await exportAnimal(dog, { animations: ['Idle', 'Walk', 'Call'] });
 - **In the water** y = 0 is the surface while an animal swims that also goes on land; fish, whales and jellyfish hang where you put them.
 - **Things it wears** are measured on to the body: the same collar fits a mouse and an ox. Slots are `head`, `face`, `neck`, `body`, `back`, `feet` and `tail`; `wearFor('horse')` lists what fits one.
 - **Places to hang things on**: `dog.anchors` has the places of a hat, a saddle, a mouth and the like, as nodes in the scene (a rider goes on `rider`).
-- The **Workshop** has them all under **Animals**, with a search over kinds and breeds.
+- The **page** (`npm run dev`) has them all under **Animals**, and its search knows the breeds.
 
 How one is made, and how to add your own, is in [docs/ANIMALS.md](docs/ANIMALS.md).
 
 ## Export to Blender, Unity, Godot, Unreal
 
-From the workshop, press **Download GLB**. From the command line:
+On the page, open **Save and load** at the top right and press **Save the GLB**. From the command line:
 
 ```bash
 npm run export -- Biker
@@ -2258,7 +2264,7 @@ import { Flexoid, exportGLB } from 'flexoid';
 const glb = await exportGLB(new Flexoid({ parts: { top: 'hoodie' } }));
 ```
 
-The file contains the T-pose mesh, the skeleton with a grip point in each hand and a carry point wherever the outfit keeps a thing, the clips as named animations (each with its `CLIP_INFO` entry as extras: how it travels, what the hands hold, its moments, what it sits on and where this body touches that, whether it reads over a gait, where it takes a thing from), the textures and, with `face: true`, the face shapes as morph targets. A fully geared character is 5–7 MB of mesh and textures (75k–130k triangles at the default detail, the heavy end being layered winter and armour outfits; `detail: 0.6` roughly halves that); all the clips add about 5 MB, a set of twenty or so about 1 MB. The Workshop has the same choice under *Animations in the file*. The mesh is one skinned mesh per material: `body_skin`, `body_head` (the painted face), `body_ear`, `body_earIn` (the shaded bowl of the ear), `body_eye`, then `<slot>_<channel>` for every colour channel of every part worn. Bone names follow Unity's Humanoid convention, so the rig maps automatically in Unity and retargets cleanly elsewhere. Because every outfit shares the same skeleton, you can export several outfits and swap their meshes on one animated rig in your engine.
+The file contains the T-pose mesh, the skeleton with a grip point in each hand and a carry point wherever the outfit keeps a thing, the clips as named animations (each with its `CLIP_INFO` entry as extras: how it travels, what the hands hold, its moments, what it sits on and where this body touches that, whether it reads over a gait, where it takes a thing from), the textures and, with `face: true`, the face shapes as morph targets. A fully geared character is 5–7 MB of mesh and textures (75k–130k triangles at the default detail, the heavy end being layered winter and armour outfits; `detail: 0.6` roughly halves that); all the clips add about 5 MB, a set of twenty or so about 1 MB. The page has the same choice under *Save and load*. The mesh is one skinned mesh per material: `body_skin`, `body_head` (the painted face), `body_ear`, `body_earIn` (the shaded bowl of the ear), `body_eye`, then `<slot>_<channel>` for every colour channel of every part worn. Bone names follow Unity's Humanoid convention, so the rig maps automatically in Unity and retargets cleanly elsewhere. Because every outfit shares the same skeleton, you can export several outfits and swap their meshes on one animated rig in your engine.
 
 ## For games: one mesh, one texture
 
@@ -2600,8 +2606,8 @@ src/anim      pose controls, leg and arm IK, the clips (clips.ts, story.ts, move
 src/game      the game build: what is hidden (hidden.ts), thinning to a budget (simplify.ts), atlas and welding (bake.ts), a build that is made and its meshes (data.ts), builds for another thread (serve.ts)
 src/animals   animals: the class, how a body, a coat and a pose are made, a file for each species, what any of them can wear
 src/          Flexoid class and what it stands on (figure.ts), the light door (play.ts), materials, inked textures, ink renderer, the paint under a game's light (paint.ts), figures shown as holograms (hologram.ts), export, presets, random, ages and builds (person.ts), the catalogue as data (catalogue.ts), things in hands (hold.ts) and the props that come with the library (props.ts), the moving face (expression.ts) and what each clip asks of it (anim/face.ts), the build worker's script (worker.ts)
-demo/         the Flexoid Workshop customizer, the contact-sheet page and its test props, the preview page for handhelds (demo/preview)
-android/      the app round the preview page: a WebView, the pad, and fetching the latest build
+demo/         the page over everything the library has (preview.html, demo/preview), the contact-sheet page and its test props
+android/      the app round the page: a WebView, the pad, and fetching the latest build
 scripts/      command-line export, contact sheets (shot.cjs), dev helpers (scripts/dev)
 tests/        catalogue, animation, live changes, game build, worker and export checks
 docs/         notes for working on the code
@@ -2629,7 +2635,7 @@ npm run typecheck
 
 - Everything is generated by code: the look is a stylised comic one (or, with [`style`](#style-from-real-to-drawn), a game character's realism), not hand-painted concept art, and the hatching is procedural: patches of pen strokes spread over a material, not placed where the shadows fall.
 - The painted shading is baked for the rest pose: a contact shadow under a raised arm stays where it was painted. It is subtle enough not to read as wrong, and it is what gives the flat-lit look its depth.
-- Painting a face takes a moment (about two seconds at the default 1024 px). An editor can build with `new Flexoid(config, { faceResolution: 384 })` and call `await f.refineFace(1024)` once the sliders stop, as the Workshop does; the fine texture is painted in slices between frames.
+- Painting a face takes a moment (about two seconds at the default 1024 px). An editor can build with `new Flexoid(config, { faceResolution: 384 })` and call `await f.refineFace(1024)` once the sliders stop, as the page does; the fine texture is painted in slices between frames.
 - Wear is built in, not a slider: changing a piece's condition draws it again. Torn cloth is cut along the mesh, so a rip is as fine as the mesh is (raise `detail` for close-ups), holes sit in fixed places per garment, and skirts and cloaks fray at the hem but get no holes.
 - Ink outlines are drawn by `InkRenderer` at render time and do not travel inside the GLB.
 - The colours are painted for flat, strong light and Neutral tone mapping. Under a hard sun and a filmic tone mapping they wash out and go grey unless the figures are given to a `PaintHold`, which is three.js only (see [In a game's own light](#in-a-games-own-light)).
