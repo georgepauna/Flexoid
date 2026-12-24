@@ -1,0 +1,553 @@
+# props: made by scripts/dev/fingerprints.ts of src 3384927ae007, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
+broom handle:8bf7c4023766 head:4f17db520b5f bristle:6c223db5c311 band:90f8542995e6
+spoon main:d481a9335e0c
+knife handle:3435e1ce01b0 blade:1e0ddd83597b
+cloth main:f49ea3af0ca9 stripe:9016f3191279
+pen main:5fa1f3b147b4 tip:019342a3c267
+board main:c506c551fc79 paper:c7443134334f clip:73bce2560273 lines:7103fc739637
+book main:9072a6f10f6a paper:ae7c41ee5a05 lines:05e6377eb1df
+sheet paper:d72e2e011a2a lines:2a504297a0a9
+key main:5cca7fbdaa63
+keys ring:f40723ae4c06 main:8a2fa528f71f
+wrench main:24b753407525
+cup main:dce536bc14af rim:be29551ef67a drink:0712026d7673
+slate face:2b5817fc7bc1 main:4129f103fda5 lines:c6b0b3b02529
+hammer handle:e10c2c0cb52b head:f4da9fb799e6
+mallet handle:c855839e7da5 head:41c8a68ad32c trim:c39f48ad37f9
+spade handle:647d28613b8b blade:6a1681a5ba6e
+prybar main:6ab39a82e4fa
+kettle main:ce3e6d14a144 trim:c50b340a121f handle:2a8d656d6fb2
+shears handle:cc732ff0257c blade:37af9b38f490
+bucket main:c9b2b3083da5 trim:83367ee76ade water:34b4fd1f2f80 handle:b93d8d1b957e
+basket main:b09e71cf5e3c trim:0e46c5c861e5 fruit:17673101f544
+lantern main:f13a99f40164 glass:80a3d185854f glow:4f91bb6bdd25 handle:635b558692ca
+sack main:9a97a454f70d stripe:76227dd0d4b6 trim:14ce703d24bf
+grainsack main:f14bd8e56fba stripe:5a5ab620e1bc trim:709e5a4ef5ca
+datapad main:4ee810e8c7b3 trim:a8a067f09ba5 glow:b9ae04bf550a lines:6da9ee174ec9
+pot main:0bee0e81e22c trim:8b96a6340be9 handle:d1400961a1c0 fill:a292744c840c
+telescope main:23afa9fe4381 wrap:54b1ecbf3d7d trim:3c6d75666492 glass:3c91e4847922
+gauge handle:52db1527acc2 trim:afa19cd6cff6 main:3d36a6b37cda face:fd843f6e83c3 lines:16955788503a
+bottle main:521bb0eea9b3 label:7de28941c729 lines:76d80c2225fa trim:8d564b299a3b
+scanner handle:aac4df7fbed7 main:708e16eae530 trim:dab5e2f7c5e9 glow:71f8f88545af lines:f17f87b97a79
+trivet main:0479195bb466 trim:d1da99d8918b
+waxtablet main:aae9495bab70 face:fd4a53cae6ce lines:db781dc17940 cord:ea636ff85c62
+stylus main:8639061a6bac
+cleaver handle:a85e84de8480 trim:6388114aca1b blade:4776c7495b72
+mop handle:b3601688a0df head:44200aa7f537 bristle:1e5427abbb6f
+oillamp main:ec3971a3a3ae glass:ff1200177fdf glow:83cec8e0fa5c handle:635b558692ca
+milkpail main:a2af5f75915c trim:fce107af9c63 milk:3e96a8ad3dd7 handle:b93d8d1b957e
+poker main:6abb15088cc4 trim:e7440987028a
+scissors handle:e0f52f0a73fc blade:d67c433eb5b1
+teapot main:6cd0a5011d2f trim:1ad14b1bafd6 handle:a8bebec40b78
+scrubbrush main:37c7dd42e122 trim:bed58f892a01
+towel main:bb7cc16f6165 stripe:04630b4c9a22
+loaf main:6aa6ac197c07 cut:08ce29923695
+apple main:09f94484165d trim:250898d9b849 leaf:d4807e3346ad
+bowl main:e437bbd019d4 trim:98c5940b3534 food:25b0368bf12d
+tankard main:b51b681da115 trim:4a89f99a59c1 drink:8349136b5c6e
+waterskin main:9c6d511eadb8 trim:da47ad567da0 mouth:f2b4b8533731
+plate main:3150bcfb1ae1 trim:8f9c7502de2b food:f1f0c480ee5b greens:10779b1fd976
+goblet main:5e0291182289 rim:393f064ee46b drink:0712026d7673
+drinkinghorn main:5c436f2f21cf trim:d2f3ccf1b367 drink:f9a9f474f95d
+jug main:7dbbc4ebe7cd trim:9b03264d6e1d drink:ccf56af3b020
+wineglass main:d9b9230cac93 drink:b10283c7f979
+tincan main:2ed53a9b343a trim:f352f782ff7d fill:6c0d7afb226e
+papercup main:0f1ef9e54657 trim:1daaf6848f45 lid:8a3b6abd9816
+hipflask main:10e7a4800b53 trim:0d9bcef8ba75
+ladle main:a1fb73868793 trim:33a489a079e4
+drumstick trim:3f4b93831bed main:79e13bd7ec9c bite:27a9f36bfc79
+fork main:54563c9dc182
+fryingpan handle:980371dd3952 main:747bfb13c773 white:9f65350a382e yolk:8589cd148f42
+rollingpin main:67e33d5b32a5 flour:805da1ff7dfa
+sandwich main:572908ac8c73 cheese:199a6a14be00 leaf:fa7f7014e3ba
+fish main:790733d521ab belly:47cd7f7cac8c fin:97b442541e30 eye:47da62b88136
+mortar main:bb8b98d5ff5f trim:4bbd154a8cb9 food:6c20c362486b
+pestle main:1ef0183851cc
+coin main:97f2efa227b7 trim:a67acba583dc
+letter paper:9225effabd9d seal:0a7a65cfa719 lines:6917131625ff
+scroll paper:9734bc847512 main:f0399f44a337 lines:54e4e7e5814f
+map paper:816e9117a89c lines:2a8b2e9593a5 paint:66ef729adf8e
+quill tip:b9dd9730fe77 ink:736bf77e1ae9 main:f9e2d98498b4
+banknotes paper:67d876457e95 lines:640bb6345e84 band:83b4f19ac336
+newspaper paper:9508e241e304 lines:0f4dcc8cae9e picture:4528465c62be
+stamp handle:c849f4a716c7 main:8cee309fc45a ink:29bc1a2c1a28
+inkwell main:1f38287b40e4 trim:cd1e3e91c511 drink:33e2f947faa3 quill:38f310f0b4f4
+ledger main:ba62f6c56414 paper:8ff19dd5586e rule:1921ca938d63 lines:a330721a97c2 trim:023e8b2cd540
+abacus main:0d5f8e044036 metal:a4e025f7f63b trim:b596bed15fc6
+megaphone trim:837593d25dfd main:896967c6fb72 handle:6ec39a484ce1
+ticket main:6896535760b6 trim:82797fa1c2c9 lines:136846117032
+bankcard main:ecd266a37056 trim:ba3a357732ef paint:18bf1cd8179f
+chalk main:0586fc0dc5d8
+paintbrush main:e2d24bc34bcf trim:c183536b705d hair:26b04e98f76f paint:d2b8ee48343f
+palette main:cc0f38804c30 white:3df703e2283e yellow:a1332cfcf700 red:f667e0c13009 blue:1cabc23ddc6d green:0970c88dec8d brush:e24dc6c0d02b
+easel main:ce7ba9da6e19 canvas:18d5e795b837 sky:c06b90530c1e far:fc6357f2d919 land:201dadca0f3a
+claytablet main:4851a99cc13e lines:976b75f05bf6
+papyrus paper:7f7595a8ec27 lines:63ae0cb2b5d4 paint:dc5680d5f397 blue:f8d783409394
+axe handle:4bf113ece5cb head:f2f4ccc3c367 edge:8cf4f6c00163
+pickaxe handle:3c2cf415c46f head:12238347dbc8 edge:b41de4fb62f0
+rod handle:2d59c8d84528 reel:6b64c46ca0c2 main:5eab4d56a7fb line:fde873b6541b
+wateringcan main:9a6d554c07dc trim:e50c988e89af handle:ab96dc8900d3
+shovel handle:dda3038cbf1a blade:4e484edeadc5
+pitchfork handle:30e7757215a7 blade:cdbf471424a1
+rake handle:510dc5b6805f head:3d03a774b528
+hoe handle:d9dbe53fd911 head:c8b9348ad1a1
+flail handle:bf95caa4b7f0 trim:49738144f8f7
+scythe handle:32562847f4b7 trim:3223131c2b65 blade:8b7c514d1d81
+sickle handle:81efa6df2233 trim:b316381c1be7 blade:ab4c2ab8681b
+fireaxe handle:4bf113ece5cb grip:47fb4555fdfa head:113d4c69cccb edge:b00f192aecfd
+trowel handle:4128492727a8 blade:9217dff2efed trim:20621d3b92f1
+oar handle:b1458d3834e7 trim:87e1b027d1c4 main:a8c3be2d1ddc band:ba8e184d402b
+paddle handle:634ca7ad521c main:a4c752017934 band:e4a3aa4193e9
+seedbag main:15b535d4a1b2 trim:05d8701940c4 seed:d758d1281f99
+skinningknife handle:1272f1100434 trim:aef7cfd70f25 blade:33734ab3d19d
+firesteel main:99b6f5acef14
+sword grip:4eb054a3a96d hilt:2a8c7ed4f355 blade:515ca14308d9 fuller:d0ab205e978d
+club main:77f93bb510f0 grip:d300439ee29a trim:e1b593d6277e
+maul handle:dd51a7bf5113 grip:c69aeba40377 head:94e59cf3e9de trim:c50a28ed0ab1
+pistol frame:cb06893f0504 grip:444deabe65b4 main:27a03690d339
+rifle wood:fdbd536ee5ac main:42cafaade5b2 trim:2519adc08496
+hatchet handle:4e347038b650 head:6db2a695a4ca edge:0a6f989ce714
+mace handle:245a17f44061 grip:f5a9de5d656f trim:4d32e15600e2 head:338c815f9dfd
+truncheon main:7a70388081c8 grip:bd980408a79e
+dagger grip:dd549412308c hilt:af3ab4e47087 blade:b602aad149ed
+sabre grip:66c74d570863 hilt:e99ca4d53584 blade:c9f9ffd00281
+machete grip:5565d4297465 edge:47c9f3376f35 blade:04169cac9c1c
+greatsword grip:dc4ebb4c0f43 hilt:2280b085b276 blade:ff10788273d7 fuller:946ab058adde
+greataxe handle:4f3365f97929 grip:c2d7534f10cd head:b84527515c75 edge:f884e041ad0a
+bat main:5b461e67e38c grip:d185381f719f trim:f1365e078f60
+spear handle:92e0b030ac55 grip:d0b9b57e3053 trim:9b9463e19ddc blade:c3d7b2ed0750
+hideshield main:6a04cdc44573 paint:650df501d796 trim:ccbd1c40e1bc handle:ba147b5e1f98 fur:029b6c2fc179
+signshield back:4d0a6cfa0ef1 main:3b9135447f53 border:a64d61ecc686 grip:8bc04db9fdf7
+stabspear handle:8c5eda4b57c8 grip:d48717cc217d blade:8760c3cd9427
+staff handle:da745e7223b9 grip:0a341a4eb867 trim:4486fb569d48
+shield main:a99a928551ba trim:268bbb9c9b67 paint:3209a1dc2089 metal:064c82dd5892 handle:2f5db3bc6684
+katana trim:b9976403e2d2 grip:6cd095a1744c hilt:e1cbb188913b blade:f94661449c16 fuller:19c7cc0cc1ae
+rapier grip:f3eb76f48253 hilt:4edafaf9ed37 blade:3fab453012c6
+warhammer handle:f1d6397a3354 grip:f5a9de5d656f trim:a189456477f1 head:5929d07c7a03
+halberd handle:c47c758988f1 grip:f9bf93ee0582 trim:3ef5263fb782 blade:e5a5073c8053
+cutlass grip:0cc1baa2f2e1 hilt:b50afa45583d blade:c8c5663fa536
+scimitar grip:f3f9a993735a hilt:39e9910ea394 blade:80ea5dbd6f7b
+throwknife blade:5bbb18efd1eb grip:2c5c689b26c7
+arcblade grip:78e4b6bbb02b trim:cd748e059273 main:437fec5dfeda glow:48869460040b
+shockbaton main:eaba9206d803 grip:5fd535e007a1 trim:d6eadd02b123 glow:f80202d4de89
+riotshield main:d5cc66af205f paint:64482f6996da trim:383830421fd7 handle:2f5db3bc6684 metal:5be838f55edb
+sledgehammer handle:c3684f9d9534 head:6b59b597f3a1 trim:5485d52708ed
+screwdriver handle:167d17118183 main:cdc4e3dae700
+saw handle:ab1001be6941 blade:b676206f812d trim:369d206163e3
+chisel handle:80f4729054cc trim:b76e6dd34751 main:fd91227860c8
+pliers main:2b1b8eef6882 handle:12609cd5b306
+brush main:9c166d97d881 trim:3066ffca1796 paint:e222eb67b5d5
+wallbrush main:01479cce5641 trim:bc0331818a94 paint:4ff0b457ed4e
+paintcan main:1a0c6adb6fe9 label:055384869cd5 paint:d62820f956d0
+tongs main:346f3ad89d83 glow:0156e28224a8
+minelamp main:3b8a28c2e36a glass:813efca0b086 glow:7494df245b67 trim:3cfd61dcf705
+needle main:9725b5169e46 thread:9044783d1339
+chainsaw handle:6d16c56bce63 trim:6ccfd430c548 main:07e2bfb34714 bar:e893fd4eee7e chain:549b7f04406d
+drill handle:e51420ddc60b trim:ad1cfa4c1241 main:5275ba81c6b0 chuck:143be9755d38
+jackhammer trim:521603b500f7 handle:ed26caf87618 main:b6fa55afa191 steel:7879f3a9da13 hose:1c21bc5e91e9
+plasmacutter handle:f5735d89cbb1 trim:52e701c87781 main:9ef99d5034df accent:648cfb06f314 glow:829ed710dc52
+rule main:c26547a53e92 metal:8b6d01975a0b lines:a930e98c134c
+masontrowel handle:f6e94c6ab9ed blade:b89f02e38c4d trim:3ba1db102472
+weldtorch main:d10001b92544 trim:970e01cb86fc valve:651016e1d84a glow:681532bef246
+stonehammer handle:8362654a9e11 head:11882f93d74c trim:fa5f90daee1b
+stonechisel main:07465f2bb069 trim:2ed7479ba69d
+nails main:7788f7e22d03 trim:111dfdd9cf79
+gavel main:9f39e75af566 trim:2d50c99c531c
+sheepshears main:93c46ac251c6 grip:6a3579abdb50 blade:b5317b8d7e56
+suitcase main:72cd39d7951d trim:99a8388adb75 metal:68a22da753cc handle:34bc72ef1527
+briefcase main:8491630f274d trim:d296a1e26102 metal:8324764fa16b handle:9c0d0a0f96f9
+shoppingbag main:edbe8466f937 trim:7ce772a68ff5 goods:3275f784b42d
+tote main:56a5ef8f6078 trim:b5d0adcf5941 mark:c078ba7beb17
+toolbox main:d738f5dd2b09 trim:4d09ca0cdf40 handle:e856ffaa4df4
+jerrycan main:632cefd6452f trim:c5ef7bf4e69a handle:4f73ab0fa1a2
+extinguisher main:525c78a56e93 trim:2f0c75007269 band:2536a5a11050 handle:8846ead65d4d hose:e6d1fee8d998
+umbrella handle:1944a26fece1 metal:1f17c7a3dd4f main:e85fa542fcad
+handbag main:f37e87ae325b trim:381dfeae3cdd metal:7fff612f07e3
+oxybottle main:e388fa57e2bc paint:2b037857af90 metal:a87b45b1fdc9 glow:d4e5b5e71858 handle:14778aef3e21
+torch handle:e9bb5b379957 wrap:7a9be214ce82 trim:a50d7cb60894 glow:720f59ca3298
+beacon main:4e5e6b19958e trim:5529ffc9807d glow:0cd8280e4296
+candle main:c0542754ca6b wax:2d08e9c119b6 glow:2bc6a38663b9
+flare main:77c9ad22dbca trim:ff5787d18f51 glow:bb3a2c34a756
+hurricane main:501f657a5a4b trim:45819f58b69e glass:6fe147c928a1 glow:784724a6d152
+ritetorch handle:50919351e5ca trim:00ced4f95ecf coal:2dbbd32680e5 glow:aa4fbe15adc4
+gladius grip:5e31e163c4dc hilt:58dd37291a22 trim:e619d7052f85 blade:86d2b28f5d6b
+javelin handle:49a63435d073 grip:a6219c1be22f trim:bcf1a2ef79c1 blade:d62d65110704
+trident handle:bdf7fcba41b7 grip:d0b9b57e3053 trim:36722effb7e9 blade:e9b1a6a593a9
+scutum main:a481a29d6175 trim:146d16b53000 paint:2345f4e9fb68 metal:2efc920c45b1 handle:2f5db3bc6684
+amphora main:245821db1caa paint:ad229767c1f0 handle:ba130f3a5cb5 trim:87a7c610c937
+lyre main:fdb1ae80755b paint:c73c9e87b603 handle:10fc0128ab70 trim:bec44c06f631
+stoneaxe handle:9bc302f3277d head:f41177799bae edge:7d156ea38f96 trim:1945e012fd04
+flintknife handle:98c568656d12 trim:ed1eac22bfff blade:d626487a6b9a
+handaxe main:72776893697e edge:3a49bf178b7d
+stoneclub handle:36d23dab8383 head:107474d0a2f4 trim:3cb8cda25934
+wand main:97016d1c4637 grip:a1b3a609fb93 trim:c56258212716 glow:b2681c805301
+wizardstaff main:f6d12a79b3c9 grip:579426971e28 trim:e3591c481e96 glow:fa02eedceb51
+spellbook main:beee5bc7ec08 paper:2a4a1930750f trim:0790733c1aeb lines:cbca20b263a4
+potion main:f956b21fa417 glow:817e346b849e trim:6d0541ea0864
+stone main:d0d36f8c72d8
+grenade main:90e359452c31 trim:7c74c5aa5bf4 ring:6ee2d8b419b1
+revolver grip:9c0932a71e4f frame:d47eab078a86 main:032fb3ee160a
+kiteshield main:56f72cf6c9ea trim:6d6fa9a950f2 paint:ac49f9b9a4ee metal:8876b8423eab handle:2f5db3bc6684
+firstaid main:de9b18bf78bc metal:3a0a38ba5cb9 paint:abbf4109d4fb handle:f817a3899bb2
+purse main:fe0ac58e9227 trim:62f554f0cfa4
+banner handle:d210c24da37e trim:3a21cd15ea6f main:722e5a6ce621 paint:222e0c98f7cd
+binoculars main:efc7382f97c6 trim:287524da693a wrap:f74b1d433976 glass:2668bdfe9de7
+compass main:276e77ee341b face:c34e86496a60 lines:735f96c9a3fe needle:accfe1c10c57 glass:6165d8d69c4e
+sunsymbol handle:7523a8627bad main:f4918ca8a145 glow:921112270277
+skull main:6450eebb5f02 dark:eab50ccc72ee
+chalice main:d8c63c84fe80 rim:c70a94fc5ee9 glow:f1c385b2fe5d drink:c2d01eb6b73e
+sceptre main:008a4833d0c1 grip:c2af666e6f01 glow:f7e3f61a8744
+flag handle:600209d40308 trim:9746de0afe3c main:689f73c72918 paint:3d3a967e3197
+orb main:48606eadf77e trim:1a2cf9c38d68 glow:980e06e7aa43
+handcuffs main:217e41f5c4ba trim:928d08011344
+dice main:b7838f42031a trim:940dade52d36
+pocketwatch main:5755b8ae0a17 trim:1778370d278e hands:6b9e8c111f00
+cards main:fbc43e30647e back:39e30b07265e trim:203e82d94dae
+badge main:6bd2de61d7ee metal:960049d95533 trim:e4d16c2e7f03 ink:c81c490463c1
+tray main:0961ede33909 glass:5c112ddeff4a trim:3c87cf7c354b
+horn main:6f8598acc184 trim:8deb8409b673
+pipe main:6b856db95034 trim:dd8e35c081c2
+handdrum main:47f44c506a61 skin:51cca2583fd3 trim:430945a0fca5
+scales main:c78f527806a2 trim:294bf03a0ad8
+fan leaf:7fc7644362e9 trim:3f73a086b8a7 main:d56a7171675a
+fiddle main:3a745ad50be1 top:be3f5892cf9c trim:b5e0ea57f029 string:c5d38107a3b8
+lute main:725656bf3728 top:fbcf5d8aed67 trim:9116fd5650d5 string:97d8e95eddec
+guitar main:9f2502abb310 top:4e4e5dc1c8ea trim:9d7b175b5e5a metal:bd0faab821c4 string:6c3dfff4ef4b
+fiddlebow main:6f6fc37b8037 trim:796c96a506c6 hair:743e1b99b48f
+whistle main:bedc791e8416 dark:35cee25225f5 trim:3a30d10a4862
+tobaccopipe main:967ed0088342 glow:40c47d4882c4 trim:8fb1f6038a33
+baton main:40717b2b86a1 grip:bf50fe4d08b3
+prayerbeads cord:9c9c07660dee main:4d54948679c7 trim:2796a9475150
+gem main:9b9f123005ae glow:7f02160e1942
+egg main:1d314570f0f0 trim:b947ac711cf2
+bone main:35892300784d trim:5b1840761543
+powercell main:0af478bdffce trim:cb2df0d777ee warn:61fd06a76a86 glow:86623bc05ee8
+tinderbox main:4c0ead1a3145 trim:770ae303c395 tinder:38d314d33661
+shotgun wood:8329ab915978 main:ef4c388b86a4 trim:d17313b47487
+huntingrifle wood:00a56b9e0818 main:68d96cd8d785 trim:7859586da217
+sniperrifle stock:b838cb2557e0 trim:00ce294673bf main:ba31c864cf80 lens:2058560670e4
+crossbow main:efb6b8235204 metal:71bc5bf1a28a cord:b92fbcd96e54 bolt/bolt:853c8c1296c8 bolt/metal:186242f8ee63 bolt/cord:9ec0cfb58e94
+blaster frame:d1b1bd4ef9da main:258d5b24d853 trim:88ff26609de6 glow:9c7424e811c7
+blastrifle frame:8291564dc162 main:03d487f685fc trim:ec5db02ef0b7 glow:66d64cf04f0f
+flintlock wood:4f7cd46c719e trim:bab9a565fe3c main:a9245e5f3b34
+musket wood:4f0be5efbc07 trim:00f070c07943 main:ba09c8fe8b14 ramrod/trim:0c8ada663584
+smg grip:8c3f8857481b trim:8fd1f5d4f9e1 main:b99b73151197
+bow main:4996275f4c27 grip:7b831ae6055a trim:a533a492d7b3 cord:44a37f1a5d4e arrow:9043593c6ac5 fletch:ac90ae24a5cc point:61b1bdd0debb
+horsebow main:7b7b77694259 grip:7b831ae6055a trim:42400d875ec1 cord:ebc935871610 arrow:9043593c6ac5 fletch:ac90ae24a5cc point:61b1bdd0debb
+longbow main:b80e3fa5968b grip:7b831ae6055a trim:76f02a1c3ccb cord:617ca84b41c3 arrow:9043593c6ac5 fletch:ac90ae24a5cc point:61b1bdd0debb
+arrow main:8e5cec36e1c6 fletch:d875fcc2669c point:ff18f7b69dc1
+raygun frame:d487490219f6 main:846993a8ee25 trim:ea0848fac1d5 glow:7b8fbc1a0a9d
+plasmarifle frame:1a8f8ddd64b0 main:8aced3bc30f9 glow:a204448cd239 trim:448599031bb3
+harpoon handle:a78ba54e0939 grip:f0b14afccd56 blade:8107769c4a04 trim:d2e4ca4410f0
+stungun frame:6f3e8ddecec3 main:c46851506da9 trim:90e9945b0406 glow:f02fe99190bb
+blowpipe main:1063e192bd57 trim:b2db3b6771c7 tuft:f949339612d4
+ball main:0fc72fb88804 trim:6892fbc49bf9
+football main:aec1cdb7f455 trim:d0c5883d7d4f
+flowers leaf:a31486261bbf main:d5d7bee06933 paint:806ccbb958d1 trim:c1c1925876e9
+giftbox main:512d2486a131 trim:039c913dfd16
+dumbbell metal:42b8eef94a8b main:fece0e147f78
+basketball main:2f028abcbb26 trim:59705b2877ab
+skipole grip:85647c164e66 main:69abe122b973 strap:54471fe4c370
+magnifier handle:3d8f55103e8d trim:fb5a18c67045 main:cb410f09dcf9
+testtube main:44360f79aad9 glow:888704a2c7b5 trim:7b0fa2c920ba
+labflask main:602fc6dcb384 glow:ea6d2ba7c006 lines:9fd5ce33db6e
+medbottle main:46fa08c31d5b paint:21781a2d33cf lines:80daec2ae31c trim:1e034102d306
+syringe main:93ea6a7c940d trim:a6acf7392b87 glow:390795991aee
+scalpel handle:8da44495b464 blade:553d3ddda9bf
+bandage main:f35e1fe6a909 trim:f75834cfebb3 paint:159d9774a1c2
+herbs trim:0a0d0f458787 leaf:4d50a39272a8 main:3f217f503fed
+handmirror handle:de38f7927acc trim:9888025d3796 main:41d20ad02fa9
+phone main:bca01dc2a923 screen:32415479bb4d trim:fdd257526f15
+keycard main:9ac74014e856 paint:fe5629ab8e17 trim:618ef99ef596
+datachip main:6fe939a7246b trim:a6342536cb8b glow:9be4e86d2f58
+radio main:d26ab2782db2 trim:507a32c6a49c glow:7b51649d1051
+multitool main:b9f0fad24af1 trim:e5e5ddf7ee3f
+camera main:6597a297a991 wrap:f46898e47f74 trim:55d30dfbd6ea glass:e7c07b5481c4
+injector main:bd22d4142193 trim:c0ec9834af17 glass:e3c27bbb0a27 glow:01bb06646016
+holoprojector main:179c6137b6e4 trim:d259c0c7e0c0 glow:f4f9e06cf8bb beam:b93242b343ea
+microphone main:4ebd281ccec8 grille:8c3e8710c96a trim:21ffb519e3d9
+laptop main:a479cef86c55 keys:ea8c9b82ed1f glow:95928eab1cc6 lines:5a2d3c96cdd7
+parcel main:4f5b2fc8de22 trim:815b660552f9 paint:ed8c1f1eb17c
+blanket main:6a703d3ba1e1 band:b7744e068f81 trim:ee4917589eac
+firewood main:dc08749caa4a cut:b017c13d15e8 trim:c5cbd9072f23
+crate main:1aec31f93b54 trim:a1514d456d07 metal:f815397cc4b6 paint:2d5a0b4d962e
+timber main:858ab31c807e cut:87547c87d46d paint:e80c894f9266
+ladder main:9c316ea74386 paint:1046d0f826c3 rung:83d8d4287d1d
+bindle handle:7e6863f23e66 main:9c7068113368 spot:efdb075b3e1b
+carrypole handle:3cc7ca25f974 rope:c52bbae87b66 main:6b80596ecc35 trim:ed70b5f641b4 water:08eee1e57527
+wheelbarrow frame:83328ed69b43 wheel:e73c94e6e209 metal:ad61cc0ea5b1 main:3ba8e0f0f604 load:5de9b55add14
+bicycle wheel:b888d55335eb metal:bf67b65dabb7 main:ced7169d1d7d trim:1153ba92066b
+ropecoil main:87d6dbd91500 trim:ac2356be3756
+cablecoil main:2728eb548383 trim:2d59dd743241
+brick main:881a12ed831c trim:c2cacf922f17
+kindling main:bc9aafe0a250 cut:fffdc56d3181 trim:7b82f42cb175
+carbine main:ac99e0abffcb trim:2669f879207b grip:8365cb76731f trigger/trim:9f3e4940d15b bolt/trim:4b50cc91bcde frame:b5b4e24d369b magazine/mag:ca61faa742cb magazine/brass:5f0c1110542d handle/trim:87c32002a868 dot:53247e5c2a1f
+compactsmg main:0b8b94d20855 trim:80383884e173 grip:24492925806f trigger/trim:9f3e4940d15b bolt/trim:634b329146e7 frame:ce9b6db4b25b magazine/mag:4d80b0f49c7a magazine/brass:f4ed6f7f7347 handle/trim:4322d94afd09 dot:53247e5c2a1f
+lmg main:8be602d69142 trim:d054e9dd7a51 grip:c3e99aa4463a bolt/trim:17160cc97146 trigger/trim:9f3e4940d15b frame:2fa132aed542 magazine/mag:b3f4bdd802bf magazine/brass:b898e85bd92e magazine/trim:558d81083d98 handle/trim:589b06a7b8b8 dot:43b8e48ca958
+pumpgun main:9dd4f6b82fb4 grip:49268def8494 bolt/trim:8f22e6e88d9e trigger/trim:9f3e4940d15b trim:65af8bc9994f handle/frame:0563c0b0ccd9 handle/grip:36056ef84e73 handle/trim:728dfc8c895e shell:1949946b3e0d brass:71dc72da64b6 dot:181a0e513959 frame:48b51956803c shell/shell:106a0f9103f7 shell/brass:3d603b2f53d0
+marksman main:b27a14f3f163 trim:23790f54e7c3 grip:2bbadcac5cb9 trigger/trim:9f3e4940d15b bolt/trim:ef2f30850932 frame:da9f08dc23ce magazine/mag:d3887a4c4fd1 magazine/brass:d579ad2d0549 handle/trim:10556f0b044d
+sidearm frame:f5b8d2fd6719 grip:aa89f5326993 trigger/trim:5650eadaab44 trim:0c9714b01ebb bolt/main:c70f1a23907b bolt/grip:2a7844a43c5a bolt/dot:50c076ac0943 magazine/mag:825fc2d8701c magazine/brass:1698c2a1fded
+fraggrenade main:fdba5ce7c35f band:ab9836abc35f trim:73e928a6f45b lever/lever:b169018b2eae pin/ring:220b1f7b5f65
+smokegrenade main:217764bf8a8c band:2355a198701f trim:b103b08abdb4 lever/lever:0d4ecc0d57e2 pin/ring:220b1f7b5f65
+flashgrenade main:be3cdfd16feb band:ce2c9fd3600a trim:f32d8509bf95 lever/lever:07a400b64030 pin/ring:220b1f7b5f65
+breachcharge main:662a1b2589b2 block:cae27a10b160 strap:04ca0ab09796 trim:e7174cabed98 lamp:202bc573a3b0 switch/trim:acc0f6ea4652 wire:4305bf42a63f
+whip grip:cb84aac9c5b4 trim:5d066871d4d4 main:a63f31b7bce2 thong/main:1b7a397dd8b4 thong/fall:ca21e481a82a
+leadrope main:cd23eabcc72c rope/main:c72730f91b5e rope/wrap:0cb13be48a2c rope/trim:cd95b757d4e0 tail/main:11772d179873 tail/wrap:e5b6b6571f2e
+sling main:8c94269c9794 strings/main:878674956755 strings/pouch:85bcfc1b70fa strings/stone:c8c43726d373
+lasso main:c2f8b243d145 trim:1f2429bc0a92 line/main:cb3d053cad77 line/trim:d74c85e35a5b
+grapplinghook main:b4e765fbd24f trim:fa0b90b72f94 line/iron:bace267fa7a8 line/main:f8cbcfed9520 line/trim:55a1a2b8125a
+climbingrope main:60f69100c492 fleck:809213ff335e trim:fa147aa0eedc
+firehose brass:553646633752 grip:855a3ec40b38 hose/main:254a30560162 hose/stripe:2441f1c54fcd
+reins main:8f6800504ff0 near/main:2ee89475df0b near/trim:ce644ad25339 off/main:eecc96e73cfc off/trim:06cb518ff901 ends/main:621429a51266
+castnet main:c3c9ca5665a8 net/main:40e517f86b42 net/shade:d400cf9b2401 net/trim:437a61e1e8ef spread/main:bb33d0d3d949 spread/trim:c10b51d2bbcb
+bellows frame:95bfa3c72b28 metal:5a294515d874 main:4b897be8746a leather:70b440b428e6 pole/frame:180aa44f5197 pole/metal:6eb68c5fcc9c
+anvil main:d4e662f1e9d2 face:4e3cf5ae7c05 trim:f8ee63435271 wood:17cf3eb1b6d8
+minecart main:9432ce4458d4 metal:0e4f860d3fd5 ore:3f9c64ad7e9c vein:5520ab57e0b4 back/metal:9fd77cf25369 front/metal:df8b192f5a10
+cellport main:6316701606ad dark:2a08f6ecf7ea trim:880f77995818 warn:9f6bf1c63ff1 lamp/glow:e66e9536f127
+linen main:59129c20721e stripe:7cf8054d0615 near/main:d06c92a9b3c3 near/stripe:7027ad0a1edb leftfar/main:a642fdb478d3 leftfar/stripe:37d3e92afa9f leftnear/main:7d27d176148b leftnear/stripe:1a0981a29009 flap/main:6724aaae1608 flap/stripe:e64441b2253e
+cheese main:35d5dec362fb trim:14a9abdc1d1b hole:12671979155f
+chopsticks main:7a8386f352e6 trim:f7d3a4d14990 food:b4c458f7a97f
+teacup main:9e248548b3cb trim:010fe2369e96 paint:815c39aaed38 drink:232845ebebeb
+saucer main:540a6d2899e7 trim:72cbc303318d spoon:88fd70d4e3db
+messtin main:ad1a92c3055a food:46ba347910fc bits:d2973c64537e trim:ecf48bfc0d52
+rationpack main:8b94fa1ced81 trim:7735af7ae8f9 label:82799679bf2b ink:99fc48f59c01
+lunchbox main:2af5e8b30c3c trim:2e48071ec34a handle:9adaa6d50937
+ricebowl main:f284b9965a89 trim:cd1ee2997d11 food:ea0d89cd41e1
+skewer main:9bb75b40e766 food:6a8db49263d5 trim:4886e85f22d5
+whisk handle:727c96e13bc2 trim:72c99661cf5a main:1759cafeb5ec
+quern main:ecb236440f29 trim:eda09927ea89 food:cb3904fc456c rubber/trim:3cd8530ed61a
+gourd main:074a077084ff mouth:9e9a302f5420 trim:635c9633c8a2
+thermos main:5d0cdb96d2e1 trim:9a070e86f4a3
+servingdish main:c924c439bf0f leaf:a875a827fe81 food:8a05aa6e3fef trim:a61b229b0920
+washtub main:961acf7289b8 trim:1d80fed6565f water:609cd9424576 suds:ea0765e6dd65 leg:f88eaac34cda cloth:8d6458544221
+washboard main:8cb201343d4f metal:d246a516c53b
+featherduster handle:4afc6322cce3 trim:91747b0a67a5 main:f0025ae58ab7
+matchbox main:35bc32a4f131 trim:43176b615551 wood:00c87a6547ea head:bccbfe2a886e
+chamberstick main:aeb4213bf518 wax:da03a200df5b glow:3dcd9a622689
+pillow main:0ad6e9974ca3 trim:40e888721a7f
+clothesiron trim:bdc554aa1048 main:c948d458e954 handle:2866bed52ded
+spindle wool:85c15548d336 main:27666a7fbec6 trim:cb407307affa
+knitting main:4e1221c92095 wool:b45f0e98f906 trim:76ebf7a9d269
+knitneedle main:4e1221c92095
+comb main:ddc217033150 trim:bc526eefd1ec
+hairbrush main:e7860f54557a metal:565d4bcd7ae2 trim:78e3495b558c
+razor main:267010eb7cfd handle:25a8a1a880cb trim:850703b66c11
+handbell handle:c9a7ce0f22a8 main:01f3aa7a419e clapper/trim:529946f78e7f
+parasol handle:dd68a705005a main:6233c678464a trim:8fbb795e7ef6
+baby main:43c6d49d5fe0 trim:1145bbf2e875 skin:ad0565d67abc ink:2391059cf5a0
+doll main:4774d3de2984 trim:a5b1ae9d9f84 skin:dc5fbfa780dc ink:fbd7819d5943 hair:19d2b687d415
+toyhorse wood:77ce0a5a8494 paint:de9477fc9611 main:8535d88bc93e trim:34e720f5bfa2 cord:6d53d00a2c0f
+twomansaw handle:a0f6ecb96f5c blade:76096a4309c6 trim:9e4aecbb21da
+billhook handle:0816b90a9b1f edge:212296b095a6 blade:c607095ac66c
+winnowbasket main:09d58bc4d280 rim:2d03dbc8d6aa grain/grain:61b2ce22aff1
+diggingstick main:11f701417189 tip:9b0c3b100f68 wrap:6a280e7e1377
+dibber main:7a47c0f9f609 tip:398ab83d6556
+handfork handle:4128492727a8 blade:9c9e2a6d18bd
+splittingmaul handle:ccbd2b3f4084 head:05340d8a36a9 edge:8c1c77f3600a
+wedge main:1fd7292e9389 edge:323c20ad2a7e
+milkingstool main:e82b27a32e07
+churn main:be3923f6edd0 trim:ee8232adfb46 cream:284c5e66191e dash/dash:b57c506e51da
+goad handle:2e8485a7c667 wrap:f78cb0e20afb tip:cb5fdad81f77
+feedbucket main:fc3cb305b2da trim:bb1d2ea3de1d feed:e9efec53a9ca
+eggbasket main:d675972211d7 straw:59b5993b1e3e eggs:f724925d16ff
+gardenhose body:349901e10198 trim:81738f09bf65 hose/main:e90f8b669ab4
+plough main:16074bdaab97 metal:9f18bd63294d share:a0d2dfd50b88 earth:85b46eba5bc5
+creel main:f20570c2e118 strap:b584176e4b80 metal:cfa01eb1cc03
+fishstring stick:71ee07f46ba5 cord:6cc57f6efd22 main:adc2b4961d0e belly:e17737c6a5ca fin:3e5ebd8bd4e9 eye:2fd9912faaee
+snare wire:b59ed88f3aeb main:7015dbe19190 cord:35a70f191eb6
+jawtrap main:6c9149c5898e rust:7d4c758388ce near/main:9708a3b3f40c near/teeth:d8e3973a68d0 far/main:7c341d669eab far/teeth:316015f4ed4e
+gamebird leg:1c067bb446f6 main:24a41e156f11 ring:ccd5e258a55b head:e11764bff0db wing:377704cccd3f
+rabbit main:7f9a6a46e323 belly:28edad804785 eye:a7037d55f1e2
+bola strings/main:6fed7bec1478 strings/stone:23750e23ff36 strings/wrap:b3054108c14d
+boomerang main:fd79963b870f paint:e91b892ba446 dark:b8c399ed0444
+atlatl main:4e7151cd7393 wrap:564dc2a8018d bone:b1a7a76b48a4 dart/shaft:575e89a55302 dart/feather:4a18b872b237 dart/wrap:e3e1cd67279d dart/point:1b753bd6bb12
+falcon jess:31047e21bd76 skin:e2c5e83f34e5 bill:9fdfb630923a breast:e56d1e12b9c5 bell:c6aa6f39c578 main:23862300a2e0 bar:3fa6934b874a left/main:03c87e8d6c8b right/main:a755d41d005f head/main:8a7c255df704 head/breast:ff677bb03035 head/skin:bd3bf10cc57e head/bill:522719e4ff7b
+plumbline reel:7dc5de8a1914 line:99e83d6aed71 main:c3d05c738d7c
+spiritlevel main:540552b50b45 trim:f85ed7575169 vial:ef86101b85ef lines:99d2ccf3dbf7
+tapemeasure main:ec71e39e36c1 trim:317e8a1305d3 lines:e316921882f9 body:edc1b9a0f01e
+brace main:64564e27823b metal:ee592ec6e708 crank/metal:3fe9dad55834 crank/main:3dbb660cf9d6 crank/bit:1973f26b1444
+handplane metal:c0a3d433f51f body:bbd1f2d977f3 main:c9936fb9a73e shaving:0301124c05f3
+adze handle:b4c288c037c2 head:decc1662540f edge:e2d4aabcf801
+broadaxe handle:17642ebc445e head:f90271672fab edge:172fa2d74c42
+pulleyblock metal:86b3017a5d04 main:fe87439b270f rope:fb8b630a8267
+paintroller main:957e68854785 metal:6642d4a35cf6 paint:9706dee5e79f
+handfile main:f5a624f819e4 trim:a523c21c5887 blade:a61fa2521974
+awl main:00e06e87c2c1 metal:a0738b55ee48
+leatherknife main:3e69e0cbae6f blade:cb5d27b7011a edge:45a9bc993b95
+loom main:20cda093f2ee stone:1c3c582b264a warp:ae72f612bd6c cloth:24d15b4a1309 band:545598cce6b0 rod/main:d34cae838ce5 rod/warp:8de42939ad28
+shuttle main:33996c995707 yarn:f9482601a5ae metal:a9411779df59
+distaff main:0d6e3f475f71 wool:89206a9d525b ribbon:ff6bb86fa451
+potterswheel main:bd652811f91d metal:6340945c19cf wheel/metal:66e5549057cf wheel/wheel:deca1bce2709 wheel/clay:98754297b028 wall/clay:5543c4e3ec89 clay:91c6a8a4a140 water:f2b2298451c0
+solderingiron main:ee826f54d48a metal:f06f6d8bf9b1 tip:3bd334def718 cord:1448188bcc8b
+anglegrinder main:c3b104d7cc7a trim:f5e0a1a5ac6a metal:6edeab0cf3c6 disc:f779f704e743
+boltcutters grip:65222325f2e2 main:3477fe3ea95a metal:5b7387aab6ab
+drillsteel main:fc8c209f2262 edge:e407a02df2a0
+drillhammer handle:d06a39d5bf9a head:b113bd88ab52 trim:ba5f7048dfd1
+goldpan main:8f9ec849ccdd water:23990dd30584 gravel:45ca6bd07efa gold:9af3705922b6
+dynamite main:1066225b152a band:29abe0d1680d fuse:cc1305388652 glow:51653dd1260e
+geohammer grip:17bb2b4bc2d8 main:3526ce92415c
+sampletube trim:58f4cfc64ded core:dd60fa815c52 seam:187d8c84ac34 main:240965f8678e label:5291b8523af0
+mininglaser frame:6894a510f483 main:88be9364fa46 warn:a0d2a9a31cb4 glow:181d78ebf5af trim:e0530c502597
+saddlebag main:8ec6749274d5 trim:73e844e1c67d metal:39e65388b73b
+ridingcrop grip:c39368e1875f metal:701b7a09f0d4 main:8e4e06d1294c
+puntpole main:05c74d69c4c6 wet:563df3091c65 metal:3c2ee34e2456
+tiller wood:7480e2cb6c22 metal:343ed262421d bar/wood:94c6a3a3c131 bar/metal:2c64a0ef316d bar/main:07258d82c6ae bar/rope:cc0f62460de0
+sextant grip:7e4cbf560104 main:1a6243bc947c dark:c522e5435dbb mirror:7ff64d07c1f7 glass:1e52c8201466
+hourglass main:d3d087b6e28e sand:a9c53ae864e4 glass:61e800fd7027 trim:8a9837eaa560
+tentpole main:124828a43b6e metal:d01554b06da2 strap:3422c1900c04
+tentpeg main:ace4cb226690 cut:811ee5e6c2b6 rope:f6cb4233a5a5
+iceaxe shaft:51cc1214e9e9 grip:8ee29f39e90c main:20563b37714f strap:d31c292fcf47
+passport pages:30a683bdcb23 main:309aa987068d trim:901b93ee954d
+pike handle:6ab6b5ddf953 grip:0a341a4eb867 trim:a31bcebf6bde blade:0198914601ec
+glaive handle:005ba07602ad grip:1ae918c029cc trim:b7c64a48aa26 blade:11ed7b2f8666
+lance grip:042c9f289864 main:6d04d35a68a4 metal:bc50e407d1a8 paint:f9f219ca3217
+falchion grip:e3428dd76a4f hilt:0398543cf16b blade:d97d5e84a377 back:d8e029d0ffa0
+warflail handle:ae439dd87cc0 grip:0b4ac459500d trim:40d8e298c62b chain/trim:d8bc5022529b chain/head:774eb2ac4bde
+morningstar handle:b888373421b9 grip:b3dbcd850278 trim:c4b367ebcaed head:9aac077de228
+fightnet main:c3c9ca5665a8 net/main:2ec69157ee69 net/shade:d400cf9b2401 net/trim:9f95d61fb4e8 spread/main:b26da98104e1 spread/trim:3d926399c6a9
+buckler main:c2fad1deb33e trim:0e6341c92ebd grip:3b11d05b381d
+knuckledusters main:acf6faa907e1
+chain main:e564a226e706 links/main:33b8dc33a921 links/end:57502dbbaad1
+brokenbottle main:860f0ac180db label:860ffd5a81d3 edge:f85cd6f2aac0
+boneclub main:49d4042c30e4 dark:d725f1ab8a86 wrap:597a05e7ed12
+obsidianclub main:51b2645c42a1 wrap:b33eaa154f21 paint:452d3a9fc9a2 blade:89fee8d92c75
+khopesh grip:91eb35162d26 trim:a2823fb510e7 blade:5dd77784f4e3 edge:d47277961f74
+tomahawk handle:62a07ebad0db wrap:f54f37c9afa6 head:0cf4be747886 edge:c36f58ee6569 bead:80c991f95594 feather:3352fe1d5c6c
+chainblade grip:b630c1c4171b main:3b5217901a08 bar:0a3059d5ad64 glow:fd347640349d teeth:d47cc000e960
+vibroknife grip:25b4fdd94c3a trim:498a2b5e5274 glow:301dc90ca56d blade:b40a7e67f9e2
+throwaxe handle:bbd97c304edc head:d14e2adb834f edge:242635228a55
+firebottle main:2e00bb918fe7 fuel:8c8bb5f69cea rag:91ab2ce9e5f0 glow:d8b174bf2ffe
+blunderbuss wood:7bd3e0bda0c0 main:b62049811a8a trim:15caff066868
+rocketlauncher frame:d3db26008551 main:f2774d5ff5d0 trim:dffd8748af7b warn:450f83ace76b glass:5967a9d3a87f rocket/rocket:2318c483daa8 rocket/warn:bb55f0c4159e
+flamethrower grip:4fe5e1d3b987 main:8cb854eab0e3 brass:3e1d9fd9fc4d glow:a1f1fcfc8844 hose:f63b39311655
+flaregun frame:7cdc85f706ee main:6c859a0a2a28 trim:702cc42cfbff
+railgun frame:71a21c2288c0 coil:6d7580c93ef1 glow:f6b0aac43847 main:2cee29748796
+censer main:5c11929b327d swing/main:b42872c4b33b swing/dark:3627911df28e swing/glow:f713026a1fd0 swing/trim:070b41afc781
+offeringbowl main:841331715ed1 gift:152eceaec032 bloom:d04226e2cf88 coin:fa55876f5264
+incense stick:56dee1786387 main:9e3c71653717 ash:0bac82effc2d glow:b9aa26396ef3
+ritualknife grip:0d0040f0a8d0 hilt:b2ea9556dbb3 blade:29b6f9a7a9fe glow:1605f060943b
+runestones stone:2db757e49039 sign:2c38a6eb3e94
+runecloth main:f8c3897ed52d band:4969db81e622 cast/stone:a5a1a48fce3e cast/sign:4183a235df91
+fatecards back:db2779746197 main:d107ce1f330c gold:af3861206e7e ink:f00ac6ca22b0
+stateorb main:b098a2d112e4 gem:7237da1bb546 pearl:5a1fafc427a8
+crookofoffice main:0dcc568a99d6 band:9eeba8b0e176
+flailofoffice main:a0e8672a7ef0 band:e30f30ae13fb bead:41a42491046b
+heraldtrumpet main:07ad22e78305 trim:4f788bf57611 cloth:2479a0170b9f band:ade393b374e0
+laurelwreath twig:8b0ec5181e46 main:f8a9bb110469 dark:081865889b62 berry:188ad0e4c4ce ribbon:f3ad49c207a5
+spiritdrum main:fa0aa2259b13 skin:c5fc6b708171 paint:92bba7988077 metal:a87a56c49241 feather:2d0c80ad179a
+rattle stick:9c9594d5d381 wrap:8a3774b1a12a main:e69a46223ac6 paint:631f32a25097 feather:6b375b263ee1
+featherfan handle:0bbbba85fc19 gem:8f29bf2a97da main:e5e18b5461ce tip:cdc801d4ff2b
+totemstaff main:decbae4b145f wrap:c3b8b7ef00ae red:a38e6ceabc7c pale:f25a30a1d3e1 dark:7fbf5e88c9d1 feather:989daa240431
+tambourine main:d5da8a3cc6df skin:1340a39d6634 paint:088cd5e8aaab metal:4073f1748c91
+smallharp main:a3f3ec2aafa0 gold:f1e655447e3e box:08e774f608c7 string:361f8cd44b6b trim:a9a244f00bd2
+trumpet main:5a1eb00f97ff trim:f556dabf7d4d dark:856218fb9cdb
+panpipes main:c59d0a4dcac8 slat:f0ec23dfea84 trim:45ea934b6676
+boneflute main:554644ae8b01 dark:00e3fdab0365 wrap:7ecd5c3bce65
+conch main:4b6704480c82 band:54615119ade8 lip:057fe445bfce trim:a0c6c1734b4a
+chesspiece main:7d998a9c7324 felt:e46b727d72f3 trim:da12f8cdaace
+tennisracket grip:eb2a8e42ba61 trim:65e0f189ae9c main:5d50c9d67961 string:4456d8eec16f
+golfclub grip:b51743f6dad6 main:5318db1a4f67 trim:15b52591a746 head:edd5e03b5992
+hockeystick main:a0a2e9b24adf tape:74e5b80c81fb trim:77644e58d6a0
+foil grip:136f97395dc9 guard:10f996c1c739 trim:8ea60b9e4b82 blade:e0d7e80aaf52
+barbell main:cbbfb53bb5de collar:9b4a80b212d1 plate:f0c4935021d1 trim:62318c5cd111
+trophy foot:e8b673964be4 plate:82e5d4fbf52e main:4e84e4776b85
+pillbottle main:166db1700d39 cap:cb2fe9f3565e label:59fba6b03b82 print:6e454b2bc0fb pills:6a5ab8229b78
+thermometer main:5d438c08b2b8 scale:2bde07c7a995 red:d9110f94b725 trim:be72fadf600a
+stretcher main:30f81f8146f7 grip:377d616f5aeb metal:aa693dc01da2 cloth:586b74bed5ce paint:4c9b3e1761aa
+poulticebowl main:8d1e7c6a8ab0 trim:b6aa782e9807 food:c3381534261f cloth:23245abe62f7
+beaker main:e405d2364518 glow:2a046daa78d1 trim:88c4229cdce2
+pipette main:0e8d6664138a trim:c9bd40fabda4 plunger/trim:d25238af8874 tip:96303173b07c glow:1bcdcb0c6490
+microscope main:d52e3350347f glass:20d55d09d01c trim:cdbee9ce6781 brass:d62c1d23056c wheel/brass:665a226e7255
+specimenjar main:f485f941d917 spirits:7d90dfdfffbb cap:c23c4ed68ca0 label:c1cc54863c8d thing:c84f29603120
+tweezers main:60e40d21a959 trim:66b306040909
+samplebag main:954795f26857 seal:90d409be462d label:85ef89266b01 earth:7df0a7927463 leaf:c265ebbf0d4b
+astrolabe trim:51d82de2ff83 main:8bbf372d93c4 map:5eae492112b7 rule/trim:de9e0c3e6d39 rule/map:0c11533c99d4
+measuringrod main:26bc6cf21b1b trim:c17e0c91b40c paint:9e24d87303c9 metal:3d28febf0f61
+callipers brass:bde4343bd59e main:bde60e1c4beb
+blackboard main:c59dbc60518b frame:07f9fa3d3685 rag:4cf9d49b122d chalk:42ca2cb86e7f word1/chalk:5f533d97329c word2/chalk:f3fe061bed70 word3/chalk:9f2b4f01f68b
+pointer grip:23b98aa9bf35 trim:a4c820f29526 main:a80d6fc49d25
+biocanister main:44fea6924683 dark:bfa70aff33be warn:be7bc5cf1a8c glow:ef1da88c0e5c metal:9e92a939e0e9
+menu main:ef40fa404ba9 paper:f668fc50d814 trim:556d1e3352a7 lines:dfb102dff760
+cashbox main:eb45a9e18f2a trim:8b22ca348527 metal:1ecb30513583
+squeegee trim:0d8483f1c3b2 main:a47495a4f93a rubber:c8dff90df2e8
+vacuum dark:73bb31cecd35 metal:4c1306747377 bag:cbddcbe56573 main:9f661511299e trim:ae889b2cc0f7
+newsbundle main:187bc1474c80 lines:a2abdb943acb trim:1e9a43ec7bd1
+placard main:45b77d3c74bb board:30d9df3ab039 dark:e47a7ef27d52 paint:1b7cb0b5f72d
+remote main:52c1ce0a6ea4 dark:75d22030b70e warn:9cb477e24aa2 trim:69f08ff39aaa
+gamepad main:1c8191606d37 dark:b960b01a2836 stick/dark:a66e02bcb578 paint:d36f0cdc5a81 glow:2ab45148eaef
+dronecontroller main:636fab86a9a2 stick/dark:787dcfa44f22 dark:6fab98d525f7 glow:0a06d3fd0b7d trim:7a5e2c64e269
+fuelrod dark:134e79bf12ba main:dc52f9d84e09 warn:2fabe7f21270 glow:369201fc134b
+sampledrill dark:1da8d5a0aace main:247614e61d27 metal:71bf1ba6e5f4 glow:131836d795bd glass:ba4637214fda rock:b65ad85f0748
+magclamp dark:5da18b61e93f main:5ae2693f5db4 warn:ffd7e4f4e6bb coil:7d98f5b3c246 lever/main:c30ccc75ab5a lever/dark:823bf796d0bc glow:f461cd9167ce
+tetherreel dark:f922c024802d crank/main:3d7a7086832e crank/dark:3a3c52444612 crank/line:ff107066b40a crank/metal:9bc155e8db73 tether/line:713b42350315 tether/dark:6a1de9e68d29 tether/metal:c48806759b71
+foamgun dark:464d13c67882 trigger/dark:23355c070532 main:6070ee4ce33e tank:dab06b8392e7 glow:d9c3767a3133 foam:3069365ec081
+creditchit main:78b8e3619380 trim:d08cf415589e glow:e4dc25dac97f
+stim main:c4a438d98cd2 warn:c1ff79c07f0e glow:13cdb2f6a651 metal:b5e556ccf5d9
+artefact main:610d16540dab glow:5bd3a6c5342a ring/trim:60c85c65cfbc ring/glow:9aa084d8439e
+containmentjar dark:e9beb1e4f1e0 main:260ebb3aa1f0 glass:9609802ace5a warn:7321a387ffe1 glow:3786cf9f29ef
+plantflag main:6db93948f2d9 trim:11ead060ad18 cloth:f33c8192c12b band:6839e17abe5c
+probe dark:e62669a38037 main:b6abfad2e8b8 glow:3a597318a2e2 trim:778ea443dee9
+controlpanel main:84f5cd102c86 dark:82f4f19c0ea5 trim:afa46b2b87c3 glow:29ce1ca99235 switch1/trim:e4b4d8dbc5d4 switch2/trim:d06157ff1402 slider/dark:b810983e4c9c slider/trim:bf59fcef27ae warn:1965dc683a77
+corkscrew main:3c3857712684 metal:41f9e74a06ac
+nutcracker main:b7f5a4b5f05c arm/main:418b63c9d57f nut:0c27f34772f2
+rugbeater wrap:6c3f6320fd74 main:9708797c5a2b
+soap main:0a695b7e18d1 mark:fbac677d5543 foam:c079159f58ce
+chamberpot main:fb195ba3490f trim:fd50aea7165b lid:9dc3887561bd
+typewriter main:f9b993bc7cdd roller:ba8c7780468a metal:88d38c93072c key:3d31810cff1e carriage/roller:a91d64fa3e7e carriage/main:21a008e3b6b3 carriage/metal:353af6dbc3a5 carriage/paper:b0a8d6c0e2b9 carriage/lines:69e77646f2bd
+telegraphkey main:471620b80e96 metal:4d3b4dfc2354 wire:147388f16aba key/metal:3ef41b6ca6b6 key/knob:183fa0314bef
+signalflag main:abf7fc4edcb3 cloth:b34aaf6b9851 second:ebef32497687
+tallystick main:175a3fb13c58 cut:a1c3079840d3 cord:420e1685bd2f
+bambooslips main:0612ab357c96 ink:2728c36f1127 cord:2c80fb935c18
+quipu main:9b71582bb6e4 red:b8ddec2e0018 pale:c6b028d6a835 blue:c70422f17f9f dun:60739b8962d3
+beesmoker wood:774fc397bf28 bellows/wood:e5826dd2f7aa leather:ebfabbf0e3ed main:92bb780b9441 smoke:7243a447b2d1
+fruitpicker main:149ac40924c3 wire:f7455b07cd6a pad:2d6468ae3af7 fruit:59f43d99d8a4
+leafblower dark:98c8ee748a76 main:7288f3778f10 metal:fa0cc567bced
+hedgetrimmer dark:71c662c83d36 main:692367d5df1c blade:efb83748c08d
+ard main:531f5a47c239 point:c1361dee692d cord:622bf2e545b6 earth:62eb17efdd93
+glasspipe main:69e87991703b wood:fcd44118f429 glass:7cd58c17adc6
+chalkline main:98d977aecbde dark:2d7519d4f05f line/line:b647687f3ab2 line/dark:00aee768b967
+nailgun dark:08165f7a2ac0 main:9c56ef4139b2 metal:2893e47852f4
+carjack dark:03cc87b6fdf7 main:2920855e8176 ram/metal:9b83f6c14c85 lever/dark:e4fdd7d5745f lever/metal:7831a9ab1d27
+detonator main:ae33272e661a band:01307ac22e5a plunger/rack:4b36ca6bc5ee plunger/band:29a99784ce4c brass:307a0039b873 wire:191418aa3c3c
+crabpot main:9adefb03fc9a net:b88a865ed3b5 crab:5dff79c572a8 rope:4dfb5099cd29
+duckcall main:469ea0ca0c43 dark:c0adf28e05e4 trim:a2fc7d887f2e cord:faebe3bc1981
+boathook main:75c4c15d203d band:2187d71c726a metal:72cac96e5efc
+anchor main:e10f1797e8a4 chain:699758abc25b rust:fc4eafdc22a8
+scooter main:c91368c6d0f5 dark:c04d55290955 paint:82a779da7a62 wheel:cdb4dca0a491
+signallamp dark:dc6e066ccf05 main:fedbb2f9e2dd brass:0682102c6057 glow:168028d53f8f
+shopsign iron:f2d1536c470f frame:55ac078273b7 main:61bd543e5d67
+stoppaddle handle:8cbc4cd4709e white:ec2932a3fece main:e3c960a4bd87
+litterpicker dark:fb562cecdbb6 main:7bcba33e16a7 claw/dark:2341acb0a67c litter:2553e6f7c090
+hairdryer main:1369e48a1359 dark:21bf6f98b1a8 trim:562629e56909
+shoebrush main:e2c68c691902 hair:fecbdf5456a3 polish:6d7f960d7700
+balloon string:e8b80373666a main:6b64bda25003 light:0339b12422f8
+pavise main:7b58550fffad wood:1d342e010489 second:ccc0934378f3 strap:25baa28f2524 metal:5c4b6aa862e8
+kukri grip:335dd5012915 trim:2d4a298e538f blade:71ad04f19bcb edge:791b4856996a
+swordcane main:ccd85513abc9 trim:31fd4bfededc blade:4a20a3a7f283
+handdart main:e9b3f7d798ab lead:dac13cda1b8a metal:cee8c350d561 feather:23bbfebfc7e5
+throwstar main:9b4588182ce3 edge:4de2681683e0
+matchlock wood:2a057d86a6e1 main:056edbb2129d trim:ad55e58b323f cock/main:89a93b3ca7d0 cock/cord:f0c560de75e7 cock/glow:d16018a5c86a cord:372251de1778
+handcannon wood:1434e0726ad2 main:b33315e6a36a dark:f75470ba82e7 metal:82b61ab54b00
+pepperspray main:f29ea345e5b7 band:7b64efb01367 button:92bcf6d310d5
+tranqgun main:bd4ec1a24b20 wood:c8b80c027827 gas:da594a9fcfe3 glass:b9265eab6d47 dart:23c55859f1d0
+harpoongun grip:94920c7d0088 main:bbc1d75f260e spear:bf62c80388bb band:77e1dd6b489d line:95af575d38f1
+netgun main:92fe6fe2ccc0 dark:e189b76e8a6d metal:f9718a9e5c5e net:86af5fb837e7
+needlegun grip:7458289a92c8 main:3f4e47ffbfca metal:211d15687c8d glow:e55bc8d1f1eb glass:6ef3cdb67767
+diviningrod main:8b3919515924 point/main:5ada01a645d0 cut:cf6a7aa595d1 point/cut:752e65544bcb point/leaf:1a3150d6e3b4
+crowncushion main:3f6cb3b4510a gold:f4dbeff0bcbb fur:78f7dcaeb990 gem:ea8000bc53b0
+prayerwheel wood:7b45fb049a12 trim:56581215350d drum/main:80b9737d5520 drum/trim:abb7b3ed5d7b bead:2211dfe48cf7 drum/bead:da2b6a004ef5
+ramshorn main:d02ab53a62ef tip:2a0ed51b35ec dark:895915171718
+bagpipes main:95d3e8ef3fae pipe:0844232d6514 trim:875c6af39e75 cord:f58138f52a60
+accordion main:33a1644fa44d trim:fe050b43773e bellows:0f18a0f17e48 second:48f0b02a9e8c key:adccb2445557
+hoop main:de320ffc93c4 trim:ca68ca809df5
+skippingrope main:e3e196162b21 trim:7b874c792939 rope/rope:34600b32f1c9
+kite wood:6c1d4759689f line:16a2b0f788e2 kite/line:e05e36781ccb kite/main:fc4f49b7e356 kite/second:d3ecabe73a61 kite/wood:bce5990da7be
+discus main:c8ba8d84f417 metal:14b74471b899
+surfboard main:1ea7dbe9dc33 stripe:5f494667642a dark:a92fe4ccad0f
+stopwatch main:9e4443631f3f face:22e51adb48f5 lines:80cde9a64a17 hand/hand:ad0a246f71b6 cord:019e735f43cd
+puppet wood:ded0ba815d72 dark:e13f2c63278e main:ff720c9004bb step/second:4a27139bf6f8 step/wood:7eda43077f6a step/dark:ebdcaef8dc75 second:339b99c3bf5d step/main:8b3c86421f3b cord:0755e5017911
+stickmask wood:67a5250d4d90 trim:3344d887a2ad main:5fbf1f46f80c feather:dcb46cefd303 gem:9b638a8d3b3c
+leechjar main:cefc17327b22 dark:3012dee3f71b trim:f392d074eebf leech:b9af61fcb936
+bonesaw main:01b3e6b4839f metal:d1e58e72dfa0 blade:db1076d0fe07 blood:a4f44f673564
+armillary dark:b0c62fd38495 main:6e60960c1587 heavens/main:3205e8a4c2a4 earth:ec2b4b2c459b
+globe wood:502eb99d7c8d brass:dd695121e2e6 ball/main:85373043dfe7 ball/land:676b022263c0 ball/lines:18fa2fbc0c69

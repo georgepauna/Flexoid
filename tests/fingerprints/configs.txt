@@ -1,0 +1,319 @@
+# configs: made by scripts/dev/fingerprints.ts of src 3384927ae007, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
+slot hair ids:a64ca8dea40e
+slot beard ids:eb2589a243d3
+slot hat ids:8aea304502a3
+slot glasses ids:491500c5d81d
+slot top ids:732e92c51926
+slot bottom ids:68eb7430e5bc
+slot boots ids:61f096d41b43
+slot gloves ids:01c806cb1ebf
+slot cape ids:39a7a2fdf8a7
+slot neck ids:80ad68601fb1
+slot back ids:68dce3e194ab
+slot belt ids:f480ff938235
+slot harness ids:4d73a9c71ece
+slot arms ids:dc2e8635894c
+slot legs ids:844c1fadc3c1
+slot mask ids:66713b20bc1f
+slot shoulders ids:c2f9390cc38f
+slot hip ids:5e4d37729eaa
+slot wear ids:b00ca3677c06
+slot falseleg ids:14e47af58d87
+slot falsehand ids:d4b078a942be
+slot aid ids:1a4aa114abca
+slot ears ids:c72136f51fee
+slot marks ids:eea78f66aa76
+props ids:543cfd3480eb
+clips ids:317cc9071931
+species ids:28bcf0bd75fa
+presets all:aa30a2b5dfbf
+random 1 json:8e98b5d5c5cb
+random 2 json:4383dd4f1d57
+random 3 json:579ea6eb82a6
+random 4 json:2d3240d18b6b
+random 5 json:958bf0dadda8
+random 6 json:0ece06db2b54
+random 7 json:b8d3d2ef97d3
+random 8 json:901a95ec4c72
+random 9 json:eb0776bf7a44
+random 10 json:9618b4142681
+random 11 json:cbe6b4a11266
+random 12 json:d2b212f48a76
+random 13 json:3798dfd5f9f6
+random 14 json:977769690dd8
+random 15 json:f0add2c223ef
+random 16 json:224df4274f19
+random 17 json:e30e131f7465
+random 18 json:f929e329b0a2
+random 19 json:0cf58ba9b986
+random 20 json:9afc93e657fb
+random 21 json:84406be2948e
+random 22 json:56339622620c
+random 23 json:68e38f0d82f4
+random 24 json:1bddd691139d
+random 25 json:e523146864d4
+random 26 json:c022ff7ef2e9
+random 27 json:7255055a9a07
+random 28 json:5a82de7c6a97
+random 29 json:01cfdefda4ce
+random 30 json:1c199139ac49
+random 31 json:21456cb33243
+random 32 json:0b991b991db2
+random 33 json:4cfed4c4a2b1
+random 34 json:f2c6dcd9009d
+random 35 json:3aff09b8fea6
+random 36 json:596b670d58b6
+random 37 json:46b30b23c1de
+random 38 json:45e6f57c12ec
+random 39 json:3d15b124448a
+random 40 json:bd922d5b6e88
+random 41 json:0ab872c90061
+random 42 json:9cf3c007ef1b
+random 43 json:006cbe47bd39
+random 44 json:2c2a13e7d614
+random 45 json:16f946ea0e1a
+random 46 json:ef73d3b384a0
+random 47 json:c08377d40437
+random 48 json:44a07dbdf652
+random 49 json:8bd95f066574
+random 50 json:c84307acb7d7
+random 51 json:85486e183029
+random 52 json:1cdce2043fad
+random 53 json:5f55da1427cd
+random 54 json:64c55b7f7dd2
+random 55 json:18a2a5e84e11
+random 56 json:d1bacea8be3b
+random 57 json:a441fe341162
+random 58 json:b9f1c74a03cf
+random 59 json:3b955f5397f0
+random 60 json:465e3b4ace32
+random 61 json:db809646a686
+random 62 json:4aa8915ba608
+random 63 json:223b330e5995
+random 64 json:0864883a99ca
+random 65 json:545f031eb92e
+random 66 json:e0cc5b935699
+random 67 json:b66acdcd432f
+random 68 json:f0ecae8092a4
+random 69 json:18813d35491e
+random 70 json:ae3435124280
+random 71 json:5d289dd24cb8
+random 72 json:f65d10640ff9
+random 73 json:d3b087f88079
+random 74 json:65c25c34f761
+random 75 json:9a308032467e
+random 76 json:73e0848ada74
+random 77 json:3b16c3af560c
+random 78 json:5c27e312f27f
+random 79 json:44db0a3ba7d4
+random 80 json:36f991ac6b0b
+random 81 json:2f2df2b3f8cf
+random 82 json:96ca59cf728f
+random 83 json:aa50292b3ef0
+random 84 json:5c7f23bfd232
+random 85 json:c30d7fa93abb
+random 86 json:2d3956c5f9f4
+random 87 json:5314e65d337a
+random 88 json:1f89d1e41ba7
+random 89 json:becdabcb4dc1
+random 90 json:1cc43af00666
+random 91 json:41d8412b9fa1
+random 92 json:ebc29fe7e5b5
+random 93 json:9c8e2e434642
+random 94 json:3ba26f9866e1
+random 95 json:d58d66d5fd9c
+random 96 json:e9f8bb000d21
+random 97 json:6b0288fc5c7a
+random 98 json:2c4de3fdcd4f
+random 99 json:b30946b81f07
+random 100 json:0c96d201fc1b
+random 101 json:61ba0c589520
+random 102 json:a2b67df3038d
+random 103 json:4eecad7973ea
+random 104 json:b5e0768df7f4
+random 105 json:514f9f79dbaf
+random 106 json:aa4d4d47f734
+random 107 json:96bfa4e0a9b8
+random 108 json:e336f8b3339d
+random 109 json:2c1eeb16c96a
+random 110 json:bd89ed8a2124
+random 111 json:e85b15ba5b88
+random 112 json:67028d3aac8b
+random 113 json:b5c00da84471
+random 114 json:9f0be9e1d691
+random 115 json:b94e3596bd4c
+random 116 json:868bb3de4afe
+random 117 json:8f211a45d81a
+random 118 json:74d1d5934797
+random 119 json:d2b666e9b15a
+random 120 json:9a8bf808d4c9
+random 121 json:bb82423e34c9
+random 122 json:1945327e2127
+random 123 json:cd07a42b3b96
+random 124 json:30a231296ad5
+random 125 json:0975064c07ee
+random 126 json:e4a4e4d67805
+random 127 json:00526940d232
+random 128 json:dbee753def1c
+random 129 json:0cf1e7b0ae34
+random 130 json:bf8dd8b31089
+random 131 json:f6d39994eb3f
+random 132 json:6a4f2993d526
+random 133 json:322a7ac3f833
+random 134 json:5989e7edbc51
+random 135 json:5d060ed96ac8
+random 136 json:3e9c6fffbbec
+random 137 json:9afb1053596f
+random 138 json:32209d532c35
+random 139 json:db6ee069cb93
+random 140 json:19f3caadd320
+random 141 json:99489ed5c74c
+random 142 json:d0ab5f04e221
+random 143 json:5ead3904e340
+random 144 json:1a7f334465bf
+random 145 json:bea37e814c35
+random 146 json:ed11bea128e5
+random 147 json:3088cb9b682f
+random 148 json:42696838af10
+random 149 json:30f80d47a71f
+random 150 json:08fcdb8937c2
+random 151 json:d29cd159fc2e
+random 152 json:3b1901ee4628
+random 153 json:b8e5edaaf6f7
+random 154 json:5fb929aa7cb0
+random 155 json:f74b5ab72ec5
+random 156 json:3c67baf8e2a1
+random 157 json:81674e4e193c
+random 158 json:4e53d9f8a04a
+random 159 json:58b1a8191ff0
+random 160 json:4ffd538eb622
+random 161 json:e70f6ce4b3ca
+random 162 json:087658fcd409
+random 163 json:03f3f8ad20ed
+random 164 json:cc5aca23a899
+random 165 json:10f0fc04a179
+random 166 json:19839da8fecd
+random 167 json:8914de781d7d
+random 168 json:02d7b9ac0fd2
+random 169 json:6ea631618a04
+random 170 json:0c9d1cfe0593
+random 171 json:252bd36741fc
+random 172 json:0903e5f9202d
+random 173 json:6377922b968d
+random 174 json:a13ddbd1cf9d
+random 175 json:3d40c2bb456e
+random 176 json:12f99294928f
+random 177 json:6d095b4c81e9
+random 178 json:370168f5f770
+random 179 json:11e01b520955
+random 180 json:7927a4c13e05
+random 181 json:a81a4a447881
+random 182 json:31833996d025
+random 183 json:a5296bfce174
+random 184 json:9c33bdd949a2
+random 185 json:80938655ca57
+random 186 json:11e97ee289cc
+random 187 json:2d68ec49aa61
+random 188 json:f96a22c12368
+random 189 json:c026697c7595
+random 190 json:c19c69eca3ac
+random 191 json:8bf44ded36a6
+random 192 json:7ea186ebdb63
+random 193 json:9bbc4931069a
+random 194 json:7184b7e1c1fb
+random 195 json:e685a42c84d9
+random 196 json:731b6b5a06e8
+random 197 json:a0c5efae56af
+random 198 json:0ee4f3a4babd
+random 199 json:8362cc54eff1
+random 200 json:1be5883a5650
+random 1 theme prehistoric json:ea2f8e13bbb5
+random 2 theme prehistoric json:4efea8ea381c
+random 3 theme prehistoric json:bab5faadd130
+random 1 theme ancient json:0f60acda3655
+random 2 theme ancient json:c93e43e4d616
+random 3 theme ancient json:5f82bdaaaab5
+random 1 theme historic json:3f946ffb13cf
+random 2 theme historic json:c0ff8ab648ab
+random 3 theme historic json:431a1f0a60b4
+random 1 theme modern json:f08904352cf3
+random 2 theme modern json:64c52662df62
+random 3 theme modern json:f15aeafd256b
+random 1 theme scifi json:8614fac82f49
+random 2 theme scifi json:e05ff5a9d253
+random 3 theme scifi json:df451ce8a709
+random 1 theme wasteland json:94e8306b975f
+random 2 theme wasteland json:49cce3b7e850
+random 3 theme wasteland json:7b5344b8dfc2
+random 1 world stoneage json:9129882761d7
+random 2 world stoneage json:41aa17147f49
+random 3 world stoneage json:23a43261461d
+random 1 world classical json:61c1bb527960
+random 2 world classical json:613d2a600baa
+random 3 world classical json:1dd6da6bb523
+random 1 world nile json:60aabc009ff1
+random 2 world nile json:7bc0164eb3ac
+random 3 world nile json:18813c7845b7
+random 1 world firstcities json:9ab68c1d75ca
+random 2 world firstcities json:d226dec5dd96
+random 3 world firstcities json:87d7ae3373e9
+random 1 world ironage json:bc429680435a
+random 2 world ironage json:05f6c1345d1e
+random 3 world ironage json:19828df9cc5b
+random 1 world medieval json:09eae20397b8
+random 2 world medieval json:6031d42eb387
+random 3 world medieval json:d32bcc6aec8e
+random 1 world norse json:41868829b6a2
+random 2 world norse json:d60055cc3063
+random 3 world norse json:e35c9a777f2f
+random 1 world fantasy json:1078eddf2575
+random 2 world fantasy json:3f7e49fd4556
+random 3 world fantasy json:297c343e36b4
+random 1 world caravan json:a73087d219a6
+random 2 world caravan json:7d7b1da9a894
+random 3 world caravan json:efe14e6a129e
+random 1 world steppe json:b7346633eacf
+random 2 world steppe json:e15b83af67d6
+random 3 world steppe json:6c26a130e18a
+random 1 world eastasia json:d15352abfda3
+random 2 world eastasia json:7d7b1da9a894
+random 3 world eastasia json:220fcabbbe0f
+random 1 world southasia json:99b47a71c1d7
+random 2 world southasia json:48de714b7ff0
+random 3 world southasia json:65cc6afd977a
+random 1 world southseas json:2008172bf4bc
+random 2 world southseas json:1b4370f4854c
+random 3 world southseas json:dd9566edf62e
+random 1 world africa json:f20754e322f3
+random 2 world africa json:190e435fd793
+random 3 world africa json:1559a57628e4
+random 1 world americas json:b2278ca1bb5f
+random 2 world americas json:98ebeb5cae9f
+random 3 world americas json:35bd76d8c3e5
+random 1 world renaissance json:d8848e6e5686
+random 2 world renaissance json:720a8e9d4127
+random 3 world renaissance json:297c343e36b4
+random 1 world sail json:5fb4afb6f338
+random 2 world sail json:89797d60a3ca
+random 3 world sail json:ebd380f02fa5
+random 1 world frontier json:83bbc72bf94b
+random 2 world frontier json:830d19d8593c
+random 3 world frontier json:6604cb36935d
+random 1 world gaslight json:d88d6b9d711a
+random 2 world gaslight json:bbaedecca466
+random 3 world gaslight json:3d04ef90b57b
+random 1 world gothic json:51e11a4395b4
+random 2 world gothic json:d1393e62c5a4
+random 3 world gothic json:ce105fc75471
+random 1 world interwar json:e26e498acb6f
+random 2 world interwar json:3613870953a9
+random 3 world interwar json:dcf2d409326d
+random 1 world modern json:4244db581ad0
+random 2 world modern json:9795bc66d9a0
+random 3 world modern json:3d39afc16435
+random 1 world scifi json:cab1702ff164
+random 2 world scifi json:a13ce4354ac9
+random 3 world scifi json:9eac7decbadc
+random 1 world wasteland json:14f3ae4ef466
+random 2 world wasteland json:e54f89a53c7c
+random 3 world wasteland json:97c3522f072e

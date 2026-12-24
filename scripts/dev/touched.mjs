@@ -37,6 +37,8 @@ const AREAS = [
   [/^src\/parts\/(pockets|things)\.ts$|^src\/carry\.ts$|^src\/anim\/(carry|handle|pockets)\.ts$/, ['carry']],
   [/^tests\/wardrobekit\.ts$/, WARDROBE],
   [/^tests\/words\.json$/, ['worlds']],
+  // (what a second implementation is held against: no test reads them)
+  [/^tests\/fingerprints\//, []],
   [/^src\/(config|presets|random|catalogue)\.ts$/, [...PRESETS, 'worlds', 'limbs: a limb missing: is in the catalogue']],
   [/^src\/person\.ts$/, ['people: people']],
   [/^src\/limbs\.ts$/, ['limbs']],

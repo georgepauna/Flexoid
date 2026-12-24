@@ -1,0 +1,19 @@
+# maths: made by scripts/dev/fingerprints.ts of src 3384927ae007, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
+inputs x:4145ed79f285 y:448308f0343f u:07b09a8e4aab
+sin out:efa333203c98
+cos out:8f8d2c7eb164
+tan out:f833c082193e
+asin out:e25c87710115
+acos out:28c77bd867cd
+atan out:352105f23a7c
+atan2 out:ab5d611fe92a
+exp out:297b80dd322a
+log out:547556b69404
+pow out:a844b5c5d06f
+cbrt out:c4c608504b11
+tanh out:524297820c84
+sqrt out:608e7d86285b
+hypot2 out:73400f50ab7c
+hypot3 out:91246a3ef9d7
+round out:dd1a63624a3f
+fround out:cffd5f3083b7
