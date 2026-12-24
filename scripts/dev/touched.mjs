@@ -14,6 +14,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 const ALL = '*';
 /** The tests that build every part of a slot, pristine and worn out. */
 const slots = (...names) => names.flatMap((s) => [`catalogue: catalogue: every ${s} builds`, `wear: condition: every ${s} builds`]);
+/** Where every animal is gone through, a file to a few groups of them. */
+const MENAGERIE = ['beasts', 'wilds', 'waters', 'wings', 'fables'];
 const AREAS = [
   // the body under everything, and how the tests are run
   [/^src\/(Flexoid|figure|index|node)\.ts$|^src\/core\/(rig|bones|turn|builder|params|math|prims|tube|solid|seat|weld)\.ts$|^src\/body\/(body|muscle|nape|shoulder|lower|hip|foot)\.ts$/, [ALL]],
@@ -68,6 +70,9 @@ const AREAS = [
   [/^src\/anim\/reach\.ts$/, ['animation: a hand taken to a point', 'limits', 'perform: an arm that reaches as an arm does', 'world']],
   [/^src\/anim\/limits\.ts$/, ['limits', 'perform: an arm that reaches as an arm does']],
   [/^src\/locomotion\.ts$/, ['animation: getting about', 'world', 'perform: a flexoid with nothing under it']],
+  // animals: an animal's file is that animal gone through, a file several share is all of them
+  [/^src\/animals\/species\/(\w+)\.ts$/, (m) => ['animals', ...(m[1] === 'index' ? MENAGERIE : MENAGERIE.map((f) => `${f}: each animal: ${m[1]}`))]],
+  [/^src\/animals\/(?!species\/)|^scripts\/dev\/animal-faults\.ts$|^tests\/animalkit\.ts$/, ['animals', ...MENAGERIE]],
   // a flexoid in a place
   [/^src\/world\/(perform|shots|solids)\.ts$/, ['perform']],
   [/^src\/world\/legs\.ts$/, ['world', 'limits', 'perform: an arm that reaches as an arm does', 'perform: flexoids that act']],

@@ -520,6 +520,7 @@ function spun(pts: Vector3[], up: Vector3, radius: number | ((f: number) => numb
 /**
  * Sweep a round or elliptical cross-section along a polyline: straps, rims,
  * ponytails, horns, cords. radius may vary along the path (f = 0..1).
+ * Two numbers make it an ellipse: the first is the half width along `up`, the second across it.
  */
 export function sweep(
   sink: Sink,

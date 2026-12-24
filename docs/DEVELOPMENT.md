@@ -17,6 +17,8 @@ A current Node (developed on 22). The only runtime dependency is `three` (a peer
 | `npm test` | the whole vitest suite (slow, see below) |
 | `npm run build` | the library into `dist/` (ES module + type declarations) |
 | `npm run build:demo` | the Workshop as static files in `dist-demo/` |
+| `node scripts/animals.cjs out.png --species dog` | a sheet of an animal (`--breeds`, `--clips`, `--wear`); the dev server must run |
+| `npx tsx scripts/dev/animal-check.ts dog` | goes through an animal's build, clips and clothes and says what is wrong (`docs/ANIMALS.md`) |
 | `npm run export -- …` | a GLB from the command line (`scripts/export.ts`) |
 
 ## Looking at what you changed
@@ -260,6 +262,8 @@ node scripts/dev/workshop-shot.cjs /tmp/workshop.png 1380 900 dark
 | `a cast file` (`tests/castfile.test.ts`) | the Workshop's cast files: a config said back without a build is what a built character says; both shapes of file are read and a bad one says why; a tuned person is written as the least `with` over their preset (an age first, then only the sliders that do not follow it; a `with` written by hand kept as it was) and rebuilds exactly; a file nobody changed is the text that came in, one somebody changed differs in their lines alone; a cast kept between visits comes back with whoever was tuned |
 | `things that say how they are handled` | a grip has the pads of the thumb and the fingers on the thing's spots in either hand, the palm to it; a cup is taken with no jump, carried upright standing, walking and sitting down, kept over the lap, and stood on its base where it was told; `Drink` goes with the hand that has it and the straw comes to the lips with the head turned; handed over upright to a grasp of the other's; a hand on a handle closes and opens again; `hold` with `ease`; a chair with `tuck` drawn in, pushed back, and put back by `place` |
 
+The animals have `tests/animals.test.ts` for what they share (the registry, a config, a live change, a file) and five files that go through one animal after another with `scripts/dev/animal-faults.ts`, a group to a file so that they run side by side: `beasts`, `wilds`, `waters`, `wings`, `fables`. A new animal is in the file of its group by itself; a new group is given to one of them.
+
 The catalogue tests pick up new parts automatically: registering a part is enough to have it built on every body.
 
 ```bash
@@ -280,7 +284,7 @@ npm run test:touched
 
 runs the tests of the files that differ from the last commit (`-- main` adds everything the branch has changed since it left main; `-- --list` says what it would run and why, and runs nothing). `AREAS` at the top of `scripts/dev/touched.mjs` says which tests are of which source file: a test file, one `describe` of it, or the tests of a `describe` whose names begin a certain way (a change to `src/parts/hats.ts` builds every hat, pristine and worn out, and no other slot). It lists the tests that are *about* a file, not every test that would notice a change to it. A source file it does not name runs everything, as do the files under every character (`Flexoid.ts`, the rig, the builder, the bare body): a new source file gets a line there. A `describe` or a test that `AREAS` names and that is no longer there stops the run and says so; `npm run test:touched -- --check` goes through all of `AREAS` for that, and lists the source files it has no line for, without running a test.
 
-That is the run for a commit. The whole suite is for a merge into main and for a release, and after a change to `AREAS`. It takes **about 5 minutes** (twenty files side by side; half an hour of processor time, nearly all of it in the tests that build every part, every preset and every kind of person). Run it in the background and read the log, rather than waiting on it in a terminal with a short timeout, and one run at a time: two at once make each other time out.
+That is the run for a commit. The whole suite is for a merge into main and for a release, and after a change to `AREAS`. It takes **about 12 minutes** (thirty-six files side by side; half an hour of processor time, nearly all of it in the tests that build every part, every preset and every kind of person). Run it in the background and read the log, rather than waiting on it in a terminal with a short timeout, and one run at a time: two at once make each other time out.
 
 ```bash
 npx vitest run > /tmp/vitest.log 2>&1 &
@@ -354,7 +358,7 @@ The character edited is always the full build (`window.flexoid`). *Build* shows 
 
 **Cast files.** The row under the buttons opens a file of named people (a game's cast), puts each on the stage to be tuned with the whole panel, and writes the file back. All of it that is not page is `demo/castfile.ts`, which the tests run in Node and the library knows nothing of: `readCast` (a list `{ people: [{ name, preset, mood, with }] }`, where a person may give a whole `config` in place of a preset, or a map of a name to a config), `castConfig` (the preset with `with` laid over it by `over`: the rule a game's own bake of the file has to share), `writeCast` and `overlayOf`. A person looked at is `now: { preset, mood, config, shown }`, the character's `toJSON()` and what it was when first shown; `main.ts` puts the stage's config there before anything reads it (`stash`), so no control has to know about casts. Written back, a file nobody changed is the text that came in; in a list with a line a person only the lines of those who changed are written anew, in the file's own style (`inline`); otherwise the whole file is, indented as it was. A changed person is their preset and the least `with` that makes them again: `overlayOf` starts from the `with` they had, lays it over the preset, has a character say the result back (`sayer()`: a `Flexoid` whose `rebuild` is switched off, since what `toJSON()` says is settled before anything is built), and adds what is still other, what stands alone at the top (an age) before the rest, until it is the tuned config exactly. Should it never be, the export says who (`flaws`). People are not added, taken away or renamed here: a game finds them by name. The mood shown is held on the face as the list over the clips holds one; a mood that is no expression of this library is kept and marked. The cast and what was tuned are in the page's saved state (`Saved.cast`), so a reload keeps them; `window.flexoidCast()` gives the open one. *Bust* frames head and shoulders (`frame`), for a game that shows whoever is speaking that way.
 
-`npm run build:demo` writes it to `dist-demo/` as an `index.html` and three hashed assets with relative paths (script, styles and the worker's script, which is the library once more), so the folder can be served from anywhere.
+`npm run build:demo` writes it to `dist-demo/` as an `index.html` and its hashed assets with relative paths (script, styles, the worker's script, which is the library once more, and the animals, which are only fetched when they are opened), so the folder can be served from anywhere.
 
 ## The preview app
 

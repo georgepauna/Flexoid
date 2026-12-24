@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>What an animal has</title></head>
+<body><script type="module">
+import '../src/animals/wear';
+import { getSpecies, wearFor } from '../src/animals/types';
+import { CLIP_PLANS } from '../src/animals/clips';
+const files = import.meta.glob('../src/animals/species/*.ts'), [id, breed] = location.hash.slice(1).split('/');
+for (const f of Object.values(import.meta.glob('../src/animals/wardrobe/*.ts'))) await f().catch(() => 0);
+const at = `../src/animals/species/${id}.ts`;
+await (files[at] ? files[at]() : import(/* @vite-ignore */ `/@fs/${window.__ROOT}/src/animals/species/${id}.ts`));
+const d = getSpecies(id), clips = { ...CLIP_PLANS[d.plan], ...d.clips, ...d.breeds[breed || Object.keys(d.breeds)[0]]?.clips };
+window.__about = { breeds: Object.keys(d.breeds), clips: Object.keys(clips).filter((k) => clips[k]), wear: wearFor(id).map((w) => ({ id: w.id, slot: w.slot })) };
+</script></body></html>

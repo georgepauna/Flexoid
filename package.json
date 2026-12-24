@@ -53,6 +53,10 @@
       "types": "./dist/types/play.d.ts",
       "import": "./dist/play.js"
     },
+    "./animals": {
+      "types": "./dist/types/animals/index.d.ts",
+      "import": "./dist/animals.js"
+    },
     "./node": {
       "types": "./dist/types/node.d.ts",
       "import": "./dist/node.js"
@@ -70,6 +74,7 @@
   "sideEffects": [
     "./src/parts/*.ts",
     "./src/props/*.ts",
+    "./src/animals/**/*.ts",
     "./src/node.ts",
     "./src/worker.ts",
     "./dist/*.js"

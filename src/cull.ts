@@ -40,13 +40,15 @@ export function reachOf(mesh: SkinnedMesh, hips: Bone): number {
  * own, which holds for the pose of that moment alone.
  */
 export class FigureSphere extends Sphere {
+  /** How much further a bone that a clip stretches takes it (a spout, a tongue): `reachOf` counts on bones that only turn. */
+  more = 0;
   constructor(mesh: SkinnedMesh, hips: Bone) {
     super();
     const centre = new Vector3();
     let radius = -1;
     // (the reach is worked out when it is first asked for: a figure made and never drawn does without)
     Object.defineProperty(this, 'center', { get: () => centre.setFromMatrixPosition(hips.matrixWorld).applyMatrix4(mesh.bindMatrixInverse) });
-    Object.defineProperty(this, 'radius', { get: () => (radius < 0 ? (radius = reachOf(mesh, hips)) : radius) });
+    Object.defineProperty(this, 'radius', { get: () => (radius < 0 ? (radius = reachOf(mesh, hips)) : radius) + this.more });
   }
   /** A copy of the mesh has bones of its own, which this does not know: it is never left out, until `cullFigure` has been told of it. */
   clone(): this {

@@ -1,0 +1,22 @@
+{"cols": 5, "w": 420, "h": 340, "cells": [
+  {"animal": {"species": "dog", "breed": "corgi", "wear": {"neck": "dog-bowtie"}}, "clip": "Run", "u": 0.3, "yaw": 50, "label": ""},
+  {"animal": {"species": "cat", "breed": "ginger", "wear": {"head": "tophat"}}, "clip": "Sit", "u": 0.2, "yaw": 25, "label": ""},
+  {"animal": {"species": "horse", "breed": "unicorn", "wear": {"body": "ridingsaddle"}}, "clip": "Rear", "u": 0.5, "yaw": 60, "label": ""},
+  {"animal": {"species": "elephant", "breed": "festival"}, "clip": "Walk", "u": 0.2, "yaw": 40, "label": ""},
+  {"animal": {"species": "dragon", "breed": "fire", "wear": {"back": "dragon-saddle"}}, "clip": "BreatheFire", "u": 0.5, "yaw": 65, "label": "", "zoom": 1.35},
+  {"animal": {"species": "octopus", "breed": "reef"}, "clip": "OpenJar", "u": 0.5, "yaw": 20, "label": ""},
+  {"animal": {"species": "penguin", "breed": "emperor", "wear": {"neck": "scarf"}}, "clip": "Walk", "u": 0.2, "yaw": 30, "label": ""},
+  {"animal": {"species": "turtle", "breed": "star", "wear": {"back": "turtle-garden"}}, "clip": "Walk", "u": 0.3, "yaw": 55, "label": ""},
+  {"animal": {"species": "hippo", "wear": {"body": "hippo-tutu"}}, "clip": "Tiptoe", "u": 0.3, "yaw": 40, "label": "", "zoom": 1.3},
+  {"animal": {"species": "owl", "breed": "horned", "wear": {"face": "roundglasses"}}, "clip": "Idle", "u": 0.2, "yaw": 15, "label": ""},
+  {"animal": {"species": "frog", "breed": "treefrog", "wear": {"head": "goldcrown"}}, "clip": "Idle", "u": 0.2, "yaw": 30, "label": ""},
+  {"animal": {"species": "meerkat", "breed": "meerkat", "wear": {"neck": "meerkat-binoculars"}}, "clip": "StandGuard", "u": 0.1, "yaw": 25, "label": ""},
+  {"animal": {"species": "parrot", "breed": "scarlet"}, "clip": "Fly", "u": 0.1, "yaw": 40, "label": ""},
+  {"animal": {"species": "shrimp", "breed": "mantis"}, "clip": "Idle", "u": 0.2, "yaw": 35, "label": ""},
+  {"animal": {"species": "tyrant", "breed": "tyrant"}, "clip": "RoarAtSky", "u": 0.5, "yaw": 50, "label": ""},
+  {"animal": {"species": "peacock", "breed": "peacock"}, "clip": "Fanned", "u": 0.5, "yaw": 15, "label": ""},
+  {"animal": {"species": "gorilla", "breed": "silverback"}, "clip": "BeatChest", "u": 0.4, "yaw": 25, "label": "", "zoom": 1.1},
+  {"animal": {"species": "centipede", "breed": "caterpillar"}, "clip": "RearUp", "u": 0.5, "yaw": 45, "label": ""},
+  {"animal": {"species": "hornface", "breed": "spikefrill"}, "clip": "Idle", "u": 0.2, "yaw": 40, "label": ""},
+  {"animal": {"species": "griffin", "breed": "golden"}, "clip": "SpreadWings", "u": 0.5, "yaw": 35, "label": "", "zoom": 1.2}
+]}

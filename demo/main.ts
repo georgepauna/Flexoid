@@ -73,6 +73,7 @@ import {
 } from '../src';
 import { CastFile, CastKept, CastPerson, castConfig, changed as tuned, keepCast, keptCast, readCast, sayer, writeCast } from './castfile';
 import { forest, Forest } from './forest';
+import type { Zoo, ZooState } from './animals';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & { class?: string } = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] => {
@@ -110,6 +111,9 @@ interface Saved {
   bust?: boolean;
   /** A cast open to be tuned, with whoever was. */
   cast?: CastKept;
+  /** The animals' side of the page, and whether it is the one shown. */
+  zoo?: ZooState;
+  animals?: boolean;
 }
 function load(): Saved {
   try {
@@ -189,7 +193,7 @@ function start(resumed: Saved): void {
   };
   const state = (): Saved => {
     stash();
-    return { config: flex.toJSON(), anim, tab, spin, ink: inked, holo, world, walk, build: level, face: alive, body, bust, wood: wooded, ...(cast ? { cast: keepCast(cast, who) } : {}) };
+    return { config: flex.toJSON(), anim, tab, spin, ink: inked, holo, world, walk, build: level, face: alive, body, bust, wood: wooded, ...(cast ? { cast: keepCast(cast, who) } : {}), zoo: zoo?.state() ?? saved.zoo, animals };
   };
   let saveTimer = 0;
   const persist = () => {
@@ -205,6 +209,9 @@ function start(resumed: Saved): void {
     }, 300);
   };
   hot?.snapshot?.(state);
+  // the animals' side, once somebody has asked for it (demo/animals.ts), and whether it has the stage
+  let zoo: Zoo | null = null;
+  let animals = false;
 
   // ---- stage -------------------------------------------------------------------
   const stage = $('stage');
@@ -234,6 +241,7 @@ function start(resumed: Saved): void {
   /** The scene lit and inked as the character is drawn; the Ink chip still turns the lines off. */
   let wood: Forest | null = null, woodOf = '';
   const relight = () => {
+    if (animals) return zoo?.relight();
     ink.enabled = styleScene(flex.getStyle(), { renderer, scene, key, rim, ink }).ink && inked;
     // the wood is grown for a way of being drawn, and again only for another
     const s = flex.getStyle(), kind = wooded ? surfaceKind(s.surface) + (surfaceKind(s.surface) === 'real' ? s.surface : '') : '';
@@ -363,6 +371,7 @@ function start(resumed: Saved): void {
 
   let framedHeight = 0;
   function frame(force = false): void {
+    if (animals) return zoo?.frame(force);
     const h = flex.rig.params.height;
     marker.position.y = h;
     if (!force && Math.abs(h - framedHeight) < 0.02) return;
@@ -1408,6 +1417,23 @@ function start(resumed: Saved): void {
     );
   }
   buildExportOpts();
+  /** A model given to whoever made it: as a zip with its config where the page is hosted, else as the file itself. */
+  async function saveGlb(name: string, glb: ArrayBuffer, json: string, holds = 'every clip'): Promise<void> {
+    const cap = await downloads;
+    if (cap) {
+      // hosted viewers save a zip: the .glb plus the config that rebuilds it
+      const zip = zipSync({ [`${name}.glb`]: new Uint8Array(glb), [`${name}.json`]: strToU8(json) }, { level: 0 });
+      await cap.save({ filename: `${name}.zip`, data: zip });
+      toast(`Saved ${name}.zip (GLB with ${holds} + config, ${(zip.byteLength / 1048576).toFixed(1)} MB).`);
+    } else if (claude?.use) {
+      toast('Saving files is not available in this view. Use Config to copy the JSON instead.');
+    } else {
+      const a = el('a', { href: URL.createObjectURL(new Blob([glb], { type: 'model/gltf-binary' })), download: `${name}.glb` });
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      toast(`Exported ${name}.glb (${(glb.byteLength / 1024).toFixed(0)} KB, rigged, ${holds}).`);
+    }
+  }
   exportBtn.onclick = async () => {
     exportBtn.disabled = true;
     exportBtn.textContent = 'Exporting…';
@@ -1418,21 +1444,7 @@ function start(resumed: Saved): void {
       if (twin) await twin.ready;
       else await flex.refineFace(1024, 40);
       const glb = await exportGLB(twin ?? flex, { animations: clips.length ? clips : 'none' });
-      const json = JSON.stringify(flex.toJSON(), null, 2);
-      const cap = await downloads;
-      if (cap) {
-        // hosted viewers save a zip: the .glb plus the config that rebuilds it
-        const zip = zipSync({ 'flexoid-character.glb': new Uint8Array(glb), 'flexoid-character.json': strToU8(json) }, { level: 0 });
-        await cap.save({ filename: 'flexoid-character.zip', data: zip });
-        toast(`Saved flexoid-character.zip (GLB with ${clips.length} animations + config, ${(zip.byteLength / 1048576).toFixed(1)} MB).`);
-      } else if (claude?.use) {
-        toast('Saving files is not available in this view. Use Config to copy the character instead.');
-      } else {
-        const a = el('a', { href: URL.createObjectURL(new Blob([glb], { type: 'model/gltf-binary' })), download: 'flexoid-character.glb' });
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-        toast(`Exported flexoid-character.glb (${(glb.byteLength / 1024).toFixed(0)} KB, rigged, ${clips.length} animations).`);
-      }
+      await saveGlb('flexoid-character', glb, JSON.stringify(flex.toJSON(), null, 2), `${clips.length} animations`);
     } catch (e: any) {
       toast(e?.code === 'declined' ? 'Download cancelled.' : 'Export failed: ' + (e?.message ?? e));
     } finally {
@@ -1441,14 +1453,64 @@ function start(resumed: Saved): void {
     }
   };
 
+  // ---- animals -----------------------------------------------------------------
+  /** The page given over to the animals, or back to the people. */
+  async function showAnimals(on: boolean): Promise<void> {
+    const button = $<HTMLButtonElement>('kind-animals');
+    if (on && !zoo) {
+      button.disabled = true;
+      try {
+        const { zoo: open } = await import('./animals');
+        zoo = open({
+          el, $, stage, renderer, ink, scene, camera, controls, key, rim, turntable, table, toast, persist,
+          person: { object: () => (twin ?? flex).object, height: () => flex.rig.params.height },
+          spin: { get: () => spin, set: (v) => void (spin = v) },
+          inked: { get: () => inked, set: (v) => void (inked = v) },
+          save: saveGlb,
+          editJson,
+        }, saved.zoo ?? {});
+        (window as any).flexoidZoo = zoo;
+      } catch (e: any) {
+        toast('The animals could not be loaded: ' + (e?.message ?? e));
+        return;
+      } finally {
+        button.disabled = false;
+      }
+    }
+    // (the wood, the game build and the hologram are the people's)
+    if (on && wood) scene.remove(wood.group), wood.dispose(), (wood = null), stage.classList.remove('dusk');
+    if (on && holo) (holo = false), picture.remove();
+    animals = on;
+    $('app').dataset.kind = on ? 'animals' : 'people';
+    $('kind-people').ariaPressed = String(!on);
+    button.ariaPressed = String(on);
+    $('view').setAttribute('aria-label', on ? 'Animal' : 'Character');
+    if (on) for (const o of [table, shadowFloor]) o.visible = true;
+    ruler.visible = marker.visible = !on;
+    zoo?.show(on);
+    if (!on) {
+      for (const f of shown()) (f.object.visible = true), (f.object.position.x = 0);
+      relight(), frame(true), paintMotion();
+    }
+    persist();
+  }
+  $('kind-people').onclick = () => void showAnimals(false);
+  $('kind-animals').onclick = () => void showAnimals(true);
+
   const dialog = $<HTMLDialogElement>('json-dialog');
   const jsonText = $<HTMLTextAreaElement>('json-text');
   const jsonError = $('json-error');
-  $('btn-json').onclick = () => {
-    jsonText.value = JSON.stringify(flex.toJSON(), null, 2);
+  /** The JSON of whatever is on the stage, to copy or to change; `use` takes it back and throws if it will not do. */
+  let useJson: (config: any) => void = apply;
+  function editJson(text: string, title: string, use: (config: any) => void): void {
+    $('json-title').textContent = title;
+    $('json-how').textContent = use === apply ? 'new Flexoid(config)' : 'new Animal(config)';
+    jsonText.value = text;
     jsonError.textContent = '';
+    useJson = use;
     dialog.showModal();
-  };
+  }
+  $('btn-json').onclick = () => editJson(JSON.stringify(flex.toJSON(), null, 2), 'Character config', apply);
   $('json-copy').onclick = async () => {
     try {
       await navigator.clipboard.writeText(jsonText.value);
@@ -1462,7 +1524,7 @@ function start(resumed: Saved): void {
     try {
       const cfg = JSON.parse(jsonText.value);
       if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) throw new Error('expected a JSON object');
-      apply(cfg);
+      useJson(cfg);
       dialog.close();
       toast('Config applied.');
     } catch (e: any) {
@@ -1696,6 +1758,7 @@ function start(resumed: Saved): void {
     }
     syncTwin();
     twin?.update(dt);
+    if (animals) zoo?.update(dt);
     controls.update();
     if (wood) {
       let lamp: THREE.Object3D | null = null;
@@ -1707,6 +1770,8 @@ function start(resumed: Saved): void {
     if (holo) for (const f of shown()) picture.add(f.object);
     ink.render(scene, camera);
   });
+
+  if (saved.animals) void showAnimals(true);
 
   // dev / test hook
   (window as any).flexoid = flex;

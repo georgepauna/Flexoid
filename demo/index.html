@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Flexoid Workshop</title>
-<meta name="claude:search" content="Flexoid Workshop is a character creator for a procedural, rigged, animated 3D humanoid drawn in a hand-inked comic style. Pick clothes, hats, boots, gloves, capes and gear, drag body and face sliders, recolour every piece, set wear from pristine to torn, and preview hundreds of animations and expressions on a turntable. Open a cast file of named people to tune one after another and export it again, download the character as a GLB, or copy its JSON config. An avatar editor and character customiser.">
+<meta name="claude:search" content="Flexoid Workshop is a character creator for procedural, rigged, animated 3D figures in a hand-inked comic style. Pick clothes and gear, drag body and face sliders, recolour every piece, wear it from pristine to torn, and preview hundreds of animations and expressions. Or make an animal: pets, farm and wild animals, birds, fish, insects, dinosaurs and dragons, with breeds, coats, clothes and clips of their own. Tune a cast file of people one after another, download a GLB or copy the JSON config. An avatar editor, character customiser and animal maker.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Hanken+Grotesk:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="./style.css">
@@ -18,11 +18,24 @@
       <p>Flexible humanoid workshop</p>
       <p class="moment" id="moment" aria-hidden="true"></p>
     </header>
-    <dl class="readout" id="readout" aria-live="polite"></dl>
-    <div class="motion" id="motion" role="group" aria-label="Animation"></div>
+    <dl class="readout people" id="readout" aria-live="polite"></dl>
+    <dl class="readout zoo" id="zoo-readout" aria-live="polite"></dl>
+    <div class="motion people" id="motion" role="group" aria-label="Animation"></div>
+    <div class="motion zoo" id="zoo-motion" role="group" aria-label="Animation"></div>
   </main>
   <aside id="panel" aria-label="Customise">
-    <div class="actions">
+    <div class="kinds" role="group" aria-label="What is made">
+      <button type="button" id="kind-people" aria-pressed="true">People</button>
+      <button type="button" id="kind-animals" aria-pressed="false">Animals</button>
+    </div>
+    <div class="actions zoo">
+      <button type="button" class="btn primary" id="zoo-random">Randomise</button>
+      <button type="button" class="btn" id="zoo-json">Config</button>
+      <button type="button" class="btn wide" id="zoo-export">Download GLB</button>
+    </div>
+    <nav class="tabs zoo" id="zoo-tabs" role="tablist" aria-label="Sections"></nav>
+    <div class="scroll zoo" id="zoo-content"></div>
+    <div class="actions people">
       <button type="button" class="btn primary" id="btn-random">Randomise</button>
       <label class="select"><span class="sr">Preset</span>
         <select id="preset"></select>
@@ -36,14 +49,14 @@
       </details>
       <div class="cast" id="cast"></div>
     </div>
-    <nav class="tabs" id="tabs" role="tablist" aria-label="Sections"></nav>
-    <div class="scroll" id="content"></div>
+    <nav class="tabs people" id="tabs" role="tablist" aria-label="Sections"></nav>
+    <div class="scroll people" id="content"></div>
   </aside>
 </div>
 <dialog id="json-dialog" aria-labelledby="json-title">
   <form method="dialog" id="json-form">
     <h2 id="json-title">Character config</h2>
-    <p>This JSON is the whole character. Pass it to <code>new Flexoid(config)</code>, or paste one here and apply it.</p>
+    <p>This JSON is all of it. Pass it to <code id="json-how">new Flexoid(config)</code>, or paste one here and apply it.</p>
     <textarea id="json-text" spellcheck="false" aria-label="Config JSON"></textarea>
     <p class="error" id="json-error" role="alert"></p>
     <div class="row">

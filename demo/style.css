@@ -112,6 +112,17 @@ body {
 #jump-height + output { min-width: 44px; }
 .go-top { display: flex; gap: 6px; }
 
+/* people and animals share the stage; each has a panel, a clip bar and a readout of its own */
+#app:not([data-kind='animals']) .zoo, #app[data-kind='animals'] .people { display: none; }
+#stage.water { background: radial-gradient(120% 90% at 50% 20%, #a9ccd3, #4d8494); }
+#stage.water :is(.brand, .readout, .motion-tabs) { --ink: #f4fbfb; --muted: #dceef0; color: #f4fbfb; text-shadow: 0 1px 3px #0d3540cc; }
+.kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin: 14px 16px 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--chip); flex: none; }
+.kinds button { appearance: none; border: 0; background: none; color: var(--muted); cursor: pointer; font: 700 16px/1 var(--display); font-stretch: 85%; text-transform: uppercase; letter-spacing: 0.02em; padding: 10px; }
+.kinds button:hover { color: var(--ink); }
+.kinds button[aria-pressed='true'] { background: var(--ink); color: var(--panel); }
+.kinds button:disabled { cursor: progress; }
+.btn.wide { grid-column: 1 / -1; }
+
 /* ---- panel ---- */
 #panel {
   display: flex; flex-direction: column; min-height: 0;
@@ -168,6 +179,8 @@ section.card:last-child { border-bottom: 0; }
 .card h2 { margin: 0; font: 700 17px/1.1 var(--display); font-stretch: 85%; text-wrap: balance; }
 .card .current { color: var(--muted); font-size: 12px; text-align: right; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.find { width: 100%; box-sizing: border-box; padding: 9px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--chip, #fff); color: inherit; font: inherit; font-size: 13px; }
+.finder { padding: 14px 0 12px; }
 .chip {
   appearance: none; font: 500 13px/1 var(--body); color: var(--ink);
   background: var(--chip); border: 1px solid var(--line); border-radius: 999px;

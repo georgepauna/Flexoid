@@ -2167,6 +2167,57 @@ const squad = [1, 2, 3, 4].map((seed) => new Flexoid(recolor(PRESETS.Outlaw, see
 
 `recolor(config, seed)` returns the same outfit in another colourway: every dyed channel moves round the colour wheel by the same amount, so colours that matched still match; greys stay grey, leather stays brown, lights get a colour of their own, and metal, glass, skin and hair are left alone. Every colour can still be set by hand per channel (`colors`), which is how the presets are made.
 
+## Animals
+
+![Animals of Flexoid, dressed and at what they do](docs/animals.png)
+
+A second class beside `Flexoid` makes animals, by the same rules: no art assets, one skinned skin, a skeleton, a painted coat, clips and things to wear, all of it from a small JSON. It is a door of its own, so a project that has no animals loads nothing of them.
+
+```ts
+import { Animal, exportAnimal, listSpecies } from 'flexoid/animals';
+
+const dog = new Animal({
+  species: 'dog',
+  breed: 'husky',                        // where the sliders, the pattern and the colours start
+  body: { fur: 1.5, legs: 0.9 },         // the species' own sliders (`getSpecies('dog').sliders`)
+  colors: { eyes: '#7fc0dc' },
+  wear: { neck: 'collar', body: { id: 'dog-sweater', colors: { wool: '#8c3a2e' } } },
+});
+scene.add(dog.object);                   // stands on the ground at the origin, facing +Z, in metres
+dog.play('Walk');                        // `dog.clipNames` has them all, `dog.info('Walk').speed` is metres a second
+dog.update(dt);                          // every frame
+
+dog.set({ pattern: 'spotted' });         // changes are live; a new colour or pattern is only painted again
+const glb = await exportAnimal(dog, { animations: ['Idle', 'Walk', 'Call'] });
+```
+
+<!-- animals -->
+83 animals in 753 breeds, 687 things to wear, and 31 to 59 clips for each:
+
+| | Animals, and their breeds |
+|---|---|
+| At home | **dog** (shepherd, husky, retriever, dachshund, dalmatian, pug, bulldog, greyhound, poodle, corgi, sheepdog, terrier, mongrel, mountain); **cat** (tabby, ginger, tuxedo, calico, black, siamese, persian, sphynx, mainecoon, munchkin, fold, kitten); **rabbit** (wild, white, lop, dutch, english, himalayan, angora, giant, dwarf, hare, snowhare, kit); **pigeon** (rock, white, fantail, homing, wood, turtle, pouter, crowned) |
+| On the farm | **horse** (riding, arabian, draft, pony, mustang, racer, donkey, zebra, unicorn); **cow** (dairy, alpine, bull, beef, highland, longhorn, zebu, buffalo, bison, yak, calf); **pig** (farm, spotted, saddleback, red, potbelly, mangalica, ginger, piglet, prize); **sheep** (white, blackface, merino, ram, racka, fourhorn, bighorn, lamb, shorn); **goat** (dairy, pygmy, billy, angora, nubian, screwhorn, ibex, mountain, kid); **chicken** (hen, rooster, chick, silkie, game, nakedneck, bantam, crested, laced, barred); **peacock** (peacock, green, white, peahen, turkey, pheasant, golden, silver, guineafowl, quail, grouse, chick) |
+| Woods and hills | **wolf** (grey, black, arctic, red, dire, coyote, jackal, painted, maned, hyena); **fox** (red, silver, arctic, fennec, grey, bateared, spirit); **panda** (giant, qinling, elder, snow, cub, red); **bear** (brown, grizzly, polar, black, sun, spectacled, sloth, cave, cub); **boar** (wild, sow, young, war, warthog, giant, river); **deer** (stag, hind, fallow, roe, reindeer, moose, fawn, muntjac, white); **owl** (tawny, barn, horned, snowy, grey, little, burrowing, owlet); **crow** (carrion, raven, hooded, magpie, jackdaw, jay, chough, nutcracker, white); **raccoon** (raccoon, panda, coati, tanuki, albino, kit); **badger** (badger, honey, skunk, otter, ferret, stoat, ermine, marten, wolverine); **hedgehog** (hedgehog, white, desert, hoglet, porcupine, echidna); **squirrel** (red, grey, black, white, chipmunk, marmot, prairie, flyer, beaver); **songbird** (robin, sparrow, bluetit, canary, goldfinch, cardinal, bluejay, wren, swallow, woodpecker, kingfisher, hummingbird, fledgling); **possum** (opossum, mother, young, brushtail, glider, devil, quokka, bandicoot, bilby, quoll, numbat, thylacine) |
+| Savanna and desert | **lion** (lion, lioness, cub, young, white, barbary, cave); **elephant** (african, asian, calf, desert, mammoth, festival, straighttusk, dwarf); **rhino** (white, black, indian, sumatran, woolly, steppe, calf); **giraffe** (reticulated, masai, savanna, desert, calf, white, okapi, ancient); **camel** (dromedary, bactrian, racing, white, calf, llama, alpaca, vicuna); **antelope** (gazelle, springbok, impala, pronghorn, oryx, kudu, gnu, bongo, dikdik); **kangaroo** (red, grey, wallaby, rock, tree, wallaroo, albino, boxer, joey); **ostrich** (ostrich, hen, emu, cassowary, rhea, chick, kiwi, dodo, terror, moa); **hippo** (hippo, pygmy, calf, rosy, colossus, tapir, tapirling, woolly, saiga); **anteater** (giant, tamandua, silky, pup, armadillo, ballroller, fairy, pangolin, aardvark, glyptodont); **meerkat** (meerkat, sentinel, pup, banded, yellow, dwarf, grey, genet) |
+| Jungle and swamp | **tiger** (bengal, siberian, sumatran, white, golden, cub, sabretooth); **leopard** (leopard, jaguar, panther, snowleopard, cheetah, lynx, puma); **monkey** (capuchin, spider, macaque, baboon, mandrill, squirrel, tamarin, colobus, howler, lemur, baby); **gorilla** (silverback, female, mountain, young, chimpanzee, bonobo, orangutan, white); **snake** (python, cobra, rattler, coral, viper, tree, grass, mamba, sea); **parrot** (scarlet, bluegold, grey, cockatoo, cockatiel, budgie, lovebird, ground, toucan, hornbill); **crocodile** (nile, saltwater, alligator, gharial, caiman, albino, hatchling, ancient); **lizard** (iguana, chameleon, gecko, frilled, bearded, komodo, skink, devil, newt, firesalamander, basilisk); **sloth** (threetoed, twotoed, baby, maned, golden, megathere, koala, wombat, loris) |
+| Ice and snow | **penguin** (emperor, king, adelie, gentoo, rockhopper, macaroni, little, banded, chick, woolly); **seal** (harbour, grey, harp, pup, leopard, elephant, sealion, furseal, walrus) |
+| In the water | **duck** (mallard, mallardduck, farm, mandarin, muscovy, runner, greylag, farmgoose, darkneck, swan, blackswan, duckling, cygnet); **fish** (goldfish, clownfish, angelfish, puffer, koi, trout, salmon, tuna, piranha, anglerfish, discus); **shark** (greatwhite, hammerhead, tiger, whaleshark, blue, thresher, reef, megalodon); **crab** (shore, edible, fiddler, hermit, coconut, spidercrab, lobster, crayfish); **octopus** (reef, giant, bluering, mimic, dumbo, baby, kraken, squid, cuttlefish, nautilus); **jellyfish** (moon, lionsmane, nettle, box, upsidedown, crystal, manofwar); **starfish** (common, cushion, sunflower, sunstar, brittle, blue, chocolatechip, urchin); **dolphin** (bottlenose, common, striped, river, orca, beluga, narwhal, porpoise, spotted); **whale** (humpback, blue, sperm, right, minke, grey, calf, white); **ray** (manta, stingray, bluespotted, eagle, electric, sawfish, guitarfish, butterfly); **seahorse** (common, thorny, bigbelly, zebra, tigertail, maned, pygmy, leafy); **flamingo** (flamingo, scarlet, pale, chick, heron, egret, stork, crane, ibis, spoonbill, pelican, shoebill); **turtle** (tortoise, giant, star, box, terrapin, snapper, softshell, sea, leatherback, hatchling); **platypus** (brown, river, golden, puggle, old, male, glowing); **eel** (spotted, green, dragon, ribbon, electric, garden, gulper, lamprey, oarfish, elver); **shrimp** (cleaner, mantis, glass, pistol, tiger, krill, boxer, harlequin, baby) |
+| In the air | **eagle** (golden, seaeagle, harpy, falcon, hawk, osprey, kite, vulture, condor, secretary); **bat** (pipistrelle, flyingfox, vampire, longeared, tent, horseshoe, striped, painted, pup) |
+| Small things | **beetle** (stag, rhino, ladybird, scarab, firefly, longhorn, weevil); **spider** (jumping, tarantula, widow, orbweaver, wolf, cellar); **snail** (garden, giant, grove, ramshorn, turret, racer, slug, seaslug, dancer); **mouse** (house, white, field, rat, hooded, hamster, dwarf, guinea, gerbil, chinchilla, capybara, pup); **bee** (honeybee, bumblebee, queen, drone, carpenter, wasp, hornet, jewel, hoverfly, housefly); **butterfly** (monarch, morpho, swallowtail, peacock, white, glasswing, tiger, luna, deathshead, caterpillar); **ant** (red, black, leafcutter, bullet, soldier, honeypot, queen, termite, mantis, orchid, grasshopper, cricket); **dragonfly** (emperor, darter, damselfly, demoiselle, chaser, golden, clubtail, skimmer, giant); **frog** (common, treefrog, dart, bumble, bullfrog, toad, horned, glass, froglet, golden); **scorpion** (desert, emperor, bark, red, whip, cave, baby, wasteland, night); **centipede** (garden, giant, bluelegs, house, millipede, woodlouse, pill, caterpillar, woolly, baby) |
+| Long ago | **tyrant** (tyrant, raptor, horned, sailback, crested, runner, butter, duckbill, hatchling); **longneck** (longneck, whiptail, highshoulder, armoured, spined, dwarf, hatchling); **hornface** (threehorn, onehorn, spikefrill, twospike, plateback, clubtail, hatchling); **pterosaur** (longcrest, vanetail, tower, sailcrest, combtooth, fuzzface, keelbill, hatchling); **plesiosaur** (swanneck, bighead, bigeye, longtail, saltsnout, shellcracker, humpback, hatchling) |
+| Out of stories | **dragon** (fire, forest, frost, storm, wyvern, eastern, swamp, bone, hatchling); **griffin** (golden, white, dark, hippogriff, lion, horse, sphinx, peacock, chick) |
+<!-- /animals -->
+
+- **Breeds** are starting points as unlike each other as the real ones, close kin included: a zebra is a breed of the horse, an orca of the dolphin, a walrus of the seal. Every slider, option, pattern and colour can be set over them.
+- **Clips** are made for the animal's own proportions, so feet do not slide on a dachshund or a giraffe. Every animal can stand, walk, run, rest, eat, call, be glad, hurt and dead; over those come its own ways: a cat pushes things off the table, an octopus opens a jar, a dragon lies on its hoard. `info(name)` gives a clip's length, its kind, whether it loops, its speed, and the loop a one-shot goes on `into`.
+- **In the water** y = 0 is the surface while an animal swims that also goes on land; fish, whales and jellyfish hang where you put them.
+- **Things it wears** are measured on to the body: the same collar fits a mouse and an ox. Slots are `head`, `face`, `neck`, `body`, `back`, `feet` and `tail`; `wearFor('horse')` lists what fits one.
+- **Places to hang things on**: `dog.anchors` has the places of a hat, a saddle, a mouth and the like, as nodes in the scene (a rider goes on `rider`).
+- The **Workshop** has them all under **Animals**, with a search over kinds and breeds.
+
+How one is made, and how to add your own, is in [docs/ANIMALS.md](docs/ANIMALS.md).
+
 ## Export to Blender, Unity, Godot, Unreal
 
 From the workshop, press **Download GLB**. From the command line:
@@ -2547,6 +2598,7 @@ src/body      body, sculpted head, face and eye textures
 src/parts     the part catalogue (one file per slot family, plus historic.ts, modern.ts, scifi.ts, everyday.ts), wear and tear (tear.ts)
 src/anim      pose controls, leg and arm IK, the clips (clips.ts, story.ts, moves.ts, social.ts, combat.ts), cape solver, fitting a clip to another body (fit.ts)
 src/game      the game build: what is hidden (hidden.ts), thinning to a budget (simplify.ts), atlas and welding (bake.ts), a build that is made and its meshes (data.ts), builds for another thread (serve.ts)
+src/animals   animals: the class, how a body, a coat and a pose are made, a file for each species, what any of them can wear
 src/          Flexoid class and what it stands on (figure.ts), the light door (play.ts), materials, inked textures, ink renderer, the paint under a game's light (paint.ts), figures shown as holograms (hologram.ts), export, presets, random, ages and builds (person.ts), the catalogue as data (catalogue.ts), things in hands (hold.ts) and the props that come with the library (props.ts), the moving face (expression.ts) and what each clip asks of it (anim/face.ts), the build worker's script (worker.ts)
 demo/         the Flexoid Workshop customizer, the contact-sheet page and its test props, the preview page for handhelds (demo/preview)
 android/      the app round the preview page: a WebView, the pad, and fetching the latest build
@@ -2555,7 +2607,7 @@ tests/        catalogue, animation, live changes, game build, worker and export 
 docs/         notes for working on the code
 ```
 
-To change or extend Flexoid, start with the notes in `docs/`: [architecture](docs/ARCHITECTURE.md), [writing parts](docs/PARTS.md), [wear and tear](docs/WEAR.md), [animation](docs/ANIMATION.md), [development workflow](docs/DEVELOPMENT.md) and [status and known weak spots](docs/STATUS.md).
+To change or extend Flexoid, start with the notes in `docs/`: [architecture](docs/ARCHITECTURE.md), [writing parts](docs/PARTS.md), [wear and tear](docs/WEAR.md), [animation](docs/ANIMATION.md), [animals](docs/ANIMALS.md), [development workflow](docs/DEVELOPMENT.md) and [status and known weak spots](docs/STATUS.md).
 
 ```bash
 npm run test:touched
@@ -2567,7 +2619,7 @@ runs the tests of what has changed since the last commit;
 npm test
 ```
 
-runs all of them (about 5 minutes).
+runs all of them (about 12 minutes).
 
 ```bash
 npm run typecheck

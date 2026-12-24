@@ -10,15 +10,15 @@ const { PlayFigure, unpackGame } = play;
 
 /** What a source file brings along when it runs: itself and all it imports, but for what are types only. */
 function brings(entry: string): Map<string, string> {
-  const root = join(__dirname, '../src'), seen = new Map<string, string>(), next: [string, string][] = [[join(root, entry), '']];
+  const root = join(__dirname, '../src'), name = (f: string) => relative(root, f).replace(/\\/g, '/'), seen = new Map<string, string>(), next: [string, string][] = [[join(root, entry), '']];
   for (let n = next.pop(); n; n = next.pop()) {
     const [file, by] = n;
-    if (seen.has(relative(root, file))) continue;
-    seen.set(relative(root, file), by);
+    if (seen.has(name(file))) continue;
+    seen.set(name(file), by);
     const text = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     for (const m of text.matchAll(/^(?:import|export)\s(?!type\s)[^;'"]*?from '(\.[^']+)'|^import '(\.[^']+)'/gm)) {
       const at = join(dirname(file), m[1] ?? m[2]);
-      next.push([[at + '.ts', join(at, 'index.ts')].find(existsSync)!, relative(root, file)]);
+      next.push([[at + '.ts', join(at, 'index.ts')].find(existsSync)!, name(file)]);
     }
   }
   return seen;
