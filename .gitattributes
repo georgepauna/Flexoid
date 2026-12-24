@@ -1,0 +1,3 @@
+# scripts for bash keep their line ends on Windows: bash cannot read them otherwise
+*.sh text eol=lf
+android/gradlew text eol=lf

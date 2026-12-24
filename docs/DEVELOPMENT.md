@@ -398,8 +398,13 @@ npm run build:preview        # dist-preview/: the page, its worker, and version.
 ```bash
 npm run build:preview                      # first: the APK carries dist-preview as its bundled build
 cd android && ./gradlew assembleDebug      # JDK 17 and the Android SDK (android/local.properties: sdk.dir=…)
+wsl -d Ubuntu -u root -- bash /mnt/d/GitHub/Flexoid/android/build_apk.sh   # the same on Windows, where the SDK is in WSL
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
+
+An APK is signed with the debug key of the machine that builds it, and Android puts one over another only if both have the same key: over an APK from another machine, take the old app off first (what it kept goes with it: save the characters before).
+
+On an **emulator** with software graphics (`-gpu swiftshader_indirect`) the sky is a quarter as strong as it should be and the last frame shines through: there a cleared picture with four samples a pixel has one of them cleared. It is the emulator's, on any version of the page, and gone with `app.stage.ink.set({ samples: 0 })`. A screenshot over the WebView's debugging port leaves the 3D picture out altogether; `adb exec-out screencap -p` has it.
 
 With a device on adb, `. scripts/dev/thor.sh` gives `dev` (the app shows the page from `npm run dev` on this machine, through `adb reverse`), `shot NAME` (a screenshot and the page's console) and `pad BUTTON…` (a press, as `adb shell input gamepad -d 0 keyevent`; without `-d 0` a second screen takes it). `node scripts/dev/thor-eval.mjs '<js>'` runs JavaScript in the app's page (`window.app` is the `App`), over `adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>`. In a debug build `--es site http://localhost:8765/` on the start intent fetches builds from another place, which is how the update is tried without publishing one. The device's WebView is as old as its system image (Chromium 109 on the handheld this was made on), so the page is built for `chrome109`.
 
