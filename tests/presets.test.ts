@@ -4,48 +4,25 @@ import { BODY_PARAMS, catalogueText, CLASHES, configSchema, describeCatalogue, F
 import { check } from './kit';
 
 describe('configuration', () => {
-  for (const group of PRESET_GROUPS) {
-    // (nine to a test: the presets of a big world are more building than one test has time for beside the others)
-    const names = group.names.filter((n) => !group.everyday.includes(n));
-    for (let from = 0; from < names.length; from += 9)
-      it(`round-trips the ${group.label} presets through JSON${names.length > 9 ? `, ${from + 1} to ${Math.min(from + 9, names.length)}` : ''}`, () => {
-        for (let i = from; i < Math.min(from + 9, names.length); i++) {
-          const name = names[i], a = new Flexoid(PRESETS[name]);
-          const json = JSON.parse(JSON.stringify(a.toJSON())) as FlexoidConfig;
-          // every preset builds and says what it is; every third is built again from what it said
-          expect(validateConfig(json).changes, name).toEqual([]);
-          if (i % 3 === 0) {
-            const b = new Flexoid(json);
-            expect(b.toJSON(), name).toEqual(a.toJSON());
-            expect(b.stats(), name).toEqual(a.stats());
-            b.dispose();
-          }
-          a.dispose();
-        }
-      });
-  }
-
   it('files every preset under one world', () => {
     const grouped = PRESET_GROUPS.flatMap((g) => g.names);
     expect([...grouped].sort()).toEqual(Object.keys(PRESETS).sort());
   });
 
-  it('dresses a random character from one theme only', () => {
-    for (const theme of THEMES) {
-      // every theme can dress a whole character
-      for (const slot of ['top', 'bottom', 'boots', 'hat', 'gloves', 'back', 'belt'] as const) expect(listParts(slot, theme).length, `${theme} ${slot}`).toBeGreaterThan(1);
-      for (let seed = 1; seed <= 12; seed++) {
-        const cfg = randomConfig(seed, { theme });
-        for (const slot of SLOTS) {
-          const sel = cfg.parts?.[slot];
-          const id = typeof sel === 'string' ? sel : sel?.id;
-          if (!id) continue;
-          const def = listParts(slot).find((p) => p.id === id)!;
-          expect(!def.themes || def.themes.includes(theme), `${theme} ${slot}/${id}`).toBe(true);
-        }
+  it.each(THEMES)('dresses a random character from one theme only: %s', (theme) => {
+    // every theme can dress a whole character
+    for (const slot of ['top', 'bottom', 'boots', 'hat', 'gloves', 'back', 'belt'] as const) expect(listParts(slot, theme).length, `${theme} ${slot}`).toBeGreaterThan(1);
+    for (let seed = 1; seed <= 12; seed++) {
+      const cfg = randomConfig(seed, { theme });
+      for (const slot of SLOTS) {
+        const sel = cfg.parts?.[slot];
+        const id = typeof sel === 'string' ? sel : sel?.id;
+        if (!id) continue;
+        const def = listParts(slot).find((p) => p.id === id)!;
+        expect(!def.themes || def.themes.includes(theme), `${theme} ${slot}/${id}`).toBe(true);
       }
-      expect(new Flexoid(randomConfig(5, { theme })).stats().triangles).toBeGreaterThan(10000);
     }
+    expect(new Flexoid(randomConfig(5, { theme })).stats().triangles).toBeGreaterThan(10000);
   });
 
   it('presets only reference parts that exist', () => {
@@ -58,8 +35,8 @@ describe('configuration', () => {
     }
   });
 
-  it('random characters are repeatable and valid', () => {
-    for (let seed = 1; seed <= 25; seed++) {
+  it.each([1, 10, 19])('random characters are repeatable and valid, from seed %i', (from) => {
+    for (let seed = from; seed < from + 9 && seed <= 25; seed++) {
       const cfg = randomConfig(seed);
       expect(randomConfig(seed)).toEqual(cfg);
       // all of them are valid as data; a third are built
@@ -168,25 +145,23 @@ describe('catalogue as data', () => {
     expect(Object.keys((configSchema('scifi', { sliders: ['height', 'waist'] }) as Schema).properties!.body.properties!)).toEqual(['height', 'waist']);
   });
 
-  it('builds whatever fits the schema, once validated', () => {
-    for (const theme of THEMES) {
-      for (const colors of ['main', 'all'] as const) {
-        const r = rng(theme.length * 7 + colors.length);
-        const { config, changes } = validateConfig(answer(configSchema(theme, { colors }) as Schema, r), theme);
-        // nothing in an answer is an unknown key, slot or part: only sliders are clamped, colours and clashes dropped
-        for (const c of changes) expect(c.problem, c.path).toMatch(/^(out of range|no such colour|cannot be worn)/);
-        for (const slot of SLOTS) {
-          const sel = config.parts?.[slot];
-          if (!sel) continue;
-          const def = getPart(slot, typeof sel === 'string' ? sel : sel.id)!;
-          expect(def.themes?.includes(theme) ?? true, `${theme} ${slot}/${def.id}`).toBe(true);
-          if (typeof sel !== 'string') for (const [ch, col] of Object.entries(sel.colors ?? {})) expect(def.channels[ch] && col, `${slot}/${def.id}.${ch}`).toMatch(/^#[0-9a-f]{6}$/);
-        }
-        expect(validateConfig(config, theme)).toEqual({ config, changes: [] });
-        const f = new Flexoid(config);
-        check(f, `${theme} answer`);
-        f.dispose();
+  it.each(THEMES)('builds whatever fits the schema, once validated: %s', (theme) => {
+    for (const colors of ['main', 'all'] as const) {
+      const r = rng(theme.length * 7 + colors.length);
+      const { config, changes } = validateConfig(answer(configSchema(theme, { colors }) as Schema, r), theme);
+      // nothing in an answer is an unknown key, slot or part: only sliders are clamped, colours and clashes dropped
+      for (const c of changes) expect(c.problem, c.path).toMatch(/^(out of range|no such colour|cannot be worn)/);
+      for (const slot of SLOTS) {
+        const sel = config.parts?.[slot];
+        if (!sel) continue;
+        const def = getPart(slot, typeof sel === 'string' ? sel : sel.id)!;
+        expect(def.themes?.includes(theme) ?? true, `${theme} ${slot}/${def.id}`).toBe(true);
+        if (typeof sel !== 'string') for (const [ch, col] of Object.entries(sel.colors ?? {})) expect(def.channels[ch] && col, `${slot}/${def.id}.${ch}`).toMatch(/^#[0-9a-f]{6}$/);
       }
+      expect(validateConfig(config, theme)).toEqual({ config, changes: [] });
+      const f = new Flexoid(config);
+      check(f, `${theme} answer`);
+      f.dispose();
     }
   });
 

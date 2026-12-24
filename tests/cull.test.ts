@@ -27,12 +27,12 @@ const seen = (o: any): number => {
 };
 
 describe('what the camera does not see', () => {
-  it('is known in every pose of every clip', () => {
+  it.each([1, 2, 3])('is known in every pose of every clip, %i of 3', (lot) => {
     const f = new Flexoid(PRESETS.Knight, { faceResolution: 64, game: { lod: 3 } });
     f.object.position.set(3, 0, -2);
     f.object.rotation.y = 1;
     const bad: string[] = [];
-    for (const name of Object.keys(CLIP_INFO) as ClipName[]) {
+    for (const name of (Object.keys(CLIP_INFO) as ClipName[]).filter((_, i) => i % 3 === lot - 1)) {
       const a = f.play(name, { fade: 0 }), long = a.getClip().duration;
       for (const k of [0.05, 0.4, 0.75]) {
         a.time = k * long;

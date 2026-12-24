@@ -22,20 +22,19 @@ function posed(f: Flexoid, prefix = ''): { p: Vector3; bone: string }[] {
 const on = (f: Flexoid, bones: RegExp, prefix = '') => posed(f, prefix).filter((v) => bones.test(v.bone)).length;
 
 describe('a limb missing', () => {
-  it('builds every false leg, hand and aid on several bodies, either side, at every wear level', () => {
+  it.each(PEOPLE.map((who, k) => [JSON.stringify(who), k] as const))('builds every false leg, hand and aid on several bodies, either side, at every wear level: %s', (_, k) => {
     const legs = listParts('falseleg'), hands = listParts('falsehand'), aids = listParts('aid');
     expect([legs.length, hands.length, aids.length]).toEqual([5, 6, 5]);
-    let n = 0;
-    for (const who of PEOPLE) {
-      for (let i = 0; i < 6; i++) {
-        const missing: Missing = { leg: (i + n) % 2 ? 'L' : 'R', legAt: i % 3 ? 'shin' : 'thigh', hand: i % 2 ? 'R' : 'L', handAt: i % 4 < 2 ? 'wrist' : 'forearm' };
-        const f = new Flexoid({ ...who, missing, condition: CONDITIONS[(i + n) % 4], parts: { ...DRESSED, falseleg: legs[i % 5].id, falsehand: hands[i].id, aid: aids[i % 5].id } });
-        for (const slot of LIMB_SLOTS) expect(f.getMeshes(slot).length, `${JSON.stringify(who)} ${f.getPart(slot)!.id}`).toBeGreaterThan(0);
-        for (const v of posed(f)) if (!isFinite(v.p.x + v.p.y + v.p.z)) throw new Error('a vertex is not finite');
-        expect(f.toJSON().missing).toEqual(missing);
-        f.dispose();
-        n++;
-      }
+    const who = PEOPLE[k];
+    let n = 6 * k;
+    for (let i = 0; i < 6; i++) {
+      const missing: Missing = { leg: (i + n) % 2 ? 'L' : 'R', legAt: i % 3 ? 'shin' : 'thigh', hand: i % 2 ? 'R' : 'L', handAt: i % 4 < 2 ? 'wrist' : 'forearm' };
+      const f = new Flexoid({ ...who, missing, condition: CONDITIONS[(i + n) % 4], parts: { ...DRESSED, falseleg: legs[i % 5].id, falsehand: hands[i].id, aid: aids[i % 5].id } });
+      for (const slot of LIMB_SLOTS) expect(f.getMeshes(slot).length, `${JSON.stringify(who)} ${f.getPart(slot)!.id}`).toBeGreaterThan(0);
+      for (const v of posed(f)) if (!isFinite(v.p.x + v.p.y + v.p.z)) throw new Error('a vertex is not finite');
+      expect(f.toJSON().missing).toEqual(missing);
+      f.dispose();
+      n++;
     }
   });
 
@@ -67,27 +66,25 @@ describe('a limb missing', () => {
     }
   });
 
-  it('stands a false leg on the floor in Idle and in the middle of a step', () => {
+  it.each(['pegleg', 'scrapleg', 'pylon', 'blade', 'cyberleg'])('stands a false leg on the floor in Idle and in the middle of a step: the %s', (id) => {
     for (const who of PEOPLE) {
-      for (const id of ['pegleg', 'scrapleg', 'pylon', 'blade', 'cyberleg']) {
-        for (const legAt of ['shin', 'thigh'] as const) {
-          const f = new Flexoid({ ...who, missing: { leg: 'L', legAt }, parts: { bottom: 'shorts', falseleg: id } });
-          const height = new Box3().setFromPoints(posed(f).map((v) => v.p)).max.y;
-          const tip = () => Math.min(...posed(f, 'falseleg_').map((v) => v.p.y)) / height;
-          expect(Math.abs(tip()), `${id} ${legAt} at rest`).toBeLessThan(0.004);
-          f.play('Idle');
-          f.update(0.5);
-          expect(Math.abs(tip()), `${id} ${legAt} ${JSON.stringify(who)} in Idle`).toBeLessThan(0.012);
-          // the lowest it gets over a stride is the floor, as for the foot it stands in for
-          f.play('Walk');
-          let low = Infinity;
-          for (let t = 0; t < 1.2; t += 0.04) {
-            f.update(t === 0 ? 0 : 0.04);
-            low = Math.min(low, tip());
-          }
-          expect(Math.abs(low), `${id} ${legAt} ${JSON.stringify(who)} in Walk`).toBeLessThan(0.02);
-          f.dispose();
+      for (const legAt of ['shin', 'thigh'] as const) {
+        const f = new Flexoid({ ...who, missing: { leg: 'L', legAt }, parts: { bottom: 'shorts', falseleg: id } });
+        const height = new Box3().setFromPoints(posed(f).map((v) => v.p)).max.y;
+        const tip = () => Math.min(...posed(f, 'falseleg_').map((v) => v.p.y)) / height;
+        expect(Math.abs(tip()), `${id} ${legAt} at rest`).toBeLessThan(0.004);
+        f.play('Idle');
+        f.update(0.5);
+        expect(Math.abs(tip()), `${id} ${legAt} ${JSON.stringify(who)} in Idle`).toBeLessThan(0.012);
+        // the lowest it gets over a stride is the floor, as for the foot it stands in for
+        f.play('Walk');
+        let low = Infinity;
+        for (let t = 0; t < 1.2; t += 0.04) {
+          f.update(t === 0 ? 0 : 0.04);
+          low = Math.min(low, tip());
         }
+        expect(Math.abs(low), `${id} ${legAt} ${JSON.stringify(who)} in Walk`).toBeLessThan(0.02);
+        f.dispose();
       }
     }
   });

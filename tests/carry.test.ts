@@ -88,11 +88,14 @@ describe('things kept on the body', () => {
   });
 
   // (a test to a body: every carrier on all four is more building than one test has time for beside the others)
-  it.each(Object.keys(BODIES))('gives a carry point where the outfit keeps a thing, and nowhere else, on the %s body', (bodyName) => {
+  // (every body in three lots: a test has 60 s, and there are more pockets with every batch of clothes)
+  const LOTS = Object.keys(BODIES).flatMap((body) => [1, 2, 3].map((lot) => [body, lot] as const));
+  it.each(LOTS)('gives a carry point where the outfit keeps a thing, and nowhere else, on the %s body, %i of 3', (bodyName, lot) => {
     const body = BODIES[bodyName];
+    let n = 0;
     for (const slot of SLOTS)
       for (const def of listParts(slot)) {
-        if (!def.keeps) continue;
+        if (!def.keeps || n++ % 3 !== lot - 1) continue;
         // a part with pockets alone at the two ends of the sliders, where a place would come off the body: there are many of them
         const pockets = Object.values(def.keeps).every((holds) => holds === ITEM);
         if (pockets && bodyName !== 'smallest' && bodyName !== 'largest') continue;
@@ -500,54 +503,56 @@ describe('things kept on the body', () => {
     }
   });
 
-  it('takes what hangs on the belt with the hand of its side, lifts it off and hangs it back, and lets it swing in a gait', () => {
+  const HANG = [['canteen', 'hipR', 'R', 'RightHipGear'], ['radio', 'hipL', 'L', 'LeftHipGear'], ['flashlight', 'hipL', 'L', 'LeftHipGear'], ['keys', 'hipL', 'L', 'LeftHipGear'], ['wrench', 'hipR', 'R', 'RightHipGear'], ['tools', 'hipR', 'R', 'RightHipGear', 'wrench']] as const;
+  it.each(HANG.map(([part], k) => [part, k] as const))('takes what hangs on the belt with the hand of its side, lifts it off and hangs it back: %s', (_, k) => {
+    const [part, id, hand, bone, holds = part] = HANG[k];
+    expect(getPart('hip', part)!.keeps, part).toEqual({ [id]: holds });
+    for (const [who, person] of Object.entries({ plain: {}, ...PEOPLE } as Record<string, FlexoidConfig>)) {
+      const f = new Flexoid({ ...person, parts: { ...person.parts, top: 'tee', bottom: 'jeans', hip: part } }, { faceResolution: 64 });
+      const what = `${part} on ${who}`;
+      const K = f.rig.K;
+      f.handling = false;
+      expect(f.carry[id], what).toMatchObject({ holds, thing: true, filled: true, bone });
+      // the clip is the one for the hand on whose side it hangs
+      expect(f.getClip('BeltTake').userData.carry, what).toEqual({ hand, point: id, holds, given: true });
+      expect(f.getClip('BeltPut').userData.carry, what).toEqual({ hand, point: id, holds, given: true });
+      expect(!!f.getClip('BeltTake').userData.mirrored, what).toBe(hand === 'L');
+      const lower = (hand === 'L' ? 'Left' : 'Right') + 'LowerArm' as 'LeftLowerArm';
+      at(f, 'BeltTake', 0);
+      const rest = f.bones[lower].getWorldQuaternion(new Quaternion());
+      at(f, 'BeltTake', markAt('BeltTake', 'reach'));
+      expect(miss(f, hand, id), `${what}: the hand closes on it`).toBeLessThan(0.02);
+      at(f, 'BeltTake', markAt('BeltTake', 'take'));
+      expect(miss(f, hand, id), `${what}: taken where it hangs`).toBeLessThan(0.008);
+      at(f, 'BeltPut', markAt('BeltPut', 'stow'));
+      expect(miss(f, hand, id), `${what}: hung back where it belongs`).toBeLessThan(0.008);
+      // off along its way out, and at the end in the fist of an arm that hangs as it did
+      at(f, 'BeltTake', markAt('BeltTake', 'take') + 0.2);
+      const out = world(f.grips[hand]).sub(world(f.carry[id]!.node));
+      const way = new Vector3(...f.carry[id]!.pull).normalize().applyQuaternion(f.carry[id]!.node.getWorldQuaternion(new Quaternion()));
+      expect(out.length() / K, `${what}: on its way`).toBeGreaterThan(0.025);
+      expect(out.normalize().dot(way), `${what}: off the way it hangs`).toBeGreaterThan(0.85);
+      at(f, 'BeltTake', CLIP_INFO.BeltTake.duration - 1e-3);
+      expect(miss(f, hand, id), `${what}: clear of the belt`).toBeGreaterThan(0.1);
+      expect(angle(rest, f.bones[lower].getWorldQuaternion(new Quaternion())), `${what}: the arm hangs again`).toBeLessThan(4);
+      expect(angle(new Quaternion(), f.bones[(hand === 'L' ? 'LeftIndexProximal' : 'RightIndexProximal') as 'LeftIndexProximal'].quaternion), `${what}: closed on it`).toBeGreaterThan(30);
+      // the thing lies as it hangs while the hand lifts it, and has its top to the front once the arm hangs
+      const top = () => new Vector3(0, 1, 0).applyQuaternion(f.grips[hand].getWorldQuaternion(new Quaternion()));
+      at(f, 'BeltTake', markAt('BeltTake', 'take'));
+      expect(top().dot(new Vector3(0, 1, 0).applyQuaternion(f.carry[id]!.node.getWorldQuaternion(new Quaternion()))), `${what}: as it hangs while it is taken`).toBeGreaterThan(0.98);
+      expect(top().y, `${what}: upright`).toBeGreaterThan(0.8);
+      at(f, 'BeltTake', CLIP_INFO.BeltTake.duration - 1e-3);
+      expect(top().z, `${what}: its top to the front in the hand`).toBeGreaterThan(0.6);
+      // nothing is drawn over it, so nothing is held aside, and what hangs is at rest in the clip
+      at(f, 'BeltTake', markAt('BeltTake', 'take'));
+      for (const b of HELPER_BONES) expect(angle(new Quaternion(), f.bones[b].quaternion), `${what}: ${b}`).toBeLessThan(0.01);
+      f.dispose();
+    }
+  });
+
+  it('takes what hangs on the belt into the hand at its mark, and lets it swing in a gait', () => {
     expect(CLIP_INFO.BeltTake).toMatchObject({ loop: false, gesture: 'upper', carry: { hand: 'R', points: ['hipR'], holds: HUNG } });
     expect(CLIP_INFO.BeltPut).toMatchObject({ loop: false, gesture: 'upper', carry: { hand: 'R', points: ['hipR'], holds: HUNG } });
-    const HANG = [['canteen', 'hipR', 'R', 'RightHipGear'], ['radio', 'hipL', 'L', 'LeftHipGear'], ['flashlight', 'hipL', 'L', 'LeftHipGear'], ['keys', 'hipL', 'L', 'LeftHipGear'], ['wrench', 'hipR', 'R', 'RightHipGear'], ['tools', 'hipR', 'R', 'RightHipGear', 'wrench']] as const;
-    for (const [part, id, hand, bone, holds = part] of HANG) {
-      expect(getPart('hip', part)!.keeps, part).toEqual({ [id]: holds });
-      for (const [who, person] of Object.entries({ plain: {}, ...PEOPLE } as Record<string, FlexoidConfig>)) {
-        const f = new Flexoid({ ...person, parts: { ...person.parts, top: 'tee', bottom: 'jeans', hip: part } }, { faceResolution: 64 });
-        const what = `${part} on ${who}`;
-        const K = f.rig.K;
-        f.handling = false;
-        expect(f.carry[id], what).toMatchObject({ holds, thing: true, filled: true, bone });
-        // the clip is the one for the hand on whose side it hangs
-        expect(f.getClip('BeltTake').userData.carry, what).toEqual({ hand, point: id, holds, given: true });
-        expect(f.getClip('BeltPut').userData.carry, what).toEqual({ hand, point: id, holds, given: true });
-        expect(!!f.getClip('BeltTake').userData.mirrored, what).toBe(hand === 'L');
-        const lower = (hand === 'L' ? 'Left' : 'Right') + 'LowerArm' as 'LeftLowerArm';
-        at(f, 'BeltTake', 0);
-        const rest = f.bones[lower].getWorldQuaternion(new Quaternion());
-        at(f, 'BeltTake', markAt('BeltTake', 'reach'));
-        expect(miss(f, hand, id), `${what}: the hand closes on it`).toBeLessThan(0.02);
-        at(f, 'BeltTake', markAt('BeltTake', 'take'));
-        expect(miss(f, hand, id), `${what}: taken where it hangs`).toBeLessThan(0.008);
-        at(f, 'BeltPut', markAt('BeltPut', 'stow'));
-        expect(miss(f, hand, id), `${what}: hung back where it belongs`).toBeLessThan(0.008);
-        // off along its way out, and at the end in the fist of an arm that hangs as it did
-        at(f, 'BeltTake', markAt('BeltTake', 'take') + 0.2);
-        const out = world(f.grips[hand]).sub(world(f.carry[id]!.node));
-        const way = new Vector3(...f.carry[id]!.pull).normalize().applyQuaternion(f.carry[id]!.node.getWorldQuaternion(new Quaternion()));
-        expect(out.length() / K, `${what}: on its way`).toBeGreaterThan(0.025);
-        expect(out.normalize().dot(way), `${what}: off the way it hangs`).toBeGreaterThan(0.85);
-        at(f, 'BeltTake', CLIP_INFO.BeltTake.duration - 1e-3);
-        expect(miss(f, hand, id), `${what}: clear of the belt`).toBeGreaterThan(0.1);
-        expect(angle(rest, f.bones[lower].getWorldQuaternion(new Quaternion())), `${what}: the arm hangs again`).toBeLessThan(4);
-        expect(angle(new Quaternion(), f.bones[(hand === 'L' ? 'LeftIndexProximal' : 'RightIndexProximal') as 'LeftIndexProximal'].quaternion), `${what}: closed on it`).toBeGreaterThan(30);
-        // the thing lies as it hangs while the hand lifts it, and has its top to the front once the arm hangs
-        const top = () => new Vector3(0, 1, 0).applyQuaternion(f.grips[hand].getWorldQuaternion(new Quaternion()));
-        at(f, 'BeltTake', markAt('BeltTake', 'take'));
-        expect(top().dot(new Vector3(0, 1, 0).applyQuaternion(f.carry[id]!.node.getWorldQuaternion(new Quaternion()))), `${what}: as it hangs while it is taken`).toBeGreaterThan(0.98);
-        expect(top().y, `${what}: upright`).toBeGreaterThan(0.8);
-        at(f, 'BeltTake', CLIP_INFO.BeltTake.duration - 1e-3);
-        expect(top().z, `${what}: its top to the front in the hand`).toBeGreaterThan(0.6);
-        // nothing is drawn over it, so nothing is held aside, and what hangs is at rest in the clip
-        at(f, 'BeltTake', markAt('BeltTake', 'take'));
-        for (const b of HELPER_BONES) expect(angle(new Quaternion(), f.bones[b].quaternion), `${what}: ${b}`).toBeLessThan(0.01);
-        f.dispose();
-      }
-    }
     // the thing goes into the hand at `take` and back on the belt at `stow`, with what held it left behind
     const f = new Flexoid({ parts: { top: 'tee', bottom: 'jeans', hip: 'canteen' } }, { faceResolution: 64 });
     const full = f.stats().triangles;

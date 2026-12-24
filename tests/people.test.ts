@@ -371,19 +371,14 @@ describe('people', () => {
     }
   });
 
-  it('builds every kind of person, dressed', () => {
+  // every age, build and frame, though not every one with every other
+  const KINDS = AGES.flatMap((age) => BUILDS.flatMap((build) => FRAMES.map((frame) => ({ age, build, frame })))).filter((_, i) => i % 3 === 0);
+  it.each([1, 2, 3])('builds every kind of person, dressed, %i of 3', (lot) => {
     const parts = { hair: 'short', top: 'coverall', bottom: 'coverall', boots: 'workboots', harness: 'apron', belt: 'toolbelt', hat: 'flatcap' };
-    let n = 0;
-    for (const age of AGES) {
-      for (const build of BUILDS) {
-        for (const frame of FRAMES) {
-          // every age, build and frame, though not every one with every other
-          if (n++ % 3) continue;
-          const f = new Flexoid({ age, build, frame, parts });
-          check(f, `${age} ${build} ${frame}`);
-          f.dispose();
-        }
-      }
+    for (const kind of KINDS.filter((_, i) => i % 3 === lot - 1)) {
+      const f = new Flexoid({ ...kind, parts });
+      check(f, `${kind.age} ${kind.build} ${kind.frame}`);
+      f.dispose();
     }
   });
 
@@ -455,9 +450,9 @@ describe('people', () => {
     expect(everyday.filter((e) => e.config.frame === 'feminine').length).toBeGreaterThan(5);
   });
 
-  it('round-trips the everyday presets through JSON', () => {
+  it.each([1, 2, 3])('round-trips the everyday presets through JSON, %i of 3', (lot) => {
     // a sample of about twelve however long the list gets: tests/presets.test.ts builds every preset, and the list grows with every batch of clothes
-    for (const [name, e] of Object.entries(EVERYDAY_PRESETS).filter((_e, i, all) => i % Math.ceil(all.length / 12) === 0)) {
+    for (const [name, e] of Object.entries(EVERYDAY_PRESETS).filter((_e, i, all) => i % Math.ceil(all.length / 12) === 0).filter((_e, i) => i % 3 === lot - 1)) {
       const a = new Flexoid(e.config);
       const b = new Flexoid(JSON.parse(JSON.stringify(a.toJSON())) as FlexoidConfig);
       expect(b.toJSON(), name).toEqual(a.toJSON());
@@ -528,16 +523,17 @@ describe('people', () => {
     }
   });
 
-  it('builds them, and keeps to what it is told about them', () => {
-    let n = 0;
-    for (const theme of THEMES) {
-      for (const walk of WALKS) {
-        if (n++ % 3) continue;
-        const f = new Flexoid(randomConfig(n, { theme, walk }));
-        check(f, `${theme} ${walk}`);
-        f.dispose();
-      }
+  it.each(THEMES)('builds them: %s, of every third walk of life', (theme) => {
+    for (const [k, walk] of WALKS.entries()) {
+      const n = THEMES.indexOf(theme) * WALKS.length + k;
+      if (n % 3) continue;
+      const f = new Flexoid(randomConfig(n + 1, { theme, walk }));
+      check(f, `${theme} ${walk}`);
+      f.dispose();
     }
+  });
+
+  it('keeps to what it is told about them', () => {
     for (let seed = 1; seed <= 20; seed++) {
       expect(randomConfig(seed, { walk: 'guard', age: 'child' }).age).toBe('child');
       expect(randomConfig(seed, { age: 'elder', build: 'heavy', frame: 'feminine' })).toMatchObject({ age: 'elder', build: 'heavy', frame: 'feminine' });

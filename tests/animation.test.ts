@@ -12,25 +12,22 @@ const DEG = Math.PI / 180;
 const HANGS: readonly string[] = HANG_BONES;
 
 describe('animation', () => {
-  it('bakes every clip with finite, loopable keys', () => {
-    for (const body of Object.values(BODIES)) {
-      const f = new Flexoid({ body });
-      for (const name of Flexoid.animations) {
-        const clip = f.getClip(name);
-        expect(clip.duration).toBeCloseTo(CLIP_INFO[name].duration, 5);
-        for (const track of clip.tracks) {
-          for (const v of track.values) if (!isFinite(v)) throw new Error(`${name}: ${track.name} has a non-finite key`);
-          if (CLIP_INFO[name].loop) {
-            const n = track.getValueSize();
-            const first = Array.from(track.values.slice(0, n));
-            const last = Array.from(track.values.slice(-n));
-            first.forEach((v, i) => expect(Math.abs(Math.abs(v) - Math.abs(last[i])), `${name}: ${track.name} loops`).toBeLessThan(1e-4));
-          }
+  it.each(Object.keys(BODIES))('bakes every clip with finite, loopable keys, on the %s body', (body) => {
+    const f = new Flexoid({ body: BODIES[body] });
+    for (const name of Flexoid.animations) {
+      const clip = f.getClip(name);
+      expect(clip.duration).toBeCloseTo(CLIP_INFO[name].duration, 5);
+      for (const track of clip.tracks) {
+        for (const v of track.values) if (!isFinite(v)) throw new Error(`${name}: ${track.name} has a non-finite key`);
+        if (CLIP_INFO[name].loop) {
+          const n = track.getValueSize();
+          const first = Array.from(track.values.slice(0, n));
+          const last = Array.from(track.values.slice(-n));
+          first.forEach((v, i) => expect(Math.abs(Math.abs(v) - Math.abs(last[i])), `${name}: ${track.name} loops`).toBeLessThan(1e-4));
         }
       }
     }
-    // (every clip of every body, each hand turned to its thing: with the other files running beside it this is over a minute)
-  }, 120000);
+  });
 
   it('files every clip in a group and has the staples games ask for', () => {
     for (const name of Flexoid.animations) expect(CLIP_GROUPS, name).toContain(CLIP_INFO[name].group);

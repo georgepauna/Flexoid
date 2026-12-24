@@ -50,10 +50,10 @@ describe('what a body bends to', () => {
     expect(bent[5]).toBeLessThanOrEqual(JOINT_LIMITS.find((r) => r.joint === 'spine' && r.what === 'bend')!.max);
   });
 
-  it('no clip bends a body as a body does not bend', { timeout: 60_000 }, () => {
+  it.each([1, 2, 3])('no clip bends a body as a body does not bend, %i of 3', { timeout: 60_000 }, (lot) => {
     const f = new Flexoid({}, { faceResolution: 64 });
     const out: string[] = [];
-    for (const name of Flexoid.animations) {
+    for (const name of Flexoid.animations.filter((_, i) => i % 3 === lot - 1)) {
       if (name === 'TPose') continue;
       const action = f.play(name, { fade: 0 }), d = CLIP_INFO[name].duration, n = Math.max(2, Math.round(d * 5));
       let worst = 0, what = '';

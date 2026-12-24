@@ -12,26 +12,31 @@ import { execSync, spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 
 const ALL = '*';
+/** Where every part and every preset is gone through, a share of them to a file (`tests/wardrobekit.ts`). */
+const WARDROBE = readdirSync('tests').filter((f) => /^wardrobe\d+\.test\.ts$/.test(f)).map((f) => f.slice(0, -8));
 /** The tests that build every part of a slot, pristine and worn out. */
-const slots = (...names) => names.flatMap((s) => [`catalogue: catalogue: every ${s} builds`, `wear: condition: every ${s} builds`]);
+const slots = (...names) => names.flatMap((s) => WARDROBE.flatMap((w) => [`${w}: catalogue: every ${s} builds`, `${w}: condition: every ${s} builds`]));
+/** The tests of the presets: what they are, and every one there and back. */
+const PRESETS = ['presets', ...WARDROBE.map((w) => `${w}: configuration`)];
 /** Where every animal is gone through, a file to a few groups of them. */
-const MENAGERIE = ['beasts', 'wilds', 'waters', 'wings', 'fables'];
+const MENAGERIE = ['beasts', 'wilds', 'plains', 'jungles', 'waters', 'wings', 'fables'];
 const AREAS = [
   // the body under everything, and how the tests are run
   [/^src\/(Flexoid|figure|index|node)\.ts$|^src\/core\/(rig|bones|turn|builder|params|math|prims|tube|solid|seat|weld)\.ts$|^src\/body\/(body|muscle|nape|shoulder|lower|hip|foot)\.ts$/, [ALL]],
-  [/^(package-lock\.json|tsconfig\.json|vitest\.config\.\w+|tests\/kit\.ts)$/, [ALL]],
+  [/^(package-lock\.json|tsconfig\.json|vitest\.config\.\w+|tests\/(kit|fullspeed)\.ts)$/, [ALL]],
   // clothes: a file of one slot is that slot built, a file of many is the catalogue built
   [/^src\/parts\/(\w+)\.ts$/, (m) => ({ tops: slots('top'), bottoms: slots('bottom'), boots: slots('boots'), hats: slots('hat'), hair: [...slots('hair'), 'catalogue: look: gives a hairstyle'], hairstyles: [...slots('hair'), 'catalogue: look: gives a hairstyle', 'worlds', 'people: people: draws the people'], beards: slots('beard'), glasses: slots('glasses'), ears: slots('ears'), marks: slots('marks'), gloves: slots('gloves'), neck: slots('neck'), back: slots('back'), capes: [...slots('cape'), 'cloth'], limbs: [...slots('falseleg', 'falsehand', 'aid'), 'limbs'], gear: slots('arms', 'belt', 'harness', 'legs', 'neck') })[m[1]]],
   // (a part of any file may keep a thing: the test that every part that says so gives the point; the sporran went eight releases without)
-  [/^src\/parts\/(historic|medieval|nations|empire|future|ancient|ironage|norse|caravan|americas|steppe|southasia|africa|southseas|nile|firstcities|hunters|antiquity|estates|homelands|salon|callings|fixtures|pageant|beyond|heyday|kindred|prehistoric|modern|scifi|otherfolk|everyday|casual|sport|century|wayfarer|service|wear|tear|util|types|drape|floor|tuck|all)\.ts$/, ['catalogue: catalogue', 'catalogue: look', 'wear', 'carry: things kept on the body: gives a carry point']],
+  [/^src\/parts\/(historic|medieval|nations|empire|future|ancient|ironage|norse|caravan|americas|steppe|southasia|africa|southseas|nile|firstcities|hunters|antiquity|estates|homelands|salon|callings|fixtures|pageant|beyond|heyday|kindred|prehistoric|modern|scifi|otherfolk|everyday|casual|sport|century|wayfarer|service|wear|tear|util|types|drape|floor|tuck|all)\.ts$/, ['catalogue: catalogue', 'catalogue: look', 'wear', ...WARDROBE.flatMap((w) => [`${w}: catalogue`, `${w}: condition`]), 'carry: things kept on the body: gives a carry point']],
   // (a preset named as another is hides it, and only the presets tests see that)
-  [/^src\/parts\/(historic|medieval|nations|empire|future|ancient|ironage|norse|caravan|americas|steppe|southasia|africa|southseas|nile|firstcities|hunters|antiquity|estates|homelands|salon|callings|fixtures|pageant|beyond|heyday|kindred|prehistoric|modern|scifi|otherfolk)\.ts$/, ['presets', 'worlds', 'people: people: draws a face']],
+  [/^src\/parts\/(historic|medieval|nations|empire|future|ancient|ironage|norse|caravan|americas|steppe|southasia|africa|southseas|nile|firstcities|hunters|antiquity|estates|homelands|salon|callings|fixtures|pageant|beyond|heyday|kindred|prehistoric|modern|scifi|otherfolk)\.ts$/, [...PRESETS, 'worlds', 'people: people: draws a face']],
   [/^src\/parts\/(util|floor|tuck)\.ts$/, ['cloth: cloth that hangs from the hips, where the thighs are lifted under it', 'carry: things kept on the body: leaves the front of a coat']],
-  [/^src\/parts\/(everyday|casual|sport|century|wayfarer|service|worlds|about|clash|all)\.ts$/, ['presets', 'worlds', 'people: people: has ordinary people', 'people: people: draws the people', 'limbs: a limb missing: is in the catalogue']],
+  [/^src\/parts\/(everyday|casual|sport|century|wayfarer|service|worlds|about|clash|all)\.ts$/, [...PRESETS, 'worlds', 'people: people: has ordinary people', 'people: people: draws the people', 'limbs: a limb missing: is in the catalogue']],
   // (the style's tiles and its dial; what the inked ones look like is asked elsewhere)
   [/^src\/(style|real|cel|flesh|studio|core\/sky|body\/(person|whisker)|anim\/calm)\.ts$/, ['style']],
   [/^src\/parts\/(pockets|things)\.ts$|^src\/carry\.ts$|^src\/anim\/(carry|handle|pockets)\.ts$/, ['carry']],
-  [/^src\/(config|presets|random|catalogue)\.ts$/, ['presets', 'worlds', 'limbs: a limb missing: is in the catalogue']],
+  [/^tests\/wardrobekit\.ts$/, WARDROBE],
+  [/^src\/(config|presets|random|catalogue)\.ts$/, [...PRESETS, 'worlds', 'limbs: a limb missing: is in the catalogue']],
   [/^src\/person\.ts$/, ['people: people']],
   [/^src\/limbs\.ts$/, ['limbs']],
   [/^src\/hold\.ts$/, ['animation: things in hands', 'limbs: a limb missing: holds nothing', 'perform: flexoids that sit, handle things and say when they are done']],
@@ -102,13 +107,24 @@ const changed = new Set(check ? git('ls-files src tests scripts') : [...git('dif
 if (since) for (const f of git(`diff --name-only ${git(`merge-base ${since} HEAD`)[0]} HEAD`)) changed.add(f);
 
 // what each test file has: its `describe`s and the tests of each (a test made in a loop, by the part of its name that is written out)
+const TEST = /^\s+it(?:\.\w+(?:\((?:[^()]|\([^()]*(?:\([^()]*\)[^()]*)*\))*\))?)?\((['"`])(.*?)(?:\$\{|%s|\1)/;
+// (and a loop several files share is a function of a file that is no test itself: `describe('each animal', () => eachOf('air'))`)
+const kits = new Map();
+for (const f of readdirSync('tests').filter((f) => f.endsWith('kit.ts'))) {
+  let of = null;
+  for (const line of readFileSync(`tests/${f}`, 'utf8').split('\n')) {
+    const d = /^export function (\w+)\(/.exec(line), t = TEST.exec(line);
+    if (d) kits.set(d[1], (of = []));
+    else if (t && of) of.push(t[2]);
+  }
+}
 const files = new Map();
 for (const f of readdirSync('tests').filter((f) => f.endsWith('.test.ts'))) {
   const has = new Map();
   let of = null;
   for (const line of readFileSync(`tests/${f}`, 'utf8').split('\n')) {
-    const d = /^describe\((['"])(.*)\1, /.exec(line), t = /^\s+it(?:\.\w+(?:\((?:[^()]|\([^()]*\))*\))?)?\((['"`])(.*?)(?:\$\{|%s|\1)/.exec(line);
-    if (d) has.set(d[2], (of = []));
+    const d = /^describe\((['"])(.*?)\1, (?:\(\) => (\w+)\()?/.exec(line), t = TEST.exec(line);
+    if (d) has.set(d[2], (of = [...(kits.get(d[3]) ?? [])]));
     else if (t && of) of.push(t[2]);
   }
   files.set(f.slice(0, -8), has);
@@ -150,7 +166,7 @@ if (check) {
 }
 console.log(why.length ? why.join('\n') : 'nothing changed that has a test');
 if (!all && !want.size) process.exit(0);
-const names = [...want.values()].flatMap((s) => [...s]).filter((n, _, a) => !a.some((o) => o !== n && n.startsWith(o)));
+const names = [...new Set([...want.values()].flatMap((s) => [...s]))].filter((n, _, a) => !a.some((o) => o !== n && n.startsWith(o)));
 const run = all ? [] : [...[...want.keys()].map((f) => `tests/${f}.test.ts`), '-t', `^(?:${names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`];
 console.log(`\n${list ? 'would run' : 'running'} ${all ? 'the whole suite' : `${names.length} group${names.length > 1 ? 's' : ''} of tests in ${[...want.keys()].join(', ')}`}\n`);
 if (list) process.exit(0);

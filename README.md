@@ -2625,7 +2625,7 @@ runs the tests of what has changed since the last commit;
 npm test
 ```
 
-runs all of them (about 12 minutes).
+runs all of them (about 6 minutes on 24 cores).
 
 ```bash
 npm run typecheck

@@ -1,9 +1,11 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ACESFilmicToneMapping, AgXToneMapping, Box3, BufferGeometry, Vector3, DirectionalLight, Group, Line, Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, NoToneMapping, Object3D, Points, ReinhardToneMapping, Scene, ShaderChunk, ShaderLib, ShaderMaterial, SkinnedMesh, Sprite, WebGLRenderer } from 'three';
 import '../src/node';
 import { BONE_NAMES, catalogueText, describeCatalogue, exportGLB, Flexoid, FlexoidConfig, getPart, heldShader, InkRenderer, inkRole, inkRoles, listParts, PaintHold, PRESETS, SLOTS, unAces, validateConfig } from '../src';
 import { MeshBuilder, rigid, sweep } from '../src/core/builder';
-import { BODIES, check } from './kit';
+import { check } from './kit';
+import { SHARES } from './wardrobekit';
 import { standoff, through } from '../scripts/dev/through';
 
 describe('look', () => {
@@ -152,19 +154,23 @@ describe('look', () => {
     const { config, changes } = validateConfig({ parts: { bottom: 'jeans', hair: { id: 'buzz', shape: { volume: 9, wave: 2 } }, top: { id: 'tee', shape: { length: 2 } } } });
     expect(config.parts).toEqual({ bottom: 'jeans', hair: { id: 'buzz', shape: { volume: 1.8 } }, top: 'tee' });
     expect(changes.map((c) => c.path).sort()).toEqual(['parts.hair.shape.volume', 'parts.hair.shape.wave', 'parts.top.shape.length']);
-    // every style has some, each with its ends round its base, and builds with all of them at either
-    for (const p of listParts('hair')) {
-      const sliders = Object.entries(p.shape!);
-      expect(sliders.length, p.id).toBeGreaterThan(0);
-      for (const [k, s] of sliders) expect(s.min <= s.base && s.base <= s.max, `${p.id} ${k}`).toBe(true);
-      const end = { shape: Object.fromEntries(sliders.map(([k, s], i) => [k, i % 2 ? s.min : s.max])) };
-      const f = made({ id: p.id, ...end });
-      check(f, `${p.id} ${JSON.stringify(end)}`);
-      f.dispose();
-    }
     expect(describeCatalogue().slots.find((s) => s.id === 'hair')!.parts.find((p) => p.id === 'bob')!.shape!.wave).toMatchObject({ min: 0, default: 0 });
     for (const f of [cut, same, longer, hatted, odd]) f.dispose();
   });
+
+  // every style has some, each with its ends round its base, and builds with all of them at either
+  for (let from = 0; from < listParts('hair').length; from += 8)
+    it(`gives a hairstyle sliders of its own: with all of them at an end, ${from + 1} to ${Math.min(from + 8, listParts('hair').length)}`, () => {
+      for (const p of listParts('hair').slice(from, from + 8)) {
+        const sliders = Object.entries(p.shape!);
+        expect(sliders.length, p.id).toBeGreaterThan(0);
+        for (const [k, s] of sliders) expect(s.min <= s.base && s.base <= s.max, `${p.id} ${k}`).toBe(true);
+        const end = { shape: Object.fromEntries(sliders.map(([k, s], i) => [k, i % 2 ? s.min : s.max])) };
+        const f = new Flexoid({ parts: { top: 'tee', bottom: 'jeans', hair: { id: p.id, ...end } } });
+        check(f, `${p.id} ${JSON.stringify(end)}`);
+        f.dispose();
+      }
+    });
 
   it('makes a top another way when asked by name: sleeves rolled to the elbow, and half sleeves to what else is worn', () => {
     // the bind pose holds the arms out along x: how far out a slot's meshes go, and how thick they are past the forearm's middle
@@ -711,25 +717,10 @@ describe('catalogue', () => {
     for (const slot of SLOTS) expect(listParts(slot).length, slot).toBeGreaterThan(1);
   });
 
-  // (twenty parts to a test: a slot that keeps growing would otherwise outgrow the time a test has)
-  const RUN = 20;
-  for (const slot of SLOTS) for (let from = 0, all = listParts(slot); from < all.length; from += RUN) {
-    it(`every ${slot} builds a valid mesh, on the usual body and on an extreme one${all.length > RUN ? ` (${from + 1} to ${Math.min(all.length, from + RUN)})` : ''}`, () => {
-      // every part on the default body, and on one of the others in turn: between them the parts of a slot see every body
-      const others = Object.keys(BODIES).filter((b) => b !== 'default');
-      for (const [j, part] of all.slice(from, from + RUN).entries()) {
-        const i = from + j;
-        for (const [bodyName, body] of [['default', BODIES.default], [others[i % others.length], BODIES[others[i % others.length]]]] as const) {
-          // a false limb is worn where a limb is gone
-          const missing = slot === 'falseleg' ? { leg: 'L' as const } : slot === 'falsehand' ? { hand: 'R' as const } : undefined;
-          const f = new Flexoid({ body, parts: { [slot]: part.id }, missing });
-          check(f, `${slot}/${part.id} on ${bodyName}`);
-          expect(f.getMeshes(slot).length, `${slot}/${part.id} on ${bodyName} produced geometry`).toBeGreaterThan(0);
-          f.dispose();
-        }
-      }
-    });
-  }
+  it('has every share of the wardrobe gone through by one file', () => {
+    const files = readdirSync('tests').filter((f) => /^wardrobe\d+\.test\.ts$/.test(f)).map((f) => readFileSync(`tests/${f}`, 'utf8')), all = Array.from({ length: SHARES }, (_, i) => i + 1);
+    for (const loop of ['everyPart', 'everyPartWorn', 'everyPreset']) expect(files.map((s) => Number(new RegExp(`=> ${loop}\\((\\d+)\\)\\);`).exec(s)?.[1])).sort((a, b) => a - b), loop).toEqual(all);
+  });
 
   it('builds at low and high detail', () => {
     for (const detail of [0.6, 1.6]) {
@@ -741,10 +732,9 @@ describe('catalogue', () => {
 });
 
 describe('names', () => {
-  it('gives every part of a slot and every thing an id of its own', async () => {
+  it('gives every part of a slot and every thing an id of its own', () => {
     // a second part under an id replaces the first without a word (the registry is a map, and a module read again
     // must be able to say its parts again), so it is the sources that are counted
-    const { readdirSync, readFileSync } = await import('node:fs');
     const twice = (dir: string, re: RegExp) => {
       const seen = new Map<string, string>(), out: string[] = [];
       for (const file of readdirSync(dir).filter((f) => f.endsWith('.ts'))) {
