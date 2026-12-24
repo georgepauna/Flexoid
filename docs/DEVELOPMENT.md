@@ -398,11 +398,13 @@ npm run build:preview        # dist-preview/: the page, its worker, and version.
 ```bash
 npm run build:preview                      # first: the APK carries dist-preview as its bundled build
 cd android && ./gradlew assembleDebug      # JDK 17 and the Android SDK (android/local.properties: sdk.dir=…)
-wsl -d Ubuntu -u root -- bash /mnt/d/GitHub/Flexoid/android/build_apk.sh   # the same on Windows, where the SDK is in WSL
+wsl -d Ubuntu -u root -- bash android/build_apk.sh   # the same on Windows, where the SDK is in WSL
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-An APK is signed with the debug key of the machine that builds it, and Android puts one over another only if both have the same key: over an APK from another machine, take the old app off first (what it kept goes with it: save the characters before).
+**Publishing the app.** What is published is `site/`: `flexoid-preview.apk` and its `version.json` (`versionCode`, `versionName`, `apk`, `sha256`), at <https://georgepauna.github.io/Flexoid/flexoid-preview.apk>. After a change in `android/`: raise `versionCode` and `versionName`, commit, `npm run build:preview`, `wsl -d Ubuntu -u root -- bash android/build_apk.sh publish`, commit `site/`, push. A change of the page alone needs none of this.
+
+**The key.** Since 0.3 the app has a permanent key, so a new one installs over the old one. It is never in git; `android/build_apk.sh` says where it looks for it, and signs debug builds with it too. Whoever loses it can publish no update. Android puts one APK over another only if both have the same key, so an app from before 0.3, or a debug build of a machine without the key, has to be taken off first (what it kept goes with it: save the characters before).
 
 On an **emulator** with software graphics (`-gpu swiftshader_indirect`) the sky is a quarter as strong as it should be and the last frame shines through: there a cleared picture with four samples a pixel has one of them cleared. It is the emulator's, on any version of the page, and gone with `app.stage.ink.set({ samples: 0 })`. A screenshot over the WebView's debugging port leaves the 3D picture out altogether; `adb exec-out screencap -p` has it.
 
