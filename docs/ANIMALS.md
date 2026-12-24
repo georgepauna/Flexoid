@@ -43,6 +43,7 @@ node scripts/animals.cjs out.png --species dog --clips         # every clip, in 
 node scripts/animals.cjs out.png --species dog --wear          # everything it can wear (or a list of ids)
 node scripts/animals.cjs out.png spec.json                     # cells of your own (demo/animals-sheet.ts says what a cell takes)
 npx tsx scripts/dev/animal-check.ts dog                        # what is wrong, in numbers: must end in "no faults"
+npx tsx scripts/dev/animal-digest.ts dog > before.txt          # a fingerprint of every mesh of it, to compare after a change that should change nothing
 npx tsc --noEmit -p .                                          # clean for your files
 ```
 
@@ -61,7 +62,7 @@ npx tsc --noEmit -p .                                          # clean for your 
 
 **Skeleton.** `skeleton(t)` returns a `Skel`. For four legs give `quadruped()` the joints as you see them from the left side, `[y, z]` each, and pass them through `shaped()` for the sliders. Get the joints from real anatomy: the hock is a heel, the knee is up at the belly, the elbow at the chest. For another plan build a `Skel` by hand (`bone`, `pair`), fill `roles`, and give each leg a `LegDef`. More bones (a trunk, a tongue called `Tongue`, a dewlap) can be added to what `quadruped()` returns.
 
-**Flesh.** `flesh(k)` draws the body in forms. Hang every form on joints (`k.j('LeftShin')`, `k.local('Head', size)`), never on bare numbers, or the breeds come apart.
+**Flesh.** `flesh(k)` draws the body in forms. Hang every form on joints (`k.j('LeftShin')`, `k.local('Head', size)`), never on bare numbers, or the breeds come apart. Draw from the traits and nothing else (no counter, no clock, no random number without a seed): an animal built again with the same traits and detail is given the skin it had, and only its coat, its clothes and its paint are made anew.
 
 - `f.tube({ part, bones, keys: [{ p, r }], k })`: a trunk, a neck, a limb. `r` is a half width: a number, `[side, up/down]` or `[side, up, down]` (on an upright form: `[side, front, back]`). `bones` in order along it; weights blend at the joints by themselves. `k` is how widely it runs into its neighbours (0.02 crisp to 0.06 soft; too large and everything swells).
 - `f.ball({ part, bone, at, r, k, turn })`: a skull, a cheek, a muscle, a toe. With no `bone` it is shape only and moves with what it lies in.

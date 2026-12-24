@@ -40,11 +40,15 @@ interface Built {
   flesh: Flesh;
   kit: Kit;
   skin: FleshMesh;
+  /** What the skin was made of: its traits and its detail. */
+  of: string;
   atlas: Atlas;
   /** Metres to a unit. */
   K: number;
   solver: Solver;
 }
+/** The skin that was made last, whosever it is. */
+let drawn: Pick<Built, 'def' | 'of' | 'skin'> | null = null;
 
 export interface AnimalPlay {
   /** Seconds to cross over from what plays (0.25). */
@@ -146,7 +150,9 @@ export class Animal {
     this.clear();
     const skel = def.skeleton(traits), flesh = new Flesh(skel), kit = new Kit(skel, flesh, traits, detail);
     def.flesh(kit);
-    const skin = flesh.mesh(detail);
+    // (the skin goes by the traits alone: an animal that changes its clothes, or is made again in others, has it already)
+    const of = JSON.stringify([traits, detail]), made = [this.built, drawn].find((b) => b && b.def === def && b.of === of), skin = flesh.mesh(detail, made?.skin);
+    drawn = { def, of, skin };
     kit.skinMesh = skin;
     const size = [256, 512, 1024, 2048].find((s) => s >= 1024 * Math.min(1, detail)) ?? 1024, atlas = layOut(skin, size, def.fine && ((x, y, z) => def.fine!(x, y, z, kit)));
     def.parts(kit);
@@ -238,8 +244,9 @@ export class Animal {
     solver.tailThick = skel.roles.tail.map((b) => { const [x, y, z] = skel.j(b), side = flesh.hit([x, y, z], [1, 0, 0], 0.5); return side ? Math.max(0.004, side.x - x) : 0.02; });
     for (let i = solver.tailThick.length - 2; i >= 0; i--) solver.tailThick[i] = Math.min(solver.tailThick[i], 1.7 * solver.tailThick[i + 1] + 0.004);
     if (kit.anchors.nose) { const n = kit.anchors.nose, b = skel.index[n.bone]; solver.nose = { bone: b, at: n.at.clone().sub(skel.at[b]) }; }
-    this.built = { config, def, breed, traits, colors, skel, flesh, kit, skin, atlas, K, solver };
+    this.built = { config, def, breed, traits, colors, skel, flesh, kit, skin, of, atlas, K, solver };
     this.paint();
+    flesh.forget();
   }
 
   /** The coat painted, on the skin and on what has its colours. */
@@ -272,9 +279,8 @@ export class Animal {
     for (const { mesh, tags, shade, pos } of this.extras) {
       const col = mesh.geometry.getAttribute('color') as BufferAttribute, nor = mesh.geometry.getAttribute('normal').array as Float32Array, out = col.array as Float32Array, lin = (v: number) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
       const ask = (x: number, y: number, z: number, on: string) => {
-        const { form } = flesh.weigh(x, y, z);
         Object.assign(p, { x, y, z, nx: n.x, ny: n.y, nz: n.z, on, cut: null });
-        if (form) Object.assign(p, flesh.place(flesh.forms.indexOf(form), x, y, z));
+        flesh.placed(x, y, z, p);
         paint(p);
       };
       for (const t of tags) {

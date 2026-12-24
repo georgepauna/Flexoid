@@ -46,7 +46,7 @@ export interface Dig {
   k?: number;
 }
 
-const NODE = 20; // p3 side3 up3 rs ru rd s len e cap …
+const NODE = 20; // p3 side3 up3 rs ru rd s len cap ahead3 …
 interface Prim {
   part: string;
   group: number;
@@ -69,9 +69,33 @@ interface Prim {
   near: Bound | null;
   last: number;
 }
-/** The middle of a form, how far its axis goes from there, its widest radius, how much less than the true distance `away` can say; and by piece where it starts, its way, that squared, and the last two again. */
-interface Bound { x: number; y: number; z: number; R: number; r: number; ratio: number; seg: Float64Array }
-const SEG = 9;
+/**
+ * The middle of a form, how far its axis goes from there, its widest radius, how much less than the true distance `away` can say, and
+ * its `Clear`; by piece where it starts, its way, that squared, the last two again and its own `Clear`; and by run of pieces a sphere round
+ * their axis and the furthest of their `Clear`s; `cut` is `corner`, squared.
+ */
+interface Bound { x: number; y: number; z: number; R: number; r: number; ratio: number; seg: Float64Array; runs: Float64Array; clear: Clear; cut: number }
+const SEG = 13, RUN = 4, SPAN = 8;
+/**
+ * From how far off its axis a piece is surely no nearer than `best`, as `away` counts, flat as it may be: `[a, b, c, d]` for `clearOf`.
+ * What `away` says at |q| from an axis whose half widths are between lo and hi (their ratio ρ) is k0²/k1 − k0/k1, and of these
+ * k0/k1 is between lo and hi, k0 is |q|/hi at least, and k0²/k1 is |q|·4ρ²/(1+ρ²)² at least (Kantorovich); between two nodes that
+ * are turned against each other the frame is a little short, by `s` at the most, and a squarer outline is out by a corner. An outline under an oval has none.
+ */
+type Clear = [number, number, number, number];
+/** How much shorter than round a squarer outline measures at the most, which is across its corner. */
+const corner = (e: number): number => (e > 2 ? Math.pow(2, 1 / e - 0.5) * (1 - 1e-9) : 1);
+function clearance(lo: number, hi: number, s: number, e: number): Clear {
+  if (e < 2) return [Infinity, Infinity, Infinity, Infinity];
+  const g = corner(e), ratio = lo / hi, bend = (2 * ratio) / (1 + ratio * ratio), k = 1 / (g * g * bend * bend * s);
+  // (a hair more, for what rounding does)
+  return [k, hi * k, 1 / (g * g * ratio * s), hi / (g * s)].map((v) => v * (1 + 1e-9) + 1e-12) as Clear;
+}
+function clearOf(a: number, b: number, c: number, d: number, best: number): number {
+  if (best < 0) return d + best;
+  const u = b + a * best, v = d + c * best;
+  return u < v ? u : v;
+}
 interface Crease {
   pts: Float64Array;
   n: number;
@@ -116,6 +140,8 @@ export interface FleshMesh {
   form: Uint16Array;
   dug: Uint8Array;
   cuts: string[];
+  /** Which piece of every form and every dig was the nearest one last, once it was made (`Prim.last`). */
+  last: Uint16Array;
 }
 
 const smin = (a: number, b: number, k: number): number => {
@@ -125,8 +151,13 @@ const smin = (a: number, b: number, k: number): number => {
 };
 
 function bound(q: Prim): Bound {
-  const d = q.d, N = Math.max(1, q.n - 1), seg = new Float64Array(N * SEG), lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  const d = q.d, N = Math.max(1, q.n - 1), seg = new Float64Array(N * SEG), runs = new Float64Array(Math.ceil(N / RUN) * SPAN), lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], clear: Clear = [0, 0, 0, 0];
   let r = 0, ratio = 1;
+  // (not before now: who draws a form may still turn its frames, as an arm's are)
+  for (let o = 0; o < q.n * NODE; o += NODE) {
+    const [sx, sy, sz, ux, uy, uz] = d.subarray(o + 3, o + 9);
+    d.set([sy * uz - sz * uy, sz * ux - sx * uz, sx * uy - sy * ux], o + 15);
+  }
   for (let i = 0; i < N; i++) {
     const a = i * NODE, z = q.n > 1 ? a + NODE : a, g = i * SEG;
     let least = Infinity, most = 0;
@@ -134,20 +165,31 @@ function bound(q: Prim): Bound {
       for (const k of [9, 10, 11, 14]) (least = Math.min(least, d[o + k])), (most = Math.max(most, d[o + k]));
       for (let k = 0; k < 3; k++) (lo[k] = Math.min(lo[k], d[o + k])), (hi[k] = Math.max(hi[k], d[o + k]));
     }
+    // how short the frame can be between the two nodes: its sides by how far they turn, and what they are off a right angle
+    const dot = (o: number, k: number, e: number, l: number) => d[o + k] * d[e + l] + d[o + k + 1] * d[e + l + 1] + d[o + k + 2] * d[e + l + 2], short = (k: number) => { const m = Math.min(dot(a, k, a, k), dot(z, k, z, k)); return Math.min(m, (m + dot(a, k, z, k)) / 2); };
+    const S = short(3), U = short(6), skew = Math.max(Math.abs(dot(a, 3, a, 6)), Math.abs(dot(z, 3, z, 6))) + Math.abs(dot(a, 3, z, 6) + dot(a, 6, z, 3)) / 4;
+    const own = clearance(least, most, Math.sqrt(Math.max(0, Math.min(S, U, S * U) - skew - skew * skew - 1e-9)), q.e);
     // (a squarer outline reaches past its half widths into the corners)
     if (q.e > 2) most *= Math.SQRT2;
     const dx = d[z] - d[a], dy = d[z + 1] - d[a + 1], dz = d[z + 2] - d[a + 2];
-    seg.set([d[a], d[a + 1], d[a + 2], dx, dy, dz, dx * dx + dy * dy + dz * dz, most, (least / most) * (q.e > 2 ? 0.7 : 1)], g);
+    seg.set([d[a], d[a + 1], d[a + 2], dx, dy, dz, dx * dx + dy * dy + dz * dz, most, (least / most) * (q.e > 2 ? 0.7 : 1), ...own], g);
+    const s = Math.floor(i / RUN) * SPAN + 4;
+    for (let k = 0; k < 4; k++) (runs[s + k] = Math.max(runs[s + k], own[k])), (clear[k] = Math.max(clear[k], own[k]));
     r = Math.max(r, most);
     ratio = Math.min(ratio, seg[g + 8]);
   }
-  return (q.near = { x: (lo[0] + hi[0]) / 2, y: (lo[1] + hi[1]) / 2, z: (lo[2] + hi[2]) / 2, R: hyp(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2, r, ratio, seg });
+  for (let i = 0, s = 0; i < N; i += RUN, s += SPAN) {
+    const from = i, to = q.n > 1 ? Math.min(N, i + RUN) : 0, c = [0, 1, 2].map((k) => { let a = Infinity, b = -Infinity; for (let j = from; j <= to; j++) (a = Math.min(a, d[j * NODE + k])), (b = Math.max(b, d[j * NODE + k])); return (a + b) / 2; });
+    runs.set(c, s);
+    for (let j = from; j <= to; j++) runs[s + 3] = Math.max(runs[s + 3], hyp(d[j * NODE] - c[0], d[j * NODE + 1] - c[1], d[j * NODE + 2] - c[2]) + 1e-12);
+  }
+  return (q.near = { x: (lo[0] + hi[0]) / 2, y: (lo[1] + hi[1]) / 2, z: (lo[2] + hi[2]) / 2, R: hyp(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2, r, ratio, seg, runs, clear, cut: corner(q.e) ** 2 });
 }
-/** A form is at least this far (as `away` counts): cheap, to pass over what is not near. */
-function atLeast(q: Prim, x: number, y: number, z: number): number {
-  const b = q.near ?? bound(q), v = hyp(x - b.x, y - b.y, z - b.z) - b.R - b.r;
+/** Whether all of a form is so far off that `away` would find nothing under `most`: cheap, to pass over what is not near. */
+function beyond(q: Prim, x: number, y: number, z: number, most: number): boolean {
+  const b = q.near ?? bound(q), off = hyp(x - b.x, y - b.y, z - b.z) - b.R, v = off - b.r, c = b.clear;
   // (inside, it says no more than the true depth)
-  return v < 0 ? v : v * b.ratio;
+  return (v < 0 ? v : v * b.ratio) > most || off > clearOf(c[0], c[1], c[2], c[3], most);
 }
 const _hit = { s: 0, a: 0, b: 0, c: 0, r: 0 };
 /**
@@ -155,36 +197,65 @@ const _hit = { s: 0, a: 0, b: 0, c: 0, r: 0 };
  * its side and up. Nothing over `most` is measured (it is Infinity then): who only wants to know whether it is near enough to matter says so.
  */
 function away(q: Prim, x: number, y: number, z: number, most = Infinity): number {
-  const d = q.d, n = q.n, seg = (q.near ?? bound(q)).seg, N = n > 1 ? n - 1 : 1, first = q.last;
+  const near = q.near ?? bound(q), d = q.d, { seg, runs, cut } = near, N = q.n > 1 ? q.n - 1 : 1, first = q.last, e = q.e;
   let best = most, found = -1;
-  // (the piece that was nearest last time comes first, so that most of the others need no measuring; then all in their order)
+  // (the piece that was nearest last time comes first, so that most of the others need no measuring; then all in their order. Where two are
+  // as near, or all but, which of them is `last` shows in the skin: so what is passed over is only what could not have been found)
   for (let j = -1; j < N; j++) {
     const i = j < 0 ? first : j;
-    if (j === first) continue;
-    const g = i * SEG, px = x - seg[g], py = y - seg[g + 1], pz = z - seg[g + 2], dx = seg[g + 3], dy = seg[g + 4], dz = seg[g + 5], l2 = seg[g + 6];
-    const t = l2 > 0 ? clamp((px * dx + py * dy + pz * dz) / l2, 0, 1) : 0, qx = px - dx * t, qy = py - dy * t, qz = pz - dz * t;
+    if (j >= 0) {
+      if ((j & (RUN - 1)) === 0 && N > RUN) {
+        const s = (j / RUN) * SPAN, px = x - runs[s], py = y - runs[s + 1], pz = z - runs[s + 2], far = runs[s + 3] + clearOf(runs[s + 4], runs[s + 5], runs[s + 6], runs[s + 7], best);
+        if (px * px + py * py + pz * pz > far * far) { j += RUN - 1; continue; }
+      }
+      if (j === first) continue;
+    }
+    const g = i * SEG, dx = seg[g + 3], dy = seg[g + 4], dz = seg[g + 5], l2 = seg[g + 6];
+    let qx = x - seg[g], qy = y - seg[g + 1], qz = z - seg[g + 2], t = 0, o = i * NODE, between = false;
+    const on = qx * dx + qy * dy + qz * dz;
+    if (on > 0) {
+      if (on < l2) (between = true), (t = on / l2), (qx -= dx * t), (qy -= dy * t), (qz -= dz * t);
+      else (t = 1), (qx -= dx), (qy -= dy), (qz -= dz), (o += NODE);
+    }
     // (a piece that cannot be nearer than the best so far is not measured)
-    const v0 = Math.sqrt(qx * qx + qy * qy + qz * qz) - seg[g + 7];
+    const q2 = qx * qx + qy * qy + qz * qz, far = clearOf(seg[g + 9], seg[g + 10], seg[g + 11], seg[g + 12], best);
+    if (q2 > far * far) continue;
+    const v0 = Math.sqrt(q2) - seg[g + 7];
     if ((v0 < 0 ? v0 : v0 * seg[g + 8]) >= best) continue;
-    const o = i * NODE, m = n > 1 ? o + NODE : o, f = 1 - t;
-    const sx = d[o + 3] * f + d[m + 3] * t, sy = d[o + 4] * f + d[m + 4] * t, sz = d[o + 5] * f + d[m + 5] * t;
-    const ux = d[o + 6] * f + d[m + 6] * t, uy = d[o + 7] * f + d[m + 7] * t, uz = d[o + 8] * f + d[m + 8] * t;
-    const a = qx * sx + qy * sy + qz * sz, b = qx * ux + qy * uy + qz * uz, c = qx * (sy * uz - sz * uy) + qy * (sz * ux - sx * uz) + qz * (sx * uy - sy * ux);
-    const rs = d[o + 9] * f + d[m + 9] * t, w = b > 0 ? 10 : 11, ru = d[o + w] * f + d[m + w] * t, rc = d[o + 14] * f + d[m + 14] * t;
+    let a: number, b: number, c: number, rs: number, ru: number, rc: number;
+    if (between) {
+      const m = o + NODE, f = 1 - t, sx = d[o + 3] * f + d[m + 3] * t, sy = d[o + 4] * f + d[m + 4] * t, sz = d[o + 5] * f + d[m + 5] * t, ux = d[o + 6] * f + d[m + 6] * t, uy = d[o + 7] * f + d[m + 7] * t, uz = d[o + 8] * f + d[m + 8] * t;
+      a = qx * sx + qy * sy + qz * sz;
+      b = qx * ux + qy * uy + qz * uz;
+      c = qx * (sy * uz - sz * uy) + qy * (sz * ux - sx * uz) + qz * (sx * uy - sy * ux);
+      const w = b > 0 ? 10 : 11;
+      rs = d[o + 9] * f + d[m + 9] * t;
+      ru = d[o + w] * f + d[m + w] * t;
+      rc = d[o + 14] * f + d[m + 14] * t;
+    } else {
+      // (past an end, which is where most points are to most pieces, it is the node there, as it stands)
+      a = qx * d[o + 3] + qy * d[o + 4] + qz * d[o + 5];
+      b = qx * d[o + 6] + qy * d[o + 7] + qz * d[o + 8];
+      c = qx * d[o + 15] + qy * d[o + 16] + qz * d[o + 17];
+      rs = d[o + 9];
+      ru = b > 0 ? d[o + 10] : d[o + 11];
+      rc = d[o + 14];
+    }
     const A = a / rs, B = b / ru, C = c / rc, A1 = A / rs, B1 = B / ru, C1 = C / rc, k1 = Math.sqrt(A1 * A1 + B1 * B1 + C1 * C1);
     let k0 = Math.sqrt(A * A + B * B + C * C);
-    if (q.e !== 2) {
-      // (squared, it is nearer than the round one by a corner's worth at the most: the powers are dear, and mostly this rules it out)
-      const near = k0 * (q.e > 2 ? Math.SQRT1_2 : 1);
-      if (near > 1 && near * (near - 1) >= best * k1) continue;
-      k0 = Math.sqrt(Math.pow(Math.pow(Math.abs(A), q.e) + Math.pow(Math.abs(B), q.e), 2 / q.e) + C * C);
+    if (e !== 2) {
+      // (squared, it is nearer than the round one by a corner's worth at the most, and never under its longer side: the powers are dear, and mostly this rules it out)
+      const a2 = A * A, b2 = B * B, low = e > 2 ? Math.sqrt(Math.max(cut * (a2 + b2), a2, b2) * (1 - 1e-9) + C * C) : k0;
+      if (low > 1 && low * (low - 1) >= best * k1) continue;
+      k0 = Math.sqrt(Math.pow(Math.pow(Math.abs(A), e) + Math.pow(Math.abs(B), e), 2 / e) + C * C);
     }
     // (nowhere in a flat one is it deeper than half its thickness, though across its width this would say so)
     const v = k1 > 1e-9 ? (k0 < 1 ? Math.max((k0 * (k0 - 1)) / k1, -Math.min(rs, ru, rc)) : (k0 * (k0 - 1)) / k1) : -Math.min(rs, ru, rc);
     if (v < best) {
       best = v;
       found = i;
-      _hit.s = d[o + 12] + d[o + 13] * t;
+      const p = i * NODE;
+      _hit.s = d[p + 12] + d[p + 13] * t;
       _hit.a = a;
       _hit.b = b;
       _hit.c = c;
@@ -195,6 +266,11 @@ function away(q: Prim, x: number, y: number, z: number, most = Infinity): number
   q.last = found;
   return best;
 }
+
+/** Where a way out of the body ended (`Flesh.hit`, `Flesh.onto`): the place, and the way out there. */
+interface Found { p: Vector3 | null; n: Vector3 | null }
+/** What was asked, where every form's `last` was after the first step and at the end, and what was found. */
+interface Asked { ask: number[]; from: Uint16Array; to: Uint16Array; found: Found }
 
 export class Flesh {
   forms: Prim[] = [];
@@ -241,6 +317,7 @@ export class Flesh {
     const put = (p: Prim, into: Prim[]) => {
       // (who asked for the skin while it was still being drawn sees the rest of it later)
       this.orders.delete(into);
+      this.forget();
       // (a sphere round it, to leave out what is far away)
       const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
       let thin = Infinity;
@@ -367,11 +444,13 @@ export class Flesh {
    * a half cells at least. What is above goes with the head, what is below with the jaw (`weigh`).
    */
   mouth(o: { corner: V3; tip: V3; open: number; gap?: number; sag?: number; k?: number }): void {
+    this.forget();
     const dy = o.tip[1] - o.corner[1], dz = o.tip[2] - o.corner[2], l = hyp(dy, dz);
     this.wedges.push({ cut: 'mouth', corner: o.corner, dy: dy / l, dz: dz / l, tan: Math.tan((o.open * Math.PI) / 360), gap: (o.gap ?? this.cell * 1.4) / 2, long: l * 1.6, sag: o.sag ?? 0, k: o.k ?? 0.004 });
   }
   /** A line pressed into the skin (`depth` over 0) or raised on it (under 0) along `line`: between two muscles, a wrinkle, a rib, a vein. With `part`, on that form alone. */
   crease(line: V3[], width: number, depth: number, part: string | null = null): void {
+    this.forget();
     const put = (s: number) => {
       const pts = Float64Array.from(line.flatMap(([x, y, z]) => [x * s, y, z])), lo: V3 = [Infinity, Infinity, Infinity], hi: V3 = [-Infinity, -Infinity, -Infinity];
       for (let i = 0; i < pts.length; i++) (lo[i % 3] = Math.min(lo[i % 3], pts[i] - 2.4 * width)), (hi[i % 3] = Math.max(hi[i % 3], pts[i] + 2.4 * width));
@@ -382,6 +461,7 @@ export class Flesh {
   }
   /** Any other shape laid over the whole skin: how far it stands out at a place (reference units), `most` at the most. Curls of wool, scales, the plates of a shell. */
   relief(fn: (x: number, y: number, z: number) => number, most: number): void {
+    this.forget();
     this.reliefs.push({ fn, most });
   }
   /** Finer cells between two places along an axis, `by` times: feet (`y`, 0, 0.08), the head (`z`). The whole slab is finer, so use it where little else is. */
@@ -401,7 +481,7 @@ export class Flesh {
   at(x: number, y: number, z: number, list: Prim[] = this.forms, trunkOnly = false): number {
     let trunk = Infinity, d = Infinity;
     // (forms come in the order they were drawn, a limb's together)
-    for (const q of list) if (!q.group && !(trunk < Infinity && atLeast(q, x, y, z) > trunk + q.k)) trunk = smin(trunk, away(q, x, y, z, trunk + q.k), q.k);
+    for (const q of list) if (!q.group && !(trunk < Infinity && beyond(q, x, y, z, trunk + q.k))) trunk = smin(trunk, away(q, x, y, z, trunk + q.k), q.k);
     d = trunk;
     if (!trunkOnly) {
       let rest = trunk, g = 0, limb = Infinity, one = Infinity, two = Infinity, whose = -1;
@@ -423,7 +503,7 @@ export class Flesh {
           g = q.group;
           limb = Infinity;
         }
-        if (!(limb < Infinity && atLeast(q, x, y, z) > limb + q.k)) limb = smin(limb, away(q, x, y, z, limb + q.k), q.k);
+        if (!(limb < Infinity && beyond(q, x, y, z, limb + q.k))) limb = smin(limb, away(q, x, y, z, limb + q.k), q.k);
       }
       // (two legs that touch: where one ends and the other begins there is a slit, or the mesh, which sees no gap under a cell,
       // makes them one and a web is drawn out between them at every stride. In the trunk there is none, nor in a tail or a head)
@@ -466,22 +546,30 @@ export class Flesh {
     return out.lengthSq() > 1e-20 ? out.normalize() : out.set(0, 1, 0);
   }
 
+  /** How far a point is from each form of a list, and where on it: `weigh` and `placed` read it out of here. */
+  private to = { d: new Float64Array(0), s: new Float64Array(0), a: new Float64Array(0), b: new Float64Array(0), c: new Float64Array(0), r: new Float64Array(0), near: 0 };
+  /** The place in `list` of the form a point belongs to, or -1. (All of them are measured, near or not: each keeps its nearest piece, `away`.) */
+  private nearest(x: number, y: number, z: number, list: Prim[], trunkOnly: boolean): number {
+    const n = list.length, { to } = this;
+    if (to.d.length < n) for (const k of ['d', 's', 'a', 'b', 'c', 'r'] as const) to[k] = new Float64Array(n);
+    // (the trunk, and of the limbs the nearest: a thigh does not take the other thigh along)
+    let near = 0, best = Infinity, least = Infinity, at = -1;
+    for (let i = 0; i < n; i++) {
+      const q = list[i], v = (to.d[i] = away(q, x, y, z));
+      (to.s[i] = _hit.s), (to.a[i] = _hit.a), (to.b[i] = _hit.b), (to.c[i] = _hit.c), (to.r[i] = _hit.r);
+      if (!trunkOnly && q.group && q.bones.length && v < best) (best = v), (near = q.group);
+    }
+    for (let i = 0; i < n; i++) { const q = list[i]; if (q.bones.length && (!q.group || (q.group === near && !trunkOnly)) && to.d[i] < least) (least = to.d[i]), (at = i); }
+    to.near = near;
+    return at;
+  }
+
   /** What bones move a point of the skin, and which form it belongs to: the nearest forms, each by how near it is. `trunkOnly` leaves the limbs out, for a strap round the chest. */
   weigh(x: number, y: number, z: number, out: Skin = new Float32Array(BONE_COUNT), list: Prim[] = this.forms, trunkOnly = false): { skin: Skin; form: Prim | null; s: number; a: number; b: number } {
     out.fill(0);
-    // (the trunk, and of the limbs the nearest: a thigh does not take the other thigh along)
-    let near = 0, best = Infinity;
-    const ds: number[] = [], ss: number[] = [], as: number[] = [], bs: number[] = [];
-    for (let i = 0; i < list.length; i++) {
-      ds.push(away(list[i], x, y, z));
-      ss.push(_hit.s);
-      as.push(_hit.a);
-      bs.push(_hit.b);
-      if (!trunkOnly && list[i].group && list[i].bones.length && ds[i] < best) (best = ds[i]), (near = list[i].group);
-    }
-    let least = Infinity, form: Prim | null = null, s = 0, a = 0, b = 0;
-    for (let i = 0; i < list.length; i++) if (list[i].bones.length && (!list[i].group || list[i].group === near) && (!trunkOnly || !list[i].group) && ds[i] < least) (least = ds[i]), (form = list[i]), (s = ss[i]), (a = as[i]), (b = bs[i]);
-    if (!form) return { skin: out, form, s, a, b };
+    const own = this.nearest(x, y, z, list, trunkOnly), { d: ds, s: ss, near } = this.to;
+    if (own < 0) return { skin: out, form: null, s: 0, a: 0, b: 0 };
+    const form = list[own], least = ds[own], s = ss[own], a = this.to.a[own], b = this.to.b[own];
     for (let i = 0; i < list.length; i++) {
       const q = list[i];
       if (!q.bones.length || (q.group && (q.group !== near || trunkOnly))) continue;
@@ -530,37 +618,72 @@ export class Flesh {
     return null;
   }
 
+  private asked = new Map<number, Asked[]>();
+  private measured: [Prim[], Prim[]] | null = null;
+  /** Lets go of what `again` has kept: the flesh is another from here on, or the animal is done. */
+  forget(): void {
+    this.asked.clear();
+    this.measured = null;
+  }
+  /**
+   * What was found before for the same question. Plates share their corners, and a strap puts each of them back on the skin; the line of
+   * the back is asked for by whatever lies on it. How a search goes on after its first step hangs on what is asked (`ask`, with
+   * what that step measured) and on every form's `last`: where all of that is as it was, so is the rest, and each `last` goes where it went.
+   */
+  private again(ask: number[], trunkOnly: boolean, go: () => Found): Found {
+    const of = (this.measured ??= [[...this.forms, ...this.digs], [...this.forms.filter((q) => !q.group), ...this.digs]])[trunkOnly ? 1 : 0], n = of.length;
+    let key = 0;
+    for (let i = 0; i < ask.length; i++) key = key * 31.7 + ask[i];
+    const all = this.asked.get(key) ?? [];
+    for (const w of all) {
+      let same = w.ask.length === ask.length;
+      for (let i = 0; same && i < ask.length; i++) same = Object.is(w.ask[i], ask[i]);
+      for (let i = 0; same && i < n; i++) same = w.from[i] === of[i].last;
+      if (!same) continue;
+      for (let i = 0; i < n; i++) of[i].last = w.to[i];
+      return { p: w.found.p && w.found.p.clone(), n: w.found.n && w.found.n.clone() };
+    }
+    const lasts = () => { const a = new Uint16Array(n); for (let i = 0; i < n; i++) a[i] = of[i].last; return a; }, from = lasts(), found = go();
+    if (!all.length) this.asked.set(key, all);
+    if (all.length < 8) all.push({ ask, from, to: lasts(), found: { p: found.p && found.p.clone(), n: found.n && found.n.clone() } });
+    return found;
+  }
+
   /** The first place out of the body on the way from `from` (inside it) along `dir`; or, from outside, the first place on it. Null if there is none within `far`. */
   hit(from: V3 | Vector3, dir: V3 | Vector3, far = 2, trunkOnly = false): Vector3 | null {
     const o = Array.isArray(from) ? new Vector3(...from) : from, v = (Array.isArray(dir) ? new Vector3(...dir) : dir.clone()).normalize(), p = new Vector3();
     const f = (t: number) => (p.copy(o).addScaledVector(v, t), this.at(p.x, p.y, p.z, this.forms, trunkOnly));
-    const inside = f(0) < 0;
-    let t = 0, was = 0;
-    for (let i = 0; i < 400 && t < far; i++) {
-      was = t;
-      const d = Math.abs(f(t));
-      t += Math.max(0.002, Math.min(0.02, d * 0.7));
-      if (f(t) < 0 !== inside) {
-        for (let k = 0; k < 18; k++) { const m = (was + t) / 2; if (f(m) < 0 === inside) was = m; else t = m; }
-        return f(t), p.clone();
+    let t = 0, was = 0, d = f(0);
+    const inside = d < 0;
+    return this.again([o.x, o.y, o.z, d, v.x, v.y, v.z, far, trunkOnly ? 1 : 0], trunkOnly, () => {
+      for (let i = 0; i < 400 && t < far; i++) {
+        was = t;
+        t += Math.max(0.002, Math.min(0.02, Math.abs(d) * 0.7));
+        if ((d = f(t)) < 0 !== inside) {
+          for (let k = 0; k < 18; k++) { const m = (was + t) / 2; if (f(m) < 0 === inside) was = m; else t = m; }
+          return f(t), { p: p.clone(), n: null };
+        }
       }
-    }
-    return null;
+      return { p: null, n: null };
+    }).p;
   }
   /** The nearest place of the skin to a point, and the way out there. */
   onto(q: V3 | Vector3, trunkOnly = false): { p: Vector3; n: Vector3 } {
     const p = Array.isArray(q) ? new Vector3(...q) : q.clone(), n = new Vector3();
-    for (let i = 0; i < 24; i++) {
-      const d = this.at(p.x, p.y, p.z, this.forms, trunkOnly);
-      this.normal(p.x, p.y, p.z, n, undefined, trunkOnly);
-      p.addScaledVector(n, -clamp(d, -0.05, 0.05) * 0.9);
-      if (Math.abs(d) < 1e-5) break;
-    }
-    return { p, n: this.normal(p.x, p.y, p.z, n, undefined, trunkOnly) };
+    let d = this.at(p.x, p.y, p.z, this.forms, trunkOnly);
+    return this.again([p.x, p.y, p.z, d, trunkOnly ? 1 : 0], trunkOnly, () => {
+      for (let i = 0; i < 24; i++) {
+        if (i) d = this.at(p.x, p.y, p.z, this.forms, trunkOnly);
+        this.normal(p.x, p.y, p.z, n, undefined, trunkOnly);
+        p.addScaledVector(n, -clamp(d, -0.05, 0.05) * 0.9);
+        if (Math.abs(d) < 1e-5) break;
+      }
+      return { p, n: this.normal(p.x, p.y, p.z, n, undefined, trunkOnly) };
+    }) as { p: Vector3; n: Vector3 };
   }
 
-  /** The skin as one mesh. `detail` 1 is as drawn; 0.5 has cells twice as big. */
-  mesh(detail = 1): FleshMesh {
+  /** The skin as one mesh. `detail` 1 is as drawn; 0.5 has cells twice as big. `made` is the mesh of the very same forms and detail, from before: then nothing is measured, and all is as if it had been. */
+  mesh(detail = 1, made?: FleshMesh | null): FleshMesh {
     if (!this.forms.length) throw new Error('an animal with no flesh');
     const of = this.skel.names.map((_, b) => { for (let i = b; i >= 0; i = this.skel.parent[i]) { const n = this.skel.names[i], l = this.skel.legs.findIndex((e) => e.toe === n || e.bones.includes(n)); if (l >= 0) return l; } return -1; });
     this.legs = new Int16Array(this.groups.length).fill(-1);
@@ -568,6 +691,11 @@ export class Flesh {
     const cell = this.cell / Math.max(0.15, detail), lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], more = this.reliefs.reduce((a, r) => a + r.most, 0) + this.creases.reduce((a, c) => Math.max(a, -c.depth), 0);
     // (as wide as the full mesh needs it: a coarse one would lose a thin leg to it)
     this.slit = 1.5 * Math.min(cell, this.cell);
+    this.forget();
+    if (made) {
+      [...this.forms, ...this.digs].forEach((q, i) => (q.last = made.last[i]));
+      return made;
+    }
     for (const q of this.forms)
       for (let i = 0; i < q.n; i++) {
         const o = i * NODE, r = Math.max(q.d[o + 9], q.d[o + 10], q.d[o + 11], q.d[o + 14]) * (q.e > 2 ? 1.15 : 1);
@@ -718,7 +846,7 @@ export class Flesh {
       if (pick(a, c) <= pick(b, d)) idx.push(keep[a], keep[b], keep[c], keep[a], keep[c], keep[d]);
       else idx.push(keep[a], keep[b], keep[d], keep[b], keep[c], keep[d]);
     }
-    const out: FleshMesh = { pos: new Float32Array(kept * 3), nor: new Float32Array(kept * 3), idx: Uint32Array.from(idx), si: new Uint16Array(kept * 4), sw: new Float32Array(kept * 4), form: new Uint16Array(kept), dug: new Uint8Array(kept), cuts: [...new Set([...this.wedges.map((w) => w.cut), ...this.digs.map((q) => q.cut!)])] };
+    const out: FleshMesh = { pos: new Float32Array(kept * 3), nor: new Float32Array(kept * 3), idx: Uint32Array.from(idx), si: new Uint16Array(kept * 4), sw: new Float32Array(kept * 4), form: new Uint16Array(kept), dug: new Uint8Array(kept), cuts: [...new Set([...this.wedges.map((w) => w.cut), ...this.digs.map((q) => q.cut!)])], last: new Uint16Array(this.forms.length + this.digs.length) };
     const skin = new Float32Array(BONE_COUNT), ix = new Map(this.forms.map((q, i) => [q, i]));
     for (let v = 0; v < nv; v++) {
       const w = keep[v];
@@ -733,6 +861,7 @@ export class Flesh {
       const cut = this.dug(x, y, z);
       out.dug[w] = cut === null ? 0 : 1 + out.cuts.indexOf(cut);
     }
+    out.last.set([...this.forms, ...this.digs].map((q) => q.last));
     return out;
   }
 
@@ -740,6 +869,16 @@ export class Flesh {
   place(form: number, x: number, y: number, z: number, out: Place = {} as Place): Place {
     const q = this.forms[form];
     away(q, x, y, z);
+    return this.told(q, x, out);
+  }
+  /** The same for the form a point belongs to (`weigh`), if it belongs to any. */
+  placed(x: number, y: number, z: number, out: Place): void {
+    const i = this.nearest(x, y, z, this.forms, false), { to } = this;
+    if (i < 0) return;
+    (_hit.s = to.s[i]), (_hit.a = to.a[i]), (_hit.b = to.b[i]), (_hit.c = to.c[i]), (_hit.r = to.r[i]);
+    this.told(this.forms[i], x, out);
+  }
+  private told(q: Prim, x: number, out: Place): Place {
     out.part = q.part;
     out.s = q.length ? _hit.s / q.length : 0;
     out.along = _hit.s;
