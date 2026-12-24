@@ -1,21 +1,60 @@
 import '../src/node';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { asked, belongs, catalogueText, configSchema, CULTURES, culturesIn, describeCatalogue, ERAS, erasIn, erasOf, filed, filings, GENRES, genresIn, getPart, HISTORIC, listParts, listProps, PartDef, PRESET_GROUPS, PRESETS, randomConfig, randomWardrobe, SLOTS, SlotId, THEMES, themesOf, validateConfig, WALKS, WORLD_IDS, worldHolds, WORLDS } from '../src';
+import { asked, belongs, catalogueText, configSchema, CULTURE_LABELS, CULTURES, culturesIn, describeCatalogue, ERA_LABELS, ERAS, erasIn, erasOf, filed, filings, GENRE_LABELS, GENRES, genresIn, getPart, HISTORIC, labelOf, listParts, listProps, PartDef, PRESET_GROUPS, presetGroupsIn, PRESETS, randomConfig, randomPerson, randomWardrobe, SLOTS, SlotId, THEMES, themesOf, validateConfig, WALKS, WORLD_IDS, worldHolds, WORLDS } from '../src';
 
 const worn = (parts: Record<string, unknown> = {}): PartDef[] => SLOTS.flatMap((s) => { const x = parts[s] as { id?: string } | string | null; return getPart(s, typeof x === 'string' ? x : x?.id) ?? []; });
 
+// The words shared with the libraries that make the rest of such a world: each has this same file, letter for letter, and
+// a test like the first two here, so that none has to read another (`read` in the file says what is what).
+interface Words { ages: [string, string][]; cultures: [string, string][]; genres: [string, string][]; apart: string[]; worlds: { id: string; label: string; ages: string[]; cultures: string[]; genres: string[] }[]; belongs: { tags: string[]; in: string[] }[] }
+const words = JSON.parse(readFileSync(new URL('./words.json', import.meta.url), 'utf8')) as Words;
+// (nothing is made here of a culture that is nobody's but its own: it is left out, and its worlds with it)
+const apart = (cultures: string[]) => cultures.some((c) => words.apart.includes(c));
+const shared = words.worlds.filter((w) => !apart(w.cultures));
+
 describe('worlds', () => {
   it('spells the eras, cultures, genres and worlds as the other libraries of such a world do', () => {
-    expect([...ERAS]).toEqual(['prehistoric', 'ancient', 'medieval', 'renaissance', 'sail', 'steam', 'machine', 'modern', 'scifi', 'wasteland']);
-    expect([...CULTURES]).toEqual(['europe', 'norse', 'mediterranean', 'nile', 'mideast', 'steppe', 'eastasia', 'southasia', 'southseas', 'africa', 'americas', 'frontier']);
-    expect([...GENRES]).toEqual(['fantasy', 'horror']);
-    expect(WORLD_IDS).toEqual(['stoneage', 'classical', 'nile', 'firstcities', 'ironage', 'medieval', 'norse', 'fantasy', 'caravan', 'steppe', 'eastasia', 'southasia', 'southseas', 'africa', 'americas', 'renaissance', 'sail', 'frontier', 'gaslight', 'gothic', 'interwar', 'modern', 'scifi', 'wasteland']);
-    for (const id of WORLD_IDS) {
-      const w = WORLDS[id];
-      expect(w.eras.length, id).toBeGreaterThan(0);
-      for (const e of w.eras) expect(ERAS, id).toContain(e);
-      for (const c of w.cultures) expect(CULTURES, id).toContain(c);
-      for (const g of w.genres) expect(GENRES, id).toContain(g);
+    expect(ERAS.map((e) => [e, ERA_LABELS[e]])).toEqual(words.ages);
+    expect(CULTURES.map((c) => [c, CULTURE_LABELS[c]])).toEqual(words.cultures.filter(([c]) => !apart([c])));
+    expect(GENRES.map((g) => [g, GENRE_LABELS[g]])).toEqual(words.genres);
+    expect(WORLD_IDS.map((id) => ({ id, label: WORLDS[id].label, ages: WORLDS[id].eras, cultures: WORLDS[id].cultures, genres: WORLDS[id].genres }))).toEqual(shared);
+    expect(words.worlds.filter((w) => !shared.includes(w)).map((w) => w.id)).toEqual(['alien']);
+  });
+
+  it('puts a thing in the same worlds as they do, by its words', () => {
+    const asks = words.belongs.filter((b) => !apart(b.tags));
+    expect(asks.length).toBeGreaterThan(15);
+    for (const { tags, in: at } of asks) expect(WORLD_IDS.filter((world) => belongs(filed(tags.join(' ')), { world })), tags.join(' ') || 'no word').toEqual(at.filter((id) => shared.some((w) => w.id === id)));
+  });
+
+  it('refuses a world that is not there, wherever one is asked for', () => {
+    for (const id of ['alien', 'nowhere', 'Norse', 'historic', 'toString', '']) {
+      const world = id as 'norse', among = { world };
+      const doors: Record<string, () => unknown> = {
+        asked: () => asked(among), 'asked beside an era': () => asked({ world, era: 'sail' }), belongs: () => belongs(filed('medieval'), among), labelOf: () => labelOf(among),
+        listParts: () => listParts('hat', among), listProps: () => listProps({ among }), presetGroupsIn: () => presetGroupsIn(among), worldHolds: () => worldHolds(world),
+        describeCatalogue: () => describeCatalogue(among), catalogueText: () => catalogueText(among), configSchema: () => configSchema(among),
+        validateConfig: () => validateConfig({ parts: { hat: 'tricorn' } }, among), 'validateConfig of nothing worn': () => validateConfig({}, among), 'validateConfig of no config': () => validateConfig(null, among),
+        randomConfig: () => randomConfig(1, among), 'randomConfig with a walk': () => randomConfig(1, { world, walk: 'guard' }), 'randomConfig beside a theme': () => randomConfig(1, { world, theme: 'scifi' }), randomPerson: () => randomPerson(1, among), randomWardrobe: () => randomWardrobe(1, among),
+      };
+      for (const [door, ask] of Object.entries(doors)) {
+        let said = '';
+        try { ask(); } catch (e) { said = (e as Error).message; }
+        expect(said, `${door} "${id}"`).toContain(`no world "${id}"`);
+        expect(said, `${door} "${id}"`).toContain(WORLD_IDS.join(', '));
+        // (who asks for this one is told where the people are)
+        expect(said.includes('nobody there is a person'), `${door} "${id}"`).toBe(id === 'alien');
+      }
+    }
+    // no world asked is still the whole library
+    for (const world of [null, undefined]) {
+      expect(asked({ world })).toBeNull();
+      expect(labelOf({ world })).toBe('Everything');
+      expect(listParts('hat', { world })).toEqual(listParts('hat'));
+      expect(presetGroupsIn({ world })).toEqual(PRESET_GROUPS);
+      expect(randomConfig(3, { world })).toEqual(randomConfig(3));
+      expect(asked({ world, era: 'sail' })!.eras).toEqual(['sail']);
     }
   });
 

@@ -36,6 +36,7 @@ const AREAS = [
   [/^src\/(style|real|cel|flesh|studio|core\/sky|body\/(person|whisker)|anim\/calm)\.ts$/, ['style']],
   [/^src\/parts\/(pockets|things)\.ts$|^src\/carry\.ts$|^src\/anim\/(carry|handle|pockets)\.ts$/, ['carry']],
   [/^tests\/wardrobekit\.ts$/, WARDROBE],
+  [/^tests\/words\.json$/, ['worlds']],
   [/^src\/(config|presets|random|catalogue)\.ts$/, [...PRESETS, 'worlds', 'limbs: a limb missing: is in the catalogue']],
   [/^src\/person\.ts$/, ['people: people']],
   [/^src\/limbs\.ts$/, ['limbs']],

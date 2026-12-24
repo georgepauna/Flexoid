@@ -7,7 +7,7 @@ import { bareNails } from './materials';
 import { STYLE_NAMES, StyleName, STYLES } from './style';
 import { CLASHES, findClashes } from './parts/clash';
 import { getPart, listParts, MatKind, PartDef, shapeOf, SLOT_ABOUT, SLOT_LABELS, SlotId, SLOTS, Theme, THEME_LABELS, THEMES, Walk, WALK_ABOUT, WALK_LABELS, WALKS } from './parts/types';
-import { Among, asked, belongs, Culture, CULTURE_ABOUT, CULTURE_LABELS, CULTURES, culturesIn, Era, ERA_ABOUT, ERA_LABELS, ERAS, erasIn, Genre, GENRE_ABOUT, GENRE_LABELS, GENRES, genresIn, labelOf, WORLD_IDS, WorldId, WORLDS } from './parts/worlds';
+import { Among, asked, belongs, Culture, CULTURE_ABOUT, CULTURE_LABELS, CULTURES, culturesIn, Era, ERA_ABOUT, ERA_LABELS, ERAS, erasIn, Genre, GENRE_ABOUT, GENRE_LABELS, GENRES, genresIn, labelOf, WORLD_IDS, WorldId, worldNamed, WORLDS } from './parts/worlds';
 import { AGE_ABOUT, AGES, BUILD_ABOUT, BUILDS, FEATURES, FEATURES_ABOUT, FRAME_ABOUT, FRAMES, Person } from './person';
 import { EVERYDAY_PRESETS } from './parts/everyday';
 import { presetGroupsIn } from './presets';
@@ -141,7 +141,7 @@ const clashSide = ([slot, tag]: [SlotId, string?], theme?: Among): ClashSide => 
  * not look like the people of the world next door.
  */
 export function worldHolds(id: WorldId): { parts: number; own: number; standing: boolean } {
-  const w = WORLDS[id];
+  const w = worldNamed(id);
   const named: readonly string[] = [...w.cultures, ...w.genres];
   const all = SLOTS.flatMap((s) => listParts(s, { world: id })).filter((p) => erasIn(p) || culturesIn(p) || genresIn(p));
   const own = named.length ? all.filter((p) => [...(culturesIn(p) ?? []), ...(genresIn(p) ?? [])].some((x) => named.includes(x))) : all;
@@ -371,6 +371,7 @@ function hexOf(v: unknown): string | null {
  * an entry whose id is no part of the slot it names goes to the one slot that has such a part.
  */
 export function validateConfig(input: unknown, theme?: Among): { config: FlexoidConfig; changes: ConfigChange[] } {
+  asked(theme); // (a world that is not there is refused, also where nothing is worn that would ask for it)
   const changes: ConfigChange[] = [];
   const note = (path: string, problem: string, was: unknown, now?: unknown) => changes.push({ path, problem, was, now });
   const config: FlexoidConfig = {};

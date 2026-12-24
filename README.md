@@ -2055,7 +2055,9 @@ A **world** is a name for a few of them (`WORLDS`, `WORLD_IDS`). Every one of th
 | `scifi` | Sci-fi | scifi |  |  |
 | `wasteland` | Wasteland | wasteland |  |  |
 
-The ids are shared by convention with libraries that make the rest of such a world, so that a game can ask each of them for one setting. One of theirs is left out here on purpose: **`alien`**, for what was not built by people. A flexoid is a person, so nobody lives there to be dressed, and the id would only give the people of `scifi` under another name; for the people who go there, ask for `{ world: 'scifi' }`. An id that is not in `WORLD_IDS` asks for nothing and so gets the whole library, every age at once: a game that hands on ids from elsewhere should look there first. The id comes in when the library has bodies or dress that are not human.
+The ids are shared by convention with libraries that make the rest of such a world, so that a game can ask each of them for one setting (`tests/words.json` is the list, the same file in each of them, and a test holds this library to it). One of theirs is left out here on purpose: **`alien`**, for what was not built by people. A flexoid is a person, so nobody lives there to be dressed, and the id would only give the people of `scifi` under another name; for the people who go there, ask for `{ world: 'scifi' }`. The id comes in when the library has bodies or dress that are not human.
+
+**A world that is not there is an error**, wherever one is asked for (`listParts`, `randomConfig`, `describeCatalogue`, `validateConfig` and the rest): it names the id, `alien` or a slip of the pen, and lists the ones there are. A game that hands on ids from elsewhere looks in `WORLD_IDS` first, or catches it. `null` and `undefined` still ask for no world and get the whole library. (Until 2026-12-24 an unknown id did too, every age at once, and nobody was told.)
 
 Whatever takes a theme takes a world, or an era, a culture and genres apart:
 

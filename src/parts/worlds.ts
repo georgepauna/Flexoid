@@ -1,7 +1,8 @@
 /**
  * Where a part, a preset or a thing belongs: when (an era), where or in whose tradition (a culture), and in what kind
  * of story (a genre). The three do not depend on one another. A world is a name for a few of them, for menus and for
- * `randomConfig`. The ids are a convention shared with libraries that make the rest of such a world: keep the spellings.
+ * `randomConfig`. The ids are a convention shared with libraries that make the rest of such a world: keep the spellings
+ * (`tests/words.json` is the list, the same file in each of them: a word is changed in all or in none).
  */
 
 /** When, oldest first; the last two are what may come. */
@@ -111,6 +112,13 @@ export const WORLDS = {
 export type WorldId = keyof typeof WORLDS;
 export const WORLD_IDS = Object.keys(WORLDS) as WorldId[];
 
+/** The world of that name. One that is not there is refused: answered with the whole library, a game would get every age at once and never hear why. */
+export function worldNamed(id: WorldId): World {
+  if (WORLD_IDS.includes(id)) return WORLDS[id];
+  const why = (id as string) === 'alien' ? ' (nobody there is a person; the people who go there are those of "scifi")' : '';
+  throw new Error(`no world "${id}"${why}. The worlds: ${WORLD_IDS.join(', ')}`);
+}
+
 /**
  * The six kinds of world the library began with, still taken wherever a world is asked for. `historic` is the five eras
  * from the middle ages to the machine age together; each of the others is the era of the same name. A theme leaves no
@@ -151,7 +159,8 @@ export function filed(words: string): Filed {
 
 /**
  * What is asked for: a world by name, or an era, a culture and genres apart (each one or several; given beside a world
- * they take the place of the world's own). No genre asked means none; `'all'` leaves none out.
+ * they take the place of the world's own). No genre asked means none; `'all'` leaves none out. A world that is not in
+ * `WORLD_IDS` is an error wherever it is asked for; null and undefined ask for none.
  */
 export interface Setting {
   world?: WorldId | null;
@@ -173,11 +182,11 @@ export interface Asked {
 }
 const list = <T>(x: T | readonly T[] | null | undefined): readonly T[] => (x == null ? [] : Array.isArray(x) ? x : [x as T]);
 
-/** What a theme or a `Setting` comes to; null where nothing is asked. */
+/** What a theme or a `Setting` comes to; null where nothing is asked, and an error where a world is asked that is not there. */
 export function asked(among: Among): Asked | null {
   if (!among) return null;
   if (typeof among === 'string') return { eras: among === 'historic' ? HISTORIC : [among], cultures: [], genres: 'all' };
-  const w = among.world ? WORLDS[among.world] : undefined;
+  const w = among.world != null ? worldNamed(among.world) : undefined;
   if (!w && among.era == null && among.culture == null && among.genres == null) return null;
   return { eras: among.era != null ? list(among.era) : (w?.eras ?? []), cultures: among.culture != null ? list(among.culture) : (w?.cultures ?? []), genres: among.genres ?? w?.genres ?? [] };
 }
