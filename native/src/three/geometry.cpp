@@ -45,10 +45,6 @@ void Geometry::computeVertexNormals() {
   }
   for (int i = 0, n = count(); i < n; i++) Vec3().fromArray(normal, i * 3).normalize().toArray(normal, i * 3);
 }
-Geometry Geometry::clone() const {
-  Geometry g = *this;
-  g.boundingBox.reset(), g.boundingSphere.reset();
-  return g;
-}
+Geometry Geometry::clone() const { return *this; }
 
 }  // namespace fx

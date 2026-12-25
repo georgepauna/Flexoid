@@ -362,7 +362,7 @@ void cord(Notes& to, const Str& id, bool mirror) {
   List<Mesh*> meshes;
   root->add(g), g->traverse([&](Object3D* o) { if (auto* m = dynamic_cast<Mesh*>(o)) meshes.push_back(m); });
   const List<Cord*> cords = cordsOf(g.get());
-  Rng r = rng(101);
+  Rng r = rng(100);
   Log log;
   for (const Cord* c : cords) log << c->name;
   to.say("names", log, cordOf(g.get()) == cords[0], cordOf(g.get(), cords.back()->name) == cords.back(), cordOf(g.get(), "nothing") != nullptr, cordsOf(root.get()).size());

@@ -173,7 +173,7 @@ void tell(Told& t, const Str& at, const props::PropDef& p) {
     ("wide", p.wide)("hangs", p.hangs)("tall", p.tall)("draws", p.draws)("moves", p.moves)("cords", p.cords);
   if (p.thick) t.is("thick", std::array{p.thick->x0, p.thick->x1, p.thick->z0, p.thick->z1});
   // (where it only gives points, what a function gives)
-  if (p.spots) t.is("spots", p.spots({.hand = 1, .body = 1})), t.is("spotsSmall", p.spots({.hand = 0.8, .body = 0.71}));
+  if (p.spots) t.is("spots", p.spots({.hand = 1, .body = 1})), t.is("spotsSmall", p.spots({.hand = 0.8, .body = 0.7}));
   if (const auto how = handlingOf(props::makeProp(p.id).get())) t.is("handling", *how);
 }
 Job preset(const Str& name) {

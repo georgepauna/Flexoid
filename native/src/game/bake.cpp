@@ -800,6 +800,7 @@ GameData Bake::bake(const List<GamePiece>& pieces) {
   }
   const auto stripOf = [&](const Str& key) -> const Strip* { for (const Strip& s : strips) if (s.key == key) return &s; return nullptr; };
   // a painted texture (face, eye) is copied into a square of its own, edges smeared into the gutter
+  // (an atlas of a few pixels has no room for them: what lies outside it is left out)
   struct Placed { int x, y, side; };
   Named<Placed> squares;
   int sx0 = G;
@@ -814,7 +815,7 @@ GameData Bake::bake(const List<GamePiece>& pieces) {
       for (int i = -G; i < side + G; i++) {
         const int cj = min(side - 1, max(0, j)), ci = min(side - 1, max(0, i));
         const size_t o = (size_t(sq.y + j) * A + sq.x + i) * 4, q = size_t(cj * side + ci) * 3;
-        for (int c = 0; c < 3; c++) px[o + c] = small[q + c];
+        if (o < px.size()) for (int c = 0; c < 3; c++) px[o + c] = small[q + c];
       }
     return sq;
   };
@@ -823,7 +824,7 @@ GameData Bake::bake(const List<GamePiece>& pieces) {
   const int wx = A - WHITE - 2 * G, wy = A - WHITE - 2 * G;
   if (!sharp) for (int j = 0; j < WHITE + 2 * G; j++) for (int i = 0; i < WHITE + 2 * G; i++) {
     const size_t o = (size_t(wy + j) * A + wx + i) * 4;
-    px[o] = px[o + 1] = px[o + 2] = 255;
+    if (o < px.size()) px[o] = px[o + 1] = px[o + 2] = 255;
   }
   const double whiteU = (wx + G + WHITE / 2.0) / A, whiteV = (wy + G + WHITE / 2.0) / A;
 
@@ -838,6 +839,7 @@ GameData Bake::bake(const List<GamePiece>& pieces) {
       return {small(mat.normalMap), small(mat.roughnessMap), mat.normalScale.x, mat.roughness, mat.metalness};
     };
     const auto put = [&](size_t o, const Of& s, size_t q, bool turned) {
+      if (o >= stuff.size()) return;
       if (!s.nor.empty()) {
         const double x = s.nor[q] - 127.5, y = s.nor[q + 1] - 127.5;
         // (in a band the tile lies on its side: along it runs the tile's v, and across it its u)
@@ -872,7 +874,7 @@ GameData Bake::bake(const List<GamePiece>& pieces) {
       const Rect& q = sharp->plain.at(p.key);
       for (int j = -8; j < q.h + 8; j++) for (int i = -8; i < q.w + 8; i++) {
         const size_t o = (size_t(q.y + j) * A + q.x + i) * 4;
-        stuff[o + 1] = byte(round(p.rough * 255)), stuff[o + 2] = byte(round(p.metal * 255));
+        if (o < stuff.size()) stuff[o + 1] = byte(round(p.rough * 255)), stuff[o + 2] = byte(round(p.metal * 255));
       }
     }
   };

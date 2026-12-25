@@ -287,7 +287,7 @@ void repairs(List<Job>& out) {
     repair(to, k * 20, in);
   }));
   for (int k = 0; k < 100; k++) out.push_back(job("repair " + std::to_string(k), [=](Notes& to) {
-    Rng r = rng(1001 + k);
+    Rng r = rng(1000 + k);
     List<J> in;
     for (int i = 0; i < 20; i++) in.push_back(broken(r));
     repair(to, k * 20, in);
