@@ -162,8 +162,9 @@ def main():
         env['FLEX_DUMP'] = os.path.join(d, 'cpp'); os.makedirs(env['FLEX_DUMP'])
     shares = [subprocess.Popen([exe, area, str(i), str(o.jobs), o.match], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding='utf-8', errors='replace', env=env, creationflags=NOWIN) for i in range(o.jobs)]
     lines = []
-    for s in shares:
-        out, err = s.communicate()
+    # (all of them read at once: one whose pipe is full stands still)
+    with ThreadPoolExecutor(len(shares)) as pool: said = list(pool.map(lambda s: s.communicate(), shares))
+    for s, (out, err) in zip(shares, said):
         if s.returncode: print('ended with %s: %s' % (hex(s.returncode & 0xffffffff), err[-800:]))
         lines += [l.split('\t', 1)[1] for l in out.split('\n') if '\t' in l]
     nameOf = lambda l: re.split(r' \S+:[0-9a-f]{12}', l)[0]

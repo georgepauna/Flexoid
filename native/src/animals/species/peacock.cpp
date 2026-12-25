@@ -1225,6 +1225,7 @@ SpeciesDef peacock() {
       {"cape", {"Cape", {"none", "ruff"}}},
     },
     .patterns = {"royal", "plain", "scaled", "laced", "spotted", "barred", "mottled", "collared", "striped"},
+    .shapedBy = {"pattern"},
     .colors = {
       {"coat", "#1f6f8f"}, {"breast", "#1c56a8"}, {"belly", "#2a3038"}, {"neck", "#1f4fc0"}, {"head", "#2456c4"}, {"back", "#8fa63c"}, {"cover", "#cdbb94"}, {"wing", "#2c4a56"}, {"primary", "#b06a34"}, {"lining", "#8a6a48"},
       {"tail", "#6b5440"}, {"band", "#33291f"}, {"tip", "#c9b48c"}, {"dark", "#1d2a30"}, {"light", "#f2efe2"}, {"crest", "#2f7fd0"}, {"skin", "#f2efe4"}, {"wattle", "#c8322f"}, {"herl", "#2f7f4a"}, {"gold", "#a89a34"},

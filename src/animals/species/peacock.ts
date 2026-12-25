@@ -546,6 +546,7 @@ registerSpecies({
     cape: { label: 'Cape', values: ['none', 'ruff'] },
   },
   patterns: ['royal', 'plain', 'scaled', 'laced', 'spotted', 'barred', 'mottled', 'collared', 'striped'],
+  shapedBy: ['pattern'],
   colors: {
     coat: '#1f6f8f', breast: '#1c56a8', belly: '#2a3038', neck: '#1f4fc0', head: '#2456c4', back: '#8fa63c', cover: '#cdbb94', wing: '#2c4a56', primary: '#b06a34', lining: '#8a6a48', tail: '#6b5440', band: '#33291f', tip: '#c9b48c', dark: '#1d2a30', light: '#f2efe2',
     crest: '#2f7fd0', skin: '#f2efe4', wattle: '#c8322f', herl: '#2f7f4a', gold: '#a89a34', core: '#1a2470', ring: '#1fa6b8', bronze: '#9a5526', halo: '#c2b23e', eyes: '#4a2a1c', beak: '#b9ab96', beakTip: '#7f7464', mouth: '#a8564e', tongue: '#c9766c', legs: '#9a8a78', scale: '#6a5c4e', claws: '#3a3230',

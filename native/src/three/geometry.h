@@ -53,7 +53,7 @@ struct Geometry {
   void computeBoundingBox();
   void computeBoundingSphere();
   void computeVertexNormals();
-  /** A copy, without what bounds it (as three.js: that is worked out again). */
+  /** A copy, with what bounds it, as three.js makes one. */
   Geometry clone() const;
 };
 

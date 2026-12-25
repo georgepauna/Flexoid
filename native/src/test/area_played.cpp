@@ -48,6 +48,8 @@ FlexoidConfig config(const Str& who) {
   for (const auto& [name, json] : PEOPLE) if (who == name) return configOf(json);
   throw Refused("nobody of that name");
 }
+/** The same with lips of a colour nobody else has: a full build shows a face that was painted finer before where there is one, whoever it was painted for. */
+FlexoidConfig lips(const Str& who, int nth) { FlexoidConfig c = config(who); c.colors = {{"mouth", "#a0404" + std::to_string(nth)}}; return c; }
 /** The clips that take what they keep, and put it back. */
 struct Draws { Str take, put; };
 Draws drawsOf(const Str& who) {
@@ -79,11 +81,11 @@ struct Words {
     using Kind = JsonValue::Kind;
     if (v.kind == Kind::list) { List<Str> all; for (const JsonValue& x : v.list) all.push_back(of(x)); return "[" + join(all) + "]"; }
     if (v.kind != Kind::object) return inOrder(v);
-    if (const JsonValue* $ = v.find("$"); $ && $->kind == Kind::string) {
-      if ($->string == "n") return v.find("v")->string;
+    if (const JsonValue* of = v.find("$"); of && of->kind == Kind::string) {
+      if (of->string == "n") return v.find("v")->string;
       const auto at = size_t(v.find("at")->number), n = size_t(v.find("n")->number);
-      const size_t size = $->string == "u8" ? 1 : $->string == "u16" ? 2 : 4;
-      return $->string + " " + stringify(v.find("n")->number) + " " + test::hash({Data(bytes.data() + body + at, n * size, 'B')});
+      const size_t size = of->string == "u8" ? 1 : of->string == "u16" ? 2 : 4;
+      return of->string + " " + stringify(v.find("n")->number) + " " + test::hash({Data(bytes.data() + body + at, n * size, 'B')});
     }
     List<std::pair<Str, Str>> all;
     for (const auto& [k, x] : v.fields) if (const Str said = of(x, k); !saysNothing(said)) all.push_back({k, said});
@@ -368,13 +370,13 @@ const List<Changes>& CHANGES() {
       {"cartoon", [](Flexoid& f) { f.setStyle("cartoon"); }}, {"between", [](Flexoid& f) { f.setStyle(SomeStyle{.shape = 0.2, .surface = 0.35, .lines = 0.1, .motion = 0}); }}, {"real", [](Flexoid& f) { f.setStyle("realistic"); }}, {"inked", [](Flexoid& f) { f.setStyle("inked"); }},
     }, "lady", {"pupil"}},
     {"sides", {
-      {"left", [](Flexoid& f) { f.setLeftHanded(!f.isLeftHanded()); }}, {"no-hand", [](Flexoid& f) { f.setPart("falsehand", nullptr), f.setMissing(Missing{.hand = Hand::L}); }}, {"no-leg", [](Flexoid& f) { f.setMissing(Missing{.leg = Hand::R, .legAt = "thigh"}); }}, {"pegleg", [](Flexoid& f) { f.setPart("falseleg", "pegleg"), f.setPart("aid", PartSelection{.id = "cane", .mirror = true}); }}, {"whole", [](Flexoid& f) { f.setPart("aid", nullptr), f.setMissing(std::nullopt); }}, {"all-new", [](Flexoid& f) { f.setConfig(config("pupil")); }},
+      {"left", [](Flexoid& f) { f.setLeftHanded(!f.isLeftHanded()); }}, {"no-hand", [](Flexoid& f) { f.setPart("falsehand", nullptr), f.setMissing(Missing{.hand = Hand::L}); }}, {"no-leg", [](Flexoid& f) { f.setMissing(Missing{.leg = Hand::R, .legAt = "thigh"}); }}, {"pegleg", [](Flexoid& f) { f.setPart("falseleg", "pegleg"), f.setPart("aid", PartSelection{.id = "cane", .mirror = true}); }}, {"whole", [](Flexoid& f) { f.setPart("aid", nullptr), f.setMissing(std::nullopt); }}, {"all-new", [](Flexoid& f) { f.setConfig(lips("pupil", 0)); }},
     }, "pupil", {"sailor", "lady"}},
   };
   return all;
 }
 void changed(Notes& to, const Str& who, const Changes& how, bool full) {
-  Flexoid f(config(who), full ? FlexoidOptions{.faceResolution = 64} : FlexoidOptions{.game = {FAR(), armsOf(FAR())}});
+  Flexoid f(full ? lips(who, 1 + int(&how - CHANGES().data())) : config(who), full ? FlexoidOptions{.faceResolution = 64} : FlexoidOptions{.game = {FAR(), armsOf(FAR())}});
   f.seed = 7;
   GestureOptions once;
   once.fade = 0;
@@ -426,7 +428,7 @@ void clipsChanged(Notes& to, const Str& who) {
 template <class T> const Later<T>& waited(const Later<T>& l) { while (!l.done()) turn(), std::this_thread::yield(); return l; }
 /** A face that is painted finer while somebody waits, or is another by then. */
 void refined(Notes& to) {
-  Flexoid f(config("lady"), {.faceResolution = 64});
+  Flexoid f(lips("lady", 9), {.faceResolution = 64});
   const Later<bool> finer = f.refineFace(96, INF);
   { const Opt<bool> there = waited(finer).value(); to.say("finer", there, worn(f)); }
   const Later<bool> never = f.refineFace(128, 0), again = f.refineFace(112, 0);
@@ -650,15 +652,17 @@ void refused(Notes& to) {
   FlexoidConfig child, low;
   child.age = "child", low.body = {{"height", 1.4}};
   const FlexoidConfig sailor = config("sailor");
+  FlexoidConfig red = sailor;
+  red.colors = {{"hair", "#c23a2a"}};
   const GameData data = Flexoid::gameData(sailor, FAR()), small = Flexoid::gameData(child, FAR());
   const Bytes bytes = game::packGame(data);
-  GameData unsaid = data, twice = data, mixed = data;
-  unsaid.source.reset(), twice.further = {data}, mixed.further = {small};
+  GameData unsaid = data, twice = data, mixed = data, dyed = data;
+  unsaid.source.reset(), twice.further = {data}, mixed.further = {small}, dyed.further = {Flexoid::gameData(red, FAR())};
   const auto made = [](const FlexoidConfig& c, const FlexoidOptions& o) { return refusal([&] { Flexoid f(c, o); }); };
   { const Str a = made({}, {.worker = game::localWorker()}), b = made({}, {.data = keep(data)}), c = made(sailor, {.game = {{.lod = 3}}, .data = keep(twice)}); to.say("options", a, b, c); }
   { const Str a = made(low, {.game = {{.lod = 3}}, .data = keep(data)}), b = made(sailor, {.game = {{.lod = 3}, {.lod = 3}}, .data = keep(mixed)}); to.say("another", a, b); }
-  { const Str a = refusal([&] { Flexoid::fromGameData(keep(mixed)); }), b = refusal([&] { Flexoid::fromGameData(keep(unsaid)); }); to.say("whole", a, b); }
-  { const Str a = refusal([&] { PlayFigure::fromGameData(keep(mixed)); }), b = refusal([&] { PlayFigure::fromGameData(keep(unsaid)); }); to.say("light", a, b); }
+  { const Str a = refusal([&] { Flexoid::fromGameData(keep(mixed)); }), b = refusal([&] { Flexoid::fromGameData(keep(dyed)); }), c = refusal([&] { Flexoid::fromGameData(keep(unsaid)); }); to.say("whole", a, b, c); }
+  { const Str a = refusal([&] { PlayFigure::fromGameData(keep(mixed)); }), b = refusal([&] { PlayFigure::fromGameData(keep(dyed)); }), c = refusal([&] { PlayFigure::fromGameData(keep(unsaid)); }); to.say("light", a, b, c); }
   // (a build that does not say what it was made from is taken at its word by who says it)
   Flexoid old(sailor, {.game = {FAR()}, .data = keep(unsaid)});
   to.say("unsaid", drawn(old), keeps(old));

@@ -52,6 +52,11 @@ const PEOPLE: Record<string, string> = {
 };
 const WHO = Object.keys(PEOPLE);
 const config = (who: string): FlexoidConfig => JSON.parse(PEOPLE[who]);
+/**
+ * The same with lips of a colour nobody else has. A full build shows a face that was painted finer before where there is
+ * one, whoever it was painted for (`faceTextures`): what a line says of it would go by what came before it in its process.
+ */
+const lips = (who: string, nth: number): FlexoidConfig => ({ ...config(who), colors: { mouth: `#a0404${nth}` } });
 /** The clips that take what they keep, and put it back. */
 const DRAWS: Record<string, [ClipName, ClipName]> = { guard: ['DrawSword', 'SheatheSword'], sailor: ['BeltTake', 'BeltPut'], lady: ['DrawDagger', 'SheatheDagger'], pupil: ['DrawPistol', 'HolsterPistol'] };
 /** From as far off as a figure is made for. */
@@ -262,12 +267,12 @@ const CHANGES: Record<string, [string, (f: Flexoid) => unknown][]> = {
   wear: [['torn', (f) => f.setCondition('torn')], ['one', (f) => f.setCondition('pristine', 'top')], ['one-back', (f) => f.setCondition(null, 'top')], ['none', (f) => f.setCondition('worn', 'arms')], ['whole', (f) => f.setCondition(null)], ['finer', (f) => f.setDetail(0.8)]],
   body: [['taller', (f) => f.setBody({ height: 1.9, belly: 0.6 })], ['elder', (f) => f.setPerson({ age: 'elder', build: 'slight' })], ['wide', (f) => f.setCaricature(true).setBody({ noseSize: 2.4 })], ['usual', (f) => f.setCaricature(false)], ['face', (f) => f.setFace({ stubble: 'heavy', lines: 'aged' })]],
   style: [['cartoon', (f) => f.setStyle('cartoon')], ['between', (f) => f.setStyle({ shape: 0.2, surface: 0.35, lines: 0.1, motion: 0 })], ['real', (f) => f.setStyle('realistic')], ['inked', (f) => f.setStyle('inked')]],
-  sides: [['left', (f) => f.setLeftHanded(!f.isLeftHanded)], ['no-hand', (f) => f.setPart('falsehand', null).setMissing({ hand: 'L' })], ['no-leg', (f) => f.setMissing({ leg: 'R', legAt: 'thigh' })], ['pegleg', (f) => f.setPart('falseleg', 'pegleg').setPart('aid', { id: 'cane', mirror: true })], ['whole', (f) => f.setPart('aid', null).setMissing(null)], ['all-new', (f) => f.setConfig(config('pupil'))]],
+  sides: [['left', (f) => f.setLeftHanded(!f.isLeftHanded)], ['no-hand', (f) => f.setPart('falsehand', null).setMissing({ hand: 'L' })], ['no-leg', (f) => f.setMissing({ leg: 'R', legAt: 'thigh' })], ['pegleg', (f) => f.setPart('falseleg', 'pegleg').setPart('aid', { id: 'cane', mirror: true })], ['whole', (f) => f.setPart('aid', null).setMissing(null)], ['all-new', (f) => f.setConfig(lips('pupil', 0))]],
 };
 /** Who is changed so: as a game build, and then as they are drawn in full. */
 const CHANGED: Record<string, string[]> = { parts: ['sailor', 'pupil', 'lady'], colours: ['lady', 'guard', 'pupil'], wear: ['pupil', 'sailor'], body: ['sailor', 'lady'], style: ['lady', 'pupil'], sides: ['pupil', 'sailor', 'lady'] };
 function changed(to: Notes, who: string, how: string, full: boolean): void {
-  const f = new Flexoid(config(who), full ? { faceResolution: 64 } : { game: [FAR, { ...FAR, only: 'arms' }] });
+  const f = full ? new Flexoid(lips(who, 1 + Object.keys(CHANGES).indexOf(how)), { faceResolution: 64 }) : new Flexoid(config(who), { game: [FAR, { ...FAR, only: 'arms' }] });
   f.seed = 7;
   const walk = f.play('Walk', { fade: 0 }), wave = f.gesture('Wave', { fade: 0 })!, id = (Object.keys(f.carry) as CarryId[]).find((k) => f.carry[k]!.thing);
   f.expression.face = 'grin';
@@ -306,7 +311,7 @@ function clipsChanged(to: Notes, who: string): void {
 }
 /** A face that is painted finer while somebody waits, or is another by then. */
 async function refined(to: Notes): Promise<void> {
-  const f = new Flexoid(config('lady'), { faceResolution: 64 });
+  const f = new Flexoid(lips('lady', 9), { faceResolution: 64 });
   const finer = f.refineFace(96, Infinity);
   to.say('finer', await finer, worn(f));
   const never = f.refineFace(128, 0), again = f.refineFace(112, 0);
@@ -468,10 +473,10 @@ async function crowd(to: Notes): Promise<void> {
 }
 /** What cannot be. */
 async function refused(to: Notes): Promise<void> {
-  const data = Flexoid.gameData(config('sailor'), FAR), small = Flexoid.gameData({ age: 'child' }, FAR), bytes = packGame(data), { source: _source, ...unsaid } = data;
+  const data = Flexoid.gameData(config('sailor'), FAR), dyed = Flexoid.gameData({ ...config('sailor'), colors: { hair: '#c23a2a' } }, FAR), small = Flexoid.gameData({ age: 'child' }, FAR), bytes = packGame(data), { source: _source, ...unsaid } = data;
   to.say('options', refusal(() => new Flexoid({}, { worker: localWorker() })), refusal(() => new Flexoid({}, { data })), refusal(() => new Flexoid(config('sailor'), { game: { lod: 3 }, data: { ...data, further: [data] } })));
   to.say('another', refusal(() => new Flexoid({ body: { height: 1.4 } }, { game: { lod: 3 }, data })), refusal(() => new Flexoid(config('sailor'), { game: [{ lod: 3 }, { lod: 3 }], data: { ...data, further: [small] } })));
-  for (const [key, of] of [['whole', Flexoid.fromGameData], ['light', PlayFigure.fromGameData]] as const) to.say(key, refusal(() => of({ ...data, further: [small] })), refusal(() => of(unsaid)));
+  for (const [key, of] of [['whole', Flexoid.fromGameData], ['light', PlayFigure.fromGameData]] as const) to.say(key, refusal(() => of({ ...data, further: [small] })), refusal(() => of({ ...data, further: [dyed] })), refusal(() => of(unsaid)));
   // (a build that does not say what it was made from is taken at its word by who says it)
   const old = new Flexoid(config('sailor'), { game: FAR, data: unsaid });
   to.say('unsaid', drawn(old), keeps(old));

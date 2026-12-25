@@ -1,7 +1,8 @@
 // What hold.cpp and handling.cpp share: a finger of a solved hand, and what has once been worked out for the hands of a body.
 // (hold.ts and handling.ts each write these out where they need them.)
 #pragma once
-#include <list>
+#include <memory>
+#include <unordered_map>
 
 #include "anim/pose.h"
 #include "core/rig.h"
@@ -29,26 +30,21 @@ struct BentFinger {
 /** `bones`: how many of the finger's three, from the knuckle on. */
 BentFinger bentFinger(const Rig& rig, Hand hand, Finger finger, const anim::Frame& frame, int bones = 3);
 
-/** All that a body's hands are made of, as numbers: where the joints of both are, the fingers, the size. */
-using HandNumbers = std::array<double, 2 * 16 * 3 + 5 * 10 + 2>;
-HandNumbers handNumbers(const Rig& rig);
-
 /**
- * What has been worked out for the hands of a body, kept by each thread: a hand on its way to a thing asks for the same
- * again every frame. It goes by the numbers of the hands and not by the rig, which may be another body's by then, and
- * is there for the bodies that were asked for last.
+ * What has been worked out for the hands of a rig, kept by each thread for as long as the rig is there: a hand on its
+ * way to a thing asks for the same again every frame. It goes by the rig and not by its measures: what is asked for
+ * first decides for all that are written alike (`keyFixed`), and a figure's fist would go by what others of its size
+ * have had in theirs.
  */
 template <class Known> Known& knownOf(const Rig& rig) {
-  constexpr size_t BODIES = 64;
-  thread_local std::list<std::pair<HandNumbers, Known>> bodies;
-  const HandNumbers hands = handNumbers(rig);
-  const auto had = std::find_if(bodies.begin(), bodies.end(), [&](const auto& b) { return b.first == hands; });
-  if (had != bodies.end()) bodies.splice(bodies.begin(), bodies, had);
-  else {
-    bodies.emplace_front(hands, Known());
-    if (bodies.size() > BODIES) bodies.pop_back();
-  }
-  return bodies.front().second;
+  struct Entry { std::weak_ptr<const int> of; Known known; };
+  thread_local std::unordered_map<const int*, Entry> all;
+  /** At how many of them those whose rig is gone are next thrown out. */
+  thread_local size_t full = 64;
+  const auto had = all.find(rig.own.get());
+  if (had != all.end() && !had->second.of.expired()) return had->second.known;
+  if (all.size() >= full) std::erase_if(all, [](const auto& e) { return e.second.of.expired(); }), full = 2 * all.size() + 64;
+  return (all[rig.own.get()] = Entry{rig.own, Known()}).known;
 }
 
 }  // namespace fx

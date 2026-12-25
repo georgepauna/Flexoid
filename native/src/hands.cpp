@@ -40,21 +40,4 @@ BentFinger bentFinger(const Rig& rig, Hand hand, Finger finger, const anim::Fram
   return out;
 }
 
-HandNumbers handNumbers(const Rig& rig) {
-  HandNumbers out;
-  int n = 0;
-  const auto put = [&](const Vec3& v) { out[n++] = v.x, out[n++] = v.y, out[n++] = v.z; };
-  for (const Hand hand : SIDES) {
-    put(rig.joints[anim::sided(hand, LeftHand)]);
-    for (const Finger f : FINGERS) for (const Phalanx p : PHALANGES) put(rig.joints[fingerBone(hand == Hand::L, f, p)]);
-  }
-  for (const FingerLayout& f : rig.fingers) {
-    put(f.base), put(f.dir), put(Vec3(f.len));
-    out[n++] = f.radius;
-  }
-  out[n++] = rig.K;
-  out[n++] = rig.dims.handLen;
-  return out;
-}
-
 }  // namespace fx

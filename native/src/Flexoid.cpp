@@ -197,7 +197,11 @@ void Flexoid::setPerson(const Person& next) {
 }
 
 void Flexoid::setBody(const SomeBody& params) {
-  body = resolveBody(params, body, caricature);
+  // (all of them go through the sliders' ranges again, which are narrower where a caricature has become a person)
+  SomeBody all;
+  for (const ParamSpec& p : BODY_PARAMS) all[p.key] = body.*p.field;
+  for (const auto& [key, v] : params) all[key] = v;
+  body = resolveBody(all, DEFAULT_BODY, caricature);
   rebuild();
 }
 

@@ -75,6 +75,8 @@ struct Rig {
     FingerLayout& operator[](Finger f) { return (*this)[static_cast<size_t>(f)]; }
     const FingerLayout& operator[](Finger f) const { return (*this)[static_cast<size_t>(f)]; }
   } fingers;
+  /** Which rig it is: what is worked out for one goes by it (`knownOf`), as in a `WeakMap<Rig, …>`. A copy is the same rig, one built again another. */
+  std::shared_ptr<const int> own = std::make_shared<const int>();
 };
 
 /** The skeleton and the surfaces of a body. `real`: 0..1, how far its head is a person's and not the comic's (`Style.shape`). */

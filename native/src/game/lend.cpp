@@ -68,9 +68,15 @@ std::shared_ptr<const GameBuild> meshesOf(const std::shared_ptr<const GameData>&
   const std::scoped_lock lock(one);
   std::erase_if(lent, [](const auto& l) { return l.second.of.expired(); });
   Lent& l = lent[data.get()];
-  if (auto b = l.build.lock()) return b;
-  auto b = gameMeshes(*data);
-  l = {data, b};
+  std::shared_ptr<const GameBuild> all = l.build.lock();
+  if (!all) all = gameMeshes(*data), l = {data, all};
+  // (a figure keeps the meshes and not the build: each of them has all of it, so that it is there for the next one for as long as anybody shows any)
+  auto b = std::make_shared<GameBuild>(*all);
+  const auto lend = [&](GameMesh& m) { m = {.geometry = {all, m.geometry.get()}, .material = {all, m.material.get()}}; };
+  lend(b->opaque);
+  if (b->glass) lend(*b->glass);
+  if (b->face) lend(*b->face);
+  for (auto& of : b->things) lend(of.second);
   return b;
 }
 
