@@ -24,6 +24,7 @@ registerWear(
     channels: { satin: { kind: 'cloth', color: '#c94f72' }, edge: { kind: 'cloth', color: '#f3d6b0' } },
     not: [...NOT, 'dog', 'goat', 'horse', 'cow', 'pig', 'rabbit', 'turtle', 'anteater', 'boar', 'griffin', 'lizard', 'mouse', 'rhino', 'sheep', 'squirrel', 'pterosaur', 'gorilla'],
     build(k) {
+      if (!k.skel.roles.tail.length) return; // (a monkey without a tail)
       const t = place(k, 0.05), off = t.r * 0.1;
       const s = k.strap('satin', t.p, t.d, { of: t.of, tube: t.tube, wide: Math.max(0.014, t.r * 0.7), thick: Math.max(0.003, t.r * 0.14), off, skin: () => t.skin, lie: true, cols: 18 }), h = s.reduce((m, e) => Math.max(m, e.p.clone().sub(t.p).dot(t.up)), 0);
       bow(k, 'satin', t.p.clone().addScaledVector(t.up, h), t.up, t.d.clone().negate(), t.big, t.skin, { ends: 1.05, edge: 'edge' });
@@ -34,6 +35,7 @@ registerWear(
     channels: { strap: { kind: 'leather', color: '#7a2f2b' }, brass: { kind: 'metal', color: '#dcb04a' }, dark: { kind: 'leather', color: '#2d2320' } },
     not: [...NOT, 'fox', 'turtle', 'snail', 'snake', 'pterosaur', 'gorilla'],
     build(k) {
+      if (!k.skel.roles.tail.length) return; // (a monkey without a tail)
       const t = place(k, 0.42), g = t.big, s = k.strap('strap', t.p, t.d, { of: t.of, tube: t.tube, wide: Math.max(0.016, t.r * 0.8), thick: Math.max(0.0035, t.r * 0.16), off: t.r * 0.06, skin: () => t.skin, lie: true, cols: 18 }), x = V(0, 0, 0).crossVectors(t.up, t.d).normalize(), r = g * 0.3;
       for (const e of s.filter((_, i) => i % 3 === 0)) facing(k, e.p, e.n, t.d, Math.max(0.003, t.r * 0.14), t.skin).lathe('brass', [[0, 0.6], [0.6, 0.45], [1, 0]], { cols: 8 });
       // they hang down on both sides and under it, whichever way the tail goes; on one that lies on the ground they lie on top
@@ -50,6 +52,7 @@ registerWear(
     channels: { ribbon: { kind: 'cloth', color: '#4d79b0' }, edge: { kind: 'cloth', color: '#f0e6cc' } },
     not: [...NOT, 'snail', 'cat', 'tiger', 'horse', 'turtle', 'bear', 'panda', 'rabbit', 'deer', 'sheep', 'goat', 'griffin', 'leopard', 'lion', 'lizard', 'pterosaur', 'gorilla'],
     build(k) {
+      if (!k.skel.roles.tail.length) return; // (a monkey without a tail)
       const n = 60, a = 0.12, b = 0.72, at = Array.from({ length: 9 }, (_, i) => k.tail(lerp(a, b, i / 8))), all = at.reduce((s, e, i) => s + (i ? e.p.distanceTo(at[i - 1].p) : 0), 0), w = clamp(at[4].r * 0.62, 0.0055, 0.03), turns = clamp(Math.round(all / (w * 5.2)), 3, 9);
       const mid = (f: number) => { const v = f * 8, i = Math.min(7, Math.floor(v)), t = v - i, [p, q] = [at[i], at[i + 1]]; return { p: p.p.clone().lerp(q.p, t), d: p.d.clone().lerp(q.d, t).normalize(), r: lerp(p.r, q.r, t), skin: p.skin.map((s, e) => lerp(s, q.skin[e], t)) as unknown as (typeof p)['skin'] }; };
       const steps = n * 2, pts: Vector3[] = [], skins: ReturnType<typeof mid>['skin'][] = [], nor: Vector3[] = [];

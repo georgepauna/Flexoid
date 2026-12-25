@@ -128,10 +128,10 @@ function parts(k: Kit): void {
   if (t.options.face === 'friendly') face(k, t, q);
   prop(k, 'Bubble', (at, m, skin, e) => bubble(k, at, m, skin, e));
   prop(k, 'Bubble2', (at, m, skin, e) => bubble(k, at, m, skin, e));
-  // where things are put on it: its hat goes on top; one that lives on its back has it on the end of an arm, held up
+  // where things are put on it: its hat goes on top; one that lives on its back has it on the end of an arm, held up (a box has none of those)
   const { R, H, rim, y } = q, over = t.options.home === 'garden', top = q.form === 'float' ? bladder(q, 0.42) : null;
-  const lip = skelOf(k).arms.find((a) => a.kind === 'lip')!, tip = over ? skelOf(k).place(lip, 0.99) : null;
-  k.anchor('hat', tip ? { bone: lip.bones[lip.bones.length - 1], at: tip.p.clone().addScaledVector(tip.d, 0.05 * R), up: tip.d, r: 0.2 * R } : { bone: 'Crown', at: top ? [0, top.p.y + top.r[0] * 0.97, top.p.z] : [0, rim + H * 0.985, 0], r: (top ? 0.24 : q.form === 'box' ? 0.5 : 0.4) * R });
+  const lip = skelOf(k).arms.find((a) => a.kind === 'lip'), tip = over && lip ? skelOf(k).place(lip, 0.99) : null;
+  k.anchor('hat', tip && lip ? { bone: lip.bones[lip.bones.length - 1], at: tip.p.clone().addScaledVector(tip.d, 0.05 * R), up: tip.d, r: 0.2 * R } : { bone: 'Crown', at: top ? [0, top.p.y + top.r[0] * 0.97, top.p.z] : [0, rim + H * 0.985, 0], r: (top ? 0.24 : q.form === 'box' ? 0.5 : 0.4) * R });
   const f = q.form === 'float' ? new Vector3(0, y + 0.2 * R, 1.05 * R) : bellAt(q, 0, 0, 0.72);
   k.anchor('nose', { bone: 'Crown', at: f, up: [0, 0.4, 1] });
   k.anchor('mouth', { bone: 'Body', at: [0, rim + 0.1 * H, 0] });

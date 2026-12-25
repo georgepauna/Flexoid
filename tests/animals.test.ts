@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { SkinnedMesh } from 'three';
 import '../src/node';
-import { Animal, ANIMAL_GROUPS, CLIP_KINDS, CLIP_PLANS, exportAnimal, getSpecies, getWear, listSpecies, WEAR_SLOTS, wearFor } from '../src/animals';
+import { Animal, type AnimalConfig, ANIMAL_GROUPS, CLIP_KINDS, CLIP_PLANS, exportAnimal, getSpecies, getWear, listSpecies, WEAR_SLOTS, wearFor } from '../src/animals';
 
 const meshes = (a: Animal): SkinnedMesh[] => { const out: SkinnedMesh[] = []; a.object.traverse((o) => (o as SkinnedMesh).isSkinnedMesh && out.push(o as SkinnedMesh)); return out; };
 const at = (m: SkinnedMesh) => m.geometry.getAttribute('position').array;
@@ -65,6 +65,18 @@ describe('animals', () => {
     expect(a.leg).toBeLessThan(new Animal({ species: 'dog', detail: 0.3 }).leg * 0.8);
   });
 
+  it('is made from any of its options, whichever breed they are put on', () => {
+    // each of these once stopped it: a box has no arms to be held up, only the runner has a second bone in its tail, and nothing can be tied to a tail that is not there
+    for (const config of [
+      { species: 'jellyfish', breed: 'upsidedown', options: { form: 'box' } },
+      { species: 'eagle', breed: 'seaeagle', options: { tail: 'streamers' } },
+      ...['tailbow', 'tailbell', 'tailribbon'].map((tail) => ({ species: 'monkey', breed: 'capuchin', options: { tail: 'none' }, wear: { tail } })),
+    ] as AnimalConfig[]) {
+      const a = new Animal({ ...config, detail: 0.2 });
+      expect(a.inside.skin.idx.length, JSON.stringify(config)).toBeGreaterThan(1000);
+      a.dispose();
+    }
+  });
   it('goes faster on longer legs, and on from a one-shot into what it ends in', () => {
     const small = new Animal({ species: 'dog', size: 0.5, detail: 0.3 }), big = new Animal({ species: 'dog', size: 1.5, detail: 0.3 });
     expect(big.info('Walk').speed).toBeGreaterThan(small.info('Walk').speed * 1.4);

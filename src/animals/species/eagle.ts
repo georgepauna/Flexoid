@@ -511,7 +511,9 @@ function collar(k: Kit): void {
 }
 /** Two feathers in the middle of the tail that are twice as long as the rest. */
 function streamers(k: Kit, tl: number): void {
-  const a = v3(k.j('Tail1')), b = v3(k.j('Tail2')), e = v3([0, ...birdOf(k.skel).joints.tail[2]]), skin = k.chain(['Tail1', 'Tail2']), end = b.clone().lerp(e, 1.25);
+  // (only the runner's tail has a second bone; the others hold theirs so low that what is twice as long has to trail off behind them, or it would be in the ground)
+  const { tail } = birdOf(k.skel).joints, bones = tail.slice(1).map((_, i) => `Tail${i + 1}`), a = v3(k.j('Tail1')), e = v3([0, ...tail[tail.length - 1]]), two = bones.length > 1, b = two ? v3(k.j('Tail2')) : a.clone().lerp(e, 0.8), skin = k.chain(bones);
+  const end = two ? b.clone().lerp(e, 1.25) : e.clone().sub(a).normalize().multiplyScalar(0.3).add(new Vector3(0, 0, -0.7)).normalize().multiplyScalar(1.1 * e.distanceTo(a)).add(b);
   k.sides((s) => feather(k, 'streamer', { line: [a.clone().add(new Vector3(s * 0.006, 0.004, 0)), b.clone().add(new Vector3(s * 0.016, 0.004, 0)), end.clone().add(new Vector3(s * 0.034, 0.02 * tl, 0))], out: [s * 0.25, 1, 0.3], wide: 0.027, tip: 0.35, fine: 3, cup: 0.2, i: 0, skin: (v) => skin(a.clone().lerp(end, v)) }));
 }
 
