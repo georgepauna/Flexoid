@@ -151,10 +151,6 @@ namespace {
 /** (`WeakMap<APose, …>`: `settle` takes a pose out again) */
 std::unordered_map<const APose*, Named<List<Held>>>& allHeld() { thread_local std::unordered_map<const APose*, Named<List<Held>>> all; return all; }
 void hold(const APose& p, const Str& id, double k, const Opt<Vec3>& at) { if (k > 0) heldOf(p)[id].push_back({min(1.0, k), at}); }
-const LegDef& legOfId(const Skel& s, std::string_view id) {
-  for (const LegDef& l : s.legs) if (l.id == id) return l;
-  throw Refused("no leg " + Str(id));
-}
 /** What a bone has been turned by. */
 Quat turned(const APose& p, std::string_view bone) { const Quat* q = p.turns.get(bone); return q ? *q : Quat(); }
 /** A bone turned by `turn` in the animal's space, on top of what it does; `u` is how the one it hangs on is turned. */
@@ -171,9 +167,13 @@ List<Str> legIds(const APose& p, std::string_view id) {
   }
   return out;
 }
+const LegDef& legDef(const Skel& s, std::string_view id) {
+  for (const LegDef& l : s.legs) if (l.id == id) return l;
+  throw Refused("no leg " + Str(id));
+}
 APose& lift(APose& p, double L, std::string_view id, double k, const LegGo& o) {
   for (const Str& i : legIds(p, id)) {
-    const LegDef& l = legOfId(p.skel, i);
+    const LegDef& l = legDef(p.skel, i);
     hold(p, i, k, p.skel.where(l.toe) + Vec3(o.out * l.side, o.up, o.ahead) * L);
   }
   return p;
@@ -183,21 +183,21 @@ APose& aboard(APose& p, std::string_view id, double k) {
   return p;
 }
 double longOf(const Skel& s, std::string_view id) {
-  const LegDef& l = legOfId(s, id);
+  const LegDef& l = legDef(s, id);
   double long_ = 0;
   for (size_t i = 0; i < l.bones.size(); i++) long_ += s.where(i + 1 < l.bones.size() ? l.bones[i + 1] : l.toe).distanceTo(s.where(l.bones[i]));
   return long_;
 }
 APose& point(APose& p, std::string_view id, double k, const Pointing& o) {
   for (const Str& i : legIds(p, id)) {
-    const LegDef& l = legOfId(p.skel, i);
+    const LegDef& l = legDef(p.skel, i);
     const double r = longOf(p.skel, i) * o.far, c = cos(o.up * DEG);
     hold(p, i, k, p.skel.where(l.bones[0]) + Vec3(cos(o.way * DEG) * c * l.side, sin(o.up * DEG), sin(o.way * DEG) * c) * r);
   }
   return p;
 }
 APose& bring(APose& p, std::string_view id, double k, const V3& at) {
-  for (const Str& i : legIds(p, id)) hold(p, i, k, Vec3(at[0] * legOfId(p.skel, i).side, at[1], at[2]));
+  for (const Str& i : legIds(p, id)) hold(p, i, k, Vec3(at[0] * legDef(p.skel, i).side, at[1], at[2]));
   return p;
 }
 double lowest(const APose& p, double L) {
