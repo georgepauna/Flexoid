@@ -2485,7 +2485,7 @@ void bringMasks() {
       const double tTop = min(0.8, head.m("hatLine") + 0.04);
       const Line top = [=](double th) { return tTop - 0.05 * pow(dth(th), 2.4); };
       // a burnt-through corner on a torn one
-      const Line bot = [=, torn = c.torn()](double th) { return 0.0 + 0.1 * pow(dth(th), 2.6) + (torn ? 0.16 * near(th, FRONT + 0.7, 0.45) : 0); };
+      const Line bot = [=, &c](double th) { return 0.0 + 0.1 * pow(dth(th), 2.6) + (c.torn() ? 0.16 * near(th, FRONT + 0.7, 0.45) : 0); };
       // a shield, not a face: it stands off the nose in one flat curve, with a crease down its middle
       const Ease off = [=, &c](double th, double t) { return max(0.014 * hs + 1.05 * nose(th, t) + 0.01 * hs * near(th, FRONT, 0.5), overHair(c, t, th) + 0.004 * hs); };
       c.loft("main", "head", {.from = bot, .to = top, .cols = 40, .steps = 16, .theta = arc, .offset = along(off), .lipStart = 0.005, .lipEnd = 0.005});
@@ -2533,7 +2533,7 @@ void bringMasks() {
       const double tTop = min(0.75, head.m("hatLine") + 0.02);
       const Line top = [=](double th) { return tTop - (tTop - te - 0.02) * pow(dth(th), 3.2); };
       // a torn shell has lost a corner of its jaw
-      const Line bot = [=, torn = c.torn()](double th) { return 0.025 + (te - 0.07) * pow(dth(th), 3.2) + (torn ? 0.2 * near(th, FRONT - 0.62, 0.5) * (0.8 + 0.2 * sin(th * 31)) : 0); };
+      const Line bot = [=, &c](double th) { return 0.025 + (te - 0.07) * pow(dth(th), 3.2) + (c.torn() ? 0.2 * near(th, FRONT - 0.62, 0.5) * (0.8 + 0.2 * sin(th * 31)) : 0); };
       // a hard shell: it stands off the face in one smooth curve
       const Ease off = [=, &c](double th, double t) { return max(0.0085 * hs + 1.05 * nose(th, t) + 0.006 * hs * near(th, FRONT, 1.0) * (1 - smoothstep(tn, tn + 0.2, t)), overHair(c, t, th) * 1.25 + 0.004 * hs); };
       const double eyeAt = 0.4;
@@ -3562,7 +3562,7 @@ void bringNecks() {
       // one corner hangs down the chest (shorter and ragged-edged on a torn one)
       const double W = 0.62;
       const double lo = t.m("shoulder", c.torn() ? -0.1 : -0.17);
-      const Line edge = [=, torn = c.torn()](double th) { return lerp(n0, lo, pow(near(th, FRONT, W), 1.15)) + (torn ? (0.012 / TL) * sin(th * 31) * near(th, FRONT, W) : 0); };
+      const Line edge = [=, &c](double th) { return lerp(n0, lo, pow(near(th, FRONT, W), 1.15)) + (c.torn() ? (0.012 / TL) * sin(th * 31) * near(th, FRONT, W) : 0); };
       const Ease fall = [=, front = frontLayer(c)](double th, double tt) { return front + 0.006 + ease(th, tt) + 0.004 * sin(th * 13) * smoothstep(n0, lo, tt); };
       c.loft("main", "torso", {.from = edge, .to = n0 + 0.02 / TL, .cols = 18, .steps = 8, .theta = V2{FRONT - W, FRONT + W}, .offset = along(fall), .lipStart = 0.004});
       for (const auto& [d0, d1] : {V2{0.014, 0.022}, V2{0.03, 0.034}, V2{0.042, 0.046}}) {
@@ -3597,7 +3597,7 @@ void bringNecks() {
       // a tube of cloth pulled down off the face: it stands at the nape and slumps in fat rolls onto the chest
       const auto front = [](double th) { return near(th, FRONT, 1.9); };
       const Line n0 = [=, t = &c.t.torso](double th) { return t->m("neckBase", lerp(-0.02, -0.05, front(th))); };
-      const Line top = [=, t = &c.t.torso, torn = c.torn()](double th) { return t->m("neckMid", lerp(0.04, 0.014, front(th)) + (torn ? 0.004 * sin(th * 23) : 0)); };
+      const Line top = [=, t = &c.t.torso, &c](double th) { return t->m("neckMid", lerp(0.04, 0.014, front(th)) + (c.torn() ? 0.004 * sin(th * 23) : 0)); };
       const auto turns = [=](double th) { return 2.5 + front(th); };
       const auto roll = [=](double k, double th) {
         const double f = front(th);

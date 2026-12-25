@@ -54,6 +54,8 @@ export class Tale {
   /** The same now, whichever step it is. */
   hold(...who: Flexoid[]): void {
     for (const f of who) {
+      // (as it is when it is drawn: the shoulders are set as the matrices are made)
+      f.object.updateMatrixWorld(true);
       const n = [...f.object.position.toArray(), ...f.object.quaternion.toArray()];
       for (const b of BONE_NAMES) n.push(...f.getBone(b).position.toArray(), ...f.getBone(b).quaternion.toArray());
       this.all.push(n);
@@ -87,6 +89,8 @@ async function run(): Promise<void> {
   await build({
     entryPoints: ['native/test/world.ts'], bundle: true, platform: 'node', format: 'esm', target: 'node24', outfile: `${OUT}/world.mjs`, external: ['esbuild'], logLevel: 'warning',
     supported: { 'exponent-operator': false },
+    // (that of native/ has a `three` of its own)
+    tsconfig: 'tsconfig.json',
     banner: { js: `{\n${fs.readFileSync('scripts/dev/pow.mjs', 'utf8')}}\nimport { createRequire as requireOf } from 'node:module';\nconst require = requireOf(import.meta.url);` },
   });
   const t0 = performance.now(), nameOf = (l: string) => l.slice(l.indexOf('\t') + 1).split(/ \S+:[0-9a-f]{12}/)[0];

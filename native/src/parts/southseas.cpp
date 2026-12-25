@@ -336,9 +336,9 @@ void bringLegs() {
       const double L = t.length, B = LAYER.bottom + 0.002, top = t.m("belt", 0.03);
       const int n = 20;
       underBriefs(c, "main");
-      const auto tooth = [=, ragged = c.ragged()](double th) {
+      const auto tooth = [=, &c](double th) {
         const double x = abs(mod((th * n) / TAU + 40, 1) * 2 - 1);
-        return 0.1 * pow(x, 1.7) * (ragged ? 1.5 : 1) + 0.02 * noise1(th * 7);
+        return 0.1 * pow(x, 1.7) * (c.ragged() ? 1.5 : 1) + 0.02 * noise1(th * 7);
       };
       const SkirtOpts shape = ownThigh({.top = t.sOf(top), .hem = c.torn() ? 0.64 : 0.49, .offset = B, .flare = 0.24, .pleats = n, .pleatDepth = 0.009, .hemFn = tooth, .rows = 14, .cols = 120, .lip = 0, .bloom = 0.01, .clear = 0.022, .seat = 0.07, .whole = true});
       skirt(c, "second", shape);

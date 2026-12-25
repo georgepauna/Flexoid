@@ -11,7 +11,13 @@ using A = ClipContext;
 
 namespace {
 
-/** `x.toFixed(digits)`: to the nearest, a half away from nought. */
+double wild(double n) { const double s = sin(n * 78.23 + 1.7) * 43758.5; return s - floor(s); }
+/** Points of the plan's own list of joints: the neck, from its root. */
+List<V3> neckOf(const Kit& k) { return mapped(k.skel.roles.neck, [&](const Str& b) { return k.j(b); }); }
+void put(Floats& to, int at, const Vec3& p) { for (int e = 0; e < 3; e++) to[at + e] = float(p[e]); }
+
+}  // namespace
+
 Str fixed(double x, int digits) {
   const double by = digits == 3 ? 1000 : 100, a = abs(x), y = a * by, whole = floor(y), rest = y - whole;
   const double n = rest > 0.5 || (rest == 0.5 && std::fma(a, by, -y) >= 0) ? whole + 1 : whole;
@@ -19,12 +25,6 @@ Str fixed(double x, int digits) {
   std::snprintf(out, sizeof out, "%s%.*f", x < 0 ? "-" : "", digits, n / by);
   return out;
 }
-double wild(double n) { const double s = sin(n * 78.23 + 1.7) * 43758.5; return s - floor(s); }
-/** Points of the plan's own list of joints: the neck, from its root. */
-List<V3> neckOf(const Kit& k) { return mapped(k.skel.roles.neck, [&](const Str& b) { return k.j(b); }); }
-void put(Floats& to, int at, const Vec3& p) { for (int e = 0; e < 3; e++) to[at + e] = float(p[e]); }
-
-}  // namespace
 
 // ---- a table of them ---------------------------------------------------------------------------------------------------------------------------
 double Family::headOf(const Traits& t) const {

@@ -3505,5 +3505,16 @@ const Named<FlexoidConfig>& SCIFI_PRESETS() {
 }  // namespace fx::parts
 
 namespace fx {
-void bring_parts_scifi() { parts::bringTops(), parts::bringLegs(), parts::bringBoots(), parts::bringHeadgear(), parts::bringShoulders(), parts::bringHip(), parts::bringBacks(), parts::bringGloves(), parts::bringTrunk(), parts::bringLimbs(); }
+void bring_parts_scifi() {
+  parts::bringTops();
+  parts::bringLegs();
+  parts::bringBoots();
+  parts::bringHeadgear();
+  parts::bringShoulders();
+  parts::bringHip();
+  parts::bringBacks();
+  parts::bringGloves();
+  parts::bringTrunk();
+  parts::bringLimbs();
 }
+}  // namespace fx

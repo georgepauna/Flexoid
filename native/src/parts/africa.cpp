@@ -276,7 +276,7 @@ void bring() {
       // the collar
       c.loft("dark", t, {
         .from = [=](double th) { return neck(th) - 0.014 / L; },
-        .to = [&t, torn = c.torn()](double th) { return t.m("neckBase", torn ? 0.03 : 0.062 - 0.016 * near(th, FRONT, 0.6)); },
+        .to = [&t, &c](double th) { return t.m("neckBase", c.torn() ? 0.03 : 0.062 - 0.016 * near(th, FRONT, 0.6)); },
         .steps = 6,
         .theta = V2{FRONT + 0.2, FRONT + TAU - 0.2},
         .offset = [=](double k) { return lerp(O, 0.021, k) + 0.005 * sin(PI * k); },
@@ -485,8 +485,8 @@ void bring() {
       const Tube& t = c.t.torso;
       const double L = t.length, B = LAYER.bottom + 0.002, top = t.m("belt", 0.045);
       underBriefs(c, "cord");
-      const auto tooth = [ragged = c.ragged()](double n, double s) {
-        return [=](double th) { return (0.045 * abs(mod((th * n) / TAU + 40, 1) * 2 - 1) + 0.022 * noise1(th * 11 + s)) * (ragged ? 1.8 : 1); };
+      const auto tooth = [&c](double n, double s) {
+        return [=, &c](double th) { return (0.045 * abs(mod((th * n) / TAU + 40, 1) * 2 - 1) + 0.022 * noise1(th * 11 + s)) * (c.ragged() ? 1.8 : 1); };
       };
       const SkirtOpts shape = ownThigh({.top = t.sOf(top), .hem = c.torn() ? 0.6 : 0.43, .offset = B, .flare = 0.36, .pleats = 24, .pleatDepth = 0.014, .hemFn = tooth(30, 1), .rows = 16, .cols = 120, .lip = 0, .bloom = 0.012, .clear = 0.022, .seat = 0.07, .whole = true});
       skirt(c, "main", shape);

@@ -683,14 +683,16 @@ void lock(Ctx& c, const Scalp& s, const LockSpec& o, const Str& channel) {
     hh.push_back(hi);
   }
   const Skin& hd = c.rigid(Head);
+  // (combing asks a little past the tip: there it is the head's)
+  const auto napeAt = [](const Doubles& far, double f) { const size_t i = toInt(round(f * (double(far.size()) - 1))); return i < far.size() ? far[i] : 0.0; };
   if (guides && channel == "main" && !o.whole) {
     double most = -Infinity;
     for (int i = 0; i <= n; i++) most = max(most, (o.wide ? o.wide(double(i) / n) : o.w * lockW(double(i) / n)) * hs);
-    guides->push_back({.C = C, .N = N, .w = most, .h = hh, .tuft = smoothstep(0.012, 0.026, o.tip - o.drop), .cut = 1, .skin = [=, &c](const Vec3&, double f) { return far[toInt(round(f * n))] > 0 ? napeWeights(c, far[toInt(round(f * n))]) : hd; }});
+    guides->push_back({.C = C, .N = N, .w = most, .h = hh, .tuft = smoothstep(0.012, 0.026, o.tip - o.drop), .cut = 1, .skin = [=, &c](const Vec3&, double f) { const double low = napeAt(far, f); return low > 0 ? napeWeights(c, low) : hd; }});
     return;
   }
   const bool low = std::any_of(far.begin(), far.end(), [](double v) { return v > 0; });
-  const SkinAlong skinAt = low ? SkinAlong([&](const Vec3&, double f) { return far[toInt(round(f * n))] > 0 ? napeWeights(c, far[toInt(round(f * n))]) : hd; }) : SkinAlong(hd);
+  const SkinAlong skinAt = low ? SkinAlong([&](const Vec3&, double f) { const double low = napeAt(far, f); return low > 0 ? napeWeights(c, low) : hd; }) : SkinAlong(hd);
   strand(c.m(channel), C, N, [&](double f) { return (o.wide ? o.wide(f) : o.w * lockW(f)) * hs; }, [&](double, int i) { return hh[i]; }, skinAt, 0.45, thinned(c));
 }
 

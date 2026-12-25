@@ -185,9 +185,9 @@ void bringHats() {
         p.z *= r;
       }});
       // the flaps: long over the ears, short behind
-      const Line low = [line, torn = c.torn()](double th) {
+      const Line low = [line, &c](double th) {
         const double s = max(near(th, FRONT - 1.25, 0.6), near(th, FRONT + 1.25, 0.6));
-        return line - 0.02 - (torn && cos(th) > 0 ? 0.3 : 0.66) * pow(s, 0.45) - 0.2 * near(th, BACK, 1.3);
+        return line - 0.02 - (c.torn() && cos(th) > 0 ? 0.3 : 0.66) * pow(s, 0.45) - 0.2 * near(th, BACK, 1.3);
       };
       const double open = 0.62;
       c.loft("main", "head", {.from = [=](double th) { return max(0.02, low(th)); }, .to = line + 0.01, .rows = 14, .cols = 52, .theta = V2{FRONT + open, FRONT + TAU - open}, .offset = [=](double k, double th) { return g + 0.0015 + 0.003 * hs * noise1(th * 3 + k * 2) + 0.008 * hs * (1 - k); }, .lipStart = 0.005, .tear = false});

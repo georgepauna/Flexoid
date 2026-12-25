@@ -193,7 +193,7 @@ static Fist closeOn(const Rig& rig, Hand hand, const FistGirth& girth) {
 Fist fistOn(const Rig& rig, Hand hand, const FistGirth& girth) {
   struct Fists : std::map<std::array<double, 5>, Fist> {};
   Fists& fists = knownOf<Fists>(rig);
-  const std::array<double, 5> key{double(hand == Hand::R), girth.x0, girth.x1, girth.z0, girth.z1};
+  const std::array<double, 5> key{double(hand == Hand::R), keyFixed(girth.x0, 3), keyFixed(girth.x1, 3), keyFixed(girth.z0, 3), keyFixed(girth.z1, 3)};
   if (const auto had = fists.find(key); had != fists.end()) return had->second;
   // (a thing made to measure, its thickness dragged on a slider, leaves one behind for every place it passes)
   if (fists.size() > 300) fists.clear();

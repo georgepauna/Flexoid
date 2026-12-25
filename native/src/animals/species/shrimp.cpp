@@ -638,7 +638,7 @@ void apron(Kit& k) {
     return part == "shell" ? min(p.z - z0, z1 - p.z, p.y - low - 0.035 * pow(clamp((abs((p.z - (z0 + z1) / 2) / (long_ / 2)) - 0.72) / 0.28, 0, 1), 2)) : -1;
   }, {.even = 1, .hem = "red", .edge = Girth(0.0052, 0.0042)});
   const auto flank = [&](int s, double h, double z, double off) {
-    const Vec3 from(0, h, z), p = k.flesh.hit(from, {s, 0, 0}, 1, true).value_or(from.clone().add(Vec3(s * W, 0, 0)));
+    const Vec3 from(0, h, z), p = k.flesh.hit(from, Vec3(s, 0, 0), 1, true).value_or(from.clone().add(Vec3(s * W, 0, 0)));
     return p.clone().addScaledVector(k.flesh.normal(p.x, p.y, p.z), off);
   };
   const double mid = lerp(z0, z1, 0.5), pw = long_ * 0.27, pb = y - H * 0.2, pt = y + H * 0.36;
@@ -842,7 +842,6 @@ void clubs(Kit& k) {
     const auto at = [&](int i) { return Vec3(J.at[i][0] * s, J.at[i][1], J.at[i][2]); };
     const double c = J.size[s > 0 ? 0 : 1], r = 0.043 * c;
     const Vec3 a = at(0), b = at(1), w = at(2), way = at(4).sub(w), club = w.clone().addScaledVector(way, 0.78 * c);
-    const auto off = [&](double y, double z) { return club.clone().add(Vec3(0, y * r, z * r)).toArray(); };
     info.claws[s > 0 ? 0 : 1] = CrawlerInfo::Claw{club.clone().add(Vec3(0, -r * 0.6, 0)).sub(w), r * 1.05};
     f.limb("arm" + side, 0.012, [&] {
       f.tube({.part = "arm", .bones = {side + "Arm"}, .keys = {{a.clone().lerp(b, -0.1).toArray(), {0.018, 0.022}}, {a.clone().lerp(b, 0.45).toArray(), {0.025, 0.034}}, {a.clone().lerp(b, 0.85).toArray(), {0.024, 0.03}}, {b.clone().lerp(a, -0.04).toArray(), 0.02}}, .k = 0.01});
@@ -1120,7 +1119,7 @@ void props(Kit& k) {
   oval("guestFin", g(0, 0.15, 0.05), {0.012, 0.07, 0.13}, {.rows = 8, .cols = 14, .turn = {10, 0, 0}}, skin);
   oval("guestFin", g(0, -0.145, 0.08), {0.011, 0.05, 0.07}, {.rows = 7, .cols = 10, .turn = {-24, 0, 0}}, skin);
   for (const int s : {1, -1}) {
-    oval("guestFin", g(0.125 * s, -0.035, 0.03), {0.012, 0.045, 0.07}, {.rows = 7, .cols = 10, .turn = {22, 34 * s, 0}}, skin);
+    oval("guestFin", g(0.125 * s, -0.035, 0.03), {0.012, 0.045, 0.07}, {.rows = 7, .cols = 10, .turn = {22, 34.0 * s, 0}}, skin);
     // an eye shut so that it smiles, a cheek, two bars down its side
     k.cord("pupil", filled(7, [&](int i) { const double q = lerp(0.25, PI - 0.25, i / 6.0); return g((0.094 + 0.006 * sin(q)) * s, 0.048 + 0.026 * sin(q), -0.115 + 0.034 * cos(q)); }), Girth(0.0062 * G, 0.0062 * G), skin, {.cols = 5});
     for (const V3& bar : {V3{-0.02, 0.105, 0.117}, V3{0.09, 0.09, 0.102}}) k.cord("guestBar", filled(7, [&](int i) { const double q = lerp(-1, 1, i / 6.0); return g(bar[2] * sqrt(1 - 0.62 * q * q) * s, q * bar[1], bar[0] + 0.02 * q * q); }), Girth(0.004 * G, 0.013 * G), skin, {.cols = 6, .up = Vec3(s, 0, 0)});

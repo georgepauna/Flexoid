@@ -613,5 +613,10 @@ const Named<FlexoidConfig>& KINDRED_PRESETS() {
 }  // namespace fx::parts
 
 namespace fx {
-void bring_parts_kindred() { parts::bringHair(), parts::bringHeads(), parts::bringPattens(), parts::bringOthers(); }
+void bring_parts_kindred() {
+  parts::bringHair();
+  parts::bringHeads();
+  parts::bringPattens();
+  parts::bringOthers();
 }
+}  // namespace fx

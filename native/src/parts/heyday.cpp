@@ -1123,7 +1123,7 @@ void bring() {
       const Fit fit = [=, e = torsoEase(c, 0.8), chest = t.m("chest", 0.04)](double th, double tt) { return O + e(th, tt) + 0.02 * (1 - smoothstep(waist, chest, tt)); };
       underBriefs(c, "main");
       bodice(c, "main", waist, neck, [=](double, double th, double tt) { return fit(th, tt); });
-      const SkirtOpts shape{.top = t.sOf(waist), .hem = c.torn() ? 0.34 : 0.17, .offset = fit(0, waist), .flare = 0.34, .pleats = 9, .pleatDepth = 0.026, .hemFn = [ragged = c.ragged()](double th) { return 0.045 * sin(th * 2 + 0.6) + (ragged ? 0.05 * abs(sin(th * 5)) : 0); }, .rows = 18, .cols = 80, .stiff = 0.1, .clear = 0.05};
+      const SkirtOpts shape{.top = t.sOf(waist), .hem = c.torn() ? 0.34 : 0.17, .offset = fit(0, waist), .flare = 0.34, .pleats = 9, .pleatDepth = 0.026, .hemFn = [&c](double th) { return 0.045 * sin(th * 2 + 0.6) + (c.ragged() ? 0.05 * abs(sin(th * 5)) : 0); }, .rows = 18, .cols = 80, .stiff = 0.1, .clear = 0.05};
       skirt(c, "main", shape);
       skirtLines(c, "ink", shape, pleatLines(shape), {0.02, 0.95}, 0.008);
       // the arms: under the sheet, which hangs from them in a deep fold and ends past the fingers

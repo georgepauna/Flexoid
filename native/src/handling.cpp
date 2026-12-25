@@ -168,7 +168,8 @@ const Pads& padsOf(const Rig& rig, Hand hand, const HandShape& sh) {
   using Key = std::tuple<Hand, double, double, double, double, double, bool, Opt<double>>;
   struct All : std::map<Key, Pads> {};
   All& all = knownOf<All>(rig);
-  const Key key{hand, curl, thumb, sh.oppose, sh.flat, sh.span, sh.lay, sh.index};
+  const auto k3 = [](double x) { return keyFixed(x, 3); };
+  const Key key{hand, k3(curl), k3(thumb), k3(sh.oppose), k3(sh.flat), k3(sh.span), sh.lay, sh.index ? Opt<double>(k3(*sh.index)) : std::nullopt};
   if (const auto had = all.find(key); had != all.end()) return had->second;
   if (all.size() > 2000) all.clear();
   Pose p;
@@ -337,7 +338,7 @@ Grip gripOn(const Rig& rig, Hand hand, const Object3D* thing, const std::shared_
   // (worked out once for a body: a grasp is tried from all sides every frame a hand is on its way. Each grip has its grasp, so that one stays as long as this does)
   struct Made : std::map<std::tuple<const Grasp*, Hand, double, double, double>, Grip> {};
   Made& made = knownOf<Made>(rig);
-  const Made::key_type key{grasp.get(), hand, spin, roll, lift};
+  const Made::key_type key{grasp.get(), hand, keyFixed(spin, 4), keyFixed(roll, 4), lift};
   if (const auto had = made.find(key); had != made.end()) return had->second;
   if (made.size() > 2000) made.clear();
   Grip out{.grasp = grasp, .spin = spin, .roll = roll, .lift = lift, .position = {}, .quaternion = {}, .fingers = {}, .open = {}};

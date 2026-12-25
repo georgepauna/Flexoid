@@ -415,7 +415,7 @@ void bringClothes() {
       const tops::Cut& cut = *line.cut;
       const double hem = t.m("hips", 0.005);
       bodice(c, "main", hem, line, [=](double, double th, double tt) { return fit(th, tt); });
-      const auto tuft = [thin = c.ragged() ? 0.8 : 1](double a, double h) { return (h + 0.0045 * noise1(a * 6 + 2)) * thin; };
+      const auto tuft = [&c](double a, double h) { return (h + 0.0045 * noise1(a * 6 + 2)) * (c.ragged() ? 0.8 : 1); };
       const auto roll = [](double k) { return sqrt(max(0, sin(PI * k))); };
       c.loft("fleece", "torso", {.from = [=](double th) { return hem - (0.016 + 0.006 * noise1(th * 8)) / L; }, .to = hem + 0.014 / L, .cols = 48, .steps = 4, .offset = [=](double k, double th, double tt) { return fit(th, tt) - 0.002 + tuft(th, 0.0085) * roll(k); }, .tear = false});
       c.loft("fleece", "torso", {.from = [=, neck = cut.neck](double th) { return neck(th) - 0.016 / L; }, .to = [=, neck = cut.neck](double th) { return neck(th) + 0.007 / L; }, .cols = 60, .steps = 4, .offset = [=](double k, double th) { return O - 0.001 + tuft(th + 3, 0.0095) * roll(k); }, .tear = false});

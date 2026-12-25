@@ -472,6 +472,9 @@ int Flesh::nearest(double x, double y, double z, const Forms& list, bool trunkOn
 }
 
 Weighed Flesh::weigh(double x, double y, double z, Among list, bool trunkOnly) const {
+  return weighBy ? weighBy(x, y, z, list.of ? *list.of : forms, trunkOnly) : ownWeigh(x, y, z, list, trunkOnly);
+}
+Weighed Flesh::ownWeigh(double x, double y, double z, Among list, bool trunkOnly) const {
   Weighed out;
   return weigh(x, y, z, out, list.of ? *list.of : forms, trunkOnly);
 }
@@ -810,7 +813,8 @@ std::shared_ptr<const FleshMesh> Flesh::mesh(double detail, std::shared_ptr<cons
     const Forms& list = *lists[from[v]];
     Vec3(x, y, z).toArray(out.pos, w * 3);
     normal(x, y, z, n, list).toArray(out.nor, w * 3);
-    weigh(x, y, z, weighed, list, false);
+    if (weighBy) weighed = weighBy(x, y, z, list, false);
+    else weigh(x, y, z, weighed, list, false);
     out.form[w] = static_cast<uint16_t>(weighed.form ? ix[weighed.form] : 0);
     strongest(weighed.skin, &out.si[w * 4], &out.sw[w * 4]);
     const std::string_view cut = dug(x, y, z);

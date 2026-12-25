@@ -134,7 +134,7 @@ void bringClothes() {
       for (const double a : {0.0, PI}) sinew(c, "ink", fit, waist + 0.03 / L, t.m("chest", -0.04), a, 5);
       // the skirt: the fringe is the same skin a little longer, under it
       const SkirtOpts shape = ownThigh({.top = t.sOf(waist), .hem = 0.31, .offset = O, .flare = 0.2, .pleats = 5, .pleatDepth = 0.014, .rows = 18, .cols = 52, .bloom = 0.006, .clear = 0.02, .seat = 0.07});
-      skirt(c, "fringe", shape.with({.hem = shape.hem - 0.06, .offset = O - 0.0015, .hemFn = [more = c.torn() ? 1.3 : 1](double th) { return -0.05 * (1 - zig(th, 0, TAU, 52)) * more; }, .range = V2{fringeFrom(shape, 0.06), 1}}));
+      skirt(c, "fringe", shape.with({.hem = shape.hem - 0.06, .offset = O - 0.0015, .hemFn = [&c](double th) { return -0.05 * (1 - zig(th, 0, TAU, 52)) * (c.torn() ? 1.3 : 1); }, .range = V2{fringeFrom(shape, 0.06), 1}}));
       skirt(c, "main", shape);
       skirt(c, "trim", shape.with({.range = V2{0.925, 0.965}, .extra = 0.0018, .lip = 0}));
       skirt(c, "trim", shape.with({.range = V2{0.865, 0.88}, .extra = 0.0018, .lip = 0}));
@@ -217,7 +217,7 @@ void bringClothes() {
         for (int i = 0; i < 4; i++) strokes(c, "paint", tube, [&](double a, double tt) { return sl(a, tt) + 0.0009; }, {{e0 + (0.022 * i) / AL, e0 + (0.022 * i) / AL, UP + sgn * 0.55, UP + sgn * 1.5}}, {.width = 0.0085, .taper = false, .n = 6});
       });
       const SkirtOpts shape = hipLength({.top = t.sOf(waist), .hem = c.d.hipY - 0.2, .offset = O, .flare = 0.07, .pleats = 4, .pleatDepth = 0.008, .hemFn = [](double th) { return 0.045 * pow(abs(cos(th)), 3) * -1; }, .cols = 52, .bloom = 0.006});
-      skirt(c, "fringe", shape.with({.hem = shape.hem - 0.055, .offset = O - 0.0015, .hemFn = [hem = shape.hemFn, more = c.torn() ? 0.06 : 0.045](double th) { return hem(th) - more * (1 - zig(th, 0, TAU, 52)); }, .range = V2{fringeFrom(shape, 0.055), 1}}));
+      skirt(c, "fringe", shape.with({.hem = shape.hem - 0.055, .offset = O - 0.0015, .hemFn = [hem = shape.hemFn, &c](double th) { return hem(th) - (c.torn() ? 0.06 : 0.045) * (1 - zig(th, 0, TAU, 52)); }, .range = V2{fringeFrom(shape, 0.055), 1}}));
       skirt(c, "main", shape);
       // the sides open from the hip down
       skirtLines(c, "ink", shape, {0, PI}, {0.35, 1}, 0.014);
@@ -476,7 +476,7 @@ void bringClothes() {
         }
         // the cuff, and the fringe under it
         const double ch = s.top - 0.055;
-        if (!(c.torn() && sgn > 0)) shaft(sh, "cuff", [](double k) { return 0.0022 + 0.004 * k; }, {.from = leg.m("ankle", -ch - 0.006), .to = [=, leg = &leg, left = c.ragged() ? 0.7 : 1](double th) { return leg->m("ankle", -ch + (0.03 + 0.045 * zig(th, 0, TAU, 26)) * left); }, .cols = 26, .steps = 3, .lipStart = 0, .tear = false});
+        if (!(c.torn() && sgn > 0)) shaft(sh, "cuff", [](double k) { return 0.0022 + 0.004 * k; }, {.from = leg.m("ankle", -ch - 0.006), .to = [=, leg = &leg, &c](double th) { return leg->m("ankle", -ch + (0.03 + 0.045 * zig(th, 0, TAU, 26)) * (c.ragged() ? 0.7 : 1)); }, .cols = 26, .steps = 3, .lipStart = 0, .tear = false});
         shaftBand(sh, "cuff", ch, s.top + 0.004, 0.0016, 0.0044, {.steps = 4});
         shaftBand(sh, "bead", ch + 0.004, ch + 0.016, 0.006, 0.0018, {.steps = 2});
       });

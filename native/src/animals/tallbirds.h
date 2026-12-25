@@ -144,6 +144,9 @@ void drawn(Spot& p, const Barb& b, double much = 1);
 /** Bars across a feather, `n` of them, `fill` of the way dark: 0 or 1. */
 double bars(const Barb& b, double n, double fill = 0.45, double slant = 0.18);
 
+/** `x.toFixed(digits)`, 2 or 3 of them: to the nearest, a half away from nought. What a feather's vertices are tagged with (`~kind~i~v~u`). */
+Str fixed(double x, int digits);
+
 // ---- plumes ------------------------------------------------------------------------------------------------------------------------------------
 struct LooseOptions {
   Pts line;

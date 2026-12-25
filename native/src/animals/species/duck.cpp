@@ -1512,6 +1512,8 @@ SpeciesDef duck() {
 namespace fx {
 void bring_animals_species_duck() {
   bring_animals_clips_bird();
-  animals::registerSpecies(animals::duck());
+  // (a penguin asks for it too, for the clothes)
+  static const bool once = [] { animals::registerSpecies(animals::duck()); return true; }();
+  (void)once;
 }
 }  // namespace fx

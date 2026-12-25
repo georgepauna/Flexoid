@@ -1019,7 +1019,7 @@ void onTheLegs() {
       const bool slip = c.has("top", "skirted");
       const double B = LAYER.bottom + 0.001;
       constexpr double R = 12;
-      const HemFn fray = [ragged = c.ragged(), torn = c.torn()](double th) { return ragged ? -0.012 - 0.014 * noise1(th * 9 + 3) - (torn ? 0.07 * pow(near(th, BACK + 1.1, 0.55), 2) : 0) : 0; };
+      const HemFn fray = [&c](double th) { return c.ragged() ? -0.012 - 0.014 * noise1(th * 9 + 3) - (c.torn() ? 0.07 * pow(near(th, BACK + 1.1, 0.55), 2) : 0) : 0; };
       constexpr double w = 0.58;
       const SkirtOpts shape{
         .top = y0,
@@ -1113,7 +1113,7 @@ void onTheLegs() {
       trouserLegs(c, "main", leg.m("hip", CLOUT), U, 0.004);
       const double top = torso.m("belt", 0.012), y0 = torso.sOf(top);
       constexpr double R = 12, wf = 0.44, wb = 0.52;
-      const auto rough = [ragged = c.ragged()](double th, double amp) { return ragged ? -amp * (0.5 + 0.5 * noise1(th * 13 + 2)) : 0; };
+      const auto rough = [&c](double th, double amp) { return c.ragged() ? -amp * (0.5 + 0.5 * noise1(th * 13 + 2)) : 0; };
       const SkirtOpts front{
         .top = y0,
         .hem = d.hipY - (c.torn() ? 0.2 : 0.3),
@@ -1695,8 +1695,8 @@ void onTheHead() {
       curtain(c, "main", {.a0 = 60, .top = 0.3, .bottom = [y1 = d.shoulderY + 0.046] { return y1; }, .gap = [=](double a) { return (gap + 0.0012 + 0.014 * smoothstep(100, 165, a)) / hs; }, .thick = 0.005, .hang = 0.2, .rows = 6, .cols = 30});
       constexpr int teeth = 9;
       const double bite = c.torn() ? FRONT + 0.9 : -9;
-      const Line low = [=, t = &t, ragged = c.ragged(), shoulderY = d.shoulderY](double th) {
-        const double side = abs(cos(th)), dag = ragged ? 0.012 * noise1(th * 9) : 0.005 * cos(th * teeth * 2);
+      const Line low = [=, t = &t, shoulderY = d.shoulderY, &c](double th) {
+        const double side = abs(cos(th)), dag = c.ragged() ? 0.012 * noise1(th * 9) : 0.005 * cos(th * teeth * 2);
         return t->tOf(shoulderY - 0.012 + 0.03 * smoothstep(0.35, 1, side) - 0.062 * near(th, FRONT, 0.9) - 0.044 * near(th, BACK, 0.9) - dag + 0.05 * near(th, bite, 0.4));
       };
       const double tNeck = t.m("neckBase", 0.012);
@@ -2012,7 +2012,7 @@ void onTheFace() {
         return nose(th, t) + lips;
       };
       constexpr double tHang = 0.15;
-      const auto drop = [=, ragged = c.ragged(), torn = c.torn()](double th) { return (0.03 + 0.085 * pow(near(th, FRONT, 1.15), 1.5)) * hs * (torn ? 1 - 0.8 * near(th, FRONT - 0.95, 0.7) : 1) + (ragged ? 0.014 * hs * noise1(th * 11 + 4) : 0); };
+      const auto drop = [=, &c](double th) { return (0.03 + 0.085 * pow(near(th, FRONT, 1.15), 1.5)) * hs * (c.torn() ? 1 - 0.8 * near(th, FRONT - 0.95, 0.7) : 1) + (c.ragged() ? 0.014 * hs * noise1(th * 11 + 4) : 0); };
       // below the jaw the cloth leaves the face and hangs in a point
       const auto place = [=, head = &head](Vec3& p, double th, double t, double extra = 0) {
         if (t >= tHang) return;
@@ -2092,7 +2092,7 @@ void onTheFace() {
       };
       // the outline: swept up to a point beyond each eye, notched over the nose, chipped when it has been through a fight
       const auto up = [=](double th) { return pow(smoothstep(0.5 * W, W, ang(th)), 1.5); };
-      const Line top = [=, torn = c.torn()](double th) { return tEye + 0.105 - 0.03 * up(th) - (torn ? 0.05 * near(th, FRONT + 0.5 * W, 0.16) : 0); };
+      const Line top = [=, &c](double th) { return tEye + 0.105 - 0.03 * up(th) - (c.torn() ? 0.05 * near(th, FRONT + 0.5 * W, 0.16) : 0); };
       const Line bottom = [=](double th) { return tEye - 0.082 + 0.05 * near(th, FRONT, 0.2) + 0.13 * up(th); };
       LoftOpts o{.rows = 5, .cols = 44, .theta = V2{FRONT - W, FRONT + W}, .offset = [=](double, double th, double t) { return gap(th, t); }, .lipStart = 0.003, .lipEnd = 0.003};
       o.from = [=](double th) { return tEye + hole(th); };
@@ -3028,7 +3028,7 @@ void roundTheNeck() {
         const double top = t.m("neckBase", 0.012 - 0.043 * i), len = (0.062 + 0.006 * i) / L, w = 0.3 - 0.035 * i;
         const auto frill = [=](double th) { return 0.5 + 0.5 * cos((th - FRONT) * (30 - 3 * i) + i * 1.3); };
         c.loft("main", "torso", {
-          .from = [=](double th) { return top - len * (1 - 0.3 * pow(abs(th - FRONT) / w, 2) + 0.05 * frill(th) + (torn ? 0.2 * noise1(th * 23) : 0)); },
+          .from = [=, &c](double th) { return top - len * (1 - 0.3 * pow(abs(th - FRONT) / w, 2) + 0.05 * frill(th) + (c.torn() ? 0.2 * noise1(th * 23) : 0)); },
           .to = top,
           .cols = 28,
           .steps = 5,
@@ -3068,7 +3068,7 @@ void roundTheNeck() {
       // a plate collar: low over the breastbone and the nape, high under the chin
       const auto lower = [=](double th) { return t->m("neckBase", -0.036 - 0.04 * pow(abs(sin(th)), 2.4)); };
       const double upper = t->m("neckMid", 0.012);
-      const auto off = [=, ragged = c.ragged()](double k, double th) { return lerp(g, 0.011, smoothstep(0.15, 0.75, k)) + 0.004 * pow(max(0, sin(th)), 8) * (1 - k) + (ragged ? -0.004 * exp(-pow(angDiff(th, FRONT + 0.5) / 0.14, 2) - pow((k - 0.35) / 0.2, 2)) : 0); };
+      const auto off = [=, &c](double k, double th) { return lerp(g, 0.011, smoothstep(0.15, 0.75, k)) + 0.004 * pow(max(0, sin(th)), 8) * (1 - k) + (c.ragged() ? -0.004 * exp(-pow(angDiff(th, FRONT + 0.5) / 0.14, 2) - pow((k - 0.35) / 0.2, 2)) : 0); };
       c.loft("main", "torso", {.from = lower, .to = upper, .cols = 30, .steps = 9, .offset = off, .warp = [=](Vec3& p) { clear(p); }});
       // rolled edges top and bottom, and a lame line between collar and yoke
       piping(c, "trim", *t, [&](double f) { return V2{upper, f * TAU}; }, 0.0115, 0.0048, 30, 6);

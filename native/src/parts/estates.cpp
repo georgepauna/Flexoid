@@ -332,7 +332,7 @@ void bringCopeAndHood() {
       // down over the shoulders
       const Yoke y = yokeOn(c, 0.008);
       const double n = 11;
-      const Line low = [=, &t, ragged = c.ragged(), torn = c.torn()](double th) { return t.m("neckBase", -0.082 - 0.03 * near(th, FRONT, 0.9) - 0.022 * near(th, BACK, 0.9) - (ragged ? 0.016 * noise1(th * 8) : 0.004 * cos(th * n)) + (torn ? 0.045 * near(th, FRONT + 1.0, 0.5) : 0)); };
+      const Line low = [=, &t, &c](double th) { return t.m("neckBase", -0.082 - 0.03 * near(th, FRONT, 0.9) - 0.022 * near(th, BACK, 0.9) - (c.ragged() ? 0.016 * noise1(th * 8) : 0.004 * cos(th * n)) + (c.torn() ? 0.045 * near(th, FRONT + 1.0, 0.5) : 0)); };
       c.loft("main", t, {
         .from = low,
         .to = 1,
@@ -454,7 +454,7 @@ void bringSlashed() {
           const double a0 = balloons[b].from, a1 = balloons[b].to, big = balloons[b].big;
           const int n = balloons[b].n;
           const double w = (TAU / n) * 0.36;
-          const auto swell = [=, slack = c.torn() && sgn < 0 ? 0.6 : 1.0](double k) { return 0.003 + big * pow(max(0, sin(PI * clamp(k, 0, 1))), 0.62) * slack; };
+          const auto swell = [=, &c](double k) { return 0.003 + big * pow(max(0, sin(PI * clamp(k, 0, 1))), 0.62) * (c.torn() && sgn < 0 ? 0.6 : 1.0); };
           c.loft("slash", tube, {.from = a0, .to = a1, .cols = n * 4, .steps = 10, .offset = [=](double k, double th, double tt) { return sl(th, tt) + swell(k) + 0.0022 * sin(k * 40 + th * 3) * sin(PI * k); }, .tear = false});
           for (int i = 0; i < n; i++) {
             if (c.ragged() && c.rand(i + b * 11 + (sgn > 0 ? 50 : 0)) < 0.16) continue;
@@ -549,7 +549,7 @@ void bringPlainPeople() {
       const double L = t.length, GAP = 0.05;
       const Yoke y = yokeOn(c, 0.0075);
       // square corners in front, straight across behind
-      const Line low = [&t, torn = c.torn()](double th) { return t.m("neckBase", -0.064 - 0.034 * smoothstep(0.35, 0.8, near(th, FRONT, 1.15)) - 0.012 * near(th, BACK, 1.1) + 0.012 * near(th, 0, 0.6) + 0.012 * near(th, PI, 0.6) + (torn ? 0.034 * near(th, FRONT + 0.6, 0.35) : 0)); };
+      const Line low = [&t, &c](double th) { return t.m("neckBase", -0.064 - 0.034 * smoothstep(0.35, 0.8, near(th, FRONT, 1.15)) - 0.012 * near(th, BACK, 1.1) + 0.012 * near(th, 0, 0.6) + 0.012 * near(th, PI, 0.6) + (c.torn() ? 0.034 * near(th, FRONT + 0.6, 0.35) : 0)); };
       const V2 arc{FRONT + GAP, FRONT + TAU - GAP};
       c.loft("main", t, {
         .from = low,

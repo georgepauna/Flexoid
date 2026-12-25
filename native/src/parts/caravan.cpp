@@ -924,5 +924,11 @@ const Named<FlexoidConfig>& CARAVAN_PRESETS() {
 }  // namespace fx::parts
 
 namespace fx {
-void bring_parts_caravan() { parts::bringTops(), parts::bringBreeches(), parts::bringShoes(), parts::bringHats(), parts::bringCarried(); }
+void bring_parts_caravan() {
+  parts::bringTops();
+  parts::bringBreeches();
+  parts::bringShoes();
+  parts::bringHats();
+  parts::bringCarried();
 }
+}  // namespace fx

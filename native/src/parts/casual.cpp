@@ -688,7 +688,7 @@ void bring() {
       torsoStrokes(c, "ink", fit, {{waist + 0.02 / L, t.m("chest", 0.05), 0.36, 0.58}}, {.width = 0.0016, .taper = false, .bow = -0.004});
       // close over the hip and straight to the floor, open up the left side
       const double slit = 0.62, a0 = slit - 0.16 + TAU;
-      const SkirtOpts shape = hipLength({.top = t.sOf(waist), .hem = c.torn() ? 0.3 : 0.03, .offset = O, .flare = 0.06, .pleats = 0, .theta = V2{slit + 0.16, a0}, .hemFn = [frayed = c.ragged()](double th) { return -(frayed ? 0.02 * abs(sin(th * 5)) : 0); }, .cols = 52});
+      const SkirtOpts shape = hipLength({.top = t.sOf(waist), .hem = c.torn() ? 0.3 : 0.03, .offset = O, .flare = 0.06, .pleats = 0, .theta = V2{slit + 0.16, a0}, .hemFn = [&c](double th) { return -(c.ragged() ? 0.02 * abs(sin(th * 5)) : 0); }, .cols = 52});
       skirt(c, "main", shape);
       // above the slit it is whole
       skirt(c, "main", shape.with({.theta = V2{a0 - 0.02, slit + 0.18 + TAU}, .cols = 6, .range = V2{0, 0.42}, .lip = 0}));
@@ -712,7 +712,7 @@ void bring() {
       const double L = t.length, O = LAYER.bottom + 0.001;
       underBriefs(c, "main");
       const double top = t.m("belt", 0.05);
-      const SkirtOpts shape = hipLength({.top = t.sOf(top), .hem = c.d.hipY - c.d.legU - (c.torn() ? -0.1 : 0.05), .offset = O, .flare = -0.12, .pleats = 0, .hemFn = [frayed = c.ragged()](double th) { return -(frayed ? 0.015 * abs(sin(th * 5)) : 0); }, .cols = 48});
+      const SkirtOpts shape = hipLength({.top = t.sOf(top), .hem = c.d.hipY - c.d.legU - (c.torn() ? -0.1 : 0.05), .offset = O, .flare = -0.12, .pleats = 0, .hemFn = [&c](double th) { return -(c.ragged() ? 0.015 * abs(sin(th * 5)) : 0); }, .cols = 48});
       skirt(c, "main", shape);
       band(c, "band", "torso", top - 0.03 / L, top + 0.004 / L, O + 0.001, 0.003);
       skirtLines(c, "ink", shape, {BACK}, {0.78, 1}, 0.012);
@@ -770,8 +770,8 @@ void bring() {
       const double g = gapOf(c, line - 0.03) + 0.006 * hs;
       dome(c, "main", line - 0.02, g, {}, 40, 16);
       // the brim: wider at the sides than fore and aft, a dent in it once it has seen service
-      const auto out = [=, dented = c.ragged()](double k, double th) {
-        const double dent = dented && near(th, FRONT + 2.1, 0.5) > 0 ? 1 - 0.35 * near(th, FRONT + 2.1, 0.5) : 1;
+      const auto out = [=, &c](double k, double th) {
+        const double dent = c.ragged() && near(th, FRONT + 2.1, 0.5) > 0 ? 1 - 0.35 * near(th, FRONT + 2.1, 0.5) : 1;
         return g + 0.001 + (0.05 + 0.012 * abs(cos(th))) * hs * pow(1 - k, 1.15) * dent;
       };
       c.loft("main", "head", {.from = line - 0.085, .to = line - 0.012, .rows = 5, .cols = 40, .offset = out, .lipStart = 0.004});
@@ -1058,7 +1058,7 @@ void bring() {
       if (!c.ragged()) strokes(c, "trim", "torso", [&](double th, double tt) { return fit(th, tt) + 0.0006; }, {{t.m("chest", -0.08), t.m("chest", -0.08), FRONT - 0.9, FRONT + 0.9}, {t.m("chest", -0.1), t.m("chest", -0.1), FRONT - 0.8, FRONT + 0.8}}, {.width = 0.003, .taper = false, .n = 16});
       const SkirtOpts shape{.top = t.sOf(t.m("waist", 0.03)), .hem = 0.56, .offset = O + FULL + 0.005, .flare = 0.01, .pleats = 0, .rows = 24, .cols = 48, .lip = 0, .bloom = 0, .split = 0.07};
       // the fringe is cut in points, and hangs from under the hem
-      skirt(c, "fringe", shape.with({.hem = shape.hem - 0.035, .offset = shape.offset - 0.0015, .hemFn = HemFn([deep = c.ragged() ? 0.02 : 0.05](double th) { return deep * zig(th, 0, TAU, 48); }), .lip = 0}));
+      skirt(c, "fringe", shape.with({.hem = shape.hem - 0.035, .offset = shape.offset - 0.0015, .hemFn = HemFn([&c](double th) { return (c.ragged() ? 0.02 : 0.05) * zig(th, 0, TAU, 48); }), .lip = 0}));
       skirt(c, "main", shape);
       skirt(c, "trim", shape.with({.range = V2{0.3, 0.42}, .extra = 0.006, .lip = 0.003}));
       if (!c.ragged())

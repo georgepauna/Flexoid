@@ -298,7 +298,7 @@ void bring() {
       boundOpening(c, "trim", open, g + 0.002, 0.0042 * hs);
       // the cape over the shoulders, its edge cut in tongues
       const double G = topGap(c) + 0.006, n = 12;
-      const Line edge = [=, &t, cut = c.torn() ? 1.8 : 1](double th) { return t.m("neckBase", -0.105 - 0.022 * abs(sin((th * n) / 2)) * cut - 0.02 * near(th, BACK, 1)); };
+      const Line edge = [=, &t, &c](double th) { return t.m("neckBase", -0.105 - 0.022 * abs(sin((th * n) / 2)) * (c.torn() ? 1.8 : 1) - 0.02 * near(th, BACK, 1)); };
       c.loft("main", "torso", {.from = edge, .to = 1, .rows = 12, .cols = 48, .offset = hoodCape(c, G), .lipStart = 0.004});
       piping(c, "trim", "torso", [&](double f) { return V2{edge(f * TAU) + 0.004 / L, f * TAU}; }, G + 0.0012, 0.0026, 72, 3);
       // the tail, from the point of the hood down between the shoulders (short on a torn one)
@@ -834,7 +834,7 @@ void bring() {
       const int n = c.torn() ? 1 : c.ragged() ? 2 : 3;
       for (int i = 0; i < n; i++) rivets(c, "bell", "torso", lerp(waist + 0.05 / L, neck(FRONT) - 0.045 / L, n > 1 ? i / (n - 1.0) : 0.5), {FRONT}, O + 0.006, 0.011);
       // the skirt: long points all round, a ragged one has lost the ends of some
-      const auto cut = [ragged = c.ragged()](double th) { return -0.11 * pow(abs(sin((th - FRONT) * 4)), 0.8) - (ragged ? 0.03 * abs(noise1(th * 5 + 1)) : 0); };
+      const auto cut = [&c](double th) { return -0.11 * pow(abs(sin((th - FRONT) * 4)), 0.8) - (c.ragged() ? 0.03 * abs(noise1(th * 5 + 1)) : 0); };
       const SkirtOpts shape = hipLength({.top = t.sOf(waist), .hem = c.d.hipY - 0.2, .offset = O + 0.003, .flare = 0.14, .pleats = 0, .hemFn = cut, .rows = 10, .cols = 64});
       skirt(c, "main", shape);
       skirt(c, "alt", shape.with({.theta = HALF, .cols = 32, .extra = 0.0012}));
@@ -954,7 +954,7 @@ void bring() {
       }
       // the collar, cut in long points
       const double G = topGap(c) + 0.006, n = 8;
-      c.loft("alt", "torso", {.from = [=, &t, cut = c.torn() ? 0.5 : 1.4](double th) { return t.m("neckBase", -0.06 - 0.085 * pow(abs(sin((th * n) / 2)), cut)); }, .to = 1, .rows = 12, .cols = 64, .offset = hoodCape(c, G), .lipStart = 0.004});
+      c.loft("alt", "torso", {.from = [=, &t, &c](double th) { return t.m("neckBase", -0.06 - 0.085 * pow(abs(sin((th * n) / 2)), (c.torn() ? 0.5 : 1.4))); }, .to = 1, .rows = 12, .cols = 64, .offset = hoodCape(c, G), .lipStart = 0.004});
     },
   });
 

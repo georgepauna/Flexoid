@@ -1145,7 +1145,7 @@ void bringRobesAndPlates() {
       underBriefs(c, "main");
       bodice(c, "main", waist, neck, O);
       collarTrim(c, "main", neck, O + 0.0008, 0.02);
-      const auto fray = [deep = c.torn() ? 0.07 : 0.035](double th) { return deep * abs(sin(th * 3.5)) + 0.012 * abs(sin(th * 11)); };
+      const auto fray = [&c](double th) { return (c.torn() ? 0.07 : 0.035) * abs(sin(th * 3.5)) + 0.012 * abs(sin(th * 11)); };
       const SkirtOpts shape = ownThigh({.top = t.sOf(waist), .hem = 0.12, .offset = O, .flare = 0.2, .pleats = 5, .pleatDepth = 0.022, .hemFn = fray, .rows = 16, .cols = 48, .bloom = 0.004, .clear = 0.034, .seat = 0.09});
       skirt(c, "main", shape);
       skirtLines(c, "ink", shape, pleatLines(shape), {0.15, 0.9});

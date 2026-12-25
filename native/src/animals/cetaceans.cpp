@@ -280,6 +280,10 @@ void cetFace(Spot& p, const CetShape& s, const Rec<RGB>& c, double lipline, doub
 }
 
 // ---- for what they wear ----------------------------------------------------------------------------------------------------------------------------
+List<V2> times(double r, List<V2> profile) {
+  for (V2& q : profile) q = {q[0] * r, q[1] * r};
+  return profile;
+}
 Mat4 shift(const Mat4& m, double x, double y, double z, double rx, double ry, double rz) {
   Mat4 o = m.clone().multiply(Mat4().makeTranslation(x, y, z));
   if (ry) o.multiply(Mat4().makeRotationY(ry * DEG));

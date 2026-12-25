@@ -427,7 +427,7 @@ void Line::set(APose& p) {
     const int k = min(9, n - m - 1);
     for (int i = 0; i < k; i++) u[n - 1 - i].applyAxisAngle(d[n - 1 - i], a * smoothstep(0, 1, 1 - (i + 0.5) / k));
   }
-  const List<Quat> Q = filled(n, [&](int i) {
+  List<Quat> Q = filled(n, [&](int i) {
     if (roll[i]) u[i].applyAxisAngle(d[i], roll[i] * DEG);
     return frame(d[i], u[i]).multiply(skel.turned[i]);
   });
@@ -437,7 +437,9 @@ void Line::set(APose& p) {
   p.x += at.x - root.x;
   p.y += at.y - root.y;
   p.z += at.z - root.z;
-  put("Body", Q[m]);
+  // (what the pose has turned the body by is the body's alone: the rest of the line stays where it lies)
+  if (const Quat* own = p.turns.get("Body")) Q[m].multiply(*own);
+  p.turns.set("Body", Q[m]);
   for (int i = m + 1; i < n; i++) put(skel.spine[i], from(Q[i - 1], Q[i]));
   for (int i = m - 1; i >= 0; i--) put(skel.spine[i], from(Q[i + 1], Q[i]));
   put("Head", from(Q[n - 1], head));

@@ -744,7 +744,7 @@ void bringHats() {
       c.loft("trim", "head", {.from = [=](double th) { return open(th) - 0.002; }, .to = [=](double th) { return open(th) + 0.055; }, .cols = 36, .steps = 3, .theta = V2{FRONT - 1.06, FRONT + 1.06}, .offset = [=](double k) { return g + 0.004 * hs + 0.0022 * sin(PI * k); }, .lipStart = 0.004, .tear = false});
       // the cape, square-cut: a point before and one behind
       const double G = topGap(c) + 0.006;
-      const auto edge = [t = &t, torn = c.torn(), ragged = c.ragged()](double th) { return t->m("neckBase", -0.088 - 0.062 * pow(near(th, FRONT, 1.05), 1.4) - 0.075 * pow(near(th, BACK, 1.05), 1.4) + (torn ? 0.05 * near(th, 0.6, 0.5) : 0) - (ragged ? 0.008 * noise1(th * 9) : 0)); };
+      const auto edge = [t = &t, &c](double th) { return t->m("neckBase", -0.088 - 0.062 * pow(near(th, FRONT, 1.05), 1.4) - 0.075 * pow(near(th, BACK, 1.05), 1.4) + (c.torn() ? 0.05 * near(th, 0.6, 0.5) : 0) - (c.ragged() ? 0.008 * noise1(th * 9) : 0)); };
       c.loft("main", "torso", {.from = edge, .to = 1, .rows = 14, .cols = 56, .offset = [=](double k) { return lerp(G + 0.006 * sin(PI * k), 0.006, smoothstep(0.55, 0.85, k)); }, .lipStart = 0.005});
       if (!c.ragged()) c.loft("trim", "torso", {.from = [=](double th) { return edge(th) + 0.003 / L; }, .to = [=](double th) { return edge(th) + 0.016 / L; }, .cols = 56, .steps = 2, .offset = [=] { return G + 0.0032; }});
       // the ties, plaited, from the corners of the opening
@@ -815,10 +815,10 @@ void bringHats() {
       const Tube& t = c.t.torso;
       const double hs = c.d.hs, L = t.length, line = lineOf(c), g = gapOf(c, line - 0.03) + 0.005, W = 1.12;
       const auto open = [=](double th) { return lerp(0, line + 0.02, pow(near(th, FRONT, W), 0.7)); };
-      const auto curl = [hs, ragged = c.ragged()](double a, double b) { return (0.0045 + 0.005 * pow(abs(sin(a * 9 + 2 * sin(b * 11)) * cos(b * 13 + sin(a * 7))), 0.6)) * hs * (ragged ? 0.7 : 1); };
+      const auto curl = [hs, &c](double a, double b) { return (0.0045 + 0.005 * pow(abs(sin(a * 9 + 2 * sin(b * 11)) * cos(b * 13 + sin(a * 7))), 0.6)) * hs * (c.ragged() ? 0.7 : 1); };
       dome(c, "main", open, [=](double k, double th, double tt) { return g + curl(th, tt * 2) * smoothstep(0, 0.12, k) + 0.006 * hs * near(th, BACK, 1.6) * (1 - k); }, {}, 72, 28);
       const double G = topGap(c) + 0.006;
-      const auto edge = [t = &t, torn = c.torn()](double th) { return t->m("neckBase", -0.062 - 0.012 * near(th, FRONT, 1) - 0.006 * noise1(th * 6) + (torn ? 0.05 * near(th, 2.6, 0.6) : 0)); };
+      const auto edge = [t = &t, &c](double th) { return t->m("neckBase", -0.062 - 0.012 * near(th, FRONT, 1) - 0.006 * noise1(th * 6) + (c.torn() ? 0.05 * near(th, 2.6, 0.6) : 0)); };
       c.loft("main", "torso", {.from = edge, .to = 1, .rows = 12, .cols = 64, .offset = [=](double k, double th, double tt) { return lerp(G + 0.005 * sin(PI * k), 0.006, smoothstep(0.5, 0.85, k)) + curl(th, tt * 6) * 0.8 * (1 - smoothstep(0.6, 0.9, k)); }, .lipStart = 0.007});
       // the white of the lining, turned out round the face and at the hem
       c.loft("lining", "head", {.from = [=](double th) { return open(th) - 0.03; }, .to = [=](double th) { return open(th) + 0.05; }, .cols = 48, .steps = 6, .theta = V2{FRONT - W + 0.02, FRONT + W - 0.02}, .offset = [=](double k, double th) { return g - 0.002 + (0.0095 + 0.0045 * noise1(th * 13 + k * 3)) * hs * pow(max(0, sin(PI * k)), 0.5); }, .tear = false});

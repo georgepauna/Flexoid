@@ -207,6 +207,10 @@ class Flesh {
   Vec3 normal(const Vec3& p, Among list = {}, bool trunkOnly = false) const { Vec3 n; return normal(p.x, p.y, p.z, n, list, trunkOnly); }
   /** What bones move a point of the skin, and which form it belongs to: the nearest forms, each by how near it is. `trunkOnly` leaves the limbs out, for a strap round the chest. */
   Weighed weigh(double x, double y, double z, Among list = {}, bool trunkOnly = false) const;
+  /** What `weigh` is of itself. */
+  Weighed ownWeigh(double x, double y, double z, Among list = {}, bool trunkOnly = false) const;
+  /** Set: takes the place of `weigh` for all who ask, the mesh too: a lip, a throat, a wing with bones of its own. */
+  Fn<Weighed(double x, double y, double z, const Forms& list, bool trunkOnly)> weighBy;
   /** What is dug out at a point of the skin, if that is what made it ("": nothing). */
   std::string_view dug(double x, double y, double z) const;
   /** The same for a point of the painted skin, to a hair: in what is dug, or on the skin beside it. (`dug` knows it for a vertex, and a line between vertices is the teeth of a saw.) */

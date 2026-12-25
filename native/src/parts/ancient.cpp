@@ -804,7 +804,7 @@ void bringHeadgear() {
       hoop(c, "trim", line - 0.03, line + 0.035, g + 0.0012, 0.003, 40);
       // the guard over the nape sweeps out like the brim of a hat; a dented one has it bent up on one side
       const double W = 1.25;
-      c.loft("main", "head", {.from = line - 0.3, .to = line - 0.015, .rows = 6, .cols = 24, .theta = V2{BACK - W, BACK + W}, .offset = [=](double k, double th) { return g + 0.001 + 0.045 * hs * pow(1 - k, 2) * cos(((th - BACK) / W) * 1.2) * (torn && th > BACK ? 0.5 : 1); }, .lipStart = 0.004});
+      c.loft("main", "head", {.from = line - 0.3, .to = line - 0.015, .rows = 6, .cols = 24, .theta = V2{BACK - W, BACK + W}, .offset = [=, &c](double k, double th) { return g + 0.001 + 0.045 * hs * pow(1 - k, 2) * cos(((th - BACK) / W) * 1.2) * (c.torn() && th > BACK ? 0.5 : 1); }, .lipStart = 0.004});
       piping(c, "trim", "head", [&](double f) { return V2{line - 0.3, BACK - W + 2 * W * f}; }, [&](double th) { return g + 0.001 + 0.045 * hs * cos(((th - BACK) / W) * 1.2) * (torn && th > BACK ? 0.5 : 1); }, 0.0026, 20, 4);
       // cheek pieces in front of the ears, tied under the chin
       for (const double s : {1, -1}) {
@@ -1181,7 +1181,7 @@ void bringMore() {
       }
       // wound round the hips and let fall: to the knee on the left, gathered up higher on the right; a ragged one is shorter, a torn one open at the right hip
       const bool ragged = c.ragged();
-      SkirtOpts shape{.top = t->sOf(lo) + 0.012, .hem = (d.ankleY + d.legL) - 0.05 + (ragged ? 0.06 : 0), .offset = gap + 0.009, .flare = 0.2, .pleats = 6, .pleatDepth = 0.03, .sharp = true, .hemFn = [=](double th) { return -0.13 * near(th, PI - 0.4, 1.4) - (ragged ? 0.025 * abs(sin(th * 5.3)) : 0); }, .cols = 48, .bloom = 0.004, .clear = 0.034, .seat = 0.09};
+      SkirtOpts shape{.top = t->sOf(lo) + 0.012, .hem = (d.ankleY + d.legL) - 0.05 + (ragged ? 0.06 : 0), .offset = gap + 0.009, .flare = 0.2, .pleats = 6, .pleatDepth = 0.03, .sharp = true, .hemFn = [=, &c](double th) { return -0.13 * near(th, PI - 0.4, 1.4) - (c.ragged() ? 0.025 * abs(sin(th * 5.3)) : 0); }, .cols = 48, .bloom = 0.004, .clear = 0.034, .seat = 0.09};
       if (c.torn()) shape.theta = V2{PI - 0.1 + 0.55, PI - 0.1 - 0.55 + TAU};
       skirt(c, "main", shape);
       skirt(c, "trim", shape.with({.range = V2{0.93, 0.985}, .extra = 0.002, .lip = 0}));

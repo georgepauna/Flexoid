@@ -143,7 +143,7 @@ void bring() {
       buttonRow(c, "buttons", t.m("hips", 0.06), t.m("chest", -0.07), 4, FRONT, LAYER.top, 0.004, 5);
       // the tails: two, from the waist seam to the back of the knee, each a little rounded at its foot
       const double W = 0.78;
-      const HemFn foot = [=, ragged = c.ragged()](double th) { return -0.16 * pow(1 - near(th, BACK, W), 1.6) - (ragged ? 0.02 * abs(sin(th * 9)) : 0); };
+      const HemFn foot = [=, &c](double th) { return -0.16 * pow(1 - near(th, BACK, W), 1.6) - (c.ragged() ? 0.02 * abs(sin(th * 9)) : 0); };
       const SkirtOpts shape{.top = t.sOf(hem), .hem = d.hipY - d.legU + (c.torn() ? 0.2 : 0.04), .offset = O, .flare = 0.03, .pleats = 0, .theta = V2{BACK - W, BACK + W}, .hemFn = foot, .cols = 22, .clear = 0.03, .seat = 0.09};
       skirt(c, "main", shape);
       skirtLines(c, "ink", shape, {BACK}, {0.04, 1}, 0.012);

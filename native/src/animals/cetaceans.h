@@ -135,6 +135,8 @@ double lines(const Spot& p, const CetSpot& q, double much = 0.2, double seed = 0
 void cetFace(Spot& p, const CetShape& s, const Rec<RGB>& c, double lipline = 0.6, double deep = 0.011);
 
 // ---- for what they wear ----------------------------------------------------------------------------------------------------------------------------
+/** A profile given in shares of `r`. */
+List<V2> times(double r, List<V2> profile);
 /** A matrix moved and turned in its own terms: degrees about X, then Y, then Z. */
 Mat4 shift(const Mat4& m, double x, double y, double z, double rx = 0, double ry = 0, double rz = 0);
 /** `SweepOpts` with its ends closed, as `strand` has them. */

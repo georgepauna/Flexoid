@@ -1283,7 +1283,7 @@ void bringVillages() {
       bustLines(c, "ink", fit);
       // the skirt of the shirt, its edge cut into thongs: the fringe is the same hide a little longer, under it
       const SkirtOpts shape = hipLength({.top = t.sOf(waist), .hem = c.d.hipY - 0.2, .offset = O, .flare = 0.05, .pleats = 4, .pleatDepth = 0.008, .cols = 48, .bloom = 0.006});
-      const HemFn cut = [deep = c.torn() ? 0.05 : 0.036](double th) { return deep * zig(th, 0, TAU, 48); };
+      const HemFn cut = [&c](double th) { return (c.torn() ? 0.05 : 0.036) * zig(th, 0, TAU, 48); };
       // (it begins a finger above the edge: any higher and it came through the hide in a stride)
       skirt(c, "fringe", shape.with({.hem = shape.hem - 0.03, .offset = O - 0.0015, .hemFn = cut, .range = V2{(shape.top - shape.hem - 0.006) / (shape.top - shape.hem + 0.03), 1}}));
       skirt(c, "main", shape);

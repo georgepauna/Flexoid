@@ -289,7 +289,6 @@ class Moment {
     const At& operator()(int bone) const;
    private:
     const Moment& m;
-    double x, y, z;
     mutable List<Opt<At>> memo;
   };
   Frames frames() const { return Frames(*this); }

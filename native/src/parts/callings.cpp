@@ -111,11 +111,10 @@ void bring() {
       rivets(c, "pearl", t, waist + 0.02 / L, {BACK}, O + 0.0014, 0.004);
       for (int i = 0; i < 6; i++) rivets(c, "pearl", t, lerp(waist + 0.03 / L, neck(BACK) - 0.01 / L, i / 5.0), {BACK}, O + 0.0014, 0.004);
       // the skirt, and the train: longer the nearer to the spine
-      const double train = c.torn() ? 0 : 0.3;
       const SkirtOpts shape{
         .top = t.sOf(waist), .hem = c.torn() ? 0.12 : 0.014, .offset = O + 0.004, .flare = 0.62, .pleats = 14, .pleatDepth = 0.012,
         .hemFn = c.ragged() ? HemFn([](double th) { return -0.02 * abs(sin(th * 5)); }) : HemFn(), .rows = 20, .cols = 64, .stiff = 0.12, .bloom = 0.02,
-        .over = [=](double th, double y) { return O + 0.004 + train * pow(near(th, BACK, 1.2), 1.4) * pow(smoothstep(0.62, 0.0, y), 1.8); }, .clear = 0.05,
+        .over = [=, &c](double th, double y) { return O + 0.004 + (c.torn() ? 0 : 0.3) * pow(near(th, BACK, 1.2), 1.4) * pow(smoothstep(0.62, 0.0, y), 1.8); }, .clear = 0.05,
       };
       skirt(c, "main", shape);
       skirtLines(c, "ink", shape, pleatLines(shape, 2), {0.05, 0.86}, 0.006);

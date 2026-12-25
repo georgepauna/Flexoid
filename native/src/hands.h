@@ -11,6 +11,8 @@ namespace fx {
 
 /** `+x.toFixed(digits)`: the number that is written with so many digits after the point. */
 double toFixed(double x, int digits);
+/** The same to find a thing kept under that text again: "-0.000" is another text than "0.000". What is asked for first decides for all that are written alike. */
+inline double keyFixed(double x, int digits) { const double k = toFixed(x, digits); return x < 0 && k == 0 ? -1e-9 : k; }
 
 /** The finger rotations of a solved hand, to five digits. */
 FingerTurns fingerTurns(Hand hand, const anim::Frame& frame);
