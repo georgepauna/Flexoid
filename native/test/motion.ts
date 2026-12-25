@@ -166,7 +166,7 @@ function head() {
 }
 const shown = (e: Expression) => [e.shown.mouth, e.shown.eyes, e.shown.look.x, e.shown.look.y, FACE_SHAPES.map((s) => e.shown.shapes[s])];
 function worn(to: Notes, n: FaceName): void {
-  to.say('shapes', FACE_SHAPES.map((s) => EXPRESSIONS[n][s] ?? 0));
+  to.say('shapes', FACE_SHAPES.map((s) => (EXPRESSIONS[n] as Record<string, number>)[s] ?? 0));
   for (const side of ['L', 'R'] as const) for (const much of [1, 0.55]) {
     const f = head(), e = new Expression(f.root, 5), log = new Log();
     e.side = side, e.face = n, e.amount = much, e.mood = much < 1 ? 'smug' : 'neutral';
@@ -245,7 +245,7 @@ function carried(to: Notes, key: string, seed: number, wild: number, steps: numb
   }
 }
 const held = (to: Notes, n: (typeof BEARING_NAMES)[number]): void => {
-  to.say('posture', POSTURE.map((p) => BEARINGS[n][p] ?? 0));
+  to.say('posture', POSTURE.map((p) => (BEARINGS[n] as Record<string, number>)[p] ?? 0));
   carried(to, '', 3, 0.4, 30, (b, _, i) => { b.as = n, b.amount = 1.4; if (i === 10) b.side = 'R'; if (i) b.update(0.05); else b.settle(); });
 };
 function borne(to: Notes, run: number): void {

@@ -22,9 +22,9 @@ import { armWithin, clampHip, clipsOwn, forget, handClear, handEnd, handTo, lean
 import { Cast, type Performer } from '../../src/world/perform';
 import { Planter } from '../../src/world/plant';
 import { Ragdoll, type Solid } from '../../src/world/ragdoll';
-import { type Met, meeting, Rooms, steer } from '../../src/world/room';
+import { MEETS, type Met, meeting, Rooms, steer } from '../../src/world/room';
 import { clearView, closeUp, type Framing, overShoulder, twoShot } from '../../src/world/shots';
-import { boxIn, type Mounted, solidWorld } from '../../src/world/solids';
+import { boxIn, type Mounted, SKIN, solidWorld } from '../../src/world/solids';
 import { BODIES, type Body, DT, figure, type Scene, type Tale } from './world';
 
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
@@ -355,6 +355,7 @@ function loads(): Scene[] {
 function solid(): Scene[] {
   return [
     ['solid boxes', (t) => {
+      t.say('sizes', SKIN, MEETS.brush, MEETS.bump);
       const out = (): Hit => ({ t: 0, depth: 0, normal: new Vector3(), by: null });
       const solids: Solid[] = [{ at: v(0, 0, 0), size: v(1, 0.8, 0.6), yaw: 0.4 }, { at: v(0.2, 0.1, 0.1), radius: 0.4, height: 1.2 }, { at: v(-0.3, -0.5, 0), size: v(0.2, 2, 0.9) }];
       for (const [which, s] of solids.entries()) for (let i = 0; i < 6; i++) for (let j = 0; j < 5; j++) for (let k = 0; k < 6; k++) {

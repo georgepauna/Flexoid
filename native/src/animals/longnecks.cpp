@@ -857,8 +857,8 @@ Vec3 above(const List<Vec3>& row, int s, double up) {
 }
 void bedded(Kit& k) {
   k.coverBy = [&k](std::string_view channel, const Pts& line, const CoverOptions& own) {
-    const Str kind = k.opt("humps");
-    const bool humps = own.reach.isValue() && !kind.empty() && kind != "none";
+    // (an animal without that option, the giraffe, counts as humped, as it does in the TypeScript)
+    const bool humps = own.reach.isValue() && k.opt("humps") != "none";
     CoverOptions o = own;
     Pts l = line;
     if (humps) {

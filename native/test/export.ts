@@ -37,19 +37,22 @@ canvas.getContext = function () {
 
 // ---- what a file comes to ----------------------------------------------------------------------------------------------------
 const KIND = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array } as unknown as Record<number, typeof Uint8Array>;
+const MOST = 20000;
 type Piece = [string, string];
 function read(file: ArrayBuffer | object): Piece[] {
   // (as text it has its pictures in it in a browser and in C++; the canvas of src/node.ts gives the exporter none to write, so they are not compared)
   if (!(file instanceof ArrayBuffer)) return [['json', hash(JSON.stringify(file))]];
   const head = new DataView(file), length = head.getUint32(12, true), text = new TextDecoder().decode(new Uint8Array(file, 20, length)), json = JSON.parse(text), bin = file.byteLength > 28 + length ? file.slice(28 + length) : new ArrayBuffer(0);
   const numbers: Data[] = [], pictures: Data[] = [];
-  const array = (name: string, view: number, kind: number) => { const v = json.bufferViews[view]; numbers.push(name, new Uint8Array(bin.slice(v.byteOffset, v.byteOffset + v.byteLength))), numbers.push(new KIND[kind](bin.slice(v.byteOffset, v.byteOffset + (v.byteLength - (v.byteLength % KIND[kind].BYTES_PER_ELEMENT))))); };
+  const array = (name: string, view: number, kind: number) => { const v = json.bufferViews[view]; numbers.push(name, new KIND[kind](bin.slice(v.byteOffset, v.byteOffset + (v.byteLength - (v.byteLength % KIND[kind].BYTES_PER_ELEMENT))))); };
   (json.accessors ?? []).forEach((a: any, i: number) => {
     if (a.sparse) array(`${i} at`, a.sparse.indices.bufferView, a.sparse.indices.componentType), array(`${i} by`, a.sparse.values.bufferView, 5126);
     else array(`${i} ${a.type}`, a.bufferView, a.componentType);
   });
   for (const m of json.images ?? []) { const v = json.bufferViews[m.bufferView]; pictures.push(new Uint8Array(bin, v.byteOffset, v.byteLength)); }
-  return [['json', hash(text)], ['numbers', hash(...numbers)], ['pictures', hash(...pictures)], ['file', hash(new Uint8Array(file))]];
+  // (a file of clips has more arrays than a call takes)
+  const parts = Array.from({ length: Math.ceil(numbers.length / MOST) || 1 }, (_, i): Piece => [`numbers${i || ''}`, hash(...numbers.slice(i * MOST, (i + 1) * MOST))]);
+  return [['json', hash(text)], ...parts, ['pictures', hash(...pictures)], ['file', hash(new Uint8Array(file))]];
 }
 /** Everything about an object that an export moves for a while. */
 function state(root: Object3D): Data[] {

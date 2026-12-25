@@ -422,6 +422,7 @@ void loads(List<Scene>& to) {
 // ---- what is solid -------------------------------------------------------------------------------------------------------------
 void solid(List<Scene>& to) {
   to.push_back({"solid boxes", [](Tale& t) {
+    t.say("sizes", {SKIN, MEETS.brush, MEETS.bump});
     const Solid SOLIDS[] = {{.at = {0, 0, 0}, .size = Vec3(1, 0.8, 0.6), .yaw = 0.4}, {.at = {0.2, 0.1, 0.1}, .radius = 0.4, .height = 1.2}, {.at = {-0.3, -0.5, 0}, .size = Vec3(0.2, 2, 0.9)}};
     for (int which = 0; which < 3; which++) for (int i = 0; i < 6; i++) for (int j = 0; j < 5; j++) for (int k = 0; k < 6; k++) {
       const auto hit = boxIn({.at = {-0.9 + i * 0.35, -0.1 + j * 0.31, -0.8 + k * 0.33}, .size = {0.3, 0.2, 0.5}, .turn = about(Vec3(0.3, 0.8, 0.2).normalize(), i * 0.5 + k * 0.2)}, SOLIDS[which]);

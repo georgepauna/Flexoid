@@ -145,7 +145,8 @@ function hold(to: Notes, who: Who): void {
 const graspNotes = (g: Grasp) => ('handle' in g
   ? ['handle', g.hand ?? 'any', !!g.round, g.handle, g.along ?? [0, 1, 0], g.front ?? [0, 0, 1], g.thick ?? 0.03, !!g.either, g.arc ?? 180]
   : ['spot', g.hand ?? 'any', !!g.round, g.thumb, g.fingers, g.palm, !!g.flat]);
-const howNotes = (h: Handling) => [(h.grasps ?? []).map(graspNotes), h.mouth, h.tip, h.base, h.up, h.level, h.weight, h.mass, h.box ? [h.box.at, h.box.size] : 'no box', h.hangs];
+const howNotes = (h: Handling) => [(h.grasps ?? []).map(graspNotes), h.mouth, h.tip, h.base, h.up, h.level, h.weight, h.mass, h.box ? [h.box.at, h.box.size] : 'no box', h.hangs,
+  Object.entries(h.lies ?? {}).map(([k, l]) => [k, l.base, l.up]), Object.entries(h.spots ?? {}), (h.seats ?? []).map((s) => [s.at, s.turn, s.tuck])];
 const padNotes = (p: Pads) => [p.thumb, p.fingers, p.thumbFaces, p.fingersFace, p.lies, fingers(p.q)];
 const gripNotes = (g: Grip) => [g.spin, g.roll, g.lift, g.position, g.quaternion, fingers(g.fingers), fingers(g.open)];
 const SIZES: P3[] = [[0.02, 0.06, 0.003], [0.21, 0.004, 0.29], [0.03, 0.03, 0.8], [0.08, 0.1, 0.08], [0.3, 0.32, 0.3], [0.06, 0.2, 0.12], [0.004, 0.2, 0.15], [0.15, 0.22, 0.03]];
@@ -386,7 +387,7 @@ function packs(to: Notes): void {
   const data = unpackProps(whole), pack = new PropPack(data), g = data.game.opaque!, r = rng(160);
   to.say('entries', data.props.map((p) => [p.key, p.id, p.hand ?? 1, p.body ?? 1, !!p.whole]), pack.keys);
   to.say('mesh', g.position, g.normal, g.uv, g.index);
-  to.say('atlas', hashOf(data.game.atlas));
+  to.say('atlas', data.game.atlas);
   to.say('near', [0.7, 0.75, 0.9, 0.95, 1].map((hand) => pack.keyFor('cup', hand) ?? 'none'), pack.keyFor('cup', 1, 'redcup') ?? 'none', pack.keyFor('spade') ?? 'none');
   to.say('none', !!pack.make('spade'));
   const other = whole.slice(), later = whole.slice();
@@ -395,7 +396,6 @@ function packs(to: Notes): void {
   to.say('clips', (Object.keys(CLIP_INFO) as ClipName[]).map((n) => [n, clipProps([n]).join(), clipProps([n], true).join()]));
   to.say('several', Array.from({ length: 30 }, () => { const some = [0, 1, 2, 3].map(() => pick(r, Object.keys(CLIP_INFO) as ClipName[])); return clipProps(some, true).join(); }));
 }
-const hashOf = (a: Uint8Array | null | undefined) => (a ? Array.from(a.subarray(0, 4000)) : 'none');
 
 // ---- all of it -------------------------------------------------------------------------------------------------------------
 area('hands', (): Job[] => [

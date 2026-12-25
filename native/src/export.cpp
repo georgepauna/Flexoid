@@ -140,7 +140,8 @@ Prepared prepare(Flexoid& flexoid, const List<Piece>& meshes, bool merge, bool q
   for (const Piece& p : meshes) groups[merge ? sameLook(*p.material) : p.mesh->name].push_back(&p);
   List<Str> names;
   Prepared out;
-  for (const auto& [look, list] : groups) {
+  for (const auto& group : groups) {
+    const List<const Piece*>& list = group.second;
     const Piece& first = *list[0];
     const bool one = list.size() == 1;
     List<int> at{0};
@@ -537,6 +538,7 @@ std::vector<uint8_t> exportGLTF(Flexoid& flexoid, const ExportOptions& options) 
   }
   // Export from the rest pose and with a still face, then put the live pose back.
   Undo undo;
+  undo.push([o = flexoid.object.get()] { o->updateMatrixWorld(true); });
   for (Joint* b : flexoid.bones) undo.push([b, p = b->position, q = b->quaternion, s = b->scale] { b->position = p, b->quaternion = q, b->scale = s; });
   Object3D& root = *flexoid.object;
   flexoid.resetPose();

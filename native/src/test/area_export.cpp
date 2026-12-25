@@ -32,12 +32,17 @@ Said read(const Bytes& file, bool binary = true) {
   const auto of = [](const JsonValue& v, const char* name) { return int(v.find(name)->number); };
   const JsonValue none, *views = json.find("bufferViews");
   const auto all = [&](const char* name) -> const List<JsonValue>& { const JsonValue* v = json.find(name); return (v ? *v : none).list; };
+  Said out{{"json", hash({text})}};
   Pieces numbers, pictures;
+  int parts = 0;
+  const auto part = [&] { out.push_back({"numbers" + (parts ? std::to_string(parts) : Str()), numbers.hash()}), numbers = {}, parts++; };
   const auto array = [&](const Str& name, int view, int kind) {
     const JsonValue& v = views->list[view];
     const size_t size = kind < 5122 ? 1 : kind < 5124 ? 2 : 4, bytes = size_t(of(v, "byteLength"));
     const uint8_t* at = bin + of(v, "byteOffset");
-    numbers.keep(name), numbers.add({at, bytes, 'B'}), numbers.add({at, bytes - bytes % size, "BBBHIIf"[kind - 5120]});
+    // (a file of clips has more arrays than a call takes in JavaScript)
+    if (numbers.all.size() == 20000) part();
+    numbers.keep(name), numbers.add({at, bytes - bytes % size, "BBBHIIf"[kind - 5120]});
   };
   int i = 0;
   for (const JsonValue& a : all("accessors")) {
@@ -51,7 +56,9 @@ Said read(const Bytes& file, bool binary = true) {
     const JsonValue& v = views->list[of(m, "bufferView")];
     pictures.add({bin + of(v, "byteOffset"), size_t(of(v, "byteLength")), 'B'});
   }
-  return {{"json", hash({text})}, {"numbers", numbers.hash()}, {"pictures", pictures.hash()}, {"file", hash({file})}};
+  if (!numbers.all.empty() || !parts) part();
+  out.push_back({"pictures", pictures.hash()}), out.push_back({"file", hash({file})});
+  return out;
 }
 /** Everything about an object that an export moves for a while. */
 Str state(const Object3D& root) {

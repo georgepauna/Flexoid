@@ -76,6 +76,8 @@ void arm(Kit& k, const List<V3>& r, const V2& blade = {0.05, -0.03});
 /** A leg from the hip to the ankle: hip, the middle of the thigh, knee, calf, ankle. */
 void leg(Kit& k, const List<V3>& r, const V2& hip = {0.02, 0});
 
+/** Whether a part is one of these. */
+inline bool isOne(std::string_view part, std::initializer_list<std::string_view> of) { return std::find(of.begin(), of.end(), part) != of.end(); }
 /** Where things are on a body, for the paint, which is told its traits only: the head's own places by `h`, any joint by `j`. */
 struct Places { double hs = 1; Face face; Kit::Local h; Skel skel; V3 j(std::string_view n) const { return skel.j(n); } };
 const Places& places(const Traits& t, Skel (*make)(const Traits& t), Face (*face)(const Traits& t));
