@@ -622,7 +622,7 @@ export function sleeve(k: Kit, arm: ArmInfo, channel: string, a: number, b: numb
 export function band(k: Kit, arm: ArmInfo, channel: string, f: number, o: { off?: number; r: number | [number, number]; cols?: number }): RingPoint[] {
   const s = skelOf(k), n = k.n(o.cols ?? 14), pts = Array.from({ length: n }, (_, j) => s.on(arm, f, (j / n) * 360, o.off ?? 0)), d = s.place(arm, f).d;
   // (a flat band: [how far it stands out, half as wide as it is])
-  sweep(k.sink(channel), pts.map((q) => q.p), o.r instanceof Array ? () => o.r as [number, number] : (o.r as number), s.skinOf(arm, f), { closed: true, cols: 6, up: d });
+  sweep(k.sink(channel), pts.map((q) => q.p), Array.isArray(o.r) ? () => o.r as [number, number] : (o.r as number), s.skinOf(arm, f), { closed: true, cols: 6, up: d });
   return pts;
 }
 /** The frame of a thing held by an arm at `f`: +Y the way the arm goes there, +Z out of its back; `out` lifts it to one side of the arm (over 0 its back, under 0 its suckers). */

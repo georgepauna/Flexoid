@@ -262,7 +262,6 @@ function teethOf(k: Kit): Tooth[] {
 }
 
 // ---- what it wears -------------------------------------------------------------------------------------------------------------------------------
-const M4 = Matrix4, V = Vector3;
 /** Places of the head: `at` in its own size, `H` that size, `z` by the length of a usual snout. */
 const headed = (k: Kit) => { const t = k.traits, H = headOf(t); return { t, H, h: k.local('Head', H), jw: opened(H, k), z: zOf(t), s: k.on('Head'), P: skull(t), lip: (z: number) => lipAt(t, z) }; };
 const WEAR: WearDef[] = [
@@ -270,12 +269,12 @@ const WEAR: WearDef[] = [
     id: 'crocodile-bushhat', label: "Swamp guide's hat", slot: 'head', about: 'Greased felt, one side pinned up, and teeth on the band. They are its own: it changes them twice a year.', for: [ID, 'lizard'],
     channels: { felt: { kind: 'felt', color: '#8a6a45' }, band: { kind: 'leather', color: '#4c3222' }, fang: { kind: 'plastic', color: '#f1e6ca' }, pin: { kind: 'metal', color: '#d3a948' }, feather: { kind: 'cloth', color: '#b5432f' } },
     build(k) {
-      const r = k.need('hat').r * 0.9, m = k.stand('hat', { up: -r * 0.12, scale: r }), s = k.on('Head'), at = (x: number, y: number, z: number) => new V(x, y, z).applyMatrix4(m), dir = (x: number, y: number, z: number) => new V(x, y, z).transformDirection(m);
+      const r = k.need('hat').r * 0.9, m = k.stand('hat', { up: -r * 0.12, scale: r }), s = k.on('Head'), at = (x: number, y: number, z: number) => new Vector3(x, y, z).applyMatrix4(m), dir = (x: number, y: number, z: number) => new Vector3(x, y, z).transformDirection(m);
       // the brim: down before and behind, up on its left
       const brim = (p: Vector3, _a: number, i: number) => { const q = Math.hypot(p.x, p.z), o = Math.max(0, q - 1.02); if (i > 0) p.y += o * o * (p.x > 0 ? 0.95 * (p.x / q) ** 2 : 0.18 * (p.x / q) ** 2) + (p.z > 0 ? -0.12 * o : 0.3 * o * o) * (p.z / q) ** 2; if (p.x > 0) p.x -= o * o * 0.42 * (p.x / q) ** 2; };
       lathed(k, 'felt', [[0.9, 0.05], [1.02, 0.0], [1.4, -0.03], [1.78, -0.03], [1.98, 0.0], [2.02, 0.045], [1.96, 0.075], [1.75, 0.055], [1.4, 0.05], [1.12, 0.07], [1.02, 0.14], [1.0, 0.4], [0.95, 0.78], [0.9, 0.98], [0.8, 1.1], [0.62, 1.1], [0.4, 0.98], [0.2, 0.9], [0.001, 0.88]], m, s, 34, (p, a, i) => { brim(p, a, i); if (p.y > 0.7) p.y -= 0.16 * Math.max(0, 1 - Math.abs(p.x) / 0.42) * (p.y - 0.7) / 0.4 + 0.1 * (p.z < 0 ? 0 : p.z); p.z *= 1.06; });
       lathed(k, 'band', [[1.02, 0.1], [1.075, 0.12], [1.07, 0.34], [1.0, 0.36]], m, s, 30);
-      loop(k, 'pin', m.clone().multiply(new M4().makeTranslation(0.0, 0.23, 1.13)).multiply(new M4().makeRotationX(Math.PI / 2)), 0.15, 0.03 * r, s, 14, 1.25);
+      loop(k, 'pin', m.clone().multiply(new Matrix4().makeTranslation(0.0, 0.23, 1.13)).multiply(new Matrix4().makeRotationX(Math.PI / 2)), 0.15, 0.03 * r, s, 14, 1.25);
       for (const a of [-52, -30, 28, 48]) { const q = a * D, x = Math.sin(q) * 1.07, z = Math.cos(q) * 1.1; k.spike('fang', [at(x, 0.3, z), at(x * 1.05, 0.12, z * 1.05), at(x * 1.02, -0.02 + 0.03 * Math.cos(a), z * 1.02 + 0.02)], r * 0.07, s, { cols: 6, steps: 4 }); }
       // a feather in the side that is turned up, and the stud that holds it there
       k.lock(at(1.0, 0.25, -0.25), dir(0.18, 1, -0.55), { len: r * 1.5, wide: r * 0.27, thick: 0.16, curl: 0.12, belly: 0.55, flat: dir(0, 0.4, 1), skin: s, sink: 'feather', points: 7 });
@@ -289,17 +288,17 @@ const WEAR: WearDef[] = [
       const { H, h, s } = headed(k), E = EYE(k.traits), e = k.b('eyes'), R = 0.036 * H * lerp(1, e, 0.8);
       const mid: Vector3[] = [];
       k.sides((g) => {
-        const c = v3(h((E[0] + 0.004) * g, E[1] + 0.001, E[2])).add(new V(0.62 * g, 0, 0.78).multiplyScalar(R * 0.98)), n = new V(0.62 * g, 0.02, 0.78).normalize(), m = frame(c, n, [0, 1, 0]), out = (a: number, f: number) => { const x = Math.cos(a), y = Math.sin(a), q = 1 / Math.pow(Math.abs(x) ** 3.4 + Math.abs(y) ** 3.4, 1 / 3.4); return [x * q * f * 1.16, y * q * f * (y < 0 ? 0.92 : 0.84) + (y > 0 ? 0.06 * f * Math.abs(x) : 0)]; };
+        const c = v3(h((E[0] + 0.004) * g, E[1] + 0.001, E[2])).add(new Vector3(0.62 * g, 0, 0.78).multiplyScalar(R * 0.98)), n = new Vector3(0.62 * g, 0.02, 0.78).normalize(), m = frame(c, n, [0, 1, 0]), out = (a: number, f: number) => { const x = Math.cos(a), y = Math.sin(a), q = 1 / Math.pow(Math.abs(x) ** 3.4 + Math.abs(y) ** 3.4, 1 / 3.4); return [x * q * f * 1.16, y * q * f * (y < 0 ? 0.92 : 0.84) + (y > 0 ? 0.06 * f * Math.abs(x) : 0)]; };
         // (in the frame's own plane: x across, z up)
-        const ring = (f: number, l: number) => Array.from({ length: 26 }, (_, i) => { const [x, y] = out((i / 26) * Math.PI * 2, f); return new V(x * R, l * R, y * R).applyMatrix4(m); });
+        const ring = (f: number, l: number) => Array.from({ length: 26 }, (_, i) => { const [x, y] = out((i / 26) * Math.PI * 2, f); return new Vector3(x * R, l * R, y * R).applyMatrix4(m); });
         sweep(k.sink('frame'), ring(1, 0), () => [R * 0.12, R * 0.15], s, { closed: true, cols: 7, up: n });
         sheet(k.sink('lens'), 4, 26, (u, v, o) => { const [x, y] = out(u * Math.PI * 2, Math.max(0.01, v) * 0.97); o.set(x * R, R * (0.05 + 0.16 * (1 - v * v)), y * R).applyMatrix4(m); }, () => s, n, true);
-        const inn = new V(-1.1 * R * g, 0, 0.3 * R).applyMatrix4(m), side = new V(1.14 * R * g, 0, 0.34 * R).applyMatrix4(m);
+        const inn = new Vector3(-1.1 * R * g, 0, 0.3 * R).applyMatrix4(m), side = new Vector3(1.14 * R * g, 0, 0.34 * R).applyMatrix4(m);
         mid.push(inn);
         k.bead('hinge', side, [R * 0.13, R * 0.16, R * 0.13], s, { rows: 5, cols: 8 });
         k.cord('frame', [side, v3(h((E[0] + 0.04) * g, E[1] + 0.006, E[2] - 0.045)), v3(h((E[0] + 0.044) * g, E[1] - 0.004, 0.02)), v3(h((E[0] + 0.056) * g, E[1] - 0.034, -0.012))], [R * 0.1, R * 0.15], s);
       });
-      k.cord('frame', [mid[0], mid[0].clone().lerp(mid[1], 0.5).add(new V(0, R * 0.28, R * 0.35)), mid[1]], [R * 0.11, R * 0.13], s);
+      k.cord('frame', [mid[0], mid[0].clone().lerp(mid[1], 0.5).add(new Vector3(0, R * 0.28, R * 0.35)), mid[1]], [R * 0.11, R * 0.13], s);
     },
   },
   {
@@ -307,10 +306,10 @@ const WEAR: WearDef[] = [
     channels: { handle: { kind: 'plastic', color: '#3aa3c4' }, grip: { kind: 'rubber', color: '#f4f1e8' }, bristle: { kind: 'hair', color: '#fbfaf4' }, stripe: { kind: 'hair', color: '#e0604c' }, foam: { kind: 'plastic', color: '#f7fbff' } },
     build(k) {
       const { H, h, jw, s, P, z, lip } = headed(k), v = z(0.35), w = wide(P.top, v).w, y = lip(v) - 0.004, at = (x: number, u = 0, a = 0) => v3(h(x, y + u, v + a + x * 0.12)), c = (a: number) => at(lerp(-w - 0.2, w + 0.085, a), 0.018 * Math.sin(a * 3.1) - 0.02 * (1 - a));
-      sweep(k.sink('handle'), Array.from({ length: 27 }, (_, i) => c(i / 26)), (f) => { const b = f < 0.5 ? lerp(0.0125, 0.0085, smoothstep(0.1, 0.45, f)) : lerp(0.0085, 0.0145, smoothstep(0.72, 0.82, f)); return [b * 0.72 * H, b * 1.2 * H]; }, s, { cols: 10, caps: true, up: new V(0, 1, 0) });
+      sweep(k.sink('handle'), Array.from({ length: 27 }, (_, i) => c(i / 26)), (f) => { const b = f < 0.5 ? lerp(0.0125, 0.0085, smoothstep(0.1, 0.45, f)) : lerp(0.0085, 0.0145, smoothstep(0.72, 0.82, f)); return [b * 0.72 * H, b * 1.2 * H]; }, s, { cols: 10, caps: true, up: new Vector3(0, 1, 0) });
       for (let i = 0; i < 6; i++) loop(k, 'grip', frame(c(0.07 + 0.045 * i), c(0.1 + 0.045 * i).sub(c(0.07 + 0.045 * i)), [0, 1, 0]), 0.0132 * H, 0.0026 * H, s, 12, 0.85);
       // rows of bristles on its head, up against the teeth
-      for (let i = 0; i < 8; i++) for (let j = 0; j < 3; j++) { const q = c(lerp(0.8, 0.985, i / 7)).add(new V(0, 0.006 * H, (j - 1) * 0.0085 * H)); k.cord(i % 3 === 1 ? 'stripe' : 'bristle', [q, q.clone().add(new V(0, 0.014 * H, 0)), q.clone().add(new V(0.002 * (i - 3.5) * 0.3 * H, 0.031 * H, (j - 1) * 0.003 * H))], 0.0046 * H, s, { cols: 5 }); }
+      for (let i = 0; i < 8; i++) for (let j = 0; j < 3; j++) { const q = c(lerp(0.8, 0.985, i / 7)).add(new Vector3(0, 0.006 * H, (j - 1) * 0.0085 * H)); k.cord(i % 3 === 1 ? 'stripe' : 'bristle', [q, q.clone().add(new Vector3(0, 0.014 * H, 0)), q.clone().add(new Vector3(0.002 * (i - 3.5) * 0.3 * H, 0.031 * H, (j - 1) * 0.003 * H))], 0.0046 * H, s, { cols: 5 }); }
       for (let i = 0; i < 11; i++) { const f = hash(i * 3.1), q = wide(P.top, v + (f - 0.4) * 0.12), r = 0.006 + 0.0085 * hash(i * 7.7 + 1); k.bead('foam', h(q.w * (0.99 + 0.03 * hash(i)) + 0.002, y + 0.004 - 0.016 * hash(i * 5.3), v + (f - 0.4) * 0.12), r * H, s, { rows: 6, cols: 9 }); }
       for (const [x, d] of [[w + 0.004, 0.034], [w * 0.98, 0.05]]) k.bead('foam', jw(x, y - d, v - 0.02 + d * 0.5), [0.0058 * H, 0.0095 * H, 0.0058 * H], k.on('Jaw'), { rows: 6, cols: 8 });
     },
@@ -325,30 +324,30 @@ const WEAR: WearDef[] = [
       cap(top[2] ?? top[0], -1);
       if (low[0]) cap(low[0], -1);
       // through the edge of the ear, behind the left eye
-      const e = k.flesh.hit(h(0.05, 0.043, 0.012), [1, 0, 0]) ?? v3(h(0.11, 0.043, 0.012)), m = frame(e.clone().add(new V(0.008 * H, -0.024 * H, 0)), [1, 0.25, 0.1], [0, 1, 0]);
+      const e = k.flesh.hit(h(0.05, 0.043, 0.012), [1, 0, 0]) ?? v3(h(0.11, 0.043, 0.012)), m = frame(e.clone().add(new Vector3(0.008 * H, -0.024 * H, 0)), [1, 0.25, 0.1], [0, 1, 0]);
       loop(k, 'gold', m, 0.027 * H, 0.005 * H, s, 20);
-      k.bead('gold', e.clone().add(new V(0.012 * H, -0.05 * H, 0)), 0.0115 * H, s, { rows: 6, cols: 9 });
-      k.bead('stone', e.clone().add(new V(0.0215 * H, -0.05 * H, 0)), 0.0065 * H, s, { rows: 5, cols: 8 });
+      k.bead('gold', e.clone().add(new Vector3(0.012 * H, -0.05 * H, 0)), 0.0115 * H, s, { rows: 6, cols: 9 });
+      k.bead('stone', e.clone().add(new Vector3(0.0215 * H, -0.05 * H, 0)), 0.0065 * H, s, { rows: 5, cols: 8 });
     },
   },
   {
     id: 'crocodile-boot', label: 'An old boot', slot: 'face', about: 'It was hoping for a fish. It is thinking about it.', for: [ID],
     channels: { boot: { kind: 'leather', color: '#7c4c2c' }, sole: { kind: 'rubber', color: '#2f2822' }, lace: { kind: 'cloth', color: '#e8dcc0' }, eyelet: { kind: 'metal', color: '#c9a95a' }, lining: { kind: 'cloth', color: '#c7a272' } },
     build(k) {
-      const { H, h, s, P, z, lip } = headed(k), v = z(0.375), w = wide(P.top, v).w, u = 0.034 * H, base = v3(h(w * 0.55, lip(v) - 0.006, v)), m = frame(base, [1, -0.28, 0.1], [0, 0.3, 1], u), at = (x: number, y: number, zz: number) => new V(x, y, zz).applyMatrix4(m);
+      const { H, h, s, P, z, lip } = headed(k), v = z(0.375), w = wide(P.top, v).w, u = 0.034 * H, base = v3(h(w * 0.55, lip(v) - 0.006, v)), m = frame(base, [1, -0.28, 0.1], [0, 0.3, 1], u), at = (x: number, y: number, zz: number) => new Vector3(x, y, zz).applyMatrix4(m);
       // held by its shaft, which the teeth press flat; its foot hangs out at the side (y is down the shaft, z the way the toe points)
       const run: [V3, [number, number]][] = [[[0, -0.6, -0.1], [0.42, 0.95]], [[0, 0.6, -0.05], [0.42, 0.95]], [[0, 1.7, 0], [0.8, 0.95]], [[0, 2.5, 0.02], [0.92, 0.96]], [[0, 3.2, 0.12], [0.94, 1.06]], [[0, 3.72, 0.5], [0.92, 1.02]], [[0, 3.9, 1.25], [0.92, 0.72]], [[0, 3.98, 2.0], [0.98, 0.62]], [[0, 4.02, 2.6], [0.92, 0.55]], [[0, 4.06, 3.02], [0.6, 0.38]], [[0, 4.08, 3.14], [0.1, 0.08]]];
-      const c = curve(run.map(([p]) => new V(...p))), n = 30, R = curve(run.map(([, r], i) => new V(i, r[0], r[1])));
-      sweep(k.sink('boot'), Array.from({ length: n + 1 }, (_, i) => c(i / n).applyMatrix4(m)), (f) => { let lo = 0, hi = 1; const len = run.map(([p], i) => (i ? v3(p).distanceTo(v3(run[i - 1][0])) : 0)), all = len.reduce((a, b) => a + b, 0); let at2 = 0, idx = 0; while (idx < run.length - 2 && at2 + len[idx + 1] < f * all) at2 += len[++idx]; const x = idx + clamp((f * all - at2) / (len[idx + 1] || 1), 0, 1); for (let i = 0; i < 18; i++) { const q = (lo + hi) / 2; if (R(q).x < x) lo = q; else hi = q; } const r = R((lo + hi) / 2); return [r.y * u, r.z * u]; }, s, { cols: 14, caps: true, up: new V(1, 0, 0).transformDirection(m) });
+      const c = curve(run.map(([p]) => new Vector3(...p))), n = 30, R = curve(run.map(([, r], i) => new Vector3(i, r[0], r[1])));
+      sweep(k.sink('boot'), Array.from({ length: n + 1 }, (_, i) => c(i / n).applyMatrix4(m)), (f) => { let lo = 0, hi = 1; const len = run.map(([p], i) => (i ? v3(p).distanceTo(v3(run[i - 1][0])) : 0)), all = len.reduce((a, b) => a + b, 0); let at2 = 0, idx = 0; while (idx < run.length - 2 && at2 + len[idx + 1] < f * all) at2 += len[++idx]; const x = idx + clamp((f * all - at2) / (len[idx + 1] || 1), 0, 1); for (let i = 0; i < 18; i++) { const q = (lo + hi) / 2; if (R(q).x < x) lo = q; else hi = q; } const r = R((lo + hi) / 2); return [r.y * u, r.z * u]; }, s, { cols: 14, caps: true, up: new Vector3(1, 0, 0).transformDirection(m) });
       // the sole with its heel, on the side away from the shaft
-      const foot = (f: number, a: number): Vector3 => { const q = lerp(-0.95, 3.2, f), b = 0.98 * Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(f * 2 - 1), 4.5))) * (0.88 + 0.16 * smoothstep(0.35, 0.75, f)); return at(b * a, 0, q); }, dn = new V(0, 1, 0).transformDirection(m);
+      const foot = (f: number, a: number): Vector3 => { const q = lerp(-0.95, 3.2, f), b = 0.98 * Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(f * 2 - 1), 4.5))) * (0.88 + 0.16 * smoothstep(0.35, 0.75, f)); return at(b * a, 0, q); }, dn = new Vector3(0, 1, 0).transformDirection(m);
       for (const [lift, sg] of [[4.42, -1], [4.78, 1]] as const) sheet(k.sink('sole'), 14, 6, (x, y, o) => { const q = foot(y, x * 2 - 1), hl = sg > 0 ? (y < 0.3 ? 0.36 : 0) : 0; o.copy(q).addScaledVector(dn, (lift + hl) * u); }, () => s, dn.clone().multiplyScalar(sg));
       sweep(k.sink('sole'), Array.from({ length: 28 }, (_, i) => { const a = (i / 28) * Math.PI * 2, f = 0.5 - 0.5 * Math.cos(a); return foot(f, Math.sin(a) >= 0 ? 1 : -1).addScaledVector(dn, (4.6 + (f < 0.3 ? 0.18 : 0)) * u); }), (f) => { const q = 0.5 - 0.5 * Math.cos(f * Math.PI * 2); return [(q < 0.3 ? 0.38 : 0.2) * u, 0.1 * u]; }, s, { closed: true, cols: 7, up: dn });
       // eyelets and what is left of the lace
       for (let i = 0; i < 4; i++) for (const x of [1, -1]) k.bead('eyelet', at(x * 0.4, 2.2 + i * 0.42, 0.95 + i * i * 0.075), u * 0.1, s, { rows: 4, cols: 7 });
       for (let i = 0; i < 3; i++) k.cord('lace', [at(-0.4, 2.2 + i * 0.42, 1.0 + i * i * 0.075), at(0, 2.42 + i * 0.42, 1.12 + i * i * 0.09), at(0.4, 2.62 + i * 0.42, 1.0 + (i + 1) ** 2 * 0.075)], u * 0.085, s, { cols: 5 });
       k.cord('lace', [at(0.4, 2.2, 0.95), at(0.7, 2.5, 1.5), at(0.6, 3.3, 1.75), at(0.95, 4.3, 1.8), at(0.85, 5.4, 1.95)], u * 0.08, s, { cols: 5 });
-      loop(k, 'lining', m.clone().multiply(new M4().makeTranslation(0, 1.55, 0)), u * 0.96, u * 0.08, s, 18, 1);
+      loop(k, 'lining', m.clone().multiply(new Matrix4().makeTranslation(0, 1.55, 0)), u * 0.96, u * 0.08, s, 18, 1);
     },
   },
   {
@@ -357,12 +356,12 @@ const WEAR: WearDef[] = [
     build(k) {
       const { H, jw: h, P, z, lip } = headed(k), v = z(0.3), w = wide(P.top, v).w, s = k.on('Jaw'), y = lip(v) - 0.002, u = 0.032 * H, line2 = [[-w - 0.17, -0.035, -0.09], [-w - 0.1, -0.012, -0.055], [-w - 0.03, 0.004, -0.02], [-w * 0.4, 0.004, 0], [w * 0.5, 0.004, 0.005], [w + 0.03, 0.01, 0.012], [w + 0.068, 0.014, 0.022]].map(([a, b, c]) => v3(h(a, y + b, v + c))), c = curve(line2), thick = (f: number) => u * (f < 0.42 ? lerp(0.08, 0.6, f / 0.42) : f < 0.7 ? 0.68 : lerp(0.68, 0.46, (f - 0.7) / 0.3));
       // across the jaws: its tail out on one side, its head on the other, very interested
-      sweep(k.sink('young'), Array.from({ length: 31 }, (_, i) => c(i / 30)), (f) => [thick(f) * 0.86, thick(f)], s, { cols: 10, caps: true, up: new V(0, 1, 0) });
+      sweep(k.sink('young'), Array.from({ length: 31 }, (_, i) => c(i / 30)), (f) => [thick(f) * 0.86, thick(f)], s, { cols: 10, caps: true, up: new Vector3(0, 1, 0) });
       for (const f of [0.1, 0.17, 0.24, 0.31, 0.38, 0.86, 0.94]) loop(k, 'bars', frame(c(f), c(f + 0.02).sub(c(f)), [0, 1, 0]), thick(f) * 0.97, [thick(f) * 0.16, thick(f) * 0.24], s, 12, 0.9);
-      const e = c(1), m = frame(e.clone().add(new V(0.012 * H, 0.004 * H, 0.006 * H)), [0, 1, 0.1], [1, 0.12, 0.42], u), at = (a: number, b: number, d: number) => new V(a, b, d).applyMatrix4(m);
+      const e = c(1), m = frame(e.clone().add(new Vector3(0.012 * H, 0.004 * H, 0.006 * H)), [0, 1, 0.1], [1, 0.12, 0.42], u), at = (a: number, b: number, d: number) => new Vector3(a, b, d).applyMatrix4(m);
       k.bead('young', at(0, 0.12, 0), [u * 0.66, u * 0.52, u * 0.78], s, { rows: 9, cols: 14, turn: [0, 66, 0] });
-      sweep(k.sink('young'), [at(0, 0.1, 0.3), at(0, 0.08, 0.9), at(0, 0.08, 1.5), at(0, 0.1, 1.72)], (f) => [u * lerp(0.36, 0.2, f), u * (f > 0.75 ? 0.34 : lerp(0.52, 0.3, f))], s, { cols: 10, caps: true, up: new V(0, 1, 0).transformDirection(m) });
-      sweep(k.sink('belly'), [at(0, -0.12, 0.1), at(0, -0.1, 0.9), at(0, -0.07, 1.55)], (f) => [u * 0.2, u * lerp(0.46, 0.27, f)], s, { cols: 9, caps: true, up: new V(0, 1, 0).transformDirection(m) });
+      sweep(k.sink('young'), [at(0, 0.1, 0.3), at(0, 0.08, 0.9), at(0, 0.08, 1.5), at(0, 0.1, 1.72)], (f) => [u * lerp(0.36, 0.2, f), u * (f > 0.75 ? 0.34 : lerp(0.52, 0.3, f))], s, { cols: 10, caps: true, up: new Vector3(0, 1, 0).transformDirection(m) });
+      sweep(k.sink('belly'), [at(0, -0.12, 0.1), at(0, -0.1, 0.9), at(0, -0.07, 1.55)], (f) => [u * 0.2, u * lerp(0.46, 0.27, f)], s, { cols: 9, caps: true, up: new Vector3(0, 1, 0).transformDirection(m) });
       for (const x of [1, -1]) {
         k.bead('young', at(x * 0.36, 0.5, 0.22), u * 0.27, s, { rows: 7, cols: 10 });
         k.bead('eye', at(x * 0.45, 0.54, 0.32), u * 0.22, s, { rows: 7, cols: 10 });
@@ -370,8 +369,8 @@ const WEAR: WearDef[] = [
         k.bead('bars', at(x * 0.14, 0.3, 1.62), u * 0.055, s, { rows: 4, cols: 6 });
         // a hand over the lip
         const p = v3(h(w * 1.0 + 0.012, y - 0.008, v + x * 0.03 + 0.005));
-        k.cord('young', [p.clone().add(new V(-0.012 * H, 0.012 * H, 0)), p, p.clone().add(new V(0.002 * H, -0.02 * H, 0))], u * 0.15, s, { cols: 6 });
-        for (const g of [-1, 0, 1]) k.cord('young', [p.clone().add(new V(0.002 * H, -0.017 * H, 0)), p.clone().add(new V(0.003 * H, -0.027 * H, g * 0.006 * H)), p.clone().add(new V(0.002 * H, -0.036 * H, g * 0.009 * H))], u * 0.065, s, { cols: 5 });
+        k.cord('young', [p.clone().add(new Vector3(-0.012 * H, 0.012 * H, 0)), p, p.clone().add(new Vector3(0.002 * H, -0.02 * H, 0))], u * 0.15, s, { cols: 6 });
+        for (const g of [-1, 0, 1]) k.cord('young', [p.clone().add(new Vector3(0.002 * H, -0.017 * H, 0)), p.clone().add(new Vector3(0.003 * H, -0.027 * H, g * 0.006 * H)), p.clone().add(new Vector3(0.002 * H, -0.036 * H, g * 0.009 * H))], u * 0.065, s, { cols: 5 });
       }
     },
   },
@@ -384,7 +383,7 @@ const WEAR: WearDef[] = [
       const to = (_f: number, g: 1 | -1) => (g > 0 ? 132 : 116), T = W * 0.055, grid = rug(k, 'towel', a, b, to, { off: W * 0.03, thick: T, cols: 40, rows: 12, fold: over, hemR: T * 0.55 });
       const C = grid[0].length - 1, strip = (ch: string, e0: number, e1: number) => { const p = (u: number, v: number) => { const j = lerp(e0, e1, v) * C, j0 = Math.min(C - 1, Math.floor(j)), i = u * 12, i0 = Math.min(11, Math.floor(i)), q = grid[i0], r = grid[i0 + 1], m = (x: Edge, y: Edge, f: number) => x.p.clone().lerp(y.p, f), o = m(q[j0], q[j0 + 1], j - j0).lerp(m(r[j0], r[j0 + 1], j - j0), i - i0); return o.addScaledVector(q[j0].n, T * 0.22); }; const mid = grid[6][Math.round(((e0 + e1) / 2) * C)]; sheet(k.sink(ch), 3, 14, (u, v, o) => { o.copy(p(u, v)); }, (q) => { void q; return mid.skin; }, mid.n); };
       for (const [x, y, ch] of [[0.05, 0.12, 'stripe'], [0.15, 0.175, 'second'], [0.205, 0.275, 'stripe'], [0.88, 0.95, 'stripe'], [0.825, 0.85, 'second'], [0.725, 0.795, 'stripe']] as [number, number, string][]) strip(ch, x, y);
-      for (const j of [0, C]) fringe(k, 'thread', grid.map((q) => q[j]).flatMap((q, i, l) => (i + 1 < l.length ? [q, { ...q, p: q.p.clone().lerp(l[i + 1].p, 0.5) }] : [q])), (q) => new V(0, -1, 0).addScaledVector(q.n, 0.12), W * 0.19, W * 0.034);
+      for (const j of [0, C]) fringe(k, 'thread', grid.map((q) => q[j]).flatMap((q, i, l) => (i + 1 < l.length ? [q, { ...q, p: q.p.clone().lerp(l[i + 1].p, 0.5) }] : [q])), (q) => new Vector3(0, -1, 0).addScaledVector(q.n, 0.12), W * 0.19, W * 0.034);
     },
   },
   {
@@ -393,13 +392,13 @@ const WEAR: WearDef[] = [
     build(k) {
       const S = rep(k), a = S.neckEnd - 0.075, b = lerp(S.sOf.Body, S.sOf.Loin, 0.75), W = S.thick((a + b) / 2), T = W * 0.045, g = rug(k, 'cloth', a, b, 180, { off: W * 0.03, thick: T, cols: 44, hem: 'trim', hemR: T * 0.75 }), R = g.length - 1, C = g[0].length - 1;
       const at = (f: number, deg: number, lift = 0): Edge => { const i = clamp(f, 0, 1) * R, i0 = Math.min(R - 1, Math.floor(i)), j = ((((deg + 180) % 360) + 360) % 360) / 360 * C, j0 = Math.min(C - 1, Math.floor(j)), q = g[i0][j0], p = q.p.clone().lerp(g[i0][j0 + 1].p, j - j0).lerp(g[i0 + 1][j0].p.clone().lerp(g[i0 + 1][j0 + 1].p, j - j0), i - i0); return { ...q, p: p.addScaledVector(q.n, lift) }; };
-      const seam = (pts: [number, number][], n = pts.length * 5): Edge[] => { const c = curve(pts.map(([f, r]) => new V(f, r / 300, 0))); return Array.from({ length: n + 1 }, (_, i) => { const q = c(i / n); return at(q.x, q.y * 300, T * 0.12); }); };
+      const seam = (pts: [number, number][], n = pts.length * 5): Edge[] => { const c = curve(pts.map(([f, r]) => new Vector3(f, r / 300, 0))); return Array.from({ length: n + 1 }, (_, i) => { const q = c(i / n); return at(q.x, q.y * 300, T * 0.12); }); };
       // silk over the spine, with a strap and a buckle to draw it in
       const panel = (ch: string, f0: number, f1: number, r0: (f: number) => number, r1: (f: number) => number, lift: number, n = 10) => { const m = at((f0 + f1) / 2, (r0(0.5) + r1(0.5)) / 2), e = (u: number, v: number) => at(lerp(f0, f1, v), lerp(r0(v), r1(v), u), lift); const P = new Float32Array((n + 1) * 15 * 3), G = new Float32Array(P.length), sk: Skin[] = []; for (let i = 0; i <= n; i++) for (let j = 0; j < 15; j++) { const q = e(j / 14, i / n), o = (i * 15 + j) * 3; P.set([q.p.x, q.p.y, q.p.z], o); G.set([q.n.x, q.n.y, q.n.z], o); sk.push(q.skin); } void m; addGrid(k.sink(ch), n + 1, 15, P, (i, j) => sk[i * 15 + j], { hint: G }); };
       panel('silk', 0.02, 0.98, (f) => -46 + 6 * f, (f) => 46 - 6 * f, T * 0.2, R);
       for (const s of [1, -1]) { const q = seam([[0.02, 46 * s], [0.5, 43 * s], [0.98, 40 * s]], 14); belt(k, 'trim', q, T * 1.4, T * 0.35); }
       belt(k, 'silk', seam([[0.7, -40], [0.73, 0], [0.7, 40]], 12).map((q) => ({ ...q, p: q.p.clone().addScaledVector(q.n, T * 0.3) })), W * 0.17, T * 0.5);
-      { const q = at(0.73, 0, T * 1.1), x = new V().crossVectors(q.n, q.d).normalize(); buckle(k, 'gold', { p: q.p, n: q.n }, W * 0.2, x, q.skin); }
+      { const q = at(0.73, 0, T * 1.1), x = new Vector3().crossVectors(q.n, q.d).normalize(); buckle(k, 'gold', { p: q.p, n: q.n }, W * 0.2, x, q.skin); }
       // the lapels: from the neck back and down under the throat
       for (const s of [1, -1]) panel('trim', 0.0, 0.42, (f) => s * lerp(118, 170, f), (f) => s * lerp(150, 176, f), T * 0.35, 8);
       // the arms come out of it
@@ -409,15 +408,15 @@ const WEAR: WearDef[] = [
       const pocket = (s: 1 | -1) => { belt(k, 'trim', seam([[0.46, 78 * s], [0.66, 76 * s]], 8), W * 0.09, T * 0.7); stitch(k, 'button', seam([[0.47, 80 * s], [0.47, 104 * s], [0.65, 102 * s], [0.65, 78 * s]], 26), T * 0.16); };
       pocket(1);
       pocket(-1);
-      { const q = at(0.56, -76, T * 0.4), x = q.d; for (const [dx, l, w] of [[-0.09, 0.3, 0.13], [0.02, 0.4, 0.15], [0.12, 0.28, 0.12]]) k.lock(q.p.clone().addScaledVector(x, dx * W), new V(0, 1, 0).addScaledVector(x, dx).addScaledVector(q.n, 0.25), { len: W * l, wide: W * w, thick: 0.3, belly: 0.35, flat: x, skin: q.skin, sink: 'kerchief' }); }
-      { const n = 17; for (let i = 0; i < n; i++) { const f = i / (n - 1), q = at(lerp(0.32, 0.55, f), 74 + 30 * Math.sin(Math.PI * f), T * 0.7), z = at(lerp(0.32, 0.55, f + 0.03), 74 + 30 * Math.sin(Math.PI * (f + 0.03)), T * 0.7).p.sub(q.p); loop(k, 'gold', frame(q.p, i % 2 ? q.n : new V().crossVectors(q.n, z), z), W * 0.032, W * 0.0095, q.skin, 9, 1.5); } const b0 = at(0.32, 74, T * 0.5); k.bead('gold', b0.p, W * 0.05, b0.skin, { rows: 6, cols: 9 }); const w0 = at(0.555, 79, T * 0.8), wm = frame(w0.p, w0.n, [0, 1, 0]); lathed(k, 'gold', [[0.001, -0.04], [0.14, -0.04], [0.165, 0], [0.14, 0.035], [0.001, 0.05]].map(([x, y]) => [x * W, y * W] as [number, number]), wm, w0.skin, 18); }
+      { const q = at(0.56, -76, T * 0.4), x = q.d; for (const [dx, l, w] of [[-0.09, 0.3, 0.13], [0.02, 0.4, 0.15], [0.12, 0.28, 0.12]]) k.lock(q.p.clone().addScaledVector(x, dx * W), new Vector3(0, 1, 0).addScaledVector(x, dx).addScaledVector(q.n, 0.25), { len: W * l, wide: W * w, thick: 0.3, belly: 0.35, flat: x, skin: q.skin, sink: 'kerchief' }); }
+      { const n = 17; for (let i = 0; i < n; i++) { const f = i / (n - 1), q = at(lerp(0.32, 0.55, f), 74 + 30 * Math.sin(Math.PI * f), T * 0.7), z = at(lerp(0.32, 0.55, f + 0.03), 74 + 30 * Math.sin(Math.PI * (f + 0.03)), T * 0.7).p.sub(q.p); loop(k, 'gold', frame(q.p, i % 2 ? q.n : new Vector3().crossVectors(q.n, z), z), W * 0.032, W * 0.0095, q.skin, 9, 1.5); } const b0 = at(0.32, 74, T * 0.5); k.bead('gold', b0.p, W * 0.05, b0.skin, { rows: 6, cols: 9 }); const w0 = at(0.555, 79, T * 0.8), wm = frame(w0.p, w0.n, [0, 1, 0]); lathed(k, 'gold', [[0.001, -0.04], [0.14, -0.04], [0.165, 0], [0.14, 0.035], [0.001, 0.05]].map(([x, y]) => [x * W, y * W] as [number, number]), wm, w0.skin, 18); }
     },
   },
   {
     id: 'crocodile-plover', label: 'A bird on its back', slot: 'back', about: 'It cleans up, and it shouts when somebody comes. The two have never discussed it.', for: [ID],
     channels: { slate: { kind: 'cloth', color: '#7f93a4' }, black: { kind: 'cloth', color: '#23242b' }, white: { kind: 'cloth', color: '#f7f2e6' }, buff: { kind: 'cloth', color: '#e8b878' }, shank: { kind: 'leather', color: '#6d7f9a' }, eye: { kind: 'eye', color: '#15110f' }, shine: { kind: 'glow', color: '#ffffff' } },
     build(k) {
-      const S = rep(k), sc = 0.105, v = lerp(S.sOf.Fore, S.sOf.Body, 0.6), q = onSkin(k, v, 14), m = frame(q.p, [0.05, 1, 0], [0.55, 0, 0.85], sc), s = q.skin, at = (x: number, y: number, z: number) => new V(x, y, z).applyMatrix4(m), dir = (x: number, y: number, z: number) => new V(x, y, z).transformDirection(m), egg = (ch: string, c: V3, r: V3, tip: number, warp?: (p: Vector3) => void) => { const e = m.clone().multiply(new M4().makeTranslation(...c)).multiply(new M4().makeRotationX(tip * D)).scale(new V(...r)); ball(k.sink(ch), e, s, { rows: 12, cols: k.n(16), warp }); };
+      const S = rep(k), sc = 0.105, v = lerp(S.sOf.Fore, S.sOf.Body, 0.6), q = onSkin(k, v, 14), m = frame(q.p, [0.05, 1, 0], [0.55, 0, 0.85], sc), s = q.skin, at = (x: number, y: number, z: number) => new Vector3(x, y, z).applyMatrix4(m), dir = (x: number, y: number, z: number) => new Vector3(x, y, z).transformDirection(m), egg = (ch: string, c: V3, r: V3, tip: number, warp?: (p: Vector3) => void) => { const e = m.clone().multiply(new Matrix4().makeTranslation(...c)).multiply(new Matrix4().makeRotationX(tip * D)).scale(new Vector3(...r)); ball(k.sink(ch), e, s, { rows: 12, cols: k.n(16), warp }); };
       const lift = 0.2 * k.b('scutes');
       // a plump body with its tail up, buff below, slate above, a black breast band and cap, a white stripe over the eye
       egg('buff', [0, 0.86 + lift, 0], [0.4, 0.4, 0.6], -14, (p) => { if (p.z < 0) p.y += p.z * 0.1; });
@@ -452,19 +451,19 @@ const WEAR: WearDef[] = [
       const seat = (f: number, e: number): Edge => { const q = sad(sit + lerp(-0.8, 0.8, f) * W, e * 56, 0), hollow = 0.1 + 0.42 * Math.pow(Math.abs(f * 2 - 1), 2.6) * (1 - Math.pow(Math.abs(e), 1.5)); return { ...q, p: q.p.addScaledVector(q.n, W * (0.09 + hollow * (1 - 0.8 * e * e))) }; }, R = 14, C = 18, P = new Float32Array((R + 1) * (C + 1) * 3), G = new Float32Array(P.length), sk: Skin[] = [], edge: Edge[] = [];
       for (let i = 0; i <= R; i++) for (let j = 0; j <= C; j++) { const wd = 1 - 0.25 * Math.pow(Math.abs((i / R) * 2 - 1), 2), q = seat(i / R, ((j / C) * 2 - 1) * wd), o = (i * (C + 1) + j) * 3; P.set([q.p.x, q.p.y, q.p.z], o); G.set([q.n.x, q.n.y, q.n.z], o); sk.push(q.skin); if (i === 0) edge.push(q); }
       addGrid(k.sink('seat'), R + 1, C + 1, P, (i, j) => sk[i * (C + 1) + j], { hint: G });
-      const at = (i: number, j: number): Edge => ({ ...edge[0], p: new V(P[(i * (C + 1) + j) * 3], P[(i * (C + 1) + j) * 3 + 1], P[(i * (C + 1) + j) * 3 + 2]), n: new V(G[(i * (C + 1) + j) * 3], G[(i * (C + 1) + j) * 3 + 1], G[(i * (C + 1) + j) * 3 + 2]), skin: sk[i * (C + 1) + j] }), rim = [...Array.from({ length: C }, (_, j) => at(0, j)), ...Array.from({ length: R }, (_, i) => at(i, C)), ...Array.from({ length: C }, (_, j) => at(R, C - j)), ...Array.from({ length: R }, (_, i) => at(R - i, 0))];
+      const at = (i: number, j: number): Edge => ({ ...edge[0], p: new Vector3(P[(i * (C + 1) + j) * 3], P[(i * (C + 1) + j) * 3 + 1], P[(i * (C + 1) + j) * 3 + 2]), n: new Vector3(G[(i * (C + 1) + j) * 3], G[(i * (C + 1) + j) * 3 + 1], G[(i * (C + 1) + j) * 3 + 2]), skin: sk[i * (C + 1) + j] }), rim = [...Array.from({ length: C }, (_, j) => at(0, j)), ...Array.from({ length: R }, (_, i) => at(i, C)), ...Array.from({ length: C }, (_, j) => at(R, C - j)), ...Array.from({ length: R }, (_, i) => at(R - i, 0))];
       sweep(k.sink('leather'), rim.map((q) => q.p.clone().addScaledVector(q.n, -T * 0.6)), [T * 1.2, T * 1.2][0], (_p, f) => rim[Math.round(f * rim.length) % rim.length].skin, { closed: true, cols: 7 });
-      { const a = at(1, C / 2), b = k.on('Body'); k.cord('leather', [a.p.clone().addScaledVector(a.n, -T), a.p.clone().addScaledVector(a.n, W * 0.14), a.p.clone().addScaledVector(a.n, W * 0.24).add(new V(0, 0, W * 0.05))], W * 0.075, b); k.bead('metal', a.p.clone().addScaledVector(a.n, W * 0.28).add(new V(0, 0, W * 0.06)), [W * 0.12, W * 0.06, W * 0.12], b, { rows: 6, cols: 12 }); }
+      { const a = at(1, C / 2), b = k.on('Body'); k.cord('leather', [a.p.clone().addScaledVector(a.n, -T), a.p.clone().addScaledVector(a.n, W * 0.14), a.p.clone().addScaledVector(a.n, W * 0.24).add(new Vector3(0, 0, W * 0.05))], W * 0.075, b); k.bead('metal', a.p.clone().addScaledVector(a.n, W * 0.28).add(new Vector3(0, 0, W * 0.06)), [W * 0.12, W * 0.06, W * 0.12], b, { rows: 6, cols: 12 }); }
       // two girths, stirrups on straps
-      for (const d of [-0.55, 0.6]) { const s0 = mid + d * W, b = band(k, 'leather', s0, { wide: W * 0.16, thick: T, off: W * 0.03 + T * 1.1 }), q = b[Math.round(b.length * 0.29)]; buckle(k, 'metal', q, W * 0.2, new V(0, 1, 0), k.trunkAt(q.p)); }
-      for (const s of [1, -1]) { const l = line(k, [[mid - W * 0.12, 46 * s], [mid - W * 0.16, 80 * s], [mid - W * 0.18, 106 * s]], W * 0.03 + T * 1.6, 9); belt(k, 'leather', l, W * 0.1, T * 0.6); const e = l[l.length - 1], m = frame(e.p.clone().add(new V(0, -W * 0.14, 0)).addScaledVector(e.n, T), [0, 0, 1], [0, 1, 0]); loop(k, 'metal', m, W * 0.13, W * 0.022, e.skin, 16); k.cord('metal', [new V(-W * 0.13, 0, -W * 0.07).applyMatrix4(m), new V(0, 0, -W * 0.09).applyMatrix4(m), new V(W * 0.13, 0, -W * 0.07).applyMatrix4(m)], [W * 0.018, W * 0.05], e.skin); }
+      for (const d of [-0.55, 0.6]) { const s0 = mid + d * W, b = band(k, 'leather', s0, { wide: W * 0.16, thick: T, off: W * 0.03 + T * 1.1 }), q = b[Math.round(b.length * 0.29)]; buckle(k, 'metal', q, W * 0.2, new Vector3(0, 1, 0), k.trunkAt(q.p)); }
+      for (const s of [1, -1]) { const l = line(k, [[mid - W * 0.12, 46 * s], [mid - W * 0.16, 80 * s], [mid - W * 0.18, 106 * s]], W * 0.03 + T * 1.6, 9); belt(k, 'leather', l, W * 0.1, T * 0.6); const e = l[l.length - 1], m = frame(e.p.clone().add(new Vector3(0, -W * 0.14, 0)).addScaledVector(e.n, T), [0, 0, 1], [0, 1, 0]); loop(k, 'metal', m, W * 0.13, W * 0.022, e.skin, 16); k.cord('metal', [new Vector3(-W * 0.13, 0, -W * 0.07).applyMatrix4(m), new Vector3(0, 0, -W * 0.09).applyMatrix4(m), new Vector3(W * 0.13, 0, -W * 0.07).applyMatrix4(m)], [W * 0.018, W * 0.05], e.skin); }
       // a rope round the snout with a knot, one behind the skull, reins along the neck to the horn
       const { H, h, s, z, P: prof } = headed(k), v = z(0.235), w = wide(prof.top, v), ring = k.ring(h(0, w.y, v), [0, 0, 1], 22, 0.007 * H).map((q) => q.p).filter((p) => p.y > h(0, lipAt(k.traits, v) - 0.002, 0)[1]), rr = 0.0088 * H;
       k.cord('rope', [...ring.slice(Math.ceil(ring.length / 2)), ...ring.slice(0, Math.ceil(ring.length / 2))], rr, s, { cols: 7 });
-      k.sides((g2, side) => { void side; const a = v3(h((w.w + 0.01) * g2, lipAt(k.traits, v) + 0.012, v)); k.bead('rope', a, rr * 1.9, s, { rows: 6, cols: 9 }); const cheek = k.flesh.onto(h(0.12 * g2, 0.005, 0.02)), up = line(k, [[0.03, 66 * g2], [S.neckEnd * 0.6, 54 * g2], [S.neckEnd + 0.06, 40 * g2], [mid - W * 0.75, 18 * g2]], rr * 1.3, 18); k.cord('rope', [a, a.clone().lerp(cheek.p, 0.5).add(new V(0.012 * g2 * H, 0.004 * H, 0)), cheek.p.clone().addScaledVector(cheek.n, rr * 1.2)], rr, s, { cols: 7 }); k.cord('rope', [cheek.p.clone().addScaledVector(cheek.n, rr * 1.2), ...up.map((q) => q.p), at(1, C / 2).p.clone().addScaledVector(at(1, C / 2).n, W * 0.12).add(new V(g2 * W * 0.07, 0, 0))], rr, (p) => k.skinAt(p), { cols: 7 }); });
+      k.sides((g2, side) => { void side; const a = v3(h((w.w + 0.01) * g2, lipAt(k.traits, v) + 0.012, v)); k.bead('rope', a, rr * 1.9, s, { rows: 6, cols: 9 }); const cheek = k.flesh.onto(h(0.12 * g2, 0.005, 0.02)), up = line(k, [[0.03, 66 * g2], [S.neckEnd * 0.6, 54 * g2], [S.neckEnd + 0.06, 40 * g2], [mid - W * 0.75, 18 * g2]], rr * 1.3, 18); k.cord('rope', [a, a.clone().lerp(cheek.p, 0.5).add(new Vector3(0.012 * g2 * H, 0.004 * H, 0)), cheek.p.clone().addScaledVector(cheek.n, rr * 1.2)], rr, s, { cols: 7 }); k.cord('rope', [cheek.p.clone().addScaledVector(cheek.n, rr * 1.2), ...up.map((q) => q.p), at(1, C / 2).p.clone().addScaledVector(at(1, C / 2).n, W * 0.12).add(new Vector3(g2 * W * 0.07, 0, 0))], rr, (p) => k.skinAt(p), { cols: 7 }); });
       { const l = line(k, [[0.045, 96], [0.045, 40], [0.045, 0], [0.045, -40], [0.045, -96]], rr, 18); k.cord('rope', l.map((q) => q.p), rr, s, { cols: 7 }); }
       // the fare, hung on behind
-      { const q = sad(mid + W * 0.86, 58, W * 0.14), m = frame(q.p, [0, -1, 0], q.d.clone().negate(), W * 0.52), a = (x: number, y: number, zz: number) => new V(x, y, zz).applyMatrix4(m); k.cord('rope', [a(0, -0.55, 0), a(0.05, -0.25, 0), a(0, 0.05, 0)], W * 0.018, q.skin); sweep(k.sink('fish'), [0, 0.2, 0.5, 0.9, 1.25, 1.45].map((y) => a(0, y, 0)), (f) => { const r = f < 0.3 ? lerp(0.12, 0.3, f / 0.3) : lerp(0.3, 0.05, (f - 0.3) / 0.7); return [r * 0.45 * W * 0.52, r * W * 0.52]; }, q.skin, { cols: 10, caps: true, up: q.n }); for (const x of [1, -1]) k.lock(a(0, 1.38, 0), new V(0, -1, 0).addScaledVector(q.d, x * 0.7), { len: W * 0.2, wide: W * 0.065, thick: 0.25, flat: q.d, skin: q.skin, sink: 'fish' }); }
+      { const q = sad(mid + W * 0.86, 58, W * 0.14), m = frame(q.p, [0, -1, 0], q.d.clone().negate(), W * 0.52), a = (x: number, y: number, zz: number) => new Vector3(x, y, zz).applyMatrix4(m); k.cord('rope', [a(0, -0.55, 0), a(0.05, -0.25, 0), a(0, 0.05, 0)], W * 0.018, q.skin); sweep(k.sink('fish'), [0, 0.2, 0.5, 0.9, 1.25, 1.45].map((y) => a(0, y, 0)), (f) => { const r = f < 0.3 ? lerp(0.12, 0.3, f / 0.3) : lerp(0.3, 0.05, (f - 0.3) / 0.7); return [r * 0.45 * W * 0.52, r * W * 0.52]; }, q.skin, { cols: 10, caps: true, up: q.n }); for (const x of [1, -1]) k.lock(a(0, 1.38, 0), new Vector3(0, -1, 0).addScaledVector(q.d, x * 0.7), { len: W * 0.2, wide: W * 0.065, thick: 0.25, flat: q.d, skin: q.skin, sink: 'fish' }); }
     },
   },
   {
@@ -473,7 +472,7 @@ const WEAR: WearDef[] = [
     build(k) {
       const feet = TOES(k.traits), F = k.b('feet');
       for (const w of ['arm', 'leg'] as const) k.sides((g, side) => {
-        const [lo, an, ball2] = (w === 'arm' ? ['Forearm', 'Hand', 'Paw'] : ['Shin', 'Foot', 'Toe']).map((n) => v3(k.j(side + n))), bones = (w === 'arm' ? ['Forearm', 'Hand', 'Paw'] : ['Shin', 'Foot', 'Toe']).map((n) => side + n), up = lo.clone().sub(an), long = up.length(), u = up.clone().normalize(), top = an.clone().addScaledVector(u, long * 0.58), way = feet[w][w === 'arm' ? 2 : 1].way * D, ahead = new V(Math.sin(way) * g, 0, Math.cos(way)), L = Math.max(...feet[w].map((q) => q.long)) + 0.034 * F, half = (w === 'arm' ? 0.056 : 0.058) * F, r = (w === 'arm' ? 0.037 : 0.045) * Math.sqrt(k.b('legs')), foot = k.on(bones[2]), back = Math.max(0, ball2.clone().sub(an).dot(ahead)) + r * 0.95, len = (L + 0.012 + back) / 2, mid = ball2.clone().addScaledVector(ahead, (L + 0.012 - back) / 2);
+        const [lo, an, ball2] = (w === 'arm' ? ['Forearm', 'Hand', 'Paw'] : ['Shin', 'Foot', 'Toe']).map((n) => v3(k.j(side + n))), bones = (w === 'arm' ? ['Forearm', 'Hand', 'Paw'] : ['Shin', 'Foot', 'Toe']).map((n) => side + n), up = lo.clone().sub(an), long = up.length(), u = up.clone().normalize(), top = an.clone().addScaledVector(u, long * 0.58), way = feet[w][w === 'arm' ? 2 : 1].way * D, ahead = new Vector3(Math.sin(way) * g, 0, Math.cos(way)), L = Math.max(...feet[w].map((q) => q.long)) + 0.034 * F, half = (w === 'arm' ? 0.056 : 0.058) * F, r = (w === 'arm' ? 0.037 : 0.045) * Math.sqrt(k.b('legs')), foot = k.on(bones[2]), back = Math.max(0, ball2.clone().sub(an).dot(ahead)) + r * 0.95, len = (L + 0.012 + back) / 2, mid = ball2.clone().addScaledVector(ahead, (L + 0.012 - back) / 2);
         const sk = k.chain(bones);
         // the shaft, open at the top, turned over there
         const c = curve([top, an.clone().addScaledVector(u, long * 0.2), an.clone().lerp(ball2, 0.12).setY(half * 0.55)]);
@@ -482,7 +481,7 @@ const WEAR: WearDef[] = [
         sweep(k.sink('sole'), Array.from({ length: 13 }, (_, i) => c(0.02 + (i / 12) * 0.9)), (f) => r * lerp(0.98, 0.88, Math.sin(f * 3)), sk, { cols: 12, flip: true } as never);
         // the foot: wide in front, for the toes it has
         const m = frame(mid.clone().setY(0), [0, 1, 0], ahead);
-        const out = (a: number, f: number, y: number) => { const x = Math.cos(a), zz = Math.sin(a), q = 1 / Math.pow(Math.abs(x) ** 2.5 + Math.abs(zz) ** 2.5, 1 / 2.5); return new V(x * q * half * f * lerp(0.74, 1.08, smoothstep(-0.7, 0.4, zz)), y * lerp(1.45, 1, smoothstep(-0.9, 0.5, zz * q * f)), zz * q * len * f).applyMatrix4(m); };
+        const out = (a: number, f: number, y: number) => { const x = Math.cos(a), zz = Math.sin(a), q = 1 / Math.pow(Math.abs(x) ** 2.5 + Math.abs(zz) ** 2.5, 1 / 2.5); return new Vector3(x * q * half * f * lerp(0.74, 1.08, smoothstep(-0.7, 0.4, zz)), y * lerp(1.45, 1, smoothstep(-0.9, 0.5, zz * q * f)), zz * q * len * f).applyMatrix4(m); };
         const rows: [number, number][] = [[0.98, 0.012], [1.02, 0.022], [1.0, 0.034], [0.88, 0.047], [0.62, 0.058], [0.3, 0.064], [0.01, 0.066]], n = k.n(24), P = new Float32Array(rows.length * n * 3), G = new Float32Array(P.length), c0 = mid.clone();
         rows.forEach(([f, y], i) => { for (let j = 0; j < n; j++) { const q = out((j / n) * Math.PI * 2, f, y * F * (w === 'arm' ? 0.95 : 1.05)), o = (i * n + j) * 3; P.set([q.x, q.y, q.z], o); G.set([q.x - c0.x, i > 2 ? 0.05 : 0.005, q.z - c0.z], o); } });
         addGrid(k.sink('rubber'), rows.length, n, P, () => foot, { closed: true, hint: G });
@@ -505,7 +504,7 @@ const WEAR: WearDef[] = [
       float(33, 'blue', 'white');
       float(47, 'red', 'white');
       float(72, 'blue', 'white');
-      { const q = all[n], c = q.p.clone().addScaledVector(q.n, W * 0.12), m = frame(c.clone().add(new V(0, -W * 0.5, 0)).addScaledVector(q.n, W * 0.14), [0, 1, 0], q.d, W * 0.27); k.cord('rope', [q.p, c.clone().addScaledVector(q.n, W * 0.1), c.clone().add(new V(0, -W * 0.18, 0)).addScaledVector(q.n, W * 0.13)], r * 0.8, q.skin); lathed(k, 'bell', [[0.92, 0], [1.08, 0.02], [1.04, 0.14], [0.86, 0.42], [0.76, 0.86], [0.6, 1.12], [0.3, 1.24], [0.001, 1.26]], m, q.skin, 16); k.bead('dark', c.clone().add(new V(0, -W * 0.52, 0)).addScaledVector(q.n, W * 0.14), W * 0.075, q.skin, { rows: 5, cols: 8 }); }
+      { const q = all[n], c = q.p.clone().addScaledVector(q.n, W * 0.12), m = frame(c.clone().add(new Vector3(0, -W * 0.5, 0)).addScaledVector(q.n, W * 0.14), [0, 1, 0], q.d, W * 0.27); k.cord('rope', [q.p, c.clone().addScaledVector(q.n, W * 0.1), c.clone().add(new Vector3(0, -W * 0.18, 0)).addScaledVector(q.n, W * 0.13)], r * 0.8, q.skin); lathed(k, 'bell', [[0.92, 0], [1.08, 0.02], [1.04, 0.14], [0.86, 0.42], [0.76, 0.86], [0.6, 1.12], [0.3, 1.24], [0.001, 1.26]], m, q.skin, 16); k.bead('dark', c.clone().add(new Vector3(0, -W * 0.52, 0)).addScaledVector(q.n, W * 0.14), W * 0.075, q.skin, { rows: 5, cols: 8 }); }
     },
   },
 ];

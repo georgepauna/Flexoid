@@ -1,3 +1,4 @@
+import { anySeed } from './host';
 import { cleanMissing, LIMB_SLOTS, Missing } from './limbs';
 import { BODY_PARAMS, BodyParams, DEFAULT_BODY, LATER_PARAMS } from './core/params';
 import { FACE_OPTIONS, FaceOptions } from './body/body';
@@ -137,7 +138,7 @@ function less(config: FlexoidConfig, seed: number, opts: RandomOptions): Flexoid
  * of world. With a walk of life (or an age, build, frame or features) it is one of the people of that world, built by
  * `randomPerson`; without, anything the wardrobe holds on a body of any shape.
  */
-export function randomConfig(seed: number = Math.floor(Math.random() * 2 ** 31), opts: RandomOptions = {}): FlexoidConfig {
+export function randomConfig(seed: number = anySeed(), opts: RandomOptions = {}): FlexoidConfig {
   if (opts.walk || opts.age || opts.build || opts.frame || opts.features) return randomPerson(seed, opts);
   return less(drawConfig(seed, opts), seed, opts);
 }
@@ -320,7 +321,7 @@ const LIGHT_EYES = ['#56708c', '#4a78a8', '#4d7a4a', '#6f7a80'];
  * walk of life wears in that theme, nothing clashes, skin runs over the whole range of tones and hair goes
  * with it. The same seed and options always give the same person.
  */
-export function randomPerson(seed: number = Math.floor(Math.random() * 2 ** 31), opts: RandomOptions = {}): FlexoidConfig {
+export function randomPerson(seed: number = anySeed(), opts: RandomOptions = {}): FlexoidConfig {
   // a stream of its own, so a seed gives unrelated people with and without a walk of life
   const r = rng(Math.imul(seed + 1, 0x9e3779b1) ^ 0x27d4eb2f);
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)];
@@ -464,7 +465,7 @@ const DYED = new Set(['cloth', 'denim', 'knit', 'felt', 'straw', 'plastic', 'fur
  * get a colour of their own, and metal, glass, skin and hair are left alone.
  * Each seed gives one colourway of the colours the config has now.
  */
-export function recolor(config: FlexoidConfig, seed: number = Math.floor(Math.random() * 2 ** 31)): FlexoidConfig {
+export function recolor(config: FlexoidConfig, seed: number = anySeed()): FlexoidConfig {
   const r = rng(Math.imul(seed + 1, 0x9e3779b1) ^ 0x85ebca6b);
   const turn = r();
   const rich = 0.7 + r() * 0.6;

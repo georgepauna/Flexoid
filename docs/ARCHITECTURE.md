@@ -77,7 +77,7 @@ FlexoidConfig ──► age, build, frame ──► body sliders ──► Rig (
 | `src/style.ts` | the style dial: its four stops, the proportions at each, a scene's light and pen to go with it |
 | `src/cel.ts` | how paint takes the light where the style is a storybook's (two soft steps, a warm turn) or a cartoon's (one hard edge) |
 | `src/ink.ts` | `InkRenderer`: the outline pass |
-| `src/cull.ts` | the sphere round a figure's hips that lets a renderer leave it out (`cullFigure`, `reachOf`) |
+| `src/cull.ts`, `src/reach.ts` | the sphere round a figure's hips that lets a renderer leave it out (`cullFigure`), and how far out that is (`reachOf`) |
 | `src/paint.ts` | `PaintHold`: the figures' materials under a game's hard light and filmic tone mapping |
 | `src/hologram.ts` | `Hologram`: a figure or a thing shown as a picture made of light |
 | `src/anim/*` | pose language, IK solver, clips, baking, cape solver, where a body touches what it sits on, gestures laid over a gait, what each clip asks of the face (`face.ts`; see `ANIMATION.md`); `bodily.ts` lays a body under the clips that move only the arms, `fit.ts` carries a clip to another body (`Stance`, `fitClip`; a `ClipSource` is where `Flexoid.clipsFrom` takes them from); `reach.ts` takes a hand to a point in the scene over a playing clip (`reachTo`, `reachEnd`) |
@@ -91,6 +91,8 @@ FlexoidConfig ──► age, build, frame ──► body sliders ──► Rig (
 | `src/game/props.ts` | a pack of props for a game: the library's props baked with no figure, each a stiff mesh of one atlas and one material (`propPackData`, `packProps`, `unpackProps`, `PropPack`, `clipProps`); `Flexoid.propsFor(name, { pack })` takes them out of it |
 | `src/game/pack.ts` | a game build as one block of bytes and back (`packGame`, `unpackGame`): a head, the build as JSON with a place for each array, then the arrays, each on a multiple of four bytes so that they are read where they lie; further levels and kept clips are part of the build and go with it. A clip as two arrays and back (`clipData`, `clipOf`) |
 | `src/game/serve.ts`, `src/worker.ts` | game builds for another thread: `serveBuilds` (the whole of a worker's script, which `worker.ts` is), `localWorker` (the same on this thread) |
+| `src/host.ts` | what the library asks of where it runs: the time, a seed by chance, something done later, text to bytes. The version in C++ has its own (`docs/NATIVE.md`) |
+| `src/letters.ts` | a letter with a mark as the letter, for words that are to be said |
 | `src/figure.ts` | `Figure`: all a finished figure does: skeleton, grip and carry points, the meshes of a build and its levels (`show`, `setLevel`), clips crossed over (`start`, `cross`), the hands (`hold`, `shape`, `settleHands`), the outfit's things, the face, the bearing. It must import nothing that makes a body, a garment, a prop or a clip; what the wardrobe has to say is asked for by a method that `Flexoid` has its own of (`known`, `makeThing`, `tintThings`, `giveFace`, `settle`) |
 | `src/Flexoid.ts` | the class users hold, a `Figure` that can be made and changed: config in, meshes and mixer out |
 | `src/play.ts` | `flexoid/play`, the light door for a game that only shows builds: `PlayFigure`, a `Figure` of a build that is given. `tests/play.test.ts` reads its imports, and fails where one of them leads to the wardrobe |
@@ -146,7 +148,7 @@ The body is drawn from these tubes, and **clothes are drawn as shells offset fro
 ## Building a character (`Flexoid.rebuild`)
 
 1. `fit(body)`: `buildRig(body)`, bones placed, inverse bind matrices set, the grip points put in the hands. Only when the body sliders changed; a change of clothes leaves the skeleton as it is. `body` is every slider, already resolved: the constructor and `setPerson` lay the config's sliders over `personBody(person)`, so nothing below this line knows about ages or builds.
-2. A `Ctx` is made for the rig; `c.worn` lists the part of every slot, so parts can see each other (each as it is worn: a part made in a variant that says tags of its own is listed with those, `wornAs`). One `Ctx` serves the whole build, and parts are built in `SLOTS` order: what an earlier part leaves on it (`c.hung`, the shapes of the skirts drawn so far) a later one reads as `c.skirts`.
+2. A `Ctx` is made for the rig; `c.wears(slot)` gives the part of every slot, so parts can see each other (each as it is worn: a part made in a variant that says tags of its own is listed with those, `wornAs`). One `Ctx` serves the whole build, and parts are built in `SLOTS` order: what an earlier part leaves on it (`c.hung`, the shapes of the skirts drawn so far) a later one reads as `c.skirts`.
 3. Hat, full-head mask and raised hood decide what happens to hair and ears (`hideHair`, `hatLine`, `hideEars`, `hoodUp`).
 4. For each worn part, in slot order: a fresh `MeshBuilder`; `c.begin(def, level)`; `def.build(c)`. If the tear system reports the build cut something it should not have (`tears.conflict`, `tears.layered`), the part is built a second time with the hem rules corrected. Then `tears.fray` hangs threads from torn hems, `tears.clip` removes whatever was sewn onto cloth that is now gone, and the part's `covers` (minus what the tears expose) are collected. A part that is the same as last time, and got the same answers, is not built: its meshes and covers are kept (below).
 5. `commit`: one geometry per channel, scaled by `K`, painted shading baked to vertex colours, grime added for worn parts, one `SkinnedMesh` named `<slot>_<channel>` with one material. The float colours are put aside (`base`) and the mesh gets a byte attribute to be filled in step 7.
@@ -172,7 +174,7 @@ A part worn the other way round (`flips`: its own `mirror`, else the character's
 
 The questions are recorded by the context itself, so a part does nothing for it:
 
-- `c.worn` is a proxy: reading `c.worn.top`, `'cape' in c.worn`, and so `c.has('top', 'thicksleeves')`, records the slot and the part found in it. Listing the whole outfit (`Object.keys(c.worn)`) records a question that never has the same answer.
+- `c.wears('top')`, and so `c.has('top', 'thicksleeves')`, records the slot and the part found in it. `c.worn` is the same as an object, for code outside the library that reads `c.worn.top` or `'cape' in c.worn`: a proxy, which the version in C++ has not (`src/host.ts`), so the library's own parts do not use it. Listing the whole outfit (`Object.keys(c.worn)`) records a question that never has the same answer.
 - `c.hatLine`, `c.hideHair`, `c.hideEars`, `c.hoodUp` are accessors that record themselves.
 - `c.memo(key, make)` is for a value several parts share in one build (the torso ease of the top, the scalp under a hairstyle). It computes once and remembers what `make` asked; every later caller is recorded as having asked the same, which a plain module-level cache would hide from all but the first.
 - `c.skirts` is the one thing a part leaves for those after it: the shapes of the skirts the top and the bottom hung and the grid each was drawn in, collected in `c.hung`. Reading it records the top, the bottom and the shapes themselves, so an apron cut to a skirt is drawn again when the skirt changes or hangs differently. A part that is kept puts its skirts back in `c.hung` for the next to read.
@@ -333,7 +335,7 @@ With `merge`, `quantize` or `bones: 'used'`, `prepare` (in `export.ts`) makes th
 ## Design rules that keep it working
 
 - **Parts never know each other by id.** They ask for tags (`c.has('boots', 'tall')`) and layer themselves with the gap helpers.
-- **Parts ask through the context.** What a part's shape depends on outside itself goes through `c` (`c.has`, `c.worn`, the hat flags, `c.memo`), because that is how `Flexoid` knows which pieces a change touches.
+- **Parts ask through the context.** What a part's shape depends on outside itself goes through `c` (`c.has`, `c.wears`, the hat flags, `c.memo`), because that is how `Flexoid` knows which pieces a change touches.
 - **Everything is deterministic.** Random choices come from hashes of the part id (`c.rand(n)`) or a seed, so a config always builds the same character.
 - **One mesh, one material, one channel.** It keeps recolouring cheap and exports clean in every engine.
 - **The body hides what is covered.** Covers save triangles and stop skin poking through in motion; a tear re-exposes its stretch.

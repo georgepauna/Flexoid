@@ -616,7 +616,7 @@ export function onSkirt(c: Ctx, o: SkirtOpts, theta: number, y: number, lift = 0
 }
 
 /** Where a stocking leg stops: inside a shoe if there is one, otherwise footless, just above the bare ankle. */
-const stockingEnd = (c: Ctx): number => (c.worn.boots && c.worn.boots.id !== 'sandals' ? 1 : c.t.legL.m('ankle', -0.034));
+const stockingEnd = (c: Ctx): number => ((c.wears('boots')?.id ?? 'sandals') !== 'sandals' ? 1 : c.t.legL.m('ankle', -0.034));
 function stockingEdge(c: Ctx, channel: string, tube: Tube, off: number): void {
   const e = stockingEnd(c);
   if (e < 1) band(c, channel, tube, e - 0.012 / tube.length, e + 0.002 / tube.length, off, 0.0022, { steps: 3 });
@@ -1470,7 +1470,7 @@ registerPart({
     // the doubled edge round the face
     const W = 73 * DEG;
     c.loft('trim', 'head', { from: (th) => face(th) + 0.004, to: (th) => face(th) + 0.04, theta: [FRONT - W, FRONT + W], steps: 2, cols: 36, offset: (_k, th, t) => full(th, t) + 0.0016 * hs });
-    if (c.worn.hair) {
+    if (c.wears('hair')) {
       // hair parted in the middle, drawn back under the cloth
       const A = 56 * DEG;
       const part = (th: number) => 0.012 * near(th, FRONT, 0.16);
@@ -1888,7 +1888,7 @@ registerPart({
     // the top edge crosses the bridge of the nose and climbs in front of each ear to the ties
     const top = (th: number) => lerp(tNose, tBand, Math.pow(smoothstep(46 * DEG, W, ang(th)), 1.4));
     const lips: Fit = (th, t) => 0.0045 * U * near(th, FRONT, 0.6) * Math.exp(-Math.pow((t - head.m('mouth')) / 0.07, 2));
-    const nose = faceGap(c, (c.worn.beard ? 0.016 : 0.0062) * U, 2.6);
+    const nose = faceGap(c, (c.wears('beard') ? 0.016 : 0.0062) * U, 2.6);
     const gap: Fit = (th, t) => nose(th, t) + lips(th, t);
     const tHang = 0.15;
     const drop = (th: number) => (0.03 + 0.085 * Math.pow(near(th, FRONT, 1.15), 1.5)) * hs * (c.torn ? 1 - 0.8 * near(th, FRONT - 0.95, 0.7) : 1) + (c.ragged ? 0.014 * hs * noise1(th * 11 + 4) : 0);
@@ -1991,7 +1991,7 @@ registerPart({
 /** Gap for things worn on an arm over whatever sleeve is there, including the sleeves in this file. */
 export function armGapH(c: Ctx, fore = false): number {
   let g = armGap(c, fore);
-  const top = c.worn.top;
+  const top = c.wears('top');
   if (!top) return g;
   const base = c.has('top', 'outer') ? LAYER.outer : LAYER.top;
   if (c.has('top', 'longsleeve')) g = Math.max(g, base + 0.007);
@@ -3032,7 +3032,7 @@ registerPart({
     const L = t.length;
     const g = Math.max(frontLayer(c), topLayer(c) * (c.has('top', 'lowneck') ? 0 : 1)) + 0.003;
     // a band wound twice round the neck
-    band(c, 'band', 'torso', t.m('neckBase', 0.004), t.m('neckBase', 0.036), (c.has('top', 'lowneck') || !c.worn.top ? 0.002 : topLayer(c)) + 0.002, 0.004);
+    band(c, 'band', 'torso', t.m('neckBase', 0.004), t.m('neckBase', 0.036), (c.has('top', 'lowneck') || !c.wears('top') ? 0.002 : topLayer(c)) + 0.002, 0.004);
     // tiers of gathered lace falling down the chest, each over the one below
     const tiers = c.torn ? 1 : c.ragged ? 2 : 3;
     for (let i = tiers - 1; i >= 0; i--) {
@@ -3126,9 +3126,9 @@ registerPart({
   build(c) {
     const t = c.t.torso;
     const r = 0.0068;
-    const bare = !c.worn.top || c.has('top', 'lowneck') || c.has('top', 'open');
+    const bare = !c.wears('top') || c.has('top', 'lowneck') || c.has('top', 'open');
     const gB = (bare ? 0.002 : topLayer(c)) + r;
-    const gF = (c.worn.top && !c.has('top', 'lowneck') ? frontLayer(c) : 0.002) + r;
+    const gF = (c.wears('top') && !c.has('top', 'lowneck') ? frontLayer(c) : 0.002) + r;
     // a heavy ring of twisted rods, open at the throat; it rests on the collar bones
     const open = 0.3;
     const pts: Vector3[] = [];
@@ -3506,7 +3506,7 @@ registerPart({
   build(c) {
     const leg = c.t.legL;
     const LL = leg.length;
-    const tall = !!c.worn.boots && ['buckled', 'wrapped'].includes(c.worn.boots.id) ? 0.004 : 0;
+    const tall = ['buckled', 'wrapped'].includes(c.wears('boots')?.id ?? '') ? 0.004 : 0;
     const g = shinGap(c) + tall;
     const gk = legGap(c, false);
     c.sides((side, sgn) => {

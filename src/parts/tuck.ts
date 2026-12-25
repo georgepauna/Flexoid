@@ -51,7 +51,7 @@ function outOf(tube: Tube, p: Vector3, s: number): number {
 function coverOf(c: Ctx, slot: 'boots' | 'top', tube: 'legL' | 'torso') {
   const made = c.variant;
   c.variant = null;
-  const span = c.worn[slot]?.covers?.(c).find((v) => v.tube === tube);
+  const span = c.wears(slot)?.covers?.(c).find((v) => v.tube === tube);
   c.variant = made;
   return span;
 }
@@ -62,7 +62,7 @@ export function tuckLegs(c: Ctx, b: MeshBuilder): void {
   const L = c.t.legL, knee = L.sOf(L.m('knee', 0.02));
   if (c.has('legs', 'wound')) press(b, L, 0.0105, 0.03, (s) => smoothstep(knee, knee + 0.02, s));
   else if (c.has('legs', 'over')) press(b, L, 0.0105, 0.03, () => 1);
-  const boots = c.worn.boots;
+  const boots = c.wears('boots');
   if (!boots?.covers) return;
   const shaft = coverOf(c, 'boots', 'legL');
   if (!shaft) return;

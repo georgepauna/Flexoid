@@ -267,7 +267,7 @@ registerPart({
   tags: ['trousers', 'full'],
   channels: { main: { label: 'First colour', color: '#d8a838', kind: 'felt' }, second: { label: 'Second colour', color: '#b8342a', kind: 'felt' }, slash: { label: 'Lining', color: '#f0e6cf' }, band: { label: 'Garters & band', color: '#26222a' }, ink: INK },
   build(c) {
-    const B = LAYER.bottom + 0.001, leg = c.t.legL, L = leg.length, top = seat(c, 'main', B), knee = leg.m('knee', -0.045), a0 = leg.m('hip', 0.05), H = LAYER.under + 0.0024, low = c.worn.boots && c.worn.boots.id !== 'sandals' ? leg.m('ankle', 0.01) : leg.m('ankle', -0.034), t = c.t.torso;
+    const B = LAYER.bottom + 0.001, leg = c.t.legL, L = leg.length, top = seat(c, 'main', B), knee = leg.m('knee', -0.045), a0 = leg.m('hip', 0.05), H = LAYER.under + 0.0024, low = (c.wears('boots')?.id ?? 'sandals') !== 'sandals' ? leg.m('ankle', 0.01) : leg.m('ankle', -0.034), t = c.t.torso;
     c.sides((side, sgn) => {
       const tube = c.tube('leg', side), k = (y: number) => Math.min(1, Math.max(0, (y - 0) / knee)), swell = (y: number) => 0.021 * Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(k(y), 0.85))), 0.6);
       if (sgn > 0) {
@@ -290,7 +290,7 @@ registerPart({
     strokes(c, 'ink', t, B + 0.0014, [[top - 0.04, top * 0.3, FRONT, FRONT], [top - 0.04, top * 0.3, BACK, BACK]], { taper: false, width: 0.0018 });
     band(c, 'band', t, top - 0.034, top + 0.002, B, 0.0036);
   },
-  covers: (c) => { const leg = c.t.legL, end = (c.worn.boots && c.worn.boots.id !== 'sandals' ? leg.m('ankle', 0.01) : leg.m('ankle', -0.034)) - 0.012 / leg.length; return [seatCover(c, c.t.torso.m('belt', 0.035)), { tube: 'legL', from: 0, to: end }, { tube: 'legR', from: 0, to: end }]; },
+  covers: (c) => { const leg = c.t.legL, end = ((c.wears('boots')?.id ?? 'sandals') !== 'sandals' ? leg.m('ankle', 0.01) : leg.m('ankle', -0.034)) - 0.012 / leg.length; return [seatCover(c, c.t.torso.m('belt', 0.035)), { tube: 'legL', from: 0, to: end }, { tube: 'legR', from: 0, to: end }]; },
 });
 
 registerPart({

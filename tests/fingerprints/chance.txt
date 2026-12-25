@@ -1,0 +1,365 @@
+# chance: made by scripts/dev/fingerprints.ts of src 3384927ae007 and changes not committed, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
+somebody 0 0 skeleton:3202682f0c3c atlas:3a2bd835ffd0 made:920c946df9f5 glow:18c90eb7875c relief:288f9673f6d7 stuff:407abdaa1709 carry:4f53cda18c2b
+somebody 0 0 opaque position:de82dca8c659 normal:61e31221ffff uv:04c52e6deecf inkId:b94101d371ef color:4fc9957e28f9 skinIndex:9403925b21c5 skinWeight:dc22daa21c65 index:a2921156019f
+somebody 0 0 face position:dec0c7e51cd8 normal:604a83620909 uv:2886638f6a3f inkId:e605232d8f1f color:ba45a245a763 skinIndex:19f739ddbc62 skinWeight:6de5c44ee585 index:8bcaa7212191 shapes:e34ba98df13f turns:b9d4ef751f60 tints:62340bd01b85
+somebody 1 3 skeleton:2ad173738542 atlas:319b02e94175 carry:4f53cda18c2b
+somebody 1 3 opaque position:5405ee107cd1 normal:dec925164196 uv:2e4ea3c6dedc inkId:c600350bc969 color:4996ea78e7bd skinIndex:e5ffe574b8a8 skinWeight:8a452b57b514 index:d5ccfe81bde9
+somebody 1 3 face position:b984f534b81d normal:6fe009d6ddaa uv:36aa8fe5f2a4 inkId:0d8c3059c6a1 color:008abf65976b skinIndex:d5d8c69f4b31 skinWeight:ee470768af4b index:23057f11a942 shapes:90d638264e8e
+somebody 2 2 skeleton:453b583bbc31 atlas:5342f803ee10 carry:8e9927086f5a
+somebody 2 2 opaque position:d8f478dbf84e normal:10f2eb2cf4ff uv:8a2ce77e0c46 inkId:8ea42c4cb086 color:a05dd9712689 skinIndex:9e85d245a2ff skinWeight:d910486c0997 index:cc9ffbd9e6f1
+somebody 2 2 face position:7b250e6574aa normal:9359a2f57f45 uv:53b40ba748b1 inkId:224202160083 color:49adf30ac2f5 skinIndex:6dd7957fd47c skinWeight:2861002df239 index:86242403966c shapes:325b864c982f
+somebody 3 3 skeleton:1e80af8740f1 atlas:a2265946d92b carry:4f53cda18c2b
+somebody 3 3 opaque position:e0ec0bf69bb2 normal:8dc2a177033e uv:c6167d5e4f5f inkId:f308e491fb28 color:fed0c71a52e7 skinIndex:9e14948609e2 skinWeight:f76d779613d8 index:4acae0c52d6a
+somebody 3 3 face position:094cc432afb5 normal:659243d3a083 uv:b80ad7803a98 inkId:33696f5f8fab color:11dc1c0739de skinIndex:4d52871ca9dd skinWeight:f8664c9feb25 index:47ded918c456 shapes:709fdf67377e
+somebody 3 3 glass position:be9cb4c019e4 normal:1bbb89e3ed08 color:b858527170ca skinIndex:39fbb5b8e184 skinWeight:d78d1b1ac8fe index:71c9e7574a81
+somebody 4 2 skeleton:02131aa31231 atlas:bc84bb10888b carry:3b2640394f03
+somebody 4 2 opaque position:774ec30e4085 normal:8066a7f95889 uv:dd56b0fe3bef inkId:77d0cc801d1e color:f8e10a505207 skinIndex:8248d8f71256 skinWeight:0ecc9bc7f26a index:ae9b507e1add
+somebody 4 2 face position:0c69de52eb2a normal:c3fcd494bee8 uv:3341b56c595a inkId:8dc812d7a2b3 color:256d466993fc skinIndex:7ee5e67ab790 skinWeight:633a4cbecb06 index:21a73f39ce2b shapes:fc3b6444dccf
+somebody 5 3 skeleton:a587715fc4b2 atlas:fec1da83c426 carry:66f1c4ad98e4
+somebody 5 3 opaque position:5aa443594512 normal:e25ab86e8244 uv:aa6cfcbe9028 inkId:d5749ce26c62 color:3f6a90278129 skinIndex:96e2126b27ca skinWeight:726f65dc13b8 index:f21e6cac5ea3
+somebody 5 3 hipR position:1e56fb1621d8 normal:fc962377b81c uv:408ac7aa66f0 inkId:d95d2cadf362 color:dac51b3f6768 skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:f2b1e4b8b4c8
+somebody 6 0 skeleton:e778304ba5e8 atlas:a326c3a7a37a made:d1153f6c41c2 glow:22b2dc6c3fa0 carry:cbdd3f6ff684
+somebody 6 0 opaque position:df10226ddb2c normal:308953019ccc uv:80c8fc07bb72 inkId:e2caa6869ea3 color:5cd1a17b9bf8 skinIndex:41c737e02cc1 skinWeight:e287b0b3f002 index:26c385c1333a
+somebody 6 0 face position:f583f566b73b normal:4ae39d47fa46 uv:56c83a8ef8d6 inkId:e0eb66234f2f color:e0eff7bd329b skinIndex:ddbbaf502bd7 skinWeight:4b3475727ba5 index:5da08767e430 shapes:f1153084a08b turns:0dcf211dab63 tints:4e56715ec19d
+somebody 7 1 skeleton:03a77f43c351 atlas:a36174ecfa3d carry:4f53cda18c2b
+somebody 7 1 opaque position:6b86aa912e67 normal:552b00467b63 uv:1e4fbae20289 inkId:114a7a062f86 color:61787cdaa860 skinIndex:ad290398b5d3 skinWeight:243a2b780809 index:e9dcd0d85dfe
+somebody 8 3 skeleton:fd1a4c5e67c5 atlas:e18beca0e8ad carry:4f53cda18c2b
+somebody 8 3 opaque position:16944f959305 normal:8581ef18fc0a uv:5b3490419191 inkId:10996effda03 color:34e0964634e0 skinIndex:37e90ab5f517 skinWeight:46b8ba142b1f index:c0acbf05c7ec
+somebody 8 3 face position:ffe329d4793f normal:f6d450c78312 uv:799c8f7b8046 inkId:d7b155421f04 color:b16838ee54c0 skinIndex:46537be140bc skinWeight:8ccddd920066 index:490c1a47e8a3 shapes:29e235b08a0c
+somebody 9 0 skeleton:0c73816560db atlas:1d6186c4f88b made:26eda850d563 glow:d4b6bf19aa0a carry:4f53cda18c2b
+somebody 9 0 opaque position:807f26b19437 normal:cd8f90d2e86d uv:7a85374984db inkId:762fb3be15c1 color:2547af0234be skinIndex:c057e5d4c703 skinWeight:c61388dd4c0d index:46ac55861db1
+somebody 9 0 face position:a66613f11a5d normal:950050bc4765 uv:b9832509f6d7 inkId:a74aaa02cfcb color:1615442e64bd skinIndex:b58a126d7237 skinWeight:06b3697e05ab index:121eecda372f shapes:3a124aa90498 turns:16b215c0debd tints:e50da13b85ae
+somebody 9 0 glass position:8989f3176b97 normal:b5293ea99d99 color:8bf05fbf2d7e skinIndex:f33c1d0e51b4 skinWeight:9b49d611f6f4 index:0655285bb58d
+somebody 10 0 skeleton:4787b0710276 atlas:9828e8d55445 made:cc29daaef11e glow:2a29958b4289 relief:922dac370fd7 stuff:28b1b20a21f5 carry:35a6718179fa
+somebody 10 0 opaque position:be1b4afda8c8 normal:4b6db39c1053 uv:8a2a1ad89974 inkId:a854bf8c6a32 color:e5625ba5b7a1 skinIndex:dbf49a43d4b7 skinWeight:6dafd4aa8639 index:fe34abd68be8
+somebody 10 0 face position:377b1374c15b normal:271665efdba2 uv:c3a85bb5f098 inkId:c79341ec205e color:e27016636dff skinIndex:0c0f3570e7b3 skinWeight:7f69eab42367 index:b3b5be6fcf6f shapes:78595ab4d722 turns:f68e437b5404 tints:dec265741fae
+somebody 10 0 hipL position:9ed18d88f629 normal:32b54a45bb8b uv:3dd349359143 inkId:898b484dc501 color:901e15841227 skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:8d6119e8b2b1
+somebody 11 3 skeleton:be4929cafa3d atlas:69955d5bd8ff carry:e9517189f985
+somebody 11 3 opaque position:0da6b9a70b7c normal:96c04286416d uv:c90d51974423 inkId:8571144fbc0f color:0f7e53d25037 skinIndex:caf3dd38fc3a skinWeight:0d1a0849ad27 index:18251c9840f4
+somebody 11 3 glass position:461cd36435f1 normal:3f2c85f2d2fd color:dc8091c0c5d4 skinIndex:dcbf06b5794f skinWeight:0fbd9484e158 index:6470ed607e79
+somebody 11 3 backR position:345fa545e766 normal:8c16bd0d27ac uv:d09ccb1c377f inkId:390c3880f457 color:32483bb7c285 skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:26b02f7e6cbf
+somebody 12 0 skeleton:7370c1cb6409 atlas:2bf797d40b70 made:6be19a7843e0 glow:0de558eb8c80 carry:3d884cf8d99e
+somebody 12 0 opaque position:8cc3f9383c5c normal:ac04a3e4dc6a uv:533df0e96817 inkId:69b31a8da108 color:d279c84ec89b skinIndex:bb5767afb52c skinWeight:3cac648818ca index:ef5de4701977
+somebody 12 0 face position:7ed20f0dedef normal:c05e9a011d41 uv:1d8b9ea06ecf inkId:8c75462eb2e4 color:f1cfb5256ef5 skinIndex:3d965585abaf skinWeight:d938470b9ee4 index:72346286ca9f shapes:274e000bad0c turns:f5ef44a7dd8d tints:35d19ea917b6
+somebody 13 0 skeleton:1709533cd30d atlas:eaf632b57155 made:fcae5fdf4023 glow:14d03c1e1962 carry:be0b3071c725
+somebody 13 0 opaque position:a357a1b7f49e normal:e82547593bb7 uv:520423e888c2 inkId:a98ba1d76ead color:3b37ec6349f5 skinIndex:67ff6b68258d skinWeight:45819577841a index:0f62502af99b
+somebody 13 0 face position:ceaf1939ed28 normal:a463f9aff1c3 uv:e9b82fa2dd50 inkId:ad5de295c2ea color:f650cdbd6874 skinIndex:683701463361 skinWeight:a5b67d059cbf index:94f0aed60b4a shapes:9b2a686276d1 turns:ef925e3e88f6 tints:2dfe4a94770e
+somebody 14 3 skeleton:473a33b17aeb atlas:ef8a09394922 carry:17365b08b65d
+somebody 14 3 opaque position:0f0336ae27be normal:e10d9321510d uv:53190409595f inkId:3153970898a0 color:54783c82df58 skinIndex:77de74c58032 skinWeight:6f31ca15be74 index:718e09b6f33a
+somebody 15 3 skeleton:72d50dbb8a3a atlas:215e16ccfebf carry:79a6b06a4c24
+somebody 15 3 opaque position:e4973984079b normal:77af672ae4ae uv:4112ea05137d inkId:d3aba909c569 color:bc87ee0e50dc skinIndex:5f4440c01fdc skinWeight:b576bcc9d7ae index:d338cfda9243
+somebody 15 3 face position:ac7cc0d79c53 normal:d8e0b1d64704 uv:56fbd5806581 inkId:426594948ab6 color:9039ade3fdfb skinIndex:484228f9cef1 skinWeight:e51547b80816 index:35b7d78bea6f shapes:017567787209
+somebody 15 3 hipR position:1dc9ca969b4c normal:e8362d09c934 uv:40f46c677bbe inkId:11ae4f5ba881 color:710a7cea60ad skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:d2239450caa0
+somebody 16 2 skeleton:19761f087b65 atlas:09f14d12b201 carry:9a4d9c4abc73
+somebody 16 2 opaque position:866570adf078 normal:d4a0a3deb202 uv:851d465c206f inkId:cad1c70e7507 color:459118fc06f7 skinIndex:3bb2a3dd8fe6 skinWeight:26afc38a941d index:8aadcef1c40c
+somebody 16 2 face position:69b40ed6c9f9 normal:9b9945539721 uv:ad547ac700fc inkId:631e55b7372d color:52e07a6eb0d4 skinIndex:1a9691169631 skinWeight:3cd9dfad6fa1 index:097a318d2f14 shapes:73f2ba8e6fbe
+somebody 17 2 skeleton:a36a612fcff6 atlas:8d4ed961bf0e carry:4f53cda18c2b
+somebody 17 2 opaque position:6daa2134ce75 normal:de9766fff241 uv:0929cfb98140 inkId:dabaa8465793 color:2c98d212fbda skinIndex:9824ddd234e5 skinWeight:a89c7e2e0cea index:e77bf1df0c97
+somebody 17 2 face position:5627277843f8 normal:b024e36cb4aa uv:272d9679a6ad inkId:68662a61b02a color:2a9f0c54bac2 skinIndex:601d229f06e0 skinWeight:0a7a2d831176 index:4cce2e49a7ed shapes:efbae6344e02
+somebody 18 2 skeleton:03640304d57f atlas:60f4be60cb48 carry:4f53cda18c2b
+somebody 18 2 opaque position:08f0cd03c337 normal:d34cec266871 uv:ba78c0cb66cb inkId:d7ef3621fb80 color:b9faa0777037 skinIndex:1b01f3766f98 skinWeight:7262dc607b70 index:c97f7546d1a3
+somebody 18 2 face position:a24f50ae68ea normal:81a870b6d9fb uv:16d7c1a43fd5 inkId:b47660ad9bbd color:de48c90bdfc8 skinIndex:2645f706b1b0 skinWeight:361d844dfef0 index:fad137cdaf65 shapes:bf6ad6574035
+somebody 19 2 skeleton:7ecdeb55d5b4 atlas:8806e27cd2de carry:4f53cda18c2b
+somebody 19 2 opaque position:bd21f7640524 normal:751d1e4b56ca uv:7ab3bfeaea9e inkId:5c08ba54247b color:257c88380835 skinIndex:ba4163b06664 skinWeight:71e2b4766935 index:81c96241efda
+somebody 19 2 face position:407de91fc575 normal:0b72d69990a9 uv:22e34e5c5f66 inkId:5efb862225c6 color:f1b30c73b4e4 skinIndex:01570b96caf9 skinWeight:0aecff86c66a index:9f23372dda41 shapes:fc473aef4e6a
+somebody 20 1 skeleton:262094a2c9f3 atlas:e5b499590f02 relief:131461f5ecb5 stuff:bfba3622a915 carry:4f53cda18c2b
+somebody 20 1 opaque position:00504dd43bb2 normal:33c0593ab754 uv:7b56df4de96c inkId:9bda80381312 color:349e59ea2cb0 skinIndex:9abfcb9c40d7 skinWeight:f8fb022d7f1d index:50bdeec6f055
+somebody 20 1 glass position:bf5be6e59d59 normal:d5a0f3e3a928 color:4115d4bc4ca8 skinIndex:f335376c37a6 skinWeight:568e5b390451 index:e9d18fa3f8ac
+somebody 21 3 skeleton:7a4894b454a3 atlas:805a39cb44c0 carry:4f53cda18c2b
+somebody 21 3 opaque position:39b2e554548d normal:082fdd850bd3 uv:75327783e478 inkId:af696fba1b89 color:bc93472360d6 skinIndex:55f613f48924 skinWeight:e5b518cf6fc3 index:cc0d29c7e7db
+somebody 21 3 face position:668470a94e58 normal:6e8de2c4c5c4 uv:6dc597c5bbfd inkId:b33f8e213806 color:887d70a92c88 skinIndex:4edf4e0c7823 skinWeight:51826f953267 index:ac14f5ecdcf0 shapes:11357f9139cb
+somebody 22 0 skeleton:a86bf1414441 atlas:33d87ebf4182 made:08f66cf63ad2 carry:bf108c639a60
+somebody 22 0 opaque position:f178e890d67a normal:9c5c927e3de5 uv:a0659f0e3c86 inkId:d2b77d979312 color:9fd58ac67c10 skinIndex:baa6f3fac89a skinWeight:58fb65224b89 index:b257f71bb97f
+somebody 22 0 face position:7d15ccbcf18b normal:d1e340b5fd27 uv:d8fcdfd819d0 inkId:d2447a07f8a9 color:b412dfd50569 skinIndex:f8110538e837 skinWeight:4efa3854f5dc index:749e318a814d shapes:6eb3d406c063 turns:94fc3278481c tints:745a643b52e2
+somebody 23 0 skeleton:7616e6101f34 atlas:3dbb59c9aca8 made:1cd7d5a5e2e5 glow:3b7ba0ee7194 carry:204bc38c4153
+somebody 23 0 opaque position:ae46c632781c normal:a4616bbc87ac uv:c5230527eb33 inkId:7637376f8ed7 color:6f4a1cf61391 skinIndex:ca3d8ae8828c skinWeight:9a46989dc691 index:27bce06c13e6
+somebody 23 0 face position:da32f5606569 normal:99e5bb80ba7f uv:9a6b0025860a inkId:29e0b318cbbd color:f94286aa75f0 skinIndex:1ec2425c890d skinWeight:6c3c853a4e8c index:b622a3c00fb7 shapes:e93ca029a365 turns:e2f0fb935974 tints:00893e2e5a5f
+somebody 23 0 glass position:5ef49a67ea6d normal:d9b168f57a2d color:bd36c7255c9d skinIndex:5598196f2712 skinWeight:70f76f977d65 index:3cf054b9375b
+somebody 24 1 skeleton:03248c25a1ce atlas:3f3ac70c6267 carry:10fa1bfba4b6
+somebody 24 1 opaque position:e75515367d7f normal:51ab4538dca5 uv:e6390438ab01 inkId:d1d9feb98c8a color:69e9a992c346 skinIndex:5571a9adaa61 skinWeight:8fad60406ebe index:b77dbc8da420
+somebody 24 1 face position:4481b1ba8264 normal:fdb24f81eb7c uv:773ba9ad640b inkId:361445079ce3 color:2d3716d32043 skinIndex:217eb9aafe49 skinWeight:38f09234da96 index:073e8f166527 shapes:836ce62e1ae6 turns:8b95fb5a7623 tints:dc38f627fa80
+somebody 25 2 skeleton:0c9232993c82 atlas:7c938548d79b relief:0f85d26a62e8 stuff:6cc2ac31446d carry:f2127c214034
+somebody 25 2 opaque position:c9ef3bc637da normal:ad28ded728db uv:6687d060dc42 inkId:d87909319463 color:7951869765dd skinIndex:a98248c422b1 skinWeight:7162497953f0 index:a1e9b1d51170
+somebody 25 2 face position:ecb6f7a302a1 normal:0bc1af4f0d52 uv:0bb92aa9eac7 inkId:53c75d6b5856 color:002182843a0d skinIndex:669566b102c5 skinWeight:f720a0c001e4 index:98ed4749f79d shapes:8f0c8a87e3e7
+somebody 26 2 skeleton:051428aa646d atlas:6fa9c7f3e468 carry:4f53cda18c2b
+somebody 26 2 opaque position:36b06675c65b normal:8f148fe3f7cd uv:4cc154ad0d10 inkId:cc48aa3bf309 color:49f02202f971 skinIndex:be6d0c5b6e02 skinWeight:dbe5d48320d3 index:8482c06397ce
+somebody 26 2 face position:5970b75f448a normal:7a89432ce6cc uv:0fe157e5316a inkId:61fbb79b25b5 color:c2d464fd7392 skinIndex:88d271d5b6d4 skinWeight:0b14dfe2f28b index:acabddf4fc3d shapes:ca0fc274f072
+somebody 27 2 skeleton:ace3e5017726 atlas:dbfdeeeb0b89 carry:4f53cda18c2b
+somebody 27 2 opaque position:776879eff713 normal:5cba9ce6a5ff uv:e8424b2be7e0 inkId:198bd489653e color:a82edfb1e439 skinIndex:08a8e4b20db0 skinWeight:29ec3fa336cd index:9c0d8026d014
+somebody 28 0 skeleton:518c7109603c atlas:892f3ababb32 made:b17efe55a28a glow:67396f9b905c carry:112596e9b460
+somebody 28 0 opaque position:07df3fea5241 normal:f2ed47c07e5b uv:77a57a69c0e5 inkId:69c4df92c0fe color:1027f5a8365a skinIndex:4bb40be7e09a skinWeight:a7805b8cd868 index:16445b22d1a9
+somebody 28 0 face position:880c1e1a61f2 normal:aaff06774cbf uv:72a732f34813 inkId:312363e10785 color:6c73507e30cb skinIndex:2e6df9b6691a skinWeight:adf88a2127fc index:8c01d3c6f6be shapes:de2b28e6305e turns:7dea4a06be04 tints:a3bd46f46103
+somebody 29 2 skeleton:6d3fd85d6b94 atlas:419052c0a322 relief:cc7812e27e42 stuff:e097db5f9478 carry:9090011d7778
+somebody 29 2 opaque position:48db6baa484f normal:08faaae9798e uv:61c9b5d76132 inkId:fda1ec90a187 color:44a3df92c70f skinIndex:b1ccacabbe42 skinWeight:f38f228b549b index:1dcda7b1ce8c
+somebody 29 2 face position:e1987503b558 normal:44e16dff2f68 uv:f4cc132ed2e0 inkId:045647559997 color:8199454f6e71 skinIndex:7717b68b5434 skinWeight:ed3deeae45e2 index:cb226b62ef4a shapes:8fb4b320a798
+somebody 30 1 skeleton:0c755d5bd98f atlas:b4614b3b6850 relief:d5019c952d38 stuff:f5cc0819f6ae carry:232fd3a5d6a3
+somebody 30 1 opaque position:a0a2126cac1b normal:2735971fb823 uv:fcce0aa96b73 inkId:d30fa63e195c color:f2125ce9c65b skinIndex:2321f07e8b82 skinWeight:5ceff2ce938f index:be8c7e902673
+somebody 31 1 skeleton:5aa191831c9a atlas:ea47f2b9453a carry:4f53cda18c2b
+somebody 31 1 opaque position:b22ae36a897e normal:d6f27d6c68df uv:1e9a87d22755 inkId:c6066dc5b7f5 color:b7e265ad9b7a skinIndex:ae40e28b2f8b skinWeight:ad7ec648921a index:baa2223e2c59
+somebody 31 1 face position:97c6bd860e20 normal:2153cea0be47 uv:221b0b258071 inkId:8e946d7c72dd color:32140441b1de skinIndex:d80907a0a8e9 skinWeight:a6f1378b1397 index:a521e898eac9 shapes:7d629ba0f8f8 turns:4f6b81fa2026 tints:f81278f225db
+somebody 31 1 glass position:d15886fa2c5b normal:ad89aa738569 color:1be6b278d686 skinIndex:a8e0f563764f skinWeight:6094f2bbf478 index:89caffe7b5e6
+somebody 32 3 skeleton:62bcdbc4aa56 atlas:6ad20bbe348a carry:4f53cda18c2b
+somebody 32 3 opaque position:e12319f406c5 normal:77e7fbbaec79 uv:f90e2b9da2eb inkId:296cff65658c color:c987619adf3d skinIndex:3feca47860cc skinWeight:9871ced7b304 index:f024412d3b72
+somebody 32 3 face position:22b69273455b normal:5933a84c1aac uv:930c23b0b19e inkId:fbaee62458b4 color:dedd9aeb9212 skinIndex:345228bb716e skinWeight:ebef17edbbd5 index:98e1bb6ebda2 shapes:e3a31c922a6f
+somebody 33 3 skeleton:3d500eb43ad6 atlas:a673d937c54f carry:4f53cda18c2b
+somebody 33 3 opaque position:42ba70b413f3 normal:0eca50947670 uv:c19876acf93a inkId:b3ab4193009c color:d54470e7a005 skinIndex:5b787a82d33d skinWeight:45a4a17838a5 index:b2e276219a11
+somebody 33 3 face position:c5a859054b6d normal:c02ecd2d0f07 uv:53f38d31d480 inkId:6965e44de8f1 color:94264e46f520 skinIndex:66b3c7b49400 skinWeight:c335a705f118 index:2c07232a0c96 shapes:2dc6e09447c3
+somebody 33 3 glass position:38c8fbcad922 normal:92445c38f4c4 color:8f834a54d470 skinIndex:290b0d210754 skinWeight:171626660db3 index:bf05254a4cae
+somebody 34 3 skeleton:dcd6f7ffad73 atlas:a432da18b294 carry:4f53cda18c2b
+somebody 34 3 opaque position:2a9381832ba0 normal:919006ac9657 uv:dc7f60d8b144 inkId:e0affa6fe1ca color:39d36489eaea skinIndex:7398307b76be skinWeight:788fe6a05597 index:959c58d76496
+somebody 35 3 skeleton:1302ed6dd36e atlas:67c853926c46 carry:4f53cda18c2b
+somebody 35 3 opaque position:0b0b1373e355 normal:8c0b65ad6311 uv:28eff4fd5ce2 inkId:8917679f865b color:963333193087 skinIndex:e2f589a43071 skinWeight:2270d3876335 index:ee3f80cff885
+somebody 35 3 face position:10777f431e8d normal:05f9ed4f917f uv:41df96af2a9d inkId:96b316e8e48c color:2e4748580f25 skinIndex:64070f0bb97e skinWeight:1029fc031dfc index:91b610a87544 shapes:69d01ed11b6a
+somebody 35 3 glass position:8b6041ca531b normal:708c4a5115f5 color:0ba48ebc9cef skinIndex:7de254eac359 skinWeight:d349d24f9767 index:769df21c8097
+somebody 36 3 skeleton:3e87abeb7807 atlas:e83a79d42782 carry:04a39e73ae04
+somebody 36 3 opaque position:c44a69465576 normal:0fc19b7e5b97 uv:8f5b334e4e30 inkId:db79168c7647 color:df58c5a76513 skinIndex:2fe7db96ab85 skinWeight:899aa57f0ea4 index:1deb13ba4b7d
+somebody 36 3 face position:247ce284ac06 normal:edd87cc8b66d uv:8395e7611a03 inkId:b064627104ef color:9aee4c6bb4c5 skinIndex:25d2528631f4 skinWeight:4c61d00b69fb index:dbca51800aa1 shapes:6b6f29a2d4b2
+somebody 37 2 skeleton:aa06da101fb4 atlas:6ac57697f387 carry:ae266c3fe94e
+somebody 37 2 opaque position:b8410f6b03af normal:5fc9bd29df1b uv:686abfdcb909 inkId:96daec929c23 color:b30d11439b14 skinIndex:082f53a59444 skinWeight:eea332c47c23 index:80c2c8ed93a9
+somebody 37 2 glass position:70fb22625eac normal:fa3d0f650389 color:01fc1d319052 skinIndex:7de254eac359 skinWeight:d349d24f9767 index:769df21c8097
+somebody 38 3 skeleton:c3ce68c523ff atlas:26f519ef3b3a carry:0c2af2e7d304
+somebody 38 3 opaque position:6f350307dd27 normal:e1d8e3c96906 uv:dca223bb3145 inkId:4d656a3b472f color:c5c9c204ed2d skinIndex:0cd98a76e649 skinWeight:263c5ba30abc index:56edaf991f01
+somebody 38 3 face position:378efc2c0ea7 normal:c522ea85027f uv:e3b2125df547 inkId:6ba9afa3de21 color:a5a6d23fc6f0 skinIndex:075631bedcac skinWeight:4cf0db488ad0 index:3ad7fad88724 shapes:1bb4765161ae
+somebody 39 1 skeleton:210cefef3e59 atlas:e4d7c06b485c carry:4f53cda18c2b
+somebody 39 1 opaque position:039d51575a23 normal:c673ec407067 uv:18087e56727e inkId:6778c63a7fee color:c9d4c6b33fd5 skinIndex:5ba775706af2 skinWeight:ad431206b4ba index:3c514886f0c7
+somebody 40 3 skeleton:4b05911d830a atlas:1012ae9b1857 carry:4f53cda18c2b
+somebody 40 3 opaque position:0801f590f24f normal:db6cd595471e uv:a4aa0316f9de inkId:a4b627c9eefd color:3435d1600a73 skinIndex:a4df41f37ca2 skinWeight:f56f74a39676 index:b7ae409c0003
+somebody 40 3 face position:91be47737216 normal:3808c33f0ace uv:78d97a28907e inkId:8047ec9a6b33 color:e069b97d6670 skinIndex:5506eaf9364f skinWeight:cdd7745ab16e index:128d544e2346 shapes:145a7fb1e6d7
+somebody 40 3 glass position:29ddd49aab1b normal:4a503d9f4c7f color:0b8d19ef5dea skinIndex:0ecad6617c45 skinWeight:db530987cdd0 index:339f262f5bc0
+somebody 41 0 skeleton:09c28e2b1a18 atlas:563a3f4ffb55 made:8c365726df55 carry:4f53cda18c2b
+somebody 41 0 opaque position:e4e295ae94e7 normal:41360ba40f11 uv:c5d648a08f98 inkId:e6f77144e1a4 color:11e587d10c3e skinIndex:eeeeee44f120 skinWeight:b3cae0f0ce00 index:b0bb4891f5a7
+somebody 41 0 glass position:f9bf829214a9 normal:67413a9c9d74 color:525948b436bc skinIndex:8c4010f5693c skinWeight:f03179c1e334 index:c22bce38eb1e
+somebody 42 0 skeleton:2de4183983f4 atlas:0a3bcc5e3aae made:194e82c619c0 glow:1c8f62f6259c carry:4f53cda18c2b
+somebody 42 0 opaque position:240b0ca795f1 normal:4df0ca1f8120 uv:de7a1736cbd1 inkId:b6798b7d69c6 color:9f23c51281d4 skinIndex:a24c2cb231ad skinWeight:c8d68db1228d index:0dd2639e30eb
+somebody 43 1 skeleton:cb20334e7cf1 atlas:1518a5367ea0 carry:4f53cda18c2b
+somebody 43 1 opaque position:7cab6f0fd6e3 normal:1a7442fae831 uv:e50ee4881e68 inkId:f0245d1d41c9 color:b0b15a766fed skinIndex:1853420dacc4 skinWeight:1b53a7a19168 index:077f4f981652
+somebody 43 1 face position:2424fcfaab0d normal:c4763b3dc238 uv:eb905f25f366 inkId:6a72f6414e9f color:a4d8f1a11271 skinIndex:d5941706db26 skinWeight:f287c70500eb index:c3a477df7657 shapes:c83b9bc85970 turns:1b7cc87d0119 tints:ac5374864587
+somebody 44 1 skeleton:726360da4a40 atlas:ff2e62e84a8c carry:4f53cda18c2b
+somebody 44 1 opaque position:38c98e8b9816 normal:c2800cb38183 uv:d7706176710c inkId:e8822c980d6c color:f14d2e91be4e skinIndex:5089d8d3b7ea skinWeight:cda3104af7c6 index:655fbed00190
+somebody 44 1 glass position:f5e657d7aba7 normal:1855f0a3d0f5 color:014d72d4c954 skinIndex:eda9fed5ff1f skinWeight:6cd63c30b2e4 index:50e3a62edc2d
+somebody 45 3 skeleton:b11511ee7e1f atlas:7935fa63b941 carry:4f53cda18c2b
+somebody 45 3 opaque position:0690420a8541 normal:ebec1c2eac35 uv:5216a739c113 inkId:13dc74cfd974 color:b2439533500d skinIndex:a30a4408a2de skinWeight:b3fb83adee8c index:a48bfead30f1
+somebody 45 3 face position:c9a2a4cc9250 normal:f4526502abf6 uv:862899a5be2c inkId:6c7c1d96669c color:f9d5e5fa5023 skinIndex:e573188a8dd6 skinWeight:a7d0d5442962 index:5319d5d3dd0d shapes:c9319b3f6193
+somebody 46 0 skeleton:c199faf70f27 atlas:d6f1547c42a4 made:bdf2866cac7c glow:211627528ef2 carry:4f53cda18c2b
+somebody 46 0 opaque position:90962319b968 normal:186b734e903d uv:7ebc32d7793a inkId:b9a7afa78670 color:f3e0b3c4ed66 skinIndex:4d5150e6c8fc skinWeight:abe0169c4d64 index:900b3e215ee5
+somebody 46 0 face position:0a7157270abf normal:06ac2074483e uv:acdedf0cadf6 inkId:8d831c20c1ae color:786dce7e0ae1 skinIndex:0653cd0f5a98 skinWeight:c693b9f04ee1 index:bea15f683f22 shapes:32b2f01e6d4f turns:543c98e80bda tints:86bc08132be5
+somebody 47 1 skeleton:761c59ff8da5 atlas:36eaa1a878af carry:4f53cda18c2b
+somebody 47 1 opaque position:7ce1ecde6be1 normal:dd4f54dfc59a uv:52e5881c98d0 inkId:5a5410c04d81 color:9a28ac438adf skinIndex:74bbf8e79433 skinWeight:fc4a7731879a index:30604a1f9547
+somebody 47 1 face position:fb071bd36d1b normal:006522f0392a uv:0b15fd69aeda inkId:45f94108c3c6 color:2fc53a3d8579 skinIndex:95d2f3d1cfc0 skinWeight:5550b3697011 index:f66d884264a7 shapes:6301f3583f66 turns:fa87967f2895 tints:a18078b33273
+somebody 48 0 skeleton:d3a468b1a6a1 atlas:697c80d95ae4 made:e5cb55809726 glow:ee5ffc8b2ef0 carry:82b8895f9176
+somebody 48 0 opaque position:1f100e706f12 normal:6aba7fa51050 uv:ae99500855df inkId:0121e125ee0a color:f734b6339acd skinIndex:d45c3dd67a46 skinWeight:e63cc97cf5ec index:d1ba9df3bdec
+somebody 48 0 face position:366b6066effd normal:1c71f9864bf8 uv:3475b0e3bbde inkId:ba615b63c9e9 color:f1f91a7b8e22 skinIndex:dd1b0a2d5712 skinWeight:adfa701db49c index:3ed364abbb1d shapes:b5cb47e19490 turns:14fd5c0fea58 tints:95085f58fba2
+somebody 48 0 hipR position:87a0d73f361d normal:7508374084e1 uv:fbba619371ce inkId:b6bd8afb5457 color:266e14596852 skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:12e82295a309
+somebody 49 2 skeleton:7540c77d7c50 atlas:4f2460d0bc56 relief:20e0da253677 stuff:2c903ac15442 carry:2fb37a220da3
+somebody 49 2 opaque position:13692273951f normal:d9fe3857e845 uv:d1a1db88ec58 inkId:88d9cd816cc7 color:a09015c64e3c skinIndex:386d82eac695 skinWeight:db84ca125279 index:db11bc6dfa65
+somebody 49 2 face position:cdeeff305337 normal:50a5fb3212ae uv:cbfe25d8da03 inkId:fa17ef67dced color:6a617c129191 skinIndex:2d1fed1f093f skinWeight:dfc16e77d83b index:f3dd83c28546 shapes:fa8435e62ce5
+somebody 50 0 refused:9bfa57423c45
+somebody 51 3 skeleton:512e3d6aedc2 atlas:4cba336d1a11 carry:4f53cda18c2b
+somebody 51 3 opaque position:f58b76540513 normal:8fa2d7a37414 uv:c0ec0c340015 inkId:1ebcc65b9bfe color:dfe1b091a307 skinIndex:9e3c26f531f2 skinWeight:443b9c09c9da index:d4044d19fc92
+somebody 51 3 face position:da4472ada0dd normal:661dc92ffd2d uv:99effcaefe99 inkId:29ab76fbe8f2 color:a34138bfe3cd skinIndex:e0dc7c6599be skinWeight:1c72af22b8dc index:4ada98974afa shapes:2ac842f455b1
+somebody 51 3 glass position:945956b37db4 normal:e6e0d883d80c color:8db1ade975c2 skinIndex:99bb3dae1174 skinWeight:c29f7a51f3a4 index:32c9e2a10aca
+somebody 52 0 skeleton:8db259ad6a3a atlas:094d4ba74d4a made:7378b105f961 carry:4f53cda18c2b
+somebody 52 0 opaque position:bfc246367ecb normal:e62753a9dd7b uv:6d0a7321225f inkId:d4a4bb44f4e3 color:4c2644811024 skinIndex:b68f02f53724 skinWeight:f1a24a4a0470 index:3dc2954db4cb
+somebody 52 0 face position:2a2ababbea10 normal:3ff6aef16c82 uv:2aca9286411e inkId:46b992eb735f color:c9d8ab07ad8a skinIndex:ff969d9a9a11 skinWeight:4db86407ed9b index:ca3d5ed0c19b shapes:da68fd11def4 turns:0947d00dce9f tints:a0f4f74912bb
+somebody 53 0 skeleton:1b07b4c6b8ea atlas:3ce03193a857 made:407b84363218 carry:aa93acc3e98d
+somebody 53 0 opaque position:587c09591eb5 normal:62b93e732855 uv:05864fc0fb40 inkId:8c49993829d7 color:c9ba812e52d0 skinIndex:88c52d454f82 skinWeight:79f0c4acd72c index:2dd42e984db5
+somebody 53 0 face position:bbb9de127190 normal:d3c539e0bff5 uv:8a69f3db9198 inkId:531a9439ff43 color:d6f76f4ba350 skinIndex:54caa89ba349 skinWeight:6d64d5522bdb index:4eddb68cbe9b shapes:20080193af45 turns:6ee7eb7bea85 tints:c069de925619
+somebody 53 0 hipL position:e2700644e3f6 normal:1d0f4eaede55 uv:f176102be862 inkId:37f587e85ed0 color:9ee7f55c830c skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:1e74f625303c
+somebody 54 1 skeleton:dffc978a3995 atlas:84c0bf9a712b carry:4c6d4087c336
+somebody 54 1 opaque position:fc4be4677e99 normal:358f1e2558c4 uv:d013eeb3ba7b inkId:b53b2eadaf6d color:89d6a1c87cdf skinIndex:e9b4686bc09c skinWeight:184d49ff0fb2 index:25cfc0a0da63
+somebody 54 1 face position:0a2acfec824b normal:ce6b1ec20299 uv:48a8eb68ef1f inkId:63ff84002267 color:c8477c70dae5 skinIndex:969519fe0086 skinWeight:f8ea0f28b6e6 index:f39c7cb60928 shapes:4d26f42b3288 turns:05936c1d93de tints:d05d7bb2531a
+somebody 54 1 hipL position:ebe2c4c64268 normal:c639f336a3f2 uv:4bf1c6ad87c2 inkId:6274652eb43b color:0c5d6514b338 skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:13fdb6e3ea3b
+somebody 55 2 skeleton:a41deacfc3b5 atlas:be62cec78f13 relief:1382d7ec2c2a stuff:51bf4419f1b1 carry:4f53cda18c2b
+somebody 55 2 opaque position:206e67423030 normal:2d8682db413c uv:567ecd6204a4 inkId:e186bc631073 color:e16292fcf74f skinIndex:29816b13162c skinWeight:9c5554fea650 index:b5f3552520ee
+somebody 55 2 glass position:1d17d372161c normal:4ef52ef47224 color:baabea319dc3 skinIndex:a8e0f563764f skinWeight:6094f2bbf478 index:89caffe7b5e6
+somebody 56 1 skeleton:f82a38e04ade atlas:ff9d132467b3 carry:4f53cda18c2b
+somebody 56 1 opaque position:83ce57a3aa30 normal:a1f31e159b50 uv:be6397eba448 inkId:9acb5d968986 color:31a417cb2186 skinIndex:db4be52d8684 skinWeight:fb0478dadaf7 index:4bfcdf1add19
+somebody 56 1 face position:ebe8f17cb65d normal:aafb7fcd256a uv:751f6e025f0f inkId:34f8f27158c9 color:cf4c64fb69e9 skinIndex:7415eceaa340 skinWeight:3aa051a203e0 index:650eb6ea1bd3 shapes:43bbcf7c6a39 turns:1fdc2fba707b tints:1dfd6e5617d1
+somebody 57 0 skeleton:0df3ab5b8c9a atlas:956f5da99d1f made:57c883607d07 carry:2d684fde94fc
+somebody 57 0 opaque position:a05ecd48194b normal:0ab71f5aeebd uv:905f4bca34bb inkId:06f805f97642 color:d5ab42552239 skinIndex:323e01e27330 skinWeight:e973847220c7 index:23424c8cb7e3
+somebody 57 0 face position:6b77582bf31a normal:f2447b529e9c uv:427ebbcda9d6 inkId:7868f59061a5 color:135e5059eef0 skinIndex:d75670fa65b1 skinWeight:11f28231422e index:59d33dd48d00 shapes:1135a02cf76b turns:f60f113700c5 tints:9e7c096c8fff
+somebody 58 3 skeleton:41f64e8ea0cc atlas:a47c16970ba2 carry:4f53cda18c2b
+somebody 58 3 opaque position:596841cff30b normal:f0774b2581c1 uv:4c27ed0db3aa inkId:1eca1f332340 color:effab8c939ca skinIndex:e89a7d12840d skinWeight:81d43bc0a590 index:4417679568f9
+somebody 58 3 face position:7f296382ca4c normal:c555f48cadc4 uv:04fdef2d102e inkId:8771f2680b87 color:a41a1e40d0f5 skinIndex:a05bb78693be skinWeight:43614b7e78b4 index:910ede14b4d1 shapes:2c7133d84591
+somebody 58 3 glass position:e0a0cca2e951 normal:3c60ebb83146 color:4d5716179246 skinIndex:7de254eac359 skinWeight:d349d24f9767 index:769df21c8097
+somebody 59 2 skeleton:418267fd7f16 atlas:3a2d4d0eff1f carry:36bad58454fd
+somebody 59 2 opaque position:9af25b844987 normal:83bf3df3dc66 uv:7619562cfef7 inkId:8aa531b5fb49 color:7b51f7803e35 skinIndex:5b94d0c2ded2 skinWeight:b0fc9f0834c7 index:8758e47ac372
+somebody 59 2 face position:fcd182064cf9 normal:f52ba30aec16 uv:1df9e53baece inkId:01e1ba6dfa4c color:d326900f4bd5 skinIndex:eb2a6eca9358 skinWeight:dc37e2cfd3e6 index:76b4ec6eba12 shapes:38a0ff3036cd
+somebody 59 2 glass position:8b39b06ae824 normal:0a8051fdc046 color:979753f1ca8c skinIndex:9cfc446590e3 skinWeight:3d48682e28e2 index:b86e5052bd8a
+somebody 59 2 hipR position:b6557c1b6a5e normal:ab60e0b2b9c6 uv:3db196ae977f inkId:3480a00f6124 color:a6a5b7fba887 skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:f6289ee9b96b
+somebody 60 1 skeleton:56a59e15c56b atlas:98c1d1895d64 relief:0686e6284ae3 stuff:26c165719799 carry:4f53cda18c2b
+somebody 60 1 opaque position:fea9ac2f43de normal:626422b36ee3 uv:3ac53cb3825e inkId:a12d5e2caa77 color:ffaa7253fe18 skinIndex:edd090b40479 skinWeight:82886142a3bf index:8dba397e97bb
+somebody 60 1 face position:da24dcac9656 normal:caec52fc8fc4 uv:5fe2f17e4eb9 inkId:d8fa967df4d9 color:617521b2bb15 skinIndex:591fe197377d skinWeight:97d9a4edc067 index:43d5889c5c75 shapes:2af297369613 turns:64935759d2a7 tints:10bf42a2497f
+somebody 60 1 glass position:cc96966885cc normal:7c3526961e81 color:9231f9e0e556 skinIndex:290b0d210754 skinWeight:171626660db3 index:bf05254a4cae
+somebody 61 3 skeleton:599672aec6cb atlas:9a4c86f6e654 carry:f0210d228266
+somebody 61 3 opaque position:ee4866a7f4b6 normal:4234292bca3e uv:42dba5ec08da inkId:f62d78c24e02 color:93c23025547e skinIndex:918c433a6066 skinWeight:84b4f6940179 index:059e9291a469
+somebody 61 3 face position:e78bbeaba638 normal:c44f5d652267 uv:6f5e1eb38bf9 inkId:495dd53ec9d7 color:0912d8d05eb0 skinIndex:9c8322078309 skinWeight:679c4a0a8d50 index:b268c3cc2788 shapes:87ef1a3ea8a2
+somebody 62 3 skeleton:1a905be124c8 atlas:e4a09305929a carry:4f53cda18c2b
+somebody 62 3 opaque position:3f49572e76ba normal:a1a66b014ab6 uv:eb5b31282b00 inkId:cfe4fbc50a6d color:aa38851eaff9 skinIndex:35b6de2834c7 skinWeight:21223390c3f3 index:1661a447cbff
+somebody 62 3 face position:3e0a6bdedf8a normal:ebeac3bdc8b9 uv:f0c2b03d4463 inkId:64c3c415ccd8 color:76585bf5bf00 skinIndex:bdea74d615f5 skinWeight:02f8bcce1049 index:6099cb0d581a shapes:874c92e2eff9
+somebody 63 0 skeleton:8b5d07858686 atlas:696aa84a4ed6 made:c3c8fcd63525 glow:c02676f8bb4e carry:4f53cda18c2b
+somebody 63 0 opaque position:def2b0454891 normal:a65a07dc1f84 uv:825465440869 inkId:0430cbeee96e color:32c8a267d46c skinIndex:87fdc0e09f13 skinWeight:b0d7995be990 index:312deaf3e96b
+somebody 64 3 skeleton:da0dfa6d3b82 atlas:44088a03a05d carry:ed2f03426570
+somebody 64 3 opaque position:d71db75e8c55 normal:d5714b7e19a7 uv:9ae377dadbbf inkId:712911565495 color:20065f01b203 skinIndex:6a7f0d727b35 skinWeight:961b63b9765c index:df1a07d5b321
+somebody 64 3 face position:7def6c7acc3c normal:4344239f6f5f uv:bd247c69f63d inkId:65dd28bdfc75 color:90356e31cd04 skinIndex:5df7bf7114fe skinWeight:d42b307c4f4c index:a1afa011e283 shapes:b0eab542fbbd
+somebody 64 3 hipR position:bc63ddc08e10 normal:aba82c9644a6 uv:95839cdfcf5a inkId:fd11d0748cb3 color:5447ee9c69a1 skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:d2239450caa0
+somebody 65 0 skeleton:68be675489db atlas:912838d67c3a made:08f91d6e2d9d glow:4eaaf2f4c43a relief:63b2f46d1c6b stuff:5e447d19d0ef carry:4f53cda18c2b
+somebody 65 0 opaque position:9397c32195b7 normal:0f28c194cf23 uv:44c1ceb4bcdc inkId:566791d17f09 color:e765604404d3 skinIndex:a5616282cccd skinWeight:b60c7bb38c75 index:28c1ececbf2b
+somebody 65 0 face position:ef7fd12e6cb9 normal:a1dbdac1979b uv:5ce93ae8d2a4 inkId:000f07882bc3 color:3c577a442a1b skinIndex:84176e5e4d61 skinWeight:f4dd22af9831 index:fa2b78884395 shapes:f279ba940f11 turns:20f6d2828db1 tints:59da33520738
+somebody 65 0 glass position:d755d6e244c7 normal:4385471341fd color:dd5a5eef29ee skinIndex:586bd986f90b skinWeight:6873bd3f22cc index:5a6c9a15b0b9
+somebody 66 3 skeleton:9d7661889125 atlas:c300690b8cc2 carry:4f53cda18c2b
+somebody 66 3 opaque position:5fc17835594c normal:72e3481b3d1a uv:7a3fd9b5589d inkId:5c24b46d58c8 color:a468f3fc65ce skinIndex:99ac281bc5eb skinWeight:36d87a3adcf5 index:8d1289cca230
+somebody 66 3 face position:26a09d932453 normal:ef43207bf8b8 uv:84872cd51de0 inkId:183324c4e300 color:732b645187fc skinIndex:601d229f06e0 skinWeight:0a7a2d831176 index:2dc9f6a734e1 shapes:baecb86494a0
+somebody 66 3 glass position:a1ec50f950d2 normal:7e98ee309cd5 color:6d7c955683b8 skinIndex:14c3647e6bb0 skinWeight:487e4d35f34a index:ef1001974355
+somebody 67 1 skeleton:e775e204d527 atlas:195d74500385 carry:4f53cda18c2b
+somebody 67 1 opaque position:e3f1091975b6 normal:13be01be5692 uv:1abeda0620d4 inkId:31848f8f2c74 color:9405bf8b31ab skinIndex:6c1cfdbac127 skinWeight:3bee0865fe07 index:ec1db8cd4bb5
+somebody 67 1 face position:d62f71f8ac6c normal:fef8ce22e420 uv:dfb24941ec55 inkId:d94f926110f0 color:dad6295f61f2 skinIndex:585030f1a6ac skinWeight:27e242a906f0 index:c51c69d75a4f shapes:4641102f4ad6 turns:90c36cecacce tints:90ab79b45132
+somebody 68 0 skeleton:3d93b4846c41 atlas:c4c1f4180bfb made:f4ecc0db0e87 carry:4f53cda18c2b
+somebody 68 0 opaque position:3619c9ded39e normal:ef2b671f8773 uv:b818692dc377 inkId:33df5b24cb20 color:fb4df0cfa43a skinIndex:cdd28eb10d53 skinWeight:be3a2d60328d index:b0979b4651c2
+somebody 68 0 face position:4a7266db6d93 normal:d28275ad807f uv:84f857f2797f inkId:63283a368f7e color:3c7d6ff9985a skinIndex:27bb971209b4 skinWeight:15e422702656 index:778d81673a75 shapes:c2e26861a5e8 turns:90560dfaf863 tints:afbd192f804f
+somebody 69 2 skeleton:ed8740c76c80 atlas:905c228a6dd6 carry:6b017b91be81
+somebody 69 2 opaque position:8b32d9e58b7c normal:c196a6635216 uv:9ecd8176e421 inkId:0afa4472ca01 color:39e6161c3db3 skinIndex:55dacd9341aa skinWeight:212167c1f141 index:5e0825d9be73
+somebody 69 2 face position:d7861f6e769f normal:4aae5559c37c uv:d01dc1cd2a5d inkId:f801582ecd5b color:5448dd6f7475 skinIndex:1a9691169631 skinWeight:3cd9dfad6fa1 index:dbee26ef56ec shapes:51fcea5b4385
+somebody 69 2 glass position:acaa3a1b01de normal:59be9d79a7b2 color:8f834a54d470 skinIndex:290b0d210754 skinWeight:171626660db3 index:bf05254a4cae
+somebody 70 0 refused:9bfa57423c45
+somebody 71 0 skeleton:3ef5c383c06e atlas:3cc93b814512 made:567110e3006c glow:0dad55401e42 carry:4f53cda18c2b
+somebody 71 0 opaque position:81e48d22620a normal:078fec794911 uv:a80e5fd89aa9 inkId:23d3bc8b5015 color:4698b184644e skinIndex:4f6d83cc461c skinWeight:76dd1b9c014b index:128d3128989c
+somebody 71 0 face position:09cb4f2d26da normal:4b587dee43b7 uv:26ab071ebcf1 inkId:dd06686b2a25 color:fd33da20ba6d skinIndex:f2ad24554d8c skinWeight:80d03b095f90 index:ecc4e044ac7a shapes:96a0d0c0e109 turns:e82206d414b7 tints:061e070bc4cb
+somebody 71 0 glass position:a649b0d93c31 normal:19ac9dc2cf8b color:29baa8e5f829 skinIndex:eaa93720d0ee skinWeight:87bf93b2c2df index:10585f595abd
+somebody 72 2 skeleton:718f508146a1 atlas:d34d4bbcf49b carry:4f53cda18c2b
+somebody 72 2 opaque position:ea57a8bdd988 normal:d0f70f1bb2cb uv:4d71ee9acf35 inkId:2a783c983fbf color:fd47a2889ce5 skinIndex:e34cb2a6938f skinWeight:20e1ee8014ba index:7d9953699348
+somebody 72 2 face position:f0781fdf9af5 normal:d055e759c3a3 uv:362d9e544703 inkId:1eea3dd14d6c color:ff69c9784d7d skinIndex:ed1425f5c02c skinWeight:a62c80192341 index:ec31dd2693a4 shapes:b67ff2b744cd
+somebody 73 1 skeleton:9d90b0fcc389 atlas:b548659804d7 carry:d00fa8224c87
+somebody 73 1 opaque position:0fd9a8c51860 normal:027852430fa0 uv:22d695208766 inkId:765f6081eba9 color:f9b491856030 skinIndex:5ccff5b69a0e skinWeight:72c7dfe20844 index:fee889a341d9
+somebody 73 1 face position:46d0914cf573 normal:af2638949402 uv:f296cfd95c43 inkId:5927ac63dbd1 color:b095788ca193 skinIndex:943e02f4ccad skinWeight:7ccd7ad46bd8 index:fd465b012594 shapes:b54fe4eeaaaf turns:534c3d8687f0 tints:9438f8ae8617
+somebody 74 2 skeleton:509d60abe01e atlas:977dabd7d7a3 carry:4f53cda18c2b
+somebody 74 2 opaque position:1e0df6d22d56 normal:9a7bd3b4af2d uv:84578d12d30a inkId:130e9e07f95d color:df6919529654 skinIndex:ba6f38ab13c5 skinWeight:3c2724721af2 index:12d1c4dd8060
+somebody 75 2 skeleton:b3b9e3eeff36 atlas:de71915c9b32 relief:2f0646eb0c3e stuff:e77e445d0ca9 carry:3489924b95fc
+somebody 75 2 opaque position:6e36464112ce normal:6dfca386fe1f uv:1187a4f75d71 inkId:2a81ecbd2aec color:cc314a395ba6 skinIndex:d7019362c5cc skinWeight:154f5668d871 index:105a97beddd6
+somebody 75 2 face position:b61c13a1c867 normal:ef8a537db2c0 uv:8ff58c762784 inkId:695d91fdb6f4 color:8146f678c2fb skinIndex:66b2849f162e skinWeight:c9a896ca2590 index:0d264fba416b shapes:824de4b8278d
+somebody 76 1 skeleton:3301fc920777 atlas:cba1bbd417b6 carry:fae454855579
+somebody 76 1 opaque position:de21ae9430c4 normal:878ce99bd625 uv:a35ed33e12b7 inkId:701eebddecb2 color:85a11b575348 skinIndex:928d1c3f7cf1 skinWeight:71dc31a4ae62 index:fa8a757052e6
+somebody 76 1 face position:eb25af2a0d47 normal:2b9e2a8b9c92 uv:60c9eabe8168 inkId:76acc905012f color:cd062ee8fb88 skinIndex:82569da8007c skinWeight:d321f7cb655a index:19421b9b73dd shapes:bd4ece599c51 turns:9339911e278e tints:fe1c63b13d30
+somebody 76 1 hipL position:c058dc86df2c normal:248a08ab13a7 uv:b54852e7abde inkId:2de4f213be3f color:0778412f47a7 skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:7c0c701008c6
+somebody 77 3 skeleton:52ff4e2b4f8e atlas:9adb686d9485 carry:0a7265042f85
+somebody 77 3 opaque position:c79dcc4fce63 normal:b669e9004338 uv:7f4628d32ab9 inkId:9d53bab9da09 color:820fa31ee0df skinIndex:248ec02d9c27 skinWeight:d3face1db11d index:b23c04fe71e8
+somebody 77 3 glass position:11d6d19b243c normal:afdc6fbac7a1 color:49270b15ce29 skinIndex:dcbf06b5794f skinWeight:0fbd9484e158 index:6470ed607e79
+somebody 78 0 skeleton:f37e8caed974 atlas:659e24bece82 made:a018fc8f8294 glow:da3194a39ef7 carry:4f53cda18c2b
+somebody 78 0 opaque position:8b8fa9bfe8e6 normal:bc420a6a4173 uv:c04116dc9977 inkId:7b4ef5518a76 color:3ebf22f79032 skinIndex:37b0eff086c5 skinWeight:c3135443c5d9 index:80e5cb60d8e6
+somebody 78 0 face position:450e4b8dc311 normal:7293a98aa54e uv:3be0968ed538 inkId:4df8ba6ae132 color:5ca38dd936d4 skinIndex:ec887bd0d7eb skinWeight:71c548b6b178 index:206d90021bf9 shapes:f293e905e997 turns:3542d9895628 tints:3344326d1cdd
+somebody 79 1 skeleton:cd79b9c094c6 atlas:23fd68d1520b carry:4f53cda18c2b
+somebody 79 1 opaque position:853df3451005 normal:33f7cc3d3818 uv:c3bdb8afa806 inkId:961afea00792 color:3370ab095e44 skinIndex:fb40f0af9f29 skinWeight:365d505c697d index:fe23ed713b26
+somebody 79 1 face position:9c46d7dacb06 normal:9f9948430692 uv:42fe49920340 inkId:c26695d891e7 color:8ec1719b2b18 skinIndex:0eb1f557761e skinWeight:18d37b806880 index:059981ff7ced shapes:bf649e91bf44 turns:4a8d4db7a8f5 tints:550b309bf5d6
+somebody 80 0 skeleton:9eb9bc6799ed atlas:bc379a4b20a0 made:6d6e77cb9293 glow:31f6ae2bf02d relief:d99fe9656fdb stuff:513bd7132758 carry:4f53cda18c2b
+somebody 80 0 opaque position:d22a77e6b117 normal:02c9fbfdd70e uv:5f9814f81b79 inkId:6e0bd59826e5 color:7a3619f6d57c skinIndex:45e79fe3d4c4 skinWeight:154df5395af2 index:f4adc3fe010f
+somebody 80 0 face position:d71a6c29a4c8 normal:914d6b539914 uv:7ef82d6f3b7b inkId:0b02235c0bb2 color:7366f69daa33 skinIndex:53ac4d38f5ec skinWeight:95ea00304451 index:5779372051bc shapes:c57caa3a510d turns:3770ab3e9263 tints:475dd868ee7f
+somebody 81 1 skeleton:b2ad85d03fe2 atlas:5e52aac30edf carry:0158768fd6a5
+somebody 81 1 opaque position:911f1ef814cd normal:c9e8cb190d37 uv:fe459d34a3b4 inkId:d2ea9f97e502 color:8645dd754a3d skinIndex:3155ea7ef396 skinWeight:612686ce695a index:0d36e7c21a97
+somebody 81 1 face position:4e4612425ba7 normal:303d2e3c166b uv:7f1ac09e690f inkId:f36ee6c6a657 color:7707572ef28e skinIndex:705230e9e321 skinWeight:b8146f9d8e06 index:e16128bd08bd shapes:fd70b6df294e turns:7eb11a0b8850 tints:27093cc400d4
+somebody 82 3 skeleton:9af2c70c7cb3 atlas:0024d786415d carry:cf4589456bf3
+somebody 82 3 opaque position:5726f0fa560c normal:2cd08c137de5 uv:386290644091 inkId:e8346788f66f color:f08e1a38d610 skinIndex:552f9e3646f3 skinWeight:50cd9551a22c index:1fd08f1e6c33
+somebody 82 3 face position:4c3794e717f4 normal:b4352c8c6398 uv:5b5bc3c06f01 inkId:920b2686216a color:9dd51f5405b7 skinIndex:a6938275691f skinWeight:da7ee83d6ac5 index:331d3bb01a0f shapes:71c5a298d0e8
+somebody 82 3 hipR position:e3a6557da3f3 normal:fa19aa95a748 uv:c01c96fe764c inkId:b19908c607fa color:125f1a908a9b skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:0fbdee377edf
+somebody 83 2 skeleton:9628dfb2defb atlas:1983d1b24328 carry:6977420605d6
+somebody 83 2 opaque position:96b3de8711f4 normal:b58c020e2ec9 uv:e00016ff0568 inkId:4370d4f355fc color:a9d865da9efd skinIndex:d809d32ac47f skinWeight:ae44216c58c1 index:f5194c6c6828
+somebody 83 2 face position:9d704c54d302 normal:6fee06c2e6a4 uv:92fdd6c64c40 inkId:1df8725d21db color:84a95de2cfbe skinIndex:5c752c48ee32 skinWeight:9922450dab80 index:844c1bdbbd61 shapes:b853418d55fc
+somebody 83 2 glass position:67b26581b4e2 normal:d00013b02fe2 color:542ed0c71258 skinIndex:f335376c37a6 skinWeight:568e5b390451 index:e9d18fa3f8ac
+somebody 84 2 skeleton:bff459edb6f4 atlas:f62d5a27fb7b carry:4f53cda18c2b
+somebody 84 2 opaque position:671c5a348c5f normal:b18e8a1623b1 uv:6639601af6cc inkId:d06e5bac51ed color:d79a403e2302 skinIndex:8e9283357904 skinWeight:56c545297baa index:49d4349d73c3
+somebody 84 2 face position:d2d24e000d3e normal:d7a19c6461a2 uv:9e1f96db61f9 inkId:43ce6cc5cc5e color:904def486087 skinIndex:3f4a19b99d5d skinWeight:9c35c0bf4f93 index:a9f538faee17 shapes:6dfa2ecdbce3
+somebody 84 2 glass position:948962914538 normal:ddd093343553 color:1a189a71797a skinIndex:5c2114807382 skinWeight:0546c0c8b076 index:04b569f7eee3
+somebody 85 2 skeleton:5adae0ff81f5 atlas:315962aa215b relief:e265958f8a3a stuff:d48bf540987d carry:5b323b001f1d
+somebody 85 2 opaque position:4897bec1132a normal:b17a79cf212d uv:642e02d8149e inkId:3290e6975d13 color:b9341d91bb3d skinIndex:7efe15d83dff skinWeight:db49469b4bb4 index:4cf767bd5c60
+somebody 85 2 face position:05d1170657da normal:d97f79d9b569 uv:fc7b20613e87 inkId:339e8d4b9678 color:a14659ce63a3 skinIndex:6c8e08f8e8d1 skinWeight:760a0c163eec index:080da6d84ccd shapes:20acbdd14bab
+somebody 86 3 skeleton:e7adebf8a1f0 atlas:ac8aecd873b0 carry:17c52f194db5
+somebody 86 3 opaque position:5573c44f8d60 normal:27553d4fe686 uv:4c85de61e072 inkId:91095881f8ca color:cbd3e5fbd5b8 skinIndex:62358d5801fa skinWeight:28797d18694b index:3b7e1f263ea6
+somebody 87 2 skeleton:493ecd60fc0a atlas:02f523f3828e carry:05a62403b363
+somebody 87 2 opaque position:6e58c25422cd normal:0a4b56a78281 uv:a9c4b7716f2e inkId:96207674b1b4 color:125c30c03db6 skinIndex:1915d30e5895 skinWeight:6cc6cf4bf999 index:e3a1443f8787
+somebody 87 2 face position:39eccb4083a1 normal:c6b5d2fe17fa uv:6cac33f70045 inkId:6f47fb65c556 color:f1927bbb9fa0 skinIndex:aa33cf8fa91e skinWeight:b39a3078069d index:376368901bf2 shapes:0a68c9a2fb26
+somebody 88 3 skeleton:e3b4902c1822 atlas:561cceb79088 carry:4f53cda18c2b
+somebody 88 3 opaque position:28168cb6e202 normal:e9b37c3a66aa uv:a42490a7c646 inkId:f1373dce0c4b color:424ad165dba7 skinIndex:2425a759132b skinWeight:767c59bd54d7 index:26faf0a92383
+somebody 89 1 skeleton:62a85c07f139 atlas:680d95c9ca40 carry:88179b23a8d5
+somebody 89 1 opaque position:5f71b62e8f48 normal:ff0712c0d227 uv:04ba39763fec inkId:dee3e1d5ba63 color:9352c37d22a3 skinIndex:cc5f4c2e5947 skinWeight:2bc03ae66cc1 index:15584740ef44
+somebody 89 1 face position:47758ea22ca9 normal:b7e1eb7e7445 uv:79fe88a35f94 inkId:f5e9889add47 color:84d6c6ea3b9c skinIndex:06fca815fad7 skinWeight:7458682dedfc index:5b4aca3688f2 shapes:5a19efb5a3b6 turns:5eb7465cea5e tints:494d0aa3d812
+somebody 89 1 glass position:d09c05a89dad normal:6f61d241bd4f color:020e396b9047 skinIndex:99ba35c3632a skinWeight:0029ad2f876a index:2b5ebb08f154
+somebody 90 3 skeleton:a04fd69699f0 atlas:4ce94a67a0ff carry:171455112f57
+somebody 90 3 opaque position:d99482f8162f normal:933a357d2c4e uv:045e43f7690b inkId:cb0217e2ac9f color:7f2b23fab721 skinIndex:ebfb0b529c15 skinWeight:306877d2415d index:4777d6b90b15
+somebody 90 3 face position:2e4fc625d632 normal:afa3f2755cf9 uv:e4176e79815f inkId:1cc09f9ec23a color:a04592f5b1a9 skinIndex:be2727dde64f skinWeight:5837a2e76186 index:c93127a0c11b shapes:42146ea10a41
+somebody 90 3 glass position:4d628ab67af3 normal:49a4d2037da7 color:2f52573a7914 skinIndex:294901e54250 skinWeight:ae9017f28592 index:a85e13d35b42
+somebody 91 0 skeleton:ba5f9c2b3646 atlas:cf2a2c7252b3 made:6932560361a8 glow:2c121bc8bb46 carry:4f53cda18c2b
+somebody 91 0 opaque position:87c0e5a08ea1 normal:1467f00e95fe uv:67ba4e452727 inkId:190a806affdb color:671fe03dcceb skinIndex:fefcc3e8adb5 skinWeight:f8ab1020b150 index:0e9989ead50c
+somebody 92 3 skeleton:344acb137aad atlas:143c0695e4c6 carry:8cd8b3acd771
+somebody 92 3 opaque position:f25f6cc892d8 normal:c30a4014de32 uv:8bbded463f5e inkId:9ee639a49e85 color:f22a3db3c066 skinIndex:afbfbe74630e skinWeight:8ed237d3e16b index:4aa0badb2c65
+somebody 92 3 face position:d9fd4cf5ce4b normal:33fec61d6d46 uv:e1c96dfcbbb6 inkId:7ef73bb6185e color:6d97a99bf082 skinIndex:d5d8c69f4b31 skinWeight:ee470768af4b index:bf81204b2db1 shapes:5f2951e8b2d8
+somebody 93 0 skeleton:cee8911e5409 atlas:49268c52fba9 made:034bc0716888 glow:ba73ef943de0 carry:1f5c43f1e23a
+somebody 93 0 opaque position:d747a5652fbe normal:179cb36a6db9 uv:ea0ca501ed16 inkId:b140038813a8 color:3335ea14ae04 skinIndex:8bdf683075c0 skinWeight:8b1480c55be3 index:e7bcee216f2d
+somebody 93 0 face position:7660d41f0ba4 normal:991dfcd4a86f uv:8c4b0faa8fde inkId:749b66ea287c color:3bc81d72574c skinIndex:dacac717c26e skinWeight:af928af27555 index:92f69b7a63fb shapes:8f6e1a9a19e9 turns:3486ec72877b tints:bd14fd3ce5c1
+somebody 93 0 hipR position:fe88fdb269d0 normal:117ff8413cde uv:10af72f3529d inkId:0b60008cf266 color:8e944413f43e skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:d2239450caa0
+somebody 94 3 skeleton:61e3e0288c5c atlas:4b7261f20cf4 carry:4f53cda18c2b
+somebody 94 3 opaque position:6aaa49e47e4b normal:2fb475f50813 uv:71d7b98dacd6 inkId:bb8a48ede953 color:a19e891133c2 skinIndex:bf8f782d53da skinWeight:89fcd0841ff1 index:6d011e4f4b8c
+somebody 94 3 face position:7a396947e1cc normal:2a3119d33985 uv:3ee50c1165a9 inkId:43a8ae80b062 color:b1f0d9a10354 skinIndex:3951b8338360 skinWeight:31da2b884e94 index:1a8d7812df50 shapes:8759ba37a9ef
+somebody 95 0 refused:9bfa57423c45
+0 shrimp boxer position:3a2adb4e2681 normal:2115299263c8 index:d1d96f78c6c8 skinIndex:78e129f7f703 skinWeight:2e1b11b75009 meshes:5572c2303683 coat:e2ce001aba9b
+1 plesiosaur swanneck position:02e5c50e92df normal:41c4f7e5ba57 index:8a6adb47d4a3 skinIndex:6603a27dc1fd skinWeight:3d44a65bbcf0 meshes:f05bf7d36d8f coat:d2262e95237a
+2 tyrant duckbill position:d72eeabb6a95 normal:fa8a69b0dee0 index:61315b3c531e skinIndex:19372abb0c81 skinWeight:98b95bf428ce meshes:ddb3e1d594a7 coat:0dbcfa47f033
+3 badger badger position:523276ca96c0 normal:56ee5e39e41c index:6338ce890656 skinIndex:48c2e35301a1 skinWeight:0f99ab93b5ce meshes:57e622f0efa5 coat:35aaf1d63b96
+4 ray eagle position:0dbec02e8ccd normal:0f0b16730cf1 index:ba6d419609e6 skinIndex:f3b69791d38f skinWeight:9c3a3b0c1df6 meshes:0f47c9fbd271 coat:4508a76861a7
+5 chicken rooster position:9868d4e8ec4d normal:b64828d3251f index:addf5d11af9c skinIndex:a1d81cea5c98 skinWeight:eee739aacd66 meshes:d05d025f6cd5 coat:0202a6da93d1
+6 boar river position:771d3c6f23c5 normal:ccefa8134f51 index:6cf2804d2d41 skinIndex:1dee581d067f skinWeight:edd765cef227 meshes:471548af214f coat:13e97a9f0ccd
+7 octopus reef position:902f088eed5f normal:16b1fd79ee4d index:52607d562343 skinIndex:53e74dbf9a30 skinWeight:c1236bb4d3e7 meshes:ae4f36c0f2f1 coat:a28d6529d824
+8 plesiosaur longtail position:13819ba5600d normal:ed8fee00b9e4 index:e25883338334 skinIndex:c95a04361a66 skinWeight:e8d057c1f71a meshes:089ddcc63e32 coat:c0010164c856
+9 deer moose position:c5637502d6e6 normal:d5e88aad2bb2 index:e39db48929ef skinIndex:0ddbc5cbe4c7 skinWeight:4aad383b555a meshes:caaebef55fb9 coat:b967c11c2e4b
+10 camel dromedary position:6b7fed95fb7b normal:e692ad69182d index:b3f8b9f4a976 skinIndex:195be6dad2c6 skinWeight:239a1dd80134 meshes:4888503a22f8 coat:5f1a25c153a9
+11 possum quokka position:8ba718e78a47 normal:47d8cb114dd5 index:9a81e175d3a3 skinIndex:63371c3088cf skinWeight:27129d2d3c8e meshes:1728e9586346 coat:2e0e101fa5dd
+12 hedgehog porcupine position:e1997529d0af normal:89d330aeaa90 index:9e976974eab5 skinIndex:eb3839abf7be skinWeight:ddfcbe2d108f meshes:bd7694645837 coat:c841df9a89e6
+13 camel alpaca position:206193ded225 normal:c30086975c23 index:fef2e4154f6d skinIndex:480cf7bb9cef skinWeight:35b0ccfb53cb meshes:024051be7ac0 coat:f9e924ebcad2
+14 peacock pheasant position:8d667fa35bee normal:937a19991512 index:568c3b0517e6 skinIndex:a4d40aee2998 skinWeight:f9035e4d1a55 meshes:2547333b4611 coat:aff384149094
+15 ostrich kiwi position:79796985ea60 normal:a0a05a06c674 index:ad19c523f4ee skinIndex:bbde04055eef skinWeight:b7edc6e6ecf7 meshes:e4311b0fe504 coat:a8ea46090a71
+16 chicken rooster position:31f26184fe77 normal:607648af3be8 index:fbad8e141942 skinIndex:1ed8dc49224b skinWeight:17551dccee78 meshes:3a5199ab7e56 coat:19bdd63e0811
+17 chicken game position:7fdd3f5032cc normal:d1de758372d7 index:a0c4f8f80fa8 skinIndex:3d970dcaa844 skinWeight:b35a9bbdfc6f meshes:306cb27eb92f coat:684c5d8d2e22
+18 giraffe reticulated position:5d6ff59f8272 normal:11d3375df1ea index:3e76b0c6fb3a skinIndex:016186a0da7e skinWeight:8b6f28717911 meshes:681841834eef coat:2c41b9c8a665
+19 deer muntjac position:7a4380313f06 normal:9710ff3bdc2a index:a7a8b7db1f79 skinIndex:f7ca8b41a942 skinWeight:1e9f45a4a7f5 meshes:f6eae8ae85a4 coat:e65f5062a0fa
+20 griffin white position:4763446e5d11 normal:c32d7e7fc8f1 index:9d47d7aa8e62 skinIndex:34d2027f69e2 skinWeight:6f3bc526fa73 meshes:aab253660a90 coat:c597a962d0f6
+21 snake python position:89c2d2db68a9 normal:35d04c3e62bf index:4ccdb862155d skinIndex:389ca0ceb55c skinWeight:a8b547b94019 meshes:3872558256ce coat:4034be181621
+22 butterfly tiger position:8b53e6fef930 normal:8793ae9113c8 index:c6c497b08d66 skinIndex:15ccc08a66af skinWeight:c4a08be1bb81 meshes:5b4b975689b8 coat:e0a9359f1b9e
+23 panda snow position:09f6fc5c7920 normal:421f3817e902 index:1a138a2d5e94 skinIndex:9664d14c1a4e skinWeight:537b0976e8d6 meshes:2f49ab0fea4a coat:7e37f83c599b
+24 lion lion position:ba8d34c48895 normal:c9f7ca84b8ac index:d05ba2dc8c8c skinIndex:17b006b08ec0 skinWeight:47ba0983e3d6 meshes:ba31f43d530d coat:fad30fe6954f
+25 antelope oryx position:a79871fe13d0 normal:bcfd16ec56c6 index:946bc35a82f2 skinIndex:a725b09f6a72 skinWeight:e68d938118ba meshes:33e11bd8fe23 coat:d949250b6c52
+26 centipede house position:a890564ebbd0 normal:42f0558a78ec index:36b2d1a0186a skinIndex:b31bc2b4e904 skinWeight:0937447fe85f meshes:f742b250d900 coat:f15c5f43f422
+27 ostrich cassowary position:57a6f5ed72b5 normal:5c54edd6d043 index:7e7368f14c30 skinIndex:1ee5a15d84c4 skinWeight:b8682691f517 meshes:9af2c98e7c54 coat:9f9d3655be50
+28 dolphin beluga position:d9a6baab2ad4 normal:695c24f88379 index:036d4ca5f306 skinIndex:ea0f3381a231 skinWeight:25bd077747bd meshes:65ff9e146dd9 coat:46006d55e5b6
+29 dragon forest position:8711b4ff9281 normal:8bf8b7c2fa28 index:b3755f49b37a skinIndex:5bac998490d3 skinWeight:2ccae6103ddf meshes:991b3c7b45b8 coat:a75174a4451e
+30 beetle weevil position:5f7e5bb6d3c5 normal:a30880572ec7 index:d7d1e280ee82 skinIndex:6b04c61f90d1 skinWeight:c839e7fe80ca meshes:b3c7de5856da coat:97bd39f46207
+31 squirrel beaver position:877ceaa0a3a4 normal:e1e5dd87676e index:1d2be2054dd2 skinIndex:a85a05cc325c skinWeight:569356c85b62 meshes:0cb6f889980c coat:1f68a2d075c7
+32 antelope gnu position:c3a261e1a1e7 normal:186483be554d index:b825eadce9c8 skinIndex:3bd99f135eaf skinWeight:d58913f97af7 meshes:ba462063a8cc coat:c415b3cf4f52
+33 gorilla chimpanzee position:29fbad249b34 normal:49b57d42df0b index:b6ea625b425c skinIndex:e9c9d30c9f1f skinWeight:f7edb9157c87 meshes:3ccb1691421e coat:5d4884b58d4c
+34 longneck spined position:bc50bbd01dd6 normal:8e179a17e3ce index:e20f16c30ad0 skinIndex:b917a5f1ad74 skinWeight:c163f26c27e0 meshes:4f57de6092f9 coat:f8fb31fa58c9
+35 raccoon albino position:df9595552745 normal:78df35219f3c index:8800e9d33899 skinIndex:b28e0121358c skinWeight:c51ce4755241 meshes:8d1ca192c6a8 coat:e90a7c35ff95
+36 hornface threehorn position:115743adb42b normal:d74f29dd6fc1 index:266b3d49c467 skinIndex:6aef967e8adc skinWeight:97cbb6504021 meshes:22e1b5c7ea24 coat:c38b0213980f
+37 seal walrus position:b8bc0d441e4a normal:c7fd3220b4db index:77da0c9e0a2b skinIndex:c76f056a3f86 skinWeight:4e5a15363917 meshes:3567d35e4afa coat:c5803167da01
+38 griffin sphinx position:586ce70f0d12 normal:59d132e75963 index:fb97c22079ca skinIndex:273790990ff1 skinWeight:7debce930877 meshes:2d908a714add coat:bb2dcd7de490
+39 griffin golden position:51fdaf0ab084 normal:378d0af56c6a index:54b527774919 skinIndex:5ead258099cf skinWeight:10140c875c66 meshes:63229182a047 coat:2022ab94b191
+40 parrot cockatoo position:2e23f17ed286 normal:fa919e1d289c index:c95a0bc771d1 skinIndex:6d13534e509c skinWeight:154227f521f6 meshes:ae327862f6d8 coat:e9a3cb3e8ea3
+41 anteater glyptodont position:c7d1648cad90 normal:11aa3c13131c index:f4d4d3a60e68 skinIndex:6676988a9bad skinWeight:30d74a00f259 meshes:9e49aed47ec6 coat:d4311b4bea0e
+42 tyrant crested position:8d05f3326492 normal:ac7f02284d61 index:b5ff1a9106a1 skinIndex:65178dab083f skinWeight:950af9926b36 meshes:a9d5ee5e27c3 coat:98c820e078f5
+43 raccoon panda position:2cd210742310 normal:bd49cdada6bb index:803675d46986 skinIndex:92602785b11b skinWeight:c4c7f2341892 meshes:56d3b9277ebe coat:5a0ede2d7332
+44 duck swan position:703309d7814c normal:0f24cd957346 index:0c702605cfe6 skinIndex:868bf31288c2 skinWeight:5ed659fd3070 meshes:9613819cc395 coat:19b4fd785338
+45 duck darkneck position:f7647846ebbf normal:8a0855d30002 index:7f48a89f344e skinIndex:2942e9255bc3 skinWeight:6ad9865f5ac3 meshes:d84c756685df coat:7f82cc0b766e
+46 seahorse leafy position:9ba2e7abee7a normal:be821bb72d28 index:3ebd103c68f5 skinIndex:abe1fd7f70fa skinWeight:9b52c1547370 meshes:38ebcbd3a76f coat:0be11470dd92
+47 lion lion position:4932bf90d6d6 normal:0745d22896d0 index:cd77ee762a37 skinIndex:1bb35da6c61c skinWeight:59bedacb533a meshes:201da96539eb coat:0e145404e407
+48 starfish brittle position:911f0b306e57 normal:e47c89cfdf38 index:d17e7fb13a0f skinIndex:686e6f0e037a skinWeight:2b66486f3253 meshes:1b943d493174 coat:52e0af161f90
+49 pig piglet position:ec5639e1a82d normal:9b29a16ce3c1 index:ba389ad7ce1e skinIndex:df074b9e7b67 skinWeight:c86fb8083462 meshes:f3004ceadfa2 coat:ccfe772e5c39
+50 centipede caterpillar position:67294589424e normal:3912e5d6dd90 index:8b5c1c3d2b08 skinIndex:cff9d3548c28 skinWeight:12cf2a448ec7 meshes:bc55a17feb47 coat:645956f674bd
+51 camel bactrian position:28eaefdb02ba normal:4ddecf9e5f45 index:90cf3e1eccfb skinIndex:e257d246fef9 skinWeight:82c2fc9cfb15 meshes:ff339c276ebd coat:3d68022f0336
+52 penguin macaroni position:7d78497ca510 normal:27b17aa9474e index:007fa5d2c4da skinIndex:0c488bec7691 skinWeight:0550f982f467 meshes:685c733c3a1a coat:e2b40e3fb215
+53 fish trout position:2309472fcde1 normal:06959af5465a index:0d020b507c39 skinIndex:a0e562409311 skinWeight:546ca0508e7b meshes:7f4240841d4d coat:39249c7abdfc
+54 ostrich ostrich position:b2f704668657 normal:55e1e9c798bc index:db4eb82e1014 skinIndex:694656876232 skinWeight:692332660300 meshes:145916659311 coat:aa37057a2997
+55 seahorse bigbelly position:22f61a2eec81 normal:48e40926932e index:850b4529c2bb skinIndex:70e1e616a5b5 skinWeight:fd531d2c74a3 meshes:7eee16883801 coat:7f95055eefb2
+56 fox silver position:d3a1d5b25258 normal:39430614f213 index:ab81fb6ff9c0 skinIndex:8fda799ce747 skinWeight:2354342c5877 meshes:f662efd0f158 coat:4ea0765770bd
+57 jellyfish upsidedown position:b56afb33bfcc normal:228fa2ec0e54 index:6e22f60d4233 skinIndex:4a93d1aa3906 skinWeight:430a5db04a33 meshes:17f9d0643864 coat:560ac6a35071
+58 kangaroo wallaroo position:b7cb5d110f81 normal:813e6964b85a index:0425613564fa skinIndex:42052f1eee74 skinWeight:7f57ad83b3b0 meshes:6d4e21e9c408 coat:89440db7c46d
+59 plesiosaur humpback position:18b7d4c6a520 normal:0e107c578080 index:6878fc77b855 skinIndex:f65061744c48 skinWeight:e9b68cc8fe1b meshes:9a364f6612b9 coat:10d1621d1173
+60 wolf coyote position:ec2fae6a776c normal:0c755cf1dadd index:07659616537e skinIndex:d9a37c6a5397 skinWeight:dddc4891e94e meshes:634260b698b8 coat:b8c8a5e17586
+61 squirrel beaver position:a8a082be7a45 normal:dbed96147141 index:ed539bf23fe5 skinIndex:c09e087e2ad0 skinWeight:33d87b660d9b meshes:027da8dbd764 coat:c83bacf889df
+62 hippo pygmy position:1f2ba4b80cd6 normal:4b71bf246185 index:fb8deb079f68 skinIndex:b39fe604de29 skinWeight:8fb5d43b3466 meshes:c7abac482c14 coat:07bfada01056
+63 monkey baby position:6ef328760954 normal:04e0f816e0eb index:5d34e868069b skinIndex:f78d252f3f75 skinWeight:64eb862af978 meshes:3481d275f013 coat:0d5c964d1553

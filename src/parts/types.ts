@@ -1,6 +1,7 @@
 import { Matrix4, Vector3 } from 'three';
 import { BoneName, Skin } from '../core/bones';
 import { CarryId, carryTurn, Kept } from '../carry';
+import { noting } from '../host';
 import { loft, LoftGrid, LoftOpts, MeshBuilder, rigid, Sink } from '../core/builder';
 import { Dims, Rig, TubeName } from '../core/rig';
 import { Tube } from '../core/tube';
@@ -327,23 +328,18 @@ export class Ctx {
   reads = new Map<string, unknown>();
   private outfit: Partial<Record<SlotId, PartDef>> = {};
   private head = { hatLine: null as number | null, hideHair: false, hideEars: false, hoodUp: false, cloth: null as Trunk | null };
-  /** The parts worn, by slot. */
-  worn: Partial<Record<SlotId, PartDef>> = new Proxy(this.outfit, {
-    get: (o, k) => {
-      const v = o[k as SlotId];
-      if (typeof k === 'string') this.reads.set(k, v);
-      return v;
-    },
-    has: (o, k) => {
-      if (typeof k === 'string') this.reads.set(k, o[k as SlotId]);
-      return k in o;
-    },
-    // whoever lists the outfit depends on all of it
-    ownKeys: (o) => {
-      this.reads.set('*', NaN);
-      return Reflect.ownKeys(o);
-    },
-  });
+  /** The parts worn, by slot: for whoever lists them. The library's own parts ask with `wears`, which a version of it without JavaScript can note too. */
+  worn: Partial<Record<SlotId, PartDef>> = noting(this.outfit, (slot, def) => this.reads.set(slot, def));
+  /** The part worn in a slot. */
+  wears(slot: SlotId): PartDef | undefined {
+    const def = this.outfit[slot];
+    this.reads.set(slot, def);
+    return def;
+  }
+  /** Put a part into a slot. */
+  wear(slot: SlotId, def: PartDef): void {
+    this.outfit[slot] = def;
+  }
   /** The skirts of the top and bottom built so far, in order (`skirt` adds its own), each with the rows and columns it was drawn in. */
   hung: { slot: SlotId; shape: import('./util').SkirtOpts; lines: NonNullable<import('./util').SkirtOpts['on']>; keep?: number }[] = [];
   /** The skirts the part being built has drawn so far, each with its rows and columns: at low detail its trims lie on those (`skirt`). */
@@ -453,7 +449,7 @@ export class Ctx {
     return rigid(bone);
   }
   has(slot: SlotId, tag?: string): boolean {
-    const p = this.worn[slot];
+    const p = this.wears(slot);
     return !!p && (!tag || !!p.tags?.includes(tag));
   }
   /** Run once per side: sgn is +1 for the character's left, -1 for the right. */

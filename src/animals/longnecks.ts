@@ -131,9 +131,11 @@ export class Net {
     this.at.push(p);
     this.gap.push(gap);
   }
-  private *round(x: number, y: number, z: number): Generator<number> {
+  private round(x: number, y: number, z: number): number[] {
     const [i, j, k] = [Math.floor((x - this.lo[0]) / this.side), Math.floor((y - this.lo[1]) / this.side), Math.floor((z - this.lo[2]) / this.side)];
-    for (let c = k - 1; c <= k + 1; c++) for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) if (a >= 0 && b >= 0 && c >= 0 && a < this.n[0] && b < this.n[1] && c < this.n[2]) yield* this.grid[a + this.n[0] * (b + this.n[1] * c)];
+    const all: number[] = [];
+    for (let c = k - 1; c <= k + 1; c++) for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) if (a >= 0 && b >= 0 && c >= 0 && a < this.n[0] && b < this.n[1] && c < this.n[2]) for (const q of this.grid[a + this.n[0] * (b + this.n[1] * c)]) all.push(q);
+    return all;
   }
   private close(p: V3, gap: number): boolean {
     for (const i of this.round(...p)) { const q = this.at[i]; if (Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) < gap) return true; }

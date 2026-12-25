@@ -32,6 +32,7 @@ import { tossAt, tossed, TossWay, workParts } from './works';
 import { bakeGameData, GamePiece } from './game/bake';
 import { faceSquare, fits, GameData, GameOptions, gameSettings, levelsOf } from './game/data';
 import { shadowSort } from './game/lend';
+import { atOnce, complain, later, Later, nextTurn, soon } from './host';
 import type { PropPack } from './game/props';
 import { ClipData, clipData, clipOf } from './game/pack';
 import { Aid, aidOf, amputate, cleanMissing, LIMB_SLOTS, Missing, stumpCovers, stumpsOf } from './limbs';
@@ -306,9 +307,9 @@ export class Flexoid extends Figure<ClipName> {
    * Resolves once the character shown is the one configured: at once, unless a
    * worker is still building. Rejects if that build failed.
    */
-  get ready(): Promise<this> {
-    if (!this.sent) return Promise.resolve(this);
-    return new Promise((resolve, reject) => this.waiting.push({ resolve: resolve as (f: Flexoid) => void, reject }));
+  get ready(): Later<this> {
+    if (!this.sent) return atOnce(this);
+    return later((resolve, reject) => this.waiting.push({ resolve: resolve as (f: Flexoid) => void, reject }));
   }
 
   // ---- configuration ---------------------------------------------------------
@@ -1024,12 +1025,13 @@ export class Flexoid extends Figure<ClipName> {
     return this;
   }
 
-  protected override *corded(): Iterable<Object3D> {
-    yield* super.corded();
+  protected override corded(): Object3D[] {
+    const all = super.corded();
     for (const object of this.roped) {
       if (!object.parent) this.roped.delete(object);
-      else if (object !== this.held.L?.object && object !== this.held.R?.object) yield object;
+      else if (object !== this.held.L?.object && object !== this.held.R?.object) all.push(object);
     }
+    return all;
   }
 
   protected override settleWorn(): void {
@@ -1230,17 +1232,17 @@ export class Flexoid extends Figure<ClipName> {
    * between frames) and swap it in when it is ready. Resolves false if the
    * character changed in the meantime, so the result was dropped.
    */
-  refineFace(px = 1024, budget = 8): Promise<boolean> {
+  refineFace(px = 1024, budget = 8): Later<boolean> {
     const grid = this.headGrid;
-    if (!grid || this.game) return Promise.resolve(false);
+    if (!grid || this.game) return atOnce(false);
     const colors = this.faceColors();
     const job = faceTexturesSliced(grid, colors, this.face, px);
     const ticket = ++this.faceTicket;
-    return new Promise((resolve) => {
+    return later((resolve) => {
       const tick = () => {
         if (ticket !== this.faceTicket || grid.key !== this.headGrid?.key || JSON.stringify(colors) !== JSON.stringify(this.faceColors())) return resolve(false);
         const tex = job.step(budget);
-        if (!tex) return void setTimeout(tick, 0);
+        if (!tex) return nextTurn(tick);
         const m = this.findMaterial('body_head');
         if (m && m.map !== tex.map) {
           m.map = tex.map;
@@ -1333,7 +1335,7 @@ export class Flexoid extends Figure<ClipName> {
     this.stale = false;
     const sent = (this.sent = { id: ++asked, body: this.figure(), rev: this.rev, at: this.at });
     // sent when the caller is done, so several changes made in a row are one build
-    queueMicrotask(() => {
+    soon(() => {
       if (this.sent !== sent) return;
       this.stale = false;
       // (a level asked for and left again in the same breath needs no build)
@@ -1371,7 +1373,7 @@ export class Flexoid extends Figure<ClipName> {
     else {
       const error = new Error(`The build failed in the worker: ${m.error}`);
       for (const w of waiting) w.reject(error);
-      if (!waiting.length) console.error(error);
+      if (!waiting.length) complain(error);
     }
   };
 
@@ -1389,10 +1391,10 @@ export class Flexoid extends Figure<ClipName> {
       if (sel && def) {
         worn.push([slot, def, sel]);
         // (as it is worn: in a variant that says tags of its own, the others ask about those)
-        c.worn[slot] = wornAs(def, madeAs(def, sel.variant, this.wearLevel(slot, sel)), sel.shape);
+        c.wear(slot, wornAs(def, madeAs(def, sel.variant, this.wearLevel(slot, sel)), sel.shape));
       }
     }
-    const hat = c.worn.hat?.hat;
+    const hat = c.wears('hat')?.hat;
     if (hat) {
       const mode = hat.hair ?? 'tuck';
       c.hideHair = mode === 'hide';
@@ -1400,7 +1402,7 @@ export class Flexoid extends Figure<ClipName> {
       c.hideEars = !!hat.hidesEars;
     }
     // a mask that covers the whole head (a balaclava) treats hair the way a hat does
-    const hood = c.worn.mask?.hat;
+    const hood = c.wears('mask')?.hat;
     if (hood) {
       if (hood.hair === 'hide') {
         c.hideHair = true;
@@ -1410,7 +1412,7 @@ export class Flexoid extends Figure<ClipName> {
     }
 
     // (a hood that is up, or a veil that falls behind: what is knotted or let down there has no room under it)
-    if (c.worn.cape?.tags?.includes('hood-up') || c.worn.hat?.tags?.includes('hood-up')) {
+    if (c.wears('cape')?.tags?.includes('hood-up') || c.wears('hat')?.tags?.includes('hood-up')) {
       c.hoodUp = true;
       if (!c.hideHair && c.hatLine === null) c.hatLine = this.rig.tubes.head.m('ears', -0.02);
     }
@@ -1597,7 +1599,7 @@ export class Flexoid extends Figure<ClipName> {
       if (keep) this.built.set('body', { def: null, sig: bodySig, reads: [...c.reads], covers: [], keys, skirts: [], carry: [], eyes: [0, 0], cloth: null });
     }
     // from here on the torso's surface is that of what is worn on it
-    if (this.rig.bust) this.rig.bust.span = c.worn.top ? bustSpan(c, 'top') : 0;
+    if (this.rig.bust) this.rig.bust.span = c.wears('top') ? bustSpan(c, 'top') : 0;
     if (pieces) {
       // the same painted pieces as ever, then hidden parts out, thinned, and welded into one mesh
       shadeOcclusion(pieces.map((p) => p.geometry), K);

@@ -1100,7 +1100,6 @@ export class Solver {
             given.copy(new Quaternion().slerp(given, j));
             laid = held(1);
           }
-          if ((globalThis as any).LAYDBG) console.log(side, 'far', (far / DEG).toFixed(0), 'bent', (bent / DEG).toFixed(0), 'given', (2 * Math.acos(Math.min(1, Math.abs(given.w))) / DEG).toFixed(0), 'over', laid.over, 'flex', (laid.got.flex / DEG).toFixed(0), 'up', (laid.got.upperW.angleTo(upperNow) / DEG).toFixed(0), 'wrist', (laid.got.wrist.distanceTo(now.wrist) * 100).toFixed(1));
           if (2 * Math.acos(Math.min(1, Math.abs(given.w))) < 0.01) return;
           this.laid[side] = given.clone();
           set(laid.got.upperW, laid.ql, laid.qh, 1);

@@ -532,7 +532,7 @@ export const shift = (m: Matrix4, x: number, y: number, z: number, rx = 0, ry = 
 /** A ring of wire round +Y of a frame. */
 export function hoop(k: Kit, channel: string, m: Matrix4, R: number, y: number, r: number | [number, number], skin: Skin, n = 26): void {
   const c = k.n(n);
-  sweep(k.sink(channel), Array.from({ length: c }, (_, i) => at3(m, Math.cos((i / c) * TAU) * R, y, Math.sin((i / c) * TAU) * R)), r instanceof Array ? () => r : r, skin, { closed: true, cols: 6, up: new Vector3(0, 1, 0).transformDirection(m) });
+  sweep(k.sink(channel), Array.from({ length: c }, (_, i) => at3(m, Math.cos((i / c) * TAU) * R, y, Math.sin((i / c) * TAU) * R)), Array.isArray(r) ? () => r : r, skin, { closed: true, cols: 6, up: new Vector3(0, 1, 0).transformDirection(m) });
 }
 /** The frame of a thing of length `l` that hangs from a place of the skin and lies on what is under it, arms and all: +Y back up to where it hangs, +Z out. */
 export function hang(k: Kit, p: Vector3, down: Vector3, l: number, off = 0): Matrix4 {

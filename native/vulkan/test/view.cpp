@@ -1,0 +1,394 @@
+// Draws people without a window, writes the picture and says how long it took: what the renderer is looked at with, on a desk
+// and on a phone. `view out.png [--quality medium] [--size 1600x900] [--who Knight,anyone/7]… [--crowd 60] [--levels 1,2,3] [--level 2]
+// [--clip Walk] [--face smile] [--after 0.6] [--look x,y,z] [--turn 0.4] [--eye x,y,z --at x,y,z] [--fov 30] [--hour 12] [--lamp] [--plain]
+// [--line 1.1] [--outline 2] [--hollows 0.6] [--close 8] [--style cartoon] [--check] [--frames 60] [--card 0]`
+// `--level` draws them at that level, however large they are in the picture.
+#include "../flex/flex_finish.h"
+#include "../flexoid_view.h"
+#include "shaders.h"
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <mutex>
+#include <string>
+#include <thread>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
+#include <dlfcn.h>
+#endif
+using namespace flex;
+using Clock = std::chrono::steady_clock;
+static double ms(Clock::time_point a, Clock::time_point b = Clock::now()) { return std::chrono::duration<double, std::milli>(b - a).count(); }
+
+static void png(const char* name, const uint8_t* rgba, uint32_t w, uint32_t h) {
+  FILE* f = std::fopen(name, "wb");
+  if (!f) { std::fprintf(stderr, "%s cannot be written\n", name); std::exit(1); }
+  static uint32_t T[256];
+  for (uint32_t i = 0; i < 256; i++) { uint32_t c = i; for (int k = 0; k < 8; k++) c = c & 1 ? 0xedb88320u ^ c >> 1 : c >> 1; T[i] = c; }
+  const auto part = [&](const char* id, const std::vector<uint8_t>& d) {
+    const auto four = [&](uint32_t v) { for (int s = 24; s >= 0; s -= 8) std::fputc(v >> s & 255, f); };
+    uint32_t c = ~0u;
+    four((uint32_t)d.size());
+    for (int i = 0; i < 4; i++) c = T[(c ^ (uint8_t)id[i]) & 255] ^ c >> 8;
+    for (uint8_t b : d) c = T[(c ^ b) & 255] ^ c >> 8;
+    std::fwrite(id, 1, 4, f), std::fwrite(d.data(), 1, d.size(), f), four(~c);
+  };
+  std::fwrite("\x89PNG\r\n\x1a\n", 1, 8, f);
+  part("IHDR", {(uint8_t)(w >> 24), (uint8_t)(w >> 16), (uint8_t)(w >> 8), (uint8_t)w, (uint8_t)(h >> 24), (uint8_t)(h >> 16), (uint8_t)(h >> 8), (uint8_t)h, 8, 2, 0, 0, 0});
+  std::vector<uint8_t> raw, z{0x78, 1};
+  for (uint32_t y = 0; y < h; y++) { raw.push_back(0); for (uint32_t x = 0; x < w; x++) for (int c = 0; c < 3; c++) raw.push_back(rgba[(y * w + x) * 4 + c]); }
+  uint32_t a = 1, b = 0;
+  for (uint8_t v : raw) a = (a + v) % 65521, b = (b + a) % 65521;
+  for (size_t i = 0; i < raw.size(); i += 65535) {
+    const uint32_t n = (uint32_t)std::min<size_t>(65535, raw.size() - i);
+    for (uint8_t v : {(uint8_t)(i + n == raw.size()), (uint8_t)n, (uint8_t)(n >> 8), (uint8_t)~n, (uint8_t)(~n >> 8)}) z.push_back(v);
+    z.insert(z.end(), raw.begin() + (ptrdiff_t)i, raw.begin() + (ptrdiff_t)(i + n));
+  }
+  for (uint32_t v : {b, a}) z.push_back((uint8_t)(v >> 8)), z.push_back((uint8_t)v);
+  part("IDAT", z), part("IEND", {}), std::fclose(f);
+}
+
+/** The sky at some hours, as demo/light.ts has it: top, low and ground, how much light it sheds, the sun and its power, how high it stands, which way round, exposure. */
+struct Hour { float at; uint32_t top, low, ground; float sky; uint32_t sun; float power, high, round, exposure; };
+static const Hour HOURS[] = {{0, 0x101c46, 0x3a5080, 0x222a38, 0.8f, 0xa9c0ff, 1.1f, 1.5f, 0.5f, 1.45f}, {5.2f, 0x101c46, 0x3a5080, 0x222a38, 0.8f, 0xa9c0ff, 1.1f, 1.5f, 0.5f, 1.45f}, {6.4f, 0x3b5590, 0xf2a883, 0x4a4238, 0.6f, 0xffa777, 1.6f, 0.32f, 2.6f, 1.15f}, {8.5f, 0x5f93d6, 0xf0e6d4, 0x7d745c, 0.95f, 0xffdfb4, 3.9f, 1, 0, 1.08f}, {16.4f, 0x5f93d6, 0xf0e6d4, 0x7d745c, 0.95f, 0xffdfb4, 3.9f, 1, 0, 1.08f}, {18.2f, 0x3a4f8c, 0xf09a62, 0x4c4034, 0.62f, 0xff8f4e, 1.9f, 0.3f, -0.5f, 1.15f}, {19.3f, 0x1c3068, 0x80708e, 0x22222e, 0.6f, 0x8fa4e6, 0.5f, 0.9f, 0.5f, 1.25f}, {20.6f, 0x101c46, 0x3a5080, 0x222a38, 0.8f, 0xa9c0ff, 1.1f, 1.5f, 0.5f, 1.45f}, {24, 0x101c46, 0x3a5080, 0x222a38, 0.8f, 0xa9c0ff, 1.1f, 1.5f, 0.5f, 1.45f}};
+static float linear(float s) { return s <= 0.04045f ? s / 12.92f : std::pow((s + 0.055f) / 1.055f, 2.4f); }
+static V3 css(uint32_t c) { return {linear((c >> 16 & 255) / 255.0f), linear((c >> 8 & 255) / 255.0f), linear((c & 255) / 255.0f)}; }
+static V3 mix(V3 a, V3 b, float t) { return a * (1 - t) + b * t; }
+
+static VKAPI_ATTR VkBool32 VKAPI_CALL says(VkDebugUtilsMessageSeverityFlagBitsEXT, VkDebugUtilsMessageTypeFlagsEXT, const VkDebugUtilsMessengerCallbackDataEXT* d, void* n) {
+  if (++*(int*)n <= 12) std::fprintf(stderr, "%s\n", d->pMessage);
+  return VK_FALSE;
+}
+
+static std::vector<std::string> parts(const std::string& s, char by = ',') { std::vector<std::string> o; for (size_t a = 0; a <= s.size();) { const size_t e = std::min(s.find(by, a), s.size()); if (e > a) o.push_back(s.substr(a, e - a)); a = e + 1; } return o; }
+
+int main(int argc, char** argv) {
+  std::string out = argc > 1 ? argv[1] : "view.png", quality = "medium", clip = "Idle", face, style;
+  uint32_t W = 1600, H = 900, which = ~0u;
+  int frames = 60, crowd = 0, level = -1;
+  float hour = 12, fov = 30, after = 0.5f, turn = 0, close = 0;
+  bool lamp = false, validate = false, looked = false, plain = false, looks = false;
+  Look look;
+  V3 eye, at, to;
+  std::vector<std::string> who;
+  std::vector<double> levels;
+  for (int i = 2; i < argc; i++) {
+    const std::string k = argv[i];
+    const char* v = i + 1 < argc ? argv[i + 1] : "";
+    if (k == "--check") { validate = true; continue; }
+    if (k == "--lamp") { lamp = true; continue; }
+    if (k == "--plain") { plain = true; continue; }
+    i++;
+    if (k == "--quality") quality = v;
+    else if (k == "--size") std::sscanf(v, "%ux%u", &W, &H);
+    else if (k == "--frames") frames = std::atoi(v);
+    else if (k == "--hour") hour = (float)std::atof(v);
+    else if (k == "--fov") fov = (float)std::atof(v);
+    else if (k == "--line") look.line = (float)std::atof(v);
+    else if (k == "--outline") look.outline = (float)std::atof(v);
+    else if (k == "--hollows") look.hollows = (float)std::atof(v);
+    else if (k == "--bloom") look.bloom = (float)std::atof(v);
+    else if (k == "--opens") look.opens = (float)std::atof(v);
+    else if (k == "--close") close = (float)std::atof(v);
+    else if (k == "--crowd") crowd = std::atoi(v);
+    else if (k == "--level") level = std::atoi(v);
+    else if (k == "--clip") clip = v;
+    else if (k == "--face") face = v;
+    else if (k == "--style") style = v;
+    else if (k == "--after") after = (float)std::atof(v);
+    else if (k == "--turn") turn = (float)std::atof(v);
+    else if (k == "--card") which = (uint32_t)std::atoi(v);
+    else if (k == "--look") std::sscanf(v, "%f,%f,%f", &to.x, &to.y, &to.z), looks = true;
+    else if (k == "--eye") std::sscanf(v, "%f,%f,%f", &eye.x, &eye.y, &eye.z), looked = true;
+    else if (k == "--at") std::sscanf(v, "%f,%f,%f", &at.x, &at.y, &at.z);
+    else if (k == "--who") { for (const auto& s : parts(v)) who.push_back(s); }
+    else if (k == "--levels") { for (const auto& s : parts(v)) levels.push_back(std::atof(s.c_str())); }
+    else { std::fprintf(stderr, "what is %s?\n", k.c_str()); return 2; }
+  }
+  if (who.empty()) who = {"Knight"};
+
+  // ---- a device, as a game would make it
+#ifdef _WIN32
+  const auto get = (PFN_vkGetInstanceProcAddr)(void*)GetProcAddress(LoadLibraryA("vulkan-1.dll"), "vkGetInstanceProcAddr");
+#else
+  const auto get = (PFN_vkGetInstanceProcAddr)dlsym(dlopen("libvulkan.so", RTLD_NOW), "vkGetInstanceProcAddr");
+#endif
+  VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
+  app.apiVersion = VK_API_VERSION_1_1;
+  VkInstanceCreateInfo ii{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
+  const char *layer = "VK_LAYER_KHRONOS_validation", *debug = VK_EXT_DEBUG_UTILS_EXTENSION_NAME;
+  const VkValidationFeatureEnableEXT more[] = {VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT};
+  VkValidationFeaturesEXT vf{VK_STRUCTURE_TYPE_VALIDATION_FEATURES_EXT};
+  vf.enabledValidationFeatureCount = 1, vf.pEnabledValidationFeatures = more;
+  ii.pApplicationInfo = &app;
+  if (validate) ii.pNext = &vf, ii.enabledLayerCount = 1, ii.ppEnabledLayerNames = &layer, ii.enabledExtensionCount = 1, ii.ppEnabledExtensionNames = &debug;
+  VkInstance instance;
+  check(((PFN_vkCreateInstance)get(nullptr, "vkCreateInstance"))(&ii, nullptr, &instance), "an instance");
+#define I(n) const auto n = (PFN_##n)get(instance, #n)
+  I(vkEnumeratePhysicalDevices); I(vkGetPhysicalDeviceProperties); I(vkGetPhysicalDeviceFeatures); I(vkCreateDevice); I(vkGetDeviceProcAddr);
+  int wrong = 0;
+  if (validate) {
+    VkDebugUtilsMessengerCreateInfoEXT m{VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT};
+    m.messageSeverity = VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT, m.messageType = VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT, m.pfnUserCallback = says, m.pUserData = &wrong;
+    VkDebugUtilsMessengerEXT x;
+    I(vkCreateDebugUtilsMessengerEXT);
+    vkCreateDebugUtilsMessengerEXT(instance, &m, nullptr, &x);
+  }
+  uint32_t n = 8;
+  VkPhysicalDevice cards[8];
+  vkEnumeratePhysicalDevices(instance, &n, cards);
+  uint32_t best = 0;
+  for (uint32_t i = 0; i < n; i++) { VkPhysicalDeviceProperties p; vkGetPhysicalDeviceProperties(cards[i], &p); if (p.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) best = i; }
+  if (which < n) best = which;
+  VkPhysicalDeviceFeatures has, use{};
+  vkGetPhysicalDeviceFeatures(cards[best], &has);
+  use.samplerAnisotropy = has.samplerAnisotropy, use.multiDrawIndirect = has.multiDrawIndirect, use.drawIndirectFirstInstance = has.drawIndirectFirstInstance, use.depthClamp = has.depthClamp, use.independentBlend = has.independentBlend, use.textureCompressionBC = has.textureCompressionBC, use.textureCompressionETC2 = has.textureCompressionETC2, use.textureCompressionASTC_LDR = has.textureCompressionASTC_LDR;
+  const float one = 1;
+  VkDeviceQueueCreateInfo qi{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO};
+  qi.queueCount = 1, qi.pQueuePriorities = &one;
+  VkDeviceCreateInfo di{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};
+  di.queueCreateInfoCount = 1, di.pQueueCreateInfos = &qi, di.pEnabledFeatures = &use;
+  Host host;
+  check(vkCreateDevice(cards[best], &di, nullptr, &host.device), "a device");
+  host.instance = instance, host.card = cards[best], host.get = get, host.features = use;
+#define D(n) const auto n = (PFN_##n)vkGetDeviceProcAddr(host.device, #n)
+  D(vkGetDeviceQueue); D(vkCreateCommandPool); D(vkAllocateCommandBuffers); D(vkBeginCommandBuffer); D(vkEndCommandBuffer); D(vkQueueSubmit); D(vkCreateFence); D(vkWaitForFences); D(vkResetFences); D(vkDeviceWaitIdle); D(vkCreateQueryPool); D(vkCmdResetQueryPool); D(vkCmdWriteTimestamp); D(vkGetQueryPoolResults); D(vkCmdCopyImageToBuffer);
+  VkQueue queue;
+  vkGetDeviceQueue(host.device, 0, 0, &queue);
+
+  Quality q = qualityOf(levelOf(quality.c_str()));
+  if (plain) q.finish = false;
+  {
+  Gpu gpu(host);
+  Stage stage(gpu, q);
+  // ---- the picture: four samples a pixel, brought together into one that is read back
+  VkAttachmentDescription a[3]{};
+  const VkFormat COLOR = VK_FORMAT_R8G8B8A8_SRGB, DEPTH = VK_FORMAT_D32_SFLOAT;
+  // (with a finish the many samples are the finish's, and this pass is only what a game shows)
+  const bool finished = !plain && Finish::wanted(q, look);
+  const VkSampleCountFlagBits S = (VkSampleCountFlagBits)q.samples;
+  a[0].format = a[2].format = COLOR, a[1].format = DEPTH, a[0].samples = a[1].samples = S, a[2].samples = VK_SAMPLE_COUNT_1_BIT;
+  for (auto& x : a) x.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR, x.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE, x.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE, x.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE, x.finalLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+  a[1].finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, a[2].loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE, a[2].storeOp = VK_ATTACHMENT_STORE_OP_STORE, a[2].finalLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+  const VkAttachmentReference c0{0, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL}, c1{1, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL}, c2{2, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL};
+  VkSubpassDescription sub{};
+  sub.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS, sub.colorAttachmentCount = 1, sub.pColorAttachments = &c0, sub.pDepthStencilAttachment = &c1, sub.pResolveAttachments = &c2;
+  VkSubpassDependency dep[2]{};
+  const VkPipelineStageFlags into = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
+  const VkAccessFlags wrote = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+  dep[0] = {VK_SUBPASS_EXTERNAL, 0, into | VK_PIPELINE_STAGE_TRANSFER_BIT, into, wrote | VK_ACCESS_TRANSFER_READ_BIT, wrote | VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT, 0};
+  dep[1] = {0, VK_SUBPASS_EXTERNAL, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT, 0};
+  VkRenderPassCreateInfo pi{VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO};
+  pi.attachmentCount = 3, pi.pAttachments = a, pi.subpassCount = 1, pi.pSubpasses = &sub, pi.dependencyCount = 2, pi.pDependencies = dep;
+  VkRenderPass pass;
+  check(gpu.vk.CreateRenderPass(host.device, &pi, nullptr, &pass), "a pass");
+  ImageWish w;
+  w.width = W, w.height = H, w.format = COLOR, w.samples = S, w.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT;
+  Image many = gpu.image(w, Where::within);
+  w.format = DEPTH, w.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT, w.aspect = VK_IMAGE_ASPECT_DEPTH_BIT;
+  Image depth = gpu.image(w, Where::within);
+  w.format = COLOR, w.samples = VK_SAMPLE_COUNT_1_BIT, w.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, w.aspect = VK_IMAGE_ASPECT_COLOR_BIT;
+  Image picture = gpu.image(w);
+  const VkImageView views[3] = {many.view, depth.view, picture.view};
+  VkFramebufferCreateInfo fi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
+  fi.renderPass = pass, fi.attachmentCount = 3, fi.pAttachments = views, fi.width = W, fi.height = H, fi.layers = 1;
+  VkFramebuffer frame;
+  check(gpu.vk.CreateFramebuffer(host.device, &fi, nullptr, &frame), "a framebuffer");
+  Buffer back = gpu.buffer((VkDeviceSize)W * H * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, Where::sent);
+
+  VkRenderPass shown = VK_NULL_HANDLE;
+  VkFramebuffer shownInto = VK_NULL_HANDLE;
+  std::unique_ptr<Finish> finish;
+  if (finished) {
+    VkAttachmentDescription o = a[2];
+    const VkAttachmentReference c{0, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL};
+    VkSubpassDescription s{};
+    s.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS, s.colorAttachmentCount = 1, s.pColorAttachments = &c;
+    VkRenderPassCreateInfo i = pi;
+    i.attachmentCount = 1, i.pAttachments = &o, i.pSubpasses = &s;
+    check(gpu.vk.CreateRenderPass(host.device, &i, nullptr, &shown), "a pass to show");
+    VkFramebufferCreateInfo k = fi;
+    k.renderPass = shown, k.attachmentCount = 1, k.pAttachments = &picture.view;
+    check(gpu.vk.CreateFramebuffer(host.device, &k, nullptr, &shownInto), "a framebuffer");
+    finish = std::make_unique<Finish>(stage, look, W, H, Target{shown, 0, VK_SAMPLE_COUNT_1_BIT}, COLOR);
+  }
+  const Target target = finished ? finish->target() : Target{pass, 0, S};
+  // ---- the sky and the ground of this program
+  VkPipelineLayout own = gpu.pipes({stage.layout}, 48, VK_SHADER_STAGE_FRAGMENT_BIT);
+  const VkBool32 straight[2] = {stage.maps() > 0, target.straight};
+  const VkSpecializationMapEntry in[2] = {{0, 0, 4}, {1, 4, 4}};
+  const VkSpecializationInfo si{2, in, 8, straight};
+  Pipe p;
+  p.layout = own, p.pass = target.pass, p.samples = S, p.cull = VK_CULL_MODE_NONE, p.fragmentSays = &si, p.blends.assign(target.ink ? 2 : 1, Pipe::solid());
+  p.vertex = gpu.shader(SPV(sky_vert)), p.fragment = target.ink ? gpu.shader(SPV(sky_ink_frag)) : gpu.shader(SPV(sky_frag)), p.writes = false;
+  const VkPipeline skyPipe = p.make(gpu);
+  p.vertex = gpu.shader(SPV(ground_vert)), p.fragment = target.ink ? gpu.shader(SPV(ground_ink_frag)) : gpu.shader(SPV(ground_frag)), p.writes = true, p.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
+  const VkPipeline groundPipe = p.make(gpu);
+
+  // ---- people, each on a thread of its own
+  const auto t0 = Clock::now();
+  std::vector<std::pair<std::string, flexoid::Person>> made(who.size());
+  {
+    std::mutex m;
+    std::vector<std::thread> ts;
+    size_t next = 0;
+    for (unsigned i = 0; i < std::min<size_t>(who.size(), std::max(1u, std::thread::hardware_concurrency() / 2)); i++) ts.emplace_back([&] {
+      for (;;) {
+        size_t k;
+        { std::lock_guard<std::mutex> l(m); if (next == who.size()) break; k = next++; }
+        const auto config = !who[k].compare(0, 7, "anyone/") ? flexoid::anyone(std::atof(who[k].c_str() + 7)) : flexoid::preset(who[k]);
+        if (!config) { std::fprintf(stderr, "%s\n", config.why.c_str()); continue; }
+        std::string c = *config;
+        if (!style.empty()) c.insert(1, "\"style\":\"" + style + "\"" + (c == "{}" ? "" : ","));
+        flexoid::Making how;
+        how.levels = levels, how.clips = {clip};
+        auto p = flexoid::make(c, how);
+        if (p) made[k] = {who[k], std::move(*p)};
+        else std::fprintf(stderr, "%s: %s\n", who[k].c_str(), p.why.c_str());
+      }
+      flexoid::leave();
+    });
+    for (auto& t : ts) t.join();
+  }
+  std::erase_if(made, [](const auto& p) { return p.second.levels.empty(); });
+  if (made.empty()) return 1;
+  std::printf("%zu people made in %.0f ms\n", made.size(), ms(t0));
+  std::vector<double> cpu[3], card, shades;
+  flexoid::Drawing d;
+  {
+    const auto t1 = Clock::now();
+    flexoid::View people(gpu, stage, target);
+    std::printf("pipelines %.0f ms\n", ms(t1));
+    struct Stands { flexoid::View::One one; flexoid::Figure figure; V3 at; };
+    std::vector<Stands> all;
+    std::vector<flexoid::View::Kind> kinds;
+    std::vector<std::vector<uint8_t>> kept;
+    float high = 0;
+    for (auto& [name, p] : made) high = std::max(high, (float)p.height), kept.push_back(p.kept), kinds.push_back(people.add(std::move(p)));
+    const size_t n = crowd ? (size_t)crowd : kinds.size();
+    const int across = crowd ? std::max(1, (int)std::ceil(std::sqrt(n * 1.8))) : (int)n;
+    for (size_t i = 0; i < n; i++) {
+      const V3 where{((int)i % across - (across - 1) / 2.0f) * 1.1f, 0, -(float)((int)i / across) * 1.6f};
+      auto f = flexoid::Figure::make(kept[i % kinds.size()], (double)i + 1);
+      if (!f) { std::fprintf(stderr, "%s\n", f.why.c_str()); return 1; }
+      flexoid::Playing how;
+      how.at = crowd ? i * 0.13 : 0;
+      const auto played = f->play(clip, how);
+      if (!played) { std::fprintf(stderr, "%s\n", played.why.c_str()); return 1; }
+      if (!face.empty()) f->express(face, 1, true);
+      if (looks) f->lookAt({to.x - where.x, to.y, to.z - where.z});
+      // (as it stands so many seconds on, which is what the picture shows)
+      for (int j = 0; j < (int)(after * 60); j++) f->update(1 / 60.0);
+      all.push_back({people.stand(kinds[i % kinds.size()], stood(where, turn)), std::move(*f), where});
+    }
+    if (!looked) { const float wide = std::max(across * 1.1f, high * 1.15f * W / H); at = {0, high * 0.52f, 0}, eye = at + V3{0, high * (crowd ? 0.9f : 0.06f), wide / 2 / std::tan(fov * 3.14159265f / 360) / ((float)W / H) + 0.3f}; }
+    if (level >= 0) {
+      const float metre[4] = {520, 230, 95, 45}, now = H / 2.0f / std::tan(fov * 3.14159265f / 360) / length(eye - at);
+      q.closer = metre[level] / now, stage.quality(q);
+    }
+    Hour a0 = HOURS[0], b0 = HOURS[1];
+    for (size_t i = 1; i < std::size(HOURS); i++) if (HOURS[i].at > hour || i + 1 == std::size(HOURS)) { a0 = HOURS[i - 1], b0 = HOURS[i]; break; }
+    const float t = (hour - a0.at) / (b0.at - a0.at), sky = a0.sky + (b0.sky - a0.sky) * t;
+    const V3 top = mix(css(a0.top), css(b0.top), t), low = mix(css(a0.low), css(b0.low), t), under = mix(css(a0.ground), css(b0.ground), t);
+    Frame f;
+    f.width = (float)W, f.height = (float)H, f.near_ = 0.06f, f.far_ = q.reach, f.view = looking(eye, at), f.projection = lens(fov * 3.14159265f / 180, (float)W / (float)H, f.near_, f.far_), f.close = close;
+    const float round = std::atan2(0.9f, 1.3f) + a0.round + (b0.round - a0.round) * t, off = std::hypot(0.9f, 1.3f);
+    f.sunTo = normal({off * std::sin(round), 1.8f * (a0.high + (b0.high - a0.high) * t), off * std::cos(round)}), f.sun = mix(css(a0.sun), css(b0.sun), t) * (a0.power + (b0.power - a0.power) * t);
+    f.sky = skyOf([&](V3 way) { return (way.y >= 0 ? mix(low, top, std::pow(way.y, 0.55f)) : mix(low, under, std::min(1.0f, -way.y * 6))) * sky; });
+    f.fog = f.glow = low, f.thick = 0.0009f, f.exposure = a0.exposure + (b0.exposure - a0.exposure) * t;
+    if (plain) f.tone = Tone::aces;
+    const Lamp torch{{at.x + 0.8f, at.y + 0.5f, at.z + 0.9f}, 9, {9, 5.2f, 2.2f}, 0.2f, true};
+    if (lamp) f.lamps = &torch, f.lampCount = 1;
+
+    // ---- frames, two on their way at once
+    VkCommandPoolCreateInfo ci{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
+    ci.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
+    VkCommandPool cp;
+    vkCreateCommandPool(host.device, &ci, nullptr, &cp);
+    VkCommandBufferAllocateInfo ai{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
+    ai.commandPool = cp, ai.commandBufferCount = 2;
+    VkCommandBuffer cmds[2];
+    vkAllocateCommandBuffers(host.device, &ai, cmds);
+    VkFence fences[2];
+    VkFenceCreateInfo fc{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
+    fc.flags = VK_FENCE_CREATE_SIGNALED_BIT;
+    for (auto& x : fences) vkCreateFence(host.device, &fc, nullptr, &x);
+    VkQueryPoolCreateInfo qp{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
+    qp.queryType = VK_QUERY_TYPE_TIMESTAMP, qp.queryCount = 8;
+    VkQueryPool times;
+    vkCreateQueryPool(host.device, &qp, nullptr, &times);
+    int left = frames, count = 0;
+    double ready = 0;
+    for (; left > 0; count++) {
+      const uint32_t s = (uint32_t)count % 2;
+      vkWaitForFences(host.device, 1, &fences[s], VK_TRUE, ~0ull), vkResetFences(host.device, 1, &fences[s]);
+      if (left < frames - 2) { uint64_t v[3]; if (vkGetQueryPoolResults(host.device, times, s * 4, 3, sizeof v, v, 8, VK_QUERY_RESULT_64_BIT) == VK_SUCCESS) card.push_back((double)(v[2] - v[0]) * gpu.card.limits.timestampPeriod / 1e6), shades.push_back((double)(v[1] - v[0]) * gpu.card.limits.timestampPeriod / 1e6); }
+      VkCommandBuffer cmd = cmds[s];
+      VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+      vkBeginCommandBuffer(cmd, &bi), vkCmdResetQueryPool(cmd, times, s * 4, 4);
+      gpu.begin(s);
+      f.slot = s, f.time = count / 60.0;
+      // (one figure alone is held still, so that the picture is the same whatever the card; a crowd goes on, for the time it takes)
+      const auto p0 = Clock::now();
+      for (const Stands& x : all) if (crowd) x.figure.update(1 / 60.0), people.pose(x.one, *x.figure.pose());
+      else if (!count) people.pose(x.one, *x.figure.pose());
+      const auto c0t = Clock::now();
+      stage.begin(cmd, f), people.prepare(cmd);
+      const auto c1t = Clock::now();
+      vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, times, s * 4);
+      for (int k = 0; k < stage.maps(); k++) if (stage.due(k)) stage.shadeBegin(cmd, k), people.shade(cmd, k), stage.shadeEnd(cmd, k);
+      vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, times, s * 4 + 1);
+      VkClearValue clear[3]{};
+      VkRenderPassBeginInfo rb{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
+      rb.renderPass = pass, rb.framebuffer = frame, rb.renderArea = {{0, 0}, {W, H}}, rb.clearValueCount = 3, rb.pClearValues = clear;
+      if (finished) finish->begin(cmd);
+      else gpu.vk.CmdBeginRenderPass(cmd, &rb, VK_SUBPASS_CONTENTS_INLINE);
+      const VkViewport vp{0, 0, (float)W, (float)H, 0, 1};
+      const VkRect2D sc{{0, 0}, {W, H}};
+      gpu.vk.CmdSetViewport(cmd, 0, 1, &vp), gpu.vk.CmdSetScissor(cmd, 0, 1, &sc);
+      people.draw(cmd);
+      const VkDescriptorSet set = stage.set();
+      gpu.vk.CmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, own, 0, 1, &set, 0, nullptr);
+      const V3 grass = css(0x7c8c50);
+      const float g[4] = {grass.x, grass.y, grass.z, 0}, sk[12] = {top.x, top.y, top.z, 0, low.x, low.y, low.z, 0, under.x, under.y, under.z, 0};
+      gpu.vk.CmdPushConstants(cmd, own, VK_SHADER_STAGE_FRAGMENT_BIT, 0, 16, g), gpu.vk.CmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, groundPipe), gpu.vk.CmdDraw(cmd, 4, 1, 0, 0);
+      gpu.vk.CmdPushConstants(cmd, own, VK_SHADER_STAGE_FRAGMENT_BIT, 0, 48, sk), gpu.vk.CmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, skyPipe), gpu.vk.CmdDraw(cmd, 3, 1, 0, 0);
+      people.glass(cmd);
+      if (finished) {
+        finish->end(cmd);
+        rb.renderPass = shown, rb.framebuffer = shownInto, rb.clearValueCount = 0;
+        gpu.vk.CmdBeginRenderPass(cmd, &rb, VK_SUBPASS_CONTENTS_INLINE), gpu.vk.CmdSetViewport(cmd, 0, 1, &vp), gpu.vk.CmdSetScissor(cmd, 0, 1, &sc);
+        finish->draw(cmd);
+      }
+      gpu.vk.CmdEndRenderPass(cmd);
+      vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, times, s * 4 + 2);
+      if (left == 1) {
+        const VkBufferImageCopy c{0, 0, 0, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {}, {W, H, 1}};
+        gpu.barrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT);
+        vkCmdCopyImageToBuffer(cmd, picture.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, back.buffer, 1, &c);
+        gpu.barrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_HOST_BIT, VK_ACCESS_HOST_READ_BIT);
+      }
+      vkEndCommandBuffer(cmd);
+      if (left < frames) cpu[0].push_back(ms(p0, c0t)), cpu[1].push_back(ms(c0t, c1t)), cpu[2].push_back(ms(c1t));
+      VkSubmitInfo su{VK_STRUCTURE_TYPE_SUBMIT_INFO};
+      su.commandBufferCount = 1, su.pCommandBuffers = &cmd;
+      check(vkQueueSubmit(queue, 1, &su, fences[s]), "a frame");
+      d = people.drawing();
+      if (!d.coming) { if (left == frames) ready = ms(t1); left--; }
+      else if (ms(t1) > 60000) { std::fprintf(stderr, "it never got ready\n"); return 1; }
+    }
+    check(vkDeviceWaitIdle(host.device), "waiting");
+    const auto mid = [](std::vector<double> v) { if (v.empty()) return 0.0; std::sort(v.begin(), v.end()); return v[v.size() / 2]; };
+    std::printf("%s, %s, %ux%u: all there after %.0f ms and %d frames\n", gpu.card.deviceName, quality.c_str(), W, H, ready, count - frames);
+    std::printf("card %.3f ms (shadows %.3f), processor %.3f ms to pose, %.3f to look round and %.3f to record\n", mid(card), mid(shades), mid(cpu[0]), mid(cpu[1]), mid(cpu[2]));
+    std::printf("%u figures, %u seen (%u at level 0, %u at 1, %u at 2, %u at 3); %u draws of %u triangles, for shadows %u of %u; meshes %.1f MB, pictures %.1f MB, all of it %.1f MB in %.1f\n", d.figures, d.seen, d.at[0], d.at[1], d.at[2], d.at[3], d.draws, d.triangles, d.shadeDraws, d.shadeTriangles, d.meshes / 1048576.0, d.pictures / 1048576.0, gpu.inUse() / 1048576.0, gpu.taken() / 1048576.0);
+    png(out.c_str(), back.memory.at, W, H);
+  }
+  }
+  if (validate) std::printf("%d complaints of the validation layer\n", wrong);
+  return wrong ? 3 : 0;
+}

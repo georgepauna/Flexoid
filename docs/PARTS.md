@@ -52,14 +52,14 @@ A new part file must be imported from `src/parts/all.ts`. After adding parts, up
 | `c.n(cols)` | a column count scaled by the detail setting |
 | `c.rigid('Head')` | weights that follow one bone |
 | `c.sides((side, sgn, bone) => …)` | run once per side; `sgn` is +1 for the character's left; `bone('Hand')` → `LeftHand` |
-| `c.worn`, `c.has(slot, tag?)` | what else is worn |
+| `c.wears(slot)`, `c.has(slot, tag?)` | what else is worn |
 | `c.condition`, `c.ragged`, `c.torn`, `c.rand(n)` | wear (see `WEAR.md`) |
 | `c.keepHem(limb)`, `c.whole()` | tell the tear system what must stay in one piece |
 | `c.hatLine`, `c.hideHair`, `c.hideEars`, `c.hoodUp` | set by the hat, mask or hood being worn |
 | `c.memo(key, make)` | a value several parts share in one build, computed once (`topEase`, the scalp) |
 | `c.keep(id, place, draw)`, `c.home(id)` | a place the part keeps a thing, and whether the thing is in it (see Keeping a thing) |
 
-**Ask through `c`, and only through `c`.** A character that changes keeps the meshes of every part that did not ask about what changed: the context notes each question a part puts to it (`c.has`, `c.worn`, the hat flags, anything inside a `c.memo`) and `Flexoid` draws the part again when an answer differs. So a shape may depend on the part itself, its condition, the rig, the detail, and whatever it asked `c` about the outfit, and on nothing else: no module-level variable set by another part, no field one part leaves on the context for the next (`c.skirts` is the one there is, and it records itself), no cache keyed by the context (`c.memo` is that cache, and keeps the questions). A part that breaks this looks right when the character is built whole and stale after a swap; the `live changes` tests catch it for the parts they happen to wear.
+**Ask through `c`, and only through `c`.** A character that changes keeps the meshes of every part that did not ask about what changed: the context notes each question a part puts to it (`c.has`, `c.wears`, the hat flags, anything inside a `c.memo`) and `Flexoid` draws the part again when an answer differs. So a shape may depend on the part itself, its condition, the rig, the detail, and whatever it asked `c` about the outfit, and on nothing else: no module-level variable set by another part, no field one part leaves on the context for the next (`c.skirts` is the one there is, and it records itself), no cache keyed by the context (`c.memo` is that cache, and keeps the questions). A part that breaks this looks right when the character is built whole and stale after a swap; the `live changes` tests catch it for the parts they happen to wear.
 
 ### `loft` options
 
@@ -182,7 +182,7 @@ The eight from `closed` to `shoulder` are read by no part: they feed `CLASHES` i
 
 Two older spellings survive inside the themed files for their own gap helpers, alongside the shared tags: `longsleeve` (historic.ts) and `sleeved` (modern.ts). New code should read `sleeves` / `thicksleeves`.
 
-A part made another way (`variants`, below) can be another thing to the rest of the outfit: a variant says its own `tags` where they differ, and `c.worn[slot]` and `c.has` are of the part as it is worn (`wornAs` in `types.ts`).
+A part made another way (`variants`, below) can be another thing to the rest of the outfit: a variant says its own `tags` where they differ, and `c.wears(slot)` and `c.has` are of the part as it is worn (`wornAs` in `types.ts`).
 
 Give a new garment the tags that describe it and the rest of the catalogue treats it correctly. If a part needs to know something no tag says, add a tag (and a row here) rather than an id check.
 

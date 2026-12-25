@@ -936,7 +936,7 @@ registerPart({
     const open = under && c.has('top', 'open');
     const bib = !under || open;
     const inside = under || c.has('top', 'armor');
-    const base = !c.worn.top ? LAYER.bottom + 0.002 : inside ? LAYER.top + 0.0015 : topLayer(c) + 0.004;
+    const base = !c.wears('top') ? LAYER.bottom + 0.002 : inside ? LAYER.top + 0.0015 : topLayer(c) + 0.004;
     const ease = topEase(c);
     const hips = t.m('hips');
     const dist = (th: number, a: number) => {
@@ -972,7 +972,7 @@ registerPart({
     if (!under) for (const y of [0.02, 0.06]) for (const s of [0, Math.PI]) rivets(c, 'metal', 'torso', waist - y / TL, [s], W(s, waist) + 0.0008, 0.0062);
     // straps: from the point of the back, over the shoulders, to a buckle on each corner of the bib
     const sY = d.shoulderY;
-    const gap = !c.worn.top ? LAYER.under + 0.0055 : inside ? LAYER.under + 0.004 : base + 0.0025;
+    const gap = !c.wears('top') ? LAYER.under + 0.0055 : inside ? LAYER.under + 0.004 : base + 0.0025;
     const skin = torsoSkin(c);
     const yb = t.sOf(backTop) - 0.02 - sY;
     const yf = t.sOf(bibTop) - 0.012 - sY;

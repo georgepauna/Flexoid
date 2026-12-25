@@ -802,9 +802,11 @@ export class MeshBuilder {
       const amount = paint ? paint(channel) : 0;
       if (amount > 0) {
         const col = paintShading(s.pos, s.nor, s.idx, nv, amount, s.relief);
-        s.tones.forEach((v, i) => {
-          for (let k = i * 3; k < i * 3 + 3; k++) col[k] = Math.min(1, col[k] * v);
-        });
+        // (only what is hair or whisker has a tone: the list has gaps, and `forEach` would only skip them in JavaScript)
+        for (let i = 0; i < s.tones.length; i++) {
+          const v: number | undefined = s.tones[i];
+          if (v !== undefined) for (let k = i * 3; k < i * 3 + 3; k++) col[k] = Math.min(1, col[k] * v);
+        }
         geometry.setAttribute('color', new BufferAttribute(col, 3));
       }
       geometry.setAttribute('skinIndex', new BufferAttribute(new Uint16Array(s.si), 4));

@@ -614,7 +614,7 @@ registerPart({
   tags: ['trousers', 'bulky', 'bib'],
   channels: { main: { label: 'Rubber cloth', color: '#5b6148', kind: 'rubber' }, trim: { label: 'Patches & hem', color: '#43483a', kind: 'rubber' }, brace: { label: 'Braces & belt', color: '#2b2622' }, metal: { label: 'Clips', color: '#c2c5c8', kind: 'metal' }, ink: INK },
   build(c) {
-    const t = c.t.torso, L = t.length, leg = c.t.legL, LL = leg.length, under = c.has('top', 'skirted') || c.has('top', 'armor'), ease = topEase(c), base = !c.worn.top ? LAYER.bottom + 0.004 : under ? LAYER.top + 0.0015 : topLayer(c) + 0.0058, hips = t.m('hips');
+    const t = c.t.torso, L = t.length, leg = c.t.legL, LL = leg.length, under = c.has('top', 'skirted') || c.has('top', 'armor'), ease = topEase(c), base = !c.wears('top') ? LAYER.bottom + 0.004 : under ? LAYER.top + 0.0015 : topLayer(c) + 0.0058, hips = t.m('hips');
     const W: Fit = (th, tt) => lerp(LAYER.bottom + 0.006, base + ease(th, tt), smoothstep(hips * 0.6, hips * 1.02, tt)) + 0.002 * Math.sin(th * 4 + tt * 16), line: Line = (th) => t.m('chest', under ? -0.18 : -0.03 - 0.03 * near(th, BACK, 1.6));
     c.loft('main', t, { from: 0, to: line, rows: 54, cols: 56, lipEnd: 0.007, offset: (_k, th, tt) => W(th, tt) });
     c.loft('trim', t, { from: (th) => line(th) - 0.02 / L, to: (th) => line(th) + 0.002 / L, steps: 3, cols: 52, tear: false, offset: (_k, th, tt) => W(th, tt) + 0.0018 });

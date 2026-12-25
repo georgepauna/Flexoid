@@ -10,6 +10,7 @@ Flexoid is a procedural, rigged, animated humanoid in TypeScript + three.js. The
 | `docs/INTERACTION.md` | the character in the world: contacts, planted feet, stairs, ladders, ledges, carrying, and what is designed for blows and crowds |
 | `docs/ANIMATION.md` | the pose language, how a body with weight moves, adding a clip, baking, the cape |
 | `docs/DEVELOPMENT.md` | commands, looking at renders, tests, export, the page (`demo/preview/`) and its app |
+| `docs/NATIVE.md` | the library as C++ for games without JavaScript: made from `src/` by a translator, and what may therefore not be written there; what a C++ game is given (`native/flexoid.ts`); the Vulkan renderer (`native/vulkan`) |
 | `docs/ANIMALS.md` | animals (`src/animals/`, the door `flexoid/animals`): writing a species, its coat, its clips and what it wears |
 | `docs/STATUS.md` | what exists, known weak spots, ideas not built |
 
@@ -22,13 +23,15 @@ npm run typecheck                          # must stay clean
 npm run test:touched                       # the tests of what has changed since the last commit
 npx vitest run -t "every top"              # one test by name; `npx vitest run tests/wear.test.ts` one file
 npm run export -- Knight out.glb           # GLB from a preset or a saved config
+npm run native                             # the library as C++, held to tests/fingerprints; once before: npm ci --prefix native
+node native/vulkan/shaders.mjs             # after any change to native/vulkan/glsl (needs glslc)
 npm run build:preview                      # the page (demo/preview, /preview.html in dev) in dist-preview/; android/ wraps it
 ```
 
 ## Things that will save you time
 
 - **Look at what you make.** Geometry bugs do not show in tests. Start the dev server, render a contact sheet with `scripts/shot.cjs` (spec format in `docs/DEVELOPMENT.md`; `scripts/dev/sheet-spec.py` writes specs), open the PNG and fix what you see: front, side and back, a big, a small and a female body, `Idle`, `TPose` and one action clip, and at `ragged` and `torn` as well as `pristine`.
-- **Test what you touched: `npm run test:touched`** runs the tests of the files changed since the last commit and nothing else, down to one `describe` or one slot of parts (`-- --list` says which and why). `AREAS` in `scripts/dev/touched.mjs` says which tests are of which file; a new source file gets a line there. That is the run for a commit. The whole suite takes about 6 minutes on 24 cores (fifty-four files run side by side; each test has 60 s): run it in the background into a log, one run at a time, before a merge into main or a release, and go by its exit code. The suite samples on purpose (every part on the usual body and one extreme, not on all of them): keep a new test to what it needs to build.
+- **Test what you touched: `npm run test:touched`** runs the tests of the files changed since the last commit and nothing else, down to one `describe` or one slot of parts (`-- --list` says which and why). `AREAS` in `scripts/dev/touched.mjs` says which tests are of which file; a new source file gets a line there. That is the run for a commit. The whole suite takes about 6 minutes on 24 cores (fifty-five files run side by side; each test has 60 s): run it in the background into a log, one run at a time, before a merge into main or a release, and go by its exit code. The suite samples on purpose (every part on the usual body and one extreme, not on all of them): keep a new test to what it needs to build.
 - **`tsx` scripts must live inside the repository** (they import `three` from its `node_modules`). Scripts that build a character in Node start with `import '../../src/node'` (canvas and FileReader shims).
 - **If the dev server serves stale code** (errors about missing exports after an edit), restart it; the file watcher goes stale now and then.
 - Coordinates: +Y up, the character faces +Z, the character's **left is +X**. Lengths are reference metres for a 1.75 m figure; the rig's `K` scales them to the character.

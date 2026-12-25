@@ -19,6 +19,7 @@ A current Node (developed on 22). The only runtime dependency is `three` (a peer
 | `node scripts/animals.cjs out.png --species dog` | a sheet of an animal (`--breeds`, `--clips`, `--wear`); the dev server must run |
 | `npx tsx scripts/dev/animal-check.ts dog` | goes through an animal's build, clips and clothes and says what is wrong (`docs/ANIMALS.md`) |
 | `npm run export -- …` | a GLB from the command line (`scripts/export.ts`) |
+| `npm run native` | the generators as C++, built and held to `tests/fingerprints/` (`docs/NATIVE.md`; once before: `npm ci --prefix native`) |
 
 ## Looking at what you changed
 
@@ -279,7 +280,7 @@ npm run test:touched
 
 runs the tests of the files that differ from the last commit (`-- main` adds everything the branch has changed since it left main; `-- --list` says what it would run and why, and runs nothing). `AREAS` at the top of `scripts/dev/touched.mjs` says which tests are of which source file: a test file, one `describe` of it, or the tests of a `describe` whose names begin a certain way (a change to `src/parts/hats.ts` builds every hat, pristine and worn out, and no other slot). It lists the tests that are *about* a file, not every test that would notice a change to it. A source file it does not name runs everything, as do the files under every character (`Flexoid.ts`, the rig, the builder, the bare body): a new source file gets a line there. A `describe` or a test that `AREAS` names and that is no longer there stops the run and says so; `npm run test:touched -- --check` goes through all of `AREAS` for that, and lists the source files it has no line for, without running a test.
 
-That is the run for a commit. The whole suite is for a merge into main and for a release, and after a change to `AREAS`. It takes **about 6 minutes** on 24 cores (fifty-four files side by side, every core busy; most of it goes into the tests that build every part, every preset and every animal). Run it in the background, read the log and go by the exit code, rather than waiting on it in a terminal with a short timeout, and one run at a time: two at once make each other time out.
+That is the run for a commit. The whole suite is for a merge into main and for a release, and after a change to `AREAS`. It takes **about 6 minutes** on 24 cores (fifty-five files side by side, every core busy; most of it goes into the tests that build every part, every preset and every animal). Run it in the background, read the log and go by the exit code, rather than waiting on it in a terminal with a short timeout, and one run at a time: two at once make each other time out.
 
 ```bash
 (npx vitest run > /tmp/vitest.log 2>&1; echo "exit $?" >> /tmp/vitest.log) &

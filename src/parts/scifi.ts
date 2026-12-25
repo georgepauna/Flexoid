@@ -170,16 +170,16 @@ function armOver(c: Ctx, fore = false, gloves = true): number {
   let g = armGap(c, fore);
   if (c.has('top', 'outer')) g = Math.max(g, LAYER.outer + 0.007);
   else if (c.has('top', 'sleeves')) g = Math.max(g, LAYER.top + 0.006);
-  if (fore && gloves && c.worn.gloves?.id === 'eva') g = Math.max(g, 0.03);
+  if (fore && gloves && c.wears('gloves')?.id === 'eva') g = Math.max(g, 0.03);
   return g;
 }
 /** The same for a leg: `low` is at or below the knee. */
 function legOver(c: Ctx, low = false): number {
   let g = low ? shinGap(c) : legGap(c, low);
-  const b = c.worn.bottom?.id;
+  const b = c.wears('bottom')?.id;
   if (b === 'eva') g = Math.max(g, 0.032);
   else if (b === 'exolegs') g = Math.max(g, 0.027);
-  if (low && ['magboots', 'sabatons'].includes(c.worn.boots?.id ?? '')) g = Math.max(g, 0.03);
+  if (low && ['magboots', 'sabatons'].includes(c.wears('boots')?.id ?? '')) g = Math.max(g, 0.03);
   return g;
 }
 
@@ -748,7 +748,7 @@ registerPart({
     const k0 = knee - 0.062 / L;
     const k1 = knee + 0.058 / L;
     const end = leg.m('ankle', -0.03);
-    const tuck = c.has('boots', 'tall') && !['magboots', 'sabatons'].includes(c.worn.boots!.id) ? 1 : 0;
+    const tuck = c.has('boots', 'tall') && !['magboots', 'sabatons'].includes(c.wears('boots')!.id) ? 1 : 0;
     c.sides((side, sgn) => {
       const tube = c.tube('leg', side);
       const inner = legAng(sgn, Math.PI);
@@ -1774,7 +1774,7 @@ registerPart({
     });
     // on the right breast of whatever top is worn (the left has the pocket): a name tape and, under it, a badge like a
     // small shield with a bar across
-    if (!c.worn.top) return;
+    if (!c.wears('top')) return;
     const ease = topEase(c);
     const G = topLayer(c) + 0.0015;
     const th = FRONT + 0.47;
@@ -2124,7 +2124,7 @@ registerPart({
 /** How far off the torso something worn over the top sits, easy tops included. */
 function overTop2(c: Ctx, extra = 0.001): Gap {
   const ease = topEase(c);
-  const g = (c.worn.top ? topLayer(c) : 0.004) + extra;
+  const g = (c.wears('top') ? topLayer(c) : 0.004) + extra;
   return (th, tt) => g + ease(th, tt);
 }
 /** Shoulder straps for a pack: two down the chest joined by a sternum strap, a pad over each shoulder. */
@@ -2255,7 +2255,7 @@ registerPart({
     lathe(c.m(lit(c, 'trim')), [[0.011, 0], [0.008, 0.004], [0, 0.004]], at3(new Vector3(0, my + 0.004, mz - 0.018)).multiply(new Matrix4().makeRotationX(-90 * DEG)), chest, { cols: 8 });
     const G = overTop2(c, 0.012);
     const end = on(t, t.m('chest', -0.04), FRONT - 0.5, G(FRONT - 0.5, t.m('chest', -0.04)));
-    const sh = new Vector3(d.shX - 0.075, d.shoulderY + 0.07 + (c.worn.top ? topLayer(c) : 0.004), -0.01);
+    const sh = new Vector3(d.shX - 0.075, d.shoulderY + 0.07 + (c.wears('top') ? topLayer(c) : 0.004), -0.01);
     const keys = c.torn
       ? [new Vector3(0.02, my + 0.012, mz), new Vector3(0.05, my + 0.03, mz + 0.01), new Vector3(0.1 * k, my - 0.02, mz - 0.01), new Vector3(0.12 * k, my - 0.1, mz - 0.005)]
       : [new Vector3(0.02, my + 0.012, mz), new Vector3(0.05, my + 0.035, mz + 0.015), sh, new Vector3(end.p.x + 0.012, lerp(sh.y, end.p.y, 0.5), end.p.z + 0.016), end.p];
@@ -2298,7 +2298,7 @@ registerPart({
     chamfer(c.m('metal'), sized(at3(new Vector3(0.012, vy - 0.034, vz + 0.01)), 0.026, 0.014, 0.022), chest, 0.75, 5, 8);
     const G = overTop2(c, 0.012);
     const end = on(t, t.m('chest', -0.04), FRONT - 0.5, G(FRONT - 0.5, t.m('chest', -0.04)));
-    const sh = new Vector3(d.shX - 0.075, d.shoulderY + 0.07 + (c.worn.top ? topLayer(c) : 0.004), -0.01);
+    const sh = new Vector3(d.shX - 0.075, d.shoulderY + 0.07 + (c.wears('top') ? topLayer(c) : 0.004), -0.01);
     const side = r + 0.014, hz = C.z - 0.02, ts = t.m('chest', -0.04);
     // down the front it lies on the chest
     const mid = (f: number, a: number) => { const tt = lerp(ts, t.m('collar', 0.008), f); return on(t, tt, FRONT - a, G(FRONT - a, tt) + 0.004).p; };
@@ -2654,8 +2654,8 @@ registerPart({
     const hs = handScale(c);
     c.sides((side, sgn) => {
       const arm = c.tube('arm', side), h = c.tube('hand', side);
-      if (side === 'L') { band(c, 'strap', arm, arm.m('wrist', -0.03), arm.m('wrist', -0.008), 0.0036 + (c.worn.top ? LAYER.top + 0.003 : 0), 0.002, { steps: 3 }); return; }
-      const hb = c.rigid(sideBone(side, 'Hand')), len = Math.min(POWERFIST, (c.d.wristX - c.d.elbowX) * 0.76), e = arm.m('wrist', -len), sleeve = c.worn.top ? 0.01 : 0;
+      if (side === 'L') { band(c, 'strap', arm, arm.m('wrist', -0.03), arm.m('wrist', -0.008), 0.0036 + (c.wears('top') ? LAYER.top + 0.003 : 0), 0.002, { steps: 3 }); return; }
+      const hb = c.rigid(sideBone(side, 'Hand')), len = Math.min(POWERFIST, (c.d.wristX - c.d.elbowX) * 0.76), e = arm.m('wrist', -len), sleeve = c.wears('top') ? 0.01 : 0;
       handGlove(c, 'grip', side, sgn, PALM + 0.001, GROW);
       // plates down the fingers, one on every bone of them, wider than the finger; the thumb has two
       const knuckles: Vector3[] = [], ahead = digit(c, 'Middle', sgn).dir.clone();

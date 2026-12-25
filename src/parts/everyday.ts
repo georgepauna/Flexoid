@@ -77,7 +77,7 @@ export function apron(c: Ctx, o: ApronOpts): void {
     v1 = clamp((under.top - hemY) / len, v0 + 0.2, 1);
     // a shirt's tail or a jerkin's hem may hang over a skirt as far as the hips: the panel goes over that as well
     const hips = t.sOf(t.m('hips'));
-    const tails = skirted.slot === 'bottom' && c.worn.top ? (th: number, y: number) => (gap(th, Math.max(t.tOf(y), t.m('hips'))) - 0.001) * smoothstep(hips - 0.075, hips - 0.015, y) : undefined;
+    const tails = skirted.slot === 'bottom' && c.wears('top') ? (th: number, y: number) => (gap(th, Math.max(t.tOf(y), t.m('hips'))) - 0.001) * smoothstep(hips - 0.075, hips - 0.015, y) : undefined;
     // on the skirt's own rows and columns: its folds are the panel's folds, and neither shows through the other
     panel = { ...under, theta: sweep, extra: (under.extra ?? 0) + 0.0055, cols: 18, on: skirted.lines, over: tails, hemFn: under.hemFn, lip: 0.004 };
     // the skirt may start lower than the apron is tied
@@ -106,7 +106,7 @@ export function apron(c: Ctx, o: ApronOpts): void {
   }
 
   let bibTop = waist;
-  const B: Fit = (th, tt) => (c.worn.top ? frontLayer(c) + ease(th, tt) : LAYER.under) + 0.0045;
+  const B: Fit = (th, tt) => (c.wears('top') ? frontLayer(c) + ease(th, tt) : LAYER.under) + 0.0045;
   if (o.bib) {
     const bw0 = Math.min(w, 0.9);
     const bw1 = 0.5;
@@ -117,7 +117,7 @@ export function apron(c: Ctx, o: ApronOpts): void {
     // a strap from each corner of the bib up to the neck and round behind it
     const hi = t.m('neckBase', -0.006);
     const g = frontLayer(c) + 0.0065;
-    const gBack = (c.has('top', 'open') ? frontLayer(c) : c.has('top', 'lowneck') ? 0 : c.worn.top ? frontLayer(c) : 0) + 0.004;
+    const gBack = (c.has('top', 'open') ? frontLayer(c) : c.has('top', 'lowneck') ? 0 : c.wears('top') ? frontLayer(c) : 0) + 0.004;
     const bare = (tt: number) => smoothstep(t.m('neckBase', -0.034), t.m('neckBase', -0.014), tt);
     const pts: Pt[] = [];
     const a0 = bw1 - 0.06;

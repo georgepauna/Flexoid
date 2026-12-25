@@ -3,6 +3,7 @@ import { addGrid, type MeshBuilder } from '../core/builder';
 import { EarFrame, earOn, HH, LOBE } from '../core/ear';
 import { EYE_SHAPE, eyeOf, eyePlace, FE, FM, FN } from '../core/face';
 import { DEG, TAU, clamp, lerp, smoothstep as ss, hyp } from '../core/math';
+import { now } from '../host';
 import { normalsFromHeight, toSRGB as enc } from '../textures';
 import type { Rig } from '../core/rig';
 import type { Ctx } from '../parts/types';
@@ -1064,8 +1065,8 @@ export function faceTexturesSliced(g: HeadGrid, colors: FaceColors, face: FaceOp
   return {
     step(budget = 8) {
       if (done) return done;
-      const t0 = performance.now();
-      while (y < size && performance.now() - t0 < budget) {
+      const t0 = now();
+      while (y < size && now() - t0 < budget) {
         const y1 = Math.min(size, y + 8);
         p!.rows(y, y1);
         y = y1;

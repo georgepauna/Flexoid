@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:touched": "node scripts/dev/touched.mjs",
     "export": "tsx scripts/export.ts",
+    "native": "tsx scripts/native.ts",
     "build:preview": "vite build -c vite.preview.config.ts"
   },
   "repository": {
@@ -34,6 +35,7 @@
   "devDependencies": {
     "@types/node": "^26.6.11",
     "@types/three": "^0.187.0",
+    "esbuild": "^0.28.2",
     "three": "^0.187.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",

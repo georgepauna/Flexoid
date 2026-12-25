@@ -15,7 +15,7 @@ export const _s = new Float32Array(BONE_COUNT);
 
 /** How far the worn top stands off the torso, so cloaks and packs sit on it, not in it. */
 export function topGap(c: Ctx): number {
-  return c.worn.top ? topLayer(c) : 0.004;
+  return c.wears('top') ? topLayer(c) : 0.004;
 }
 
 /**
@@ -188,7 +188,7 @@ export function cloak(c: Ctx, main: string, lining: string, s: CloakSpec): Cloak
     return _b.z + _n.z * gap;
   };
   // a skirt or coat tail underneath pushes the cloth out
-  const flare = c.has('top', 'skirted') || /skirt/.test(c.worn.bottom?.id ?? '') ? 0.1 : 0;
+  const flare = c.has('top', 'skirted') || /skirt/.test(c.wears('bottom')?.id ?? '') ? 0.1 : 0;
   const phi = 74 * DEG;
   const top = (a: number, out: Vector3) => yoke(edge(BACK + a * phi), BACK + a * phi, 0.001, out);
   const topW = top(1, _a).x;

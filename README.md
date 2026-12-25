@@ -2573,6 +2573,21 @@ A fitted clip takes a third of a millisecond where a bake takes 7 ms on average 
 
 Export every person the same way (all with `bones: 'few'`, or none) so the files have the same bones as the clips. The grip points are in both files, and the tracks that turn a tool in the hand come with the clips. A fitted clip keeps what it says of itself (`userData`: its moments, hands, seat and gesture) except `contacts`, which are measured on one body: take those from `flexoid.contacts(name)` when each person's file is made.
 
+## In C++, with Vulkan
+
+A game without JavaScript gets the same people from C++: `native/` holds the library made into C++ by a program, the same but for the last bit of a few numbers where the system's `pow` rounds another way, and a renderer for Vulkan 1.1 that asks for no extension, no window and no engine.
+
+```cpp
+const auto person = flexoid::make(*flexoid::preset("Knight"));   // seconds: on a thread of its own
+auto figure = flexoid::Figure::make(person->kept);
+flexoid::View people(gpu, stage, target);
+const auto there = people.stand(people.add(std::move(*person)), flex::stood({2, 0, -5}, 0.6f));
+figure->play("Walk");
+// each frame: figure->update(dt); people.pose(there, *figure->pose()); people.prepare(cmd); … people.draw(cmd);
+```
+
+`npm ci --prefix native` once, then `npm run native` makes the C++ and builds it. What there is of it and what is not yet, the qualities and what a frame is made of are in [docs/NATIVE.md](docs/NATIVE.md).
+
 ## Make your own parts
 
 A part is a function that draws into named colour channels. The body is described by "tubes" (torso, head, arms, hands, legs, feet); clothes are shells offset from those tubes, so they inherit the body's shape and skin weights and never poke through:
@@ -2608,6 +2623,7 @@ src/anim      pose controls, leg and arm IK, the clips (clips.ts, story.ts, move
 src/game      the game build: what is hidden (hidden.ts), thinning to a budget (simplify.ts), atlas and welding (bake.ts), a build that is made and its meshes (data.ts), builds for another thread (serve.ts)
 src/animals   animals: the class, how a body, a coat and a pose are made, a file for each species, what any of them can wear
 src/          Flexoid class and what it stands on (figure.ts), the light door (play.ts), materials, inked textures, ink renderer, the paint under a game's light (paint.ts), figures shown as holograms (hologram.ts), export, presets, random, ages and builds (person.ts), the catalogue as data (catalogue.ts), things in hands (hold.ts) and the props that come with the library (props.ts), the moving face (expression.ts) and what each clip asks of it (anim/face.ts), the build worker's script (worker.ts)
+native/       the library as C++ and a renderer for Vulkan, for games without JavaScript: the translator, the interface (flexoid.ts), vulkan/
 demo/         the page over everything the library has (preview.html, demo/preview), the contact-sheet page and its test props
 android/      the app round the page: a WebView, the pad, and fetching the latest build
 scripts/      command-line export, contact sheets (shot.cjs), dev helpers (scripts/dev)

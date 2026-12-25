@@ -1,5 +1,6 @@
 import { Matrix4, Mesh, Object3D, Vector3 } from 'three';
 import { DEG, clamp, smoothstep as ss, hyp } from './core/math';
+import { unmarked } from './letters';
 
 /**
  * A face that moves. Shapes lie over the head and the eyes as morph targets, in the
@@ -81,10 +82,10 @@ const GROUPS: [string, Sound[]][] = [['tion', [HUSH, SOUNDS.u, TONGUE]], ['sch',
  * brackets is not said.
  */
 export function speechOf(text: string): { sounds: Sound[]; length: number } {
-  const sounds: Sound[] = [], said = text.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').normalize('NFD').toLowerCase();
+  const sounds: Sound[] = [], said = unmarked(text.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')).toLowerCase();
   let was = '';
   for (let i = 0; i < said.length; ) {
-    const group = GROUPS.find(([g]) => said.startsWith(g, i)), ch = group ? group[0] : said[i];
+    const group = GROUPS.find(([g]) => said.slice(i, i + g.length) === g), ch = group ? group[0] : said[i];
     i += ch.length;
     const of = group ? group[1] : [SOUNDS[ch] ?? (/[0-9]/.test(ch) ? SOUNDS.e : /\s/.test(ch) ? REST(0.35) : /[,;:–—-]/.test(ch) ? REST(1.6) : /[.!?…]/.test(ch) ? REST(2.6) : null)];
     // (a letter written twice is said once, and a rest after a rest is the longer of the two)

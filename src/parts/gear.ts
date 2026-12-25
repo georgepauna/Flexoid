@@ -121,11 +121,11 @@ export function strap(c: Ctx, channel: string, tube: Tube, t0: number, t1: numbe
 
 /** How far out a belt has to sit to lie on whatever covers the hips. */
 export function waistGap(c: Ctx, apron = true): Gap {
-  const b = c.worn.bottom;
+  const b = c.wears('bottom');
   // a belt goes on over an apron; the apron itself asks without
   const more = apron && c.has('harness', 'apron') ? 0.0075 : 0;
   const under = (!b ? LAYER.under : c.has('bottom', 'armor') ? LAYER.armor + 0.006 : c.has('bottom', 'bulky') ? LAYER.bottom + 0.009 : LAYER.bottom + 0.004) + more;
-  const top = c.worn.top;
+  const top = c.wears('top');
   if (!top || c.has('top', 'cropped')) return () => under;
   const ease = topEase(c);
   const over = topLayer(c) + (c.has('top', 'skirted') ? 0.014 : 0.003) + more;
@@ -134,7 +134,7 @@ export function waistGap(c: Ctx, apron = true): Gap {
 
 /** Gap for things strapped to a leg. `low`: at or below the knee. */
 export function legGap(c: Ctx, low = false): number {
-  const b = c.worn.bottom;
+  const b = c.wears('bottom');
   // bare skin carries muscle the tube does not know about: stay clear of it
   let g = BARE;
   if (b) {
@@ -153,7 +153,7 @@ export function shinGap(c: Ctx): number {
 
 /** Gap for things strapped to an arm. */
 export function armGap(c: Ctx, fore = false): number {
-  const top = c.worn.top;
+  const top = c.wears('top');
   let g = BARE;
   if (top) {
     if (c.has('top', 'armor')) g = LAYER.armor + 0.006;

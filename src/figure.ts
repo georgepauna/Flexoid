@@ -131,6 +131,8 @@ export abstract class Figure<Name extends string = string> {
    * to where the thing is to be, as the acting layer does; left off, the thing goes with the clip.
    */
   readonly firmly: Record<Hand, boolean> = { L: false, R: false };
+  /** What the blinks, the glances and the small motions come of. Another for every figure unless it is set, before the face is first asked for: then they are the same each time. */
+  seed: number | undefined = undefined;
   protected live: Expression | null = null;
   protected carriage: Bearing | null = null;
   protected meshes = new Map<string, SkinnedMesh>();
@@ -319,8 +321,10 @@ export abstract class Figure<Name extends string = string> {
   }
 
   /** The things on it that have a cord (`cord.ts`), and what a cord does not go through. */
-  protected *corded(): Iterable<Object3D> {
-    for (const hand of ['L', 'R'] as const) if (this.held[hand]) yield this.held[hand]!.object;
+  protected corded(): Object3D[] {
+    const all: Object3D[] = [];
+    for (const hand of ['L', 'R'] as const) if (this.held[hand]) all.push(this.held[hand]!.object);
+    return all;
   }
   private solid = new Float32Array(SOLID.length * 7);
   /** The cords of what it has go by where the hand has it now, over its own ground, clear of its trunk, its head and its legs. */
@@ -405,7 +409,7 @@ export abstract class Figure<Name extends string = string> {
    */
   get expression(): Expression {
     if (!this.live) {
-      this.live = new Expression(this.object);
+      this.live = new Expression(this.object, this.seed);
       this.giveFace();
       this.live.refresh();
     }
@@ -423,7 +427,7 @@ export abstract class Figure<Name extends string = string> {
    * expression the face is told to wear (`BODY_LANGUAGE`), `bearing.as = 'slump'` holds one of the person's own.
    */
   get bearing(): Bearing {
-    return (this.carriage ??= new Bearing(this.object, this.object.id));
+    return (this.carriage ??= new Bearing(this.object, this.seed ?? this.object.id));
   }
 
   /**

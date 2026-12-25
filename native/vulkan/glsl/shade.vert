@@ -1,0 +1,15 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+precision highp float;
+#include "figures.glsl"
+// What throws a shadow: where it is and nothing else. (What a face does is too small to be seen in one.)
+layout(location = 0) in uvec4 inAt;
+layout(location = 1) in uvec4 inBones;
+layout(location = 2) in vec4 inHung;
+layout(push_constant) uniform To { mat4 clip; } to;
+void main() {
+  One o = ones.of[gl_InstanceIndex];
+  vec4 x, y, z, q = vec4(o.box.xyz + vec3(inAt.xyz) * o.box.w, 1.0);
+  hung(o.what.x, inBones, inHung, x, y, z);
+  gl_Position = to.clip * vec4(dot(x, q), dot(y, q), dot(z, q), 1.0);
+}

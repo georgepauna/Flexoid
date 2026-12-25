@@ -58,7 +58,7 @@ export const BACK = 270 * DEG;
  * Tops advertise their layer with the tags 'outer' and 'armor'.
  */
 export function topLayer(c: Ctx): number {
-  if (!c.worn.top) return 0;
+  if (!c.wears('top')) return 0;
   if (c.has('top', 'armor')) return LAYER.armor + 0.008;
   // a quilted jacket stands off by its filling ('padded'), and what is worn over it lies on the tubes
   if (c.has('top', 'outer')) return LAYER.outer + (c.has('top', 'padded') ? 0.008 : 0);
@@ -72,7 +72,7 @@ export function topLayer(c: Ctx): number {
  */
 export function bustSpan(c: Ctx, slot: SlotId): number {
   const top = (tag: string) => c.has('top', tag);
-  if (!c.worn.top || (slot === 'neck' && top('lowneck'))) return slot === 'neck' ? 0 : 0.3;
+  if (!c.wears('top') || (slot === 'neck' && top('lowneck'))) return slot === 'neck' ? 0 : 0.3;
   return top('armor') ? 1 : top('outer') ? 0.65 : top('skintight') ? 0.12 : top('fitted') ? 0.25 : 0.4;
 }
 

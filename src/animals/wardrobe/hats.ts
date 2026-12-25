@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { registerWear } from '../types';
 import type { Kit } from '../kit';
+import type { Skin } from '../../core/bones';
 import { bow, coil, daisy, furred, hat, leaf, lerp, pompon, rose, Spot, TAU, V } from './fit';
 
 /** A felt cone that has been slept on: a bent line with its width along it, folds where it bends. */
@@ -31,7 +32,7 @@ registerWear(
       for (let i = 0; i < 13; i++) { const a = i * 2.39996, r = 2.0, p = V(Math.sin(a) * r, -0.11, Math.cos(a) * r); wave(p); const o = s.way(Math.sin(a + 0.5 * Math.sin(i * 3)), 0.12 * Math.sin(i * 5), Math.cos(a + 0.5 * Math.sin(i * 3))); k.lock(s.at(p.x, p.y, p.z), o, { len: s.r * (0.2 + 0.09 * Math.sin(i * 7)), wide: s.r * 0.025, thick: 0.8, points: 3, skin: s.skin, sink: 'straw' }); }
       s.lathe('ribbon', [[0.985, 0.42], [1.02, 0.4], [1.075, 0.08], [1.04, 0.05]], { cols: 30 });
       const q = -1.15, n = s.way(Math.sin(q), 0.1, Math.cos(q));
-      bow(k, 'ribbon', s.at(Math.sin(q) * 1.04, 0.24, Math.cos(q) * 1.04), n, s.way(0, 1, 0), s.r * 0.5, s.skin as never, { ends: 1.2 });
+      bow(k, 'ribbon', s.at(Math.sin(q) * 1.04, 0.24, Math.cos(q) * 1.04), n, s.way(0, 1, 0), s.r * 0.5, s.skin as Skin, { ends: 1.2 });
     },
   },
   {
@@ -46,7 +47,7 @@ registerWear(
       clasp(s, 'metal', 1.04, 0.31, 0.2, 0.2);
       // the ticket is stuck in the band
       const a = 0.95, t = s.turn({ y: (a * 180) / Math.PI, to: [0, 0, 0] });
-      for (const sg of [1, -1]) k.cord('ticket', [t.at(-0.02, 0.3, 1.04), t.at(0.03, 0.55, 1.05), t.at(0.1, 0.86, 1.03)], [s.r * 0.17, s.r * 0.022], s.skin as never, { cols: 8, up: t.way(1, 0, 0).multiplyScalar(sg) });
+      for (const sg of [1, -1]) k.cord('ticket', [t.at(-0.02, 0.3, 1.04), t.at(0.03, 0.55, 1.05), t.at(0.1, 0.86, 1.03)], [s.r * 0.17, s.r * 0.022], s.skin as Skin, { cols: 8, up: t.way(1, 0, 0).multiplyScalar(sg) });
     },
   },
   {
@@ -71,7 +72,7 @@ registerWear(
       pompon(s, 'fur', [t.x, t.y - 0.12, t.z], 0.3, 34);
       const n = 26, P = Array.from({ length: n }, (_, i) => { const a = (i / n) * TAU; return s.at(Math.sin(a) * 1.05, 0.06, Math.cos(a) * 1.05); }), W = P.map((_, i) => { const a = (i / n) * TAU; return s.way(Math.sin(a), 0.25, Math.cos(a)); });
       s.hoop('fur', () => [1.05, 0.06], 0.23, { n: 30, cols: 9 });
-      furred(k, 'fur', P, W, s.r * 0.3, () => s.skin as never);
+      furred(k, 'fur', P, W, s.r * 0.3, () => s.skin as Skin);
     },
   },
   {
@@ -79,7 +80,7 @@ registerWear(
     channels: { vine: { kind: 'braid', color: '#6b7f3a' }, leaf: { kind: 'cloth', color: '#4f8a45' }, petal: { kind: 'cloth', color: '#f7f0df' }, middle: { kind: 'cloth', color: '#e7ad33' }, rose: { kind: 'cloth', color: '#d8586f' }, bell: { kind: 'cloth', color: '#7d7fc4' } },
     not: ['duck', 'hippo', 'rhino', 'sheep', 'deer', 'antelope', 'dog', 'goat', 'griffin', 'pterosaur'],
     build(k) {
-      const s = hat(k, { x: 6, size: 1.08 }), y = Math.max(0.08, s.dome * 0.35), sk = s.skin as never;
+      const s = hat(k, { x: 6, size: 1.08 }), y = Math.max(0.08, s.dome * 0.35), sk = s.skin as Skin;
       wreath(s, 'vine', y, 1.04);
       const n = 9;
       for (let i = 0; i < n; i++) {
@@ -111,7 +112,7 @@ registerWear(
       }
       const m = 28, R = Array.from({ length: m }, (_, i) => { const a = (i / m) * TAU; return s.at(Math.sin(a) * 1.05, 0.03, Math.cos(a) * 1.05); }), W = R.map((_, i) => { const a = (i / m) * TAU; return s.way(Math.sin(a), 0.1, Math.cos(a)); });
       s.hoop('fur', () => [1.05, 0.03], 0.15, { n: 32, cols: 9 });
-      furred(k, 'fur', R, W, s.r * 0.17, () => s.skin as never);
+      furred(k, 'fur', R, W, s.r * 0.17, () => s.skin as Skin);
       for (let i = 0; i < 9; i++) { const a = ((i + 0.3) / 9) * TAU; k.lock(s.at(Math.sin(a) * 1.2, 0.12, Math.cos(a) * 1.2), s.way(Math.sin(a) * 0.4, -1, Math.cos(a) * 0.4), { len: s.r * 0.2, wide: s.r * 0.055, thick: 0.6, belly: 0.7, points: 4, skin: s.skin, sink: 'spot' }); }
     },
   },
@@ -150,7 +151,7 @@ registerWear(
       }
       s.hoop('peak', () => [1.03, 0.0], [0.05, 0.075], { n: 34, up: s.way(0, 1, 0) });
       const peak = (lift: number): Vector3[][] => Array.from({ length: 6 }, (_, i) => Array.from({ length: 13 }, (_, j) => { const q = ((j / 12) * 2 - 1) * 1.05, v = i / 5, r = 1.0 + v * 0.72 * Math.sqrt(Math.max(0, 1 - (q / 1.12) ** 2)); return s.at(Math.sin(q) * r, 0.02 + lift - 0.16 * v * v + 0.1 * v * (1 - Math.abs(q)), Math.cos(q) * r); }));
-      k.cloth('peak', peak(0), { off: -1, even: 0, thick: s.r * 0.06, skin: () => s.skin as never, press: false });
+      k.cloth('peak', peak(0), { off: -1, even: 0, thick: s.r * 0.06, skin: () => s.skin as Skin, press: false });
       s.cord('metal', [[0, h - 0.02, 0], [0, h + 0.2, 0], [0, h + 0.36, 0]], 0.045);
       s.ball('metal', [0, h + 0.02, 0], [0.15, 0.06, 0.15], { rows: 4, cols: 10 });
       s.ball('metal', [0, h + 0.38, 0], 0.095, { rows: 6, cols: 10 });
@@ -200,7 +201,7 @@ registerWear(
     channels: { felt: { kind: 'felt', color: '#3a3346' }, band: { kind: 'leather', color: '#7b4a9a' }, metal: { kind: 'metal', color: '#d3b052' }, patch: { kind: 'check', color: '#7d8f4c' }, stitch: { kind: 'cloth', color: '#e8dfc6' } },
     not: ['cat', 'bat', 'pterosaur'],
     build(k) {
-      const s = hat(k, { x: -7, z: 3 }), d = Math.max(0, s.dome - 0.5), sk = s.skin as never;
+      const s = hat(k, { x: -7, z: 3 }), d = Math.max(0, s.dome - 0.5), sk = s.skin as Skin;
       cone(s, 'felt', [[0, -0.04, 0], [0, 0.6 + d, -0.03], [-0.02, 1.2 + d, -0.12], [-0.14, 1.75 + d, -0.3], [-0.4, 2.1 + d, -0.55], [-0.62, 2.05 + d, -0.95], [-0.5, 1.8 + d, -1.2]], [1.0, 0.86, 0.68, 0.48, 0.32, 0.18, 0.04]);
       const wave = (p: Vector3) => { const r = Math.hypot(p.x, p.z), a = Math.atan2(p.x, p.z); p.y += Math.max(0, r - 1) * (0.17 * Math.sin(a * 3 + 0.9) + 0.1 * Math.sin(a * 5) - 0.12 * Math.max(0, p.z / (r || 1))); p.y = Math.max(p.y, s.over(p.x, p.z) + (p.y > -0.03 ? 0.05 : 0)); };
       s.lathe('felt', [[0.9, 0.05], [1.25, 0.06], [1.7, 0.03], [2.08, -0.05], [2.13, -0.09], [2.06, -0.12], [1.7, -0.05], [1.25, -0.02], [0.9, -0.05]], { cols: 44, warp: wave });
@@ -226,7 +227,7 @@ registerWear(
     channels: { horn: { kind: 'plastic', color: '#f0e3c0' }, groove: { kind: 'metal', color: '#dcb65a' }, band: { kind: 'cloth', color: '#d984a8' }, rose: { kind: 'cloth', color: '#8fb8d8' }, leaf: { kind: 'cloth', color: '#5f9a5a' } },
     not: ['rhino', 'pterosaur'],
     build(k) {
-      const s = hat(k, { x: 16, size: 0.9 }), h = 2.1, d = s.dome, sk = s.skin as never;
+      const s = hat(k, { x: 16, size: 0.9 }), h = 2.1, d = s.dome, sk = s.skin as Skin;
       s.lathe('horn', [[0.03, h + d], [0.1, h * 0.82 + d], [0.17, h * 0.6 + d], [0.24, h * 0.38 + d], [0.31, h * 0.16 + d], [0.37, d - 0.05], [0.38, d - 0.4]], { cols: 14 });
       const n = 70;
       s.line('groove', Array.from({ length: n + 1 }, (_, i) => { const f = i / n, q = f * 5.5 * TAU, r = lerp(0.36, 0.05, f); return s.at(Math.cos(q) * r, d - 0.02 + f * h * 0.97, Math.sin(q) * r); }), (f) => 0.055 * (1 - f * 0.65), { cols: 6 });

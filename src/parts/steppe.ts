@@ -347,10 +347,10 @@ registerPart({
   build(c) {
     c.sides((side, sgn) => {
       const arm = c.tube('arm', side), a = c.t.armL, AL = a.length, wrist = a.m('wrist', 0);
-      if (side === 'R') { for (const h of [0.018, 0.027]) piping(c, 'thong', arm, (f) => [wrist - h / AL, f * TAU], 0.0045 + (c.worn.top ? LAYER.top + 0.004 : 0), 0.0032, 22, 5); return; }
+      if (side === 'R') { for (const h of [0.018, 0.027]) piping(c, 'thong', arm, (f) => [wrist - h / AL, f * TAU], 0.0045 + (c.wears('top') ? LAYER.top + 0.004 : 0), 0.0032, 22, 5); return; }
       hand(c, 'main', side, sgn, PALM + 0.002);
       points(c, 'thong', side, PALM + 0.0036);
-      const len = c.torn ? HAWK * 0.6 : HAWK, wide = (k: number, th: number) => 0.012 + 0.02 * Math.pow(k, 1.3) + 0.012 * k * near(th, BACK, 1.4) + (c.worn.top ? 0.008 : 0);
+      const len = c.torn ? HAWK * 0.6 : HAWK, wide = (k: number, th: number) => 0.012 + 0.02 * Math.pow(k, 1.3) + 0.012 * k * near(th, BACK, 1.4) + (c.wears('top') ? 0.008 : 0);
       cuff(c, 'main', side, len, (k, th) => wide(k, th), 0.006);
       const e = wrist - len / AL;
       c.loft('trim', arm, { from: e - 0.001 / AL, to: e + 0.02 / AL, steps: 3, cols: 24, tear: false, lipStart: 0.003, offset: (k, th) => wide(1 - k * 0.12, th) + 0.0022 });

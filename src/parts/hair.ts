@@ -81,7 +81,7 @@ export function finish(c: Ctx, s: Scalp): Scalp {
   const line = (th: number) => T(c, s.line(th) + fringe * (0.6 * Math.sin(th * 17 + 0.4) + 0.4 * Math.sin(th * 29 + 2)));
   const vol = tune(c, 'volume'), full = (v: number) => (v > 0.004 ? 0.004 + (v - 0.004) * vol : v);
   // a crown is sized to the hair where it sits: inside it the hair may not swell any further
-  const ring = c.worn.hat?.id === 'crown' ? c.t.head.m('hatLine') + 0.04 : null;
+  const ring = c.wears('hat')?.id === 'crown' ? c.t.head.m('hatLine') + 0.04 : null;
   return {
     ...s,
     line,
@@ -115,7 +115,7 @@ export type HairTune = keyof typeof HAIR_SHAPE;
 
 /** Where a slider of the hair being worn stands (its base where the style does not offer it, or nobody moved it). */
 export function tune(c: Ctx, k: HairTune): number {
-  const w = c.worn.hair, v = w?.shaped?.[k] ?? w?.shape?.[k]?.base ?? HAIR_SHAPE[k].base;
+  const w = c.wears('hair'), v = w?.shaped?.[k] ?? w?.shape?.[k]?.base ?? HAIR_SHAPE[k].base;
   // (hair that is hairs falls in finer locks than hair that is drawn)
   if (k === 'locks' && c.combed) return 0.66 * v;
   // (a cartoon's hair is a few big shapes, and more of it)
@@ -168,7 +168,7 @@ export function limitAt(c: Ctx, t: number): number {
   let lim = c.hoodUp ? 0.01 : Infinity;
   if (c.hatLine !== null) {
     // (a hat that comes further down at the back than at the brow says how far)
-    const low = Math.min(c.hatLine - 0.04, c.worn.hat?.hat?.low ?? 1);
+    const low = Math.min(c.hatLine - 0.04, c.wears('hat')?.hat?.low ?? 1);
     lim = Math.min(lim, 0.009 + 0.09 * smoothstep(low, low - 0.2, t));
   }
   return lim;
@@ -177,7 +177,7 @@ export const tuck = (c: Ctx, t: number, off: number): number => Math.min(off, li
 
 /** A crown is a close ring round the head: no lock may stand out through it (0 in the ring … 1 clear of it). */
 export function standAt(c: Ctx, t: number): number {
-  if (c.worn.hat?.id !== 'crown') return 1;
+  if (c.wears('hat')?.id !== 'crown') return 1;
   const t0 = c.t.head.m('hatLine') + 0.04;
   return 1 - smoothstep(t0 - 0.09, t0 - 0.04, t) * (1 - smoothstep(t0 + 0.1, t0 + 0.16, t));
 }
@@ -186,12 +186,12 @@ export function standAt(c: Ctx, t: number): number {
 export const flatTop = (c: Ctx): boolean => c.hatLine !== null || c.hoodUp;
 
 export function scalpOf(c: Ctx): Scalp | null {
-  const def = c.worn.hair;
+  const def = c.wears('hair');
   if (!def || c.hideHair) return null;
   const fn = SCALPS[def.id];
   if (!fn) return null;
   return c.memo('scalp ' + def.id, () => {
-    const s = finish(c, fn(c)), band = c.worn.hat?.hat?.band;
+    const s = finish(c, fn(c)), band = c.wears('hat')?.hat?.band;
     if (!band) return s;
     // a band tied round it draws it in, however full it stands above and below
     const at = c.t.head.m('hatLine'), thick = s.thick;
@@ -890,7 +890,7 @@ export function curtain(c: Ctx, channel: string, o: CurtainOpts): void {
       const back = near(theta, BACK, 1.25);
       neck.pos(neck.tOf(Math.max(y, o.lies ? neckY : lerp(neckY, 0, back))), theta, _k);
       // (what ends above the collar asks nothing about the top, and is not drawn again with it)
-      const low = back * smoothstep(neckY + 0.01, neckY - 0.012, y), flare = napeAt(c, theta, y) + (!o.lies && low > 0 && c.worn.top ? topLayer(c) * low : 0);
+      const low = back * smoothstep(neckY + 0.01, neckY - 0.012, y), flare = napeAt(c, theta, y) + (!o.lies && low > 0 && c.wears('top') ? topLayer(c) * low : 0);
       _k.x += flare * Math.cos(theta), _k.z += flare * Math.sin(theta);
       const out0 = (_k.x - _p.x) * Math.cos(theta) + (_k.z - _p.z) * Math.sin(theta), own = smoothstep(-0.012, 0.004, out0) * smoothstep(0, 0.2, v) * (c.combed && channel === 'main' && o.lies ? 0.5 : 1);
       _p.x += (_k.x - _p.x) * own, _p.z += (_k.z - _p.z) * own;
@@ -1832,7 +1832,7 @@ export function hangLock(c: Ctx, s: Scalp, o: HangSpec): void {
     const D = C.map((p, i) => _tan.copy(C[Math.min(i + 1, n)]).sub(C[Math.max(i - 1, 0)]).normalize().clone());
     C.forEach((p, i) => {
       // (and out from under a hat)
-      const f = i / n, a = f * (o.turns ?? 5) * Math.PI * 2 + o.th * 5, r = o.coil! * hs * smoothstep(0.18, 0.4, f) * (flat || c.worn.hat?.hat?.band ? smoothstep(yTop - 0.01 * hs, yTop - 0.05 * hs, p.y) : 1);
+      const f = i / n, a = f * (o.turns ?? 5) * Math.PI * 2 + o.th * 5, r = o.coil! * hs * smoothstep(0.18, 0.4, f) * (flat || c.wears('hat')?.hat?.band ? smoothstep(yTop - 0.01 * hs, yTop - 0.05 * hs, p.y) : 1);
       _side.crossVectors(D[i], N[i]).normalize();
       _up.copy(N[i]).multiplyScalar(Math.cos(a)).addScaledVector(_side, Math.sin(a));
       p.addScaledVector(_up, r).addScaledVector(N[i], r * 0.5);
@@ -1859,7 +1859,7 @@ export function hangRing(c: Ctx, s: Scalp, count: number, a0: number, o: Omit<Ha
   const hs = c.d.hs;
   if (thinned(c)) (count = Math.ceil(count * 0.55)), (o = { ...o, w: o.w * 1.75 });
   const size = tune(c, 'locks'), mess = tune(c, 'mess');
-  (count = Math.max(8, Math.round(count / size))), (o = { ...o, w: o.w * size, wave: (o.wave ?? 0) + 0.0055 * (tune(c, 'wave') - (c.worn.hair?.shape?.wave?.base ?? 1)) }), (uneven *= mess);
+  (count = Math.max(8, Math.round(count / size))), (o = { ...o, w: o.w * size, wave: (o.wave ?? 0) + 0.0055 * (tune(c, 'wave') - (c.wears('hair')?.shape?.wave?.base ?? 1)) }), (uneven *= mess);
   for (let i = 0; i < count; i++) {
     const u = (i + 0.5) / count;
     const sa = lerp(a0, 360 - a0, u) + (120 / count) * (hash(i * 5.1 + 2) - 0.5);

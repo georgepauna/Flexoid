@@ -257,7 +257,7 @@ hairPart(
   (c, s) => {
     // (few triangles make no curls, only holes: there the head of hair is lumps, and the texture says the rest)
     if (thinned(c)) return;
-    const hs = c.d.hs, size = tune(c, 'locks'), long = tune(c, 'length'), hd = c.rigid('Head'), band = c.worn.hat?.hat?.band;
+    const hs = c.d.hs, size = tune(c, 'locks'), long = tune(c, 'length'), hd = c.rigid('Head'), band = c.wears('hat')?.hat?.band;
     const u = new Vector3(), v = new Vector3();
     spots(c, s, Math.round(150 / size ** 2)).forEach(([t, th], i) => {
       if (c.hatLine !== null && t > c.hatLine + 0.01) return;

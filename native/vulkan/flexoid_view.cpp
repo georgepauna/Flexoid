@@ -1,0 +1,552 @@
+#include "flexoid_view.h"
+#include "flexoid_shaders.h"
+#include <map>
+
+namespace flexoid {
+using flex::Buffer;
+using flex::Gpu;
+using flex::Image;
+using flex::M4;
+using flex::V3;
+
+namespace {
+constexpr uint32_t NONE = ~0u;
+/** Pixels to a metre from which on somebody is drawn at level 0, 1 and 2; and how much further one stays at a level, so that one at the limit does not go to and fro. */
+constexpr float FROM[3] = {400, 160, 60}, STAYS = 0.9f;
+/** Shapes of a face that are on at once at the most (all 165 expressions need eleven). */
+constexpr size_t MOVES = 12;
+/** The most figures of each quality. */
+constexpr int PEOPLE[5] = {10, 16, 30, 60, 120};
+/** The bones of a figure, and that of a thing. */
+constexpr size_t ROWS = 12;
+
+/** As the shaders have them (glsl/figures.glsl). */
+struct OneTold { float box[4], laid[4], steps[4]; uint32_t what[4], more[4]; };
+struct MoveTold { uint32_t at, turn, tint; float much; };
+struct Told3 { float row[3][4]; };
+static_assert(sizeof(OneTold) == 80 && sizeof(MoveTold) == 16 && sizeof(Told3) == 48);
+
+/** Three rows of `a` times the three rows (and 0 0 0 1) at `b`. */
+Told3 joined(const M4& a, const float* b) {
+  Told3 o;
+  for (int r = 0; r < 3; r++) for (int c = 0; c < 4; c++) o.row[r][c] = a(r, 0) * b[c] + a(r, 1) * b[4 + c] + a(r, 2) * b[8 + c] + (c == 3 ? a(r, 3) : 0);
+  return o;
+}
+V3 v3(const std::array<double, 3>& a) { return {(float)a[0], (float)a[1], (float)a[2]}; }
+
+/** What one draw needs of a mesh that is on the card. */
+struct PieceOn {
+  uint32_t first = 0, corners = 0, index = 0, indices = 0;
+  bool wide = false;
+  float box[4]{}, laid[4]{}, steps[3]{};
+  /** Where each shape of the face begins among the offsets, by its number; and the stretch all of them take. */
+  std::vector<uint32_t> at, turn, tint;
+  uint32_t shapes = 0, shapesMany = 0;
+};
+struct ThingOn { std::string id; PieceOn piece; };
+struct LevelOn {
+  enum { away, asked, there } state = away;
+  int level = 0, known = 0;
+  uint32_t triangles = 0, numbers = 1;
+  std::vector<PieceOn> solid, glass;
+  std::vector<ThingOn> things;
+  Image atlas, made, glow, relief;
+  VkDescriptorPool pool = VK_NULL_HANDLE;
+  VkDescriptorSet set = VK_NULL_HANDLE;
+  uint64_t bytes = 0, meshBytes = 0, used = 0;
+};
+struct KindOn {
+  Person person;
+  std::vector<LevelOn> levels;
+  float height = 1.75f, reach = 1.5f;
+  int paint = 0;
+};
+struct OneOn {
+  uint32_t kind = 0;
+  M4 where;
+  float size = 1, open = 1, pixels = 0;
+  bool shown = true, posed = false;
+  int level = 3;
+  uint32_t number = 0;
+  Pose pose;
+  V3 hips{0, 1, 0};
+  // … of this frame
+  V3 at;
+  float far = 0, reach = 1;
+  bool here = false;
+  uint32_t bones = NONE, thingBones = NONE, lamps = NONE;
+};
+/** Several instances of one mesh, in one draw. */
+struct Call { const LevelOn* level; const PieceOn* piece; uint32_t first, many; int paint; };
+
+/** Things by a number that is never given twice. */
+template <class T> struct Many {
+  std::map<uint32_t, T> all;
+  uint32_t next = 1;
+  uint32_t add(T t) { all.emplace(next, std::move(t)); return next++; }
+  T* find(uint32_t n) { const auto i = all.find(n); return i == all.end() ? nullptr : &i->second; }
+};
+}  // namespace
+
+struct View::Inside {
+  Gpu& gpu;
+  flex::Stage& stage;
+  flex::Target target;
+  ViewOptions options;
+  Many<KindOn> kinds;
+  Many<OneOn> ones;
+  Drawing told;
+  uint32_t numbered = 0;
+
+  flex::Store corners, shorts, longs, shapes;
+  VkDescriptorSetLayout ownLayout = VK_NULL_HANDLE, picturesLayout = VK_NULL_HANDLE;
+  std::vector<Gpu::Bound> picturesBound;
+  VkDescriptorPool ownPool = VK_NULL_HANDLE;
+  std::vector<VkDescriptorSet> own;
+  VkPipelineLayout layout = VK_NULL_HANDLE, shadeLayout = VK_NULL_HANDLE;
+  VkPipeline solid[3][3]{}, glassPipe = VK_NULL_HANDLE, shadePipe = VK_NULL_HANDLE;
+  VkSampler strips = VK_NULL_HANDLE, blocks = VK_NULL_HANDLE, plain = VK_NULL_HANDLE;
+  Image nothing;
+  bool blank = false;
+
+  /** What is written anew in every frame, for each frame that may be on its way: who is drawn, their bones, their faces. */
+  struct Fresh { Buffer ones, bones, moves; VkBuffer shapes = VK_NULL_HANDLE; };
+  std::vector<Fresh> fresh;
+  std::vector<OneTold> oneTold;
+  std::vector<Told3> boneTold;
+  std::vector<MoveTold> moveTold;
+  std::vector<Call> calls, panes, shades[4];
+
+  Inside(Gpu& g, flex::Stage& s, const flex::Target& t, const ViewOptions& o)
+      : gpu(g), stage(s), target(t), options(o), corners(g, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, {16, 16}), shorts(g, VK_BUFFER_USAGE_INDEX_BUFFER_BIT, {2}), longs(g, VK_BUFFER_USAGE_INDEX_BUFFER_BIT, {4}), shapes(g, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, {8}) {
+    const uint32_t slots = std::max(1u, g.host.slots);
+    std::vector<Gpu::Bound> bs;
+    for (uint32_t i = 0; i < 4; i++) bs.push_back({i, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_SHADER_STAGE_VERTEX_BIT}), picturesBound.push_back({i, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, VK_SHADER_STAGE_FRAGMENT_BIT});
+    ownLayout = g.layout(bs), picturesLayout = g.layout(picturesBound);
+    own.resize(slots), fresh.resize(slots), ownPool = g.sets(ownLayout, bs, slots, own.data());
+    layout = g.pipes({s.layout, ownLayout, picturesLayout});
+    shadeLayout = g.pipes({s.layout, ownLayout}, 64, VK_SHADER_STAGE_VERTEX_BIT);
+    flex::ImageWish w;
+    w.format = VK_FORMAT_R8G8B8A8_UNORM, nothing = g.image(w);
+    makePipes();
+  }
+  ~Inside() {
+    for (auto& [n, k] : kinds.all) for (LevelOn& l : k.levels) drop(l);
+    dropPipes();
+    for (Fresh& f : fresh) gpu.dropLater(f.ones), gpu.dropLater(f.bones), gpu.dropLater(f.moves);
+    gpu.dropLater(nothing);
+    gpu.later([g = &gpu, layouts = std::array{layout, shadeLayout}, sets = std::array{ownLayout, picturesLayout}, p = ownPool] {
+      const VkDevice d = g->host.device;
+      for (VkPipelineLayout x : layouts) g->vk.DestroyPipelineLayout(d, x, nullptr);
+      g->vk.DestroyDescriptorPool(d, p, nullptr);
+      for (VkDescriptorSetLayout x : sets) g->vk.DestroyDescriptorSetLayout(d, x, nullptr);
+    });
+  }
+
+  // ---- pipelines
+  void dropPipes() {
+    std::vector<VkPipeline> old{glassPipe, shadePipe};
+    for (auto& a : solid) for (VkPipeline& p : a) old.push_back(p), p = VK_NULL_HANDLE;
+    glassPipe = shadePipe = VK_NULL_HANDLE;
+    gpu.later([g = &gpu, old, samplers = std::array{strips, blocks, plain}] {
+      for (VkPipeline p : old) if (p) g->vk.DestroyPipeline(g->host.device, p, nullptr);
+      for (VkSampler s : samplers) if (s) g->vk.DestroySampler(g->host.device, s, nullptr);
+    });
+    strips = blocks = plain = VK_NULL_HANDLE;
+  }
+  /** Every pipeline there will ever be, so that none is made while a game is played. */
+  void makePipes() {
+    dropPipes();
+    const flex::Quality& q = stage.quality();
+    struct Says { VkBool32 shadows, straight; int32_t taps, known, paint; VkBool32 sheen; } says[3][3];
+    const VkSpecializationMapEntry in[6] = {{0, 0, 4}, {1, 4, 4}, {2, 8, 4}, {10, 12, 4}, {11, 16, 4}, {12, 20, 4}};
+    VkSpecializationInfo info[3][3];
+    for (int k = 0; k < 3; k++) for (int p = 0; p < 3; p++) says[k][p] = {stage.maps() > 0, target.straight, q.taps, k, p, q.texture > 128}, info[k][p] = {6, in, sizeof(Says), &says[k][p]};
+    VkShaderModule corner = gpu.shader(SPV(figure_vert)), shadow = gpu.shader(SPV(shade_vert)), body = target.ink ? gpu.shader(SPV(figure_ink_frag)) : gpu.shader(SPV(figure_frag)), pane = target.ink ? gpu.shader(SPV(glass_ink_frag)) : gpu.shader(SPV(glass_frag));
+    flex::Pipe p;
+    p.layout = layout, p.pass = target.pass, p.subpass = target.subpass, p.samples = target.samples, p.vertex = corner, p.cull = VK_CULL_MODE_NONE;
+    p.runs = {{0, 16, VK_VERTEX_INPUT_RATE_VERTEX}, {1, 16, VK_VERTEX_INPUT_RATE_VERTEX}};
+    p.inputs = {{0, 0, VK_FORMAT_R16G16B16A16_UINT, 0}, {1, 0, VK_FORMAT_R8G8B8A8_UINT, 8}, {2, 0, VK_FORMAT_R8G8B8A8_UNORM, 12}, {3, 1, VK_FORMAT_R16G16B16A16_UNORM, 0}, {4, 1, VK_FORMAT_R16G16B16A16_UNORM, 8}};
+    const size_t pictures = target.ink ? 2 : 1;
+    p.fragment = body, p.blends.assign(pictures, flex::Pipe::solid());
+    for (int k = 0; k < 3; k++) for (int c = 0; c < 3; c++) p.fragmentSays = &info[k][c], solid[k][c] = p.make(gpu);
+    p.fragment = pane, p.fragmentSays = &info[0][0], p.writes = false, p.blends = flex::Pipe::through(gpu, target.ink), glassPipe = p.make(gpu);
+    p.layout = shadeLayout, p.pass = stage.shadePass, p.subpass = 0, p.samples = VK_SAMPLE_COUNT_1_BIT, p.vertex = shadow, p.fragment = VK_NULL_HANDLE, p.fragmentSays = nullptr, p.writes = true, p.blends.clear(), p.biased = p.clamps = true;
+    p.runs.resize(1), p.inputs.resize(3), shadePipe = p.make(gpu);
+    for (VkShaderModule m : {corner, shadow, body, pane}) gpu.vk.DestroyShaderModule(gpu.host.device, m, nullptr);
+    // (an atlas of strips goes round from left to right and ends above and below)
+    VkSamplerCreateInfo i{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
+    i.magFilter = i.minFilter = VK_FILTER_LINEAR, i.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR, i.addressModeU = VK_SAMPLER_ADDRESS_MODE_REPEAT, i.addressModeV = i.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, i.maxLod = VK_LOD_CLAMP_NONE;
+    if (q.aniso > 1 && gpu.host.features.samplerAnisotropy) i.anisotropyEnable = VK_TRUE, i.maxAnisotropy = std::min((float)q.aniso, gpu.card.limits.maxSamplerAnisotropy);
+    flex::check(gpu.vk.CreateSampler(gpu.host.device, &i, nullptr, &strips), "a sampler");
+    blocks = gpu.sampler(VK_FILTER_LINEAR, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, (float)q.aniso), plain = gpu.sampler(VK_FILTER_LINEAR, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
+    for (auto& [n, k] : kinds.all) for (size_t l = 0; l < k.levels.size(); l++) if (k.levels[l].state == LevelOn::there) bind(k.levels[l], k.person.levels[l]);
+  }
+  /** The set of a level's pictures: a new one, for a frame on its way may still read the old. */
+  void bind(LevelOn& l, const Level& from) {
+    if (l.pool) gpu.later([g = &gpu, p = l.pool] { g->vk.DestroyDescriptorPool(g->host.device, p, nullptr); });
+    l.pool = gpu.sets(picturesLayout, picturesBound, 1, &l.set);
+    const VkSampler at = from.blocks ? blocks : strips;
+    gpu.bind(l.set, 0, at, l.atlas.view), gpu.bind(l.set, 1, l.known == 2 ? at : plain, l.made ? l.made.view : nothing.view), gpu.bind(l.set, 2, plain, l.glow ? l.glow.view : nothing.view), gpu.bind(l.set, 3, at, l.relief ? l.relief.view : nothing.view);
+  }
+
+  // ---- people
+  Kind add(Person p) {
+    KindOn k;
+    k.height = (float)p.height, k.reach = (float)p.reach, k.paint = p.surface == "painted" ? 1 : p.surface == "flat" ? 2 : 0;
+    std::sort(p.levels.begin(), p.levels.end(), [](const Level& a, const Level& b) { return a.level < b.level; });
+    for (const Level& l : p.levels) {
+      LevelOn on;
+      on.level = (int)l.level, k.levels.push_back(std::move(on));
+      // (what is worn at the hip may stand out further than any limb)
+      for (const Thing& t : l.things) k.reach = std::max(k.reach, (float)p.reach + 0.5f * flex::length(v3(t.piece.max) - v3(t.piece.min)));
+    }
+    k.person = std::move(p);
+    return kinds.add(std::move(k));
+  }
+  void give(PieceOn& p) {
+    corners.give(p.first, p.corners), (p.wide ? longs : shorts).give(p.index, p.indices), shapes.give(p.shapes, p.shapesMany);
+  }
+  void drop(LevelOn& l) {
+    if (l.state == LevelOn::there) {
+      for (PieceOn& p : l.solid) give(p);
+      for (PieceOn& p : l.glass) give(p);
+      for (ThingOn& t : l.things) give(t.piece);
+      gpu.dropLater(l.atlas), gpu.dropLater(l.made), gpu.dropLater(l.glow), gpu.dropLater(l.relief);
+      if (l.pool) gpu.later([g = &gpu, p = l.pool] { g->vk.DestroyDescriptorPool(g->host.device, p, nullptr); });
+    }
+    const int level = l.level;
+    l = LevelOn{}, l.level = level;
+  }
+  void forget(Kind n) {
+    KindOn* k = kinds.find(n);
+    if (!k) return;
+    for (LevelOn& l : k->levels) drop(l);
+    for (auto i = ones.all.begin(); i != ones.all.end();) i = i->second.kind == n ? ones.all.erase(i) : std::next(i);
+    kinds.all.erase(n), stage.touch();
+  }
+
+  // ---- onto the card
+  PieceOn send(VkCommandBuffer cmd, const Piece& p) {
+    PieceOn o;
+    o.corners = (uint32_t)p.vertices, o.indices = (uint32_t)p.index.size(), o.wide = o.corners > 65536;
+    o.first = corners.take(cmd, o.corners), corners.put(cmd, o.first, p.at.data(), o.corners, 0), corners.put(cmd, o.first, p.look.data(), o.corners, 1);
+    if (o.wide) o.index = longs.take(cmd, o.indices), longs.put(cmd, o.index, p.index.data(), o.indices);
+    else {
+      const std::vector<uint16_t> s(p.index.begin(), p.index.end());
+      o.index = shorts.take(cmd, o.indices), shorts.put(cmd, o.index, s.data(), o.indices);
+    }
+    for (int i = 0; i < 3; i++) o.box[i] = (float)p.min[i];
+    o.box[3] = (float)p.step;
+    for (int i = 0; i < 2; i++) o.laid[i] = (float)p.atlasMin[i], o.laid[2 + i] = (float)p.atlasStep[i];
+    if (p.shapes) {
+      const Shapes& s = *p.shapes;
+      o.steps[0] = (float)s.step, o.steps[1] = (float)s.turnStep, o.steps[2] = (float)s.tintStep;
+      o.shapesMany = (uint32_t)((s.at.size() + s.turn.size() + s.tint.size()) / 4);
+      if (o.shapesMany) o.shapes = shapes.take(cmd, o.shapesMany);
+      uint32_t next = o.shapes;
+      const auto lay = [&](const std::vector<double>& of, const std::vector<int16_t>& from, std::vector<uint32_t>& to) {
+        shapes.put(cmd, next, from.data(), (uint32_t)(from.size() / 4));
+        for (double k : of) { if (to.size() <= (size_t)k) to.resize((size_t)k + 1, NONE); to[(size_t)k] = next, next += o.corners; }
+      };
+      lay(s.of, s.at, o.at), lay(s.turns, s.turn, o.turn), lay(s.tints, s.tint, o.tint);
+    }
+    return o;
+  }
+  /** A picture with every smaller size of it, which the card makes itself; `from` lies in a buffer. */
+  Image picture(VkCommandBuffer cmd, VkBuffer from, VkDeviceSize offset, uint32_t side, bool srgb, bool sizes) {
+    flex::ImageWish w;
+    w.format = srgb ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM, w.width = w.height = side;
+    if (sizes) while (side >> w.levels) w.levels++;
+    w.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | (sizes ? VK_IMAGE_USAGE_TRANSFER_SRC_BIT : 0);
+    Image o = gpu.image(w);
+    const VkPipelineStageFlags copies = VK_PIPELINE_STAGE_TRANSFER_BIT;
+    gpu.turn(cmd, o.image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, 0, copies, VK_ACCESS_TRANSFER_WRITE_BIT);
+    const VkBufferImageCopy c{offset, 0, 0, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {}, {side, side, 1}};
+    gpu.vk.CmdCopyBufferToImage(cmd, from, o.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &c);
+    for (uint32_t l = 1; l < w.levels; l++) {
+      gpu.turn(cmd, o.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, copies, VK_ACCESS_TRANSFER_WRITE_BIT, copies, VK_ACCESS_TRANSFER_READ_BIT, VK_IMAGE_ASPECT_COLOR_BIT, l - 1, 1);
+      VkImageBlit b{};
+      const int32_t a = (int32_t)std::max(1u, side >> (l - 1)), h = (int32_t)std::max(1u, side >> l);
+      b.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, l - 1, 0, 1}, b.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, l, 0, 1}, b.srcOffsets[1] = {a, a, 1}, b.dstOffsets[1] = {h, h, 1};
+      gpu.vk.CmdBlitImage(cmd, o.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, o.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &b, VK_FILTER_LINEAR);
+    }
+    const VkPipelineStageFlags reads = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+    if (w.levels > 1) gpu.turn(cmd, o.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, copies, VK_ACCESS_TRANSFER_READ_BIT, reads, VK_ACCESS_SHADER_READ_BIT, VK_IMAGE_ASPECT_COLOR_BIT, 0, w.levels - 1);
+    gpu.turn(cmd, o.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, copies, VK_ACCESS_TRANSFER_WRITE_BIT, reads, VK_ACCESS_SHADER_READ_BIT, VK_IMAGE_ASPECT_COLOR_BIT, w.levels - 1, 1);
+    return o;
+  }
+  static uint64_t weight(const Level& l) {
+    uint64_t n = l.atlas.size() + l.made.size() + l.glow.size() + l.relief.size() + l.stuff.size();
+    const auto of = [&](const Piece& p) { n += p.at.size() * 2 + p.look.size() * 2 + p.index.size() * 2; if (p.shapes) n += (p.shapes->at.size() + p.shapes->turn.size() + p.shapes->tint.size()) * 2; };
+    for (const Piece& p : l.pieces) of(p);
+    for (const Thing& t : l.things) of(t.piece);
+    return n;
+  }
+  void send(VkCommandBuffer cmd, KindOn& k, size_t n) {
+    LevelOn& o = k.levels[n];
+    const Level& l = k.person.levels[n];
+    for (const Piece& p : l.pieces) {
+      if (p.index.empty()) continue;
+      (p.kind == "glass" ? o.glass : o.solid).push_back(send(cmd, p));
+      if (p.kind != "glass") for (size_t i = 7; i < p.look.size(); i += 8) if (p.look[i] < 128) o.numbers = std::max(o.numbers, p.look[i] + 1u);
+    }
+    for (const Thing& t : l.things) if (!t.piece.index.empty()) o.things.push_back({t.id, send(cmd, t.piece)});
+    o.triangles = (uint32_t)l.triangles, o.known = !l.relief.empty() && !l.stuff.empty() ? 2 : !l.made.empty() ? 1 : 0;
+    // (the pictures go by a buffer of their own: the largest are sixteen megabytes, and what the frames share would stay as large)
+    const uint32_t side = (uint32_t)l.side, small = (uint32_t)l.small;
+    const std::vector<uint8_t>*from[4] = {&l.atlas, o.known == 2 ? &l.stuff : &l.made, &l.glow, &l.relief};
+    VkDeviceSize at[4], all = 0;
+    for (int i = 0; i < 4; i++) at[i] = all, all += (from[i]->size() + 15) / 16 * 16;
+    Buffer s = gpu.buffer(all, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, flex::Where::sent);
+    for (int i = 0; i < 4; i++) if (!from[i]->empty()) std::memcpy(s.memory.at + at[i], from[i]->data(), from[i]->size());
+    o.atlas = picture(cmd, s.buffer, at[0], side, true, true);
+    if (o.known) o.made = picture(cmd, s.buffer, at[1], o.known == 2 ? side : small, false, o.known == 2);
+    if (!l.glow.empty()) o.glow = picture(cmd, s.buffer, at[2], small, true, false);
+    if (o.known == 2) o.relief = picture(cmd, s.buffer, at[3], side, false, true);
+    gpu.dropLater(s);
+    for (const Image* i : {&o.atlas, &o.made, &o.glow, &o.relief}) o.bytes += i->memory.size;
+    o.meshBytes = weight(l) - l.atlas.size() - l.made.size() - l.glow.size() - l.relief.size() - l.stuff.size();
+    o.state = LevelOn::there, bind(o, l);
+    if (n + 1 == k.levels.size()) {
+      // (the coarsest stays on the card for good, and need not lie here as well)
+      Level& x = k.person.levels[n];
+      Level kept;
+      kept.level = x.level, kept.blocks = x.blocks, kept.side = x.side, x = std::move(kept);
+    }
+  }
+
+  // ---- a frame
+  /** The finest level that this quality has room for: an atlas is at most four times as wide as its surfaces, and 2048. */
+  bool allowed(const KindOn& k, size_t n) const { return k.person.levels[n].side <= std::min(4 * stage.quality().texture, 2048) || n + 1 == k.levels.size(); }
+  /** The coarsest level that is as fine as is wanted, as far as the quality allows it. */
+  size_t fit(const KindOn& k, int wanted) const {
+    size_t n = k.levels.size() - 1;
+    while (n && k.levels[n].level > wanted && allowed(k, n - 1)) n--;
+    return n;
+  }
+  /** What is there of it: that level, else the nearest coarser one, else a finer. */
+  const LevelOn* thereOf(KindOn& k, size_t n) {
+    for (size_t i = n; i < k.levels.size(); i++) if (k.levels[i].state == LevelOn::there) return k.levels[i].used = stage.frames(), &k.levels[i];
+    for (size_t i = n; i-- > 0;) if (k.levels[i].state == LevelOn::there) return k.levels[i].used = stage.frames(), &k.levels[i];
+    return nullptr;
+  }
+  uint32_t lampsOf(const OneOn& o) const {
+    const auto& all = stage.lamps();
+    uint32_t which[4] = {255, 255, 255, 255};
+    float much[4] = {};
+    for (size_t i = 0; i < std::min<size_t>(all.size(), 255); i++) {
+      const float d = std::max(0.0f, flex::length(all[i].at - o.at) - 0.5f * o.reach);
+      if (d >= all[i].reach) continue;
+      const float m = (all[i].color.x + all[i].color.y + all[i].color.z) / (0.32f + d * d * 0.55f);
+      for (int k = 0; k < 4; k++) if (m > much[k]) { for (int j = 3; j > k; j--) which[j] = which[j - 1], much[j] = much[j - 1]; which[k] = (uint32_t)i, much[k] = m; break; }
+    }
+    return which[0] | which[1] << 8 | which[2] << 16 | which[3] << 24;
+  }
+  /** The bones of a figure and of its things, told once a frame, for the picture and every shadow map. */
+  void tellBones(OneOn& o, const KindOn& k) {
+    if (o.bones != NONE) return;
+    o.bones = (uint32_t)boneTold.size() * 3;
+    static const float still[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+    const size_t n = o.posed ? o.pose.bones.size() / ROWS : 256;
+    for (size_t i = 0; i < n; i++) boneTold.push_back(joined(o.where, o.posed ? &o.pose.bones[i * ROWS] : still));
+    o.thingBones = (uint32_t)boneTold.size() * 3;
+    if (o.posed) for (const Placed& t : o.pose.things) boneTold.push_back(joined(o.where, t.at.data()));
+    (void)k;
+  }
+  void tell(const OneOn& o, const LevelOn& l, const PieceOn& p, uint32_t bones, bool looks) {
+    OneTold t{};
+    std::memcpy(t.box, p.box, 16), std::memcpy(t.laid, p.laid, 16), std::memcpy(t.steps, p.steps, 12), t.steps[3] = o.open;
+    // (from a start of its own, so far on that none of its numbers comes round to the first: then a coat over a shirt has the higher everywhere)
+    t.what[0] = bones, t.what[1] = 0, t.what[2] = p.first, t.what[3] = o.number % (l.numbers < 128 ? 129 - l.numbers : 1), t.more[0] = o.lamps;
+    if (looks && !p.at.empty() && !o.pose.face.empty()) {
+      const uint32_t first = (uint32_t)moveTold.size();
+      for (size_t i = 0; i < std::min(p.at.size(), o.pose.face.size()); i++) {
+        const float much = o.pose.face[i];
+        if (std::fabs(much) < 0.002f || p.at[i] == NONE) continue;
+        moveTold.push_back({p.at[i], i < p.turn.size() ? p.turn[i] : NONE, i < p.tint.size() ? p.tint[i] : NONE, much});
+      }
+      if (moveTold.size() - first > MOVES) {
+        // (more than there is room for: those that say most)
+        std::partial_sort(moveTold.begin() + first, moveTold.begin() + first + MOVES, moveTold.end(), [](const MoveTold& a, const MoveTold& b) { return std::fabs(a.much) > std::fabs(b.much); });
+        moveTold.resize(first + MOVES);
+      }
+      t.what[1] = first | (uint32_t)(moveTold.size() - first) << 24;
+    }
+    oneTold.push_back(t);
+  }
+  /** Everything of some figures of one kind at one level: a call for each mesh, however many wear it. */
+  void lay(std::vector<Call>& to, std::vector<Call>* glass, const KindOn& k, const LevelOn& l, const std::vector<OneOn*>& all, bool looks) {
+    const auto call = [&](std::vector<Call>& into, const PieceOn& p, uint32_t first) { if (oneTold.size() > first) into.push_back({&l, &p, first, (uint32_t)oneTold.size() - first, k.paint}); };
+    for (const PieceOn& p : l.solid) { const uint32_t f = (uint32_t)oneTold.size(); for (const OneOn* o : all) tell(*o, l, p, o->bones, looks); call(to, p, f); }
+    for (const ThingOn& t : l.things) {
+      const uint32_t f = (uint32_t)oneTold.size();
+      for (const OneOn* o : all) if (o->posed) for (size_t i = 0; i < o->pose.things.size(); i++) if (o->pose.things[i].shown && o->pose.things[i].id == t.id) tell(*o, l, t.piece, o->thingBones + (uint32_t)i * 3, false);
+      call(to, t.piece, f);
+    }
+    if (glass) for (const OneOn* o : all) for (const PieceOn& p : l.glass) { const uint32_t f = (uint32_t)oneTold.size(); tell(*o, l, p, o->bones, looks); call(*glass, p, f); }
+  }
+
+  void prepare(VkCommandBuffer cmd) {
+    const flex::Quality& q = stage.quality();
+    const flex::Frame& f = stage.frame;
+    if (!blank) {
+      gpu.turn(cmd, nothing.image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, 0, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT);
+      shapes.take(cmd, 2), blank = true;
+    }
+    told = {}, calls.clear(), panes.clear(), oneTold.clear(), boneTold.clear(), moveTold.clear();
+    for (auto& s : shades) s.clear();
+
+    // who is seen, and how large
+    const float tall = std::fabs(f.projection.m[5]) * f.height * 0.5f;
+    const bool flat = f.projection.m[15] == 1;
+    std::vector<OneOn*> seen, cast;
+    for (auto& [n, o] : ones.all) {
+      const KindOn& k = *kinds.find(o.kind);
+      told.figures++, o.here = false, o.bones = NONE, o.pixels = 0;
+      if (!o.shown || k.levels.empty()) continue;
+      o.at = o.where.at(o.hips), o.reach = k.reach * o.size, o.far = std::max(0.05f, flex::length(o.at - stage.eye));
+      const float metre = tall / (flat ? 1 : o.far), high = k.height * o.size * metre;
+      if (high < q.least || o.far - o.reach > q.reach) continue;
+      if (stage.seen.ball(o.at, o.reach)) {
+        o.pixels = high, seen.push_back(&o);
+        const float m = metre * o.size * q.closer;
+        int level = 3;
+        for (int l = 2; l >= 0; l--) if (m >= FROM[l] * (o.level <= l ? STAYS : 1)) level = l;
+        o.level = level;
+      } else o.level = 3;
+      cast.push_back(&o);
+    }
+    const auto larger = [](const OneOn* a, const OneOn* b) { return a->far < b->far; };
+    std::sort(seen.begin(), seen.end(), larger), std::sort(cast.begin(), cast.end(), larger);
+    int quality = 2;
+    for (int i = 0; i < 5; i++) if (flex::QUALITIES[i].texture <= q.texture && flex::QUALITIES[i].least >= q.least) quality = i;
+    const size_t most = (size_t)std::max(1, options.people > 0 ? options.people : PEOPLE[quality]);
+    if (seen.size() > most) { for (size_t i = most; i < seen.size(); i++) seen[i]->pixels = 0; seen.resize(most); }
+    for (OneOn* o : seen) o->here = true;
+    // (whom nobody sees still throws a shadow into the picture; but nobody does who was left out of it)
+    std::erase_if(cast, [&](const OneOn* o) { return !o->here && stage.seen.ball(o->at, o->reach); });
+    if (cast.size() > most * 2) cast.resize(most * 2);
+
+    // what they are to be drawn from is sent, the coarsest of everybody first
+    struct Wanted { KindOn* kind; size_t level; int rank; };
+    std::vector<Wanted> wanted;
+    const auto want = [&](KindOn& k, size_t n, int rank) { if (k.levels[n].state == LevelOn::away) k.levels[n].state = LevelOn::asked, wanted.push_back({&k, n, rank}); };
+    for (OneOn* o : cast) { KindOn& k = *kinds.find(o->kind); want(k, k.levels.size() - 1, -1); }
+    for (size_t i = 0; i < seen.size(); i++) { KindOn& k = *kinds.find(seen[i]->kind); want(k, fit(k, seen[i]->level), (int)i); }
+    for (auto& [n, k] : kinds.all) if (!k.levels.empty()) want(k, k.levels.size() - 1, 1 << 20);
+    std::stable_sort(wanted.begin(), wanted.end(), [](const Wanted& a, const Wanted& b) { return a.rank < b.rank; });
+    uint64_t sent = 0;
+    for (const Wanted& w : wanted) {
+      const uint64_t n = weight(w.kind->person.levels[w.level]);
+      if (sent && sent + n > options.sent) { w.kind->levels[w.level].state = LevelOn::away, told.coming++; continue; }
+      sent += n, send(cmd, *w.kind, w.level), w.kind->levels[w.level].used = stage.frames();
+    }
+    if (sent) gpu.barrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_VERTEX_INPUT_BIT | VK_PIPELINE_STAGE_VERTEX_SHADER_BIT, VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT | VK_ACCESS_INDEX_READ_BIT | VK_ACCESS_SHADER_READ_BIT);
+
+    // who is drawn from what: the nearest first, all of one kind and level together
+    struct Group { KindOn* kind; const LevelOn* level; std::vector<OneOn*> all; };
+    const auto grouped = [&](const std::vector<OneOn*>& who, auto level) {
+      std::vector<Group> gs;
+      for (OneOn* o : who) {
+        KindOn& k = *kinds.find(o->kind);
+        const LevelOn* l = level(*o, k);
+        if (!l) continue;
+        tellBones(*o, k);
+        auto g = std::find_if(gs.begin(), gs.end(), [&](const Group& x) { return x.level == l; });
+        if (g == gs.end()) gs.push_back({&k, l, {}}), g = gs.end() - 1;
+        g->all.push_back(o);
+      }
+      return gs;
+    };
+    for (OneOn* o : seen) o->lamps = lampsOf(*o);
+    for (const Group& g : grouped(seen, [&](OneOn& o, KindOn& k) { return thereOf(k, fit(k, o.level)); })) {
+      lay(calls, &panes, *g.kind, *g.level, g.all, true);
+      told.seen += (uint32_t)g.all.size(), told.at[std::clamp(g.level->level, 0, 3)] += (uint32_t)g.all.size();
+    }
+    // (what is seen through is laid over what is behind it: from far to near)
+    std::reverse(panes.begin(), panes.end());
+    for (int m = 0; m < stage.maps(); m++) if (stage.due(m)) {
+      std::vector<OneOn*> in;
+      for (OneOn* o : cast) if (stage.shade(m).seen.ball(o->at, o->reach)) in.push_back(o);
+      // (the nearest map is so fine that a coarse figure would lie in the shade of itself)
+      for (const Group& g : grouped(in, [&](OneOn& o, KindOn& k) { return thereOf(k, m || !o.here ? k.levels.size() - 1 : fit(k, std::max(1, o.level))); })) lay(shades[m], nullptr, *g.kind, *g.level, g.all, false);
+    }
+
+    // fine levels that nobody was seen at for a while make room
+    for (auto& [n, k] : kinds.all) for (const LevelOn& l : k.levels) told.meshes += l.meshBytes, told.pictures += l.bytes;
+    while (told.meshes + told.pictures > options.held) {
+      LevelOn* old = nullptr;
+      for (auto& [n, k] : kinds.all) for (size_t i = 0; i + 1 < k.levels.size(); i++) if (LevelOn& l = k.levels[i]; l.state == LevelOn::there && l.used + 120 < stage.frames() && (!old || l.used < old->used)) old = &l;
+      if (!old) break;
+      told.meshes -= old->meshBytes, told.pictures -= old->bytes, drop(*old);
+    }
+
+    // what the shaders are told
+    Fresh& now = fresh[stage.slot()];
+    const auto write = [&](Buffer& b, uint32_t at, const void* from, size_t size) {
+      if (!b || b.size < size) {
+        gpu.dropLater(b), b = gpu.buffer(std::max<VkDeviceSize>(size + size / 2, 4096), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, flex::Where::sent);
+        gpu.bind(own[stage.slot()], at, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, b.buffer);
+      }
+      if (size) std::memcpy(b.memory.at, from, size);
+    };
+    write(now.ones, 0, oneTold.data(), oneTold.size() * sizeof(OneTold)), write(now.bones, 1, boneTold.data(), boneTold.size() * sizeof(Told3)), write(now.moves, 2, moveTold.data(), moveTold.size() * sizeof(MoveTold));
+    if (now.shapes != shapes.buffer()) now.shapes = shapes.buffer(), gpu.bind(own[stage.slot()], 3, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, now.shapes);
+  }
+
+  void record(VkCommandBuffer cmd, const std::vector<Call>& of, uint32_t& draws, uint32_t& triangles, VkPipeline one, bool pictures) {
+    if (of.empty()) return;
+    const auto& vk = gpu.vk;
+    const VkBuffer runs[2] = {corners.buffer(0), corners.buffer(1)};
+    const VkDeviceSize zero[2] = {0, 0};
+    vk.CmdBindVertexBuffers(cmd, 0, pictures ? 2 : 1, runs, zero);
+    VkPipeline bound = VK_NULL_HANDLE;
+    VkDescriptorSet set = VK_NULL_HANDLE;
+    int wide = -1;
+    for (const Call& c : of) {
+      const VkPipeline p = one ? one : solid[c.level->known][c.paint];
+      if (p != bound) vk.CmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, bound = p);
+      if (pictures && c.level->set != set) vk.CmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 2, 1, &(set = c.level->set), 0, nullptr);
+      if ((int)c.piece->wide != wide) wide = c.piece->wide, vk.CmdBindIndexBuffer(cmd, wide ? longs.buffer() : shorts.buffer(), 0, wide ? VK_INDEX_TYPE_UINT32 : VK_INDEX_TYPE_UINT16);
+      vk.CmdDrawIndexed(cmd, c.piece->indices, c.many, c.piece->index, (int32_t)c.piece->first, c.first);
+      draws++, triangles += c.piece->indices / 3 * c.many;
+    }
+  }
+  void sets(VkCommandBuffer cmd, VkPipelineLayout l) {
+    const VkDescriptorSet s[2] = {stage.set(), own[stage.slot()]};
+    gpu.vk.CmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, l, 0, 2, s, 0, nullptr);
+  }
+};
+
+View::View(Gpu& gpu, flex::Stage& stage, const flex::Target& target, const ViewOptions& options) : in(std::make_unique<Inside>(gpu, stage, target, options)) {}
+View::~View() = default;
+void View::target(const flex::Target& t) { in->target = t, in->makePipes(); }
+View::Kind View::add(Person p) { return in->add(std::move(p)); }
+void View::forget(Kind k) { in->forget(k); }
+View::One View::stand(Kind k, const M4& where) {
+  if (!in->kinds.find(k)) return 0;
+  OneOn o;
+  // (two who stand side by side begin far from one another)
+  o.kind = k, o.number = in->numbered += 47;
+  const One n = in->ones.add(std::move(o));
+  return move(n, where), n;
+}
+void View::move(One n, const M4& where) { if (OneOn* o = in->ones.find(n)) o->where = where, o->size = flex::length({where.m[0], where.m[1], where.m[2]}); }
+void View::remove(One n) { in->ones.all.erase(n); }
+void View::show(One n, bool shown) { if (OneOn* o = in->ones.find(n)) o->shown = shown; }
+void View::pose(One n, const Pose& p) { if (OneOn* o = in->ones.find(n)) o->pose = p, o->hips = v3(p.hips), o->posed = !p.bones.empty(); }
+void View::open(One n, float much) { if (OneOn* o = in->ones.find(n)) o->open = much; }
+float View::seen(One n) const { const OneOn* o = in->ones.find(n); return o ? o->pixels : 0; }
+void View::prepare(VkCommandBuffer cmd) { in->prepare(cmd); }
+void View::shade(VkCommandBuffer cmd, int k) {
+  if (in->shades[k].empty()) return;
+  in->sets(cmd, in->shadeLayout);
+  in->gpu.vk.CmdPushConstants(cmd, in->shadeLayout, VK_SHADER_STAGE_VERTEX_BIT, 0, 64, in->stage.shade(k).clip.m), in->gpu.vk.CmdSetDepthBias(cmd, -1.5f, 0, -1.75f);
+  in->record(cmd, in->shades[k], in->told.shadeDraws, in->told.shadeTriangles, in->shadePipe, false);
+}
+void View::draw(VkCommandBuffer cmd) { in->sets(cmd, in->layout), in->record(cmd, in->calls, in->told.draws, in->told.triangles, VK_NULL_HANDLE, true); }
+void View::glass(VkCommandBuffer cmd) { if (!in->panes.empty()) in->sets(cmd, in->layout), in->record(cmd, in->panes, in->told.draws, in->told.triangles, in->glassPipe, true); }
+const Drawing& View::drawing() const { return in->told; }
+
+}  // namespace flexoid

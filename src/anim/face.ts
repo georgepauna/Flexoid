@@ -18,10 +18,11 @@ type More = Partial<Omit<FaceKey, 't' | 'face'>>;
  */
 type When = number | [MarkKind, number?, number?];
 type Row = [When, FaceName, More?];
-type Rows = Row[] & { rounds?: number };
+/** The lists whose times are in rounds of the loop, and how many rounds they go over. (Beside them, not on them: the C++ has no list with a name on it.) */
+const ROUNDS = new Map<Row[], number>();
 
 /** A short loop's face takes several rounds of it, so that a walk is not the same glance once a second. Times are in rounds, also where it takes one round (0.5: half-way through the clip); rows without `over` are in seconds. */
-const over = (rounds: number, ...rows: [number, FaceName, More?][]): Rows => Object.assign(rows as Row[], { rounds });
+const over = (rounds: number, ...rows: [number, FaceName, More?][]): Row[] => { ROUNDS.set(rows, rounds); return rows; };
 
 // where the eyes go: [to the character's left, up], each -1 to 1
 type Look = [number, number];
@@ -52,7 +53,7 @@ const fetch = (kind: 'take' | 'put', look: Look | null, after: FaceName = 'calm'
 const lines = (from: number, each: number, ...faces: [FaceName, number][]): Row[] =>
   faces.flatMap(([face, y], i) => [0.4, 0, -0.4].map((x, k): Row => [from + (i + k / 3) * each, face, { look: [x, y], dart: 0, amount: 0.6, ...(k === 0 && i > 0 ? { blink: i % 2 === 0 } : {}) }]));
 
-const ROWS: Record<ClipName, Rows> = {
+const ROWS: Record<ClipName, Row[]> = {
   // ---- standing about ----
   TPose: [[0, 'neutral', FIXED]],
   Idle: [[1.55, 'curious', { look: [0.6, 0.1], amount: 0.6 }], [2.6, 'smile', { look: [0.3, 0.1], amount: 0.5 }], [3.3, 'calm'], [5.15, 'curious', { look: [-0.6, 0.1], amount: 0.5 }], [6.2, 'bored', { look: [-0.3, 0], amount: 0.4 }], [7, 'calm', { blink: true }]],
@@ -608,11 +609,11 @@ export const FACES = ROWS;
 
 /** The face a clip wears while it plays, in the clip's own seconds: its marks looked up, a loop's keys wrapped round it. */
 export function clipFace(name: ClipName, info: { duration: number; loop: boolean; marks?: ClipMark[] }): FaceTrack {
-  const rows = ROWS[name], rounds = rows.rounds ?? 1, len = info.duration * rounds;
+  const rows = ROWS[name], said = ROUNDS.get(rows), rounds = said ?? 1, len = info.duration * rounds;
   if (rounds > 1 && !info.loop) throw new Error(`${name}: only a loop's face can take several rounds`);
   const keys = rows.map(([at, face, more]): FaceKey => {
     let t: number;
-    if (typeof at === 'number') t = rows.rounds !== undefined ? at * info.duration : at;
+    if (typeof at === 'number') t = said !== undefined ? at * info.duration : at;
     else {
       const mark = (info.marks ?? []).filter((m) => m.kind === at[0])[at[2] ?? 0];
       if (!mark) throw new Error(`${name}: its face waits for a '${at[0]}' the clip does not have`);

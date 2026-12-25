@@ -75,14 +75,14 @@ export function taped(c: Ctx, channel: string, tube: Tube, t: number, gap: numbe
 }
 
 export function free(c: Ctx): { armsFree: boolean; kneesFree: boolean; thighsFree: boolean } {
-  const legs = c.worn.legs?.id;
-  return { armsFree: !c.worn.arms, kneesFree: !legs || legs === 'thighrig', thighsFree: !legs || !['thighrig', 'scavenger'].includes(legs) };
+  const legs = c.wears('legs')?.id;
+  return { armsFree: !c.wears('arms'), kneesFree: !legs || legs === 'thighrig', thighsFree: !legs || !['thighrig', 'scavenger'].includes(legs) };
 }
 
 /** Where a mend can go: gaps over the worn clothes or the bare skin, or null where plate or strapped gear has the place. */
 export function cloth(c: Ctx): { torso: Gap | null; thigh: Gap | null; shin: Gap | null; upper: Gap | null; fore: Gap | null } {
-  const top = c.worn.top;
-  const bottom = c.worn.bottom;
+  const top = c.wears('top');
+  const bottom = c.wears('bottom');
   const armour = c.has('top', 'armor');
   const plate = c.has('bottom', 'armor');
   const ease = topEase(c);
@@ -145,7 +145,7 @@ export function tapes(c: Ctx, few = false): void {
   const arm = c.t.armL;
   const skirted = c.has('top', 'skirted');
   const { armsFree, kneesFree, thighsFree } = free(c);
-  if (!skirted && thighsFree && c.worn.bottom?.id !== 'shorts') taped(c, 'tape', c.tube('leg', 'L'), leg.m('hip', 0.27), legGap(c), 3);
+  if (!skirted && thighsFree && c.wears('bottom')?.id !== 'shorts') taped(c, 'tape', c.tube('leg', 'L'), leg.m('hip', 0.27), legGap(c), 3);
   if (kneesFree && shinGap(c) <= legGap(c, true)) taped(c, 'tape', c.tube('leg', 'R'), leg.m('knee', 0.15), legGap(c, true), 2);
   if (armsFree) taped(c, 'tape', c.tube('arm', 'R'), arm.m('shoulder', 0.16), armGap(c), 2, 0.022);
   if (!few && armsFree && !c.has('gloves', 'cuffed')) taped(c, 'tape', c.tube('arm', 'L'), arm.m('elbow', 0.11), armGap(c, true), 3, 0.02);

@@ -37,8 +37,10 @@ const AREAS = [
   [/^src\/parts\/(pockets|things)\.ts$|^src\/carry\.ts$|^src\/anim\/(carry|handle|pockets)\.ts$/, ['carry']],
   [/^tests\/wardrobekit\.ts$/, WARDROBE],
   [/^tests\/words\.json$/, ['worlds']],
-  // (what a second implementation is held against: no test reads them)
-  [/^tests\/fingerprints\//, []],
+  // (what the C++ is held against: no test reads them. What it is made from may not use what only a browser has)
+  [/^tests\/fingerprints\/|^native\/(js|translate|prints|vulkan|test\/.*\.cpp|CMakeLists|package|tsconfig)|^scripts\/(native|dev\/(fingerprints|three-check))\.ts$|^scripts\/dev\/pow\.mjs$/, []],
+  [/^src\/.*\.ts$|^native\/.*\.ts$|^scripts\/dev\/(prints|hash)\.ts$/, ['native']],
+  [/^src\/host\.ts$/, ['play', 'game', 'face', 'catalogue: look']],
   [/^src\/(config|presets|random|catalogue)\.ts$/, [...PRESETS, 'worlds', 'limbs: a limb missing: is in the catalogue']],
   [/^src\/person\.ts$/, ['people: people']],
   [/^src\/limbs\.ts$/, ['limbs']],
@@ -51,12 +53,12 @@ const AREAS = [
   // skin, paint and ink
   [/^src\/hologram\.ts$/, ['hologram']],
   [/^src\/(paint|textures|materials)\.ts$|^src\/core\/(occlusion|weather)\.ts$/, ['catalogue: look', "catalogue: paint under a game's light", 'wear: condition: goes from pristine', 'game: game build: bakes the full build']],
-  [/^src\/(cull|ink)\.ts$/, ['cull', 'export', 'catalogue: ink in a game scene']],
+  [/^src\/(cull|ink|reach)\.ts$/, ['cull', 'export', 'catalogue: ink in a game scene']],
   [/^src\/textures\.ts$/, ['cull']],
   [/^src\/ink\.ts$/, ['catalogue: ink in a game scene']],
   [/^src\/core\/bust\.ts$/, ['people: people: gives a body with a bust', 'game: live changes: keeps what hangs over a skirt']],
   [/^src\/body\/hand\.ts$/, ['people: a bare hand', 'animation: things in hands', 'perform: things that say how they are handled']],
-  [/^src\/body\/(head|shapes)\.ts$|^src\/core\/face\.ts$|^src\/expression\.ts$/, ['face', 'bearing', 'export: a face that moves', 'people: people: gives people faces', 'people: people: draws a face']],
+  [/^src\/body\/(head|shapes)\.ts$|^src\/core\/face\.ts$|^src\/(expression|letters)\.ts$/, ['face', 'bearing', 'export: a face that moves', 'people: people: gives people faces', 'people: people: draws a face']],
   [/^src\/bearing\.ts$/, ['bearing']],
   // files and game builds
   [/^src\/export\.ts$/, ['export', 'face: the face a clip asks for: comes back out', 'limbs: a limb missing: is a game build', 'carry: things kept on the body: writes the carry points']],
@@ -65,7 +67,7 @@ const AREAS = [
   [/^src\/(world\/aim|anim\/(soldier|downed|view))\.ts$/, ['soldier', 'firstperson', 'limits', 'animation']],
   [/^src\/props\/gundata\.ts$/, ['firstperson', 'soldier']],
   // (what the light door is made of, and what it must not bring along: an import is enough to break that)
-  [/^src\/(play|cel|ink|paint|hologram|cull|hold|handling|expression|bearing|carry|style|person)\.ts$|^src\/game\/(data|lend|pack)\.ts$|^src\/core\/face\.ts$|^src\/anim\/(pose|limits|gait|fit|manner|reach)\.ts$|^src\/world\/legs\.ts$/, ['play']],
+  [/^src\/(play|cel|ink|paint|hologram|cull|reach|letters|hold|handling|expression|bearing|carry|style|person)\.ts$|^src\/game\/(data|lend|pack)\.ts$|^src\/core\/face\.ts$|^src\/anim\/(pose|limits|gait|fit|manner|reach)\.ts$|^src\/world\/legs\.ts$/, ['play']],
   [/^src\/game\/(?!(props|arms)\.ts)|^src\/worker\.ts$/, ['game', 'export: export', 'limbs: a limb missing: is a game build']],
   // clips, and what is laid over them
   [/^src\/anim\/(clips|chores|combat|moves|social|story|pose|fit|motion|gait|going|manner|afoot|bodily|living|worked|afield|company|hearth|trades|rites|arts|aloft|greetings)\.ts$/, ['style: the style of a character', 'animation', 'limits', 'face: the face a clip asks for', 'cloth: cloth that hangs from the hips, where the thighs are lifted under it', 'carry: things kept on the body: goes into a place on one side']],
