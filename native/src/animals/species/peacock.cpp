@@ -884,9 +884,13 @@ void headgear(Kit& k, const Build& B, double hs) {
   const double r = B.eye * hs;
   crestOf(k, hs, o["crest"]);
   if (o["cape"] == "ruff") {
+    // (a quail's neck has two bones, a peacock's four)
     const List<V3> n = mapped(k.skel.roles.neck, [&](const Str& b) { return k.j(b); });
+    List<V3> line{h(0, 0.006, -0.012)};
+    for (size_t i = std::min<size_t>(n.size(), 3); i-- > 1;) line.push_back(n[i]);
+    line.push_back({0, n[0][1] + 0.02, n[0][2]});
     plumage(k, {
-      .line = {h(0, 0.006, -0.012), n[2], n[1], V3{0, n[0][1] + 0.02, n[0][2]}}, .gap = 0.026, .len = 0.105, .wide = 0.032, .kind = "cape", .tip = 0.02, .rise = 0.12,
+      .line = line, .gap = 0.026, .len = 0.105, .wide = 0.032, .kind = "cape", .tip = 0.02, .rise = 0.12,
       .where = [](const PlumageAt& q) { return q.n.z > 0.55 ? 0 : 0.62 + 0.5 * q.s; }, .way = [](const Vec3&, const Vec3& q) { return Pt(q.x * 0.5, -1, -0.5); }, .fine = 1, .lift = 0.01,
     });
   }

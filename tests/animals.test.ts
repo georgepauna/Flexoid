@@ -66,10 +66,11 @@ describe('animals', () => {
   });
 
   it('is made from any of its options, whichever breed they are put on', () => {
-    // each of these once stopped it: a box has no arms to be held up, only the runner has a second bone in its tail, and nothing can be tied to a tail that is not there
+    // each of these once stopped it: a box has no arms to be held up, only the runner has a second bone in its tail, a quail has no third in its neck, and nothing can be tied to a tail that is not there
     for (const config of [
       { species: 'jellyfish', breed: 'upsidedown', options: { form: 'box' } },
       { species: 'eagle', breed: 'seaeagle', options: { tail: 'streamers' } },
+      { species: 'peacock', breed: 'quail', options: { cape: 'ruff' } },
       ...['tailbow', 'tailbell', 'tailribbon'].map((tail) => ({ species: 'monkey', breed: 'capuchin', options: { tail: 'none' }, wear: { tail } })),
     ] as AnimalConfig[]) {
       const a = new Animal({ ...config, detail: 0.2 });
