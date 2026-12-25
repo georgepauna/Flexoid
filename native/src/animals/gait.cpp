@@ -24,8 +24,10 @@ Gait& Gait::take(const Gait& o) {
   return *this;
 }
 
-const Rec<Gait>& GAITS() {
-  static const Rec<Gait> all{
+namespace {
+/** Changed only while the library is brought up (`registerGaits`). */
+Rec<Gait>& known() {
+  static Rec<Gait> all{
     {"walk", {.time = 1.15, .stride = 1.5, .down = 0.64, .beats = {{"HL", 0}, {"FL", 0.25}, {"HR", 0.5}, {"FR", 0.75}, {"L", 0}, {"R", 0.5}}, .lift = {0.15, 0.12}, .flex = {55, 14}, .curl = 40, .tip = 30, .bob = {.much = 0.018, .times = 2, .at = 0.12}, .sway = 0.03, .roll = 2.4, .bend = 5, .nod = {.much = 4, .times = 2, .at = 0.05}}},
     {"trot", {.time = 0.72, .stride = 2.2, .down = 0.42, .beats = {{"HL", 0}, {"FR", 0.01}, {"HR", 0.5}, {"FL", 0.51}, {"L", 0}, {"R", 0.5}}, .lift = {0.26, 0.2}, .flex = {75, 22}, .curl = 60, .tip = 36, .carry = -0.02, .bob = {.much = 0.045, .times = 2, .at = 0.46}, .sway = 0.012, .roll = 1.6, .bend = 3, .nod = {.much = 1.5, .times = 2, .at = 0.4}}},
     {"pace", {.time = 0.8, .stride = 2.1, .down = 0.5, .beats = {{"HL", 0}, {"FL", 0.04}, {"HR", 0.5}, {"FR", 0.54}, {"L", 0}, {"R", 0.5}}, .lift = {0.2, 0.16}, .flex = {55, 18}, .curl = 50, .tip = 32, .bob = {.much = 0.03, .times = 2, .at = 0.4}, .sway = 0.07, .roll = 5, .bend = 2, .nod = {.much = 3, .times = 2, .at = 0.3}}},
@@ -39,6 +41,10 @@ const Rec<Gait>& GAITS() {
   };
   return all;
 }
+}  // namespace
+
+const Rec<Gait>& GAITS() { return known(); }
+void registerGaits(const Named<Gait>& more) { known().take(more); }
 
 namespace {
 double fr(double x) { return x - floor(x); }

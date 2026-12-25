@@ -79,7 +79,7 @@ class Animal {
   /** Metres to a unit of the space it is modelled in. */
   double scale() const { return built->K; }
   /** How long its legs are, in metres: what its gaits are measured by. */
-  double leg() const { return built->solver.L * built->K; }
+  double leg() const { return built->solver->L * built->K; }
   /** The config as given, to be made again from. */
   AnimalConfig toJSON() const { return built->config; }
   /** Changed: what differs is built or painted again, and what plays goes on. A colour, a pattern or a seed is only painted. */
@@ -90,17 +90,17 @@ class Animal {
   // ---- clips -------------------------------------------------------------------------------------------------------------------------------
   /** Every clip it has: its plan's, with its own over them. */
   List<Str> clipNames() const;
-  const Rec<Gait>& gaits() const;
+  const Rec<Gait>& gaits() const { return built->gaits; }
   /** What a clip is and does on this animal, without baking it. */
   const AnimalClipInfo& info(std::string_view name) const;
   /** One moment of a clip (`u` 0 to 1), solved: for checks and for tools. */
   AFrame frame(std::string_view name, double u) const;
   /** What the frames are made on: the skeleton as it stands, the body, and the solver (`bone` says where a bone was in the last frame). */
-  struct Inside { Skel& skel; Flesh& flesh; Kit& kit; Solver& solver; const FleshMesh& skin; const Traits& traits; const Rec<Str>& colors; };
-  Inside inside() const { return {built->skel, built->flesh, built->kit, built->solver, *built->skin, built->traits, built->colors}; }
+  struct Inside { const Skel& skel; const Flesh& flesh; Kit& kit; Solver& solver; const FleshMesh& skin; const Traits& traits; const Rec<Str>& colors; };
+  Inside inside() const { return {built->skel, built->flesh, built->kit, *built->solver, *built->skin, built->traits, built->colors}; }
   /** A clip baked for this body. (What a clip says of itself is in `info`.) */
-  const std::shared_ptr<AnimationClip>& getClip(std::string_view name);
-  AnimationAction& play(std::string_view name, const AnimalPlay& o = {});
+  std::shared_ptr<AnimationClip> getClip(std::string_view name);
+  AnimationAction& play(const Str& name, const AnimalPlay& o = {});
   void update(double dt) { mixer.update(dt); }
   /** Everything it is drawn with: the body first, then its own pieces, then what it wears. */
   const List<Piece>& pieces() const { return meshes; }
@@ -110,7 +110,7 @@ class Animal {
 
  private:
   struct Read { const SpeciesDef* def; const BreedDef* breed; Traits traits; Rec<Str> colors; };
-  /** (In this order: each is made from those before it, and points to them.) */
+  /** (In this order: each is made from those before it, and points to them. So it stays where it is.) */
   struct Built {
     AnimalConfig config;
     const SpeciesDef* def;
@@ -126,17 +126,20 @@ class Animal {
     /** Metres to a unit. */
     double K;
     Probes probes;
-    Solver solver;
+    Opt<Solver> solver;
     Manner manner;
-    /** What is worked out once it is asked for. */
-    Opt<Rec<Gait>> gaits;
+    Rec<Gait> gaits;
+    /** Every clip it has: its plan's, with its own over them. Worked out once it is asked for. */
     Named<const AnimalClip*> table;
     Built(const AnimalConfig& config, Read r, double detail);
+    Built(const Built&) = delete;
+    Built& operator=(const Built&) = delete;
   };
   std::unique_ptr<Built> built;
   std::shared_ptr<AnimationAction> action;
-  std::unordered_map<Str, std::shared_ptr<AnimationClip>> clips;
+  Named<std::shared_ptr<AnimationClip>> clips;
   mutable std::unordered_map<Str, AnimalClipInfo> infos;
+  Texture coat;
   List<Piece> meshes;
   bool goOn = true;
 
@@ -145,6 +148,7 @@ class Animal {
   void paint();
   const Named<const AnimalClip*>& table() const;
   const AnimalClip& clipDef(std::string_view name) const;
+  ClipContext context(const AnimalClip& d) const;
   void stretched(int bone, double big);
   void clear();
 };

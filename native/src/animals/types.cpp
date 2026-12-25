@@ -1,6 +1,5 @@
 #include "types.h"
 
-#include "clips/index.h"
 #include "kit.h"
 
 namespace fx::animals {
@@ -69,7 +68,6 @@ template <class T> struct Register {
 };
 Register<SpeciesDef>& species() { static Register<SpeciesDef> all; return all; }
 Register<WearDef>& wear() { static Register<WearDef> all; return all; }
-Rec<Clips>& plans() { static Rec<Clips> all; return all; }
 }  // namespace
 
 const SpeciesDef& registerSpecies(SpeciesDef d) {
@@ -96,8 +94,5 @@ List<const WearDef*> wearFor(std::string_view of) {
   for (const auto& w : wear().all) if (!includes(s.bare, w->slot) && (w->for_.empty() || includes(w->for_, s.id) || includes(w->for_, s.plan)) && !(includes(w->not_, s.id) || includes(w->not_, s.plan))) out.push_back(w.get());
   return out;
 }
-
-const Rec<Clips>& CLIP_PLANS() { return plans(); }
-void registerPlan(std::string_view name, const Clips& clips) { plans()[name] = clips; }
 
 }  // namespace fx::animals

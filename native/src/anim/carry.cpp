@@ -6,20 +6,8 @@ namespace fx::anim {
 
 namespace {
 
-/** What was found for the last few skeletons on this thread, by the place and the kind of thing. */
-struct Usual {
-  BodyParams params;
-  double K;
-  std::array<Vec3, BONE_COUNT> joints;
-  Named<Opt<Kept>> made;
-};
-Named<Opt<Kept>>& usualOf(const Rig& rig) {
-  thread_local List<std::unique_ptr<Usual>> usual;
-  for (const auto& u : usual) if (u->K == rig.K && u->params == rig.params && u->joints == rig.joints) return u->made;
-  if (usual.size() >= 8) usual.erase(usual.begin());
-  usual.push_back(std::make_unique<Usual>(Usual{rig.params, rig.K, rig.joints, {}}));
-  return usual.back()->made;
-}
+/** What was found on a body, by the place and the kind of thing. */
+Named<Opt<Kept>>& usualOf(const Rig& rig) { return ofBody<Named<Opt<Kept>>, struct Usual>(rig); }
 
 }  // namespace
 

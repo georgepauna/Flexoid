@@ -1,8 +1,9 @@
 #include "head.h"
 
+#include <chrono>
+
 #include "../core/face.h"
 #include "../core/math.h"
-#include "../host.h"
 #include "../parts/types.h"
 #include "../textures.h"
 #include "body.h"
@@ -1555,8 +1556,11 @@ FaceJob faceTexturesSliced(const HeadGrid& g, const FaceColors& colors, const Fa
   if (!job->done) job->p = std::make_unique<FacePainter>(g, colors, face, size);
   return {[job, size](double budget) {
     if (job->done) return job->done;
-    const double t0 = now();
-    while (job->y < size && now() - t0 < budget) {
+    // (a clock of its own, where head.ts asks the host's: the game sets that one once a frame, and by it no time would pass in here)
+    using Clock = std::chrono::steady_clock;
+    const auto t0 = Clock::now();
+    const auto spent = [&] { return std::chrono::duration<double, std::milli>(Clock::now() - t0).count(); };
+    while (job->y < size && spent() < budget) {
       const int y1 = min(size, job->y + 8);
       job->p->rowsOf(job->y, y1);
       job->y = y1;

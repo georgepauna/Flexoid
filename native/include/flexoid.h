@@ -1,0 +1,347 @@
+// Flexoid for a game in C++: people that are made from a description, and figures of them that move. This is all a game
+// includes of the library, and it asks for nothing but C++20.
+//
+//   const auto knight = flexoid::make(*flexoid::preset("Knight"));   // or flexoid::anyone(7), or a configuration as JSON
+//   if (!knight) puts(knight.why.c_str());                           // nothing is thrown: an answer says why there is none
+//   const auto figure = flexoid::Figure::make(knight->kept);
+//   figure->play("Walk");
+//   for (;;) {                                                       // each frame
+//     for (const flexoid::Mark& m : *figure->update(1 / 60.0)) if (m.kind == "step") …;
+//     const auto pose = figure->pose();                              // bones, face, things, eye, hips
+//   }
+//
+// - What there is to draw of a person is in `Person::levels`: meshes packed for the graphics card and pictures as plain pixels.
+//   `flexoid_view.h` (native/vulkan) draws them; a game with a renderer of its own finds here what each number means.
+// - The library starts no threads. `make` takes seconds: call it on a thread of the game's, as many at once as there are.
+//   What it gives is plain data and belongs to no thread.
+// - Everything is in metres. Up is +Y, a figure looks along +Z, stands on 0, and its left is +X.
+// - The same call gives the same numbers on every system, to the last bit.
+#pragma once
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace flexoid {
+
+/** What was asked for, or why it cannot be. Look at it before taking what is in it: `if (!answer) … answer.why`. */
+template <class T> struct Answer {
+  std::optional<T> value;
+  /** Why there is nothing, for people to read: a request that contradicts itself says what does. */
+  std::string why;
+
+  explicit operator bool() const { return value.has_value(); }
+  T& operator*() & { return *value; }
+  const T& operator*() const& { return *value; }
+  /** (the thing itself where nobody keeps the answer, so that `for (… : *figure->update(dt))` has something to go through) */
+  T operator*() && { return std::move(*value); }
+  T* operator->() { return &*value; }
+  const T* operator->() const { return &*value; }
+};
+
+// ---- a person ----------------------------------------------------------------------------------------------------------
+
+/** How a person is to be made. What is not said is as the library has it. */
+struct Making {
+  /** The levels of detail that are wanted, 0 (close up) to 3 (a crowd): 1, 2 and 3 where none is named. */
+  std::vector<double> levels;
+  /** Whether the face can move; true, unless given. */
+  std::optional<bool> face;
+  /** Whether what the outfit keeps (a sword, a pistol) is an object of its own, so that it can be drawn and put away; true, unless given. */
+  std::optional<bool> things;
+  /** Clips that are baked with it, by name. A `Figure` bakes any other when it is first asked for it, which takes 5 to 30 ms. */
+  std::vector<std::string> clips;
+  /** The largest side of a picture, in pixels: a level whose own is larger is made with this. */
+  std::optional<double> atlas;
+};
+
+/** What the shapes of a face do to its vertices, as whole numbers of 16 bits. */
+struct Shapes {
+  /** Which shapes these are: their numbers in the list `faceShapes` gives, which is also the order of `Pose::face`. */
+  std::vector<double> of;
+  /** Three numbers a vertex and one that is nothing, one shape after another: times `step` they are metres. */
+  std::vector<int16_t> at;
+  double step = 0;
+  /** The same for the normals (the shapes in `turns`) and for the colours of the skin (those in `tints`), at levels 0 and 1 alone. */
+  std::vector<double> turns;
+  std::vector<int16_t> turn;
+  double turnStep = 0;
+  std::vector<double> tints;
+  std::vector<int16_t> tint;
+  double tintStep = 0;
+};
+
+/** A mesh, which is one draw. A vertex has 32 bytes in two runs, `at` and `look`: a shadow needs only the first. */
+struct Piece {
+  /** What it is: "body", the figure itself; "face", where that moves; "glass", what is seen through; "thing", one that is kept on it. */
+  std::string kind;
+  double vertices = 0;
+  /** A vertex is at `min + at * step` metres, in the figure's own space as it was made; a thing's in the thing's own. */
+  std::array<double, 3> min{};
+  double step = 0;
+  /** The other corner of the box round it. */
+  std::array<double, 3> max{};
+  /** Eight numbers a vertex: where it is (three), one that is nothing, its four bones (a byte each) and how much it hangs on each (a byte each, of 255). */
+  std::vector<uint16_t> at;
+  /**
+   * Eight a vertex, each of 65,535: its normal folded onto a square (octahedral, two), its place in the atlas (two), its
+   * colour as light (linear, three), and last the number of its surface, by which lines are drawn between two of them, or for
+   * glass how much of it is there.
+   */
+  std::vector<uint16_t> look;
+  /** A place in the atlas is `atlasMin + uv * atlasStep`, where 1 is the whole of a side. */
+  std::array<double, 2> atlasMin{};
+  std::array<double, 2> atlasStep{};
+  /** Three a triangle, seen from outside anticlockwise. */
+  std::vector<uint32_t> index;
+  /** For a face. */
+  std::optional<Shapes> shapes;
+};
+
+/** A thing the outfit keeps, by the place it is kept at ("hipL"). */
+struct Thing {
+  std::string id;
+  Piece piece;
+};
+
+/** A person at one level of detail. */
+struct Level {
+  /** 0 to 3. */
+  double level = 0;
+  /** With those of the things. */
+  double triangles = 0;
+  /** The body, the face where it moves, and glass where some is worn. */
+  std::vector<Piece> pieces;
+  std::vector<Thing> things;
+  /** The picture all of them share, four bytes a pixel (sRGB), `side` pixels square. */
+  std::vector<uint8_t> atlas;
+  double side = 0;
+  /** Whether that is laid out in blocks (level 0), or in strips that repeat from left to right. */
+  bool blocks = false;
+  /** At level 0, else empty: how rough (green) and how much of metal (blue) each spot is, and what glows if anything does (sRGB, times 1.4), `small` pixels square, over the whole of the atlas. */
+  std::vector<uint8_t> made;
+  std::vector<uint8_t> glow;
+  double small = 0;
+  /** For a style with real surfaces, else empty: its relief as normals, and its roughness and metal, laid out as the atlas is. */
+  std::vector<uint8_t> relief;
+  std::vector<uint8_t> stuff;
+};
+
+/** A person that is made: what there is to draw of it, and what a `Figure` is made from. */
+struct Person {
+  /** What it is, as JSON, with everything that was left out filled in. */
+  std::string config;
+  /** How tall it is, and how far from its hips it reaches in any pose, in metres. */
+  double height = 0;
+  double reach = 0;
+  /** How it takes the light, by its style: "real" surfaces, soft paint ("painted"), ink on plain paint ("inked"), or "flat" colour with one hard shadow. */
+  std::string surface;
+  /** In the order they were asked for. */
+  std::vector<Level> levels;
+  /** What a `Figure` needs, on whichever thread that is to be: some kilobytes, without meshes and pictures. A game may keep it in a file. */
+  std::vector<uint8_t> kept;
+};
+
+/**
+ * All of a person in one call, from its configuration as JSON (`{}` is anybody). The same configuration gives the same person
+ * wherever it is asked for, to the last bit. It takes seconds: call it on a thread of its own; as many are made at once as
+ * there are threads.
+ */
+Answer<Person> make(const std::string& config, const Making& how = {});
+
+/** How somebody drawn by chance is to be dressed: by a world (`worlds`) or by one of the plain themes (`themes`); by neither, by anything there is. */
+struct Chance {
+  std::optional<std::string> world;
+  std::optional<std::string> theme;
+};
+/** Somebody by chance, as JSON for `make`: the same number gives the same person. */
+Answer<std::string> anyone(double seed, const Chance& of = {});
+
+/** The ready-made characters by name, and one of them as JSON for `make`. */
+Answer<std::vector<std::string>> presets();
+Answer<std::string> preset(const std::string& name);
+
+/** The words `Chance` takes. */
+Answer<std::vector<std::string>> worlds();
+Answer<std::vector<std::string>> themes();
+
+// ---- what there is to play, and the order of things --------------------------------------------------------------------
+
+/** A clip of the library's: what it is called, how long it is, and how the figure is to be moved while it plays. */
+struct ClipOf {
+  std::string name;
+  /** What kind of thing is done in it (`Move`, `Talk`), and what it is called for people. */
+  std::string group;
+  std::string label;
+  double seconds = 0;
+  bool loop = false;
+  /** Metres a second over the ground for somebody 1.75 m tall, and which way in degrees from straight ahead, to the left. The clip itself stays on the spot. */
+  double speed = 0;
+  double heading = 0;
+  /** Degrees to turn the figure over the whole of the clip, to the left. */
+  double turn = 0;
+};
+Answer<std::vector<ClipOf>> clips();
+/** The expressions a face can wear, by name. */
+Answer<std::vector<std::string>> expressions();
+/** The shapes a face is moved by, in the order `Pose::face` and `Shapes::of` number them. */
+Answer<std::vector<std::string>> faceShapes();
+/** The bones, in the order a vertex numbers them and `Pose::bones` has them. */
+Answer<std::vector<std::string>> bones();
+
+// ---- a figure that moves -----------------------------------------------------------------------------------------------
+
+/** How a clip is played. */
+struct Playing {
+  /** Seconds in which it takes over from what plays: 0.25, unless given. */
+  std::optional<double> fade;
+  /** Whether it goes round; as the clip says, unless given. */
+  std::optional<bool> loop;
+  /** 1, unless given: 2 is twice as fast. */
+  std::optional<double> speed;
+  /** Seconds into it at which it begins. */
+  std::optional<double> at;
+  /** The other way round, left for right; as the figure is, unless given. */
+  std::optional<bool> mirror;
+};
+
+/** How a gesture is laid over the clip that plays. */
+struct Gesturing {
+  std::optional<double> fade;
+  std::optional<bool> loop;
+  std::optional<double> speed;
+  /** What of the body it takes: an arm ("L", "R"), "both" of them, the "head" alone, or everything above the hips ("upper"). As the clip says, unless given, or both arms and the head. */
+  std::optional<std::string> part;
+  /** Seconds into it at which it stays until it is let go. */
+  std::optional<double> hold;
+  std::optional<bool> mirror;
+};
+
+/** A moment that was passed: a foot that comes down ("step"), a blow that lands. */
+struct Mark {
+  std::string kind;
+  /** The bone that does it. */
+  std::string bone;
+  std::string clip;
+};
+
+/** Where a thing the outfit keeps is now. */
+struct Placed {
+  std::string id;
+  /** Whether it is seen: in a bag it is not. */
+  bool shown = false;
+  /** Three rows of four, from the thing's own space to the figure's. */
+  std::vector<float> at;
+};
+
+/** A figure as it stands at this moment, in its own space: a game puts it where it is in the world. */
+struct Pose {
+  /** Twelve numbers a bone, three rows of four: from where a vertex was made to where it is. */
+  std::vector<float> bones;
+  /** How much of each shape of the face there is, 0 to 1, in the order of `faceShapes`; empty where the face does not move. */
+  std::vector<float> face;
+  std::vector<Placed> things;
+  /** Between its eyes. */
+  std::array<double, 3> eye{};
+  /** Where its hips are: a ball about them as wide as `Person::reach` has all of it in. */
+  std::array<double, 3> hips{};
+};
+
+/**
+ * A figure that moves: its clips, its face, its hands. Any number of the same person can be made from one `Person::kept`.
+ *
+ * It belongs to the thread that makes it and is asked there alone. It is a handle: a copy is the same figure again, and the
+ * last one may be let go on any thread.
+ */
+class Figure {
+ public:
+  /** `kept`: what `make` gave with the person. `seed`: what its blinks and glances come of: another for each figure of a scene, and the scene goes the same way every time. */
+  static Answer<Figure> make(const std::vector<uint8_t>& kept, double seed = 1);
+  /** One that was not made by `make` is no figure, and has only refusals for an answer. */
+  Figure() = default;
+  explicit operator bool() const { return in != nullptr; }
+
+  /** Play a clip of the library's in place of the one before; how many seconds it takes. */
+  Answer<double> play(const std::string& clip, const Playing& how = {}) const;
+  /** Lay a clip's arms over what plays: a wave while it walks. */
+  Answer<bool> gesture(const std::string& clip, const Gesturing& how = {}) const;
+  /** Let the gesture go. */
+  Answer<bool> letGo() const;
+  /** Everything stops, and it stands as it was made. */
+  Answer<bool> stop() const;
+  /** How many seconds into its clip it is. */
+  Answer<double> time() const;
+
+  /** Wear an expression whatever plays, so much of it (0 to 1), and with the body too if `body`. */
+  Answer<bool> express(const std::string& face, double amount = 1, bool body = false) const;
+  /** Wear what the clip asks for again. */
+  Answer<bool> atEase() const;
+  /** Say something: the mouth works at it, for so many seconds, or as long as it takes. How long that is. */
+  Answer<double> say(const std::string& text, const std::optional<double>& seconds = {}) const;
+  /** Speak without words, for as long as this is on. */
+  Answer<bool> talk(bool on) const;
+  /** Look at a point in its own space, with the eyes. */
+  Answer<bool> lookAt(const std::array<double, 3>& at) const;
+  /** Look where it will again. */
+  Answer<bool> lookAway() const;
+
+  /** Take a thing the outfit keeps into a hand ("L" or "R"), and put it back where it is kept. A clip that draws or stows one does that by itself. */
+  Answer<bool> take(const std::string& thing, const std::string& hand = "R") const;
+  Answer<bool> putBack(const std::string& hand, const std::string& thing) const;
+
+  /** So many seconds further: once a frame. What was passed on the way is given back. */
+  Answer<std::vector<Mark>> update(double dt) const;
+  /** As it stands now. */
+  Answer<Pose> pose() const;
+
+ private:
+  struct Inside;
+  std::shared_ptr<Inside> in;
+  Inside& inside() const;
+};
+
+// ---- as JSON -----------------------------------------------------------------------------------------------------------
+
+/**
+ * Any of these as JSON, and back. What was not said is left out, and stays as it is by itself when it is read; `read` is false
+ * for a text that is no JSON object, and leaves what it was given alone. (Meshes and pictures are written as lists of numbers,
+ * many times their size: what a game keeps of a person in a file is its `config` and its `kept`.)
+ */
+std::string json(const Making& o);
+std::string json(const Shapes& o);
+std::string json(const Piece& o);
+std::string json(const Thing& o);
+std::string json(const Level& o);
+std::string json(const Person& o);
+std::string json(const Chance& o);
+std::string json(const ClipOf& o);
+std::string json(const Playing& o);
+std::string json(const Gesturing& o);
+std::string json(const Mark& o);
+std::string json(const Placed& o);
+std::string json(const Pose& o);
+bool read(const std::string& text, Making& o);
+bool read(const std::string& text, Shapes& o);
+bool read(const std::string& text, Piece& o);
+bool read(const std::string& text, Thing& o);
+bool read(const std::string& text, Level& o);
+bool read(const std::string& text, Person& o);
+bool read(const std::string& text, Chance& o);
+bool read(const std::string& text, ClipOf& o);
+bool read(const std::string& text, Playing& o);
+bool read(const std::string& text, Gesturing& o);
+bool read(const std::string& text, Mark& o);
+bool read(const std::string& text, Placed& o);
+bool read(const std::string& text, Pose& o);
+
+// ---- the library itself ------------------------------------------------------------------------------------------------
+
+/** Makes the library ready, once for all threads. The first call of anything does it otherwise: a moment that a game may want to have behind it. */
+void start();
+/** Gives back what the library holds on this thread. A thread that ends does it by itself. What was handed out stays. */
+void leave();
+
+}  // namespace flexoid

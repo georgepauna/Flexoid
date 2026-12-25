@@ -14,7 +14,7 @@ inline APose& wag(APose& p, double t, double much, double rate) { return p.tail(
 void graze(APose& p, const ClipContext& a, double k, double over = 0.03);
 struct Frame { double fore = 0, hips = 0, back = 0, leggy = 0; };
 Frame frame(const APose& p);
-double low(const APose& p, double k);
+double low(APose& p, double k);
 void sit(APose& p, double k, const ClipContext& a);
 void lie(APose& p, double k);
 void down(APose& p, double k);

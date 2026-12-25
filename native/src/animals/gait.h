@@ -50,6 +50,11 @@ struct Gait {
 
 /** walk, trot, pace, canter, gallop, bound, stalk, tripod, ripple */
 const Rec<Gait>& GAITS();
+/**
+ * More of them, for whoever goes in none of these ways (`Object.assign(GAITS, …)`): one of a name that is there takes its
+ * place. Called from the `bring_…` of the file they are in, before any animal is made.
+ */
+void registerGaits(const Named<Gait>& more);
 
 struct StrideWay { double much = 1; bool back = false; double side = 0; double turn = 0; };
 /**

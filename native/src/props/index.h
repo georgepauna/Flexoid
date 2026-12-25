@@ -1,10 +1,23 @@
 #pragma once
 #include "../materials.h"
 #include "../three/scene.h"
+#include "arms.h"
 #include "base.h"
+#include "cords.h"
+#include "craft.h"
+#include "desk.h"
+#include "field.h"
+#include "food.h"
 #include "gundata.h"
 #include "house.h"
+#include "loads.h"
+#include "quest.h"
+#include "ranged.h"
+#include "road.h"
+#include "study.h"
+#include "tech.h"
 
+// The named measures and helpers of the things (CHISEL, OAR, LUTE, haft …) come with this file.
 // (the files that bring the things, and in which order, which is that of the catalogue: native/src/leaves.txt)
 
 namespace fx {

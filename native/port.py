@@ -7,7 +7,8 @@
                                                       builds what is needed, makes the lines of the area whose name matches, compares
   python native/port.py dump AREA --match REGEX [...] the same, and where a line differs the first number that does
 Leaves are the files that only bring things (a file of parts, props, clips or a species): each has one function,
-`void bring_<folder>_<name>()`, listed in native/src/leaves.txt in the order TypeScript imports them. Without --leaves all are taken.
+`void bring_<folder>_<name>()`, listed in native/src/leaves.txt in the order TypeScript imports them. Without --leaves all are taken;
+with it the others bring nothing, but the functions of those it includes are there.
 Compiled files are kept in native/build-port and made again when they or a header they read has changed."""
 import argparse, glob, hashlib, os, re, shutil, struct, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
@@ -76,6 +77,18 @@ def sources():
     L = {l + '.cpp' for l in leaves()}
     all_ = [os.path.relpath(p, SRC).replace('\\', '/') for p in glob.glob(os.path.join(SRC, '**', '*.cpp'), recursive=True)]
     return [p for p in all_ if p not in L] + ['../js/jsmath.cpp']
+def stoodOn(some):
+    """The leaves whose functions these leaves call, found by what they include, and what those include in turn."""
+    L = set(leaves()); seen = set(some); todo = list(some)
+    while todo:
+        l = todo.pop(); here = os.path.dirname(l)
+        for end in ('.cpp', '.h'):
+            f = os.path.join(SRC, l + end)
+            if not os.path.exists(f): continue
+            for inc in re.findall(r'^#include "([^"]+)\.h"', open(f, encoding='utf-8').read(), re.M):
+                for x in (os.path.normpath(os.path.join(here, inc)).replace('\\', '/'), inc):
+                    if x in L and x not in seen: seen.add(x); todo.append(x)
+    return [l for l in leaves() if l in seen and l not in some and os.path.exists(os.path.join(SRC, l + '.cpp'))]
 def compare(what, a, ha, b, hb):
     """The pieces of one hash on both sides, and in the first few that are not the same the first number that is not."""
     A = sorted(glob.glob(os.path.join(a, ha + '.*')), key=lambda f: int(f.split('.')[-3])); B = sorted(glob.glob(os.path.join(b, hb + '.*')), key=lambda f: int(f.split('.')[-3]))
@@ -114,12 +127,13 @@ def main():
     if broken and o.leaves is not None: sys.exit(1)
     out = [l for l in some if not os.path.exists(obj(l + '.cpp'))]; some = [l for l in some if l not in out]
     if broken: print('(does not compile: %s%s)' % (', '.join(broken), '; left out: ' + ', '.join(out) if out else ''))
+    under = stoodOn(some); many([l + '.cpp' for l in under], o.jobs, quiet=True); under = [l for l in under if os.path.exists(obj(l + '.cpp'))]
     d = os.path.join(OUT, 'as', o.name); os.makedirs(d, exist_ok=True)
     reg = os.path.join(d, 'leaves.cpp'); names = ['bring_' + re.sub(r'\W', '_', l) for l in some]
     text = '#include "base.h"\nnamespace fx {\n%s\nvoid bringAll() { %s }\n}\n' % ('\n'.join('void %s();' % n for n in names), ' '.join(n + '();' for n in names))
     open(reg, 'w').write(text)
     exe = os.path.join(d, 'prints.exe'); rsp = os.path.join(d, 'link.rsp'); lib = os.path.join(d, 'ground.a')
-    objs = [obj(s.replace('../', '')) for s in sources() if os.path.exists(obj(s.replace('../', '')))]
+    objs = [obj(s.replace('../', '')) for s in sources() if os.path.exists(obj(s.replace('../', '')))] + [obj(l + '.cpp') for l in under]
     main_ = [x for x in objs if x.replace('\\', '/').endswith('/test/prints.o')]
     if os.path.exists(lib): os.remove(lib)
     open(rsp, 'w').write(' '.join('"%s"' % x.replace('\\', '/') for x in objs if x not in main_))
