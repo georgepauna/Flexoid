@@ -1609,6 +1609,7 @@ SpeciesDef seal() {
     },
     .options = {{"build", {"Build", {"seal", "sealion", "walrus"}}}},
     .patterns = {"spots", "blotches", "plain", "white", "harp", "counter", "scars", "mane", "hide"},
+    .shapedBy = {"pattern"},
     .colors = {{"coat", "#9aa3a8"}, {"back", "#737d85"}, {"belly", "#d9d6c8"}, {"spot", "#434a52"}, {"ring", "#cfd2cb"}, {"mark", "#2c2b30"}, {"dark", "#3b4046"}, {"flipper", "#6b747b"}, {"pad", "#c9c7ba"}, {"eyes", "#2a1b14"}, {"nose", "#26262b"}, {"mouth", "#6b3a40"}, {"tongue", "#d97f86"}, {"tusk", "#f1e6c9"}},
     .breeds = {
       {"harbour", {.label = "Harbour seal", .about = "Round, spotted and curious: the head that watches from between the moored boats."}},

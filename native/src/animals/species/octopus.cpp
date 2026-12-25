@@ -1250,6 +1250,7 @@ SpeciesDef species() {
       {"light", {"Lights", {"none", "glow"}}},
     },
     .patterns = {"mottled", "plain", "spotted", "rings", "banded", "zebra", "flecked"},
+    .shapedBy = {"pattern"},
     .colors = {{"skin", "#c4552f"}, {"dark", "#7d2a24"}, {"pale", "#f0c08a"}, {"light", "#f3cfae"}, {"suckers", "#f7e2cb"}, {"eyes", "#e6b93e"}, {"siphon", "#3a1a1c"}, {"glow", "#35b6ff"}, {"shell", "#f2e4cc"}, {"stripe", "#b0472a"}, {"pearl", "#e9dcc8"}},
     .breeds = {
       {"reef", {.label = "Reef octopus", .about = "Brick red and mottled, with horns over its eyes when it feels like it.", .options = {{"skin", "warty"}}}},

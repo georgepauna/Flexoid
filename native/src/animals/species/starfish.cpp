@@ -760,6 +760,7 @@ SpeciesDef starfish() {
       {"face", {"Face", {"none", "friendly"}}},
     },
     .patterns = {"plain", "netted", "mottled", "banded", "rayed", "spotted"},
+    .shapedBy = {"seed"},
     .colors = {{"skin", "#e0823c"}, {"dark", "#a84a24"}, {"pale", "#f6b878"}, {"belly", "#f7dcb0"}, {"knob", "#fbe3b8"}, {"rim", "#f2b06c"}, {"foot", "#f8ead0"}, {"cheek", "#f08a7a"}, {"spine", "#8d62bd"}, {"eyes", "#3a2f28"}},
     .breeds = {
       {"common", {.label = "Common star", .about = "Orange, knobbly, and firmly attached to the pier.", .options = {{"skin", "knobbed"}}, .pattern = "netted"}},

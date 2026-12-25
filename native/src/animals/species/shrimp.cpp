@@ -1227,6 +1227,7 @@ SpeciesDef shrimp() {
       {"fringe", {"Legs", {"bare", "feathered"}}},
     },
     .patterns = {"skunk", "plain", "bands", "tiger", "reef", "glass", "dots", "flowers", "marbled"},
+    .shapedBy = {"pattern"},
     .colors = {{"shell", "#d8402f"}, {"light", "#f3c877"}, {"dark", "#7a1f1c"}, {"mark", "#fbf4ea"}, {"accent", "#fbf4ea"}, {"legs", "#f0c070"}, {"claws", "#f3d7a0"}, {"tips", "#fbf4ea"}, {"eyes", "#3a2430"}, {"feeler", "#fdfaf2"}, {"fan", "#d8402f"}, {"paddle", "#f4d9a4"}},
     .breeds = {
       {"cleaner", {.label = "Cleaner shrimp", .about = "Red, with a white stripe down its back and the longest white feelers in the reef. It keeps a shop, and fishes queue at it.", .body = {{"feelers", 1.35}, {"legs", 1.08}}, .options = {{"arms", "small"}}, .pattern = "skunk", .clips = none({}, {"Punch", "SnapClaw", "Box"})}},

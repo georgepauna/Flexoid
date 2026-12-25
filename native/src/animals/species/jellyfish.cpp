@@ -766,6 +766,7 @@ SpeciesDef jellyfish() {
       {"face", {"Face", {"none", "friendly"}}},
     },
     .patterns = {"plain", "striped", "rayed", "spotted", "veined", "ringed"},
+    .shapedBy = {"pattern"},
     .colors = {{"skin", "#e8b7d8"}, {"dark", "#b06aa8"}, {"pale", "#fbeaf6"}, {"lips", "#f0cfe6"}, {"bell", "#bcd8f2"}, {"mark", "#e9f3ff"}, {"thread", "#dfe9fb"}, {"heart", "#f08fd0"}, {"glow", "#8ff0ff"}, {"eyes", "#3a4a7a"}},
     .breeds = {
       {"moon", {

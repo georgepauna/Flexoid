@@ -44,7 +44,7 @@ struct UserData {
 
   // a mesh
   Str channel;
-  /** No ink lines round it: 'clear' for what they would cover. */
+  /** No ink lines round it: 'all' for none at all, 'clear' for what they would cover. */
   Str noInk;
   Opt<double> ink, inkValleys;
   bool inkQuiet = false;

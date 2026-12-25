@@ -996,6 +996,7 @@ SpeciesDef butterfly() {
       {"feelers", {"Feelers", {"club", "plume"}}},
     },
     .patterns = {"plain", "banded", "mask"},
+    .shapedBy = {"pattern"},
     .colors = {{"wing", "#e8741c"}, {"edge", "#1a1418"}, {"vein", "#1a1418"}, {"spot", "#fbf3e2"}, {"mark", "#f7b045"}, {"blue", "#5b7fd6"}, {"pale", "#efe3b4"}, {"ring", "#d9a23a"}, {"under", "#7a5a3a"}, {"body", "#231d22"}, {"light", "#f3ead8"}, {"fur", "#3a2e30"}, {"legs", "#2a2226"}, {"eyes", "#c98a2e"}, {"feeler", "#2a2226"}, {"tongue", "#3a2a26"}, {"pane", "#dfeef2"}},
     .breeds = {
       {"monarch", {.label = "Monarch", .about = "It flies across half a continent to a wood it has never seen, and hangs there with a million others.", .options = {{"design", "monarch"}}}},

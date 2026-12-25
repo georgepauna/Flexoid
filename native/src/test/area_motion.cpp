@@ -396,7 +396,7 @@ void held(Notes& to, const Str& n) {
   });
 }
 void borne(Notes& to, int run) {
-  Rng r = rng(700 + run);
+  Rng r = rng(701 + run);
   limiting.on = run % 4 != 3;
   carried(to, "", run * 31.7 - 200, 0.1 + 0.03 * run, 300, [&](Bearing& b, Expression& e, int) {
     const int what = int(floor(r() * 40));
