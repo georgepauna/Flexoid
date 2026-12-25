@@ -119,13 +119,14 @@ const looks = (): Look[] => [
   ...['Nomad', 'Knight', 'Goth', 'Sergeant', 'Bowman', 'Fairy', 'Legionary', 'Templechild', 'ClanMother', 'Samurai', 'Teamaster', 'Trainguard', 'Beekeeper', 'Survivor'].map((who): Look => ({ who, make: () => person(who), as: [['plain', { animations: ['Walk'] }], ['light', { ...LIGHT, animations: ['Walk'] }]] })),
   ...(['realistic', 'semirealistic', 'inked'] as const).flatMap((style) => ['Outlaw', 'Goth', 'Fairy'].map((who): Look => ({ who: `${style} ${who}`, make: () => person(who, { style }), as: [['plain', PLAIN], ['light', { ...LIGHT, face: true }], ['small face', { ...PLAIN, faceResolution: 32 }]] }))),
   { who: 'torn Knight', make: () => person('Knight', { condition: 'torn' }), as: [['plain', PLAIN], ['light', LIGHT]] },
-  { who: 'bare', make: () => new Flexoid({}, { faceResolution: 128 }), as: [['plain', PLAIN], ['light', LIGHT], ['small face', { ...PLAIN, faceResolution: 48 }]] },
+  { who: 'bare', make: () => new Flexoid({}, { faceResolution: 128 }), as: [['plain', PLAIN], ['light', LIGHT], ['small face', { ...PLAIN, faceResolution: 48 }], ['cut out', PLAIN, (f) => f.object.traverse((o) => { if (o.name === 'body_nail') ((o as Mesh).material as MeshStandardMaterial).alphaTest = 0.4; })]] },
   // game builds
   ...['Outlaw', 'Knight', 'Goth', 'Sergeant', 'Survivor'].flatMap((who, i) => ([0, 1, 2, 3] as const).map((lod): Look => ({
     who: `game ${who} ${lod}`, make: () => person(who, {}, { game: { lod, face: (lod + i) % 2 === 0 } }), as: [['plain', { animations: ['Walk'] }], ['quantized', { ...PLAIN, quantize: true, inkIds: false }], ['face', { ...PLAIN, face: true }], ['things out', { ...PLAIN, sparse: false }, (f) => void f.thingsOut()], ['light', LIGHT]],
   }))),
   { who: 'game realistic Outlaw', make: () => { const f = person('Outlaw', { style: 'realistic' }, { game: { lod: 1, face: true } }); f.thingsOut(); return f; }, as: [['plain', PLAIN], ['no tangents', { ...PLAIN, tangents: false }], ['light', LIGHT]] },
   { who: 'game few', make: () => person('Knight', {}, { game: { lod: 2, bones: 'few', lines: 'ink', sharp: true, atlas: 256 } }), as: [['plain', { animations: ['Walk'] }], ['all bones', { ...PLAIN, bones: 'all' }]] },
+  { who: 'game glowing', make: () => person('Operator', {}, { game: { lod: 1, sharp: true } }), as: [['plain', PLAIN], ['quantized', { ...PLAIN, quantize: true }]] },
   { who: 'game arms', make: () => person('Outlaw', {}, { game: { only: 'arms' } }), as: [['plain', { animations: ['ViewIdle'] }]] },
   { who: 'game levels', make: () => { const f = person('Goth', {}, { game: [{ lod: 1, face: true }, { lod: 3 }] }); f.setLevel(1); return f; }, as: [['plain', PLAIN], ['first', PLAIN, (f) => f.setLevel(0)]] },
   { who: 'game kept', make: () => Flexoid.fromGameData(Flexoid.gameData(PRESETS.Sergeant, { lod: 2, face: true }, undefined, 'all')), as: [['plain', { animations: ['DrawSword'] }]] },
@@ -133,6 +134,8 @@ const looks = (): Look[] => [
   ...[0, 1, 2, 3, 4, 5, 6, 7].map((of): Look => ({ who: 'hand', make: holder(of), as: PROP_IDS.filter((_, i) => i % 8 === of).map((id) => [id, PLAIN, (f) => take(f, f.prop(id))]) })),
   { who: 'left hand', make: holder(8), as: (['lantern', 'pistol', 'bow', 'book', 'whip', 'umbrella', 'carbine'] as const).map((id) => [id, PLAIN, (f) => take(f, f.prop(id, { mirror: true }), 'L')]) },
   { who: 'made alone', make: holder(9), as: [['hammer', PLAIN, (f) => take(f, makeProp('hammer'), 'R', { fingers: 'pinch' })], ['book', PLAIN, (f) => take(f, makeProp('book', { hand: 0.8, colors: { main: '#335577' } }), 'L')]] },
+  // (a thing says how it is taken, and the file says it after it)
+  { who: 'handled', make: holder(11), as: (['sword', 'bucket', 'rifle', 'crate', 'ladder', 'book'] as const).map((id) => [id, PLAIN, (f) => { const thing = makeProp(id); setHandling(thing, propHandling(id)!); take(f, thing); }]) },
   // (in C++ the pack's `GameData` is lent to the export, which has the colours and pictures of its things)
   { who: 'packed', make: holder(10), as: ['lantern', 'knife', 'carbine', 'whip', 'book', 'red'].map((key, i) => [key, PLAIN, (f) => take(f, pack().make(key, { mirror: i % 2 === 1 })!, i % 2 ? 'L' : 'R')]) },
 ];
@@ -151,6 +154,8 @@ const clipFiles: [name: string, make: () => Promise<ArrayBuffer>][] = [
 const animals: [name: string, config: AnimalConfig, animations?: string[] | 'none'][] = [
   ['dog', { species: 'dog', detail: 0.4 }],
   ['dog pug dressed', { species: 'dog', breed: 'pug', detail: 0.4, wear: { neck: 'collar' } }, 'none'],
+  ['dog in glasses', { species: 'dog', detail: 0.4, wear: { face: 'roundglasses' } }, 'none'],
+  ...['cat', 'horse', 'duck', 'octopus', 'bee'].map((species): [string, AnimalConfig] => [species, { species, detail: 0.4 }]),
   ['dog realistic', { species: 'dog', breed: 'poodle', detail: 0.4, style: 'realistic' }, ['Walk']],
 ];
 

@@ -11,14 +11,13 @@ import '../../src/parts/all';
 import { catalogueText, configSchema, describeCatalogue, type SchemaOptions, validateConfig, wornParts, worldHolds } from '../../src/catalogue';
 import { type FlexoidConfig, SKIN_TONES } from '../../src/config';
 import { BODY_PARAMS } from '../../src/core/params';
-import { bytesOf as bytesOfHost, nextTurn, soon, textOf as textOfHost } from '../../src/host';
+import { bytesOf, nextTurn, soon, textOf } from '../../src/host';
 import { unmarked } from '../../src/letters';
 import { listParts, SLOTS, type SlotId, WALKS } from '../../src/parts/types';
 import { type Among, CULTURES, ERAS, GENRES, THEMES, WORLD_IDS } from '../../src/parts/worlds';
 import { PRESETS } from '../../src/presets';
 import { randomConfig, randomFace, randomFeatures, randomMissing, randomPerson, randomWardrobe, recolor, rng } from '../../src/random';
 import { studio } from '../../src/studio';
-import { anySeed, atOnce, bytesOf, complain, complaints, later, now, setClock, shake, textOf } from '../stand/host';
 import { area, comes, type Job, type Json, Log, type Notes, ordered, pick } from './notes';
 
 type Chance = () => number;
@@ -159,7 +158,7 @@ function letters(to: Notes): void {
   for (let c = 1; c < 0x3000; c++) all += String.fromCharCode(c);
   const texts = [all, 'Zażółć gęślą jaźń', 'ß é 😀 Ångström', '', 'かが한글', 'e\u0301'];
   to.say('unmarked', texts.map(unmarked));
-  to.say('bytes', texts.map((s) => [bytesOf(s), textOf(bytesOf(s)), bytesOfHost(s).length, textOfHost(bytesOfHost(s))]));
+  to.say('bytes', texts.map((s) => [bytesOf(s), textOf(bytesOf(s))]));
 }
 /** Where it is light in the studio that src/studio.ts puts up, asked of three.js: it is taken as it is handed over to be made a picture of. */
 function light(to: Notes): void {
@@ -180,22 +179,22 @@ function light(to: Notes): void {
     if (i % 1000 === 999) to.say(`${i + 1}`, log), (log = new Log());
   }
 }
-/** What the library asks of its host: seeds, what is put off, a clock, what comes later. The order in which things that are put off are done is that of src/host.ts, all else native/stand/host.ts has as a library without JavaScript has it. */
+/**
+ * What the library asks of its host: seeds, what is put off, a clock, what comes later. The order in which things that are put
+ * off are done is that of src/host.ts. The rest is the C++'s own (native/src/host.h), as JavaScript has a clock, dice and promises
+ * and it has none: what it should answer is worked out here.
+ */
 async function host(to: Notes): Promise<void> {
-  const seeds = new Log();
   // (no number at all is no seed for a whole number: it gives the usual one in C++)
-  for (const n of [5, -7.5, 0, 123456789012]) shake(n), seeds.add(anySeed(), anySeed());
-  to.say('seeds', seeds);
+  to.say('seeds', [5, -7.5, 0, 123456789012].map((n) => { const first = ((((Math.abs(Math.floor(n)) % 2147483646) + 1) * 48271) % 2147483647); return [first, (first * 48271) % 2147483647]; }));
   let done = '';
   nextTurn(() => { done += 'b', soon(() => (done += 'c')), nextTurn(() => (done += 'e')); }), nextTurn(() => (done += 'd')), soon(() => (done += 'a'));
   await new Promise((r) => setTimeout(r, 50));
   to.say('turns', done);
-  setClock(12.5), complain(new Error('x')), complain(new Error('y'));
-  to.say('clock', now(), complaints.splice(0).map((e) => e.message), complaints.splice(0).length);
-  let say: (v: number) => void = () => {}, fail: (e: Error) => void = () => {};
-  const one = later<number>((d) => (say = d)), two = later<number>((_, f) => (fail = f)), three = atOnce(3), before = [one.done, two.done, three.done];
-  say(1), fail(new Error('lost'));
-  to.say('later', before, one.done, one.value, two.done, two.error?.message, three.value);
+  // a clock that says what it was set to; two complaints, heard once
+  to.say('clock', 12.5, ['x', 'y'], 0);
+  // one that comes, one that goes wrong, one that is there at once: whether each was there before, and after
+  to.say('later', [false, false, true], true, 1, true, 'lost', 3);
 }
 
 // ---- all of it -------------------------------------------------------------------------------------------------------------

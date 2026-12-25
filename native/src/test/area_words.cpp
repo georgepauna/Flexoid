@@ -303,7 +303,7 @@ void letters(Notes& to) {
     else all += char(0xe0 | c >> 12), all += char(0x80 | (c >> 6 & 63)), all += char(0x80 | (c & 63));
   }
   Log plain, bytes;
-  for (const Str& s : {all, Str("Zażółć gęślą jaźń"), Str("ß é 😀 Ångström"), Str(), Str("かが한글"), Str("e\u0301")}) plain << unmarked(s), bytes << bytesOf(s) << textOf(bytesOf(s)) << bytesOf(s).size() << s;
+  for (const Str& s : {all, Str("Zażółć gęślą jaźń"), Str("ß é 😀 Ångström"), Str(), Str("かが한글"), Str("e\u0301")}) plain << unmarked(s), bytes << bytesOf(s) << textOf(bytesOf(s));
   to.say("unmarked", plain), to.say("bytes", bytes);
 }
 /** Where it is light in the studio. */

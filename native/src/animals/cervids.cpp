@@ -73,7 +73,7 @@ void legs(Kit& k, const Look& l) {
   Flesh& f = k.flesh;
   const double w = l.bulk, t = l.bone, d = 0.4 + 0.6 * t, ho = l.hoof;
   const V3 sh = k.j("LeftUpperArm"), el = k.j("LeftForearm"), wr = k.j("LeftHand"), ba = k.j("LeftPaw"), hp = k.j("LeftThigh"), kn = k.j("LeftShin"), hk = k.j("LeftFoot"), bt = k.j("LeftToe");
-  constexpr auto at = between;
+  auto at = between;  // (not const: Microsoft's compiler takes a constant pointer for one that needs no capture, and then refuses it)
   // the pastern, given ahead of the fetlock, and what the hoof is put on
   const auto onFoot = [&](TubeForm leg, const V3& b) {
     leg.keys.push_back({{b[0], b[1] - 0.024, b[2] + 0.011}, {0.0135 * t, 0.0135 * d}});

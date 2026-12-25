@@ -33,6 +33,7 @@ List<Job> area_motion();
 List<Job> area_hands();
 List<Job> area_words();
 List<Job> area_definitions();
+List<Job> area_three();
 
 /** One line: what it is of, then each array's name and hash. */
 Str line(const Str& name, const List<std::pair<Str, Str>>& of);

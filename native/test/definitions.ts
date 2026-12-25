@@ -11,7 +11,7 @@
 // - a field that is not there, and one that has the value it is then taken to have (`USUAL`);
 // - a number and a pair of twice that number (a gait's `lift`), an id and a pick of that id with no colours (a breed's `wear`).
 // The order of a table's names is told (`{main,trim}`), for the first breed is the usual one and channels are drawn in order;
-// the order of a struct's own fields is not.
+// the order of a struct's own fields is not, nor what nothing goes by (`LOOSE`).
 import '../../src/node';
 import '../../src/animals/wear';
 import '../../src/animals/wardrobe';
@@ -51,6 +51,10 @@ const TABLES = new Set([
   'sliders', 'options', 'colors', 'breeds', 'channels', 'wear.channels', ...['', 'breeds.'].flatMap((at) => ['clips', 'clips.marks', 'gaits', 'gaits.beats'].map((k) => at + k)),
   'breeds.body', 'breeds.options', 'breeds.colors', 'breeds.wear', 'breeds.wear.colors', 'keeps', 'variants', 'shape', 'moves', 'cords', 'spots', 'handling.lies', 'handling.spots', 'hands',
 ]);
+/** Tables whose order nothing goes by: that of an animal's clips is told by `has`, that of the hands where each holds another thing of the library (`clipProps`). */
+const LOOSE = new Set(['clips', 'breeds.clips', 'hands']);
+/** Left behind in two of the starfish's gaits, where the beats were once: nothing reads it. And who else wears what a species brings along: each kind adds itself as it is registered, to the one that all share here and to its own copy in C++ (the line of the wear has all of them). */
+const PAST = new Set(['gaits.off', 'wear.for']);
 /** What says something by being there, even with nothing in it. */
 const THERE = new Set(['hat', 'work', 'world.made', 'cords.opens']);
 
@@ -63,7 +67,7 @@ class Told {
   }
   /** `at`: its place in the definition; `kind`: that without names and numbers; `table`: false for what is in a table itself. */
   tell(at: string, kind: string, v: unknown, table = TABLES.has(kind)): this {
-    if (v === undefined || typeof v === 'function') return this;
+    if (v === undefined || typeof v === 'function' || PAST.has(kind)) return this;
     if (/gaits\.(lift|ahead|flex)$/.test(kind) && typeof v === 'number') v = [v, v];
     if (kind === 'breeds.wear' && typeof v === 'string') v = { id: v };
     if (v === null) this.put(at, 'none');
@@ -75,7 +79,7 @@ class Told {
     else {
       const of = v as Record<string, unknown>, names = Object.keys(of).filter((k) => of[k] !== undefined);
       if (THERE.has(kind)) this.put(at, 'there');
-      if (table && names.length) this.put(at, `{${names}}`);
+      if (table && names.length && !LOOSE.has(kind)) this.put(at, `{${names}}`);
       for (const k of names) table ? this.tell(`${at}.${k}`, kind, of[k], false) : this.tell(`${at}.${k}`, `${kind}.${k}`, of[k]);
     }
     return this;
@@ -88,7 +92,8 @@ const told = (name: string, all: (t: Told) => void): Job => [name, (to) => { con
 
 function species(s: SpeciesDef): Job {
   return told(`species ${s.id}`, (t) => {
-    t.all(s);
+    // (its clips over those of its plan: some say those once more, which makes no difference)
+    t.all({ ...s, clips: { ...CLIP_PLANS[s.plan], ...s.clips } });
     // which clips each breed has in the end
     for (const [b, breed] of Object.entries(s.breeds)) t.tell(`has.${b}`, 'has', Object.entries({ ...CLIP_PLANS[s.plan], ...s.clips, ...breed.clips }).filter(([, c]) => c).map(([k]) => k));
   });
@@ -127,5 +132,5 @@ area('definitions', (): Job[] => [
   ...SLOTS.flatMap((slot) => listParts(slot).map((p) => told(`part ${slot} ${p.id}`, (t) => t.all(p)))),
   ...Object.keys(PRESETS).map(preset),
   ...[...DEFS.values()].map(prop),
-  ...Object.entries(CLIP_INFO).map(([n, info]) => told(`clip ${n}`, (t) => t.all(info))),
+  ...Object.entries(CLIP_INFO).map(([n, info]) => told(`clip ${n}`, (t) => { t.all(info), info.hands?.L?.prop && info.hands.R?.prop && info.hands.L.prop !== info.hands.R.prop && t.tell('first', 'word', Object.keys(info.hands)[0]); })),
 ]);

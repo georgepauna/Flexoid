@@ -1,5 +1,5 @@
-// What the areas motion, hands, words and definitions are written with (native/src/test/notes.h has the same for the C++): a job notes
-// numbers and words under a key, and each key becomes a hash in the job's line. And how their lines are made:
+// What the areas motion, hands, words, definitions and three are written with (native/src/test/notes.h has the same for the C++): a job
+// notes numbers and words under a key, and each key becomes a hash in the job's line. And how their lines are made:
 //
 //   npx tsx native/test/motion.ts [processes] [--match REGEX]     Node's lines, once and again when src/ changes, into native/build-port/node:
 //                                                                 all of them, or only those whose name matches, beside what is there

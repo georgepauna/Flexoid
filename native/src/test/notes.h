@@ -1,5 +1,5 @@
-// What the areas motion, hands, words and definitions are written with (native/test/notes.ts has the same for Node): a job notes numbers
-// and words under a key, and each key becomes a hash in the job's line.
+// What the areas motion, hands, words, definitions and three are written with (native/test/notes.ts has the same for Node): a job
+// notes numbers and words under a key, and each key becomes a hash in the job's line.
 #pragma once
 #include "../core/bones.h"
 #include "../json.h"
@@ -23,6 +23,12 @@ class Log {
   Log& operator<<(const Vec3& v) { return *this << v.x << v.y << v.z; }
   Log& operator<<(const Quat& q) { return *this << q.x << q.y << q.z << q.w; }
   Log& operator<<(const Mat4& m) { return *this << m.elements; }
+  Log& operator<<(const Vec2& v) { return *this << v.x << v.y; }
+  Log& operator<<(const Vec4& v) { return *this << v.x << v.y << v.z << v.w; }
+  Log& operator<<(const Mat3& m) { return *this << m.elements; }
+  Log& operator<<(const Color& c) { return *this << c.r << c.g << c.b; }
+  Log& operator<<(const Sphere& s) { return *this << s.center << s.radius; }
+  Log& operator<<(const Box3& b) { return *this << b.min << b.max; }
   template <class T, size_t N> Log& operator<<(const std::array<T, N>& all) { for (const T& x : all) *this << x; return *this; }
   template <class T> Log& operator<<(const std::vector<T>& all) { for (const T& x : all) *this << x; return *this; }
   template <class A, class B> Log& operator<<(const std::pair<A, B>& two) { return *this << two.first << two.second; }

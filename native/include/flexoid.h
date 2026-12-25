@@ -54,7 +54,7 @@ struct Making {
   std::optional<bool> things;
   /** Clips that are baked with it, by name. A `Figure` bakes any other when it is first asked for it, which takes some milliseconds. */
   std::vector<std::string> clips;
-  /** The largest side of a picture, in pixels: a level whose own is larger is made with this. */
+  /** The largest side of a picture, in pixels, 32 at the least: a level whose own is larger is made with this. */
   std::optional<double> atlas;
 };
 

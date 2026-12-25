@@ -36,6 +36,8 @@ template <class T> Str worded(const T& v) {
   }
 }
 
+using animals::OwnClips;
+
 /** The fields of a definition, each with the lines that tell it. */
 class Told {
   std::map<Str, List<Str>> of;
@@ -55,7 +57,8 @@ class Told {
     } else if constexpr (ByName<T>) {
       List<Str> names;
       for (const auto& [k, x] : v) names.push_back(k);
-      if (!names.empty()) put(at, "{" + join(names) + "}");
+      // (the order of an animal's clips is told by `has`)
+      if constexpr (!std::is_same_v<T, OwnClips>) if (!names.empty()) put(at, "{" + join(names) + "}");
       for (const auto& [k, x] : v) {
         if constexpr (Perhaps<std::decay_t<decltype(x)>>) if (!x) { put(at + "." + k, "none"); continue; }
         is(at + "." + k, x);
@@ -105,20 +108,27 @@ void tell(Told& t, const Str& at, const AnimalClip& c) {
 void tell(Told& t, const Str& at, const BreedDef& b) {
   In{t, at}("label", b.label)("about", b.about)("size", b.size, 1)("body", b.body)("options", b.options)("pattern", b.pattern)("colors", b.colors)("manner", b.manner)("clips", b.clips)("gaits", b.gaits)("wear", b.wear);
 }
-void tell(Told& t, const Str& at, const WearDef& w) { In{t, at}("id", w.id)("label", w.label)("about", w.about)("slot", w.slot)("channels", w.channels)("for", w.for_)("not", w.not_)("shapedBy", w.shapedBy); }
+/** (whom a species' own is for is told by the wear's own line: here each kind has added itself to a copy) */
+void tell(Told& t, const Str& at, const WearDef& w) {
+  if (at.empty()) t.is("for", w.for_);
+  In{t, at}("id", w.id)("label", w.label)("about", w.about)("slot", w.slot)("channels", w.channels)("not", w.not_)("shapedBy", w.shapedBy);
+}
 void tell(Told& t, const Str& at, const FurLook& f) { In{t, at}("len", f.len, 0.055)("gap", f.gap, 0.013)("much", f.much, 0.34)("dark", f.dark, 0.4)("light", f.light, 0.2); }
 void tell(Told& t, const Str& at, const SpeciesDef& s) {
+  // (its clips over those of its plan: some say those once more, which makes no difference)
+  OwnClips clips;
+  if (const Clips* plan = CLIP_PLANS().find(s.plan)) for (const auto& [name, clip] : *plan) clips[name] = clip;
+  clips.take(s.clips);
   In{t, at}("id", s.id)("label", s.label)("about", s.about)("group", s.group)("plan", s.plan)("scale", s.scale)("sliders", s.sliders)("options", s.options)("patterns", s.patterns)
     ("colors", s.colors)("breeds", s.breeds)("jawOpen", s.jawOpen, 0)("lidShut", s.lidShut, 78)("fur", s.fur)("channels", s.channels)("manner", s.manner)
-    ("gaits", s.gaits)("clips", s.clips)("wear", s.wear)("bare", s.bare)("shapedBy", s.shapedBy);
+    ("gaits", s.gaits)("clips", clips)("wear", s.wear)("bare", s.bare)("shapedBy", s.shapedBy);
   if (!s.fur) t.put("fur", "none");
   // which clips each breed has in the end
   for (const auto& [name, breed] : s.breeds) {
-    Named<bool> has;
-    if (const Clips* plan = CLIP_PLANS().find(s.plan)) for (const auto& c : *plan) has[c.first] = true;
-    for (const OwnClips* own : {&s.clips, &breed.clips}) for (const auto& c : *own) has[c.first] = c.second.has_value();
+    OwnClips has = clips;
+    has.take(breed.clips);
     List<Str> names;
-    for (const auto& [k, there] : has) if (there) names.push_back(k);
+    for (const auto& [k, clip] : has) if (clip) names.push_back(k);
     t.is("has." + name, names);
   }
 }
@@ -192,9 +202,9 @@ void tell(Told& t, const Str& at, const ClipCarry& c) { In{t, at}("hand", c.hand
 void tell(Told& t, const Str& at, const FaceKey& k) { In{t, at}("t", k.t)("face", k.face)("amount", k.amount)("look", k.look)("dart", k.dart)("talk", k.talk)("blink", k.blink)("ease", k.ease); }
 void tell(Told& t, const Str& at, const FaceTrack& f) { In{t, at}("keys", f.keys)("rounds", f.rounds); }
 void tell(Told& t, const Str& at, const anim::ClipInfo& c) {
-  Named<anim::HandUse> hands;
-  for (const Hand h : {c.hands.leftFirst ? Hand::L : Hand::R, c.hands.leftFirst ? Hand::R : Hand::L}) if (c.hands[h]) hands[letter(h)] = *c.hands[h];
-  In{t, at}("label", c.label)("group", c.group)("duration", c.duration)("loop", c.loop)("holds", c.holds)("speed", c.speed)("heading", c.heading)("turn", c.turn)("ends", c.ends)("hands", hands)
+  const auto& [left, right, leftFirst] = c.hands;
+  if (left && right && !left->prop.empty() && !right->prop.empty() && left->prop != right->prop) t.is("first", leftFirst ? "L" : "R");
+  In{t, at}("label", c.label)("group", c.group)("duration", c.duration)("loop", c.loop)("holds", c.holds)("speed", c.speed)("heading", c.heading)("turn", c.turn)("ends", c.ends)("hands.L", left)("hands.R", right)
     ("seat", c.seat)("world", c.world)("whirl", c.whirl)("tossed", c.tossed)("work", c.work)("borne", c.borne)("sized", c.sized)("toEye", c.toEye)("gesture", c.gesture)("marks", c.marks)("carry", c.carry)
     ("from", c.from)("into", c.into)("paced", c.paced)("fine", c.fine)("mirrored", c.mirrored)("armed", c.armed)("works", c.works)("face", c.face)("body", c.body);
 }

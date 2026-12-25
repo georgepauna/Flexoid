@@ -53,6 +53,8 @@ template <class Words> std::vector<std::string> listed(const Words& all) { retur
 // ---- a person --------------------------------------------------------------------
 
 fx::List<GameOptions> optionsOf(const Making& how) {
+  // (the white patch and the squares of face and eye have no room in less)
+  if (how.atlas && *how.atlas < 32) throw Refused("an atlas is 32 pixels a side at the least, not " + fx::text(*how.atlas));
   fx::List<GameOptions> all;
   for (const double l : how.levels.empty() ? std::vector<double>{1, 2, 3} : how.levels) {
     const int lod = l <= 0 ? 0 : l >= 3 ? 3 : fx::toInt(fx::round(l)), own = std::array{2048, 1024, 512, 256}[lod];
@@ -235,6 +237,7 @@ Answer<bool> Figure::gesture(const std::string& clip, const Gesturing& how) cons
   return asked([&] {
     fx::Flexoid& who = *inside().who;
     known(clip);
+    if (how.part && !fx::includes(std::array<std::string_view, 5>{"L", "R", "both", "head", "upper"}, *how.part)) throw Refused("a gesture takes \"L\", \"R\", \"both\", \"head\" or \"upper\" of the body, not \"" + *how.part + "\"");
     fx::GestureOptions o;
     o.fade = how.fade, o.loop = how.loop, o.speed = how.speed, o.part = how.part.value_or(""), o.hold = how.hold, o.mirror = how.mirror;
     who.gesture(clip, o);
