@@ -295,6 +295,10 @@ void handling(Named<FaceRows>& f) {
   // eyes on the road, and now and then on a mirror
   f["Drive"] = over(3, {{0, "focus", {.dart = 0.5}}, {0.7, "calm", {.look = V2{0.8, 0.3}}}, {0.9, "focus"}, {1.6, "calm", {.look = V2{-0.7, 0}}}, {1.8, "focus"}, {2.4, "whistle", {.amount = 0.7}}, {2.8, "calm"}});
   f["Ride"] = over(8, {{2.5, "grin"}, {4, "effort", {.amount = 0.5}}, {6, "shout", {.amount = 0.5}}, {6.6, "focus"}});
+}
+
+void working(Named<FaceRows>& f) {
+  // ---- tools and work ----
   f["Chop"] = stroke("effort");
   f["Mine"] = stroke("strain");
   f["Dig"] = {{{"strike", -0.1}, "effort", {.look = DOWN}}, {{"strike", 0.3}, "strain", {.amount = 0.7, .look = DOWN}}, {{"launch", 0.1}, "puff"}, {1.7, "focus", {.look = DOWN}}};
@@ -425,6 +429,7 @@ void fighting(Named<FaceRows>& f) {
 void fromAfar(Named<FaceRows>& f) {
   // ---- from a distance ----
   f["WandCast"] = {{0, "focus", FIXED}, {0.25, "stern", {.amount = 0.7, .ease = 0.2}}, {{"launch", -0.1}, "shout", {.ease = 0.04}}, {{"launch", 0.3}, "stern"}, {1.35, "calm"}};
+  // ---- ropes, wheels and water, and what is done with others ----
   f["Lead"] = over(1, {{0, "calm"}, {0.55, "content", {.amount = 0.4}}});
   f["ClimbRope"] = over(1, {{0, "effort", {.amount = 0.7, .look = V2{0, 0.6}, .dart = 0}}, {0.45, "strain", {.amount = 0.6, .look = V2{0, 0.5}, .dart = 0}}});
   f["Rappel"] = over(1, {{0, "focus", {.look = V2{-0.3, -0.6}, .dart = 0}}, {0.3, "effort", {.amount = 0.6, .look = V2{-0.2, -0.5}, .dart = 0}}, {0.5, "wary", {.look = V2{-0.2, -0.7}, .dart = 0}}});
@@ -477,6 +482,10 @@ void fromAfar(Named<FaceRows>& f) {
   f["Steer"] = over(1, {{0, "steady", {.amount = 0.4, .look = V2{0, 0.05}}}, {0.28, "calm", {.look = V2{0.1, 0.5}}}, {0.45, "steady", {.amount = 0.4, .look = V2{0, 0}}}, {0.72, "calm", {.look = V2{-0.4, 0}, .blink = true}}});
   f["Couch"] = over(8, {{0, "focus", {.amount = 0.8, .dart = 0}}, {3, "effort", {.amount = 0.6, .dart = 0}}, {5, "rage", {.amount = 0.5, .dart = 0}}});
   f["ShoulderFire"] = {{0, "focus", {.amount = 0.7, .dart = 0}}, {{"launch", -0.12}, "wince", {.amount = 0.7, .dart = 0}}, {{"launch", 0.4}, "steady", {.look = V2{0, 0.1}}}, {2.2, "calm"}};
+}
+
+void atLeisure(Named<FaceRows>& f) {
+  // ---- rites, play and the crafts ----
   f["SwingCenser"] = over(2, {{0, "peace", {.amount = 0.7, .look = V2{0, -0.2}}}, {1, "calm", {.look = V2{0.1, -0.3}, .blink = true}}});
   f["CastLots"] = {{0, "peace", {.amount = 0.8}}, {1.2, "focus", {.look = V2{0, -0.5}, .dart = 0}}, {2.5, "curious", {.look = V2{0, -0.7}}}, {3.95, "surprise", {.amount = 0.4, .look = V2{0.1, -0.7}, .dart = 0}}, {5.1, "stern", {.amount = 0.6, .look = V2{0, -0.6}}}};
   f["Shake"] = over(3, {{0, "smile", {.amount = 0.6}}, {1, "grin", {.amount = 0.5, .look = V2{0.3, 0.1}}}, {2, "peace", {.amount = 0.6, .blink = true}}});
@@ -527,6 +536,10 @@ void fromAfar(Named<FaceRows>& f) {
   f["Scry"] = over(1, {{0, "awe", {.amount = 0.5, .look = V2{0, -0.55}, .dart = 0}}, {0.4, "focus", {.look = V2{0, -0.6}, .dart = 0}}, {0.68, "wary", {.amount = 0.7, .look = V2{0, 0.1}}}, {0.92, "awe", {.amount = 0.4, .look = V2{0, -0.5}, .dart = 0}}});
   f["Dribble"] = over(1, {{0, "focus", {.amount = 0.8, .look = V2{0.3, 0}}}, {0.5, "wary", {.amount = 0.6, .look = V2{-0.3, 0.05}}}});
   f["Juggle"] = over(1, {{0, "focus", {.amount = 0.6, .look = V2{0, 0.45}, .dart = 0}}, {0.5, "amused", {.amount = 0.5, .look = V2{0, 0.45}, .dart = 0}}});
+}
+
+void shooting(Named<FaceRows>& f) {
+  // ---- throwing, shooting and casting ----
   f["Sling"] = {{0, "focus", FIXED}, {0.6, "effort", {.amount = 0.5, .ease = 0.3}}, {{"launch", -0.15}, "strain", {.ease = 0.05}}, {{"launch", 0.25}, "stern", {.look = V2{0, 0.2}, .dart = 0}}, {2.8, "calm"}};
   f["Lasso"] = {{0, "focus", FIXED}, {{"launch", -0.15}, "effort", {.ease = 0.05}}, {{"launch", 0.2}, "focus", {.look = V2{0, 0.1}, .dart = 0}}, {3.6, "strain", {.ease = 0.15}}, {4.8, "grin", {.amount = 0.6}}};
   f["ThrowHook"] = {{0, "focus", {.look = V2{-0.3, -0.4}, .dart = 0}}, {1.9, "effort", {.look = V2{0, 0.6}, .dart = 0}}, {{"launch", 0.25}, "focus", {.look = V2{0, 0.8}, .dart = 0}}, {3.8, "effort", {.amount = 0.6, .look = V2{0, 0.6}, .dart = 0}}, {4.7, "calm"}};
@@ -630,7 +643,7 @@ void kept(Named<FaceRows>& f) {
 const Named<FaceRows>& FACES() {
   static const Named<FaceRows> all = [] {
     Named<FaceRows> f;
-    standing(f), moving(f), telling(f), handling(f), fighting(f), fromAfar(f), kept(f);
+    standing(f), moving(f), telling(f), handling(f), working(f), fighting(f), fromAfar(f), atLeisure(f), shooting(f), kept(f);
     return f;
   }();
   return all;

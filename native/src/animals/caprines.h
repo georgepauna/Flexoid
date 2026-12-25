@@ -52,14 +52,16 @@ void hooves(Kit& k, double thin);
 
 /** How far along a muzzle a place is, once that is longer or shorter than it was drawn. */
 struct Along { double L = 1; double operator()(double v) const { return v < 0.09 ? v : 0.09 + (v - 0.09) * L; } };
+/** Any such way of its own. */
+using Reach = Fn<double(double v)>;
 /** `long_` the muzzle, `roman` how much its bridge bows out (under 0: dished), `wide` across, `jaw` how deep. */
 struct SkullOptions { double long_ = 1, roman = 0, wide = 1, jaw = 1, slope = 0, open = 0, dome = 1; };
 /** The wedge of the head, on the frame `h` at size `hs`. */
 Along skull(Kit& k, const HeadFrame& h, double hs, const SkullOptions& o);
 /** What is in the mouth: a tongue, and the front teeth, which these have only below. */
-void mouthful(Kit& k, const HeadFrame& h, double hs, const Along& z);
+void mouthful(Kit& k, const HeadFrame& h, double hs, const Reach& z);
 /** A beard: locks under the chin on the jaw. */
-void beard(Kit& k, const HeadFrame& h, double hs, const Along& z, double much);
+void beard(Kit& k, const HeadFrame& h, double hs, const Reach& z, double much);
 /**
  * The mouth from inside: red, with the rim of the lips dark, so that shut it is one line of ink. Says whether it was
  * that. (Whether a place is lip or mouth goes by which way it faces: by the triangles of the mesh the edge is a saw.)

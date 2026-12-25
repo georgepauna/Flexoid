@@ -251,11 +251,11 @@ void bring() {
       for (const auto& [ch, inset] : LINED)
         c.loft(ch, "torso", {
           .from = t.m("neckBase", -0.006),
-          .to = [&](double th) { return t.m("neckBase", 0.036 + 0.014 * near(th, BACK, 1.6)); },
+          .to = [&t](double th) { return t.m("neckBase", 0.036 + 0.014 * near(th, BACK, 1.6)); },
           .cols = 26,
           .steps = 5,
           .theta = V2{FRONT + 0.42, FRONT + 2 * PI - 0.42},
-          .offset = [&, inset = inset](double kk) { return k.gap - 0.006 - inset + 0.016 * kk * kk; },
+          .offset = [gap = k.gap, inset = inset](double kk) { return gap - 0.006 - inset + 0.016 * kk * kk; },
           .lipEnd = inset != 0 ? 0 : 0.005,
         });
       clasp(c, "clasp", k, 0.021);
@@ -280,14 +280,14 @@ void bring() {
       for (const auto& [ch, inset] : LINED)
         c.loft(ch, "torso", {
           .from = t.m("neckBase", -0.006),
-          .to = [&](double th) { return min(1, t.m("neckBase", 0.03 + 0.085 * pow(near(th, BACK, 1.9), 0.7) + 0.04 * near(th, BACK + 1.05, 0.4) + (c.torn() ? 0 : 0.04) * near(th, BACK - 1.05, 0.4))); },
+          .to = [&t, &c](double th) { return min(1, t.m("neckBase", 0.03 + 0.085 * pow(near(th, BACK, 1.9), 0.7) + 0.04 * near(th, BACK + 1.05, 0.4) + (c.torn() ? 0 : 0.04) * near(th, BACK - 1.05, 0.4))); },
           .cols = 34,
           .steps = 8,
           .theta = V2{FRONT + 0.5, FRONT + 2 * PI - 0.5},
-          .offset = [&, inset = inset](double kk) { return k.gap - 0.006 - inset + 0.05 * kk * kk; },
+          .offset = [gap = k.gap, inset = inset](double kk) { return gap - 0.006 - inset + 0.05 * kk * kk; },
           .lipEnd = inset != 0 ? 0 : 0.005,
           // (the neck ends where the head begins: the rest of its height is stood on top of that)
-          .warp = [&](Vec3& p, double kk, double th) { p.y += kk * kk * (0.075 * pow(near(th, BACK, 1.9), 0.7) + 0.035 * near(th, BACK + 1.05, 0.4) + (c.torn() ? 0 : 0.035) * near(th, BACK - 1.05, 0.4)) * c.d.hs; },
+          .warp = [&c](Vec3& p, double kk, double th) { p.y += kk * kk * (0.075 * pow(near(th, BACK, 1.9), 0.7) + 0.035 * near(th, BACK + 1.05, 0.4) + (c.torn() ? 0 : 0.035) * near(th, BACK - 1.05, 0.4)) * c.d.hs; },
         });
       clasp(c, "clasp", k, 0.017);
       chain(c, k, 0.024, 0.0024, 0.007);
@@ -305,7 +305,7 @@ void bring() {
       const Cloak k = cloak(c, "main", "lining", {.hemY = c.d.chestY - 0.02, .hemW = 0.2, .folds = 2, .foldDepth = 0.014, .lean = 0.07, .hemFn = [](double a) { return 1 - 0.1 * a * a; }, .ink = "ink"});
       // a tall stand-up collar, open at the throat
       const double open = 34 * DEG;
-      const auto stand = [&](double kk) { return k.gap - 0.008 + 0.026 * kk * kk; };
+      const auto stand = [gap = k.gap](double kk) { return gap - 0.008 + 0.026 * kk * kk; };
       c.loft("main", "torso", {
         .from = t.m("neckBase", 0.004),
         .to = t.m("neckMid", 0.02),
@@ -321,7 +321,7 @@ void bring() {
         .cols = 26,
         .steps = 5,
         .theta = V2{FRONT + open + 0.03, FRONT + 360 * DEG - open - 0.03},
-        .offset = [&](double kk) { return stand(lerp(0.15, 1, kk)) - 0.005; },
+        .offset = [=](double kk) { return stand(lerp(0.15, 1, kk)) - 0.005; },
         .flip = true,
       });
       // two toggles and a cord across the throat
@@ -427,11 +427,11 @@ void bring() {
       // deep ermine collar over the shoulders, with its black tails
       const auto pile = [](double th, double kk) { return 0.02 + 0.006 * noise1(th * 7 + kk * 4); };
       c.loft("fur", "torso", {
-        .from = [&](double th) { return k.edge(th) - 0.018 / t.length; },
+        .from = [lower = k.edge, &t](double th) { return lower(th) - 0.018 / t.length; },
         .to = t.m("neckBase", 0.016),
         .cols = 24,
         .steps = 6,
-        .warp = [&](Vec3& p, double kk, double th, double tt) { p = k.yoke(tt, th, pile(th, kk) * sqrt(max(0, sin(PI * kk))) - 0.004); },
+        .warp = [yoke = k.yoke, pile](Vec3& p, double kk, double th, double tt) { p = yoke(tt, th, pile(th, kk) * sqrt(max(0, sin(PI * kk))) - 0.004); },
       });
       Vec3 p, n;
       for (int i = 0; i < 11; i++) {

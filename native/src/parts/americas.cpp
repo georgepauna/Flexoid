@@ -361,7 +361,7 @@ void bringClothes() {
       const double L = leg.length, top = seat(c, "main", B), end = LEGEND(c), knee = leg.m("knee", 0.01);
       const Ease fold = creases(leg, knee, BACK, 0.003);
       const Fit off = [=, calf = leg.m("knee", 0.09)](double th, double t) { return B + 0.0035 * smoothstep(0.03, 0.2, t) + 0.004 * smoothstep(calf, end, t) + (t > 0 ? fold(th, t) : 0); };
-      trouserLegs(c, "main", [&](double sgn) { return c.torn() && sgn > 0 ? leg.m("knee", 0.2) : end; }, [=](double, double th, double t) { return off(th, t); }, 0.005, finer(leg, knee, 26, 0.14));
+      trouserLegs(c, "main", [torn = c.torn(), end, rag = leg.m("knee", 0.2)](double sgn) { return torn && sgn > 0 ? rag : end; }, [=](double, double th, double t) { return off(th, t); }, 0.005, finer(leg, knee, 26, 0.14));
       c.sides([&](Side side, double sgn, auto) {
         const Tube& tube = c.tube("leg", side);
         const double low = c.torn() && sgn > 0 ? leg.m("knee", 0.19) : end - 0.002, o = outer(sgn), hi = leg.m("hip", 0.09);
@@ -735,8 +735,8 @@ void bringTheRest() {
       struct Diamond { Str ch; int S; double lift; };
       for (const double mid : {-0.98, 0.0, 0.98}) for (const auto& [ch, S, lift] : List<Diamond>{{"band", 5, 0.0018}, {"figure", 3, 0.0026}, {"dark", 1, 0.0034}}) for (int i = -S + 1; i < S; i++) bar(mid, (S - abs(i)) * 0.105, 0.48 + (i - 0.5) * 0.034, 0.0342, ch, lift);
       // its upper edge folded over round the neck
-      c.loft("band", t, {.from = t.m("neckBase", -0.03), .to = t.m("neckBase", 0.012), .cols = 36, .steps = 5, .warp = [&](Vec3& p, double f, double th, double tt) { p = k.yoke(tt, th, 0.003 + 0.006 * sin(PI * f)); }, .tear = false});
-      for (const double s : {1, -1}) c.loft("dark", t, {.from = [&](double x) { return k.edge(x); }, .to = [&](double x) { return k.edge(x) + 0.022 / t.length; }, .cols = 14, .steps = 2, .theta = s > 0 ? V2{FRONT + 0.05, FRONT + 1.35} : V2{FRONT - 1.35, FRONT - 0.05}, .warp = [&](Vec3& p, double, double th, double tt) { p = k.yoke(tt, th, 0.0018); }, .tear = false});
+      c.loft("band", t, {.from = t.m("neckBase", -0.03), .to = t.m("neckBase", 0.012), .cols = 36, .steps = 5, .warp = [yoke = k.yoke](Vec3& p, double f, double th, double tt) { p = yoke(tt, th, 0.003 + 0.006 * sin(PI * f)); }, .tear = false});
+      for (const double s : {1, -1}) c.loft("dark", t, {.from = k.edge, .to = [edge = k.edge, L = t.length](double x) { return edge(x) + 0.022 / L; }, .cols = 14, .steps = 2, .theta = s > 0 ? V2{FRONT + 0.05, FRONT + 1.35} : V2{FRONT - 1.35, FRONT - 0.05}, .warp = [yoke = k.yoke](Vec3& p, double, double th, double tt) { p = yoke(tt, th, 0.0018); }, .tear = false});
       const Vec3 at = k.yoke(k.edge(FRONT) + 0.03 / t.length, FRONT, 0.006);
       const Skin& chest = c.rigid(Chest);
       if (!c.torn()) {

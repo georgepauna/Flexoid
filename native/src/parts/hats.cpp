@@ -134,13 +134,13 @@ void bring() {
       const double t0 = lineOf(c) - 0.04;
       const double GAP = gapOf(c, t0);
       // the stiffened front panels stand a little proud of the skull
-      const auto off = [&](double t, double theta) { return GAP + 0.006 * hs * smoothstep(75, 15, fromFront(theta)) * pow(sin(PI * clamp((t - t0) / (1 - t0), 0, 1)), 0.7); };
+      const auto off = [=](double t, double theta) { return GAP + 0.006 * hs * smoothstep(75, 15, fromFront(theta)) * pow(sin(PI * clamp((t - t0) / (1 - t0), 0, 1)), 0.7); };
       // the adjuster opening at the back
       const auto arch = [](double theta) {
         const double b = (180 - fromFront(theta)) / 24;
         return b < 1 ? 0.085 * pow(cos(b * 90 * DEG), 2) : 0;
       };
-      dome(c, "main", [&](double th) { return t0 + arch(th); }, [&](double, double th, double t) { return off(t, th); }, {}, 44, 16);
+      dome(c, "main", [=](double th) { return t0 + arch(th); }, [=](double, double th, double t) { return off(t, th); }, {}, 44, 16);
       hoop(c, "strap", t0 + 0.004, t0 + 0.028, GAP - 0.002, 0.001, 8, V2{BACK - 27 * DEG, BACK + 27 * DEG});
       c.loft("band", "head", {.from = t0 + 0.001, .to = t0 + 0.05, .cols = 32, .steps = 2, .offset = GAP - 0.004});
       // six panels: raised seams from the button down to the edge, an eyelet in each
@@ -192,8 +192,8 @@ void bring() {
       const double slack = 0.014 * hs;
       // the crown is gathered into darts at the top
       dome(c, "main", line - 0.06,
-           [&](double, double th, double t) { return GAP + 0.001 - 0.0035 * hs * smoothstep(0.86, 1, t) * pow(abs(cos(th * 2)), 3); },
-           [&](Vec3& p, double, double, double t) { p.y += slack * smoothstep(line + 0.06, 1, t); }, 36);
+           [=](double, double th, double t) { return GAP + 0.001 - 0.0035 * hs * smoothstep(0.86, 1, t) * pow(abs(cos(th * 2)), 3); },
+           [=](Vec3& p, double, double, double t) { p.y += slack * smoothstep(line + 0.06, 1, t); }, 36);
       // folded cuff, ribbed
       const int ribs = 40;
       c.loft("cuff", "head", {
@@ -201,7 +201,7 @@ void bring() {
         .to = line + 0.045,
         .cols = ribs * 2,
         .steps = 5,
-        .offset = [&](double k, double th) { return GAP + 0.002 + 0.0055 * sqrt(max(0, sin(PI * k))) + 0.0009 * hs * cos(th * ribs) * (k > 0.01 && k < 0.99 ? 1 : 0); },
+        .offset = [=](double k, double th) { return GAP + 0.002 + 0.0055 * sqrt(max(0, sin(PI * k))) + 0.0009 * hs * cos(th * ribs) * (k > 0.01 && k < 0.99 ? 1 : 0); },
       });
     },
   });
@@ -596,7 +596,7 @@ void bring() {
       const double cheek = head.m("eyes") + 0.05;
       // open-faced (barbute): the bowl dips to cheek plates either side of the face
       const anim::Curve edge = anim::curve({{0, brow}, {27, brow - 0.005}, {40, cheek}, {180, cheek}});
-      c.loft("main", "head", {.from = [&](double th) { return edge(fromFront(th)); }, .to = 1, .rows = 15, .cols = 36, .offset = gap, .lipStart = 0.006});
+      c.loft("main", "head", {.from = [=](double th) { return edge(fromFront(th)); }, .to = 1, .rows = 15, .cols = 36, .offset = gap, .lipStart = 0.006});
       const double bottom = max(d.chinY + 0.002 * hs, d.shoulderY + 0.074);
       curtain(c, "main", {
         .a0 = 37,
@@ -610,8 +610,8 @@ void bring() {
         .rigid = true,
       });
       // riveted brow band, and a nasal bar
-      const auto bt0 = [&](double th) { return edge(fromFront(th)) - 0.008; };
-      c.loft("trim", "head", {.from = bt0, .to = [&](double th) { return bt0(th) + 0.05; }, .cols = 40, .steps = 3, .offset = [&](double k) { return gap + 0.0015 + 0.0025 * sqrt(max(0, sin(PI * k))); }});
+      const auto bt0 = [=](double th) { return edge(fromFront(th)) - 0.008; };
+      c.loft("trim", "head", {.from = bt0, .to = [=](double th) { return bt0(th) + 0.05; }, .cols = 40, .steps = 3, .offset = [=](double k) { return gap + 0.0015 + 0.0025 * sqrt(max(0, sin(PI * k))); }});
       hats::rivets(c, "main", 16, [&](int i) -> V2 {
         const double th = FRONT + ((i + 0.5) / 16) * TAU;
         return {bt0(th) + 0.025, th};
@@ -692,7 +692,7 @@ void bring() {
       const double hs = c.d.hs;
       const Skin& hd = c.rigid(Head);
       const double t0 = c.t.head.m("hatLine") - 0.045;
-      const auto over = [&](double th, double t) { return hairOffsetAt(c, t, th) + 0.0015; };
+      const auto over = [&c](double th, double t) { return hairOffsetAt(c, t, th) + 0.0015; };
       hoop(c, "main", t0, t0 + 0.07, over, 0.002, 36);
       // knot and two tails at the back
       const double tk = t0 + 0.035;
@@ -801,7 +801,7 @@ void bring() {
       const double hs = c.d.hs;
       const Skin& hd = c.rigid(Head);
       const double tk = c.t.head.m("hatLine") - 0.03;
-      const auto over = [&](double th, double t) { return hairOffsetAt(c, t, th) + 0.0015; };
+      const auto over = [&c](double th, double t) { return hairOffsetAt(c, t, th) + 0.0015; };
       hoop(c, "strap", tk - 0.032, tk + 0.032, over, 0.002, 36);
       const double R = 0.0215;
       List<Vec3> rims;

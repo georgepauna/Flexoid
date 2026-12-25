@@ -37,6 +37,9 @@ void port(Sink& sink, const Vec3& pos, const Vec3& dir, double r, double len, co
 /** A strap round the back of the head at head t, from `a0` degrees either side of the front, lying on the hair. */
 void headStrap(Ctx& c, const Str& channel, double t, double a0, double halfW = 0.007);
 
+/** A blaster in its own frame (things.h): a slab-sided receiver with a charge window, a shrouded barrel and a raked grip. `lamp` is the channel its lights are in. */
+void blasterGun(Ctx& c, const Str& metal, const Str& grip, const Str& lamp, const Mat4& M, const Skin& skin);
+
 namespace scifi {
 /** A bevelled block lying on a surface (squarer than a pouch). */
 void block(Sink& sink, const Pt& at, const Vec3& up, double w, double h, double d, const Skin& skin, double square = 0.87);

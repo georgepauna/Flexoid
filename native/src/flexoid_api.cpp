@@ -122,7 +122,7 @@ Person madeOf(const std::string& config, const Making& how) {
   out.height = height ? *height : 1.75;
   out.surface = SURFACES[static_cast<int>(fx::surfaceKind(fx::resolveStyle(whole.style).surface))];
   {
-    // (measured on the first level, which is the finest)
+    // (measured on the first level that was asked for)
     const auto shown = fx::Flexoid::fromGameData(data);
     shown->object->traverse([&](fx::Object3D* o) {
       if (const auto* m = dynamic_cast<const fx::SkinnedMesh*>(o)) out.reach = fx::max(out.reach, fx::reachOf(*m, shown->bones[fx::Hips]));

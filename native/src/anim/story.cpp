@@ -2455,6 +2455,548 @@ void prayersAndManners(Named<ClipDef>& d) {
         p.foot(R, {.x = -0.09, .z = 0.04, .yaw = 20});
       };
     }()};
+
+  d["OpenDoor"] = {.label = "Open a door", .group = "Act", .duration = 2.6, .loop = false,
+    .fn = [] {
+      // the hand goes out to a handle at the height of the hip, presses it down, and the door is pushed away with the
+      // weight of the body behind the arm; the hand lets go as it swings, and the body comes back upright
+      const Curve to = curve({{0, 0}, {0.5, 1}, {1.75, 1}, {2.3, 0}, {2.6, 0}});
+      const Curve push = curve({{0, 0}, {0.8, 0}, {1.3, 1.05}, {1.5, 1}, {1.75, 1}, {2.3, 0}, {2.6, 0}});
+      return [=](Pose& p, double t) {
+        stand(p);
+        const double k = clamp(to(t), 0, 1), s = push(t), lead = push(t + 0.08), turn = pulse(t, 0.52, 0.68, 1.2, 1.5);
+        p.hips(0, -0.025 - 0.01 * k, 0.03 * k + 0.07 * lead, 3 * k + 4 * lead, 6 * k, 0);
+        weigh(p, 0.3 * k);
+        p.spine(5 * k + 5 * s, 8 * k + 4 * s, 0);
+        p.head(6 * k - 8 * s, -6 * k, 0);
+        p.arm(R, rest({.shrug = 3 * k, .wrist = V3{18 * turn, 0, 0}}));
+        p.reach(R, {.at = {0.1, -0.2 - 0.025 * turn, 0.36 + 0.16 * s}, .space = "body", .elbow = {0.6, -1, 0}, .roll = -70, .mix = k});
+        p.fingers(R, lerp(0.45, 0.85, smoothstep(0.3, 0.5, t) * (1 - smoothstep(1.7, 1.85, t))));
+        p.arm(L, mixArm(REST, {.raise = -64, .swing = -16, .twist = -6, .elbow = 34}, k));
+        p.foot(L, {.x = 0.07, .z = 0.07, .yaw = 10});
+        p.foot(R, {.x = -0.07, .z = -0.06, .yaw = 16});
+      };
+    }()};
+
+  d["Text"] = {.label = "Write a message on a phone", .group = "Talk", .duration = 6, .loop = true,
+    .fn = [] {
+      const auto weight = shifts(6, {{3.3, -0.4}, {5.7, 0.4}});
+      const Curve away = curve({{0, 0}, {0.76, 0}, {0.82, 1}, {0.92, 1}, {0.99, 0}, {1, 0}});
+      return [=](Pose& p, double, double u) {
+        // a phone on the fingers before the chest and the head down over it: the thumb goes in a burst, stops while what
+        // came back is read, and goes again; the weight is on one leg, as it is for anybody who is somewhere else
+        stand(p);
+        const double b = breath(u, 2), look = away(u), tap = max(0, sin(u * TAU * 15)) * pulse(u, 0.04, 0.1, 0.5, 0.56), read = pulse(u, 0.58, 0.68, 0.9, 0.98);
+        p.hips(0, -0.02, 0, 0, 0, 0);
+        p.spine(6 - 1.3 * b - 2 * look, 5 * look, 0);
+        // (what was read makes it look up, at nothing)
+        p.head(27 - 4 * read - 19 * look, -4 + 16 * look, 0);
+        shiftWith(p, weight(u));
+        p.arm(R, rest({.shrug = 2, .wrist = V3{-14, 0, 0}}));
+        p.reach(R, {.at = {0.03, 0.06, 0.27}, .elbow = {0.5, -1, 0}, .roll = 78});
+        p.fingers(R, 0.3, 0.26, 0.25 + 0.35 * tap);
+        p.arm(L, rest({.raise = -66 - b, .elbow = 34}));
+      };
+    }()};
+
+  d["Umbrella"] = {.label = "Under an umbrella", .group = "Act", .duration = 6, .loop = true,
+    .fn = [] {
+      const auto look = looks(6, {{1.0, -12, -2}, {2.9, 13, 9}, {4.7, 2, 0}});
+      const auto weight = shifts(6, {{2.2, 0.4}, {5.2, -0.3}});
+      return [=](Pose& p, double, double u) {
+        // the handle in the right fist before the chest, the shaft leant in over the shoulder so that the canopy is over
+        // the head; a look out from under it at the sky, and the canopy tipped a little to the weather
+        stand(p);
+        const double a = sin(u * TAU), b = breath(u, 2), out = pulse(u, 0.5, 0.62, 0.78, 0.92);
+        shiftWith(p, weight(u));
+        p.spine(1 - 1.3 * b, 0, 0);
+        p.head(-2, 0, 0);
+        lookWith(p, look(u), 0.25);
+        p.arm(R, rest({.shrug = 3}));
+        const V3 lean{0.15 + 0.02 * a, 1, -0.13 + 0.03 * out};
+        p.reach(R, {.at = {0.1, -0.07 + 0.005 * b, 0.25}, .space = "body", .point = "grip", .along = {-lean[0], lean[1], lean[2]}, .elbow = {0.4, -1, -0.1}});
+        p.grip(R, {.up = lean, .fwd = {0, 0.13, 1}});
+        p.fingers(R, 1);
+      };
+    }()};
+}
+
+void fighting(Named<ClipDef>& d) {
+  d["Guard"] = {.label = "Guard", .group = "Fight", .duration = 2.4, .loop = true,
+    .fn = [](Pose& p, double, double u) {
+      // light on the feet: the knees give and come back, the weight rocks between the feet, the fists ride it and the head is never quite where it was
+      guardArmed(p, 0, 0);
+      const PerHand<V3> go = lively(p, u);
+      p.reach(L, {.at = {GUARD_L[0] + go.L[0], GUARD_L[1] + go.L[1], GUARD_L[2] + go.L[2]}, .space = "body", .elbow = {0.3, -1, 0}});
+      p.reach(R, {.at = {GUARD_R[0] + go.R[0], GUARD_R[1] + go.R[1], GUARD_R[2] + go.R[2]}, .space = "body", .elbow = {0.4, -1, 0}});
+    },
+    .body = 0};  // (`lively` is the whole of it)
+
+  d["Punch"] = {.label = "Punch", .group = "Fight", .duration = 0.8, .loop = false,
+    .fn = [] {
+      // a dip back, the rear hand driven straight through from the hip and the back foot over a short slide of the front one, held, and back to guard
+      const Curve k = curve({{0, 0}, {0.13, -0.25}, {0.26, 1.08}, {0.34, 1}, {0.46, 0.88}, {0.8, 0}});
+      // the hips turn first and carry the weight forward, the shoulders a frame after, the fist last
+      const Curve body = curve({{0, 0}, {0.09, -0.22}, {0.25, 1.04}, {0.36, 1}, {0.5, 0.85}, {0.8, 0}});
+      return [=](Pose& p, double t) {
+        const double v = k(t);
+        const double c = clamp(v, 0, 1), load = 0.6 * clamp(-v / 0.25, 0, 1);
+        const double h = body(t), hc = clamp(h, 0, 1), sh = body(t - 0.025);
+        const auto [out, up] = stepped(t, 0.08, 0.22, 0.025);
+        const auto [home, up2] = stepped(t, 0.5, 0.72, 0.03);
+        guard(p, 0, 0);
+        p.hips(-0.012 * load, -0.1 - 0.045 * hc - 0.025 * load, 0.075 * h, 6 + 6 * hc, -28 + 50 * h, 0);
+        p.spine(10 + 4 * hc, -10 + 33 * sh, 5 * sh);
+        // the chin goes down behind the shoulder
+        p.head(4 + 3 * hc, 34 - (50 * h + 33 * sh) * 0.88, -4 * sh);
+        p.arm(R, rest({.shrug = 6 + 8 * c}));
+        p.reach(R, {.at = mix3(mix3(GUARD_R, {0.17, -0.06, 0.2}, load), {0.03, 0.14, 0.78}, c), .space = "body", .elbow = {0.4, -1, 0}, .roll = -80 * c});
+        p.reach(L, {.at = mix3(GUARD_L, {0.1, 0.12, 0.16}, clamp(sh, 0, 1)), .space = "body", .elbow = {0.3, -1, 0}});
+        p.foot(L, {.x = 0.04, .y = up + up2, .z = 0.22 + 0.09 * (out - home), .yaw = 0});
+        p.foot(R, {.x = -0.06, .z = -0.24, .pitch = 16 + 30 * hc, .yaw = 50 - 34 * hc});
+      };
+    }()};
+
+  d["Kick"] = {.label = "Kick", .group = "Fight", .duration = 1, .loop = false,
+    .fn = [] {
+      const Curve up = curve({{0, 0}, {0.07, 0}, {0.24, 1}, {0.62, 1}, {0.86, 0}, {1, 0}});         // knee brought up
+      const Curve over = curve({{0, 0}, {0.16, 1}, {0.7, 1}, {1, 0}});                                // the weight is on the other leg before the foot leaves, and stays until it is back
+      const Curve ext = curve({{0, 0}, {0.26, 0}, {0.38, 1.05}, {0.46, 1}, {0.58, 0.15}, {1, 0}});  // and the foot snapped out
+      return [=](Pose& p, double t) {
+        stand(p);
+        const double k = up(t);
+        const double e = ext(t);
+        const double w = over(t);
+        // weight over the standing leg, leaning away from the kick; the hips go into it and the knee of the standing leg gives as it lands
+        p.hips(0.08 * w, -0.03 - 0.02 * w - 0.02 * e, -0.07 * e, -9 * e - 2 * k, 6 * w + 8 * e, -4 * w);
+        p.spine(-10 * e + 6 * k * (1 - e), -10 * e, 3 * w);
+        p.head(9 * e, 0, 0);
+        p.arm(L, mixArm(REST, {.raise = -40, .swing = 26 + 10 * e, .twist = 30, .elbow = 100}, w));
+        p.arm(R, mixArm(REST, {.raise = -46, .swing = -30 * e + 14, .twist = 30, .elbow = 96 - 30 * e}, over(t - 0.03)));
+        p.fingers(both, lerp(0.45, 1, w));
+        p.foot(L, {.x = 0.06, .z = 0.02, .yaw = 18});
+        p.foot(R, {.x = -0.06, .y = 0.44 * k + 0.13 * e, .z = -0.02 + 0.25 * k + 0.6 * e, .pitch = 34 * k * (1 - e) - 8 * e, .yaw = 14});
+      };
+    }()};
+
+  d["Block"] = {.label = "Block", .group = "Fight", .duration = 2.4, .loop = true,
+    .fn = [] {
+      // braced behind crossed forearms, the chin tucked: the weight set and set again from foot to foot, the arms drawn in
+      // tighter as it goes down, and once let open a hand's breadth to see what is coming
+      const Curve peek = curve({{0, 0}, {0.52, 0}, {0.6, 1}, {0.72, 1}, {0.82, 0}, {1, 0}});
+      return [=](Pose& p, double, double u) {
+        const double a = u * TAU, k = peek(u), tight = 0.5 - 0.5 * cos(2 * a - 0.6), b = breath(u, 3);
+        p.hips(0.012 * sin(a), -0.14 - 0.018 * tight + 0.012 * k, -0.05 + 0.024 * sin(a - 0.5), 8 + 2 * tight, -14, 1.5 * sin(a));
+        p.spine(14 + 3 * tight - 5 * k + b, -6, -2 * sin(a));
+        p.head(12 + 2 * tight - 9 * k, 20 + 2 * sin(a - 0.4), 0);
+        p.arm(L, rest({.shrug = 10 + 3 * tight - 3 * k}));
+        p.arm(R, rest({.shrug = 12 + 3 * tight - 3 * k}));
+        p.reach(L, {.at = {-0.04 + 0.035 * k, 0.31 - 0.03 * k, 0.27 - 0.01 * tight}, .space = "body", .elbow = {0.5, -1, 0.1}});
+        p.reach(R, {.at = {-0.025 + 0.02 * k, 0.255 - 0.055 * k, 0.31 - 0.01 * tight + 0.01 * k}, .space = "body", .elbow = {0.5, -1, 0.1}});
+        p.fingers(both, 1);
+        p.foot(L, {.x = 0.06, .z = 0.16, .yaw = 6});
+        p.foot(R, {.x = -0.08, .z = -0.2, .pitch = 10 + 5 * sin(a), .yaw = 44});
+      };
+    }(),
+    .body = 0};
+
+  d["Hit"] = {.label = "Hit", .group = "Fight", .duration = 0.7, .loop = false,
+    .fn = [] {
+      // the chest takes it and is gone at once; the hips are dragged after, and are back over the front foot before the other steps in
+      const Curve k = curve({{0, 0}, {0.09, 1.15}, {0.2, 1}, {0.34, 0.75}, {0.7, 0}});
+      const Curve hip = curve({{0, 0}, {0.14, 1.08}, {0.24, 1}, {0.34, 0.7}, {0.5, 0.12}, {0.7, 0}});
+      return [=](Pose& p, double t) {
+        stand(p);
+        const double v = k(t), h = hip(t);
+        const double c = clamp(v, 0, 1);
+        const auto [back, up] = stepped(t, 0, 0.15, 0.06);
+        const auto [home, up2] = stepped(t, 0.46, 0.67, 0.05);
+        // knocked back and round by a blow to the shoulder, a foot thrown out behind to stay up
+        p.hips(0.03 * h + 0.075 * pulse(t, 0.34, 0.47, 0.6, 0.7), -0.03 - 0.05 * clamp(h, 0, 1), -0.12 * h, -10 * h, 16 * h, 4 * h);
+        p.spine(-18 * v, 22 * v, 6 * v);
+        p.head(-16 * k(t - 0.04) + 10 * pulse(t, 0, 0.05, 0.06, 0.16), 20 * k(t - 0.04), 8 * v);
+        // the arms are left behind by the trunk and come after it, the one on the side that was hit first
+        p.arm(L, mixArm(REST, {.raise = -42, .swing = 4, .twist = 10, .elbow = 54}, clamp(k(t - 0.03), 0, 1)));
+        p.arm(R, mixArm(REST, {.raise = -44, .swing = -30, .twist = 0, .elbow = 70}, clamp(k(t - 0.06), 0, 1)));
+        p.fingers(both, lerp(0.45, 0.15, c));
+        p.foot(R, {.x = -0.07, .y = up + up2, .z = -0.02 - 0.22 * (back - home), .yaw = 24});
+      };
+    }()};
+
+  d["HitHead"] = {.label = "Hit: head", .group = "Fight", .duration = 0.75, .loop = false,
+    .fn = [] {
+      const Curve k = curve({{0, 0}, {0.07, 1.2}, {0.16, 1}, {0.32, 0.7}, {0.75, 0}});
+      // the head goes first, the chest is pulled after it, the hips last; they are back over the front foot before the other steps in
+      const Curve hip = curve({{0, 0}, {0.16, 1.06}, {0.26, 1}, {0.36, 0.7}, {0.52, 0.12}, {0.75, 0}});
+      return [=](Pose& p, double t) {
+        stand(p);
+        const double v = k(t), tr = k(t - 0.04), h = hip(t);
+        const double c = clamp(tr, 0, 1);
+        const auto [back, up] = stepped(t, 0.02, 0.18, 0.05);
+        const auto [home, up2] = stepped(t, 0.5, 0.71, 0.04);
+        // the head thrown back and round by a blow to the jaw, the trunk after it and a foot back to stay up
+        p.hips(-0.02 * h - 0.075 * pulse(t, 0.38, 0.51, 0.64, 0.74), -0.03 - 0.055 * clamp(h, 0, 1), -0.115 * h, -7 * h, -14 * h, -4 * h);
+        p.spine(-13 * tr + 7 * pulse(t, 0.18, 0.34, 0.42, 0.7), -13 * tr, -6 * tr);
+        p.head(-26 * v, -30 * v, -12 * v);
+        p.arm(L, mixArm(REST, {.raise = -40, .swing = -4, .twist = 0, .elbow = 46}, clamp(k(t - 0.07), 0, 1)));
+        p.arm(R, mixArm(REST, {.raise = -34, .swing = -30, .twist = 0, .elbow = 58}, clamp(k(t - 0.1), 0, 1)));
+        p.fingers(both, lerp(0.45, 0.2, c));
+        p.foot(L, {.x = 0.07, .y = up + up2, .z = 0.02 - 0.27 * (back - home), .yaw = 22});
+        // the other knee gives inwards, and its heel comes off the ground as the body goes over the back foot
+        p.foot(R, {.x = -0.07, .z = -0.02, .pitch = 26 * clamp(h, 0, 1), .yaw = 14 + 6 * h});
+      };
+    }()};
+
+  d["HitGut"] = {.label = "Hit: body", .group = "Fight", .duration = 0.95, .loop = false,
+    .fn = [] {
+      const Curve k = curve({{0, 0}, {0.1, 1.15}, {0.22, 1}, {0.5, 0.85}, {0.95, 0}});
+      return [=](Pose& p, double t) {
+        stand(p);
+        const double v = k(t), sp = k(t - 0.03);
+        const double c = clamp(v, 0, 1);
+        // folded over a blow to the belly: the hips go back, the knees give, the trunk comes down over it, the head and the hands a moment after
+        p.hips(0, -0.03 - 0.08 * c, -0.1 * v, 12 * v, 0, 0);
+        p.spine(30 * sp, 3 * sp, 0);
+        p.head(12 * k(t - 0.07) - 8 * pulse(t, 0, 0.05, 0.06, 0.18), 0, 3 * sp);
+        p.arm(L, rest({.shrug = 8 * c})).arm(R, rest({.shrug = 10 * c}));
+        p.reach(R, {.at = {0.05, 0.1, 0.17}, .space = "hips", .elbow = {1, -0.5, -0.2}, .mix = clamp(k(t - 0.05), 0, 1)});
+        p.reach(L, {.at = {0.03, 0.06, 0.18}, .space = "hips", .elbow = {1, -0.5, -0.2}, .mix = clamp(k(t - 0.09), 0, 1)});
+        p.fingers(both, lerp(0.45, 0.3, c));
+      };
+    }()};
+
+  d["Stagger"] = {.label = "Stagger", .group = "Fight", .duration = 1.4, .loop = false,
+    .fn = [] {
+      // the chest is pushed back at once; the hips are carried after it over two steps, and brought back over two more
+      const Curve k = curve({{0, 0}, {0.09, 1.15}, {0.24, 1}, {0.7, 0.6}, {1.4, 0}});
+      const Curve hip = curve({{0, 0}, {0.2, 0.62}, {0.42, 1.05}, {0.56, 1}, {0.76, 0.86}, {1.02, 0.34}, {1.3, 0}, {1.4, 0}});
+      return [=](Pose& p, double t) {
+        stand(p);
+        const double v = k(t), h = hip(t);
+        const double c = clamp(v, 0, 1);
+        // each foot moves only while it is up: right back, left back, then left home and right home, the weight on the other each time
+        const auto [r1, ry1] = stepped(t, 0.02, 0.2, 0.06);
+        const auto [l1, ly1] = stepped(t, 0.24, 0.44, 0.05);
+        const auto [l2, ly2] = stepped(t, 0.72, 0.96, 0.04);
+        const auto [r2, ry2] = stepped(t, 1.04, 1.28, 0.05);
+        // shoved in the chest: thrown back onto the heels, the arms out in front for balance, two steps to catch it
+        p.hips(-0.11 * pulse(t, 0.12, 0.25, 0.4, 0.5) - 0.07 * pulse(t, 0.58, 0.72, 0.92, 1.02) + 0.07 * pulse(t, 0.96, 1.05, 1.24, 1.36), -0.03 - 0.06 * clamp(h, 0, 1), -0.27 * h, -14 * v, -9 * h, 0);
+        p.spine(-18 * v + 14 * pulse(t, 0.3, 0.55, 0.7, 1.0), 9 * h, 6 * pulse(t, 0.1, 0.24, 0.32, 0.5) - 6 * pulse(t, 0.36, 0.5, 0.6, 0.84));
+        p.head(-8 * k(t - 0.05) + 12 * pulse(t, 0, 0.05, 0.07, 0.2), 0, 0);
+        // the arms are left where they were as the chest goes, and come up in front to keep it from going over
+        p.arm(L, mixArm(REST, {.raise = -12, .swing = 36, .twist = 0, .elbow = 36}, clamp(k(t - 0.05), 0, 1)));
+        p.arm(R, mixArm(REST, {.raise = -22, .swing = 28, .twist = 0, .elbow = 44}, clamp(k(t - 0.08), 0, 1)));
+        p.fingers(both, lerp(0.45, 0.1, c));
+        p.foot(R, {.x = -0.07, .y = ry1 + ry2, .z = -0.02 - 0.4 * (r1 - r2), .yaw = 24});
+        p.foot(L, {.x = 0.07, .y = ly1 + ly2, .z = 0.02 - 0.27 * (l1 - l2), .yaw = 18});
+      };
+    }()};
+
+  d["Stumble"] = {.label = "Stumble", .group = "Fight", .duration = 1.4, .loop = false,
+    .fn = [] {
+      // struck from behind: the chest is thrown forward, the hips are carried after it over two steps and brought back over two more
+      const Curve k = curve({{0, 0}, {0.09, 1.15}, {0.24, 1}, {0.7, 0.6}, {1.4, 0}});
+      const Curve hip = curve({{0, 0}, {0.2, 0.62}, {0.42, 1.05}, {0.56, 1}, {0.76, 0.86}, {1.02, 0.34}, {1.3, 0}, {1.4, 0}});
+      return [=](Pose& p, double t) {
+        stand(p);
+        const double v = k(t), h = hip(t);
+        const double c = clamp(v, 0, 1);
+        // each foot moves only while it is up: right forward, left forward, then left home and right home, the weight on the other each time
+        const auto [r1, ry1] = stepped(t, 0.02, 0.2, 0.06);
+        const auto [l1, ly1] = stepped(t, 0.24, 0.44, 0.05);
+        const auto [l2, ly2] = stepped(t, 0.72, 0.96, 0.04);
+        const auto [r2, ry2] = stepped(t, 1.04, 1.28, 0.05);
+        p.hips(-0.11 * pulse(t, 0.12, 0.25, 0.4, 0.5) - 0.07 * pulse(t, 0.58, 0.72, 0.92, 1.02) + 0.07 * pulse(t, 0.96, 1.05, 1.24, 1.36), -0.03 - 0.06 * clamp(h, 0, 1), 0.29 * h, 15 * v, 8 * h, 0);
+        p.spine(23 * v - 9 * pulse(t, 0.3, 0.55, 0.7, 1.0), -8 * h, 6 * pulse(t, 0.1, 0.24, 0.32, 0.5) - 6 * pulse(t, 0.36, 0.5, 0.6, 0.84));
+        // the head is left behind for a moment, then looks at the ground coming up
+        p.head(10 * k(t - 0.05) - 14 * pulse(t, 0, 0.05, 0.07, 0.2), 0, 0);
+        // the arms go out in front and wide, for whatever is there to fall on
+        p.arm(L, mixArm(REST, {.raise = -16, .swing = 26, .twist = 0, .elbow = 24}, clamp(k(t - 0.05), 0, 1)));
+        p.arm(R, mixArm(REST, {.raise = -28, .swing = 18, .twist = 0, .elbow = 20}, clamp(k(t - 0.08), 0, 1)));
+        p.fingers(both, lerp(0.45, 0.05, c));
+        p.foot(R, {.x = -0.07, .y = ry1 + ry2, .z = -0.02 + 0.44 * (r1 - r2), .yaw = 24});
+        p.foot(L, {.x = 0.07, .y = ly1 + ly2, .z = 0.02 + 0.29 * (l1 - l2), .yaw = 18});
+      };
+    }()};
+
+  d["StaggerSide"] = {.label = "Stagger aside", .group = "Fight", .duration = 1.4, .loop = false,
+    .fn = [] {
+      // struck on its right side: thrown to its left (mirrored for the other side), caught with the left foot out wide and the right brought after it
+      const Curve k = curve({{0, 0}, {0.09, 1.15}, {0.24, 1}, {0.7, 0.6}, {1.4, 0}});
+      const Curve hip = curve({{0, 0}, {0.2, 0.62}, {0.42, 1.05}, {0.56, 1}, {0.76, 0.86}, {1.02, 0.34}, {1.3, 0}, {1.4, 0}});
+      return [=](Pose& p, double t) {
+        stand(p);
+        const double v = k(t), h = hip(t);
+        const double c = clamp(v, 0, 1);
+        // left out, right after it, then right home and left home: a foot moves only while it is up
+        const auto [l1, ly1] = stepped(t, 0.02, 0.2, 0.06);
+        const auto [r1, ry1] = stepped(t, 0.24, 0.44, 0.05);
+        const auto [r2, ry2] = stepped(t, 0.72, 0.96, 0.04);
+        const auto [l2, ly2] = stepped(t, 1.04, 1.28, 0.05);
+        p.hips(0.2 * h + 0.17 * pulse(t, 0.14, 0.25, 0.4, 0.5) + 0.06 * pulse(t, 0.58, 0.72, 0.92, 1.02) - 0.15 * pulse(t, 0.96, 1.05, 1.24, 1.36), -0.03 - 0.05 * clamp(h, 0, 1), 0, 2 * v, 0, -9 * v);
+        p.spine(4 * v, 0, -14 * v + 9 * pulse(t, 0.3, 0.55, 0.7, 1.0));
+        p.head(0, 0, 9 * k(t - 0.05) - 12 * pulse(t, 0, 0.05, 0.07, 0.2));
+        // the arm on the side it is going to is flung out over the ground, the other comes up across
+        p.arm(L, mixArm(REST, {.raise = 36, .swing = 8, .twist = 0, .elbow = 26}, clamp(k(t - 0.05), 0, 1)));
+        p.arm(R, mixArm(REST, {.raise = 22, .swing = 12, .twist = 0, .elbow = 48}, clamp(k(t - 0.08), 0, 1)));
+        p.fingers(both, lerp(0.45, 0.1, c));
+        p.foot(L, {.x = 0.07 + 0.32 * (l1 - l2), .y = ly1 + ly2, .z = 0.02, .yaw = 22});
+        p.foot(R, {.x = -0.07 + 0.2 * (r1 - r2), .y = ry1 + ry2, .z = -0.02, .yaw = 20});
+      };
+    }()};
+
+  d["Shove"] = {.label = "Shove", .group = "Fight", .duration = 1.0, .loop = false,
+    .fn = [] {
+      // the hands come up to the chest unhurried; it is the push that is fast
+      const Curve k = curve({{0, 0}, {0.19, -0.3}, {0.3, 1.06}, {0.42, 1}, {1.0, 0}});
+      // the body starts first and is still going forward as the hands land
+      const Curve body = curve({{0, 0}, {0.15, -0.3}, {0.36, 1.04}, {0.5, 1}, {1.0, 0}});
+      return [=](Pose& p, double t) {
+        stand(p);
+        const double v = k(t), h = body(t);
+        const double c = clamp(v, 0, 1);
+        const double on = pulse(t, 0, 0.22, 0.6, 0.95);
+        // both palms drawn back to the chest and thrown out, the weight behind them: off the rear foot, which is left on its toes
+        p.hips(0, -0.05 - 0.09 * clamp(-h, 0, 1) - 0.02 * clamp(h, 0, 1), 0.12 * h, 12 * h, 4 * h, 0);
+        p.spine(14 * h - 5 * pulse(t, 0.26, 0.32, 0.4, 0.6), 0, 0);
+        p.head(-10 * c, -4 * h, 0);
+        p.arm(L, rest({.shrug = 6 * on + 5 * c, .wrist = V3{-50 * on, 0, 0}}));
+        p.arm(R, rest({.shrug = 6 * on + 7 * c, .wrist = V3{-50 * on, 0, 0}}));
+        p.reach(L, {.at = {0.1, 0.05, 0.22 + 0.29 * k(t - 0.015)}, .space = "body", .elbow = {0.6, -1, 0}, .roll = -85, .mix = on});
+        p.reach(R, {.at = {0.1, 0.07, 0.22 + 0.3 * v}, .space = "body", .elbow = {0.7, -1, 0}, .roll = -85, .mix = on});
+        p.foot(R, {.x = -0.06, .z = -0.02, .pitch = 30 * clamp(h, 0, 1), .yaw = 14});
+        p.fingers(both, lerp(0.45, 0.05, on));
+      };
+    }()};
+
+  d["Tackle"] = {.label = "Tackle", .group = "Fight", .duration = 1.6, .loop = false,
+    .fn = [] {
+      // down onto the back foot, and off it with one long step: the shoulder arrives low with all the weight behind it and
+      // the arms close round what it has hit; then back up off the front foot, which comes home last
+      const Curve drive = curve({{0, 0}, {0.2, -0.16}, {0.36, 0.3}, {0.52, 0.96}, {0.68, 1.03}, {0.88, 0.94}, {1.16, 0.12}, {1.6, 0}});
+      const Curve low = curve({{0, 0}, {0.2, 0.62}, {0.5, 1.03}, {0.66, 1}, {0.88, 0.86}, {1.2, 0.3}, {1.6, 0}});
+      // the arms are thrown open on the way in and shut as the shoulder lands
+      const Curve wrap = curve({{0, 0}, {0.24, 0.25}, {0.42, 0.55}, {0.54, 1.05}, {0.66, 1}, {0.92, 1}, {1.28, 0.2}, {1.6, 0}});
+      const auto body = late(low, 0.03), neck = late(low, 0.06), across = late(drive, 0.02), wrapR = late(wrap, 0.02);
+      return [=](Pose& p, double t) {
+        stand(p);
+        const double d = drive(t), dc = clamp(d, 0, 1), l = low(t), w = wrap(t), wc = clamp(w, 0, 1), open = pulse(t, 0.12, 0.28, 0.4, 0.54);
+        // the front foot moves only while it is up, and the weight is on the other while it is
+        const auto [out, outY] = stepped(t, 0.24, 0.5, 0.06);
+        const auto [home, homeY] = stepped(t, 1.22, 1.5, 0.05);
+        p.hips(-0.05 * pulse(t, 0.06, 0.22, 0.46, 0.58) - 0.05 * pulse(t, 1.1, 1.22, 1.48, 1.58), -0.03 - 0.21 * l, 0.38 * d, 30 * l, 14 * dc, 0);
+        p.spine(24 * body(t), 12 * clamp(across(t), 0, 1), 0);
+        // the head goes past on the outside, and the eyes stay on where it is going
+        p.head(-34 * neck(t) + 6 * settle(t - 0.54, 3, 7), -12 * dc, -8 * dc);
+        p.arm(L, rest({.shrug = 10 * wc})).arm(R, rest({.shrug = 14 * wc}));
+        p.reach(L, {.at = {lerp(0.34, 0.1, wc) + 0.12 * open, -0.07, lerp(0.2, 0.46, wc)}, .space = "body", .elbow = {1, -0.5, 0}, .roll = -40, .mix = clamp(w / 0.25, 0, 1)});
+        p.reach(R, {.at = {lerp(0.34, 0.08, wc) + 0.12 * open, -0.12, lerp(0.22, 0.5, wc)}, .space = "body", .elbow = {1, -0.5, 0}, .roll = -40, .mix = clamp(wrapR(t) / 0.25, 0, 1)});
+        p.fingers(both, lerp(0.45, 0.2, open) + 0.3 * wc * (1 - open));
+        p.foot(L, {.x = 0.08, .y = outY + homeY, .z = 0.02 + 0.6 * (out - home), .yaw = 8});
+        p.foot(R, {.x = -0.08, .z = -0.04, .pitch = 38 * clamp(d, 0, 1), .yaw = 30});
+      };
+    }()};
+
+  d["Duck"] = {.label = "Duck", .group = "Fight", .duration = 0.9, .loop = false,
+    .fn = [] {
+      const Curve up = curve({{0, 1}, {0.52, 1}, {0.66, 0.8}, {0.84, 0.1}, {0.9, 0}});
+      // the head and the shoulders are pulled in at once; the body can only fall after them
+      const Curve tuck = curve({{0, 0}, {0.12, 1}, {0.5, 1}, {0.9, 0}});
+      return [=](Pose& p, double t) {
+        stand(p);
+        const double c = dropped(t, 0.3) * up(t), tk = tuck(t);
+        // dropped under a high blow, the legs let go and the fall caught low, fists up, eyes still on whoever threw it
+        p.hips(0, -0.03 - 0.46 * c - 0.02 * settle(t - 0.3, 3, 9), -0.1 * c, 20 * c, 0, 0);
+        p.spine(14 * tk + 26 * c, 0, 0);
+        p.head(14 * tk - 48 * c, 0, 0);
+        p.arm(L, rest({.shrug = 14 * tk})).arm(R, rest({.shrug = 14 * tk}));
+        // (the fists stay before the face as the trunk folds over them: held where they were, they would be in the neck)
+        p.reach(L, {.at = {0.02, 0.2 - 0.1 * c, 0.22 + 0.15 * c}, .space = "body", .elbow = {0.5, -1, 0.1}, .mix = smoothstep(0, 0.2, t) * smoothstep(0.9, 0.6, t)});
+        p.reach(R, {.at = {0.02, 0.16 - 0.1 * c, 0.26 + 0.15 * c}, .space = "body", .elbow = {0.5, -1, 0.1}, .mix = smoothstep(0.03, 0.24, t) * smoothstep(0.9, 0.6, t)});
+        p.fingers(both, lerp(0.45, 0.9, c));
+      };
+    }()};
+
+  d["HandsUp"] = {.label = "Hands up", .group = "Feel", .duration = 3.2, .loop = false,
+    .fn = [] {
+      const Curve k = curve({{0, 0}, {0.35, 1.08}, {0.5, 1}, {2.6, 1}, {3.2, 0}});
+      return [=](Pose& p, double t) {
+        stand(p);
+        const double v = k(t);
+        const double c = clamp(v, 0, 1);
+        // both open hands up beside the head, a little back from whatever is pointed this way
+        p.hips(0, -0.03, -0.03 * c, -3 * c, 0, 0);
+        const double br = sin(t * TAU * 0.6) * c;
+        p.spine(-5 * v + 1.2 * br, 0, 1.5 * c);
+        p.head(-4 * c, 0, -2 * c);
+        // not twins: the left comes up a moment after the right and stops a little lower; both ride the breath, and tremble
+        const double cl = clamp(k(t - 0.05), 0, 1);
+        p.arm(R, rest({.shrug = 12 * c + 1.5 * br}));
+        p.arm(L, rest({.shrug = 10 * cl + 1.5 * br}));
+        p.reach(R, {.at = {0.25, 0.34 + 0.006 * sin(t * TAU * 3) + 0.006 * br, 0.08}, .space = "body", .elbow = {0.4, -1, 0}, .roll = -85, .mix = c});
+        p.reach(L, {.at = {0.27, 0.31 + 0.006 * sin(t * TAU * 3 + 1.3) + 0.006 * br, 0.07}, .space = "body", .elbow = {0.4, -1, 0}, .roll = -80, .mix = cl});
+        p.fingers(both, lerp(0.45, 0.05, c));
+      };
+    }()};
+
+  d["Comfort"] = {.label = "Comfort", .group = "Talk", .duration = 3.0, .loop = false,
+    .fn = [] {
+      const Curve k = curve({{0, 0}, {0.7, 1}, {2.3, 1}, {3.0, 0}});
+      return [=](Pose& p, double t) {
+        stand(p);
+        const double c = clamp(k(t), 0, 1);
+        const double pat = sin((t - 0.9) * TAU * 1.5) * pulse(t, 0.9, 1.0, 2.0, 2.2);
+        // a hand laid on the other one's shoulder, and left there: leaning in, the head on one side
+        // the eyes go first, the body leans after them, the hand comes last
+        const double see = clamp(k(t + 0.15), 0, 1), br = sin(t * TAU * 0.45) * c;
+        p.hips(0, -0.03, 0.05 * c, 4 * c, 0, 0);
+        p.spine(6 * c + 0.8 * br, 8 * c, 0);
+        p.head(8 * see, -6 * see, 6 * c);
+        p.arm(R, rest({.shrug = 5 * c, .wrist = V3{-20 * c, 0, 0}}));
+        p.arm(L, rest({.swing = -5 + 4 * c, .elbow = 30 + 6 * c}));
+        p.reach(R, {.at = {0.1, 0.14 + 0.012 * pat, 0.5}, .space = "body", .elbow = {0.6, -1, 0}, .roll = -30, .mix = c});
+        p.fingers(R, lerp(0.45, 0.2, c));
+        p.foot(L, {.x = 0.06, .z = 0.06, .yaw = 16});
+        p.foot(R, {.x = -0.06, .z = -0.04, .yaw = 14});
+      };
+    }()};
+
+  d["Hug"] = {.label = "Hug", .group = "Talk", .duration = 3.2, .loop = false,
+    .fn = [] {
+      const Curve k = curve({{0, 0}, {0.8, 1}, {2.4, 1}, {3.2, 0}});
+      return [=](Pose& p, double t) {
+        stand(p);
+        const double c = clamp(k(t), 0, 1);
+        // leaning in with both arms round the other one, the right over and the left under, the head past theirs
+        p.hips(0, -0.03, 0.08 * c, 6 * c, 0, 0);
+        // held a little tighter once the arms are round, and breathing
+        const double hold = pulse(t, 0.8, 1.1, 2.0, 2.4), br = sin(t * TAU * 0.5) * hold;
+        p.spine(10 * c + 3 * hold + 0.8 * br, 0, 2 * c);
+        p.head(4 * c, 26 * c, 10 * c);
+        p.arm(L, rest({.shrug = 5 * c})).arm(R, rest({.shrug = 8 * c}));
+        // the under arm is there a moment before the over arm
+        p.reach(R, {.at = {-0.1, 0.1, 0.42 - 0.02 * hold}, .space = "body", .elbow = {1, -0.4, 0}, .mix = c});
+        p.reach(L, {.at = {-0.1, -0.06, 0.42 - 0.02 * hold}, .space = "body", .elbow = {1, -0.6, 0}, .mix = clamp(k(t + 0.06), 0, 1)});
+        p.fingers(both, lerp(0.45, 0.25, c));
+      };
+    }()};
+
+  d["Die"] = {.label = "Die", .group = "Fight", .duration = 2.4, .loop = false, .holds = true,
+    .fn = [] {
+      const Curve fall = curve({{0, 0}, {0.25, 0.05}, {0.7, 0.5}, {1.05, 0.97}, {1.2, 1.02}, {1.4, 1}, {2.4, 1}});
+      const Curve buckle = curve({{0, 0}, {0.35, 1}, {0.9, 0.6}, {1.3, 0}, {2.4, 0}});
+      const ArmPose FLUNG{.raise = -8, .swing = 14, .twist = 30, .elbow = 44};
+      const ArmPose LAID{.raise = -46, .swing = -14, .twist = 34, .elbow = 22};
+      return [=](Pose& p, double t) {
+        const double k = clamp(fall(t), 0, 1.02);
+        const double bk = buckle(t);
+        const double lie = smoothstep(0.3, 1, k);
+        // the knees give, the body goes over backwards and comes to rest on its back
+        p.hips(0.02 * bk, -0.03 - 0.97 * k - 0.1 * bk * (1 - k), -0.5 * k, -88 * pow(min(k, 1), 1.3) + 10 * bk * (1 - k), 0, 0);
+        p.spine(-12 * bk * (1 - k), 0, 0);
+        // the head is the last thing down, and rocks once; the arms come to rest after the back does, one after the other
+        p.head(-16 * bk * (1 - k) + 22 * pulse(t, 0.8, 1.0, 1.08, 1.22) + 6 * settle(t - 1.12, 2.5, 6), 28 * lie, 0);
+        const double flung = clamp(bk * 1.4, 0, 1);
+        const ArmPose arm = mixArm(mixArm(REST, FLUNG, flung), LAID, smoothstep(0.6, 1, clamp(fall(t - 0.08), 0, 1)));
+        const ArmPose armR = mixArm(mixArm(REST, FLUNG, flung), LAID, smoothstep(0.6, 1, clamp(fall(t - 0.16), 0, 1)));
+        p.arm(L, arm);
+        p.arm(R, armWith(armR, {.raise = armR.raise - 12 * lie, .elbow = armR.elbow + 30 * lie}));
+        p.fingers(both, 0.3);
+        p.foot(L, {.x = lerp(0.06, 0.1, lie), .z = lerp(0.02, 0.66, lie), .pitch = lerp(0, -70, lie), .yaw = lerp(18, 34, lie)});
+        p.foot(R, {.x = lerp(-0.06, -0.13, lie), .z = lerp(-0.02, 0.5, lie), .pitch = lerp(0, -46, lie), .yaw = lerp(14, 42, lie)});
+      };
+    }()};
+
+  d["Cast"] = {.label = "Cast", .group = "Ranged", .duration = 1.8, .loop = false,
+    .fn = [] {
+      const Curve gather = curve({{0, 0}, {0.4, 1}, {0.62, 1}, {0.78, 0}, {1.8, 0}});
+      const Curve thrust = curve({{0, 0}, {0.62, 0}, {0.8, 1.1}, {0.92, 1}, {1.3, 1}, {1.8, 0}});
+      return [=](Pose& p, double t) {
+        stand(p);
+        const double g = gather(t);
+        const double th = thrust(t);
+        const double c = clamp(th, 0, 1);
+        // something gathered between the hands at the hip, then thrown out through an open palm
+        p.hips(0, -0.03 - 0.1 * g - 0.04 * c, -0.05 * g + 0.1 * th, 6 * g + 8 * th, -14 * g + 10 * th, 0);
+        p.spine(10 * g + 6 * th, -18 * g + 14 * th, 0);
+        p.head(-2, 14 * g - 10 * th, 0);
+        const double shake = sin(t * 44) * 0.006 * c;
+        p.arm(R, rest({.shrug = 6 * c, .wrist = V3{-56 * c, 0, 0}}));
+        p.reach(R, {.at = mix3({0.07, -0.08, 0.24}, {0.1, 0.18 + shake, 0.54}, c), .elbow = {lerp(0.4, 1, c), lerp(-1, -0.4, c), 0}, .roll = -80 * c, .mix = max(g, c)});
+        p.arm(L, mixArm(REST, {.raise = -44, .swing = -34, .twist = 20, .elbow = 34}, c));
+        p.reach(L, {.at = {0.07, -0.15, 0.24}, .mix = g * (1 - c)});
+        p.fingers(R, lerp(lerp(0.45, 0.55, g), 0, c)).fingers(L, lerp(0.45, 0.55, g));
+        const double fwd = pulse(t, 0.62, 0.82, 1.45, 1.7);
+        p.foot(L, {.x = 0.06, .y = hopOver((t - 0.62) / 0.2, 0.06) + hopOver((t - 1.45) / 0.25, 0.05), .z = 0.02 + 0.2 * fwd, .yaw = 12});
+        p.foot(R, {.x = -0.07, .z = -0.04, .pitch = 22 * c, .yaw = 14 + 16 * c});
+      };
+    }()};
+
+  d["WandCast"] = {.label = "Cast with a wand", .group = "Ranged", .duration = 1.7, .loop = false,
+    .fn = [] {
+      const Curve wind = curve({{0, 0}, {0.4, 1}, {0.66, 1}, {0.8, 0}, {1.7, 0}});
+      const Curve flick = curve({{0, 0}, {0.66, 0}, {0.84, 1.12}, {0.96, 1}, {1.25, 1}, {1.7, 0}});
+      return [=](Pose& p, double t) {
+        stand(p);
+        const double w = wind(t), f = flick(t), c = clamp(f, 0, 1), on = max(w, c);
+        // the wand drawn up and back beside the head while its tip writes a small circle, then whipped down to
+        // point: the hips turn first and the wrist is the last to arrive. The free hand goes out behind to balance it
+        const double a = t * 14;
+        // (the weight is back over the right foot before the left one comes home)
+        const double back = pulse(t, 1.12, 1.3, 1.56, 1.68);
+        p.hips(-0.09 * back, -0.03 - 0.03 * w - 0.03 * c, -0.03 * w + 0.07 * f * (1 - smoothstep(1.02, 1.3, t)) - 0.08 * back, 2 * w + 5 * f, -12 * w + 12 * f, 0);
+        p.spine(-3 * w + 7 * f, -14 * w + 12 * flick(t - 0.05), 0);
+        p.head(-2 + 3 * w, 10 * w - 8 * f, 0);
+        p.arm(R, rest({.shrug = 6 * on}));
+        const V3 up{0.24 + 0.03 * sin(a) * w, 0.3 + 0.03 * cos(a) * w, 0.06};
+        p.reach(R, {.at = mix3(up, {0.12, 0.12, 0.52}, c), .space = "body", .point = "grip", .elbow = {0.8, -0.6, -0.3}, .mix = on});
+        p.grip(R, {.up = mix3({0.25 + 0.3 * sin(a), 1, 0.1 + 0.3 * cos(a)}, {0, 0.12, 1}, clamp(flick(t - 0.04), 0, 1)), .fwd = mix3({0, 0, 1}, {0, -1, 0.1}, c)});
+        p.fingers(R, 1);
+        p.arm(L, mixArm(REST, {.raise = -40, .swing = -30, .twist = 20, .elbow = 30}, c));
+        p.fingers(L, 0.45);
+        const double step = pulse(t, 0.66, 0.84, 1.3, 1.6);
+        p.foot(L, {.x = 0.06, .y = hopOver((t - 0.66) / 0.18, 0.05) + hopOver((t - 1.3) / 0.3, 0.04), .z = 0.02 + 0.16 * step, .yaw = 10});
+        p.foot(R, {.x = -0.07, .z = -0.04, .pitch = 18 * c, .yaw = 14 + 14 * c});
+      };
+    }()};
+
+  d["Shoot"] = {.label = "Shoot", .group = "Ranged", .duration = 2.4, .loop = false,
+    .fn = [] {
+      const Curve turn = curve({{0, 0}, {0.4, 1}, {1.95, 1}, {2.4, 0}});
+      const Curve draw = curve({{0, 0}, {0.5, 0}, {1.1, 1}, {1.6, 1.02}, {2.4, 1}});
+      // a small jump round to side-on and one back: the knees give, the feet are off the floor for a fifth of a second and turn only then, and the landing is taken up
+      const double AIR = 0.2;
+      const auto jump = [=](double t, double t0) -> V2 {
+        const double up = t > t0 && t < t0 + AIR ? flight(t, t0, t0 + AIR, 0, 0) : 0;
+        return {up, up - 0.04 * pulse(t, t0 - 0.1, t0 - 0.03, t0 - 0.03, t0) - 0.05 * pulse(t, t0 + AIR, t0 + AIR + 0.05, t0 + AIR + 0.05, t0 + AIR + 0.24)};
+      };
+      return [=](Pose& p, double t) {
+        stand(p);
+        const double k = turn(t);
+        const auto [up1, y1] = jump(t, 0.1);
+        const auto [up2, y2] = jump(t, 2.08);
+        const double kf = smoothstep(0.1, 0.1 + AIR, t) * (1 - smoothstep(2.08, 2.08 + AIR, t));
+        const double d = draw(t);
+        const double loose = smoothstep(1.62, 1.68, t);
+        // side-on to the target: bow arm out along the line of the shot, string hand drawn back to the corner of the mouth and let fly
+        p.hips(0, -0.03 - 0.03 * k + y1 + y2, 0, 0, -70 * k, 0);
+        p.spine(-3 * k, -12 * k, -3 * k);
+        p.head(0, 78 * k, 0);
+        p.arm(L, rest({.shrug = 4 * k}));
+        // (the bow goes out as the string comes back: the string hand is on it from the nocking, an arm's reach across the chest)
+        p.reach(L, {.at = mix3({0.5, 0.15, 0.1}, {0.72, 0.185, 0.05}, d), .point = "grip", .elbow = {0, -1, -0.3}, .mix = k});
+        // upright, its string to the string hand; after the loose it stays as it was
+        const Quat chest = Quat(p.q[Hips]).multiply(p.q[Spine]).multiply(p.q[Chest]);
+        p.grip(L, {.up = {0, 1, 0}, .fwd = "other", .free = Vec3(-1, 0.14, 0).applyQuaternion(chest).toArray(), .freed = loose, .lead = "fwd", .mix = k});
+        p.arm(R, rest({.shrug = 6 * k}));
+        // (the string hand starts on the string, as far across the chest as a shoulder brings an arm, and the elbow comes up behind as it draws)
+        p.reach(R, {.at = mix3({-0.31, 0.15, 0.1}, {-0.04 + 0.08 * loose, 0.215, 0.1}, d), .point = "grip", .elbow = mix3({0.6, -0.7, 0.1}, {0.3, 0.3, -1}, smoothstep(0, 1, d)), .mix = k});
+        p.fingers(L, lerp(0.45, 0.9, k)).fingers(R, lerp(lerp(0.45, 0.8, k), 0.1, loose * k));
+        const double hop = 1.25 * (up1 + up2);
+        p.foot(L, {.x = lerp(0.06, 0, kf), .y = hop, .z = 0.02 + 0.2 * kf, .pitch = 300 * hop, .yaw = lerp(18, -55, kf)});
+        p.foot(R, {.x = lerp(-0.06, 0, kf), .y = hop, .z = -0.02 - 0.2 * kf, .pitch = 300 * hop, .yaw = lerp(14, 75, kf)});
+      };
+    }()};
 }
 
 constexpr V3 GUARD_BLADE{-0.55, 0.72, 0.42};
@@ -2470,6 +3012,7 @@ const Named<ClipDef>& STORY() {
     playingAndShowing(d);
     smallDeeds(d);
     prayersAndManners(d);
+    fighting(d);
     return d;
   }();
   return all;

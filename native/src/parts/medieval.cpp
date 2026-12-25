@@ -338,7 +338,7 @@ void bring() {
       patch(c, "trim", "torso", p0, p1, FRONT - W, FRONT + W, [=] { return O; }, 0.002, 6);
       const int n = c.torn() ? 2 : 4;
       for (int i = 0; i < n; i++) {
-        const double a = lerp(p0 + 0.008 / L, p1 - 0.03 / L, i / max(1, n - 1)), b = a + 0.022 / L;
+        const double a = lerp(p0 + 0.008 / L, p1 - 0.03 / L, i / max(1.0, n - 1.0)), b = a + 0.022 / L;
         strokes(c, "cord", "torso", O + 0.0034, {{a, b, FRONT - W + 0.03, FRONT + W - 0.03}, {a, b, FRONT + W - 0.03, FRONT - W + 0.03}}, {.width = 0.0017, .taper = false, .n = 4});
       }
       band(c, "cord", "torso", t.m("waist", -0.045), t.m("waist", -0.022), O + 0.004, 0.003);

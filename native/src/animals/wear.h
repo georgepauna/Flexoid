@@ -1,6 +1,9 @@
 #pragma once
 #include "kit.h"
 
+/** What nearly every animal can wear: a collar, a bandana, a blanket, a party hat. */
+namespace fx { void bring_animals_wear(); }
+
 namespace fx::animals {
 
 /** The trunk's middle line from the hips to the chest, for cloth over the back: `from` and `to` 0 (the hips) to 1 (the shoulders). */

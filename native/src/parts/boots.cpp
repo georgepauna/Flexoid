@@ -157,6 +157,8 @@ Vec3 onUpper(const Shoe& sh, double t, double theta, double extra, Vec3* nrm) {
   return out;
 }
 
+// (What a loft is given outlives the boot, for what is laid on it and for its tears: a lambda in it has a shoe of its own.)
+
 LoftOpts SomeLoft::over(LoftOpts usual) const {
   if (from) usual.from = from;
   if (to) usual.to = to;
@@ -173,7 +175,7 @@ LoftOpts SomeLoft::over(LoftOpts usual) const {
 
 void shell(const Shoe& sh, const Str& channel, double extra, const SomeLoft& o) {
   LoftOpts all = o.over({.rows = 24, .cols = 16, .offset = sh.s.off + extra});
-  all.warp = [&](Vec3& p) {
+  all.warp = [sh](Vec3& p) {
     const double floor = soleTop(sh, p.z) * 0.6;
     if (p.y < floor) p.y = floor;
     sh.warp(p);
@@ -184,13 +186,12 @@ void shell(const Shoe& sh, const Str& channel, double extra, const SomeLoft& o) 
 void upper(const Shoe& sh, const Str& channel, double rows) { shell(sh, channel, 0, {.from = 0, .to = 1, .rows = rows}); }
 
 void sole(const Shoe& sh, const Str& channel, V2 layer) {
-  const Tube& foot = sh.foot;
-  const BootSpec& s = sh.s;
-  const double e = s.crisp;
+  const double e = sh.s.crisp;
   const double w0 = 0.015 * sh.ft;
   const bool whole = layer[0] <= 0 && layer[1] >= 1;
-  const auto shape = [&](Vec3& p, double, double theta, double t) {
-    const Ring ring = foot.ring(t);
+  const auto shape = [=](Vec3& p, double, double theta, double t) {
+    const BootSpec& s = sh.s;
+    const Ring ring = sh.foot.ring(t);
     const double end = sqrt(max(0, sin(PI * clamp(t, 0, 1))));
     const double cs = cos(theta);
     const double sn = sin(theta);
@@ -210,8 +211,8 @@ void sole(const Shoe& sh, const Str& channel, V2 layer) {
     sh.warp(p);
   };
   // a curled toe needs rows enough to follow the roll, or the upper shows through the sole
-  const double cut = s.toe == Toe::Curl ? foot.tOf(sh.c.d.toesZ * 0.75) : 1;
-  for (const auto& [from, to, rows] : cut < 1 ? List<V3>{{0, cut, 20}, {cut, 1, 64}} : List<V3>{{0, 1, 22}}) sh.c.loft(channel, foot, {.from = from, .to = to, .rows = rows, .cols = 14, .warp = shape});
+  const double cut = sh.s.toe == Toe::Curl ? sh.foot.tOf(sh.c.d.toesZ * 0.75) : 1;
+  for (const auto& [from, to, rows] : cut < 1 ? List<V3>{{0, cut, 20}, {cut, 1, 64}} : List<V3>{{0, 1, 22}}) sh.c.loft(channel, sh.foot, {.from = from, .to = to, .rows = rows, .cols = 14, .warp = shape});
 }
 
 List<RimPt> rim(const Shoe& sh, int n, double out, const Fn<double(double z)>& height) {
@@ -359,7 +360,6 @@ void shaft(const Shoe& sh, const Str& channel, const Off& extra, const SomeLoft&
   const Tube& leg = sh.leg;
   const BootSpec& s = sh.s;
   const double dense = leg.m("ankle", -0.055);
-  // (what a loft is given of its gap and its edges is kept till the boot is done, for what is laid on it: hence a shoe of its own in each)
   LoftOpts usual{.from = sh.top, .to = 1, .rows = [=](double t) { return t > dense ? 64 : 26; }, .lipStart = 0.006};
   if (s.topFn) {
     usual.from = [sh](double th) { return topAt(sh, th); };
@@ -367,7 +367,7 @@ void shaft(const Shoe& sh, const Str& channel, const Off& extra, const SomeLoft&
   }
   LoftOpts all = o.over(std::move(usual));
   all.offset = [sh, extra](double k, double th, double t) { return shaftGap(sh, th, t) + extra(k, th, t); };
-  all.warp = [&](Vec3& p, double, double th) { throat(sh, p, th); };
+  all.warp = [sh](Vec3& p, double, double th) { throat(sh, p, th); };
   sh.c.loft(channel, leg, all);
 }
 
@@ -646,6 +646,9 @@ const BootSpec& ELF() {
 
 namespace {
 
+/** The gap of the shaft, for a seam that runs down it. */
+Off gapOf(const Shoe& sh) { return [sh](double, double th, double t) { return shaftGap(sh, th, t); }; }
+
 void bring() {
   registerPart({
     .id = "sneakers",
@@ -712,7 +715,7 @@ void bring() {
           for (const double e : {-1, 1}) shaftSeam(sh, "main", [&](double f) -> V2 { return {lerp(ANKLE().top - 0.004, 0.03, f), centre + e * (half + 0.03) * (1 - 0.35 * f * f * f)}; }, 0.0006, 0.0012, 6);
         }
         // the back seam, and the seam where the vamp meets the quarters
-        ridge(c, "main", leg, sh.top + 0.006 / leg.length, leg.m("ankle", -0.03), BACK, 0.07, [&](double, double th, double t) { return shaftGap(sh, th, t); }, 0.0016, 20);
+        ridge(c, "main", leg, sh.top + 0.006 / leg.length, leg.m("ankle", -0.03), BACK, 0.07, gapOf(sh), 0.0016, 20);
         for (const double a : {1, -1}) seam(sh, "main", [&](double f) -> V2 { return {sh.fz(lerp(0.012, 0.074, f)), (90 - a * lerp(88, 0, f * f)) * DEG}; }, 0.0003, 0.0013, 8);
         pullLoop(sh, "elastic", BACK, 0.0075, 0.02, 0.03);
         pullLoop(sh, "elastic", FRONT, 0.0075, 0.016, 0.026);
@@ -748,7 +751,7 @@ void bring() {
         // turned-down cuff with a stitched edge
         shaft(sh, "cuff", [](double k) { return 0.005 + 0.006 * sin(PI * min(1, k * 1.2)); }, {.from = leg.m("ankle", -s.top - 0.005), .to = leg.m("ankle", -s.top + 0.07), .steps = 6, .lipStart = 0.007, .lipEnd = 0.009});
         // back seam, a seam across the vamp and the counter at the heel
-        ridge(c, "main", leg, leg.m("ankle", -s.top + 0.07), leg.m("ankle", -0.03), BACK, 0.06, [&](double, double th, double t) { return shaftGap(sh, th, t); }, 0.0016, 22);
+        ridge(c, "main", leg, leg.m("ankle", -s.top + 0.07), leg.m("ankle", -0.03), BACK, 0.06, gapOf(sh), 0.0016, 22);
         heelCounter(sh, "main", 0.0, -0.04, 0.0018);
         for (const double a : {1, -1}) seam(sh, "main", [&](double f) -> V2 { return {sh.fz(lerp(0.02, 0.082, f)), (90 - a * lerp(86, 0, f * f)) * DEG}; }, 0.0003, 0.0013, 8);
         buckledStrap(sh, "strap", "buckle", 0.062, 0.017);
@@ -789,7 +792,7 @@ void bring() {
         heelCounter(sh, "cap", 0.004, -0.04);
         // padded collar and the backstay down to the counter
         shaftBand(sh, "main", s.top - 0.03, s.top + 0.004, 0.001, 0.0055, {.steps = 4});
-        ridge(c, "cap", leg, leg.m("ankle", -s.top + 0.032), leg.m("ankle", -0.02), BACK, 0.11, [&](double, double th, double t) { return shaftGap(sh, th, t); }, 0.0018, 14);
+        ridge(c, "cap", leg, leg.m("ankle", -s.top + 0.032), leg.m("ankle", -0.02), BACK, 0.11, gapOf(sh), 0.0018, 14);
         pullLoop(sh, "cap", BACK, 0.0075, 0.018, 0.03);
         // quarters stitched over the vamp
         for (const double a : {1, -1}) seam(sh, "main", [&](double f) -> V2 { return {sh.fz(lerp(0.016, 0.086, f)), (90 - a * lerp(86, 22, f * f)) * DEG}; }, 0.0003, 0.0014, 6);
@@ -870,7 +873,7 @@ void bring() {
         lugs(sh, "outsole", 34, {.len = 0.007 * ft, .depth = 0.003, .from = 0, .to = 0.3});
         // stitching round the footbed
         rimLine(sh, "main", -0.0052, [&] { return H + 0.0002; }, 0.0011, 30);
-        const auto floor = [&](Vec3& p) {
+        const auto floor = [H](Vec3& p) {
           if (p.y < H * 0.6) p.y = H * 0.6;
         };
         const auto flat = [](double k) { return pow(max(0, sin(PI * k)), 0.35); };
@@ -946,7 +949,7 @@ void bring() {
         // two lames over the ankle, then the greave: a ridge down the shin and rolled edges
         shaftBand(sh, "main", 0.02, 0.058, 0.001, 0.004, {.steps = 3});
         shaftBand(sh, "main", 0.05, 0.088, 0.002, 0.004, {.steps = 3});
-        ridge(c, "main", leg, leg.m("ankle", -s.top + 0.03), leg.m("ankle", -0.11), FRONT, 0.1, [&](double, double th, double t) { return shaftGap(sh, th, t); }, 0.003, 22);
+        ridge(c, "main", leg, leg.m("ankle", -s.top + 0.03), leg.m("ankle", -0.11), FRONT, 0.1, gapOf(sh), 0.003, 22);
         shaftBand(sh, "trim", s.top - 0.02, s.top + 0.004, 0.003, 0.005, {.steps = 4});
         shaftBand(sh, "trim", 0.084, 0.102, 0.003, 0.004, {.steps = 4});
         // straps buckled round the calf, riveted to the plate at each side
@@ -1004,7 +1007,7 @@ void bring() {
         shaft(sh, "main");
         // moccasin seam round the toe, a back seam and a stitched heel
         seam(sh, "main", [&](double f) -> V2 { return {sh.fz(0.092 + 0.076 * sin(PI * f)), lerp(8, 172, f) * DEG}; }, 0.0006, 0.002, 12);
-        ridge(c, "main", leg, leg.m("ankle", -s.top + 0.04), leg.m("ankle", -0.02), BACK, 0.07, [&](double, double th, double t) { return shaftGap(sh, th, t); }, 0.002, 18);
+        ridge(c, "main", leg, leg.m("ankle", -s.top + 0.04), leg.m("ankle", -0.02), BACK, 0.07, gapOf(sh), 0.002, 18);
         heelCounter(sh, "main", -0.004, -0.04, 0.002);
         const double seed = sgn > 0 ? 0 : 37;
         shaft(sh, "fur", [=](double k, double th) { return (0.016 + 0.01 * noise1(th * 5 + seed + k * 3)) * sqrt(max(0, sin(PI * k))); }, {

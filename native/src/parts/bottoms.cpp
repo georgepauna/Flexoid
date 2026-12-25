@@ -139,7 +139,7 @@ void bring() {
         const double o = outer(sgn);
         // a broad stripe down the outside of each leg, and the cuff
         ridge(c, "band", tube, leg.m("hip", 0.02), end - 0.03 / L, o, 0.17, off, 0.0016, 30);
-        band(c, "band", tube, end - 0.034 / L, end + 0.002 / L, 0, 0, {.offset = [&](double k, double th) { return off(1, th, end) + 0.001 + 0.0035 * face(k, 0.3); }});
+        band(c, "band", tube, end - 0.034 / L, end + 0.002 / L, 0, 0, {.offset = [=](double k, double th) { return off(1, th, end) + 0.001 + 0.0035 * face(k, 0.3); }});
         strokes(c, "ink", tube, [&](double th, double t) { return fit(th, t) + 0.0012; }, {{end - 0.036 / L, end - 0.036 / L, o + 0.5, o + TAU - 0.5}}, {.width = 0.0016, .taper = false, .n = 14});
         legLines(c, "ink", tube, sgn, fit, end, {.seam = false});
         // the hem swings in a couple of hard folds
@@ -193,7 +193,7 @@ void bring() {
         return LAYER.bottom + 0.001 + 0.003 * smoothstep(0.1, 0.6, k) + fold(th, t) + stack;
       };
       const auto dense = finer(leg, knee, 26, 0.14);
-      const auto rows = [&](double t) { return t > end * 0.82 ? (3.5 * L) / 0.034 : dense(t); };
+      const auto rows = [=](double t) { return t > end * 0.82 ? (3.5 * L) / 0.034 : dense(t); };
       trouserLegs(c, "main", end, off, 0.006, rows);
       c.sides([&](Side side, double sgn, auto) {
         const Tube& tube = c.tube("leg", side);
@@ -234,7 +234,7 @@ void bring() {
       // a working cut: some room through the thigh and calf, gathered in at the ankle, with hard folds behind the knee
       const double knee = leg.m("knee", 0.01);
       const Ease fold = creases(leg, knee, BACK, 0.0045);
-      const auto loose = [&](double k, double th, double t, double sgn) {
+      const auto loose = [=](double k, double th, double t, double sgn) {
         const double bag = (0.004 + 0.006 * sin(PI * pow(k, 0.8))) * smoothstep(0.0, 0.3, k) - 0.004 * smoothstep(0.86, 1, k);
         return LAYER.bottom + 0.003 + bag * (1 - 0.55 * near(th, outer(-sgn), 1.2)) + (t > 0 ? fold(th, t) : 0);
       };
@@ -242,15 +242,15 @@ void bring() {
       c.sides([&](Side side, double sgn, auto) {
         const Tube& tube = c.tube("leg", side);
         band(c, "main", tube, leg.m("ankle", -0.075), leg.m("ankle", -0.03), LAYER.bottom + 0.003, 0.005);
-        const auto fit = [&](double th, double t) { return loose(t / end, th, t, sgn); };
+        const auto fit = [=](double th, double t) { return loose(t / end, th, t, sgn); };
         legLines(c, "ink", tube, sgn, fit, end, {.stack = true});
         // double-layer knee panel
-        patch(c, "pocket", tube, leg.m("knee", -0.065), leg.m("knee", 0.08), 90 * DEG - 0.9, 90 * DEG + 0.9, [&](double, double th, double t) { return fit(th, t) + 0.0005; }, 0.0035, 7);
+        patch(c, "pocket", tube, leg.m("knee", -0.065), leg.m("knee", 0.08), 90 * DEG - 0.9, 90 * DEG + 0.9, [=](double, double th, double t) { return fit(th, t) + 0.0005; }, 0.0035, 7);
         // a strap round the right thigh, buckled at the front
         if (sgn < 0) {
           const double s0 = leg.m("hip", 0.125);
           const double s1 = leg.m("hip", 0.153);
-          band(c, "belt", tube, s0, s1, 0, 0, {.offset = [&](double k, double th, double t) { return fit(th, t) + 0.001 + 0.0035 * face(k, 0.3); }});
+          band(c, "belt", tube, s0, s1, 0, 0, {.offset = [=](double k, double th, double t) { return fit(th, t) + 0.001 + 0.0035 * face(k, 0.3); }});
           Vec3 p, n;
           tube.surf((s0 + s1) / 2, 90 * DEG + 0.5, p, n);
           ball(c.m("buckle"), facing(p.addScaledVector(n, fit(90 * DEG + 0.5, (s0 + s1) / 2) + 0.004), n, {0.015, 0.018, 0.003}), skinAt(tube, (s0 + s1) / 2), {.rows = 5, .cols = 10, .warp = squared});
@@ -261,14 +261,14 @@ void bring() {
         const double t1 = leg.m("knee", -0.06);
         const double k0 = (t0 + t1) / 2 / end;
         const double base = loose(k0, o, 0, sgn);
-        const auto bulge = [&](double k, double th, double w) { return pow(max(0, near(th, o, w) * sin(PI * k)), 0.2); };
+        const auto bulge = [=](double k, double th, double w) { return pow(max(0, near(th, o, w) * sin(PI * k)), 0.2); };
         c.loft("pocket", tube, {
           .from = t0,
           .to = t1,
           .cols = 8,
           .steps = 6,
           .theta = V2{o - 0.75, o + 0.75},
-          .offset = [&](double k, double th) { return base - 0.004 + 0.016 * bulge(k, th, 0.75); },
+          .offset = [=](double k, double th) { return base - 0.004 + 0.016 * bulge(k, th, 0.75); },
         });
         c.loft("pocket", tube, {
           .from = t0 - 0.006,
@@ -276,7 +276,7 @@ void bring() {
           .cols = 8,
           .steps = 4,
           .theta = V2{o - 0.8, o + 0.8},
-          .offset = [&](double k, double th) { return base - 0.004 + 0.021 * bulge(k, th, 0.8); },
+          .offset = [=](double k, double th) { return base - 0.004 + 0.021 * bulge(k, th, 0.8); },
         });
       });
       band(c, "belt", "torso", top - 0.03, top - 0.004, LAYER.bottom + 0.001, 0.003);
@@ -309,7 +309,7 @@ void bring() {
       const double hip = FRONT + 0.85;
       for (const double dy : {0.05, 0.085}) {
         const double tt = top - dy / L;
-        band(c, "band", "torso", tt - 0.009 / L, tt + 0.009 / L, 0, 0, {.cols = 6, .theta = V2{hip - 0.42, hip + 0.3}, .offset = [&](double k) { return LAYER.bottom + 0.012 + 0.016 * (dy - 0.03) / 0.055 + 0.002 * face(k, 0.3); }});
+        band(c, "band", "torso", tt - 0.009 / L, tt + 0.009 / L, 0, 0, {.cols = 6, .theta = V2{hip - 0.42, hip + 0.3}, .offset = [=](double k) { return LAYER.bottom + 0.012 + 0.016 * (dy - 0.03) / 0.055 + 0.002 * face(k, 0.3); }});
         rivets(c, "buckle", "torso", tt, {hip - 0.1}, LAYER.bottom + 0.016 + 0.016 * (dy - 0.03) / 0.055, 0.007);
       }
     },
@@ -366,8 +366,8 @@ void bring() {
       const double end = leg.m("ankle", -0.03);
       const double knee = leg.m("knee", 0.01);
       const Ease fold = creases(leg, knee, BACK, 0.0035);
-      const auto cloth = [&](double th, double t) { return LAYER.bottom + (t > 0 ? fold(th, t) : 0); };
-      trouserLegs(c, "under", end, [&](double, double th, double t) { return cloth(th, t); }, 0.006, finer(leg, knee, 26, 0.14));
+      const auto cloth = [=](double th, double t) { return LAYER.bottom + (t > 0 ? fold(th, t) : 0); };
+      trouserLegs(c, "under", end, [=](double, double th, double t) { return cloth(th, t); }, 0.006, finer(leg, knee, 26, 0.14));
       band(c, "strap", "torso", top - 0.034, top - 0.002, LAYER.bottom, 0.004);
       buckle(c, "trim", top - 0.018, LAYER.bottom + 0.002);
       c.sides([&](Side side, double sgn, auto) {
@@ -377,25 +377,25 @@ void bring() {
         // cuisse: flared at the top, ridged down the front, slimmer on the inside of the thigh
         const double c0 = leg.m("hip", 0.075);
         const double c1 = leg.m("knee", -0.055);
-        const auto cuisse = [&](double k, double th) { return (LAYER.bottom + 0.01 + 0.012 * (1 - k) * (1 - k)) * (1 - 0.45 * near(th, inner, 1.3)) + 0.006 * pow(near(th, 90 * DEG, 0.45), 1.6); };
+        const auto cuisse = [=](double k, double th) { return (LAYER.bottom + 0.01 + 0.012 * (1 - k) * (1 - k)) * (1 - 0.45 * near(th, inner, 1.3)) + 0.006 * pow(near(th, 90 * DEG, 0.45), 1.6); };
         c.loft("main", tube, {.from = c0, .to = c1, .rows = 30, .cols = 32, .offset = cuisse, .lipStart = 0.008, .lipEnd = 0.008});
         // it only wraps the front and outside: straps close it behind
-        band(c, "trim", tube, c0, c0 + 0.014 / L, 0, 0, {.offset = [&](double k, double th) { return cuisse(0.03, th) + 0.0008 + 0.002 * swell(k); }});
-        band(c, "trim", tube, c1 - 0.014 / L, c1, 0, 0, {.offset = [&](double k, double th) { return cuisse(0.97, th) + 0.0008 + 0.002 * swell(k); }});
+        band(c, "trim", tube, c0, c0 + 0.014 / L, 0, 0, {.offset = [=](double k, double th) { return cuisse(0.03, th) + 0.0008 + 0.002 * swell(k); }});
+        band(c, "trim", tube, c1 - 0.014 / L, c1, 0, 0, {.offset = [=](double k, double th) { return cuisse(0.97, th) + 0.0008 + 0.002 * swell(k); }});
         for (const double f : {0.3, 0.68}) {
           const double tt = c0 + (c1 - c0) * f;
-          band(c, "strap", tube, tt - 0.009 / L, tt + 0.009 / L, 0, 0, {.cols = 6, .theta = V2{200 * DEG, 340 * DEG}, .offset = [&](double k, double th) { return cuisse(f, th) + 0.0012 + 0.0018 * face(k, 0.3); }});
+          band(c, "strap", tube, tt - 0.009 / L, tt + 0.009 / L, 0, 0, {.cols = 6, .theta = V2{200 * DEG, 340 * DEG}, .offset = [=](double k, double th) { return cuisse(f, th) + 0.0012 + 0.0018 * face(k, 0.3); }});
           rivets(c, "trim", tube, tt, {outer(sgn) - sgn * 0.5}, cuisse(f, outer(sgn)) + 0.002, 0.0045);
         }
         // greave with a sharp ridge down the shin, flared over the knee and the ankle
         const double g0 = leg.m("knee", 0.05);
         const double g1 = leg.m("ankle", -0.04);
-        const auto greave = [&](double k, double th) { return LAYER.boot + 0.005 + 0.008 * pow(near(th, 90 * DEG, 0.5), 1.6) + 0.006 * pow(1 - k, 3) + 0.004 * pow(k, 4); };
+        const auto greave = [](double k, double th) { return LAYER.boot + 0.005 + 0.008 * pow(near(th, 90 * DEG, 0.5), 1.6) + 0.006 * pow(1 - k, 3) + 0.004 * pow(k, 4); };
         c.loft("main", tube, {.from = g0, .to = g1, .rows = 30, .cols = 32, .offset = greave, .lipStart = 0.008, .lipEnd = 0.008});
-        band(c, "trim", tube, g0, g0 + 0.014 / L, 0, 0, {.offset = [&](double k, double th) { return greave(0.03, th) + 0.0008 + 0.002 * swell(k); }});
-        band(c, "trim", tube, g1 - 0.03 / L, g1, 0, 0, {.offset = [&](double k, double th) { return greave(0.95, th) + 0.0008 + 0.003 * swell(k); }});
+        band(c, "trim", tube, g0, g0 + 0.014 / L, 0, 0, {.offset = [=](double k, double th) { return greave(0.03, th) + 0.0008 + 0.002 * swell(k); }});
+        band(c, "trim", tube, g1 - 0.03 / L, g1, 0, 0, {.offset = [=](double k, double th) { return greave(0.95, th) + 0.0008 + 0.003 * swell(k); }});
         const double gm = (g0 + g1) / 2;
-        band(c, "strap", tube, gm - 0.009 / L, gm + 0.009 / L, 0, 0, {.cols = 6, .theta = V2{200 * DEG, 340 * DEG}, .offset = [&](double k, double th) { return greave(0.5, th) + 0.0012 + 0.0018 * face(k, 0.3); }});
+        band(c, "strap", tube, gm - 0.009 / L, gm + 0.009 / L, 0, 0, {.cols = 6, .theta = V2{200 * DEG, 340 * DEG}, .offset = [=](double k, double th) { return greave(0.5, th) + 0.0012 + 0.0018 * face(k, 0.3); }});
         // poleyn: a pointed cop over the kneecap that stays put as the knee bends, a lame above and below, a wing on the outside
         const double kt = leg.m("knee");
         const Skin ks = skinAt(tube, kt);

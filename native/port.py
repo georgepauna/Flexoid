@@ -127,6 +127,9 @@ def main():
     if broken and o.leaves is not None: sys.exit(1)
     out = [l for l in some if not os.path.exists(obj(l + '.cpp'))]; some = [l for l in some if l not in out]
     if broken: print('(does not compile: %s%s)' % (', '.join(broken), '; left out: ' + ', '.join(out) if out else ''))
+    if area == 'deep' and o.leaves is not None:  # what the garments are tried on with (native/test/deep.ts)
+        worn = [l for l in ('parts/hair', 'parts/beards', 'parts/hats', 'parts/tops', 'parts/bottoms', 'parts/boots', 'parts/capes', 'parts/neck', 'parts/back', 'parts/gear') if l not in some and os.path.exists(os.path.join(SRC, l + '.cpp'))]
+        if any(l.startswith('parts/') for l in some): many([l + '.cpp' for l in worn], o.jobs, quiet=True); some = [l for l in leaves() if l in some or l in worn and os.path.exists(obj(l + '.cpp'))]
     under = stoodOn(some); many([l + '.cpp' for l in under], o.jobs, quiet=True); under = [l for l in under if os.path.exists(obj(l + '.cpp'))]
     d = os.path.join(OUT, 'as', o.name); os.makedirs(d, exist_ok=True)
     reg = os.path.join(d, 'leaves.cpp'); names = ['bring_' + re.sub(r'\W', '_', l) for l in some]
@@ -153,6 +156,7 @@ def main():
     if r.returncode: sys.exit('\n'.join([l for l in r.stderr.split('\n') if 'undefined' in l or 'multiple' in l or 'error' in l][:40]) or r.stderr[:4000])
     print('built in %.1f s' % (time.time() - t0)); t0 = time.time()
     env = dict(os.environ)
+    kept, maker = (os.path.join(OUT, 'node', 'deep.txt'), 'deep.mjs') if area == 'deep' else (os.path.join(ROOT, 'native', 'build', 'node', area + '.txt'), 'fingerprints.mjs')  # (native/test/deep.ts makes its own)
     if o.what == 'dump':
         shutil.rmtree(os.path.join(d, 'cpp'), True), shutil.rmtree(os.path.join(d, 'node'), True)
         env['FLEX_DUMP'] = os.path.join(d, 'cpp'); os.makedirs(env['FLEX_DUMP'])
@@ -163,7 +167,7 @@ def main():
         if s.returncode: print('ended with %s: %s' % (hex(s.returncode & 0xffffffff), err[-800:]))
         lines += [l.split('\t', 1)[1] for l in out.split('\n') if '\t' in l]
     nameOf = lambda l: re.split(r' \S+:[0-9a-f]{12}', l)[0]
-    ref = {nameOf(l): l for l in open(os.path.join(ROOT, 'native', 'build', 'node', area + '.txt'), encoding='utf-8').read().split('\n') if l and l[0] != '#'}
+    ref = {nameOf(l): l for l in open(kept, encoding='utf-8').read().split('\n') if l and l[0] != '#'}
     rx = re.compile(o.match); want = {n: l for n, l in ref.items() if rx.search(n)}; off = 0
     # (without every leaf the lists of what there is are shorter: only what was made is held against its line)
     for l in lines:
@@ -178,7 +182,7 @@ def main():
         env['FLEX_DUMP'] = os.path.join(d, 'node'); os.makedirs(env['FLEX_DUMP'])
         jobOf = {nameOf(l.split('\t', 1)[1]): l.split('\t')[0] for l in open(os.path.join(OUT, 'node', area + '.jobs'), encoding='utf-8').read().split('\n') if '\t' in l}
         wrong = [l for l in lines if nameOf(l) in ref and ref[nameOf(l)] != l][:6]
-        r = run(['node', os.path.join(OUT, 'node', 'fingerprints.mjs'), area, '--share', '0/1', '--only', ','.join(sorted({jobOf[nameOf(l)] for l in wrong}))], env=env, cwd=ROOT)
+        r = run(['node', os.path.join(OUT, 'node', maker), area, '--share', '0/1', '--only', ','.join(sorted({jobOf[nameOf(l)] for l in wrong}))], env=env, cwd=ROOT)
         if r.returncode: print(r.stderr[-1500:])
         parts = lambda l: dict(w.rsplit(':', 1) for w in l[len(nameOf(l)) + 1:].split(' ') if ':' in w)
         for l in wrong:

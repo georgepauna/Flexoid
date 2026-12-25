@@ -168,8 +168,8 @@ void bring() {
     .build = [](Ctx& c) {
       const Tube& t = c.t.torso;
       const double L = t.length, O = LAYER.top;
-      const auto lo = [&](double th) { return t.m("chest", -0.075 + 0.012 * noise1(th * 5 + 2)); };
-      const Line hi = [&](double th) { return t.m("chest", 0.05 + 0.012 * noise1(th * 6 + 7) - 0.012 * near(th, BACK, 0.9)); };
+      const auto lo = [&t](double th) { return t.m("chest", -0.075 + 0.012 * noise1(th * 5 + 2)); };
+      const Line hi = [&t](double th) { return t.m("chest", 0.05 + 0.012 * noise1(th * 6 + 7) - 0.012 * near(th, BACK, 0.9)); };
       c.loft("main", "torso", {.from = lo, .to = hi, .rows = 12, .cols = 44, .offset = [=](double k, double th) { return O + 0.003 + 0.003 * noise1(th * 9 + k * 5); }, .lipStart = 0.006, .lipEnd = 0.006});
       // the tie at the back, and the end of the skin hanging under the left arm
       const double mid = t.m("chest", -0.01);
@@ -178,7 +178,7 @@ void bring() {
       t.surf(mid, BACK, p, n);
       ball(c.m("belt"), facing(p.clone().addScaledVector(n, O + 0.012), n, {0.011, 0.012, 0.008}), skinAt(t, mid), {.rows = 4, .cols = 7});
       const double len = c.torn() ? 0.06 : 0.11;
-      c.loft("hide", "torso", {.from = [&](double th) { return t.m("chest", -0.075) - (len * (0.6 + 0.4 * noise1(th * 11))) / L; }, .to = t.m("chest", -0.06), .rows = 5, .cols = 8, .theta = V2{-0.3, 0.3}, .offset = O + 0.006});
+      c.loft("hide", "torso", {.from = [=, &t](double th) { return t.m("chest", -0.075) - (len * (0.6 + 0.4 * noise1(th * 11))) / L; }, .to = t.m("chest", -0.06), .rows = 5, .cols = 8, .theta = V2{-0.3, 0.3}, .offset = O + 0.006});
       bustLines(c, "ink", [=] { return O + 0.0065; }, {.under = false});
     },
     .covers = [](Ctx& c) { return List<Cover>{{.tube = "torso", .from = c.t.torso.m("chest", -0.055), .to = c.t.torso.m("chest", 0.03)}}; },

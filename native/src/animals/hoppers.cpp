@@ -301,7 +301,7 @@ void ear(APose& p, char side, const EarWay& o) {
 }
 
 // ---- form and paint -----------------------------------------------------------------------------------------------------------------------------
-void cutAs(Flesh& f, const Str& name) { f.cutAs(name); }
+void cutAs(Flesh& f, const Str& name) { f.cutAs(name, "mouth"); }
 double jag(const Spot& p, double gap, double seed) {
   const double v = p.along / gap + 1.6 * noise(p.x, p.y, p.z, gap * 1.7, seed) + p.side * 0.37, i = floor(v), f = v - i, big = 0.45 + 0.75 * hash(i * 7.3 + p.side * 3.1 + seed);
   return (f < 0.74 ? f / 0.74 : (1 - f) / 0.26) * big - 0.4;

@@ -438,9 +438,9 @@ void bring() {
         const Line cut = [&leg, sgn](double th) { return leg.m("hip", 0.1 - 0.075 * max(0, sgn * cos(th)) + 0.02 * near(th, BACK, 1.2)); };
         const Tube& tube = c.tube("leg", side);
         c.loft("main", tube, {.from = 0, .to = cut, .rows = 24, .cols = 40, .offset = O, .lipEnd = 0.003});
-        c.loft("trim", tube, {.from = [&](double th) { return cut(th) - 0.008 / leg.length; }, .to = cut, .cols = 40, .steps = 3, .offset = [=](double k) { return O + 0.0005 + 0.0014 * sin(PI * k); }});
+        c.loft("trim", tube, {.from = [=, up = 0.008 / leg.length](double th) { return cut(th) - up; }, .to = cut, .cols = 40, .steps = 3, .offset = [=](double k) { return O + 0.0005 + 0.0014 * sin(PI * k); }});
       });
-      for (const double a : {0.0, PI}) c.loft("trim", t, {.from = low, .to = [&](double th) { return line(th) - 0.012 / L; }, .rows = 18, .cols = 5, .theta = V2{a - 0.22, a + 0.22}, .offset = O + 0.0009, .tear = false});
+      for (const double a : {0.0, PI}) c.loft("trim", t, {.from = low, .to = [=](double th) { return line(th) - 0.012 / L; }, .rows = 18, .cols = 5, .theta = V2{a - 0.22, a + 0.22}, .offset = O + 0.0009, .tear = false});
       edging(c, "trim", line, O + 0.0004, 0.0028);
       bustLines(c, "ink", [=] { return O; });
       const double y = t.m("waist", -0.03);
@@ -762,7 +762,7 @@ void bring() {
         band(c, "trim", tube, end - 0.014 / LL, end + 0.002 / LL, O, 0.0018, {.tear = false});
         c.loft("side", tube, {.from = leg.m("hip", -0.02), .to = end - 0.015 / LL, .rows = 14, .cols = 6, .theta = V2{o - 0.36, o + 0.36}, .offset = O + 0.0011, .tear = false});
       });
-      for (const double a : {0.0, PI}) c.loft("side", t, {.from = t.m("hips", -0.02), .to = [&](double th) { return line(th) - 0.01 / L; }, .rows = 20, .cols = 6, .theta = V2{a - 0.34, a + 0.34}, .offset = [=](double, double th, double tt) { return fit(th, tt) + 0.0011; }, .tear = false});
+      for (const double a : {0.0, PI}) c.loft("side", t, {.from = t.m("hips", -0.02), .to = [=](double th) { return line(th) - 0.01 / L; }, .rows = 20, .cols = 6, .theta = V2{a - 0.34, a + 0.34}, .offset = [=](double, double th, double tt) { return fit(th, tt) + 0.0011; }, .tear = false});
       edging(c, "trim", line, O + 0.0014, 0.003);
       bustLines(c, "ink", fit);
       if (!c.torn()) {
@@ -794,7 +794,7 @@ void bring() {
       bodice(c, "main", hem, neck, [=](double, double th, double tt) { return fit(th, tt); });
       for (int i = 0; i < N; i++) {
         const double a = FRONT + ((i + 0.5) / N) * TAU;
-        c.loft("stripe", t, {.from = hem, .to = [&](double th) { return neck(th) - 0.003 / L; }, .rows = 30, .cols = 4, .theta = V2{a - (0.26 * TAU) / N, a + (0.26 * TAU) / N}, .offset = [=](double, double th, double tt) { return fit(th, tt) + 0.0009; }});
+        c.loft("stripe", t, {.from = hem, .to = [=](double th) { return neck(th) - 0.003 / L; }, .rows = 30, .cols = 4, .theta = V2{a - (0.26 * TAU) / N, a + (0.26 * TAU) / N}, .offset = [=](double, double th, double tt) { return fit(th, tt) + 0.0009; }});
       }
       turnCollar(c, "stripe", O + 0.001, {.leaf = 0.036, .point = 0.018});
       band(c, "stripe", t, hem - 0.001 / L, hem + 0.012 / L, 0, 0, {.steps = 2, .offset = [=](double, double th, double tt) { return fit(th, tt) + 0.0016; }});
@@ -847,7 +847,7 @@ void bring() {
       struct Chevron { const char* channel; double y, w; };
       for (const Chevron& o : {Chevron{"stripe", 0.0, 0.02}, Chevron{"second", 0.027, 0.009}}) {
         const double lo = t.m("chest", -0.075 + o.y), hi = t.m("chest", -0.075 + o.y + o.w);
-        c.loft(o.channel, t, {.from = [&](double th) { return min(V(th, lo), line(th) - 0.004 / L); }, .to = [&](double th) { return min(V(th, hi), line(th) - 0.003 / L); }, .cols = 66, .steps = 3, .offset = O + 0.0013, .tear = false});
+        c.loft(o.channel, t, {.from = [=](double th) { return min(V(th, lo), line(th) - 0.004 / L); }, .to = [=](double th) { return min(V(th, hi), line(th) - 0.003 / L); }, .cols = 66, .steps = 3, .offset = O + 0.0013, .tear = false});
       }
       // a letter: an A, for any of them
       if (!c.torn()) {
@@ -968,7 +968,7 @@ void bring() {
       bodice(c, "main", hem, neck, [=](double, double th, double tt) { return fit(th, tt); }, {}, 40, 72);
       seat(c, "main", O - 0.004, 0.01);
       const auto oval = [](double th) { return sqrt(max(0, 1 - pow((th - FRONT) / 0.98, 2))); };
-      c.loft("pale", t, {.from = [&](double th) { return lerp(waist, hem + 0.01 / L, oval(th)); }, .to = [&](double th) { return lerp(waist, t.m("chest", 0.03), oval(th)); }, .rows = 26, .cols = 24, .theta = V2{FRONT - 0.975, FRONT + 0.975}, .offset = [=](double, double th, double tt) { return fit(th, tt) + 0.0035; }, .tear = false});
+      c.loft("pale", t, {.from = [=](double th) { return lerp(waist, hem + 0.01 / L, oval(th)); }, .to = [=, chest = t.m("chest", 0.03)](double th) { return lerp(waist, chest, oval(th)); }, .rows = 26, .cols = 24, .theta = V2{FRONT - 0.975, FRONT + 0.975}, .offset = [=](double, double th, double tt) { return fit(th, tt) + 0.0035; }, .tear = false});
       const double w = arm.m("wrist", 0.0), root = arm.m("shoulder");
       const Fit sl = [=](double th, double tt) { return 0.024 + 0.014 * sin(PI * clamp((tt - root) / (w - root), 0, 1)) + shag(th, tt * 1.7); };
       fittedSleeves(c, "main", w, sl, {.lip = 0.01, .neck = neck});

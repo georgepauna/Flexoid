@@ -426,7 +426,7 @@ void bring() {
       // forty-one: strokes as broad as a hand, in front and behind
       const auto num = [&](double mid, double y0, double y1, double s) {
         for (const auto& [u0, v0, u1, v1] : List<V4>{{-0.1, 1, -0.44, 0.36}, {-0.44, 0.36, -0.02, 0.36}, {-0.12, 0.7, -0.12, 0}, {0.3, 1, 0.3, 0}, {0.3, 1, 0.17, 0.8}})
-          piping(c, "number", t, [&](double f) { return V2{lerp(y0, y1, lerp(v0, v1, f)), mid + s * lerp(u0, u1, f)}; }, [&](double th, double tt) { return fit(th, tt) - 0.006; }, 0.0125, 10, 6);
+          piping(c, "number", t, [&, u0 = u0, v0 = v0, u1 = u1, v1 = v1](double f) { return V2{lerp(y0, y1, lerp(v0, v1, f)), mid + s * lerp(u0, u1, f)}; }, [&](double th, double tt) { return fit(th, tt) - 0.006; }, 0.0125, 10, 6);
       };
       num(FRONT, t.m("chest", -0.095), t.m("chest", 0.03), -1);
       if (!c.torn()) num(BACK, t.m("chest", -0.1), t.m("chest", 0.04), -1);
@@ -526,7 +526,7 @@ void bring() {
         return q.p.addScaledVector(q.n, max(S(th, t) + 0.004 * hs, nose(th, t) + 0.016 * hs) + 0.02 * near(th, FRONT, 1.2) * hs);
       };
       for (const auto& [t, w] : List<V2>{{0.44, 1.12}, {0.25, 1.12}, {0.09, 0.95}})
-        if (!(c.ragged() && t == 0.44)) sweep(c.m("bar"), points(spread(-w, w, 17), [&](double a) { return F(FRONT + a, t - 0.03 * (1 - abs(a) / w)); }), 0.0046 * hs, hd, {.cols = 6, .caps = true});
+        if (!(c.ragged() && t == 0.44)) sweep(c.m("bar"), points(spread(-w, w, 17), [&, t = t, w = w](double a) { return F(FRONT + a, t - 0.03 * (1 - abs(a) / w)); }), 0.0046 * hs, hd, {.cols = 6, .caps = true});
       for (const double s : {1, -1}) sweep(c.m("bar"), points(spread(0.41, 0.07, 7), [&](double t) { return F(FRONT + s * 0.3, t); }), 0.0044 * hs, hd, {.cols = 6, .caps = true});
       if (!c.torn()) sweep(c.m("pad"), points({-1.4, -1.0, -0.5, 0, 0.5, 1.0, 1.4}, [&](double a) { return onHead(c, 0.04 + 0.12 * pow(abs(a) / 1.4, 2), FRONT + a, 0.007 + 0.004 * near(a, 0, 0.5)).p; }), Girth(0.002 * hs, 0.0062 * hs), hd, {.cols = 6, .up = Y});
     },

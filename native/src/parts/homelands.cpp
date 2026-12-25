@@ -237,12 +237,12 @@ void bring() {
       if (!c.ragged()) skirt(c, "white", shape.with({.range = V2{0.93, 0.955}, .extra = 0.0024, .lip = 0}));
       // the jacket: crossed left over right, open in a deep white-edged collar
       const double E = FRONT - 0.42;
-      const auto hem = [&](double th) { return t.m("chest", -0.082 + 0.012 * near(th, FRONT, 1.2)); };
-      const auto cross = [&](double th) {
+      const auto hem = [&t](double th) { return t.m("chest", -0.082 + 0.012 * near(th, FRONT, 1.2)); };
+      const auto cross = [=, &t](double th) {
         const double s = th - E;
         return abs(s) < 1.2 ? lerp(hem(FRONT) + 0.02 / L, t.m("neckBase", -0.004), pow(clamp(abs(s) / 0.95, 0, 1), 0.5)) : t.m("neckBase", -0.004);
       };
-      const Line nk = [&](double th) { return min(t.m("neckBase", -0.004), cross(th)); };
+      const Line nk = [=, &t](double th) { return min(t.m("neckBase", -0.004), cross(th)); };
       c.loft("jacket", t, {.from = hem, .to = nk, .rows = 20, .cols = 56, .offset = J, .lipStart = 0.004, .lipEnd = 0.003});
       const auto edging = [&](const char* ch, double w, double up, double at) {
         piping(c, ch, t, [&](double f) { const double th = E - 1.2 + (f * TAU); return V2{nk(th) + at / L, th}; }, J + up, w, 72, 6);
@@ -305,7 +305,7 @@ void bring() {
       // a ridge between every two rows of stitches
       const auto pad = [=](double th) { return 0.0048 * sqrt(abs(sin((K * th) / 2))); };
       const auto fit = [=](double th) { return O + pad(th); };
-      const Line neck = [&](double th) { return t.m("neckBase", -0.004 - 0.012 * near(th, FRONT, 0.7)); };
+      const Line neck = [&t](double th) { return t.m("neckBase", -0.004 - 0.012 * near(th, FRONT, 0.7)); };
       underBriefs(c, "main");
       bodice(c, "main", waist, neck, [=](double, double th) { return fit(th); }, {}, 26, K * 6);
       const SkirtOpts shape = hipLength({.top = t.sOf(waist), .hem = c.d.hipY - (c.torn() ? 0.26 : 0.4), .offset = O + 0.003, .flare = 0.13, .pleats = K, .pleatDepth = 0.0048, .cols = K * 6, .stiff = 0.15, .bloom = 0.006, .clear = 0.03});
@@ -379,7 +379,7 @@ void bring() {
       const double L = t.length;
       const Tube& arm = c.t.armL;
       const double AL = arm.length, O = LAYER.outer + 0.002;
-      const Line neck = [&](double th) { return t.m("neckBase", -0.004 - 0.014 * near(th, FRONT, 0.7)); };
+      const Line neck = [&t](double th) { return t.m("neckBase", -0.004 - 0.014 * near(th, FRONT, 0.7)); };
       const LongCoat coat = longCoat(c, {.length = c.torn() ? 0.34 : 0.5, .flare = 0.14, .neck = neck, .O = O});
       const SkirtOpts& shape = coat.shape;
       const Fit& sl = coat.sl;
@@ -593,7 +593,7 @@ void bring() {
       const double L = t.length;
       const Tube& arm = c.t.armL;
       const double AL = arm.length, O = LAYER.outer;
-      const Line neck = [&](double th) { return t.m("neckBase", 0.002 - 0.016 * near(th, FRONT, 0.5)); };
+      const Line neck = [&t](double th) { return t.m("neckBase", 0.002 - 0.016 * near(th, FRONT, 0.5)); };
       const LongCoat coat = longCoat(c, {.length = c.torn() ? 0.22 : 0.3, .flare = 0.075, .neck = neck, .O = O});
       const SkirtOpts& shape = coat.shape;
       // two bands round the hem and one across the breast, each between two seams
@@ -711,7 +711,7 @@ void bring() {
         .rows = 2,
         .cols = 44,
         .theta = V2{FRONT + (W - 0.07), FRONT + (TAU - W + 0.07)},
-        .offset = [&](double, double th, double tt) { return max(hairOffsetAt(c, tt, th), 0) + 0.0032 + 0.008 * hs * max(near(th, 0.1, 0.3), near(th, PI - 0.1, 0.3)); },
+        .offset = [=, &c](double, double th, double tt) { return max(hairOffsetAt(c, tt, th), 0) + 0.0032 + 0.008 * hs * max(near(th, 0.1, 0.3), near(th, PI - 0.1, 0.3)); },
         .tear = false,
       });
     },
@@ -769,7 +769,7 @@ void bring() {
         .offset = B,
         .lipStart = 0.002,
         .lipEnd = 0.002,
-        .warp = [&](Vec3& p, double, double u, double tt) { p = on(t, tt, FRONT + u * half(tt), B + 0.0062).p; },
+        .warp = [=, &t](Vec3& p, double, double u, double tt) { p = on(t, tt, FRONT + u * half(tt), B + 0.0062).p; },
         .tear = false,
       });
       piping(c, "stitch", t, [&](double f) {
@@ -924,7 +924,7 @@ void bring() {
       const double AL = arm.length, O = LAYER.outer - 0.002, hem = t.m("hips", -0.03), chest = t.m("chest");
       const Ease ease = torsoEase(c, 0.55);
       const Fit fit = [=](double th, double tt) { return O + ease(th, tt) + 0.008 * smoothstep(chest, hem, tt); };
-      const Line neck = [&](double th) { return t.m("neckBase", -0.012 - 0.016 * near(th, FRONT, 1.3) - 0.01 * near(th, 0, 0.9) - 0.01 * near(th, PI, 0.9)); };
+      const Line neck = [&t](double th) { return t.m("neckBase", -0.012 - 0.016 * near(th, FRONT, 1.3) - 0.01 * near(th, 0, 0.9) - 0.01 * near(th, PI, 0.9)); };
       c.loft("main", t, {
         .from = [=](double th) { return hem + (0.016 * near(th, 0, 0.4) + 0.016 * near(th, PI, 0.4)) / L; },
         .to = neck,
@@ -995,8 +995,8 @@ void bring() {
       const Tube& arm = c.t.armL;
       const double AL = arm.length, O = LAYER.outer, waist = t.m("waist", -0.03);
       // the opening: a wedge from the collar down to the waist
-      const auto open = [&](double tt) { return lerp(0.05, 0.62, pow(clamp((tt - waist - 0.05 / L) / (t.m("neckBase", -0.01) - waist), 0, 1), 1.25)); };
-      const Line neck = [&](double th) {
+      const auto open = [=, &t](double tt) { return lerp(0.05, 0.62, pow(clamp((tt - waist - 0.05 / L) / (t.m("neckBase", -0.01) - waist), 0, 1), 1.25)); };
+      const Line neck = [=, &t](double th) {
         const double a = abs(mod(th - FRONT + PI * 3, TAU) - PI), topT = t.m("neckBase", -0.012);
         if (a >= 0.6) return topT;
         double lo = waist + 0.05 / L, hi = topT;

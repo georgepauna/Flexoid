@@ -69,35 +69,38 @@ Rows comfort() { return at(0.8, {answer("Comfort", 0.6, {.touch = "shoulder"})})
 /** What a shot or a spell is answered with, from across a room. */
 Rows shot(double apart) { return at(apart, {struck("Hit"), struck("Knockdown"), struck("Die"), evade("Dodge")}); }
 
-/** For every clip what it brings about, as it was written down. */
-Named<Rows> rows() {
-  Named<Rows> r;
+/** What each clip brings about, as it is written down here. */
+struct Written : Named<Rows> {
   /** These take nobody else. */
-  const auto none = [&](std::initializer_list<std::string_view> clips) { for (const auto clip : clips) r[clip]; };
+  void none(std::initializer_list<std::string_view> clips) { for (const auto clip : clips) (*this)[clip]; }
+};
 
+void standing(Written& r) {
   // standing about, getting about: nobody else is needed
-  none({"TPose", "Idle", "AtEase", "Captive", "Cuffed"});
+  r.none({"TPose", "Idle", "AtEase", "Captive", "Cuffed"});
   r["Cuff"] = at(0.8, {answer("Cuffed", 0)});
-  none({"Sit", "Crouch", "Kneel", "KneelBoth", "Squat", "SitKnees", "SitFloorCross", "Faint", "Hide", "TieBoot", "KickBall", "WaveFlag"});
+  r.none({"Sit", "Crouch", "Kneel", "KneelBoth", "Squat", "SitKnees", "SitFloorCross", "Faint", "Hide", "TieBoot", "KickBall", "WaveFlag"});
   r["BearStandard"] = at(3, {answer("Salute", 0.8)});
-  none({"RollDice", "PickFruit", "Feed"});
+  r.none({"RollDice", "PickFruit", "Feed"});
   r["Sing"] = at(2.2, {answer("Listen", 0.3), answer("Clap", 3.2)});
   r["Jeer"] = at(0.95, {answer("Angry", 0.4), answer("Sad", 0.5), answer("Shrug", 0.6)});
-  none({"CarryTray", "PlayPipe", "Grind", "Drum", "Photograph", "Pet", "Deal", "Weigh", "FanSelf"});
+  r.none({"CarryTray", "PlayPipe", "Grind", "Drum", "Photograph", "Pet", "Deal", "Weigh", "FanSelf"});
   r["Announce"] = at(2.5, {answer("Listen", 0.5), answer("Clap", 3), answer("Cheer", 3.2)});
   r["Lecture"] = at(1.6, {answer("Nod", 2), answer("Think", 1.5)});
   r["Preach"] = at(3, {answer("Listen", 0.5), answer("Pray", 5.6)});
   r["Haggle"] = at(TALK, {answer("Haggle", 0.6), answer("Shrug", 1.2), answer("ShakeHead", 1)});
   r["BlowHorn"] = at(1.5, {answer("LookAround", 1), answer("Startled", 0.3)});
-  none({"Knead", "ScrubFloor"});
+  r.none({"Knead", "ScrubFloor"});
   r["Greet"] = at(1.1, {answer("Greet", 0.3), answer("Bow", 0.5), answer("Nod", 1)});
   r["Kowtow"] = at(2.6, {answer("Nod", 0.6), answer("Beckon", 0.4)});
   r["Toast"] = at(TALK, {answer("Toast", 0.3)});
   r["Bless"] = at(TALK, {answer("Pray", 0.6)});
-  none({"Wake", "SearchBody", "Drag", "Wash", "Sleep", "Lie", "SitGround", "Lean", "ArmsCrossed", "HandsOnHips", "Wait", "Stretch", "Meditate", "Stand", "StandEasy", "HandsClasped", "SitDown", "StandUp"});
-  none({"Amble", "Saunter", "Walk", "Stride", "Jog", "Run", "Dash", "Bounding", "Soaring", "Sneak", "Push", "Carry", "WalkBack", "StrafeLeft", "StrafeRight", "Sprint", "TurnLeft", "TurnRight", "Limp", "Pull", "Shamble", "March", "Wade", "Balance", "Stroll", "Wounded", "Skip", "Drunk"});
-  none({"Jump", "JumpHigh", "Hop", "HopHigh", "Leap", "LeapHigh", "Bound", "BoundHigh", "Soar", "SoarHigh", "Climb", "Fall", "Dodge", "Land", "Roll", "Slide", "Crawl", "Swim", "Tread", "Hang", "Mantle", "ClimbUp", "Vault", "Flip", "Fly"});
+  r.none({"Wake", "SearchBody", "Drag", "Wash", "Sleep", "Lie", "SitGround", "Lean", "ArmsCrossed", "HandsOnHips", "Wait", "Stretch", "Meditate", "Stand", "StandEasy", "HandsClasped", "SitDown", "StandUp"});
+  r.none({"Amble", "Saunter", "Walk", "Stride", "Jog", "Run", "Dash", "Bounding", "Soaring", "Sneak", "Push", "Carry", "WalkBack", "StrafeLeft", "StrafeRight", "Sprint", "TurnLeft", "TurnRight", "Limp", "Pull", "Shamble", "March", "Wade", "Balance", "Stroll", "Wounded", "Skip", "Drunk"});
+  r.none({"Jump", "JumpHigh", "Hop", "HopHigh", "Leap", "LeapHigh", "Bound", "BoundHigh", "Soar", "SoarHigh", "Climb", "Fall", "Dodge", "Land", "Roll", "Slide", "Crawl", "Swim", "Tread", "Hang", "Mantle", "ClimbUp", "Vault", "Flip", "Fly"});
+}
 
+void telling(Written& r) {
   // a look at the time, at somebody: they have been told
   r["CheckWatch"] = at(TALK, {answer("Shrug", 1.4), answer("Nod", 1.4)});
 
@@ -109,7 +112,7 @@ Named<Rows> rows() {
   r["TalkLow"] = at(TALK, {answer("Listen", 0.2), answer("Nod", 1), answer("TalkLow", 0.2), answer("TalkClasped", 0.3), answer("ShakeHead", 1.2), answer("Shrug", 1.2), answer("Laugh", 1.5), answer("Think", 1)});
   r["TalkClasped"] = at(TALK, {answer("Listen", 0.2), answer("Nod", 1), answer("TalkClasped", 0.2), answer("TalkLow", 0.3), answer("ShakeHead", 1.2), answer("Shrug", 1.2), answer("Think", 1)});
   // listening asks nothing of the one who talks
-  none({"Listen", "Nod", "ShakeHead", "Shrug"});
+  r.none({"Listen", "Nod", "ShakeHead", "Shrug"});
   r["Point"] = at(TALK, {answer("LookAround", 0.6), answer("Nod", 0.9)});
   r["Clap"] = at(1.6, {answer("Bow", 0.3), answer("Cheer", 0.3)});
   r["Salute"] = at(1.4, {answer("Salute", 0.3), answer("Nod", 0.9)});
@@ -118,61 +121,63 @@ Named<Rows> rows() {
   r["Halt"] = at(1.5, {answer("Startled", 0.3), answer("Shrug", 0.7), answer("Nod", 0.8)});
   r["Handshake"] = at(0.75, {join("Handshake"), answer("ShakeHead", 0.5)});
   r["HighFive"] = at(0.85, {join("HighFive")});
-  none({"Phone"});
+  r.none({"Phone"});
   r["Argue"] = at(TALK, {answer("Argue", 0.4), answer("Shrug", 1), answer("Angry", 0.6), answer("Halt", 0.8)});
-  none({"Comfort"});
+  r.none({"Comfort"});
   r["Hug"] = at(0.5, {join("Hug", 0, {.touch = "back"}), answer("Halt", 0.2)});
 
   // feelings shown at someone
   r["Dance"] = at(1.4, {answer("Dance", 0), answer("Clap", 0.4), answer("Laugh", 0.6)});
   r["Cheer"] = at(TALK, {answer("Cheer", 0.2), answer("Clap", 0.3)});
-  none({"Think", "LookAround"});
+  r.none({"Think", "LookAround"});
   r["Laugh"] = at(TALK, {answer("Laugh", 0.4), answer("Angry", 0.6), answer("Shrug", 0.8)});
   r["Sad"] = comfort();
   r["Angry"] = at(TALK, {answer("Scared", 0.3), answer("Halt", 0.4), answer("Shrug", 0.7), answer("Angry", 0.4)});
-  none({"Startled"});
+  r.none({"Startled"});
   r["Cry"] = comfort();
-  none({"Facepalm", "Yawn", "Scared", "Shiver", "Tired"});
+  r.none({"Facepalm", "Yawn", "Scared", "Shiver", "Tired"});
   r["Flex"] = at(1.4, {answer("Clap", 1), answer("Laugh", 1), answer("Flex", 1.2)});
   r["Taunt"] = at(1.6, {answer("Angry", 0.6), answer("Taunt", 1.2), answer("Laugh", 0.8), answer("Shrug", 0.8)});
   r["Defeat"] = at(1.6, {answer("Cheer", 0.4), answer("Laugh", 0.6), answer("Comfort", 0.8, {.touch = "shoulder"})});
-  none({"HandsUp"});
+  r.none({"HandsUp"});
+}
 
+void handling(Written& r) {
   // things handled
   r["BowDeep"] = at(1.6, {answer("BowDeep", 0.3), answer("Bow", 0.4), answer("Nod", 1)});
   r["FistSalute"] = at(0.9, {answer("FistSalute", 0.3), answer("Salute", 0.4), answer("Nod", 0.8)});
-  none({"CountFingers"});
+  r.none({"CountFingers"});
   r["HandOnHeart"] = at(1.4, {answer("HandOnHeart", 0.4), answer("Nod", 0.9)});
-  none({"Peek", "OpenDoor", "Knock", "PressButton", "Swipe", "PullLever", "WarmHands", "Pray", "TellBeads"});
+  r.none({"Peek", "OpenDoor", "Knock", "PressButton", "Swipe", "PullLever", "WarmHands", "Pray", "TellBeads"});
   r["Whistle"] = at(8, {answer("Wave", 0.8), answer("LookAround", 0.4)});
-  none({"Attention", "Sneeze", "Cough"});
+  r.none({"Attention", "Sneeze", "Cough"});
   r["Shout"] = at(6, {answer("Wave", 0.6), answer("Shrug", 0.8)});
   r["BlowWhistle"] = at(6, {answer("Listen", 0.9), answer("Shrug", 1.2)});
   r["Whisper"] = at(0.55, {answer("Listen", 0.2), answer("Nod", 2.2)});
-  none({"Count"});
+  r.none({"Count"});
   r["Curtsy"] = at(1.4, {answer("Bow", 0.4), answer("Nod", 1)});
-  none({"PickUp", "Lift", "Interact", "Drink", "Swig", "Eat", "Read", "Type", "Catch", "Take", "Search", "Drive", "Ride", "GlovesOff"});
+  r.none({"PickUp", "Lift", "Interact", "Drink", "Swig", "Eat", "Read", "Type", "Catch", "Take", "Search", "Drive", "Ride", "GlovesOff"});
   r["Give"] = at(0.95, {join("Take"), answer("ShakeHead", 0.6)});
   r["ShowPapers"] = at(1.1, {answer("Nod", 1.4), answer("ShakeHead", 1.4)});
   // the thing is a quarter of a second in the air
   r["Bat"] = at(2.5, {evade("Dodge"), struck("Hit")});
   r["Throw"] = at(3, {join("Catch", when("Throw", {"launch"}).value_or(0) + 0.25 - when("Catch", {"reach"}).value_or(0)), evade("Dodge", 0), struck("Hit")});
-  none({"Chop", "Mine", "Dig", "Hammer", "Chisel", "Fish", "Gather", "Water", "Repair"});
-  none({"ClimbRope", "Rappel", "ZipLine", "Parachute", "Ski", "Skate", "Dive", "RidePillion", "Mount", "Dismount", "DriveCart"});
+  r.none({"Chop", "Mine", "Dig", "Hammer", "Chisel", "Fish", "Gather", "Water", "Repair"});
+  r.none({"ClimbRope", "Rappel", "ZipLine", "Parachute", "Ski", "Skate", "Dive", "RidePillion", "Mount", "Dismount", "DriveCart"});
   r["Waltz"] = at(WALTZ.apart, {join("WaltzFollow", 0)});
   r["WaltzFollow"] = at(WALTZ.apart, {join("Waltz", 0)});
   r["CarryBody"] = at(SLUNG_OVER, {join("CarriedBody", 0)});
   r["CarriedBody"] = at(SLUNG_OVER, {join("CarryBody", 0)});
-  none({"Dress", "RingDance"});
+  r.none({"Dress", "RingDance"});
   r["FolkDance"] = at(1.6, {answer("FolkDance", 0), answer("Clap", 0.4), answer("Laugh", 0.6)});
   r["Auction"] = at(3, {answer("Nod", 1), answer("ShakeHead", 1.4), answer("Think", 0.5)});
   r["MimeWall"] = at(2, {answer("Laugh", 1), answer("Clap", 1.5)});
-  none({"Fold", "Shear"});
-  none({"Iron", "Spin", "Knit", "Comb", "Shave", "Stamp", "PaintPicture", "GrindQuern", "WashClothes", "Dust"});
-  none({"Churn", "Plough", "Winnow", "Bore", "Plane", "File", "Weave", "ThrowPot", "Pan", "SetTrap", "Pole", "Steer"});
-  none({"Float", "PushOff", "MagWalk", "JetHover", "JetDash"});
+  r.none({"Fold", "Shear"});
+  r.none({"Iron", "Spin", "Knit", "Comb", "Shave", "Stamp", "PaintPicture", "GrindQuern", "WashClothes", "Dust"});
+  r.none({"Churn", "Plough", "Winnow", "Bore", "Plane", "File", "Weave", "ThrowPot", "Pan", "SetTrap", "Pole", "Steer"});
+  r.none({"Float", "PushOff", "MagWalk", "JetHover", "JetDash"});
   r["Teleport"] = at(4, {answer("Startled", 0.1)});
-  none({"Stasis", "Levitate", "Console", "Hack"});
+  r.none({"Stasis", "Levitate", "Console", "Hack"});
   r["OpenHand"] = at(5, {answer("OpenHand", 0.9), answer("Nod", 1.2)});
   r["ClaspArm"] = at(CLASPED, {join("ClaspArm"), answer("ShakeHead", 0.5)});
   r["SweepBow"] = at(2.5, {answer("SweepBow", 0.6), answer("Curtsy", 0.6), answer("Nod", 1)});
@@ -181,15 +186,15 @@ Named<Rows> rows() {
   r["FlickSalute"] = at(5, {answer("FlickSalute", 0.5), answer("Wave", 0.6)});
   r["Serve"] = at(8, {evade("Dodge")});
   r["Swing"] = at(6, {answer("Clap", 0.8), evade("Duck")});
-  none({"PressBar", "PlayTrumpet", "PlayPanpipes", "Game", "Drip", "Peer", "ChalkUp", "BearStretcher", "Protest"});
+  r.none({"PressBar", "PlayTrumpet", "PlayPanpipes", "Game", "Drip", "Peer", "ChalkUp", "BearStretcher", "Protest"});
   r["PlantFlag"] = at(3, {answer("Salute", 0.8), answer("Cheer", 0.6)});
-  none({"Signal", "Blow"});
+  r.none({"Signal", "Blow"});
   r["Plunge"] = at(6, {answer("Startled", 0.25), evade("Duck")});
   r["SkipRope"] = at(4, {answer("Clap", 0.6)});
-  none({"FlyKite"});
+  r.none({"FlyKite"});
   r["PlayBagpipes"] = at(4, {answer("Dance", 0.7), answer("Clap", 0.8)});
   r["PlayAccordion"] = at(3, {answer("Dance", 0.7), answer("Clap", 0.8)});
-  none({"ListenChest", "Dowse", "PickLitter", "BlowLeaves", "SwingCenser", "CastLots", "Shake"});
+  r.none({"ListenChest", "Dowse", "PickLitter", "BlowLeaves", "SwingCenser", "CastLots", "Shake"});
   r["HoldRegalia"] = at(3, {answer("Bow", 0.8), answer("Kneel", 0.8)});
   r["Couch"] = at(4, {evade("Dodge")});
   r["ShoulderFire"] = at(8, {struck("Knockdown"), struck("Die"), evade("Dodge"), duck});
@@ -197,28 +202,30 @@ Named<Rows> rows() {
   r["RingBell"] = at(5, {answer("Listen", 0.9), answer("LookAround", 0.4)});
   r["Cradle"] = at(1.1, {answer("Listen", 0.5), answer("Nod", 0.8)});
   r["SipTea"] = at(1.4, {answer("SipTea", 0.8), answer("Nod", 1)});
-  none({"Lead", "Span", "Ramrod", "SwapCell", "SetBeacon"});
+  r.none({"Lead", "Span", "Ramrod", "SwapCell", "SetBeacon"});
   r["Scry"] = at(1.1, {answer("Listen"), answer("Startled", 0.4)});
-  none({"Dribble"});
+  r.none({"Dribble"});
   r["Juggle"] = at(2.2, {answer("Clap", 0.6), answer("Laugh", 0.6)});
-  none({"ThrowHook", "Hose", "CastNet"});
+  r.none({"ThrowHook", "Hose", "CastNet"});
   r["Lasso"] = at(4.6, {answer("Stumble", ROPE_THROWS.noose + 1), answer("Startled", ROPE_THROWS.noose + 0.6), evade("Dodge")});
-  none({"Hoe", "Mow", "Saw", "Paddle", "Fiddle", "PlayLute", "Smoke", "Conduct", "Reap", "ReadMap", "Paint", "Sow", "Haul", "Plant", "Weld", "Fry", "RollDough", "Cycle", "Curl", "Measure", "Pitch", "Milk", "HangWash", "Barrow", "Snip", "Pump", "Thresh", "Lay", "Jackhammer", "Chainsaw", "Drill", "Row", "Wring", "Forge", "Sew"});
+  r.none({"Hoe", "Mow", "Saw", "Paddle", "Fiddle", "PlayLute", "Smoke", "Conduct", "Reap", "ReadMap", "Paint", "Sow", "Haul", "Plant", "Weld", "Fry", "RollDough", "Cycle", "Curl", "Measure", "Pitch", "Milk", "HangWash", "Barrow", "Snip", "Pump", "Thresh", "Lay", "Jackhammer", "Chainsaw", "Drill", "Row", "Wring", "Forge", "Sew"});
   r["PresentArms"] = at(1.6, {answer("Salute", 0.4)});
-  none({"Stir", "Slice", "Sweep", "Wipe", "Write", "TakeNotes", "Lever", "Prune", "CarryHung", "Spray", "StrikeLight", "CarryCrook", "SetDownPail", "TakeUpPail", "CarryShoulder", "CarryArms", "ShoulderSack", "SetDownSack"});
+  r.none({"Stir", "Slice", "Sweep", "Wipe", "Write", "TakeNotes", "Lever", "Prune", "CarryHung", "Spray", "StrikeLight", "CarryCrook", "SetDownPail", "TakeUpPail", "CarryShoulder", "CarryArms", "ShoulderSack", "SetDownSack"});
   // the other one has the sack's other shoulder and hauls when this one eases: the sack between them, 0.46 m before each
   r["TugSack"] = at(0.92, {join("TugSack", 0.75)});
   // (poured into the cup in the other hand. Into a cup a second flexoid holds out would be an answer here: no clip holds one out and keeps it there yet)
-  none({"Pour", "PourJug"});
+  r.none({"Pour", "PourJug"});
   // the cup is out before the kettle is over it, and stays until the stream is cut off: the two 0.85 m apart
   r["PourOut"] = at(CUP.apart, {join("OfferCup", -0.15)});
   r["OfferCup"] = at(CUP.apart, {join("PourOut", 0.15)});
-  none({"Examine", "Inject", "ReadCompass", "Text"});
+  r.none({"Examine", "Inject", "ReadCompass", "Text"});
   // whoever stands by wants to know at what: once the glass is at the eye they look out the same way
   r["Binoculars"] = at(TALK, {answer("LookAround", 1.2)});
-  none({"ReadGauge"});  // a reading is the reader's own business
+  r.none({"ReadGauge"});  // a reading is the reader's own business
   r["Spyglass"] = at(TALK, {answer("LookAround", 1.2)});
+}
 
+void fighting(Written& r) {
   // a fight with bare hands
   r["Punch"] = at(0.8, {struck("Hit"), struck("HitHead", Head), struck("HitGut", Hips), struck("Knockdown", Head), struck("Die"), guard("Block"), guard("Parry"), guard("Guard"), evade("Dodge"), duck});
   r["Uppercut"] = at(0.62, {struck("HitHead", Head), struck("Knockdown", Head), guard("Block"), evade("Dodge")});
@@ -234,13 +241,15 @@ Named<Rows> rows() {
   r["Lunge"] = armed(1.5);
   r["ShieldBash"] = at(0.8, {struck("Stagger"), struck("Knockdown"), guard("Block"), evade("Dodge")});
   r["SpearThrust"] = armed(1.9);
-  none({"ShieldGuard", "SpearGuard", "ShieldBlock", "HoldTorch", "RaiseLantern", "Umbrella", "Strum"});
+  r.none({"ShieldGuard", "SpearGuard", "ShieldBlock", "HoldTorch", "RaiseLantern", "Umbrella", "Strum"});
   r["StaffStrike"] = armed(1.9, {duck});
   r["Crack"] = at(2.6, {struck("Hit"), struck("HitHead", Head), answer("Startled", 1), answer("Scared", 1), evade("Dodge"), duck});
   r["GreatSlash"] = armed(1.7, {duck});
   r["Smash"] = at(1.1, {struck("Knockdown"), struck("Die"), guard("Block"), evade("Dodge")});
-  none({"Guard", "Block", "Parry", "Hit", "HitHead", "HitGut", "Die", "Knockdown", "GetUp", "GetUpFront", "Stunned", "Stagger", "Stumble", "StaggerSide", "Duck"});
+  r.none({"Guard", "Block", "Parry", "Hit", "HitHead", "HitGut", "Die", "Knockdown", "GetUp", "GetUpFront", "Stunned", "Stagger", "Stumble", "StaggerSide", "Duck"});
+}
 
+void fromAfar(Written& r) {
   // from a distance
   r["Cast"] = shot(4);
   r["ThrowSpear"] = shot(6);
@@ -262,40 +271,41 @@ Named<Rows> rows() {
   r["AimProne"] = at(8, {answer("Hide", 0.4), answer("Scared", 0.4), answer("Dodge", 0.5)});
   r["AimKneel"] = at(4, {answer("HandsUp", 0.4), answer("Scared", 0.4), answer("Halt", 0.5)});
   r["Rack"] = at(4, {answer("HandsUp", 0.4), answer("Scared", 0.4)});
-  none({"Reload", "ReloadPistol", "Channel"});
+  r.none({"Reload", "ReloadPistol", "Channel"});
   r["AimGun"] = at(4, {answer("HandsUp", 0.4), answer("Scared", 0.4), answer("Halt", 0.5)});
   r["FireGun"] = shot(6);
   r["BlindFire"] = at(5, {answer("Duck", 0.1), answer("Scared", 0.3)});
   r["LeanLeft"] = at(4, {answer("HandsUp", 0.5), answer("Duck", 0.3)});
   r["LeanRight"] = at(4, {answer("HandsUp", 0.5), answer("Duck", 0.3)});
-  none({"RadioGun"});
+  r.none({"RadioGun"});
   r["KickDoor"] = at(0.8, {struck("HitGut", Hips), struck("Knockdown", Hips), guard("Block"), evade("Dodge")});
-  none({"PlantCharge"});
+  r.none({"PlantCharge"});
   r["ThrowGun"] = at(6, {answer("Duck", 1.5), answer("Startled", 1.4)});
   // down but alive: one comes to help, and stands beside (`REVIVE`), not before; the two of a revival start together
-  none({"DownFall"});
+  r.none({"DownFall"});
   r["DownAim"] = at(0.78, {answer("ReviveGive", 1)});
   r["DownFire"] = shot(4);
-  none({"DownDrag", "DownRise"});
+  r.none({"DownDrag", "DownRise"});
   r["ReviveGive"] = at(0.78, {join("ReviveTake", 0)});
   r["ReviveTake"] = at(0.78, {join("ReviveGive", 0)});
   // (one's own hands before one's own eyes: what others see of it is the whole figure's clip, and that has the answers)
-  none({"ViewIdle", "ViewRaise", "ViewLower", "ViewAim", "ViewUnaim", "ViewFire", "ViewFireAim", "ViewRack", "ViewRackAim", "ViewReload", "ViewReloadEmpty", "ViewShellIn", "ViewShell", "ViewShellOut", "ViewSprintIn", "ViewSprint", "ViewSprintOut", "ViewMelee", "ViewThrow", "ViewInject", "ViewPlant"});
+  r.none({"ViewIdle", "ViewRaise", "ViewLower", "ViewAim", "ViewUnaim", "ViewFire", "ViewFireAim", "ViewRack", "ViewRackAim", "ViewReload", "ViewReloadEmpty", "ViewShellIn", "ViewShell", "ViewShellOut", "ViewSprintIn", "ViewSprint", "ViewSprintOut", "ViewMelee", "ViewThrow", "ViewInject", "ViewPlant"});
 
   // from where the body keeps things, and back
   r["DrawCut"] = at(1.15, {struck("HitGut", Hips), struck("Hit", Chest), struck("Knockdown", Chest), evade("Stagger"), guard("Parry")});
-  none({"DrawSword", "SheatheSword", "DrawDagger", "SheatheDagger", "DrawPistol", "HolsterPistol", "DrawBack", "SheatheBack", "BeltTake", "BeltPut", "SlateTake", "SlatePut"});
-  none({"HoldItem", "PocketTake", "PocketPut", "BackPocketTake", "BackPocketPut", "BreastPocketTake", "BreastPocketPut", "CoatPocketTake", "CoatPocketPut"});
-  none({"PouchTake", "PouchPut", "BagTake", "BagPut", "PackTake", "PackPut"});
-  return r;
+  r.none({"DrawSword", "SheatheSword", "DrawDagger", "SheatheDagger", "DrawPistol", "HolsterPistol", "DrawBack", "SheatheBack", "BeltTake", "BeltPut", "SlateTake", "SlatePut"});
+  r.none({"HoldItem", "PocketTake", "PocketPut", "BackPocketTake", "BackPocketPut", "BreastPocketTake", "BreastPocketPut", "CoatPocketTake", "CoatPocketPut"});
+  r.none({"PouchTake", "PouchPut", "BagTake", "BagPut", "PackTake", "PackPut"});
 }
 
 }  // namespace
 
 const Named<List<Response>>& RESPONSES() {
   static const Named<List<Response>> all = [] {
+    Written written;
+    standing(written), telling(written), handling(written), fighting(written), fromAfar(written);
     Named<List<Response>> out;
-    for (const auto& [name, said] : rows()) {
+    for (const auto& [name, said] : written) {
       List<Response> to;
       for (const Row& row : said.rows) to.push_back(made(name, row, said.apart));
       out.emplace_back(name, std::move(to));

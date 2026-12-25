@@ -275,8 +275,8 @@ void bring() {
       bodice(c, "main", waist, neck, [=](double, double th, double tt) { return fit(th, tt); }, {}, 26);
       // the collar
       c.loft("dark", t, {
-        .from = [&](double th) { return neck(th) - 0.014 / L; },
-        .to = [&](double th) { return t.m("neckBase", c.torn() ? 0.03 : 0.062 - 0.016 * near(th, FRONT, 0.6)); },
+        .from = [=](double th) { return neck(th) - 0.014 / L; },
+        .to = [&t, torn = c.torn()](double th) { return t.m("neckBase", torn ? 0.03 : 0.062 - 0.016 * near(th, FRONT, 0.6)); },
         .steps = 6,
         .theta = V2{FRONT + 0.2, FRONT + TAU - 0.2},
         .offset = [=](double k) { return lerp(O, 0.021, k) + 0.005 * sin(PI * k); },
@@ -375,7 +375,7 @@ void bring() {
       const Line line = [&t](double th) { return t.m("chest", 0.062 - 0.012 * near(th, FRONT, 0.5) - 0.012 * near(th, BACK, 1.2)); };
       underBriefs(c, "main");
       bodice(c, "main", waist, line, O);
-      c.loft("trim", t, {.from = [&](double th) { return line(th) - 0.02 / L; }, .to = [&](double th) { return line(th) + 0.002 / L; }, .cols = 48, .steps = 3, .offset = [=](double k) { return O + 0.0016 + 0.0016 * sin(PI * k); }, .lipEnd = 0.004, .tear = false});
+      c.loft("trim", t, {.from = [=](double th) { return line(th) - 0.02 / L; }, .to = [=](double th) { return line(th) + 0.002 / L; }, .cols = 48, .steps = 3, .offset = [=](double k) { return O + 0.0016 + 0.0016 * sin(PI * k); }, .lipEnd = 0.004, .tear = false});
       bustLines(c, "ink", fit);
       const auto ring = [&c](const Vec3& p, const Vec3& n, const Skin& s, double k = 1) {
         const Mat4 m = facing(p, n);
@@ -533,8 +533,8 @@ void bring() {
         sole(sh, "sole");
         // the broad strap, higher over the instep than at the sides
         c.loft("main", foot, {
-          .from = [&](double th) { return sh.fz(0.052 - 0.008 * sin(th)); },
-          .to = [&](double th) { return sh.fz(0.1 + 0.006 * sin(th)); },
+          .from = [=, &foot](double th) { return foot.tOf((0.052 - 0.008 * sin(th)) * k); },
+          .to = [=, &foot](double th) { return foot.tOf((0.1 + 0.006 * sin(th)) * k); },
           .cols = 20,
           .steps = 6,
           .offset = [](double q) { return 0.0016 + 0.0034 * pow(max(0, sin(PI * q)), 0.35); },

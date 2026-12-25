@@ -541,9 +541,9 @@ Mat4 helmet(Ctx& c, const Profile& prof, const Str& boss, double tilt = -3) {
     if (c.torn() && s < 0) continue;
     const double mid = FRONT + s * 52 * DEG, w = 18 * DEG, hinge = line - 0.03;
     // (over whatever hair hangs there, but bushy hair wells up round them: they are not to stand out like wings)
-    const auto lie = [&](double th, double tt) { return max(g + 0.0018, min(0.017, hairOffsetAt(c, tt, th) + 0.0035)); };
+    const auto lie = [=, &c](double th, double tt) { return max(g + 0.0018, min(0.017, hairOffsetAt(c, tt, th) + 0.0035)); };
     const auto edge = [](double k) { return 1 - 0.34 * pow(sin(PI * 2 * k), 2) * (k > 0.5 ? 1 : 0.8); };
-    c.loft("main", "head", {.from = 0.12, .to = hinge, .rows = 14, .cols = 8, .theta = V2{mid - w, mid + w}, .offset = g, .lipStart = 0.004, .warp = [&](Vec3& p, double k, double th, double tt) {
+    c.loft("main", "head", {.from = 0.12, .to = hinge, .rows = 14, .cols = 8, .theta = V2{mid - w, mid + w}, .offset = g, .lipStart = 0.004, .warp = [=, &c](Vec3& p, double k, double th, double tt) {
       const double q = (th - mid) / w, round = k < 0.22 ? sqrt(max(0, 1 - pow(1 - k / 0.22, 2))) : 1;
       const bool front = q * s < 0;
       Vec3 n;

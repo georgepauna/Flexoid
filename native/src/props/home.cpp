@@ -374,7 +374,7 @@ void bring_props_home() {
       lathe(d.m("handle"), {{0, -0.108}, {0.012, -0.104}, {0.015, -0.092}, {0.009, -0.078}, {r, -0.06}, {r, 0.06}, {0.0052, 0.09}, {0.0052, TOP + 0.03}, {0.002, TOP + 0.06}, {0, TOP + 0.06}}, xf(), d.sk, {.cols = 8});
       const Line dome = {{0, TOP + 0.004}, {0.12, TOP - 0.02}, {0.24, TOP - 0.066}, {0.34, TOP - 0.124}, {R, TOP - 0.19}};
       const int n = 12;
-      const auto scallop = [n](Vec3& q, double a) {
+      const auto scallop = [](Vec3& q, double a) {
         const double o = hypot(q.x, q.z);
         if (o > 0.3) q.y += (o > 0.4 ? 0.022 : 0.006) * abs(sin((a * n) / 2)) - 0.004;
       };
