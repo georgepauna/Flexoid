@@ -371,6 +371,8 @@ class Figure {
 
  private:
   Floats solid;
+  /** Carry points that have just been taken away, with what sat on them, until the things have been seen to (`refreshThings`). */
+  List<std::shared_ptr<Object3D>> gone;
 };
 
 }  // namespace fx

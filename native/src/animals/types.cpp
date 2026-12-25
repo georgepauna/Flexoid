@@ -56,16 +56,16 @@ AnimalClip clipOf(const Str& label, const ClipKind& kind, const ClipLength& leng
 }
 
 namespace {
-/** What has been registered, in the order it came; each stays where it is. */
+/** What has been registered, in the order it came; each stays where it is, also one that another of its name has taken the place of: an animal may be made of it. */
 template <class T> struct Register {
-  List<std::unique_ptr<T>> all;
-  std::unordered_map<Str, T*> of;
+  List<std::shared_ptr<T>> all, before;
+  std::unordered_map<Str, size_t> of;
   T& put(T d) {
-    if (const auto it = of.find(d.id); it != of.end()) return *it->second = std::move(d);
-    all.push_back(std::make_unique<T>(std::move(d)));
-    return *(of[all.back()->id] = all.back().get());
+    const auto [it, first] = of.try_emplace(d.id, all.size());
+    if (first) all.emplace_back(); else before.push_back(all[it->second]);
+    return *(all[it->second] = std::make_shared<T>(std::move(d)));
   }
-  T* find(std::string_view id) const { const auto it = of.find(Str(id)); return it == of.end() ? nullptr : it->second; }
+  T* find(std::string_view id) const { const auto it = of.find(Str(id)); return it == of.end() ? nullptr : all[it->second].get(); }
 };
 Register<SpeciesDef>& species() { static Register<SpeciesDef> all; return all; }
 Register<WearDef>& wear() { static Register<WearDef> all; return all; }

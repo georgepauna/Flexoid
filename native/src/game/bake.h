@@ -95,6 +95,7 @@ List<Floats> swings(const Doubles& joints);
 Floats swung(const Floats& pos, const List<uint16_t>& si, const Floats& sw, const Floats& bones);
 
 /** The whole bake, as plain arrays. `joints`: where each bone turns (three numbers a bone), for the poses a thinned surface is held to (`swings`); empty: it is held to none. */
-GameData bakeGameData(const List<GamePiece>& pieces, double K, const GameOptions& options = {}, const Doubles& joints = {});
+GameData bakeGameData(const List<GamePiece>& pieces, double K, GameSettings set, const Doubles& joints = {});
+inline GameData bakeGameData(const List<GamePiece>& pieces, double K, const GameOptions& options = {}, const Doubles& joints = {}) { return bakeGameData(pieces, K, gameSettings(options), joints); }
 
 }  // namespace fx::game

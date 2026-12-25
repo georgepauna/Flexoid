@@ -496,7 +496,7 @@ class Flexoid : public Figure {
   bool aidMoved = false;
   int rigVersion = 0;
   std::shared_ptr<const body::HeadGrid> headGrid;
-  std::unique_ptr<anim::Gestures> layer;
+  std::shared_ptr<anim::Gestures> layer;
   /** What each gesture laid over was asked with, by its clip. */
   List<Laid> laid;
   Opt<Own> own;
@@ -527,12 +527,18 @@ class Flexoid : public Figure {
   List<std::pair<std::weak_ptr<AnimationAction>, ActionPtr>> renewals;
   /** What is done later asks this whether the character is still there. */
   std::shared_ptr<int> alive = std::make_shared<int>(0);
-  /** Only what the outfit keeps is asked for: the build stops before it is baked. */
-  bool onlyKept = false;
+  /** What a build is for: a figure to show, its game data alone, or no more than to learn what the outfit keeps. */
+  enum class For : uint8_t { figure, data, kept };
+  For wanted = For::figure;
+
+  Flexoid(const FlexoidConfig& config, const Options& options, For wanted);
 
   void configure(const FlexoidConfig& config);
   void restyle(const Opt<StyleOption>& style);
   double calm() const;
+  /** Whether what plays, the clip or a gesture, is one that takes a thing from the body (`carry`) or brings one to the eye (`toEye`). */
+  bool playsOne(bool toEye) const;
+  void arrived();
   /** The body the skeleton and the skin are made for: the sliders, in the proportions of the style. */
   BodyParams figure() const { return styledBody(body, style.shape); }
   void applyParts(const Named<PartChoice>& parts);
@@ -556,7 +562,7 @@ class Flexoid : public Figure {
   int wearLevel(std::string_view slot, const PartSelection& sel) const;
   bool flips(const parts::PartDef& def, const PartSelection& sel) const;
   List<ThingPiece> thingPieces(const CarryId& id, const Str& slot);
-  List<Str> commit(const Str& owner, const MeshBuilder& b, List<Str>& seen, const MaterialOf& material, int wear = 0, double seed = 0, List<game::GamePiece>* pieces = nullptr, const Fn<bool(const Str& channel)>& ink = {});
+  List<Str> commit(const Str& owner, MeshBuilder& b, List<Str>& seen, const MaterialOf& material, int wear = 0, double seed = 0, List<game::GamePiece>* pieces = nullptr, const Fn<bool(const Str& channel)>& ink = {});
   void skyOver();
   void layFace(const FindMeshes& of = {});
   ClipPtr ownClip(const Str& name, bool mirror) const;

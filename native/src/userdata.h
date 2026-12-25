@@ -6,6 +6,8 @@
 
 namespace fx {
 
+class Cord;  // cord.h
+
 /** How far a thing that is drawn by the other hand (`PropDef.draws`) is set to follow it. */
 struct Strung {
   bool on = false;
@@ -37,6 +39,8 @@ struct UserData {
   Opt<Strung> strung;
   /** A part that moves: its way, as it is on this one. */
   Opt<props::PropMove> moves;
+  /** Its cords, which live as long as it does: `hangCords` puts them here, `cordsOf` finds them. */
+  List<std::shared_ptr<Cord>> cords;
 
   // a mesh
   Str channel;

@@ -6,6 +6,7 @@
 #include "../parts/types.h"
 #include "../textures.h"
 #include "body.h"
+#include "floats.h"
 #include "person.h"
 
 namespace fx::body {
@@ -13,32 +14,6 @@ using parts::Ctx;
 namespace {
 
 double ss(double a, double b, double x) { return smoothstep(a, b, x); }
-
-/** A list of floats as it is reckoned with: read as doubles, and rounded only where something is written. */
-class F32 {
-  float* a;
-  struct Place {
-    float& f;
-    operator double() const { return f; }
-    void operator=(double x) const { f = float(x); }
-    void operator=(const Place& o) const { f = o.f; }
-    void operator+=(double x) const { f = float(double(f) + x); }
-    void operator-=(double x) const { f = float(double(f) - x); }
-    void operator/=(double x) const { f = float(double(f) / x); }
-  };
-
- public:
-  explicit F32(Floats& v) : a(v.data()) {}
-  Place operator[](int i) const { return {a[i]}; }
-};
-/** And one that is only read. */
-class R32 {
-  const float* a;
-
- public:
-  explicit R32(const Floats& v) : a(v.data()) {}
-  double operator[](int i) const { return a[i]; }
-};
 
 /** The eyeball is drawn as a piece of a ball this many times as wide as half the eye: a big, flattish one, so that the lids lie on it from corner to corner. */
 constexpr double EYE_BALL = 1.6;

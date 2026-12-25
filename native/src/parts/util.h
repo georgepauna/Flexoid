@@ -24,6 +24,9 @@ class AnyTube {
   const Tube& in(const Ctx& c) const;
 };
 
+/** A place on a surface and the way out of it there (`Pt` of back.ts, and what `onHead` of hair.ts gives). */
+struct Pt { Vec3 p, n; };
+
 /** The gap of a piece from the body: a number, or by how far along it (k), the angle and the place on the tube. */
 using Off = Of<double(double k, double theta, double t)>;
 /** The same for what lies on a piece: a number, or by the angle and the place on the tube. */

@@ -1,7 +1,7 @@
 #pragma once
 #include "pose.h"
 
-namespace fx { struct TossWay; }  // works.h
+namespace fx { struct TossWay; }  // works.h (which has gait.h, and that this)
 
 namespace fx::anim {
 

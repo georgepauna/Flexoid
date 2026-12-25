@@ -1,5 +1,7 @@
 // What is there, in the order it is registered, and what chance makes of it.
 #include "../animals/types.h"
+#include "../config.h"
+#include "../json.h"
 #include "../parts/types.h"
 #include "../presets.h"
 #include "../props/index.h"
@@ -12,6 +14,33 @@ namespace {
 /** One line, of one text. */
 Job said(const Str& name, const Str& what, Fn<Str()> text) {
   return {{name}, [=] { const Str of = text(); return List<Str>{line(name, {{what, hash({of})}})}; }};
+}
+/** The same data as JSON with every object's names in the order of the alphabet: a preset says the same whatever order it is written in. */
+void ordered(Json& j, const JsonValue& v) {
+  switch (v.kind) {
+    case JsonValue::Kind::null: j.null(); break;
+    case JsonValue::Kind::boolean: j.value(v.boolean); break;
+    case JsonValue::Kind::number: j.value(v.number); break;
+    case JsonValue::Kind::string: j.value(v.string); break;
+    case JsonValue::Kind::list:
+      j.openList();
+      for (const JsonValue& one : v.list) ordered(j, one);
+      j.closeList();
+      break;
+    case JsonValue::Kind::object: {
+      List<const std::pair<Str, JsonValue>*> by;
+      for (const auto& field : v.fields) by.push_back(&field);
+      std::sort(by.begin(), by.end(), [](const auto* a, const auto* b) { return a->first < b->first; });
+      j.open();
+      for (const auto* field : by) j.key(field->first), ordered(j, field->second);
+      j.close();
+    }
+  }
+}
+Str ordered(const JsonValue& v) {
+  Json j;
+  ordered(j, v);
+  return j.out;
 }
 }  // namespace
 
@@ -35,10 +64,9 @@ List<Job> area_configs() {
     return join(ids);
   }));
   out.push_back(said("presets", "all", [] {
-    Json j;
-    j.open();
-    for (const auto& [name, config] : PRESETS()) j.key(name).raw(jsonOf(config));
-    return j.close().out;
+    List<Str> all;
+    for (const auto& [name, config] : PRESETS()) all.push_back(name + ordered(readJson(jsonOf(config))));
+    return join(all, "\n");
   }));
   for (int i = 1; i <= 200; i++) out.push_back(said("random " + std::to_string(i), "json", [=] { return jsonOf(randomConfig(i)); }));
   for (const std::string_view theme : parts::THEMES)

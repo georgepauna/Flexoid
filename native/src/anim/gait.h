@@ -290,7 +290,7 @@ struct ClipInfo {
 
   PoseFn fn{};
   /** How much of the body's own part is laid under the arms as the clip is baked (`bodily`), against what the clip leaves out by itself: 0 none, for a figure that is to stand like a post. Default 1. */
-  double body = 1;
+  Opt<double> body{};
 };
 using ClipDef = ClipInfo;
 

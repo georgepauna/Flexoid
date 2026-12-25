@@ -22,6 +22,9 @@ import { type Data, hash } from './hash';
 const line = (name: string, of: Record<string, Data | null | undefined>) => `${name} ${Object.entries(of).filter(([, d]) => d != null).map(([k, d]) => `${k}:${hash(d!)}`).join(' ')}`;
 const geometry = (g: BufferGeometry): Data[] => [...Object.entries(g.attributes).sort(([a], [b]) => (a < b ? -1 : 1)).map(([, a]) => a.array as Float32Array), g.index!.array as Uint32Array];
 
+/** The same data with every object's names in the order of the alphabet: a preset says the same whatever order it is written in. */
+const ordered = (v: unknown): unknown => (Array.isArray(v) ? v.map(ordered) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, w]) => [k, ordered(w)])) : v);
+
 /** The lines of a game build. */
 function person(at: string, d: GameData): string[] {
   const mesh = (what: string, a: GameArrays | null) => (a ? [line(`${at} ${what}`, { position: a.position, normal: a.normal, uv: a.uv, inkId: a.inkId, color: a.color, skinIndex: a.skinIndex, skinWeight: a.skinWeight, index: a.index, ...Object.fromEntries((['shapes', 'turns', 'tints'] as const).filter((k) => a[k]).map((k) => [k, hash(...Object.entries(a[k]!).flat())])) })] : []);
@@ -53,7 +56,7 @@ export const AREAS: Record<string, () => (() => string[])[]> = {
   // what is there, in the order it is registered, and what chance makes of it
   configs: () => [
     () => SLOTS.map((s) => line(`slot ${s}`, { ids: listParts(s).map((p) => p.id).join() })),
-    () => [line('props', { ids: PROP_IDS.join() }), line('clips', { ids: Flexoid.animations.join() }), line('species', { ids: listSpecies().map((s) => `${s.id}:${Object.keys(s.breeds)}`).join() }), line('presets', { all: JSON.stringify(PRESETS) })],
+    () => [line('props', { ids: PROP_IDS.join() }), line('clips', { ids: Flexoid.animations.join() }), line('species', { ids: listSpecies().map((s) => `${s.id}:${Object.keys(s.breeds)}`).join() }), line('presets', { all: Object.keys(PRESETS).map((name) => name + JSON.stringify(ordered(JSON.parse(JSON.stringify(PRESETS[name]))))).join('\n') })],
     ...Array.from({ length: 200 }, (_, i) => () => [line(`random ${i + 1}`, { json: JSON.stringify(randomConfig(i + 1)) })]),
     ...THEMES.map((theme) => () => [1, 2, 3].map((seed) => line(`random ${seed} theme ${theme}`, { json: JSON.stringify(randomConfig(seed, { theme })) }))),
     ...WORLD_IDS.map((world) => () => [1, 2, 3].map((seed) => line(`random ${seed} world ${world}`, { json: JSON.stringify(randomConfig(seed, { world })) }))),

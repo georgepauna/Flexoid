@@ -129,11 +129,33 @@ struct FlexoidConfig {
   List<Str> order = {};
 };
 
+/** JSON that was read: what of it makes sense is up to whoever asked. */
+struct JsonValue {
+  enum class Kind : uint8_t { null, boolean, number, string, list, object };
+  Kind kind = Kind::null;
+  bool boolean = false;
+  double number = 0;
+  Str string;
+  List<JsonValue> list;
+  /** In the order they stand; of two by one name the last counts, in the place of the first. */
+  Named<JsonValue> fields;
+  bool isObject() const { return kind == Kind::object; }
+  /** Null and nothing at all are both nothing. */
+  bool isNull() const { return kind == Kind::null; }
+  const JsonValue* find(std::string_view name) const { return fields.find(name); }
+  Opt<Str> asString() const { return kind == Kind::string ? Opt<Str>(string) : std::nullopt; }
+  Opt<double> asNumber() const { return kind == Kind::number ? Opt<double>(number) : std::nullopt; }
+  Opt<bool> asBool() const { return kind == Kind::boolean ? Opt<bool>(boolean) : std::nullopt; }
+};
+/** `JSON.parse`: `Refused` where the text is no JSON. */
+JsonValue readJson(std::string_view text);
+
 /** The config as JSON, letter for letter as `JSON.stringify` writes it. */
 Str jsonOf(const FlexoidConfig& config);
 Str jsonOf(const PartSelection& selection);
 /** A config a game hands over as JSON. A field whose value makes no sense is left out; `Refused` where the text is no JSON, or no object. */
 FlexoidConfig configOf(std::string_view json);
+FlexoidConfig configOf(const JsonValue& json);
 
 /** #e8b592, #4a3222, #3d6b8c, #8a3b3b */
 const Palette& DEFAULT_PALETTE();

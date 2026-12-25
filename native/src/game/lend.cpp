@@ -38,6 +38,11 @@ std::shared_ptr<const GameBuild> gameMeshes(const GameData& d) {
   material->doubleSide = true;
   if (d.made || (d.relief && d.stuff)) material->roughness = material->metalness = 1;
   if (d.glow) material->emissive = Color(1, 1, 1), material->emissiveIntensity = GLOW;
+  // (one picture for everything: paint and flat colour are told by how it takes the light)
+  if (d.source) {
+    const SurfaceKind how = surfaceKind(resolveStyle(d.source->config.style).surface);
+    material->shading = how == SurfaceKind::painted ? Shading::painted : how == SurfaceKind::flat ? Shading::flat : Shading::plain;
+  }
   b->opaque = {geometryOf(d.opaque, d.K), material};
   if (d.glass) {
     auto glass = std::make_shared<Material>();

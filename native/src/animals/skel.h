@@ -102,6 +102,9 @@ class Kept {
   Kept() = default;
   Kept(const Kept&) {}
   Kept& operator=(const Kept&) { all.clear(); return *this; }
+  /** (what is moved is still the same one) */
+  Kept(Kept&&) = default;
+  Kept& operator=(Kept&&) = default;
   template <class T> T* find() const { for (const One& o : all) if (o.of == key<T>()) return static_cast<T*>(o.what.get()); return nullptr; }
   template <class T> T& set(T v) const {
     auto p = std::make_shared<T>(std::move(v));

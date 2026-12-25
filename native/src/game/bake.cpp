@@ -1230,8 +1230,7 @@ Floats swung(const Floats& pos, const List<uint16_t>& si, const Floats& sw, cons
   return out;
 }
 
-GameData bakeGameData(const List<GamePiece>& pieces, double K, const GameOptions& options, const Doubles& joints) {
-  GameSettings set = gameSettings(options);
+GameData bakeGameData(const List<GamePiece>& pieces, double K, GameSettings set, const Doubles& joints) {
   if (set.only != "arms" || joints.empty()) return Bake{K, set, joints, {}, {}, {}}.bake(pieces);
   const List<GamePiece> arms = armPieces(pieces, joints);
   return closeArms(Bake{K, whole(set), joints, {}, {}, {}}.bake(arms), joints);

@@ -51,7 +51,7 @@ struct AnimalConfig {
   double worn = 0;
   /** Which of the coats of its kind: where the patches fall. */
   double seed = 1;
-  StyleOption style;
+  StyleOption style = STYLES.inked;
   /** 1 as drawn; less is a coarser mesh and a smaller texture (0.5 a quarter of both). */
   double detail = 1;
 };
