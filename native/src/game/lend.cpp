@@ -1,0 +1,72 @@
+#include "lend.h"
+
+#include <mutex>
+
+namespace fx::game {
+
+namespace {
+std::shared_ptr<Geometry> geometryOf(const GameArrays& a, double K) {
+  auto g = std::make_shared<Geometry>();
+  g->position = a.position;
+  g->normal = a.normal;
+  if (a.uv) g->uv = *a.uv;
+  if (a.inkId) g->inkId = *a.inkId;
+  g->skinIndex.assign(a.skinIndex.begin(), a.skinIndex.end());
+  g->skinWeight.reserve(a.skinWeight.size());
+  for (const uint8_t w : a.skinWeight) g->skinWeight.push_back(float(w / 255.0));
+  g->index = a.index;
+  g->wide = a.wide();
+  if (a.shapes)
+    for (const auto& [name, moved] : *a.shapes) {
+      const Floats* turns = a.turns ? a.turns->find(name) : nullptr;
+      const Floats* tints = a.tints ? a.tints->find(name) : nullptr;
+      g->morphs.push_back({name, moved, turns ? *turns : Floats(), tints ? *tints : Floats()});
+    }
+  // a figure moves inside the sphere it is given; a thing is stiff, and has its own
+  if (!a.skinIndex.empty()) g->boundingSphere = Sphere(Vec3(0, 1 * K, 0), 2.5 * K);
+  else g->computeBoundingSphere();
+  return g;
+}
+}  // namespace
+
+std::shared_ptr<const GameBuild> gameMeshes(const GameData& d) {
+  auto b = std::make_shared<GameBuild>();
+  auto material = std::make_shared<Material>();
+  material->name = "flexoid_game";
+  material->vertexColors = true;
+  material->roughness = 0.9;
+  material->doubleSide = true;
+  if (d.made || (d.relief && d.stuff)) material->roughness = material->metalness = 1;
+  if (d.glow) material->emissive = Color(1, 1, 1), material->emissiveIntensity = GLOW;
+  b->opaque = {geometryOf(d.opaque, d.K), material};
+  if (d.glass) {
+    auto glass = std::make_shared<Material>();
+    glass->name = "flexoid_game_glass";
+    glass->vertexColors = glass->transparent = glass->forceSinglePass = glass->doubleSide = true;
+    glass->depthWrite = false;
+    glass->roughness = 0.12;
+    glass->metalness = 0.1;
+    b->glass = GameMesh{geometryOf(*d.glass, d.K), glass};
+  }
+  if (d.face) b->face = GameMesh{geometryOf(*d.face, d.K), material};
+  if (d.things) for (const GameThing& t : *d.things) b->things[t.id] = {geometryOf(t.arrays, d.K), material};
+  b->stats = d.stats;
+  return b;
+}
+
+std::shared_ptr<const GameBuild> meshesOf(const std::shared_ptr<const GameData>& data, bool share) {
+  if (!share) return gameMeshes(*data);
+  /** The meshes of builds that several characters show together, by the data they are of. */
+  struct Lent { std::weak_ptr<const GameData> of; std::weak_ptr<const GameBuild> build; };
+  static std::mutex one;
+  static std::unordered_map<const GameData*, Lent> lent;
+  const std::scoped_lock lock(one);
+  std::erase_if(lent, [](const auto& l) { return l.second.of.expired(); });
+  Lent& l = lent[data.get()];
+  if (auto b = l.build.lock()) return b;
+  auto b = gameMeshes(*data);
+  l = {data, b};
+  return b;
+}
+
+}  // namespace fx::game

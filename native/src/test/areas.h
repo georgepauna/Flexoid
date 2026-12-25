@@ -36,7 +36,7 @@ Pieces& geometry(Pieces& to, const Geometry& g);
 List<Str> person(const Str& at, const game::GameData& d);
 List<Str> personNames(const Str& at);
 /** `Flexoid::gameData`, with every thing the outfit keeps out as an object of its own or none (build.cpp). */
-game::GameData gameBuild(const FlexoidConfig& config, const game::GameOptions& options, bool all);
+std::shared_ptr<const game::GameData> gameBuild(const FlexoidConfig& config, const game::GameOptions& options, bool all);
 /** The names of the clips, in their order (build.cpp). */
 List<Str> clipNames();
 /** The line of an animal: its flesh, its coat's picture, every mesh (area_animals.cpp). */

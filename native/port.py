@@ -109,7 +109,11 @@ def main():
     if o.leaves:
         unknown = [l for l in o.leaves.split(',') if l and l not in leaves()]
         if unknown: sys.exit('not in leaves.txt: ' + ', '.join(unknown))
-    if many([l + '.cpp' for l in some], o.jobs): sys.exit(1)
+    # a leaf that was asked for by name has to compile; of all the others the last good one is taken, or none
+    broken = many([l + '.cpp' for l in some], o.jobs, quiet=o.leaves is None)
+    if broken and o.leaves is not None: sys.exit(1)
+    out = [l for l in some if not os.path.exists(obj(l + '.cpp'))]; some = [l for l in some if l not in out]
+    if broken: print('(does not compile: %s%s)' % (', '.join(broken), '; left out: ' + ', '.join(out) if out else ''))
     d = os.path.join(OUT, 'as', o.name); os.makedirs(d, exist_ok=True)
     reg = os.path.join(d, 'leaves.cpp'); names = ['bring_' + re.sub(r'\W', '_', l) for l in some]
     text = '#include "base.h"\nnamespace fx {\n%s\nvoid bringAll() { %s }\n}\n' % ('\n'.join('void %s();' % n for n in names), ' '.join(n + '();' for n in names))

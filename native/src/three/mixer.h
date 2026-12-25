@@ -40,7 +40,7 @@ namespace three { struct Binding; struct Interpolant; }
 class AnimationMixer;
 
 /** One clip as it is played by a mixer, which has to outlive it. */
-class AnimationAction {
+class AnimationAction : public std::enable_shared_from_this<AnimationAction> {
  public:
   int loop = LoopRepeat;
   double time = 0, timeScale = 1, weight = 1, repetitions = INF;
@@ -130,11 +130,13 @@ class AnimationMixer {
   List<std::shared_ptr<AnimationAction>> actions;
   /** In the order they came to be. */
   List<std::shared_ptr<three::Binding>> bindings;
+  std::unordered_map<const AnimationClip*, std::shared_ptr<AnimationAction>> byClip;
   List<Listener> listeners;
 
   void tell(const MixerEvent& e);
   void know(const std::shared_ptr<AnimationAction>& a);
-  void swap(AnimationAction* a, int to);
+  /** An action changes places with another in the list. */
+  void swap(const AnimationAction* a, int to);
   void activate(AnimationAction* a);
   void deactivate(AnimationAction* a);
 };

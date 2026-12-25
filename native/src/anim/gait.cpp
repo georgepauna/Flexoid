@@ -117,17 +117,17 @@ struct Sunk {
 
 struct Leap {
   Leaping o;
-  double R, off, land, T, G, v0, v1, t0, bottom, m;
+  double stride, off, land, T, G, v0, v1, t0, bottom, m;
 
   explicit Leap(const Leaping& given) : o(given) {
-    R = o.stride, off = o.off * R, land = off + o.air, T = land + 0.5 * R;
+    stride = o.stride, off = o.off * stride, land = off + o.air, T = land + 0.5 * stride;
     G = 9.81 / 0.88;
     // it comes down higher than it left, on a leg that reaches for the ground: the speed it left with and the speed it lands with
     v0 = o.high / o.air + 0.5 * G * o.air, v1 = o.high / o.air - 0.5 * G * o.air;
     // the push begins where the gait's hips are lowest over the foot
-    t0 = max(0, off - o.load), bottom = land + 0.5 * min(o.down, 0.5) * R;
+    t0 = max(0, off - o.load), bottom = land + 0.5 * min(o.down, 0.5) * stride;
     // the gait hangs at one moment of its stride while the body is up; no quicker at the ends of that than it was going
-    m = min(1 / R, (3 * (0.5 - o.off)) / o.air);
+    m = min(1 / stride, (3 * (0.5 - o.off)) / o.air);
   }
 
   /** The gait's own hips, asked of it at any moment of its stride. */
@@ -135,11 +135,11 @@ struct Leap {
     Pose probe;
     probe.manner = p.manner;
     probe.size = p.size;
-    o.gait(probe, u * R, u - floor(u));
+    o.gait(probe, u * stride, u - floor(u));
     return probe.hipsOffset.y;
   }
   /** [height, speed] */
-  V2 going(const Pose& p, double u) const { return {own(p, u), (own(p, u + 0.004) - own(p, u - 0.004)) / (0.008 * R)}; }
+  V2 going(const Pose& p, double u) const { return {own(p, u), (own(p, u + 0.004) - own(p, u - 0.004)) / (0.008 * stride)}; }
 
   static double ramp(double t, double a, double b) { return ease(min(1, max(0, (t - a) / (b - a)))); }
   /** A tall one: the arms are on their way up before the foot has left, and down again before the other lands. */
@@ -171,7 +171,7 @@ struct Leap {
   void shape(Pose& p, double t, const Sunk* sunk) const {
     const V2 dip = sunk ? sunk->dip : V2{0, 0};
     const double thrown = o.thrown, tall = o.tall;
-    const double u = t < off ? t / R : t < land ? hermite(t, off, o.off, m, land, 0.5, m) : 0.5 + (t - land) / R;
+    const double u = t < off ? t / stride : t < land ? hermite(t, off, o.off, m, land, 0.5, m) : 0.5 + (t - land) / stride;
     o.gait(p, t, u >= 1 ? 0 : u);
     const double k = ease(min(1, max(0, (t - off) / 0.1))) * (1 - ease(min(1, max(0, (t - land + 0.1) / 0.1))));
     // the hips: the gait's own to the push, thrown, a flight, a landing that gives, and the gait's again
@@ -180,13 +180,13 @@ struct Leap {
     if (t > t0) {
       const double up = own(p, o.off), down = own(p, 0.5), top = down + o.high;
       if (t < off) {
-        const V2 at = going(p, t0 / R);
+        const V2 at = going(p, t0 / stride);
         y = hermite(t, t0, at[0], at[1], off, up, v0 - dip[0]);
       } else if (t < land) y = up + (top - up) * ((t - off) / o.air) + 0.5 * G * (t - off) * (land - t) - (sunk ? (*sunk)(t) : 0);
       else if (t < bottom) y = hermite(t, land, top, v1 - dip[1], bottom, down - o.give, 0);
       else {
         // (a deep landing is not risen out of in the one step: what is left of it goes over the rest of the clip)
-        const double k = (t - bottom) / (T - bottom), at = 0.5 + (bottom - land) / R;
+        const double k = (t - bottom) / (T - bottom), at = 0.5 + (bottom - land) / stride;
         const auto [low, rate] = going(p, at);
         y = had + (down - o.give - low) * (1 - k * k * k * (10 - 15 * k + 6 * k * k)) - rate * (t - bottom) * pow(1 - k, 3);
       }

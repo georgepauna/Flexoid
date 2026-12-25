@@ -1,5 +1,7 @@
 // The first breed of every kind: its flesh, its coat's picture, every mesh.
 #include "../animals/Animal.h"
+#include "../materials.h"
+#include "../three/scene.h"
 #include "areas.h"
 
 namespace fx::test {
@@ -9,8 +11,8 @@ Str beast(const Str& name, const animals::AnimalConfig& config) {
   const animals::FleshMesh& skin = a.inside().skin;
   Pieces meshes, coats;
   bool coat = false;
-  a.object->traverse([&](Object3D& o) {
-    const auto* m = dynamic_cast<const SkinnedMesh*>(&o);
+  a.object->traverse([&](const Object3D* o) {
+    const auto* m = dynamic_cast<const SkinnedMesh*>(o);
     if (!m) return;
     geometry(meshes.add(m->name), *m->geometry);
     if (const Texture& map = m->material->map; map && map->name == "coat") coats.add(map->data), coat = true;
@@ -24,7 +26,7 @@ List<Job> area_animals() {
   List<Job> out;
   for (const animals::SpeciesDef* s : animals::listSpecies()) {
     const Str breed = s->breeds.front().first, name = s->id + " " + breed;
-    out.push_back({{name}, [=] { return List<Str>{beast(name, {.species = s->id, .breed = breed, .detail = 0.4})}; }});
+    out.push_back({{name}, [=] { return List<Str>{beast(name, {.species = s->id, .breed = breed, .style = STYLES.inked, .detail = 0.4})}; }});
   }
   return out;
 }

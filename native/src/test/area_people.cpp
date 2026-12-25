@@ -64,12 +64,14 @@ List<Str> personNames(const Str& at) {
 
 List<Job> area_people() {
   List<Job> out;
-  for (int i = 0; i < int(PRESETS().size()); i += 40)
+  int i = 0;
+  for (const auto& [name, config] : PRESETS()) {
+    if (i++ % 40) continue;
     for (int lod = 0; lod < 4; lod++) {
-      const Str& name = PRESETS()[i].first;
       const Str at = name + " " + std::to_string(lod);
-      out.push_back({personNames(at), [=] { return person(at, gameBuild(PRESETS().at(name), {.lod = lod, .face = true}, true)); }});
+      out.push_back({personNames(at), [=, &config = config] { return person(at, *gameBuild(config, {.lod = lod, .face = true}, true)); }});
     }
+  }
   return out;
 }
 

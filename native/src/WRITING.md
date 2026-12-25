@@ -64,3 +64,4 @@ python native/port.py dump parts --match '^top Doublet' --leaves parts/tops --as
 - **`letters.h`** (`unmarked`) is the look writer's.
 - **Skirts**: a spread over a skirt's options is `skirt(c, "trim", shape.with({.range = V2{0.95, 0.99}, .extra = 0.0022, .lip = 0}))`; `...OWN_THIGH` and `...HIP_LENGTH` are `ownThigh({…})` and `hipLength({…})`. `Facets` is in `parts/floor.h`, `Limb` (`torso, arm, leg`) in `parts/tear.h`; `floorOf` gives an `Opt<Floor>`.
 - **`limbs.h`** is there: `Missing` has `leg`, `hand` (`Opt<Hand>`) and `legAt`, `handAt` (`Str`, empty where unsaid); a `Stump` points to the tubes of the rig it was made for, so that rig stays where it is.
+- **A `Rig` stays where it is** while a `HipSkin`, `ShoulderSkin`, `ShoulderBlend`, `Solid`, `Nape`, `Lower` or `Stump` made from it is in use: they point to its tubes. It belongs to one thread (its muscle tables fill at first use). `seat.ts`'s `Hips` is `HipsSolid`, since `Hips` is a bone.

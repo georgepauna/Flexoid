@@ -62,6 +62,7 @@ int run(const Str& area, int share, int shares, const Str& match) {
   try { bringAll(); } catch (const std::exception& e) { std::fprintf(stderr, "bringAll: %s\n", e.what()), bad = 1; }
   const std::regex wanted(match), hashes(R"( \S+:[0-9a-f]{12})");
   const auto want = [&](const Str& name) { return match.empty() || std::regex_search(name, wanted); };
+  Named<List<Str>> failed;
   List<Job> all;
   try { all = jobs(); } catch (const std::exception& e) { return std::fprintf(stderr, "what there is in %s: %s\n", area.c_str(), e.what()), 1; }
   for (const Job& job : all) {
@@ -73,11 +74,13 @@ int run(const Str& area, int share, int shares, const Str& match) {
         if (want(std::regex_search(l, at, hashes) ? l.substr(0, at.position()) : l)) std::printf("%d\t%s\n", number, l.c_str());
       }
     } catch (const std::exception& e) {
-      std::fprintf(stderr, "%s: %s\n", job.names.empty() ? "?" : job.names[0].c_str(), e.what());
+      failed[e.what()].push_back(job.names.empty() ? "?" : job.names[0]);
       bad = 1;
     }
     std::fflush(stdout);
   }
+  // (what stops many lines is said once)
+  for (const auto& [why, of] : failed) std::fprintf(stderr, "%s\n  stops %d: %s%s\n", why.c_str(), int(of.size()), join(List<Str>(of.begin(), of.begin() + min(4, int(of.size()))), ", ").c_str(), of.size() > 4 ? " ..." : "");
   return bad;
 }
 }  // namespace

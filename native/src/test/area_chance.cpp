@@ -21,7 +21,7 @@ Job somebody(int i) {
     config.style = style;
     // (what is refused, as an atlas that is too small, has to be refused by both)
     try {
-      return person(at, gameBuild(config, how, things));
+      return person(at, *gameBuild(config, how, things));
     } catch (const Refused& e) {
       const Str why = e.what();
       if (startsWith(why, "not written yet")) throw;
@@ -32,9 +32,9 @@ Job somebody(int i) {
 
 Job animal(int i) {
   Rng r = rng(7000 + i);
-  const auto of = [&](const auto& all) { return all[size_t(floor(r() * double(all.size())))]; };
+  const auto of = [&](const auto& all) { return all.begin()[size_t(floor(r() * double(all.size())))]; };
   const animals::SpeciesDef& s = *of(animals::listSpecies());
-  animals::AnimalConfig config{.species = s.id};
+  animals::AnimalConfig config{.species = s.id, .style = STYLES.inked};
   config.breed = of(s.breeds).first;
   config.size = 0.8 + r() * 0.5;
   config.seed = i;
