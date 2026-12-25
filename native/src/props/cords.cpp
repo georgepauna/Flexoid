@@ -60,7 +60,11 @@ void netOf(PropDef def, const NetOpts& o) {
   def.thick = 0.03;
   def.hangs = true;
   def.build = [o](const PropDraw& d) {
-    const auto& [m, part, sk, plain, hand, body, worn, tall, across] = d;
+    const ToSink& m = d.m;
+    const auto& part = d.part;
+    const Skin& sk = d.sk;
+    const double hand = d.hand;
+    const int worn = d.worn;
     const double DROP = NET.drop, R = NET.r, TOP = NET.line, C = o.cord, LD = o.lead, LONG = DROP - TOP - 0.03;
     const int N = o.mesh, LOBES = 5;
     const ToSink net = part("net");

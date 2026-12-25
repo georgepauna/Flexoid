@@ -189,6 +189,8 @@ class Flesh {
    * a half cells at least. What is above goes with the head, what is below with the jaw (`weigh`).
    */
   void mouth(const MouthForm& o);
+  /** The slits of the mouths made so far get another name (`dug`, `Spot.cut`), so that the paint has a say in them: all of them, or only those called `was`. */
+  void cutAs(std::string_view name, std::string_view was = {}) { for (Wedge& w : wedges) if (was.empty() || w.cut == was) w.cut = name; }
   /** A line pressed into the skin (`depth` over 0) or raised on it (under 0) along `line`: between two muscles, a wrinkle, a rib, a vein. With `part`, on that form alone. */
   void crease(const Pts& line, double width, double depth, std::string_view part = "");
   /** Any other shape laid over the whole skin: how far it stands out at a place (reference units), `most` at the most. Curls of wool, scales, the plates of a shell. */
@@ -214,7 +216,10 @@ class Flesh {
   /** The first place out of the body on the way from `from` (inside it) along `dir`; or, from outside, the first place on it. None if there is none within `far`. */
   Opt<Vec3> hit(const Pt& from, const Pt& dir, double far = 2, bool trunkOnly = false) const;
   /** The nearest place of the skin to a point, and the way out there. */
-  Onto onto(const Pt& q, bool trunkOnly = false) const;
+  Onto onto(const Pt& q, bool trunkOnly = false) const { return ontoBy ? ontoBy(q, trunkOnly) : ownOnto(q, trunkOnly); }
+  Onto ownOnto(const Pt& q, bool trunkOnly = false) const;
+  /** Set: takes the place of `onto` for all who ask, so that what is worn lies on long hair and not in it. */
+  Fn<Onto(const Pt& q, bool trunkOnly)> ontoBy;
   /** The skin as one mesh. `detail` 1 is as drawn; 0.5 has cells twice as big. `made` is the mesh of the very same forms and detail, from before: then nothing is measured, and all is as if it had been. */
   std::shared_ptr<const FleshMesh> mesh(double detail = 1, std::shared_ptr<const FleshMesh> made = nullptr);
   /** Where a point lies on a form: its part, how far along it (0 to 1, and in units), and the angle round it (0 to its own side, 90 up). */

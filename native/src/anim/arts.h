@@ -3,6 +3,21 @@
 
 namespace fx::anim {
 
+/** Words for places and ways that several files of clips have (`using arts::add;`). */
+namespace arts {
+
+/** How much taller the body is than the usual one, -1 (1.55 m) to 1 (1.95 m). */
+double tall(const Pose& p);
+/** `a + b * k`. */
+V3 add(const V3& a, const V3& b, double k = 1);
+/** The way square to both. */
+V3 across(const V3& a, const V3& b);
+/** A way through the world, a place at a time: `path({{0, {0, 1, 0.3}}, {0.4, {0, 1.2, 0.3}}})`. */
+struct Stop { double t = 0; V3 at{}; };
+Fn<V3(double t)> path(const List<Stop>& stops);
+
+}  // namespace arts
+
 /** A way in the character's space as the head has it, which is bent forward and turned to its left by so many degrees: a place given from the mouth turns with it. */
 V3 headed(const V3& v, double bent, double turned);
 

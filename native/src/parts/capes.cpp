@@ -209,7 +209,7 @@ Cloak hoodedCloak(Ctx& c) {
     .cols = 26,
     .steps = 7,
     // wound in hard folds rather than a smooth roll
-    .offset = [&](double kk, double th) { return k.gap - 0.01 + 0.02 * sqrt(max(0, sin(PI * min(1, kk * 1.1)))) + 0.006 * abs(sin(th * 2.5 + kk * 4)); },
+    .offset = [gap = k.gap](double kk, double th) { return gap - 0.01 + 0.02 * sqrt(max(0, sin(PI * min(1, kk * 1.1)))) + 0.006 * abs(sin(th * 2.5 + kk * 4)); },
   });
   return k;
 }
@@ -255,7 +255,7 @@ void bring() {
           .cols = 26,
           .steps = 5,
           .theta = V2{FRONT + 0.42, FRONT + 2 * PI - 0.42},
-          .offset = [&](double kk) { return k.gap - 0.006 - inset + 0.016 * kk * kk; },
+          .offset = [&, inset = inset](double kk) { return k.gap - 0.006 - inset + 0.016 * kk * kk; },
           .lipEnd = inset != 0 ? 0 : 0.005,
         });
       clasp(c, "clasp", k, 0.021);
@@ -284,7 +284,7 @@ void bring() {
           .cols = 34,
           .steps = 8,
           .theta = V2{FRONT + 0.5, FRONT + 2 * PI - 0.5},
-          .offset = [&](double kk) { return k.gap - 0.006 - inset + 0.05 * kk * kk; },
+          .offset = [&, inset = inset](double kk) { return k.gap - 0.006 - inset + 0.05 * kk * kk; },
           .lipEnd = inset != 0 ? 0 : 0.005,
           // (the neck ends where the head begins: the rest of its height is stood on top of that)
           .warp = [&](Vec3& p, double kk, double th) { p.y += kk * kk * (0.075 * pow(near(th, BACK, 1.9), 0.7) + 0.035 * near(th, BACK + 1.05, 0.4) + (c.torn() ? 0 : 0.035) * near(th, BACK - 1.05, 0.4)) * c.d.hs; },

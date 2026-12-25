@@ -23,7 +23,7 @@ std::shared_ptr<Geometry> geometryOf(const GameArrays& a, double K) {
       g->morphs.push_back({name, moved, turns ? *turns : Floats(), tints ? *tints : Floats()});
     }
   // a figure moves inside the sphere it is given; a thing is stiff, and has its own
-  if (!a.skinIndex.empty()) g->boundingSphere = Sphere(Vec3(0, 1 * K, 0), 2.5 * K);
+  if (!a.skinIndex.empty()) g->boundingSphere = Sphere{Vec3(0, 1 * K, 0), 2.5 * K};
   else g->computeBoundingSphere();
   return g;
 }

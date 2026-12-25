@@ -4,6 +4,7 @@
 #include "../hold.h"
 #include "afield.h"
 #include "afoot.h"
+#include "aid.h"
 #include "aloft.h"
 #include "arts.h"
 #include "bodily.h"
@@ -35,15 +36,11 @@
 #include "weight.h"
 #include "worked.h"
 
-// UNFINISHED: a header whose writer is still at it. Take this out, with `written` below, once all are there.
-#if __has_include("aid.h")
-#include "aid.h"
-#endif
 namespace fx::anim {
 
 namespace {
 
-// UNFINISHED, with the header above: whether it could be done, or came to something that is not written yet (`port.py`).
+// UNFINISHED: whether it could be done, or came to something that is not written yet (`port.py`). Take this out, with `part` and `gaps` in `filed`, once all the clips are there.
 template <class F> bool written(F&& work) {
   try { return work(), true; }
   catch (const Refused& e) { if (!startsWith(e.what(), "not written yet")) throw; return false; }
@@ -907,7 +904,7 @@ Named<ClipDef> filed() {
   each(SEATS, [](ClipDef& d, const SeatInfo& seat) { d.seat = seat; });
   for (const auto& [part, names] : GESTURES) for (const char* name : names) each(std::array{std::pair{name, part}}, [](ClipDef& d, const char* of) { d.gesture = of; });
   // and what each asks of the face (face.h), at the clip's own moments
-  for (auto& [name, def] : all) written([&] { def.face = clipFace(name, def); });
+  for (auto& [name, def] : all) written([&, &name = name, &def = def] { def.face = clipFace(name, def); });
   return all;
 }
 
@@ -1387,7 +1384,6 @@ ClipPtr bakeClip(const ClipName& name, const Rig& rig, const BakeOptions& o) {
   if (o.calm > 0 && !still && !o.aid) eased = calming(def, o.calm, n, write);
   Fn<void(int)> aided;
   if (o.aid) {
-#if __has_include("aid.h")
     // (the clip as it is baked: mirrored, what is written for one hand is the other's)
     const auto as = [&](Hand h) { return mirror ? across(h) : h; };
     Opt<Hand> acts = actingHand(name, rig);
@@ -1395,9 +1391,6 @@ ClipPtr bakeClip(const ClipName& name, const Rig& rig, const BakeOptions& o) {
     const auto idle = [&, of = &DEFS().at("Idle"), hands = HANDS.find("Idle")] { writeOf(0, *of, hands, false); };
     const auto hand = [&](const Frame& frame, Hand side) { Placed at = gripAt(frame, rig, side, Vec3()); return at.at.multiplyScalar(1 / rig.K), at; };
     aided = aidLayer(def, rig, *o.aid, {.name = name, .frames = n, .pose = pose, .write = write, .idle = idle, .solve = [&] { return solver.solve(pose); }, .hand = hand, .acts = acts, .uses = bool(def.hands[as(o.aid->hand)])});
-#else
-    throw Refused("not written yet: aidLayer");
-#endif
   }
   Opt<Vec3> eyes, lips;
   // (a hand comes round to its thing over a few frames, `Solver::step`: a loop is run in from its last frames, and ends as it begins)

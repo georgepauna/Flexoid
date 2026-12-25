@@ -731,7 +731,9 @@ void bring_props_gadget() {
     .grip = "item",
     .tall = 1.46,
     .build = [](const PropDraw& d) {
-      const auto& [N, F, S, Q, B, W] = PANEL;
+      const V2 &N = PANEL.near, &F = PANEL.far, &Q = PANEL.keys, &B = PANEL.button;
+      const V3& S = PANEL.slider;
+      const V4& W = PANEL.switches;
       const double slope = atan2(F[0] - N[0], F[1] - N[1]);
       const Vec3 nrm(0, cos(slope), -sin(slope));
       // on the slope: x to the left, how far up it, how far off it; and a box laid there

@@ -30,7 +30,7 @@ namespace flexoid {
 /** What was asked for, or why it cannot be. Look at it before taking what is in it: `if (!answer) … answer.why`. */
 template <class T> struct Answer {
   std::optional<T> value;
-  /** Why there is nothing, for people to read: a request that contradicts itself says what does. */
+  /** Why there is nothing, for people to read. */
   std::string why;
 
   explicit operator bool() const { return value.has_value(); }
@@ -341,7 +341,11 @@ bool read(const std::string& text, Pose& o);
 
 /** Makes the library ready, once for all threads. The first call of anything does it otherwise: a moment that a game may want to have behind it. */
 void start();
-/** Gives back what the library holds on this thread. A thread that ends does it by itself. What was handed out stays. */
+/**
+ * For a thread that is done with the library. What it keeps there so as not to work it out twice (painted faces, fitted
+ * hands) goes as the thread ends, and nothing has to be called for that: this gives back nothing sooner. What was handed out
+ * stays in any case.
+ */
 void leave();
 
 }  // namespace flexoid

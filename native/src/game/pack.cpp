@@ -149,7 +149,7 @@ class Raised {
     else if constexpr (std::is_same_v<T, Lines>) v = x.asString() == Str("ink") ? Lines::Ink : orElse(x.asBool(), false) ? Lines::Own : Lines::None;
     else if constexpr (std::is_same_v<T, FlexoidConfig>) v = configOf(x);
     else if constexpr (std::is_arithmetic_v<T>) { if (const Opt<double> n = x.asNumber()) v = static_cast<T>(*n); }
-    else if constexpr (isOpt<T>) { if (x.isNull()) v.reset(); else get(x, v.emplace()); }
+    else if constexpr (isOpt<T>) { if (x.isNull()) v.reset(); else get(x, *(v = typename T::value_type{})); }
     else if constexpr (isNamed<T>) { for (const auto& [name, y] : x.fields) get(y, v[name]); }
     else if constexpr (isList<T>) {
       v.clear();

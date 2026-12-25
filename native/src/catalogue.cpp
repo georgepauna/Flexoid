@@ -636,7 +636,7 @@ struct Repair {
     Named<Str> m;
     for (const auto& [k, v] : given->fields) {
       const List<Catalogue::MissingWord>& words = MISSING_ABOUT();
-      const auto about = std::find_if(words.begin(), words.end(), [&](const auto& w) { return w.key == k; });
+      const auto about = std::find_if(words.begin(), words.end(), [&, &k = k](const auto& w) { return w.key == k; });
       if (about == words.end()) {
         note("missing." + k, "unknown key", v);
         continue;

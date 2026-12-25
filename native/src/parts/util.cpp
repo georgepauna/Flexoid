@@ -919,7 +919,8 @@ struct Cloth {
 void skirt(Ctx& c, const Str& channel, const SkirtOpts& o) {
   const auto cloth = std::make_shared<Cloth>(c, o);
   Cloth& k = *cloth;
-  const auto [v0, v1] = o.range ? *o.range : V2{0, 1};
+  const V2 range = o.range.value_or(V2{0, 1});
+  const double v0 = range[0], v1 = range[1];
   const Str slot = c.part ? c.part->slot : Str();
   // a trim lies on the lines of the skirt it trims, like anything laid on a skirt: two grids of one cut show through each other
   Lines on = o.on;

@@ -103,7 +103,7 @@ void bring_props_standing() {
       const auto outward = [](const Vec3& p) { return Vec3(p.x, 0, p.z + 0.45); };
       const auto board = [&](const auto& y, double t, double out) {
         for (const auto& [lift, hint] : Line{{t, 1}, {0, -1}})
-          sheet(d.m("main"), 1, 26, [&](double u, double k, Vec3& o) { const auto [x, z] = rim(u, out); o.set(x * k, y(z) + lift, lerp(-0.45, z, k)); }, sk, Vec3(0, hint, 0), true);
+          sheet(d.m("main"), 1, 26, [&, lift = lift](double u, double k, Vec3& o) { const auto [x, z] = rim(u, out); o.set(x * k, y(z) + lift, lerp(-0.45, z, k)); }, sk, Vec3(0, hint, 0), true);
         sheet(d.m("main"), 1, 26, [&](double u, double k, Vec3& o) { const auto [x, z] = rim(u, out); o.set(x, y(z) + t * k, z); }, sk, outward, true);
       };
       board([&](double) { return low - T; }, T, 0.018);

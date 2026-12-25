@@ -584,7 +584,7 @@ Opt<Vec3> Flesh::hit(const Pt& from, const Pt& dir, double far, bool trunkOnly) 
     return {};
   }).p;
 }
-Onto Flesh::onto(const Pt& q, bool trunkOnly) const {
+Onto Flesh::ownOnto(const Pt& q, bool trunkOnly) const {
   Vec3 p = q, n;
   double d = at(p.x, p.y, p.z, {}, trunkOnly);
   const Found found = again({p.x, p.y, p.z, d, trunkOnly ? 1.0 : 0.0}, trunkOnly, [&]() -> Found {

@@ -322,8 +322,9 @@ void Animal::paint() {
     const bool real = kind == SurfaceKind::real;
     const double soft = kind == SurfaceKind::painted ? 0.45 : real ? 0.5 : 1, small = real ? 0.4 : 1;
     const double dark = strokes(p, f.len * small, f.gap * small, real ? 0.8 : f.much, 1), light = strokes(p, f.len * 0.8 * small, f.gap * 1.3 * small, real ? 0.6 : f.much * 0.6, 7);
-    if (light) p.mix({1, 0.97, 0.9}, light * f.light * soft);
-    if (dark) p.tone(1 - dark * f.dark * soft);
+    // (over 0, and not only other than it: where a coat has no way of its own (`along` NaN) there is no stroke either)
+    if (light > 0) p.mix({1, 0.97, 0.9}, light * f.light * soft);
+    if (dark > 0) p.tone(1 - dark * f.dark * soft);
   };
   if (!coat) {
     coat = std::make_shared<DataTexture>();

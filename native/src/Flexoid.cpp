@@ -360,7 +360,7 @@ void Flexoid::applyParts(const Named<PartChoice>& asked) {
     if (slotIndex(slot) < 0) continue;
     const PartDef* def = v && v->id != "none" ? fx::parts::getPart(slot, v->id) : nullptr;
     if (!def) {
-      std::erase_if(parts, [&](const auto& p) { return p.first == slot; });
+      std::erase_if(parts, [&, &slot = slot](const auto& p) { return p.first == slot; });
       continue;
     }
     PartSelection sel = *v;
@@ -718,7 +718,7 @@ void Flexoid::build() {
     if (slot == "top") c.cloth(cloth = shared(clothOf(c, *b)));
     const List<Cover> own = def.covers ? uncover(def.covers(c), c.tears.exposed()) : List<Cover>();
     covers.insert(covers.end(), own.begin(), own.end());
-    const MaterialOf material = [&](const Str& ch) {
+    const MaterialOf material = [&, &slot = slot, &sel = sel](const Str& ch) {
       const ChannelDef* cd = def.channels.find(ch);
       if (!cd) throw Refused("Part " + def.id + " draws into unknown channel \"" + ch + "\"");
       // skin and hair a part draws (a bare arm in a torn sleeve, a fur-less scalp) stay as they are

@@ -282,12 +282,12 @@ FlexoidConfig configOf(const JsonValue& json) {
     else if (name == "caricature") c.caricature = orElse(v.asBool(), false);
     else if (name == "leftHanded") c.leftHanded = orElse(v.asBool(), false);
     else if (name == "style") {
-      const auto part = [&](std::string_view n) { const auto* x = v.find(n); return x ? x->asNumber() : std::nullopt; };
+      const auto part = [&, &v = v](std::string_view n) { const auto* x = v.find(n); return x ? x->asNumber() : std::nullopt; };
       if (const auto place = v.asNumber()) c.style = *place;
       else if (const auto stop = v.asString()) c.style = *stop;
       else if (v.isObject()) c.style = SomeStyle{.shape = part("shape"), .surface = part("surface"), .lines = part("lines"), .motion = part("motion")};
     } else if (name == "missing" && v.isObject()) {
-      const auto at = [&](std::string_view n) { const auto* x = v.find(n); return x ? orElse(x->asString(), "") : Str(); };
+      const auto at = [&, &v = v](std::string_view n) { const auto* x = v.find(n); return x ? orElse(x->asString(), "") : Str(); };
       c.missing = Missing{.leg = handOf(v.find("leg")), .legAt = at("legAt"), .hand = handOf(v.find("hand")), .handAt = at("handAt")};
     }
   }

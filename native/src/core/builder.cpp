@@ -640,7 +640,7 @@ List<Built> MeshBuilder::build(double scale, const Fn<double(const Str&)>& uvRep
     if (s.ownShade) g.userData.ownShade = true;
     if (s.relief > 1) g.userData.bareSkin = true;
     // generous static bounds: the mesh is animated by bones
-    g.boundingSphere = Sphere(Vec3(0, 1 * scale, 0), 2.5 * scale);
+    g.boundingSphere = Sphere{Vec3(0, 1 * scale, 0), 2.5 * scale};
     out.push_back({channel, std::move(g), &s});
   }
   return out;
