@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Helpers for looking at the preview app on a device over adb (Git Bash): `. scripts/dev/thor.sh`, then
+# Helpers for looking at the preview app on a device over adb (Git Bash): `. scripts/dev/device.sh`, then
 #   dev            show the page from the dev server on this machine (npm run dev) in the app
 #   shot NAME      a screenshot of the main screen into $SHOTS/NAME.png, and the page's console since the last one
 #   pad BUTTON     press a button of the pad: a b x y l1 r1 l2 r2 select start l3 r3 up down left right
