@@ -20,7 +20,7 @@ namespace {
 using namespace animals;
 
 /** One animal to be made, by the name of its line; `clips` where its clips are baked as well. */
-struct Look { Str name; AnimalConfig config; bool clips = false; };
+struct Look { Str name; AnimalConfig config; bool clips = false; /** Painted anew after it was built, and after another one was built. */ Opt<AnimalConfig> again{}; };
 
 /** Every breed, bare; whatever pattern and choice no breed has; and all it wears, in as few rounds as it has slots for. */
 List<Look> looksOf(const SpeciesDef& s, bool wardrobe) {
@@ -28,6 +28,13 @@ List<Look> looksOf(const SpeciesDef& s, bool wardrobe) {
   const Str& first = s.breeds.front().first;
   const auto of = [&](const Str& breed) { AnimalConfig c; c.species = s.id, c.breed = breed, c.detail = 0.4; return c; };
   for (const auto& b : s.breeds) out.push_back({s.id + " " + b.first, of(b.first), true});
+  const List<Str> all = s.patterns.empty() ? List<Str>{""} : s.patterns;
+  for (size_t i = 0; i < all.size(); i++) {
+    AnimalConfig was = of(s.breeds.data()[i % s.breeds.size()].first), c = was;
+    c.seed = 7, c.colors[s.colors.begin()->first] = "#4a8f6c";
+    if (!s.patterns.empty()) c.pattern = all[i];
+    out.push_back({.name = s.id + " again " + all[i], .config = was, .again = c});
+  }
   List<Str> patterns;
   for (const auto& b : s.breeds) patterns.push_back(b.second.pattern ? *b.second.pattern : s.patterns.empty() ? Str() : s.patterns[0]);
   for (const Str& p : s.patterns) if (!includes(patterns, p)) { AnimalConfig c = of(first); c.pattern = p; out.push_back({s.id + " pattern " + p, c}); }
@@ -114,6 +121,7 @@ int run(int share, int shares, bool wardrobe, const Str& match, const List<Str>&
     if ((!look && !move) || nth++ % shares != share) continue;
     try {
       Animal a(l.config);
+      if (l.again) { AnimalConfig other = l.config; other.seed = 3; { const Animal second(other); } a.set(*l.again); }
       if (look) std::printf("%s\n", body(l, a).c_str());
       if (move) std::printf("%s\n", clips(l, a).c_str());
     } catch (const std::exception& e) {

@@ -1111,7 +1111,7 @@ Skin napeOf(Kit& k, const Skin& skin) {
 }
 Skin napeAt(Kit& k, const Vec3& p) { return napeOf(k, k.trunkAt(p)); }
 /** How much further back than on the others the neck begins that a helmet leaves free. */
-double nape(const Kit& k) { return k.traits.options["crown"] == "casque" ? 1.45 : 1; }
+double nape(const Kit& k) { return k.opt("crown") == "casque" ? 1.45 : 1; }
 /** A place of a thing that stands in a frame. */
 struct Inside { Mat4 m; Vec3 operator()(double x, double y, double z) const { return Vec3(x, y, z).applyMatrix4(m); } };
 Inside inside(const Mat4& m) { return {m}; }
@@ -1290,7 +1290,7 @@ void cape(Kit& k) {
 }
 void pack(Kit& k) {
   const ReptileSkel& S = rep(k);
-  const double mid = lerp(S.at("Fore"), S.at("Body"), k.traits.options["throat"] == "frill" ? 1.25 : 0.45), W = S.thick(mid), u = W * 0.44, T = W * 0.04;
+  const double mid = lerp(S.at("Fore"), S.at("Body"), k.opt("throat") == "frill" ? 1.25 : 0.45), W = S.thick(mid), u = W * 0.44, T = W * 0.04;
   const Edge top = onSkin(k, mid, 0, W * 0.04);
   const Mat4 m = frame(top.p, top.n, top.d, u);
   const auto at = inside(m);
@@ -1345,7 +1345,7 @@ void leaf(Kit& k) {
   buckle(k, "metal", q0, W * 0.2, Vec3(0, 1, 0), k.trunkAt(q0.p));
   const Edge foot = onSkin(k, v, 0, W * 0.03);
   const V3 hd = k.j("Head");
-  const double H = headOf(k.traits), tall = max(W * 1.35, hd[1] + 0.2 * H - foot.p.y + (k.traits.options["crown"] == "none" ? (k.traits.options["crest"] == "thorns" ? 0.1 * H : 0) : 0.09 * H));
+  const double H = headOf(k.traits), tall = max(W * 1.35, hd[1] + 0.2 * H - foot.p.y + (k.opt("crown") == "none" ? (k.opt("crest") == "thorns" ? 0.1 * H : 0) : 0.09 * H));
   const Vec3 c(0, foot.p.y + tall, lerp(foot.p.z, hd[2], 0.45));
   // a socket on the strap, and the stalk that bends forward over its head
   lathed(k, "strap", mapped(List<V2>{{0.001, -0.05}, {0.17, -0.05}, {0.15, 0.06}, {0.1, 0.24}, {0.085, 0.24}, {0.08, 0.1}}, [&](const V2& q) { return V2{q[0] * W, q[1] * W}; }), frame(foot.p, foot.n, foot.d), sk, 16);
@@ -1391,7 +1391,7 @@ void stripes(Kit& k) {
 void rings(Kit& k) {
   const ReptileSkel& S = rep(k);
   const double n = S.long_ - S.tailAt;
-  const bool coil = k.traits.options["tail"] == "curled";
+  const bool coil = k.opt("tail") == "curled";
   // (a coil would have a ring measured from outside go round its next turn as well)
   const auto hoop = [&](std::string_view channel, double s, double wide, double thick) {
     if (!coil) { band(k, channel, s, {.wide = wide, .thick = thick, .off = 0.0015}); return; }

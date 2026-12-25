@@ -51,7 +51,7 @@ Skel bird(const BirdJoints& q, const BirdWays& ways, int fans) {
     const V2* d = toesOf(q).find(name);
     if (!d) continue;
     const Str t(name);
-    const auto at = [&](double f, double h) { return V3{bx + sin((*d)[1] * DEG) * (*d)[0] * f, by * h, bz + cos((*d)[1] * DEG) * (*d)[0] * f}; };
+    const auto at = [&, &bx = bx, &by = by, &bz = bz](double f, double h) { return V3{bx + sin((*d)[1] * DEG) * (*d)[0] * f, by * h, bz + cos((*d)[1] * DEG) * (*d)[0] * f}; };
     s.pair("Toe" + t, "Toe", at(0.12, 0.95)).pair("Tip" + t, "Toe" + t, at(0.55, 0.85));
   }
   for (const int g : {1, -1}) {

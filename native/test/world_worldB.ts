@@ -37,6 +37,9 @@ class Doll {
     this.doll.update(DT);
     this.t.say('doll', this.doll.active, this.doll.atRest);
     if (this.doll.active) for (const p of this.doll.points) this.t.say(p.bone, p.at, p.radius);
+    // (the shoulders' own bones, which go with whatever turned the arm: here the doll, after the figure's `update`)
+    this.f.object.updateMatrixWorld(true);
+    for (const bone of ['LeftDeltoid', 'LeftArmTwist', 'RightDeltoid', 'RightArmTwist'] as const) this.t.thing(bone, this.f.getBone(bone));
     this.t.step(this.f);
   }
   run(steps: number): void { for (let i = 0; i < steps; i++) this.step(); }
@@ -120,6 +123,22 @@ const falls = (): Scene[] => [
     d.start(blow('Head', 0.4, 0, 1, 3));
     d.down(400);
   }),
+  ...each('ragdoll falls, lies and is dragged', (t, body) => {
+    const d = new Doll(t, body, 'Run', 0.1);
+    d.start({ velocity: v(0.4, 0, 1.5), ...blow('RightHand', 0.5, 0.6, -1, 6) });
+    d.down();
+    d.lies();
+    d.run(12);
+    // by a hand along the ground, by both arms, and by a box that shoves it on
+    for (let i = 0; i < 15; i++) d.start(blow('LeftHand', 1, 0.3, -0.4, 2.2)), d.run(5);
+    for (let i = 0; i < 10; i++) d.start(blow(i % 2 ? 'LeftLowerArm' : 'RightLowerArm', -0.2, 0.5, -1, 2.5)), d.run(4);
+    const by = box(d.doll.points[0].at.x, d.doll.points[0].at.z + 1.6, 2, 0.4, 0.5, 0.2);
+    d.doll.solids = [by];
+    d.start();
+    for (let i = 0; i < 60; i++) (by.at.z -= 1.5 * DT), d.step();
+    d.down();
+    d.up();
+  }),
   ...each('ragdoll falls without a shin', (t, body) => {
     const d = new Doll(t, body, 'Idle', 0, undefined, { missing: { leg: 'L', legAt: 'shin' } });
     d.start(blow('Chest', 0, 0, -1, 4));
@@ -151,7 +170,7 @@ class Stage {
     this.cast.on((e) => this.told(e));
   }
   join(name: string, f: Flexoid, opts: PerformerOptions = {}): Performer {
-    this.scene.add(f.object);
+    this.scene.add(opts.root ?? f.object);
     const p = this.cast.add(f, opts);
     this.who.push([name, p]);
     return p;
@@ -350,6 +369,26 @@ const goes = (): Scene[] => [
     ann.turnTo(() => ben.at, s.says('to where he is'));
     s.until();
     t.say('facing', ann.facing, ann.eyes(), ann.head());
+  }),
+  ...each('perform goes with what it is in', (t, body) => {
+    const loose = new Object3D(), s = new Stage(t, { loose }), f = figure(body), root = new Object3D(), cup = aCup();
+    root.add(f.object);
+    s.scene.add(loose);
+    loose.position.set(1, 0.5, 0), (loose.rotation.y = 0.6);
+    const ann = s.join('ann', f, { root });
+    ann.place(0.5, 0, 2.5).goTo(0, 1.6, { face: 1, then: s.says('there') });
+    s.until();
+    t.thing('its own', f.object);
+    // what was in nothing goes into the hand, and from there to where what is let go of goes
+    ann.take('R', cup, { now: true });
+    s.run(0.4);
+    s.cast.free(cup);
+    s.run(0.1);
+    t.say('loose', cup.parent === loose, cup.position, cup.quaternion);
+    ann.lead(0, 1.6, 1, 0.4);
+    s.run(0.2);
+    ann.lead(0.1, 1.7, 1.1, 0.5);
+    s.run(0.4);
   }),
   ...each('perform goes through others', (t, body) => {
     const s = new Stage(t), ann = s.body('ann', body), ben = s.body('ben', 'usual'), cal = s.body('cal', 'child', { stance: 'Sit' });
@@ -822,6 +861,48 @@ const sits = (): Scene[] => [
     ann.rise();
     s.until(8);
   }),
+  ...each('perform sits by the gap a body fits, and past a child', (t, body) => {
+    // three chairs a little short of a table: in by the end of the row, and along between the chairs and the table
+    const s = new Stage(t), world: (Solid | Mounted)[] = [box(0, 1.2, 3, 0.8)];
+    s.world({ terrain: solidWorld(world) });
+    const chairs = [-0.7, 0, 0.7].map((x, i) => {
+      const chair = s.thing(`chair ${i}`, handled(new Object3D(), { seats: [{ at: [0, 0.45, -0.05], tuck: 0.2 }] }), v(x, 0, 0.22));
+      world.push({ on: chair, size: [0.46, 0.45, 0.4] });
+      return chair;
+    });
+    const ann = s.body('ann', body), kid = s.body('kid', 'child');
+    kid.place(4, -2, 0);
+    ann.place(0, -1, 0).sit(chairs[1], { then: s.says('sat') });
+    s.until();
+    // a child standing still at the far end of the gap between a bench and its table
+    const bench = handled(new Object3D(), { seats: [-0.55, 0, 0.55].map((x) => ({ at: [x, 0.45, 0] as [number, number, number], tuck: 0.2 })) });
+    s.world({ terrain: solidWorld([box(0, 2.6, 1.6, 0.8), { on: bench, at: [0, 0, -0.05], size: [1.6, 0.45, 0.35] }]) });
+    s.thing('bench', bench, v(0, 0, 1.68));
+    const ben = s.join('ben', ann.flexoid), cal = s.join('cal', kid.flexoid);
+    cal.place(-0.7, 1.95, 0);
+    ben.place(0.3, 3.24, Math.PI).sit(bench, { seat: 2, then: s.says('sat') });
+    s.until();
+  }),
+  ...each('perform a bench with one behind it and beside it', (t, body) => {
+    const { s, bench, ann, ben } = atTable(t, body);
+    for (const [x, z] of [[0, 1.2], [1, 1.68]]) {
+      ben.place(x, z, Math.PI);
+      ann.place(-0.5, 0.6, 0).sit(bench, { seat: 0, then: s.says('sat') });
+      s.until(15);
+      ann.rise({ then: s.says('up') });
+      s.until(8);
+    }
+    // a seat that is part of nothing, sat on again at a stroke, is as far in
+    const seat: Seat = { at: v(0, 0.45, -2), yaw: 0, tuck: 0.2 };
+    ben.place(3, 0);
+    ann.place(0, -3, 0).sit(seat);
+    s.until(15);
+    ann.sit(seat, { now: true });
+    ann.play('Startled', { then: s.says('never') });
+    s.run(0.6);
+    ann.goTo(-2, 0, { then: s.says('gone') });
+    s.until(10);
+  }),
 ];
 
 // ---- things ------------------------------------------------------------------------------------------------------------------
@@ -1198,6 +1279,26 @@ const changes = (): Scene[] => [
       s.run(0.3);
     }
   }),
+  ...each('perform a give sent on as it falls short', (t, body) => {
+    // a child the giver can hold a thing out to and that cannot get to it: in which frame its reach falls short, and
+    // then that frame with the giver's hand sent on
+    const once = (k: number): number => {
+      const s = new Stage(t), a = s.body('ann', body), b = s.body('kid', 'child'), cup = s.thing('cup', new Object3D(), v(0, 0, 0));
+      a.place(0, 0, 0);
+      b.place(0, 1.4 * size(a), Math.PI);
+      cup.position.copy(before(a, 0.25, 1, 0.35));
+      a.take('L', cup, { now: true });
+      let i = 1, failed = 0;
+      a.give('L', b, { fail: (why) => (s.fails('given')(why), (failed = i)) });
+      for (; i < 200 && !failed; i++) {
+        if (i === k) a.reach('L', before(a, 0.3, 1.1, 0.4));
+        s.step();
+      }
+      t.say('failed', failed);
+      return failed;
+    };
+    once(once(0));
+  }),
 ];
 
 // ---- led, falling and leaping ------------------------------------------------------------------------------------------------
@@ -1258,7 +1359,7 @@ const led = (): Scene[] => [
   }),
   ...each('perform is posed every third frame', (t, body) => {
     const s = new Stage(t), ann = s.body('ann', body), ben = s.body('ben', 'usual');
-    ann.every = 3, ann.planting = false;
+    ann.every = 3, ann.planting = false, ann.flexoid.expression.on = false;
     ben.every = 2;
     ann.place(0, 0, 0);
     ben.place(1, 0, 0).goTo(1, 3);
@@ -1268,7 +1369,7 @@ const led = (): Scene[] => [
     lead(s, ann, 1.6, () => [0, 2.6], 60);
     ann.play('Wave', { loop: false, then: s.says('waved') });
     lead(s, ann, 1, () => [0, 2.6]);
-    ann.every = 1, ann.planting = true;
+    ann.every = 1, ann.planting = true, ann.flexoid.expression.on = true;
     lead(s, ann, 0.5, () => [0, 2.6]);
   }),
   ...each('perform falls when the ground goes', (t, body) => {

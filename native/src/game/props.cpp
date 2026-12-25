@@ -16,21 +16,13 @@ List<PropAsk> asked(const List<PropId>& ids) {
   return out;
 }
 
-namespace {
-/**
- * The clips whose left hand is said before the right one in the TypeScript, of those with a prop in both: the order of a
- * pack is that order, and `HandUses` does not keep it. A clip that is not here has its right hand's prop first.
- */
-constexpr std::string_view LEFT_FIRST[] = {"Grind", "Fiddle", "Eat", "Measure", "Curl", "TakeNotes", "ShieldGuard", "ShieldBlock", "ShieldBash", "Juggle", "Ski", "Knit", "HoldRegalia"};
-}  // namespace
-
 List<PropId> clipProps(const List<Str>& clips, bool also) {
   List<PropId> out;
   const auto add = [&](const PropId& id) { if (!includes(out, id)) out.push_back(id); };
   for (const Str& name : clips) {
     const anim::ClipInfo* info = anim::CLIP_INFO().find(name);
     if (!info) continue;
-    const bool left = std::find(std::begin(LEFT_FIRST), std::end(LEFT_FIRST), name) != std::end(LEFT_FIRST);
+    const bool left = info->hands.leftFirst;
     for (const Hand h : {left ? Hand::L : Hand::R, left ? Hand::R : Hand::L}) {
       const Opt<anim::HandUse>& use = info->hands[h];
       if (!use) continue;

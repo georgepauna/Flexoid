@@ -1487,7 +1487,7 @@ void braid(Kit& k, std::string_view channel, const List<Patch>& pts, double r, b
 }
 void button(Kit& k, std::string_view channel, const Patch& q, double r) { ball(k.sink(channel), facing(q.p, q.n, {r, r, r * 0.55}), q.skin, {.rows = 5, .cols = 9}); }
 
-struct HatOptions { double ahead = 0, tilt = 0; Fn<void(Vec3& p)> warp; };
+struct HatOptions { double ahead = 0, tilt = 0; Fn<void(Vec3& p, double a, int i)> warp; };
 /** Something turned on the hat's place: `prof` [half width, height] in halves of the head's width, the hair under it pressed flat. Gives its matrix (halves of the head's width). */
 Mat4 hat(Kit& k, std::string_view channel, const List<V2>& prof, const HatOptions& o = {}) {
   const Anchor& a = k.need("hat");

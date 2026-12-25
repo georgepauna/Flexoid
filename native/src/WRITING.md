@@ -36,6 +36,7 @@ python native/port.py check parts --match '^top ' --leaves parts/tops --as tops 
 python native/port.py dump parts --match '^top Doublet' --leaves parts/tops --as tops   # and says which number is the first that differs
 ```
 
+- **By hand.** No script turns TypeScript into C++, not for a draft either. Only a table of plain data (colours, breeds, presets, numbers) may be carried over by a throwaway script, and is read through afterwards.
 - Write the headers of all your files first, with everything they export, so that others can compile against them. Then the bodies.
 - Touch only your own files. A fault in somebody else's header or body: tell whoever gave you the work what it is and what it should be, and go on with the rest. (`base.h` is read by every file: a change to it has everybody compile everything again.)
 - Compile a file as soon as it is written, and go on writing while something runs. Do not wait for others: what does not compile yet because a header is missing is compiled later.

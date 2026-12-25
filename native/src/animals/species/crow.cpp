@@ -334,7 +334,7 @@ OwnClips clips() {
 }
 
 // ---- what it wears --------------------------------------------------------------------------------------------------------------------------------
-const Vec3 X(1, 0, 0), UP(0, 1, 0), FW(0, 0, 1);
+const Vec3 UP(0, 1, 0), FW(0, 0, 1);
 struct InBeak { Vec3 p; double w, hs; };
 /** Between the two halves of the beak, `f` of the way to its end, and how high and wide the upper one is there. */
 InBeak inBeak(Kit& k, double f) {

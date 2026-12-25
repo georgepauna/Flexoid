@@ -1,7 +1,10 @@
 // What a figure has in its hands, where the other areas have only the things themselves: the hand closed on them on many
-// bodies, how a thing is taken, an arm that reaches, cords, what hangs, is kept, thrown and worked, and packs of things.
+// bodies, how a thing is taken, an arm that reaches, cords, what hangs, is kept, thrown and worked, packs of things and a person out of one.
 // Node's half, line for line the same and with the reasons, is native/test/hands.ts.
 //   python native/port.py check hands --match '^handling ' --as NAME --jobs 2
+#include <thread>
+
+#include "../Flexoid.h"
 #include "../anim/carry.h"
 #include "../anim/clips.h"
 #include "../anim/handle.h"
@@ -10,10 +13,15 @@
 #include "../anim/reach.h"
 #include "../carry.h"
 #include "../cord.h"
+#include "../game/pack.h"
 #include "../game/props.h"
+#include "../game/serve.h"
 #include "../handling.h"
 #include "../hold.h"
+#include "../host.h"
 #include "../limbs.h"
+#include "../play.h"
+#include "../presets.h"
 #include "../props/index.h"
 #include "../reach.h"
 #include "../three/shapes.h"
@@ -603,8 +611,10 @@ void packs(Notes& to) {
   List<uint8_t> other = whole, later = whole;
   other[0] = 0, later[4] = 9;
   Log damaged;
-  for (const List<uint8_t>& b : {List<uint8_t>(), other, later, List<uint8_t>(whole.begin(), whole.end() - 5000)}) damaged << refusal([&] { game::unpackProps(b); });
-  to.say("damaged", damaged);
+  for (const List<uint8_t>& b : {List<uint8_t>(), other, later}) damaged << refusal([&] { game::unpackProps(b); });
+  to.say("damaged", damaged << refusal([] { game::propPackData(game::asked({"cup", "cup"})); }) << refusal([&] { game::unpackProps(game::packGame(data.game)); }));
+  // (one that is cut short is refused by both, each in its own words)
+  to.say("short", refusal([&] { game::unpackProps(List<uint8_t>(whole.begin(), whole.end() - 5000)); }) != "nothing");
   const List<Str>& names = anim::CLIP_NAMES();
   for (const Str& n : names) clips << n << join(game::clipProps({n})) << join(game::clipProps({n}, true));
   to.say("clips", clips);
@@ -615,10 +625,70 @@ void packs(Notes& to) {
   }
   to.say("several", several);
 }
+
+// ---- a person out of a pack ------------------------------------------------------------------------------------------------
+const char* const ARMED = R"({"parts":{"belt":"gunbelt","glasses":"goggles","hat":"none"},"body":{"height":1.62}})";
+FlexoidConfig played(const Str& who) { return who == "knight" ? PRESETS().at("Knight") : who == "armed" ? configOf(readJson(ARMED)) : randomConfig(31); }
+/** Who walks and jumps by the clips that were kept, comes nearer, and takes a thing. */
+void playing(Notes& to, const Str& who) {
+  const game::GameData all = Flexoid::gameData(played(who), List<game::GameOptions>{{.lod = 3}, {.lod = 2, .atlas = 256}}, {}, Flexoid::ALL_OUT, {"Walk", "Wave", "Idle", "Jump"});
+  const auto it = PlayFigure::fromGameData(std::make_shared<const game::GameData>(game::unpackGame(game::packGame(all))));
+  PlayFigure& f = *it;
+  Log marks;
+  const auto pose = [&] {
+    Log log;
+    f.object->updateMatrixWorld(true);
+    for (const Joint* b : f.skeleton->bones) log << b->matrixWorld;
+    log << f.eyePoint(false) << f.playing().value_or("nothing") << f.clipTime();
+    f.object->traverse([&](Object3D* o) { if (const auto* m = dynamic_cast<Mesh*>(o)) log << m->morphTargetInfluences; });
+    return log;
+  };
+  const auto step = [&](int n, const char* what) { Log log; for (int i = 1; i <= n; i++) { f.update(1.0 / 30); if (i % 8 == 0 || i == n) log << pose(); } to.say(what, log); };
+  f.seed = 5, f.onMark = [&](const anim::ClipMark& m, const Str& clip) { marks << m.kind << m.bone << clip; };
+  to.say("clips", f.clipNames(), f.getClip("Walk") != nullptr, f.getClip("Walk", true) != nullptr, f.getClip("Run") != nullptr, f.levels().size(), pose());
+  f.play("Walk"), step(40, "walk");
+  f.expression().face = "grin", f.expression().say("Good morning to you all");
+  PlayClipOptions fast, other;
+  fast.fade = 0.1, fast.speed = 1.3, other.mirror = true;
+  f.play("Jump", fast), step(40, "jump");
+  f.setLevel(1), step(4, "near");
+  if (const auto things = f.thingsOut(); !things.empty()) f.hold(things[0], Hand::R), step(9, "holds");
+  to.say("refused", refusal([&] { f.play("Run"); }), refusal([&] { f.play("Walk", other); }));
+  f.stop(), to.say("stopped", pose(), marks);
+}
+/** What a worker builds for another thread, and what it says of what cannot be built. */
+void served(Notes& to) {
+  const auto local = game::localWorker(), thread = game::threadWorker();
+  int i = 0;
+  for (const char* config : {ARMED, R"({"parts":{"hat":"nothing of ours"}})", R"({"parts":{"top":"tshirt"}})"}) {
+    game::BuildRequest wanted;
+    wanted.config = configOf(readJson(config)), wanted.game = {.lod = i == 2 ? 2 : 3}, wanted.face = i ? 0 : 64;
+    if (i == 2) wanted.game.atlas = 64;
+    if (!i) wanted.out = {"hipR"};
+    const Str n = std::to_string(i++);
+    const auto tell = [&](const char* way, const game::BuildReply& reply) {
+      Log all;
+      all << (reply.error.empty() ? "built" : reply.error);
+      if (const auto& d = reply.data) {
+        const game::GameArrays& a = d->opaque;
+        all << d->K << a.position << a.normal << a.uv << a.color << a.index << d->atlas << d->stats.triangles;
+        if (d->things) for (const game::GameThing& t : *d->things) all << t.id << t.arrays.position;
+      }
+      to.say(way + n, all);
+    };
+    tell("answer", game::answer(wanted));
+    for (const auto& [way, worker] : {std::pair("local", local), std::pair("thread", thread)}) {
+      bool done = false;
+      worker->build(wanted, [&, way = way](const game::BuildReply& reply) { tell(way, reply), done = true; });
+      while (!done) turn(), std::this_thread::yield();
+    }
+  }
+}
 }  // namespace
 
 List<Job> area_hands() {
-  List<Job> out{job("kinds", kinds), job("carrying", carrying), job("throwing", throwing), job("packs", packs)};
+  List<Job> out{job("kinds", kinds), job("carrying", carrying), job("throwing", throwing), job("packs", packs), job("served", served)};
+  for (const char* who : {"knight", "armed", "anyone"}) out.push_back(job(Str("playing ") + who, [=](Notes& to) { playing(to, who); }));
   for (const Str& who : BODIES) {
     out.push_back(job("hold " + who, [=](Notes& to) { hold(to, who); }));
     out.push_back(job("handling " + who, [=](Notes& to) { handling(to, who); }));

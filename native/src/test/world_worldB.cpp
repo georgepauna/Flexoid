@@ -37,6 +37,9 @@ struct Doll {
     doll.update(DT);
     t.say("doll", {doll.active(), doll.atRest()});
     if (doll.active()) for (const auto& p : doll.points) t.say(boneName(p.bone), {p.at, p.radius});
+    // (the shoulders' own bones, which go with whatever turned the arm: here the doll, after the figure's `update`)
+    f.object->updateMatrixWorld(true);
+    for (const Bone bone : {LeftDeltoid, LeftArmTwist, RightDeltoid, RightArmTwist}) t.thing(boneName(bone), *f.getBone(bone));
     t.step({&f});
   }
   void run(int steps) { for (int i = 0; i < steps; i++) step(); }
@@ -123,6 +126,21 @@ void falls(List<Scene>& to) {
     d.start(blow(Head, 0.4, 0, 1, 3));
     d.down(400);
   });
+  each(to, "ragdoll falls, lies and is dragged", [](Tale& t, const Str& body) {
+    Doll d(t, body, "Run", 0.1);
+    d.start({.velocity = Vec3(0.4, 0, 1.5), .blow = Blow{.bone = RightHand, .dir = {0.5, 0.6, -1}, .speed = 6}});
+    d.down();
+    d.lies();
+    d.run(12);
+    // by a hand along the ground, by both arms, and by a box that shoves it on
+    for (int i = 0; i < 15; i++) d.start(blow(LeftHand, 1, 0.3, -0.4, 2.2)), d.run(5);
+    for (int i = 0; i < 10; i++) d.start(blow(i % 2 ? LeftLowerArm : RightLowerArm, -0.2, 0.5, -1, 2.5)), d.run(4);
+    d.doll.solids = world::solids({box(d.doll.points[0].at.x, d.doll.points[0].at.z + 1.6, 2, 0.4, 0.5, 0.2)});
+    d.start();
+    for (int i = 0; i < 60; i++) d.doll.solids[0]->at.z -= 1.5 * DT, d.step();
+    d.down();
+    d.up();
+  });
   each(to, "ragdoll falls without a shin", [](Tale& t, const Str& body) {
     Doll d(t, body, "Idle", 0, FLAT(), [](FlexoidConfig& c) { c.missing = Missing{.leg = Hand::L, .legAt = "shin"}; });
     d.start(blow(Chest, 0, 0, -1, 4));
@@ -172,7 +190,7 @@ class Stage {
     own->on([this](const CastEvent& e) { told(e); });
   }
   Performer& join(const Str& name, Flexoid& f, const PerformerOptions& opts = {}) {
-    scene->add(f.object);
+    scene->add(opts.root ? opts.root : f.object);
     who.push_back({name, own->add(f, opts)});
     been.push_back(who.back().second);
     return *been.back();
@@ -412,6 +430,28 @@ void goes(List<Scene>& to) {
     ann.turnTo([&ben] { return ben.at(); }, s.says("to where he is"));
     s.until();
     t.say("facing", {ann.facing(), ann.eyes(), ann.head()});
+  });
+  each(to, "perform goes with what it is in", [](Tale& t, const Str& body) {
+    const auto loose = plain(), root = plain(), cup = aCup();
+    Stage s(t, {.loose = loose});
+    Flexoid& f = s.make(body);
+    root->add(f.object);
+    s.scene->add(loose);
+    loose->position.set(1, 0.5, 0), face(*loose, 0.6);
+    Performer& ann = s.join("ann", f, {.root = root});
+    ann.place(0.5, 0, 2.5).goTo(0, 1.6, {.face = 1, .then = s.says("there")});
+    s.until();
+    t.thing("its own", *f.object);
+    // what was in nothing goes into the hand, and from there to where what is let go of goes
+    ann.take(Hand::R, cup.get(), {.now = true});
+    s.run(0.4);
+    s.cast().free(cup.get());
+    s.run(0.1);
+    t.say("loose", {cup->parent == loose.get(), cup->position, cup->quaternion});
+    ann.lead(0, 1.6, 1, 0.4);
+    s.run(0.2);
+    ann.lead(0.1, 1.7, 1.1, 0.5);
+    s.run(0.4);
   });
   each(to, "perform goes through others", [](Tale& t, const Str& body) {
     Stage s(t);
@@ -932,6 +972,54 @@ void sits(List<Scene>& to) {
     ann.rise();
     s.until(8);
   });
+  each(to, "perform sits by the gap a body fits, and past a child", [](Tale& t, const Str& body) {
+    // three chairs a little short of a table: in by the end of the row, and along between the chairs and the table
+    Stage s(t);
+    const auto world = std::make_shared<Entries>(Entries{box(0, 1.2, 3, 0.8)});
+    s.world({.terrain = solidWorld(world)});
+    List<std::shared_ptr<Object3D>> chairs;
+    for (const double x : {-0.7, 0.0, 0.7}) {
+      const auto chair = seats({{.at = {0, 0.45, -0.05}, .tuck = 0.2}});
+      s.thing("chair " + std::to_string(chairs.size()), chair, {x, 0, 0.22});
+      world->push_back(Mounted{.on = chair, .size = {0.46, 0.45, 0.4}});
+      chairs.push_back(chair);
+    }
+    Performer &ann = s.body("ann", body), &kid = s.body("kid", "child");
+    Flexoid &f = ann.flexoid, &small = kid.flexoid;
+    kid.place(4, -2, 0);
+    ann.place(0, -1, 0).sit(chairs[1].get(), {.then = s.says("sat")});
+    s.until();
+    // a child standing still at the far end of the gap between a bench and its table
+    const auto bench = seats({{.at = {-0.55, 0.45, 0}, .tuck = 0.2}, {.at = {0, 0.45, 0}, .tuck = 0.2}, {.at = {0.55, 0.45, 0}, .tuck = 0.2}});
+    s.world({.terrain = solidWorld({box(0, 2.6, 1.6, 0.8), Mounted{.on = bench, .at = {0, 0, -0.05}, .size = {1.6, 0.45, 0.35}}})});
+    s.thing("bench", bench, {0, 0, 1.68});
+    Performer &ben = s.join("ben", f), &cal = s.join("cal", small);
+    cal.place(-0.7, 1.95, 0);
+    ben.place(0.3, 3.24, PI).sit(bench.get(), {.seat = 2, .then = s.says("sat")});
+    s.until();
+  });
+  each(to, "perform a bench with one behind it and beside it", [](Tale& t, const Str& body) {
+    AtTable a(t, body);
+    Stage& s = a.s;
+    Performer &ann = a.ann, &ben = a.ben;
+    for (const V2& at : {V2{0, 1.2}, V2{1, 1.68}}) {
+      ben.place(at[0], at[1], PI);
+      ann.place(-0.5, 0.6, 0).sit(a.bench, {.seat = 0, .then = s.says("sat")});
+      s.until(15);
+      ann.rise(s.says("up"));
+      s.until(8);
+    }
+    // a seat that is part of nothing, sat on again at a stroke, is as far in
+    const auto seat = std::make_shared<const Seat>(Seat{.at = {0, 0.45, -2}, .tuck = 0.2});
+    ben.place(3, 0);
+    ann.place(0, -3, 0).sit(seat);
+    s.until(15);
+    ann.sit(seat, {.now = true});
+    ann.play("Startled", {.then = s.says("never")});
+    s.run(0.6);
+    ann.goTo(-2, 0, {.then = s.says("gone")});
+    s.until(10);
+  });
 }
 
 // ---- things ------------------------------------------------------------------------------------------------------------------
@@ -1345,6 +1433,28 @@ void changes(List<Scene>& to) {
       s.run(0.3);
     }
   });
+  each(to, "perform a give sent on as it falls short", [](Tale& t, const Str& body) {
+    // a child the giver can hold a thing out to and that cannot get to it: in which frame its reach falls short, and
+    // then that frame with the giver's hand sent on
+    const auto once = [&](int k) {
+      Stage s(t);
+      Performer &a = s.body("ann", body), &b = s.body("kid", "child");
+      Object3D* cup = s.thing("cup", plain(), {0, 0, 0});
+      a.place(0, 0, 0);
+      b.place(0, 1.4 * size(a), PI);
+      cup->position = before(a, 0.25, 1, 0.35);
+      a.take(Hand::L, cup, {.now = true});
+      int i = 1, failed = 0;
+      a.give(Hand::L, b, {.fail = [&](Unable why) { s.fails("given")(why), failed = i; }});
+      for (; i < 200 && !failed; i++) {
+        if (i == k) a.reach(Hand::L, before(a, 0.3, 1.1, 0.4));
+        s.step();
+      }
+      t.say("failed", {failed});
+      return failed;
+    };
+    once(once(0));
+  });
 }
 
 // ---- led, falling and leaping ------------------------------------------------------------------------------------------------
@@ -1416,7 +1526,7 @@ void led(List<Scene>& to) {
   each(to, "perform is posed every third frame", [](Tale& t, const Str& body) {
     Stage s(t);
     Performer &ann = s.body("ann", body), &ben = s.body("ben", "usual");
-    ann.every = 3, ann.planting = false;
+    ann.every = 3, ann.planting = false, ann.flexoid.expression().on = false;
     ben.every = 2;
     ann.place(0, 0, 0);
     ben.place(1, 0, 0).goTo(1, 3);
@@ -1426,7 +1536,7 @@ void led(List<Scene>& to) {
     lead(s, ann, 1.6, [](double) { return To{0, 2.6}; }, 60);
     ann.play("Wave", {.loop = false, .then = s.says("waved")});
     lead(s, ann, 1, [](double) { return To{0, 2.6}; });
-    ann.every = 1, ann.planting = true;
+    ann.every = 1, ann.planting = true, ann.flexoid.expression().on = true;
     lead(s, ann, 0.5, [](double) { return To{0, 2.6}; });
   });
   each(to, "perform falls when the ground goes", [](Tale& t, const Str& body) {

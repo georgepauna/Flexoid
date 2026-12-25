@@ -1,6 +1,6 @@
 // What a figure has in its hands, where the fingerprints (scripts/dev/prints.ts) have only the things themselves: the hand
 // closed on them on many bodies, how a thing is taken and handled, an arm that reaches, cords, what hangs, what an outfit
-// keeps and a clip takes out, what a clip throws and works, and packs of things. This is Node's half;
+// keeps and a clip takes out, what a clip throws and works, packs of things and a person out of one. This is Node's half;
 // native/src/test/area_hands.cpp is the same for the C++, line for line. How both are called: native/test/notes.ts.
 import { Bone, BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, Group, Matrix4, Mesh, Object3D, Quaternion, Skeleton, SkinnedMesh, Vector3 } from 'three';
 import '../../src/node';
@@ -16,13 +16,20 @@ import { type Cord, type CordAround, cordOf, cordsOf } from '../../src/cord';
 import { BONE_NAMES, BONE_PARENT, type BoneName } from '../../src/core/bones';
 import { BODY_PARAMS, type BodyParams } from '../../src/core/params';
 import { buildRig, type Rig } from '../../src/core/rig';
+import type { FlexoidConfig } from '../../src/config';
+import { Flexoid } from '../../src/Flexoid';
+import type { GameData } from '../../src/game/data';
+import { packGame, unpackGame } from '../../src/game/pack';
 import { clipProps, packProps, type PropAsk, PropPack, propPackData, unpackProps } from '../../src/game/props';
+import { serveBuilds } from '../../src/game/serve';
 import { bestGrip, type Grasp, graspsFor, type Grip, gripOn, handLaid, HANDLED_KINDS, handled, handledAs, type Handling, handlingFor, handlingOf, handOn, handOpen, handPads, laidGap, ownBox, type P3, type Pads, pointFor, spot, thingTurn, weightOf } from '../../src/handling';
 import { closedHand, fingerBones, fistOn, type Girth, girthIn, girthOf, gripFrame, GRIP_NAMES, type Hand, HandGrip, handSize, hangPlumb, levelBar, type Levelled, pinchedHand, plumb, undoLevel } from '../../src/hold';
 import { type Aid, aidOf } from '../../src/limbs';
+import { PlayFigure } from '../../src/play';
+import { PRESETS } from '../../src/presets';
 import { makeProp, PROP_IDS, type PropId, propPart, propParts } from '../../src/props';
 import { DEFS } from '../../src/props/base';
-import { rng } from '../../src/random';
+import { randomConfig, rng } from '../../src/random';
 import { reachOf } from '../../src/reach';
 import { keyed, tossAt, tossed, type TossWay, workParts } from '../../src/works';
 import { area, comes, type Job, Log, type Notes, pick, refusal } from './notes';
@@ -392,9 +399,49 @@ function packs(to: Notes): void {
   to.say('none', !!pack.make('spade'));
   const other = whole.slice(), later = whole.slice();
   other[0] = 0, later[4] = 9;
-  to.say('damaged', [new Uint8Array(0), other, later].map((b) => refusal(() => unpackProps(b))), refusal(() => unpackProps(whole.slice(0, whole.length - 5000))));
+  to.say('damaged', [new Uint8Array(0), other, later].map((b) => refusal(() => unpackProps(b))), refusal(() => propPackData(['cup', 'cup'])), refusal(() => unpackProps(packGame(data.game))));
+  // (one that is cut short is refused by both, here by the engine and so in its words)
+  to.say('short', refusal(() => unpackProps(whole.slice(0, whole.length - 5000))) !== 'nothing');
   to.say('clips', (Object.keys(CLIP_INFO) as ClipName[]).map((n) => [n, clipProps([n]).join(), clipProps([n], true).join()]));
   to.say('several', Array.from({ length: 30 }, () => { const some = [0, 1, 2, 3].map(() => pick(r, Object.keys(CLIP_INFO) as ClipName[])); return clipProps(some, true).join(); }));
+}
+
+// ---- a person out of a pack ------------------------------------------------------------------------------------------------
+const PLAYED: Record<string, () => FlexoidConfig> = { knight: () => PRESETS.Knight, armed: () => JSON.parse(ARMED), anyone: () => randomConfig(31) };
+const ARMED = '{"parts":{"belt":"gunbelt","glasses":"goggles","hat":"none"},"body":{"height":1.62}}';
+/** Who walks and jumps by the clips that were kept, comes nearer, and takes a thing. */
+function playing(to: Notes, who: string): void {
+  const f = PlayFigure.fromGameData(unpackGame(packGame(Flexoid.gameData(PLAYED[who](), [{ lod: 3 }, { lod: 2, atlas: 256 }], undefined, 'all', ['Walk', 'Wave', 'Idle', 'Jump'])))), marks = new Log();
+  const pose = () => {
+    const log = new Log();
+    f.object.updateMatrixWorld(true);
+    log.add(f.skeleton.bones.map((b) => b.matrixWorld.elements), f.eyePoint(new Vector3(), false), f.playing ?? 'nothing', f.clipTime);
+    f.object.traverse((o) => { if ((o as Mesh).isMesh) log.add((o as Mesh).morphTargetInfluences ?? []); });
+    return log;
+  };
+  const step = (n: number, what: string) => { const log = new Log(); for (let i = 1; i <= n; i++) { f.update(1 / 30); if (i % 8 === 0 || i === n) log.add(pose()); } to.say(what, log); };
+  f.seed = 5, f.onMark = (m, clip) => void marks.add(m.kind, m.bone, clip);
+  to.say('clips', f.clipNames, !!f.getClip('Walk'), !!f.getClip('Walk', true), !!f.getClip('Run'), f.levels.length, pose());
+  f.play('Walk'), step(40, 'walk');
+  f.expression.face = 'grin', f.expression.say('Good morning to you all');
+  f.play('Jump', { fade: 0.1, speed: 1.3 }), step(40, 'jump');
+  f.setLevel(1), step(4, 'near');
+  const thing = f.thingsOut()[0];
+  if (thing) f.hold(thing, 'R'), step(9, 'holds');
+  to.say('refused', refusal(() => f.play('Run')), refusal(() => f.play('Walk', { mirror: true })));
+  f.stop(), to.say('stopped', pose(), marks);
+}
+/** What a worker builds for another thread, and what it says of what cannot be built. */
+function served(to: Notes): void {
+  let ask: (e: { data: unknown }) => void = () => {}, reply: { data?: GameData; error?: string } = {};
+  serveBuilds({ addEventListener: (_, l) => (ask = l), postMessage: (m) => (reply = m) });
+  [ARMED, '{"parts":{"hat":"nothing of ours"}}', '{"parts":{"top":"tshirt"}}'].forEach((config, i) => {
+    ask({ data: { flexoid: 'build', id: i, config: JSON.parse(config), game: i === 2 ? { lod: 2, atlas: 64 } : { lod: 3 }, face: i ? 0 : 64, out: i ? [] : ['hipR'] } });
+    const d = reply.data, all = new Log().add(reply.error ?? 'built');
+    if (d) all.add(d.K, d.opaque.position, d.opaque.normal, d.opaque.uv, d.opaque.color, d.opaque.index, d.atlas, d.stats.triangles, (d.things ?? []).map((t) => [t.id, t.arrays.position]));
+    // (in C++ there are three ways to it, and each has to give this)
+    for (const way of ['answer', 'local', 'thread']) to.say(`${way}${i}`, all);
+  });
 }
 
 // ---- all of it -------------------------------------------------------------------------------------------------------------
@@ -403,6 +450,8 @@ area('hands', (): Job[] => [
   ['carrying', carrying],
   ['throwing', throwing],
   ['packs', packs],
+  ['served', served],
+  ...Object.keys(PLAYED).map((who): Job => [`playing ${who}`, (to) => playing(to, who)]),
   ...BODIES.flatMap((who): Job[] => [[`hold ${who}`, (to) => hold(to, who)], [`handling ${who}`, (to) => handling(to, who)], [`reaching ${who}`, (to) => reaching(to, who)]]),
   ...[...DEFS.values()].filter((d) => d.cords).map((d) => d.id).sort().flatMap((id) => [false, true].map((mirror): Job => [`cord ${id}${mirror ? ' mirrored' : ''}`, (to) => cord(to, id, mirror)])),
   ...AIDED.map((n, i): Job => [`aided ${n}`, (to) => aided(to, n, i)]),

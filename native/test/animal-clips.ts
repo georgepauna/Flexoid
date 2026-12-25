@@ -5,6 +5,7 @@
 //   npx tsx native/test/animal-clips.ts dog wolf --match clips   only the lines whose name matches: `dog pug`, `dog pug clips`, `dog pug dressed 2`, `dog pattern merle`
 //   npx tsx native/test/animal-clips.ts dog --wardrobe           dressed in all that fits it of animals/wardrobe as well
 //   ... --leaves animals/species/lion,animals/species/tiger      where the file has another name than the species
+//   npx tsx native/test/animal-clips.ts all --wardrobe --jobs 5   every species, each in what the others lend it as well
 //   ... --jobs 3                                                 how many programs of each kind run side by side (2)
 //
 // Where something differs it says which mesh or clip, and the first numbers in it that do. The C++ is built by native/port.py
@@ -24,10 +25,13 @@ import { Animal } from '../../src/animals/Animal';
 import { type AnimalConfig, getSpecies, type SpeciesDef, type WearDef, wearFor } from '../../src/animals/types';
 
 // ---- Node's half: the same as native/src/test/animal_clips.cpp ---------------------------------------------------------------------------------
-interface Look { name: string; config: AnimalConfig; clips?: boolean }
+/** `again`: painted anew after it was built, and after another one was built. */
+interface Look { name: string; config: AnimalConfig; clips?: boolean; again?: AnimalConfig }
 function looksOf(s: SpeciesDef, wardrobe: boolean): Look[] {
   const out: Look[] = [], breeds = Object.entries(s.breeds), first = breeds[0][0], of = (breed: string): AnimalConfig => ({ species: s.id, breed, detail: 0.4 });
   for (const [b] of breeds) out.push({ name: `${s.id} ${b}`, config: of(b), clips: true });
+  const channel = Object.keys(s.colors)[0], anew = { seed: 7, colors: { [channel]: '#4a8f6c' } };
+  for (const [i, pattern] of (s.patterns ?? [undefined]).entries()) out.push({ name: `${s.id} again ${pattern ?? ''}`, config: of(breeds[i % breeds.length][0]), again: { ...of(breeds[i % breeds.length][0]), ...anew, ...(pattern && { pattern }) } });
   const patterns = breeds.map(([, b]) => b.pattern ?? s.patterns?.[0]);
   for (const p of s.patterns ?? []) if (!patterns.includes(p)) out.push({ name: `${s.id} pattern ${p}`, config: { ...of(first), pattern: p } });
   for (const [o, d] of Object.entries(s.options ?? {})) for (const v of d.values) if (!breeds.some(([, b]) => (b.options?.[o] ?? d.values[0]) === v)) out.push({ name: `${s.id} ${o} ${v}`, config: { ...of(first), options: { [o]: v } } });
@@ -68,6 +72,7 @@ function make([share, shares, wardrobe, match, ...species]: string[]): void {
     const look = wanted.test(l.name), move = !!l.clips && wanted.test(`${l.name} clips`);
     if ((!look && !move) || nth++ % Number(shares) !== Number(share)) continue;
     const a = new Animal(l.config);
+    if (l.again) new Animal({ ...l.config, seed: 3 }).dispose(), a.set(l.again);
     if (look) console.log(body(l, a));
     if (move) console.log(clips(l, a));
     a.dispose();
@@ -137,6 +142,7 @@ function compare(what: string, a: string, ha: string, b: string, hb: string): vo
 async function run(): Promise<number> {
   const species: string[] = [], o: Record<string, string> = {};
   for (let i = 2; i < process.argv.length; i++) { const a = process.argv[i]; if (a === '--wardrobe') o.wardrobe = 'wardrobe'; else if (a.startsWith('--')) o[a.slice(2)] = process.argv[++i]; else species.push(a); }
+  if (species[0] === 'all') species.splice(0, 1, ...fs.readdirSync('src/animals/species').map((f) => f.replace('.ts', '')).filter((f) => f !== 'index'));
   if (!species.length) throw new Error('which species? npx tsx native/test/animal-clips.ts dog');
   const jobs = Number(o.jobs ?? 2), wardrobe = o.wardrobe ?? 'own', match = o.match ?? '';
   const there = fs.readFileSync('native/src/leaves.txt', 'utf8').split(/\r?\n/).map((l) => l.split('#')[0].trim()).filter(Boolean);
@@ -144,7 +150,7 @@ async function run(): Promise<number> {
   const as = `kinds-${asked.map((l) => path.basename(l)).join('-').slice(0, 40)}${o.wardrobe ? '-dressed' : ''}`, exe = built(there.filter((l) => asked.includes(l) || wear.includes(l)), as, jobs);
   const { file, key } = await bundled(), args = (i: number, many: number, want: string) => [String(i), String(many), wardrobe, want, ...species];
   // Node's lines are the same until its program is another
-  const kept = `${PORT}/beasts/${key}/${species.join('-')}.${wardrobe}.${createHash('sha256').update(match).digest('hex').slice(0, 6)}.txt`;
+  const kept = `${PORT}/beasts/${key}/${species.length > 12 ? `${species.length}-${createHash('sha256').update(species.join()).digest('hex').slice(0, 8)}` : species.join('-')}.${wardrobe}.${createHash('sha256').update(match).digest('hex').slice(0, 6)}.txt`;
   const t0 = Date.now();
   let t1 = 0;
   const [cpp, node] = await Promise.all([

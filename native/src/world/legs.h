@@ -29,7 +29,7 @@ void forget(Object3D* bone);
 struct Stepped { double shortBy = 0; };
 extern thread_local Stepped stepped;
 
-/** Turns a bone in the scene's frame, whatever its parents are doing. */
+/** Turns a bone in the scene's frame, whatever its parents are doing. (An upper arm turned so wants `Figure::turnShoulders` after it; `handTo` sees to that itself.) */
 void turnBone(Object3D* bone, const Quat& by);
 
 /** A leg's thigh, shin and foot. */

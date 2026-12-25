@@ -25,7 +25,6 @@ constexpr Joined POINTS[Ragdoll::COUNT] = {
   {LeftUpperLeg, 0.085, 6}, {LeftLowerLeg, 0.055, 4}, {LeftFoot, 0.045, 2}, {LeftToes, 0.03, 0.7},
   {RightUpperLeg, 0.085, 6}, {RightLowerLeg, 0.055, 4}, {RightFoot, 0.045, 2}, {RightToes, 0.03, 0.7},
 };
-constexpr int COUNT = Ragdoll::COUNT;
 constexpr int HIPS = 0, CHEST = 1, NECK = 2, HEAD = 3, SH[] = {4, 7}, EL[] = {5, 8}, WR[] = {6, 9}, HJ[] = {10, 14}, KN[] = {11, 15}, AN[] = {12, 16}, TOE[] = {13, 17};
 
 /** Sticks: the two points and how hard the length between them is held (1 a bone, less a brace that gives). */
@@ -265,6 +264,7 @@ void Ragdoll::update(double dt) {
     }
     Joint* hips = flex.getBone(Hips);
     if (k < 1) hips->position.lerp(hipsClip, k), madeOf(hips, hipsClip);
+    flex.turnShoulders();
     flex.object->updateWorldMatrix(false, true);
     if (k >= 1) state = State::off, seenDt = 0;
   }
@@ -517,6 +517,7 @@ void Ragdoll::keep() {
 void Ragdoll::give() {
   for (Bone bone : DRIVEN) madeOf(flex.getBone(bone), clip[bone]);
   madeOf(flex.getBone(Hips), hipsClip);
+  flex.turnShoulders();
   flex.object->updateWorldMatrix(false, true);
 }
 /** Turns the bones after the points, over whatever the clip has made of them. */

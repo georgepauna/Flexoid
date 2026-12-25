@@ -40,6 +40,8 @@ double Performer::yaw() {
     turned.setFromQuaternion(turnedAs = root->quaternion);
     // (turned more than a quarter round, the angles come out as tipped right over twice: the same turn, said the plain way)
     if (abs(turned.x) > PI / 2 && abs(turned.z) > PI / 2) turned.set(turned.x - PI * sign(turned.x), (turned.y < 0 ? -PI : PI) - turned.y, turned.z - PI * sign(turned.z));
+    // (upright is no turn about these two: 0, where the angles of such a turn come out as -0)
+    turned.x += 0, turned.z += 0;
   }
   return turned.y;
 }

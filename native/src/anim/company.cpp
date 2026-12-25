@@ -173,7 +173,7 @@ const Named<ClipDef>& COMPANY_CLIPS() {
       .fn = [] {
         const auto [calls, up, falls] = COMPANY.Auction;
         const auto look = looks(5.4, {{0.35, 34, -4}, {1.95, -32, -4}, {3.2, 4, 0}, {4.1, 0, -6}, {4.8, 8, 0}});
-        return [=](Pose& p, double t, double u) {
+        return [=, calls = calls, up = up, falls = falls](Pose& p, double t, double u) {
           // over the block: an open hand to a bid on the left, the gavel pointed at one on the right, once more to them all with
           // the gavel up; and down it comes. The word goes with every hand
           const double K = p.size, b = breath(u, 2), a = pulse(t, 0.2, calls[0], 1.3, 1.9), c = pulse(t, 1.8, calls[1], 2.8, 3.3), e = pulse(t, 3.1, up, falls - 0.14, falls), hit = pulse(t, falls - 0.14, falls, falls + 0.12, falls + 0.5), beat = 0.5 * sin(t * TAU * 1.6);
@@ -249,7 +249,7 @@ const Named<ClipDef>& COMPANY_CLIPS() {
         const Curve X = curve({{0, 0.2}, {0.42, 0.09}, {up - 0.35, 0.1}, {up, 0.19}, {on, 0.23}, {tug - 0.2, 0.19}, {tug + 0.4, 0.2}, {set, 0.1}, {set + 0.4, 0.115}, {4, 0.2}});
         const Curve Y = curve({{0, -0.3}, {0.42, -0.16}, {0.6, -0.17}, {up, 0.56}, {up + 0.16, 0.55}, {on, 0.2}, {tug, -0.29}, {tug + 0.12, -0.26}, {tug + 0.24, -0.31}, {tug + 0.36, -0.27}, {tug + 0.5, -0.3}, {set, 0.16}, {set + 0.4, 0.12}, {4, -0.3}});
         const Curve Z = curve({{0, 0.1}, {0.42, 0.3}, {0.62, 0.32}, {up - 0.2, 0.3}, {up, 0.1}, {on, 0.17}, {tug, 0.13}, {tug + 0.5, 0.15}, {set, 0.19}, {set + 0.4, 0.18}, {4, 0.12}});
-        return [=](Pose& p, double t) {
+        return [=, up = up, on = on, tug = tug, set = set](Pose& p, double t) {
           stand(p);
           const double mix = pulse(t, 0.02, 0.38, 3.35, 3.9), high = pulse(t, 0.6, up, up + 0.2, on + 0.25), duck = pulse(t, up - 0.25, up + 0.12, on - 0.12, on + 0.12), side = pulse(t, tug - 0.1, tug, tug + 0.1, tug + 0.24) - pulse(t, tug + 0.14, tug + 0.24, tug + 0.34, tug + 0.5), roll = pulse(t, set + 0.45, set + 0.6, set + 0.7, set + 0.95);
           p.hips(0.02 * side, -0.03 - 0.03 * pulse(t, 0.3, 0.55, 0.7, 1) + 0.012 * high, -0.03 * high, 2 + 3 * pulse(t, 0.1, 0.5, 0.6, 0.9) - 4 * high, 6 * side, -2 * side);

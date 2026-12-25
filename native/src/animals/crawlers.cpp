@@ -83,7 +83,7 @@ Skel crawler(const CrawlerJoints& q, const CrawlerWays& ways) {
   const auto hangs = [&](const List<Str>& bones, const List<V3>& pts, double r) {
     if (pts.empty()) return;
     const V3& end = pts.back();
-    for (const auto& [side, sg] : SIDES()) thin.push_back({mapped(first(bones, pts.size() - 1), [&](const Str& b) { return side + b; }), Vec3(end[0] * sg, end[1], end[2]), r});
+    for (const auto& [side, sg] : SIDES()) thin.push_back({mapped(first(bones, pts.size() - 1), [&, &side = side](const Str& b) { return side + b; }), Vec3(end[0] * sg, end[1], end[2]), r});
   };
   List<V3> stalk = q.stalk;
   if (!stalk.empty()) stalk.push_back(q.eye);

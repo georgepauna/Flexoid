@@ -89,7 +89,7 @@ const TentStyle& STANDING() {
       sack(m.p, 2.4 * much * wave(at * 2 - 0.1), 1.6 * much * wave(at + 0.3));
     },
     .go = [](Moment& m, double u, const Pace& g, const Going& o) {
-      const auto [fast, turn] = o;
+      const double fast = o.fast, turn = o.turn;
       const double half = (g.stride * m.skel.high * g.down) / 2;
       APose& p = m.p;
       m.each([&](Arm& a, int i) {
@@ -192,7 +192,7 @@ const TentStyle& LEVEL() {
       m.fins = {at * 4, 0.55 * much, 0};
     },
     .go = [](Moment& m, double u, const Pace&, const Going& o) {
-      const auto [fast, turn] = o;
+      const double fast = o.fast, turn = o.turn;
       APose& p = m.p;
       m.float_ = true;
       m.y += m.style.hover + 0.012 * wave(u * 2);
@@ -333,7 +333,7 @@ const TentStyle& HANGING() {
       m.p.roll += 3.5 * much * wave(at * 2 + 0.35);
     },
     .go = [](Moment& m, double u, const Pace&, const Going& o) {
-      const auto [fast, turn] = o;
+      const double fast = o.fast, turn = o.turn;
       m.float_ = true;
       m.y += m.style.hover;
       hangs(m, u, 0.8, 6, 0.55 + 0.3 * fast);
@@ -490,7 +490,7 @@ const TentStyle& LYING() {
       grow(m.p, "Disc", 1, 1 + 0.035 * much * wave(at * 2));
     },
     .go = [](Moment& m, double u, const Pace& g, const Going& o) {
-      const auto [fast, turn] = o;
+      const double fast = o.fast, turn = o.turn;
       const double w = m.style.wind;
       const bool row = w > 20;
       m.each([&](Arm& a, int i) {
@@ -609,7 +609,7 @@ namespace {
 
 /** The clips of the plan, each of which first looks whether the animal has one by that name of its own. */
 Clips orOwn(Clips clips) {
-  for (auto& [name, c] : clips) c.fn = [name, usual = c.fn](APose& p, double t, double u, const A& a) {
+  for (auto& [name, c] : clips) c.fn = [name = name, usual = c.fn](APose& p, double t, double u, const A& a) {
     if (const auto* own = tentacled::skelOf(p.skel).style.own.find(name)) play(*own, p, t, u, a);
     else usual(p, t, u, a);
   };

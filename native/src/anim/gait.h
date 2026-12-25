@@ -39,6 +39,8 @@ struct HandUse {
 /** What each hand has, where it has something: `.hands = {.R = of("sword", handle("a sword"))}`. */
 struct HandUses {
   Opt<HandUse> L{}, R{};
+  /** The left hand's thing is the one the clip is about: it comes first where the things of clips are listed (`clipProps`). */
+  bool leftFirst = false;
   Opt<HandUse>& operator[](Hand h) { return h == Hand::L ? L : R; }
   const Opt<HandUse>& operator[](Hand h) const { return h == Hand::L ? L : R; }
   explicit operator bool() const { return L || R; }

@@ -50,7 +50,7 @@ APose& wings(APose& p, const Wings& o, char side) {
   const Five under{arm, fore, hand, hand, hand};
   for (const auto& [name, id, g] : PAIR) {
     if (side && side != id) continue;
-    const auto t = [&](std::string_view b, double x, double y = 0, double z = 0) { p.turn(name + Str(b), x, y * g, z * g); };
+    const auto t = [&, &name = name, &g = g](std::string_view b, double x, double y = 0, double z = 0) { p.turn(name + Str(b), x, y * g, z * g); };
     if (o.sweep) t("Arm", 0, -o.sweep);
     t("Arm", 0, 0, o.raise + ways.droop * (1 - smoothstep(0, 30, o.raise)));
     if (o.pitch) t("Arm", 0, -o.pitch);

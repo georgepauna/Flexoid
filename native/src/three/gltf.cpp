@@ -352,7 +352,8 @@ Shape shapeOf(const Geometry& g) {
   put("WEIGHTS_0", g.skinWeight, 4);
   if (g.wide) s.index = {g.index, 1};
   else s.index = {std::vector<uint16_t>(g.index.begin(), g.index.end()), 1};
-  for (const Morph& m : g.morphs) s.targets.push_back({m.name, m.position, m.normal});
+  // (one without a name goes by its number)
+  for (const Morph& m : g.morphs) s.targets.push_back({m.name.empty() ? std::to_string(s.targets.size()) : m.name, m.position, m.normal});
   if (g.userData.ownShade || g.userData.bareSkin) {
     Json j;
     j.open();
