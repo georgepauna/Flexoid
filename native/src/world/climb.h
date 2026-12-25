@@ -85,8 +85,8 @@ class LedgeClimb {
   LedgeClimb(Figure& f, Play play);
   explicit LedgeClimb(Flexoid& f);
 
-  /** `from`: where the character stands, in front of the ledge. Gives how it will get up, or none if it is too high. */
-  Opt<LedgeWay> start(const Ledge& ledge, const Vec3& from);
+  /** `standing`: where the character stands, in front of the ledge. Gives how it will get up, or none if it is too high. */
+  Opt<LedgeWay> start(const Ledge& ledge, const Vec3& standing);
   /** Before the flexoid's own `update`. */
   void update(double dt);
   /** After the flexoid's own `update`: on a thing higher or lower than `ClimbUp` was drawn for, the hands onto its real edge. */

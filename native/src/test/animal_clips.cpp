@@ -82,6 +82,10 @@ Str body(const Look& l, Animal& a) {
     of.push_back({m->name, arrays(m->name, *m->geometry)});
     if (const Texture& map = m->material->map; map && map->name == "coat" && of.size() == 2) of.push_back({"painted", hash({map->data})});
   });
+  // (an outfit goes by its place in the list of what there is: with a garment not written yet it is another one)
+  Str worn;
+  for (const auto& w : l.config.wear) worn += (worn.empty() ? "" : ",") + w.second.id;
+  if (!worn.empty()) of.push_back({"wears", worn});
   return written(l.name, of);
 }
 

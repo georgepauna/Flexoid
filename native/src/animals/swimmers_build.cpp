@@ -154,7 +154,8 @@ void fleshFin(Kit& k, std::string_view name, const FleshFinOptions& o) {
   struct Cut { Vec3 m, d; double v; };
   const auto pts = filled(n, [&](int i) { const double v = double(i) / (n - 1); const Vec3 p = a(v), q = b(v); return Cut{p.clone().lerp(q, 0.5), q.clone().sub(p), v}; });
   TubeForm form{.part = Str(name), .bones = {fin.on[0]}, .k = 0.01, .side = fr.normal, .e = 2, .cap = 0.7};
-  for (const Str& x : sk.bones(fin)[0]) form.bones.push_back(fin.pair ? "Left" + x : x);
+  const auto chains = sk.bones(fin);
+  for (const Str& x : chains[0]) form.bones.push_back(fin.pair ? "Left" + x : x);
   for (int i = 0; i < n; i++) {
     // (a tube is cut square to the way it goes, and a fin along the body: what leans back is so much narrower)
     const Vec3 &m = pts[i].m, &d = pts[i].d, way = pts[min(n - 1, i + 1)].m.clone().sub(pts[max(0, i - 1)].m).normalize();

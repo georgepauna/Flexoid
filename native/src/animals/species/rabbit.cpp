@@ -277,7 +277,7 @@ void parts(Kit& k) {
   const Notes& N = noted<Notes>(k.traits);
   const double hs = N.hs;
   const Kit::Local& h = N.h;
-  const double  pz = N.tip, ey = k.b("eyes"), e = k.b("ears");
+  const double pz = N.tip, ey = k.b("eyes"), e = k.b("ears");
   const Skin head = k.on("Head");
   const double fur = k.b("fur"), tl = k.b("tail");
   eyes(k, {.at = k.j("LeftEye"), .r = 0.0215 * ey * hs, .dir = {1, 0.1, 0.5}, .iris = 0.98, .pupil = 0.56, .lid = 14, .slant = -4, .rim = 0.2, .glint = 0.3, .lash = 0.07});
@@ -1225,7 +1225,7 @@ void carrot(Kit& k) {
   const Notes& N = noted<Notes>(k.traits);
   const double hs = N.hs;
   const Kit::Local& h = N.h;
-  const double  pz = N.tip;
+  const double pz = N.tip;
   const Skin s = k.on("Head");
   const Vec3 a = v3(h(0, -0.012, pz - 0.006)), b = v3(h(0, -0.052, 0.232));
   Vec3 d = b.clone().sub(a);

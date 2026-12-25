@@ -105,7 +105,7 @@ inline double room(const Kit& k, const Vec3& p, double need) { return k.skel.afl
 /** A ball of wool ends. */
 void pompon(const Spot& s, std::string_view channel, const V3& at, double r, int n = 46);
 /** Fur along a rim: short thick locks out of a rolled edge. */
-void furred(Kit& k, std::string_view channel, const List<Vec3>& pts, const List<Vec3>& ways, double w, const Fn<Skin(int i)>& skin);
+void furred(Kit& k, std::string_view channel, const List<Vec3>& pts, const List<Vec3>& ways, double w, const SkinAt& skin);
 /** A spring: a cord wound round a line. */
 List<Vec3> coil(const Vec3& a, const Vec3& b, double r, int turns, const Vec3& up);
 

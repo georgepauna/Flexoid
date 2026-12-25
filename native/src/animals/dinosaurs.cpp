@@ -18,7 +18,6 @@ template <class F> void hard(Kit& k, std::string_view sink, const Vec3& p, F dra
   // (what is worn has its own meshes, and nothing of it gives way)
   if (!k.fur) k.kept.get<Hards>([] { return Hards(); }).all.push_back({Str(sink), from, k.sink(sink).count(), p, tall});
 }
-Skin toSkin(const SkinAt& s, const Vec3& p) { return s(p); }
 
 }  // namespace
 

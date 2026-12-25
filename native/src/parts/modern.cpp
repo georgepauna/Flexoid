@@ -4259,6 +4259,482 @@ void bring() {
 
 }  // namespace
 
+namespace {
+
+PartChoice dyed(const char* id, Named<Str> colors) { return PartSelection{.id = id, .colors = std::move(colors)}; }
+
+}  // namespace
+
+const Named<FlexoidConfig>& MODERN_PRESETS() {
+  static const Named<FlexoidConfig> presets{
+    // knows the door, the knock and the name of the trumpet player
+    // makes four people's rations into a pie, and a pie into a Sunday
+    {"Homemaker", {
+      .features = "round",
+      .body = {{"height", 1.64}, {"bust", 0.45}, {"shoulders", 0.94}, {"waist", 0.94}, {"hips", 1.02}, {"arms", 0.98}, {"legs", 0.98}},
+      .colors = {{"skin", "#eccaa8"}, {"hair", "#6a4226"}, {"eyes", "#4a5a4a"}},
+      .face = {.mouth = "smile", .brows = "thin", .lines = "light", .lashes = "full"},
+      .parts = {{"hair", "bun"}, {"top", "teadress"}, {"bottom", "briefs"}, {"boots", "lowshoes"}, {"harness", dyed("waistapron", {{"main", "#f1ece0"}})}},
+    }},
+    // has been watching this bend of the river since Tuesday
+    {"Scout", {
+      .features = "lean",
+      .body = {{"height", 1.76}, {"shoulders", 1.0}, {"waist", 0.96}, {"arms", 1.0}, {"legs", 1.0}},
+      .colors = {{"skin", "#b98a62"}, {"hair", "#1c1714"}, {"eyes", "#3a3a2a"}},
+      .face = {.mouth = "neutral", .brows = "thick", .lines = "light"},
+      .parts = {{"hair", "buzz"}, {"hat", "boonie"}, {"top", dyed("fieldjacket", {{"main", "#5a6642"}})}, {"bottom", dyed("cargo", {{"main", "#4f5a3a"}})}, {"boots", "combat"}, {"harness", "webbing"}, {"neck", "dogtags"}, {"hip", "canteen"}},
+    }},
+    // has the step scrubbed and the washing out before the street is awake, and knows everything that happens in it
+    {"Housewife", {
+      .build = "average",
+      .features = "round",
+      .body = {{"height", 1.63}, {"bust", 0.56}, {"shoulders", 0.94}, {"waist", 1.0}, {"hips", 1.08}, {"arms", 1.02}, {"legs", 0.97}},
+      .colors = {{"skin", "#eccaa8"}, {"hair", "#6b4a2e"}, {"eyes", "#4a5a4a"}},
+      .face = {.mouth = "neutral", .brows = "soft", .lines = "light", .lashes = "full"},
+      .parts = {{"hair", "bun"}, {"hat", dyed("kerchief", {{"main", "#a8404a"}, {"trim", "#8a2f3a"}})}, {"top", dyed("teadress", {{"main", "#7f96a8"}})}, {"bottom", "briefs"}, {"boots", "lowshoes"}, {"harness", dyed("tabard", {{"main", "#d9c9a0"}, {"trim", "#a8404a"}, {"pocket", "#cdbb8e"}})}},
+    }},
+    {"Flapper", {
+      .build = "slight",
+      .features = "heart",
+      .body = {{"height", 1.66}, {"bust", 0.36}, {"shoulders", 0.92}, {"waist", 0.9}, {"hips", 0.96}, {"arms", 1.0}, {"legs", 1.02}},
+      .colors = {{"skin", "#f0d2b6"}, {"hair", "#1c1714"}, {"eyes", "#3a4a5a"}},
+      .face = {.mouth = "smile", .brows = "thin", .lines = "none", .lashes = "full"},
+      .parts = {{"hair", "bob"}, {"hat", "cloche"}, {"ears", "drop"}, {"top", "flapperdress"}, {"bottom", "briefs"}, {"boots", dyed("heels", {{"main", "#1c1714"}})}, {"neck", "necklace"}, {"gloves", "long"}},
+    }},
+    // third one in, last one out, and counts the seconds in the wash-down
+    {"Decon", {
+      .features = "square",
+      .body = {{"height", 1.78}, {"shoulders", 1.0}, {"chest", 1.0}, {"waist", 0.96}, {"arms", 1.0}, {"legs", 1.0}},
+      .colors = {{"skin", "#c99a72"}, {"hair", "#2a2420"}, {"eyes", "#3a4a5a"}},
+      .face = {.mouth = "neutral", .brows = "thick", .lines = "light"},
+      .parts = {{"hair", "buzz"}, {"hat", "hazmathood"}, {"top", "hazmat"}, {"bottom", "hazmat"}, {"boots", dyed("wellies", {{"main", "#2a2c30"}})}, {"gloves", dyed("latex", {{"main", "#3a6a8a"}})}},
+    }},
+    // knows every family in the parish, and which of them are speaking to each other
+    {"Curate", {
+      .build = "slight",
+      .features = "long",
+      .body = {{"height", 1.76}, {"shoulders", 0.94}, {"chest", 0.94}, {"waist", 0.92}, {"arms", 1.0}, {"legs", 1.02}},
+      .colors = {{"skin", "#e8c4a0"}, {"hair", "#6a5238"}, {"eyes", "#4a5a4a"}},
+      .face = {.mouth = "smile", .brows = "thin", .lines = "light"},
+      .parts = {{"hair", "short"}, {"glasses", "round"}, {"top", "cassock"}, {"bottom", "briefs"}, {"boots", dyed("oxfords", {{"main", "#141416"}})}},
+    }},
+    // has watched a fortune change hands eleven times tonight and not blinked once
+    {"Croupier", {
+      .features = "long",
+      .body = {{"height", 1.8}, {"shoulders", 0.98}, {"chest", 0.96}, {"waist", 0.9}, {"arms", 1.0}, {"legs", 1.03}},
+      .colors = {{"skin", "#d9b08c"}, {"hair", "#1c1714"}, {"eyes", "#3a4a3a"}},
+      .face = {.mouth = "neutral", .brows = "thin", .eyes = "narrow", .lines = "light"},
+      .parts = {{"hair", "quiff"}, {"top", "dinnerjacket"}, {"bottom", dyed("slacks", {{"main", "#1b1c20"}})}, {"boots", dyed("oxfords", {{"main", "#141416"}})}, {"neck", dyed("bowtie", {{"main", "#141416"}})}},
+    }},
+    // heard a noise downstairs, and is nearly sure it was the cat
+    {"Sleepwalker", {
+      .features = "round",
+      .body = {{"height", 1.72}, {"shoulders", 0.96}, {"chest", 0.98}, {"waist", 1.04}, {"hips", 1.0}, {"arms", 0.98}, {"legs", 0.98}},
+      .colors = {{"skin", "#eccaa8"}, {"hair", "#8a6a44"}, {"eyes", "#5a6a4a"}},
+      .face = {.mouth = "neutral", .brows = "thick", .stubble = "light", .lines = "light"},
+      .parts = {{"hair", "balding"}, {"top", "pyjamas"}, {"bottom", "pyjamabottoms"}, {"boots", "slippers"}},
+    }},
+    // forty lengths before the pool opens, every day since she was nine
+    {"Swimmer", {
+      .build = "athletic",
+      .features = "heart",
+      .body = {{"height", 1.74}, {"bust", 0.4}, {"shoulders", 1.04}, {"waist", 0.9}, {"hips", 0.98}, {"arms", 1.03}, {"legs", 1.04}},
+      .colors = {{"skin", "#c99a72"}, {"hair", "#3a2a1c"}, {"eyes", "#3a5a6a"}},
+      .face = {.mouth = "smile", .brows = "thin", .lines = "none", .lashes = "full"},
+      .parts = {{"hair", "bun"}, {"top", "swimsuit"}},
+    }},
+    // signs you in, finds you a badge, and knows which lift is working
+    {"Receptionist", {
+      .features = "heart",
+      .body = {{"height", 1.68}, {"bust", 0.42}, {"waist", 0.86}, {"hips", 1.04}, {"shoulders", 0.9}},
+      .colors = {{"skin", "#c68e68"}, {"hair", "#2a1a12"}, {"eyes", "#3f2f22"}, {"mouth", "#a84a4a"}},
+      .face = {.mouth = "smile", .brows = "thin", .eyes = "tall", .lines = "none", .lashes = "full"},
+      .parts = {{"hair", "bob"}, {"top", dyed("blouse", {{"main", "#dfe7ea"}})}, {"bottom", dyed("pencilskirt", {{"main", "#34405a"}})}, {"boots", "flats"}, {"neck", dyed("lanyard", {{"main", "#2f7a5a"}})}, {"arms", "watch"}},
+    }},
+    // knows where every book is, and who has not brought one back
+    {"Librarian", {
+      .age = "elder",
+      .build = "slight",
+      .features = "long",
+      .body = {{"height", 1.66}, {"bust", 0.4}, {"shoulders", 0.92}, {"waist", 0.9}, {"hips", 1.02}},
+      .colors = {{"skin", "#e8c4a0"}, {"hair", "#b9b3a6"}, {"eyes", "#4a5a6a"}},
+      .face = {.mouth = "neutral", .brows = "thin", .lines = "light", .lashes = "full"},
+      .parts = {{"hair", "bun"}, {"glasses", "round"}, {"top", "cardigan"}, {"bottom", "pencilskirt"}, {"boots", "lowshoes"}, {"neck", "necklace"}},
+    }},
+    // third call of the night, and the kettle has only just boiled
+    {"Nightowl", {
+      .build = "heavy",
+      .features = "round",
+      .colors = {{"skin", "#d9a982"}, {"hair", "#5a4a3a"}, {"eyes", "#3a2a1c"}},
+      .face = {.mouth = "frown", .brows = "thick", .stubble = "light", .lines = "light"},
+      .parts = {{"hair", "balding"}, {"top", "dressinggown"}, {"bottom", dyed("joggers", {{"main", "#6a7a8a"}})}, {"boots", dyed("slippers", {{"main", "#3f5a7a"}})}},
+    }},
+    // sings the last act tonight, and has a train at midnight
+    {"Soprano", {
+      .features = "heart",
+      .body = {{"height", 1.72}, {"bust", 0.6}, {"shoulders", 0.94}, {"waist", 0.86}, {"hips", 1.06}},
+      .colors = {{"skin", "#8a5a3c"}, {"hair", "#16110e"}, {"eyes", "#3a2618"}},
+      .face = {.mouth = "smile", .brows = "thin", .lines = "none", .lashes = "full"},
+      .parts = {{"hair", "bun"}, {"ears", "drop"}, {"top", "eveninggown"}, {"bottom", "briefs"}, {"boots", "heels"}, {"neck", "necklace"}},
+    }},
+    {"Office Worker", {
+      .features = "fine",
+      .body = {{"height", 1.72}, {"bust", 0.36}, {"waist", 0.88}, {"hips", 1.04}, {"shoulders", 0.9}, {"legLength", 1.05}, {"jaw", 0.84}, {"eyeSize", 1.08}, {"noseSize", 0.82}},
+      .colors = {{"skin", "#d39c75"}, {"hair", "#3a2618"}, {"eyes", "#5a4632"}, {"mouth", "#a8424a"}},
+      .face = {.mouth = "smile", .brows = "thin", .eyes = "tall", .lines = "none", .lashes = "full"},
+      .parts = {
+        {"hair", "bun"},
+        {"glasses", dyed("square", {{"main", "#5a2d2d"}})},
+        {"top", dyed("shirt", {{"main", "#e9e4d8"}, {"trim", "#f4f1e8"}, {"buttons", "#b9a98a"}})},
+        {"bottom", dyed("slacks", {{"main", "#3b3f4d"}})},
+        {"boots", dyed("heels", {{"main", "#1d1a1c"}, {"strap", "#1d1a1c"}})},
+        {"neck", dyed("lanyard", {{"main", "#c8402e"}})},
+        {"arms", dyed("watch", {{"strap", "#1d1a1c"}})},
+        {"hip", "keys"},
+      },
+    }},
+    {"Agent", {
+      .features = "square",
+      .body = {{"height", 1.88}, {"shoulders", 1.1}, {"chest", 1.08}, {"waist", 0.98}, {"arms", 1.1}, {"jaw", 1.12}},
+      .colors = {{"skin", "#b97d56"}, {"hair", "#16110e"}, {"eyes", "#3a2a20"}},
+      .face = {.mouth = "neutral", .brows = "thick", .eyes = "narrow", .lines = "light"},
+      .parts = {
+        {"hair", "buzz"},
+        {"glasses", "shades"},
+        {"top", dyed("suit", {{"main", "#1b1c20"}, {"tie", "#111114"}})},
+        {"bottom", dyed("slacks", {{"main", "#1b1c20"}})},
+        {"boots", dyed("oxfords", {{"main", "#141112"}, {"cap", "#0f0d0e"}})},
+        {"hip", "holster"},
+        {"arms", dyed("watch", {{"strap", "#141112"}, {"dial", "#1d2733"}})},
+      },
+    }},
+    {"Builder", {
+      .features = "heavy",
+      .body = {{"height", 1.8}, {"shoulders", 1.1}, {"chest", 1.1}, {"waist", 1.1}, {"belly", 0.22}, {"arms", 1.2}, {"legs", 1.08}, {"jaw", 1.08}, {"hands", 1.08}},
+      .colors = {{"skin", "#c98f68"}, {"hair", "#7a4a26"}, {"eyes", "#5a7d6a"}},
+      .face = {.mouth = "smile", .brows = "thick", .eyes = "round", .stubble = "heavy", .lines = "light"},
+      .parts = {
+        {"hair", "short"},
+        {"beard", "moustache"},
+        {"hat", "hardhat"},
+        {"glasses", "safety"},
+        {"top", dyed("hivis", {{"main", "#f08a1c"}, {"under", "#3d4a5e"}})},
+        {"bottom", dyed("jeans", {{"main", "#4a5f7d"}})},
+        {"boots", "workboots"},
+        {"gloves", "work"},
+        {"belt", "toolbelt"},
+        {"hip", "tools"},
+        {"legs", dyed("kneepads", {{"cap", "#3a3c40"}})},
+        {"wear", "battered"},
+      },
+      .condition = "worn",
+    }},
+    {"Operator", {
+      .body = {{"height", 1.84}, {"shoulders", 1.12}, {"chest", 1.1}, {"waist", 0.98}, {"arms", 1.18}, {"legs", 1.08}, {"jaw", 1.06}},
+      .colors = {{"skin", "#e0b08c"}, {"hair", "#3a2618"}, {"eyes", "#6f8a94"}},
+      .face = {.mouth = "neutral", .brows = "thick", .eyes = "narrow", .lines = "light"},
+      .parts = {
+        {"hair", "buzz"},
+        {"hat", "combat"},
+        {"mask", dyed("balaclava", {{"main", "#3a3f31"}, {"trim", "#2c3026"}})},
+        {"top", dyed("longsleeve", {{"main", "#4c533e"}})},
+        {"bottom", dyed("cargo", {{"main", "#5b634a"}, {"pocket", "#4c533e"}})},
+        {"boots", dyed("combat", {{"main", "#3a3226"}, {"cap", "#2c261d"}})},
+        {"gloves", "tactical"},
+        {"harness", "platecarrier"},
+        {"belt", dyed("utility", {{"main", "#3a3f31"}, {"pouch", "#4c533e"}})},
+        {"back", "rifle"},
+        {"hip", "radio"},
+        {"arms", dyed("elbowpads", {{"cap", "#3a3f31"}})},
+        {"legs", dyed("kneepads", {{"cap", "#3a3f31"}})},
+      },
+      .condition = "worn",
+    }},
+    {"Scientist", {
+      .features = "long",
+      .body = {{"height", 1.68}, {"bust", 0.3}, {"waist", 0.9}, {"hips", 1.02}, {"shoulders", 0.88}, {"arms", 0.92}, {"legs", 0.96}, {"jaw", 0.86}, {"eyeSize", 1.06}},
+      .colors = {{"skin", "#96603f"}, {"hair", "#16110e"}, {"eyes", "#4a3222"}, {"mouth", "#8c3038"}},
+      .face = {.mouth = "neutral", .brows = "soft", .eyes = "tall", .lines = "none", .lashes = "full"},
+      .parts = {
+        {"hair", "bob"},
+        {"glasses", dyed("safety", {{"main", "#3d74c0"}})},
+        {"mask", "surgical"},
+        {"top", dyed("labcoat", {{"shirt", "#5fa08c"}})},
+        {"bottom", dyed("slacks", {{"main", "#4a4640"}})},
+        {"boots", dyed("sneakers", {{"main", "#e8e4da"}, {"accent", "#5fa08c"}})},
+        {"gloves", "latex"},
+        {"neck", dyed("lanyard", {{"main", "#3f8a5a"}})},
+        {"arms", "smartband"},
+      },
+    }},
+    {"Survivor", {
+      .features = "lean",
+      .body = {{"height", 1.8}, {"shoulders", 1.02}, {"chest", 1.0}, {"waist", 0.94}, {"arms", 1.06}, {"jaw", 1.02}},
+      .colors = {{"skin", "#b9825c"}, {"hair", "#4a3222"}, {"eyes", "#7a8a5a"}},
+      .face = {.mouth = "frown", .brows = "angry", .eyes = "narrow", .stubble = "heavy", .lines = "heavy"},
+      .parts = {
+        {"hair", "short"},
+        {"mask", "gasmask"},
+        {"top", dyed("parka", {{"main", "#6b5a44"}, {"panel", "#57493a"}, {"lining", "#8a3a26"}})},
+        {"bottom", dyed("cargo", {{"main", "#4a4038"}, {"pocket", "#3f3630"}})},
+        {"boots", dyed("workboots", {{"main", "#5a4634"}, {"laces", "#3a2c20"}})},
+        {"gloves", dyed("fingerless", {{"main", "#2b2420"}})},
+        {"shoulders", "tire"},
+        {"back", dyed("duffel", {{"main", "#6a6a4c"}, {"ends", "#55553c"}})},
+        {"hip", "canteen"},
+        {"belt", "heavy"},
+        {"legs", "kneebraces"},
+        {"wear", "taped"},
+      },
+      .condition = "torn",
+    }},
+    {"Farmhand", {
+      .features = "round",
+      .body = {{"height", 1.78}, {"shoulders", 1.06}, {"chest", 1.04}, {"waist", 1.08}, {"belly", 0.3}, {"arms", 1.12}, {"legs", 1.06}, {"jaw", 1.04}},
+      .colors = {{"skin", "#eec1a0"}, {"hair", "#b0733a"}, {"eyes", "#3d6b8c"}},
+      .face = {.mouth = "smile", .brows = "soft", .eyes = "round", .stubble = "light", .lines = "light"},
+      .parts = {
+        {"hair", "short"},
+        {"beard", "full"},
+        {"hat", dyed("bucket", {{"main", "#b8a67a"}, {"band", "#5a4a30"}})},
+        {"top", "flannel"},
+        {"bottom", "overalls"},
+        {"boots", "wellies"},
+        {"gloves", "work"},
+        {"neck", dyed("bandana", {{"main", "#2f5fa8"}})},
+        {"hip", "flashlight"},
+        {"wear", "patched"},
+      },
+      .condition = "ragged",
+    }},
+    {"Courier", {
+      .features = "fine",
+      .body = {{"height", 1.74}, {"shoulders", 0.96}, {"chest", 0.96}, {"waist", 0.9}, {"arms", 1.0}, {"legs", 1.06}, {"legLength", 1.05}, {"jaw", 0.94}},
+      .colors = {{"skin", "#70442b"}, {"hair", "#16110e"}, {"eyes", "#4a3222"}},
+      .face = {.mouth = "smile", .brows = "soft", .eyes = "round", .lines = "none"},
+      .parts = {
+        {"hair", "afro"},
+        {"hat", dyed("headphones", {{"main", "#e0a13a"}})},
+        {"top", dyed("bomber", {{"main", "#2c4a6f"}, {"knit", "#1b2a3d"}, {"lining", "#e0a13a"}})},
+        {"bottom", "joggers"},
+        {"boots", dyed("hightops", {{"main", "#e0a13a"}})},
+        {"back", dyed("messenger", {{"main", "#c8402e"}, {"flap", "#a3352b"}})},
+        {"hip", "fannypack"},
+        {"arms", "smartband"},
+      },
+    }},
+    {"Marauder", {
+      .features = "hawk",
+      .body = {{"height", 1.94}, {"shoulders", 1.26}, {"chest", 1.24}, {"waist", 1.1}, {"arms", 1.42}, {"legs", 1.2}, {"jaw", 1.18}, {"hands", 1.12}},
+      .colors = {{"skin", "#a8714c"}, {"hair", "#b83a2a"}, {"eyes", "#b5873a"}},
+      .face = {.mouth = "frown", .brows = "angry", .eyes = "narrow", .stubble = "heavy", .lines = "heavy"},
+      .parts = {
+        {"hair", "mohawk"},
+        {"mask", "hockey"},
+        {"top", dyed("tank", {{"main", "#3a3632"}, {"trim", "#8f2a22"}})},
+        {"bottom", dyed("jeans", {{"main", "#2e3440"}})},
+        {"boots", dyed("combat", {{"main", "#211c1a"}, {"cap", "#8a8d93"}})},
+        {"gloves", dyed("fingerless", {{"main", "#211c1a"}})},
+        {"shoulders", dyed("pads", {{"main", "#a3352b"}, {"pad", "#211c1a"}})},
+        {"neck", "dogtags"},
+        {"belt", "heavy"},
+        {"back", dyed("skateboard", {{"art", "#e0a13a"}})},
+        {"arms", "elbowpads"},
+        {"legs", "kneebraces"},
+        {"wear", "stitched"},
+      },
+      .condition = "ragged",
+    }},
+    {"Rider", {
+      .features = "broad",
+      .body = {{"height", 1.76}, {"bust", 0.34}, {"waist", 0.86}, {"hips", 1.04}, {"shoulders", 0.94}, {"legLength", 1.06}, {"jaw", 0.86}},
+      .colors = {{"skin", "#e8b592"}, {"hair", "#16110e"}, {"eyes", "#3f8a8a"}},
+      .face = {.mouth = "neutral", .brows = "thin", .eyes = "narrow", .lines = "none", .lashes = "full"},
+      .parts = {
+        {"hair", "short"},
+        {"hat", dyed("motorcycle", {{"main", "#1d1f24"}, {"stripe", "#d9e14a"}})},
+        {"top", dyed("bomber", {{"main", "#1f2024"}, {"knit", "#141518"}, {"lining", "#d9e14a"}})},
+        {"bottom", dyed("jeans", {{"main", "#23262d"}})},
+        {"boots", dyed("combat", {{"main", "#17181a"}, {"cap", "#2b2d31"}})},
+        {"gloves", "tactical"},
+        {"neck", dyed("shemagh", {{"main", "#8f2a22"}, {"check", "#1d1f24"}})},
+        {"back", "guitar"},
+        {"legs", "kneebraces"},
+      },
+    }},
+    // nine kilometres before breakfast, and a number pinned on at the weekend
+    {"Runner", {
+      .build = "slight",
+      .features = "long",
+      .colors = {{"skin", "#8a5a3c"}, {"hair", "#16110e"}, {"eyes", "#3a2618"}},
+      .face = {.mouth = "neutral", .brows = "thin", .lines = "none"},
+      .parts = {{"hair", "buzz"}, {"hat", dyed("headband", {{"main", "#f1efe8"}})}, {"top", "singlet"}, {"bottom", "runshorts"}, {"boots", dyed("sneakers", {{"main", "#f1efe8"}, {"accent", "#e8b23a"}})}, {"arms", "watch"}},
+    }},
+    // forty miles before breakfast, and will tell you so
+    {"Cyclist", {
+      .build = "slight",
+      .features = "lean",
+      .body = {{"height", 1.78}, {"shoulders", 0.94}, {"chest", 0.94}, {"waist", 0.9}, {"arms", 1.0}, {"legs", 1.04}},
+      .colors = {{"skin", "#e0b18c"}, {"hair", "#8a5a32"}, {"eyes", "#3a4a5a"}},
+      .face = {.mouth = "smile", .brows = "thin"},
+      .parts = {{"hair", "short"}, {"hat", "cyclehelmet"}, {"glasses", "shades"}, {"top", "cyclejersey"}, {"bottom", "cycleshorts"}, {"boots", dyed("sneakers", {{"main", "#f1efe8"}})}, {"gloves", "fingerless"}},
+    }},
+    // knows which lights can be jumped and which kitchens are slow
+    {"Deliverer", {
+      .build = "slight",
+      .features = "lean",
+      .colors = {{"skin", "#a8714a"}, {"hair", "#16110e"}, {"eyes", "#2a1c12"}},
+      .face = {.mouth = "neutral", .brows = "thin", .stubble = "light"},
+      .parts = {{"hair", "short"}, {"hat", "cyclehelmet"}, {"top", dyed("hoodie", {{"main", "#3a3f4a"}, {"pocket", "#343944"}})}, {"bottom", dyed("joggers", {{"main", "#22252b"}})}, {"boots", dyed("sneakers", {{"main", "#e8e4da"}})}, {"gloves", "fingerless"}, {"back", "courierbox"}},
+    }},
+    // reads a rock face the way other people read a menu
+    {"Climber", {
+      .build = "athletic",
+      .frame = "feminine",
+      .features = "lean",
+      .colors = {{"skin", "#c98f6a"}, {"hair", "#2a1c14"}, {"eyes", "#4a3a2a"}},
+      .face = {.mouth = "smile", .brows = "thin", .lashes = "full"},
+      .parts = {{"hair", "ponytail"}, {"hat", "climbhelmet"}, {"top", dyed("tank", {{"main", "#3f8f8a"}})}, {"bottom", dyed("leggings", {{"main", "#2b2e3a"}})}, {"boots", dyed("sneakers", {{"main", "#c9c43a"}})}, {"harness", "climbharness"}, {"gloves", "fingerless"}},
+    }},
+    // first lift up, last lift down, and soup from a flask in between
+    {"Skier", {
+      .build = "athletic",
+      .features = "round",
+      .colors = {{"skin", "#e8b99a"}, {"hair", "#c9a05a"}, {"eyes", "#4a6a8a"}},
+      .face = {.mouth = "smile", .brows = "thin"},
+      .parts = {{"hair", "short"}, {"hat", dyed("beanie", {{"main", "#c2352e"}, {"cuff", "#e8e4da"}})}, {"glasses", dyed("goggles", {{"main", "#1b1d22"}, {"lens", "#d98a2b"}, {"pad", "#1b1d22"}})}, {"top", dyed("puffer", {{"main", "#2f5fa8"}})}, {"bottom", dyed("cargo", {{"main", "#22252b"}, {"pocket", "#2c3038"}})}, {"boots", "skiboots"}, {"gloves", dyed("mittens", {{"main", "#22252b"}})}},
+    }},
+    // has a favourite graveyard, and opinions on the others
+    {"Goth", {
+      .build = "slight",
+      .frame = "feminine",
+      .features = "fine",
+      .colors = {{"skin", "#ead9cf"}, {"hair", "#121016"}, {"eyes", "#5a6a7a"}},
+      .face = {.mouth = "neutral", .brows = "thin", .lashes = "full"},
+      .parts = {{"hair", "long"}, {"top", dyed("duster", {{"main", "#17161a"}, {"trim", "#2a1420"}, {"shirt", "#3a1420"}, {"buttons", "#b9bdc4"}})}, {"bottom", dyed("leggings", {{"main", "#141317"}, {"stripe", "#3a1420"}, {"band", "#141317"}})}, {"belt", dyed("corset", {{"main", "#3a1420"}})}, {"boots", "platforms"}, {"neck", "choker"}, {"gloves", "fingerless"}},
+    }},
+    // has fallen off the same chair four hundred times, and means to make it five
+    {"Clown", {
+      .build = "average",
+      .features = "round",
+      .colors = {{"skin", "#f1e4d8"}, {"hair", "#4aa36a"}, {"eyes", "#3d5a6a"}},
+      .face = {.mouth = "smile", .brows = "thick"},
+      .parts = {{"hair", "afro"}, {"mask", "clownnose"}, {"top", "clownsuit"}, {"bottom", dyed("salwar", {{"main", "#7a3f9a"}})}, {"boots", "clownshoes"}, {"gloves", dyed("short", {{"main", "#f6f2ea"}})}},
+    }},
+    // can pour coffee through turbulence and smile at the same passenger for nine hours
+    {"Purser", {
+      .build = "average",
+      .frame = "feminine",
+      .features = "heart",
+      .colors = {{"skin", "#d9a57f"}, {"hair", "#2a1a12"}, {"eyes", "#3a2a1e"}},
+      .face = {.mouth = "smile", .brows = "thin", .lashes = "full"},
+      .parts = {{"hair", "bun"}, {"hat", "pillbox"}, {"top", "blazer"}, {"bottom", "pencilskirt"}, {"boots", dyed("heels", {{"main", "#1d2333"}})}, {"neck", dyed("bandana", {{"main", "#b8323a"}, {"trim", "#efe9da"}})}, {"gloves", dyed("short", {{"main", "#f2efe6"}})}},
+    }},
+    // counts the days on the wall in fives, and has stopped believing the count
+    {"Convict", {
+      .build = "average",
+      .features = "lean",
+      .colors = {{"skin", "#c99a78"}, {"hair", "#2a2420"}, {"eyes", "#4a4a52"}},
+      .face = {.mouth = "frown", .brows = "thick", .stubble = "heavy", .lines = "light"},
+      .parts = {{"hair", "buzz"}, {"hat", dyed("beanie", {{"main", "#d6d0c0"}})}, {"top", "stripedshirt"}, {"bottom", "stripedtrousers"}, {"boots", "lowshoes"}},
+      .condition = "worn",
+    }},
+    // sits in a tree from four in the morning and calls it a holiday
+    {"Deerhunter", {
+      .build = "heavy",
+      .features = "heavy",
+      .colors = {{"skin", "#d8a888"}, {"hair", "#6a4a30"}, {"eyes", "#4a5a4a"}},
+      .face = {.mouth = "neutral", .brows = "thick"},
+      .parts = {{"hair", "short"}, {"beard", "full"}, {"hat", dyed("cap", {{"main", "#e8721c"}, {"brim", "#c95f14"}})}, {"top", "camojacket"}, {"bottom", "camotrousers"}, {"boots", "workboots"}, {"gloves", "fingerless"}},
+    }},
+    // walks first, and hears the forest go quiet before anyone else does
+    {"Pointman", {
+      .build = "athletic",
+      .features = "lean",
+      .colors = {{"skin", "#9a6a48"}, {"hair", "#1a1410"}, {"eyes", "#3a2a1e"}},
+      .face = {.mouth = "neutral", .brows = "thick"},
+      .parts = {{"hair", "buzz"}, {"hat", dyed("boonie", {{"main", "#5a6040"}})}, {"top", dyed("camojacket", {{"main", "#5f6e48"}, {"pocket", "#4f5c3c"}})}, {"bottom", dyed("camotrousers", {{"main", "#5f6e48"}, {"pocket", "#4f5c3c"}})}, {"boots", "combat"}, {"neck", "dogtags"}},
+    }},
+    // has lain on this ridge since before first light, and has moved twice
+    {"Marksman", {
+      .build = "athletic",
+      .features = "square",
+      .body = {{"height", 1.8}, {"shoulders", 1.04}, {"chest", 1.02}, {"waist", 0.94}, {"arms", 1.02}, {"legs", 1.02}},
+      .colors = {{"skin", "#b98a64"}, {"hair", "#2a211b"}, {"eyes", "#4a5a4a"}},
+      .face = {.mouth = "neutral", .brows = "thick", .eyes = "narrow", .stubble = "light", .lines = "light"},
+      .parts = {{"hair", "buzz"}, {"hat", dyed("boonie", {{"main", "#5a6040"}})}, {"top", dyed("camojacket", {{"main", "#5f6e48"}, {"pocket", "#4f5c3c"}})}, {"bottom", dyed("camotrousers", {{"main", "#5f6e48"}, {"pocket", "#4f5c3c"}})}, {"boots", "combat"}, {"gloves", "fingerless"}, {"cape", "scrimcloak"}, {"neck", dyed("gaiter", {{"main", "#4f5c3c"}})}},
+    }},
+    // counts every breath, and has never run short of one
+    {"Diver", {
+      .build = "athletic",
+      .features = "even",
+      .colors = {{"skin", "#b9825a"}, {"hair", "#16110e"}, {"eyes", "#3a2618"}},
+      .face = {.mouth = "neutral", .brows = "thick"},
+      .parts = {{"hair", "buzz"}, {"glasses", "divemask"}, {"top", "wetsuit"}, {"bottom", "wetsuit"}, {"boots", "fins"}, {"back", "tanks"}, {"gloves", "short"}},
+    }},
+    // first on the court after school and the last to leave it
+    {"Baller", {
+      .build = "athletic",
+      .features = "long",
+      .colors = {{"skin", "#6e4530"}, {"hair", "#16110e"}, {"eyes", "#2e2018"}},
+      .face = {.mouth = "smile", .brows = "thick"},
+      .parts = {{"hair", "buzz"}, {"hat", dyed("headband", {{"main", "#f1efe8"}})}, {"top", "hoopvest"}, {"bottom", "hoopshorts"}, {"boots", dyed("hightops", {{"main", "#f1efe8"}})}, {"arms", "elbowpads"}},
+    }},
+    // eleven months in, one to go, and counting the days on the cover of the helmet
+    {"Grunt", {
+      .build = "athletic",
+      .features = "lean",
+      .colors = {{"skin", "#c99a72"}, {"hair", "#3a2a1c"}, {"eyes", "#4a5a3a"}},
+      .face = {.mouth = "neutral", .brows = "thick", .eyes = "narrow", .stubble = "light"},
+      .parts = {
+        {"hair", "buzz"},
+        {"hat", "pothelmet"},
+        {"top", dyed("fieldjacket", {{"main", "#8e9468"}})},
+        {"bottom", dyed("cargo", {{"main", "#8e9468"}, {"pocket", "#80865c"}})},
+        {"boots", dyed("combat", {{"main", "#2c261d"}, {"cap", "#1f1b15"}})},
+        {"harness", "flakvest"},
+        {"neck", "dogtags"},
+        {"back", "rifle"},
+      },
+      .condition = "worn",
+    }},
+    // out past the break before the sun is up, and late for work again
+    {"Surfer", {
+      .build = "athletic",
+      .features = "long",
+      .colors = {{"skin", "#c98f62"}, {"hair", "#c9a05a"}, {"eyes", "#3a6a7a"}},
+      .face = {.mouth = "smile", .brows = "thin", .stubble = "light"},
+      .parts = {{"hair", "long"}, {"top", "wetsuit"}, {"bottom", "wetsuit"}, {"neck", "toothnecklace"}},
+    }},
+    // can join anything to anything, and has the scars to say so
+    {"Welder", {
+      .build = "heavy",
+      .features = "square",
+      .colors = {{"skin", "#b98a62"}, {"hair", "#2a2420"}, {"eyes", "#3a2a1c"}},
+      .face = {.mouth = "neutral", .brows = "thick", .stubble = "heavy"},
+      .parts = {{"hair", "buzz"}, {"mask", "weldmask"}, {"top", "coverall"}, {"bottom", "coverall"}, {"boots", "workboots"}, {"gloves", "work"}, {"harness", "smithapron"}},
+      .condition = "worn",
+    }},
+    // lifts the anvil twice nightly, three times on Saturdays
+    {"Strongman", {
+      .build = "heavy",
+      .features = "broad",
+      .colors = {{"skin", "#e2b392"}, {"hair", "#2a1c12"}, {"eyes", "#4a5a3a"}},
+      .face = {.mouth = "smile", .brows = "thick"},
+      .parts = {{"beard", "moustache"}, {"top", dyed("tank", {{"main", "#f1efe8"}})}, {"bottom", "tights"}, {"boots", dyed("tall", {{"main", "#2a1c12"}})}, {"gloves", "bracers"}},
+    }},
+    // nobody at the office has noticed the resemblance
+    {"Hero", {
+      .build = "athletic",
+      .features = "square",
+      .colors = {{"skin", "#d9a57e"}, {"hair", "#1c1512"}, {"eyes", "#3a5a7a"}},
+      .face = {.mouth = "neutral", .brows = "thick"},
+      .parts = {{"hair", "quiff"}, {"mask", dyed("domino", {{"main", "#3a2f5c"}, {"trim", "#3a2f5c"}, {"ribbon", "#3a2f5c"}, {"gem", "#e6e8ea"}})}, {"top", dyed("bodysuit", {{"main", "#2f6f5e"}, {"side", "#3a2f5c"}, {"glow", "#e6e8ea"}})}, {"bottom", dyed("tights", {{"main", "#3a2f5c"}, {"tights", "#2f6f5e"}, {"band", "#e6e8ea"}})}, {"boots", dyed("tall", {{"main", "#3a2f5c"}})}, {"gloves", dyed("long", {{"main", "#3a2f5c"}})}, {"cape", dyed("classic", {{"main", "#3a2f5c"}, {"lining", "#e6e8ea"}})}},
+    }},
+  };
+  return presets;
+}
+
 }  // namespace fx::parts
 
 namespace fx {

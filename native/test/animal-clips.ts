@@ -50,6 +50,8 @@ function body(l: Look, a: Animal): string {
     const map = (m.material as { map?: { name: string; image: { data: Uint8Array } } | null }).map;
     if (map?.name === 'coat' && of.length === 2) of.push(['painted', hash(map.image.data)]);
   });
+  // (an outfit goes by its place in the list of what there is: with a garment not written yet it is another one)
+  if (l.config.wear) of.push(['wears', Object.values(l.config.wear).join()]);
   return written(l.name, of);
 }
 function clips(l: Look, a: Animal): string {
@@ -158,11 +160,14 @@ async function run(): Promise<number> {
   for (const [why, of] of stops) console.log(of[0] ? `${why.slice(0, 200)}\n  stops ${of.length}: ${of.slice(0, 4).join(', ')}${of.length > 4 ? ' ...' : ''}` : why);
   const read = (lines: string[]) => new Map(lines.map((l) => { const [name, ...of] = l.split('\t'); return [name, of.map((w): [string, string] => [w.slice(0, w.lastIndexOf(':')), w.slice(w.lastIndexOf(':') + 1)])]; }));
   const want = read(node.lines), got = read(cpp.lines), wrong: { name: string; what: string; a: string; b: string }[] = [];
-  let off = 0, things = 0, missing = 0;
+  const worn = (l: [string, string][]) => l.find(([k]) => k === 'wears')?.[1].split(',') ?? [];
+  const lacks = new Set<string>();
+  let off = 0, things = 0, missing = 0, other = 0;
   for (const [name, a] of want) {
     const b = got.get(name);
-    things += a.length;
+    things += a.filter(([k]) => k !== 'wears').length;
     if (!b) { missing++; continue; }
+    if (worn(a).join() !== worn(b).join()) { other++; for (const w of worn(a)) if (!worn(b).includes(w)) lacks.add(w); continue; }
     const names = (l: [string, string][]) => l.map(([k]) => k).join(' '), bad = a.filter(([k, h], i) => (b[i]?.[0] === k ? b[i][1] : b.find((e) => e[0] === k)?.[1]) !== h);
     if (!bad.length && names(a) === names(b)) continue;
     off++;
@@ -170,6 +175,7 @@ async function run(): Promise<number> {
     for (const [k, h] of bad) { const e = b.find((x) => x[0] === k); if (e) wrong.push({ name, what: k, a: h, b: e[1] }); }
   }
   for (const name of got.keys()) if (!want.has(name)) off++, console.log(`${name}: Node has none`);
+  if (other) console.log(`${other} lines are dressed otherwise in C++ and are not compared: its list of clothes is another one (not written yet?). Node wears there ${[...lacks].join(', ')}`);
   const some = [...new Map(wrong.map((w) => [w.name, w])).keys()].slice(0, 4);
   if (some.length) {
     const only = `^(${some.map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})$`, dirs = ['node', 'cpp'].map((d) => path.resolve(PORT, 'as', as, `beasts-${d}`));
@@ -177,8 +183,8 @@ async function run(): Promise<number> {
     await Promise.all([shares(process.execPath, (i) => [file, '--make', ...args(i, jobs, only)], jobs, { ...process.env, FLEX_DUMP: dirs[0] }), shares(exe, (i) => args(i, jobs, only), jobs, { ...process.env, FLEX_DUMP: dirs[1] })]);
     for (const s of some) for (const w of wrong.filter((x) => x.name === s).slice(0, 4)) compare(`${w.name} ${w.what}`, dirs[0], w.a, dirs[1], w.b);
   }
-  console.log(`${species.join(', ')}: ${want.size} lines of ${things} things, ${off || missing ? `${off} not as Node makes them, ${missing} not made` : 'all the same'}; C++ ${(t1 / 1000).toFixed(1)} s`);
-  return off || missing ? 1 : 0;
+  console.log(`${species.join(', ')}: ${want.size} lines of ${things} things, ${off || missing || other ? `${off} not as Node makes them, ${missing} not made${other ? `, ${other} in other clothes` : ''}` : 'all the same'}; C++ ${(t1 / 1000).toFixed(1)} s`);
+  return off || missing || other ? 1 : 0;
 }
 
 if (process.argv[2] === '--make') make(process.argv.slice(3));

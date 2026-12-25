@@ -40,12 +40,6 @@ namespace fx::anim {
 
 namespace {
 
-// UNFINISHED: whether it could be done, or came to something that is not written yet (`port.py`). Take this out, with `part` and `gaps` in `filed`, once all the clips are there.
-template <class F> bool written(F&& work) {
-  try { return work(), true; }
-  catch (const Refused& e) { if (!startsWith(e.what(), "not written yet")) throw; return false; }
-}
-
 /** A jump on the spot, `air` seconds off the ground from 0.7 on: sink into the legs, thrown up off them, tucked at the top of an arc, down through the knees, up again. `more`, 0..1: deeper into it and out of it, and tucked up further. */
 PoseFn jump(double air, double more) {
   const double OFF = 0.7, ON = OFF + air, END = ON + 0.69 + 0.11 * more;
@@ -310,7 +304,7 @@ Named<HandUses> held() {
   // what one sees of one's own hands (view.h): the gun is the one the character was told (`Flexoid::armed`)
   const HandUse gun = of("carbine", handle("gun, by its grip"), guns(OTHER_GUNS, {"sidearm"}));
   List<Str> views;
-  written([&] { for (const auto& [name, def] : VIEW()) views.push_back(name); });
+  for (const auto& [name, def] : VIEW()) views.push_back(name);
   each(views, {.L = handle("gun, by its fore-end: and what the clip has that hand take, a magazine, a shell"), .R = gun});
   each(List<Str>{"AimGun", "FireGun", "LeanLeft", "LeanRight", "BlindFire", "KickDoor"}, {.L = handle("gun, by its fore-end"), .R = gun});
   each(List<Str>{"DownFall", "DownAim", "DownFire", "DownDrag", "DownRise", "ReviveTake"}, {.R = of("sidearm", handle("pistol, by its grip"), {"pistol"})});
@@ -606,8 +600,8 @@ Named<List<ClipPlace>> workplaces() {
     {"Lay", {{.thing = "wall: the top of the course that is laid on", .at = {0, 0.9, 0.46}}}},
     {"Snip", {{.thing = "table: the cloth on it, where the cut begins; it goes 0.2 m on from there, away from the cutter", .at = {-0.06, 0.9, 0.28}}}},
   };
-  written([&] { for (const char* name : {"Stir", "Slice", "Wipe"}) all[name] = WORKPLACES().at(name)({}); });
-  for (const auto more : {WORKED_PLACES, HEARTH_PLACES, TRADE_PLACES, RITE_PLACES, ARTS_PLACES, ALOFT_PLACES, PASTIME_PLACES, GREETING_PLACES, COMPANY_PLACES}) written([&] { all.take(more()); });
+  for (const char* name : {"Stir", "Slice", "Wipe"}) all[name] = WORKPLACES().at(name)({});
+  for (const auto more : {WORKED_PLACES, HEARTH_PLACES, TRADE_PLACES, RITE_PLACES, ARTS_PLACES, ALOFT_PLACES, PASTIME_PLACES, GREETING_PLACES, COMPANY_PLACES}) all.take(more());
   return all.take({
     {"DriveCart", {{.thing = "the harness: the ring the rein on the left goes through, on its way to the bit", .at = ROPE_ENDS.ring, .end = "near"}, {.thing = "the same, on the right", .at = across(ROPE_ENDS.ring), .end = "off"}}},
     {"HangWash", {{.thing = "washing line: where the piece is hung", .at = {0, 1.62, 0.38}}, {.thing = "basket, on something knee high: where the next piece is taken from", .at = {0.2, 0.8, 0.36}}}},
@@ -859,43 +853,35 @@ const std::pair<const char*, List<const char*>> GESTURES[] = {
 /** Every clip, with what the tables above say of it. */
 Named<ClipDef> filed() {
   Named<ClipDef> all;
-  bool gaps = false;
-  const auto part = [&](auto work) { if (!written(work)) gaps = true; };
-  const auto take = [&](const Named<ClipDef>& (*table)()) { part([&] { all.take(table()); }); };
-  /** Where a table names a clip that is not there it is wrong (but for one that is not written yet). */
-  const auto each = [&](const auto& table, auto put) {
-    for (const auto& [name, said] : table) {
-      if (ClipDef* def = all.find(name)) put(*def, said);
-      else if (!gaps) throw Refused("no clip is called " + Str(name));
-    }
+  /** Where a table names a clip that is not there it is wrong. */
+  const auto of = [&](const Str& name) -> ClipDef& {
+    if (ClipDef* def = all.find(name)) return *def;
+    throw Refused("no clip is called " + name);
   };
+  const auto each = [&](const auto& table, auto put) { for (const auto& [name, said] : table) put(of(name), said); };
 
   all = {{"TPose", {.label = "T-pose", .group = "Basics", .duration = 1, .loop = true, .fn = [](Pose&) {}}}, {"Idle", idle()}};
-  part([&] {
-    all["Jump"] = {.label = "Jump", .group = "Traverse", .duration = 1.85, .loop = false, .fn = jump(0.46, 0)};
-    all["JumpHigh"] = {.label = "Jump high", .group = "Traverse", .duration = 2.2, .loop = false, .fn = jump(0.7, 1)};
-  });
+  all["Jump"] = {.label = "Jump", .group = "Traverse", .duration = 1.85, .loop = false, .fn = jump(0.46, 0)};
+  all["JumpHigh"] = {.label = "Jump high", .group = "Traverse", .duration = 2.2, .loop = false, .fn = jump(0.7, 1)};
   // a jump taken without stopping: out of the walk, the run and the sprint, and back into them in step
   for (const Leapable& l : LEAPS()) all[l.name] = {.label = Str(l.label), .group = "Traverse", .duration = l.leap.duration, .loop = false, .speed = GAIT().at(l.gait).speed, .from = Str(l.gait), .into = Str(l.gait), .paced = true, .fine = true, .fn = l.leap.fn};
   all.take({{"Wave", wave()}, {"Dance", dance()}, {"Sit", sit()}, {"Attack", attack()}});
-  part([&] { all["Cheer"] = cheer(); });
+  all["Cheer"] = cheer();
   all["Bow"] = bow();
-  for (const auto table : {GAITS, AFOOT, STORY, MOVES, SOCIAL, CHORES, COMBAT, HANDLE, POCKETS, VIEW, SOLDIER, DOWNED, ROPED, WORKED_CLIPS, AFIELD, COMPANY_CLIPS, HEARTH_CLIPS, TRADE_CLIPS, RITE_CLIPS, ARTS_CLIPS, ALOFT_CLIPS, GREETING_CLIPS, PASTIME_CLIPS}) take(table);
+  for (const auto table : {GAITS, AFOOT, STORY, MOVES, SOCIAL, CHORES, COMBAT, HANDLE, POCKETS, VIEW, SOLDIER, DOWNED, ROPED, WORKED_CLIPS, AFIELD, COMPANY_CLIPS, HEARTH_CLIPS, TRADE_CLIPS, RITE_CLIPS, ARTS_CLIPS, ALOFT_CLIPS, GREETING_CLIPS, PASTIME_CLIPS}) all.take(table());
 
-  part([&] { each(held(), [](ClipDef& d, const HandUses& hands) { d.hands = hands; }); });
-  part([&] { each(workplaces(), [](ClipDef& d, const List<ClipPlace>& world) { d.world = world; }); });
-  for (const auto table : {WORKED_PARTS, COMPANY_PARTS, HEARTH_PARTS, TRADE_PARTS, RITE_PARTS, ARTS_PARTS, ALOFT_PARTS, PASTIME_PARTS}) part([&] { each(table(), [](ClipDef& d, const List<GunWork>& works) { d.works = works; }); });
-  part([&] { each(TOSSED(), [](ClipDef& d, const List<ClipToss>& tossed) { d.tossed = tossed; }); });
-  part([&] {
-    each(Named<List<ClipPlace>>{{"ShoulderSack", {SACK_STANDS()}}, {"SetDownSack", {SACK_STANDS()}}, {"TugSack", {SACK_TUGGED(), SACK_SHOULDER()}}, {"PourOut", WORKPLACES().at("PourOut")({})}, {"SetDownPail", WORKPLACES().at("SetDownPail")({})}, {"TakeUpPail", WORKPLACES().at("SetDownPail")({})}, {"OfferCup", WORKPLACES().at("OfferCup")({})}},
-         [](ClipDef& d, const List<ClipPlace>& world) { d.world = world; });
-    each(Named<ClipInfo::Borne>{{"CarryArms", SACK_BORNE()}, {"CarryCrook", BASKET_BORNE()}, {"Carry", CRATE_BORNE()}, {"Cradle", BABY_BORNE()}}, [](ClipDef& d, const ClipInfo::Borne& borne) { d.borne = borne; });
-  });
+  each(held(), [](ClipDef& d, const HandUses& hands) { d.hands = hands; });
+  each(workplaces(), [](ClipDef& d, const List<ClipPlace>& world) { d.world = world; });
+  for (const auto table : {WORKED_PARTS, COMPANY_PARTS, HEARTH_PARTS, TRADE_PARTS, RITE_PARTS, ARTS_PARTS, ALOFT_PARTS, PASTIME_PARTS}) each(table(), [](ClipDef& d, const List<GunWork>& works) { d.works = works; });
+  each(TOSSED(), [](ClipDef& d, const List<ClipToss>& tossed) { d.tossed = tossed; });
+  each(Named<List<ClipPlace>>{{"ShoulderSack", {SACK_STANDS()}}, {"SetDownSack", {SACK_STANDS()}}, {"TugSack", {SACK_TUGGED(), SACK_SHOULDER()}}, {"PourOut", WORKPLACES().at("PourOut")({})}, {"SetDownPail", WORKPLACES().at("SetDownPail")({})}, {"TakeUpPail", WORKPLACES().at("SetDownPail")({})}, {"OfferCup", WORKPLACES().at("OfferCup")({})}},
+       [](ClipDef& d, const List<ClipPlace>& world) { d.world = world; });
+  each(Named<ClipInfo::Borne>{{"CarryArms", SACK_BORNE()}, {"CarryCrook", BASKET_BORNE()}, {"Carry", CRATE_BORNE()}, {"Cradle", BABY_BORNE()}}, [](ClipDef& d, const ClipInfo::Borne& borne) { d.borne = borne; });
   // and these are posed to things of their own size that are in the hands, with no place in the world to name
-  for (const char* name : {"Dig", "Pour", "PourJug", "CarryHung", "CarryCrook", "Spyglass", "Binoculars", "Photograph", "Swig", "CarryArms"}) if (ClipDef* d = all.find(name)) d->sized = true;
-  for (const char* name : {"Spyglass", "Binoculars", "Photograph", "Facepalm"}) if (ClipDef* d = all.find(name)) d->toEye = true;
+  for (const char* name : {"Dig", "Pour", "PourJug", "CarryHung", "CarryCrook", "Spyglass", "Binoculars", "Photograph", "Swig", "CarryArms"}) of(name).sized = true;
+  for (const char* name : {"Spyglass", "Binoculars", "Photograph", "Facepalm"}) of(name).toEye = true;
 
-  for (const auto table : {VIEW_MARKS, SOLDIER_MARKS, DOWNED_MARKS, WORKED_MARKS, AFIELD_MARKS, COMPANY_MARKS, HEARTH_MARKS, TRADE_MARKS, RITE_MARKS, ARTS_MARKS, ALOFT_MARKS, GREETING_MARKS, PASTIME_MARKS}) part([&] { each(table(), [](ClipDef& d, const List<ClipMark>& marks) { d.marks = marks; }); });
+  for (const auto table : {VIEW_MARKS, SOLDIER_MARKS, DOWNED_MARKS, WORKED_MARKS, AFIELD_MARKS, COMPANY_MARKS, HEARTH_MARKS, TRADE_MARKS, RITE_MARKS, ARTS_MARKS, ALOFT_MARKS, GREETING_MARKS, PASTIME_MARKS}) each(table(), [](ClipDef& d, const List<ClipMark>& marks) { d.marks = marks; });
   each(marked(), [](ClipDef& d, const List<List<ClipMark>>& marks) {
     d.marks.clear();
     for (const auto& m : marks) d.marks.insert(d.marks.end(), m.begin(), m.end());
@@ -904,7 +890,7 @@ Named<ClipDef> filed() {
   each(SEATS, [](ClipDef& d, const SeatInfo& seat) { d.seat = seat; });
   for (const auto& [part, names] : GESTURES) for (const char* name : names) each(std::array{std::pair{name, part}}, [](ClipDef& d, const char* of) { d.gesture = of; });
   // and what each asks of the face (face.h), at the clip's own moments
-  for (auto& [name, def] : all) written([&, &name = name, &def = def] { def.face = clipFace(name, def); });
+  for (auto& [name, def] : all) def.face = clipFace(name, def);
   return all;
 }
 

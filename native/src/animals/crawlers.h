@@ -326,6 +326,8 @@ struct Held { double k = 0; Opt<Vec3> at; };
 Named<List<Held>>& heldOf(const APose& p);
 /** The legs meant by an id: one, "F", "M", "H" (as `APose.leg` has them), "W" all it walks on, "A" its pincers, "*" all. */
 List<Str> legIds(const APose& p, std::string_view id);
+/** A leg or a pincer by its id. */
+const LegDef& legDef(const Skel& s, std::string_view id);
 struct LegGo { double out = 0, up = 0, ahead = 0; };
 /** A leg or a pincer (or several: `legIds`) that goes with the body, `k` of the way (0 to 1): its foot so far to its own outside, up and ahead of where it stands at rest, in leg lengths. "F" without numbers: taken off the ground as they are. */
 APose& lift(APose& p, double L, std::string_view id, double k, const LegGo& o = {});

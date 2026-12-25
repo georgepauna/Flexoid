@@ -5,8 +5,8 @@
 namespace fx {
 
 Vec3 FigureSphere::center() const {
-  Vec3 centre;
-  return centre.setFromMatrixPosition(hips->matrixWorld).applyMatrix4(mesh->bindMatrixInverse);
+  // (three.js keeps the inverse of the mesh's own place in its `bindMatrixInverse`, anew with every `updateMatrixWorld`; here that is the one it was bound with)
+  return Vec3().setFromMatrixPosition(hips->matrixWorld).applyMatrix4(mesh->matrixWorld.clone().invert());
 }
 
 double FigureSphere::radius() const {

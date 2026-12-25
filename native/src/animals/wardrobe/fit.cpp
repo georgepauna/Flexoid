@@ -256,12 +256,12 @@ void pompon(const Spot& s, std::string_view channel, const V3& at, double r, int
     s.k.lock(c.clone().addScaledVector(d, R * 0.62), d.clone().add(Vec3(0.2 * sin(i * 7.1), -0.15, 0.2 * cos(i * 5.3))), {.len = R * (0.5 + 0.12 * sin(i * 3.7)), .wide = R * 0.2, .thick = 0.7, .skin = skin, .points = 4, .sink = Str(channel), .belly = 0.55});
   }
 }
-void furred(Kit& k, std::string_view channel, const List<Vec3>& pts, const List<Vec3>& ways, double w, const Fn<Skin(int i)>& skin) {
+void furred(Kit& k, std::string_view channel, const List<Vec3>& pts, const List<Vec3>& ways, double w, const SkinAt& skin) {
   const int n = int(pts.size());
   for (int i = 0; i < n; i++) for (double t : {-1.0, -0.33, 0.33, 1.0}) {
     const Vec3 &p = pts[i], &next = pts[(i + 1) % n], along = next.clone().sub(p).normalize(), side = Vec3().crossVectors(along, ways[i]);
     const Vec3 d = ways[i].clone().addScaledVector(side, t * 1.25 + 0.2 * sin(i * 5.1)).addScaledVector(along, 1.3 + 0.5 * sin(i * 3.3 + t * 4)).normalize();
-    k.lock(p.clone().lerp(next, 0.4 * (t + 1)).addScaledVector(d, w * 0.42), d, {.len = w * (0.95 + 0.2 * sin(i * 2.7 + t * 2)), .wide = w * 0.33, .thick = 0.6, .droop = 0.3, .skin = skin(i), .points = 3, .sink = Str(channel), .belly = 0.4});
+    k.lock(p.clone().lerp(next, 0.4 * (t + 1)).addScaledVector(d, w * 0.42), d, {.len = w * (0.95 + 0.2 * sin(i * 2.7 + t * 2)), .wide = w * 0.33, .thick = 0.6, .droop = 0.3, .skin = skin, .points = 3, .sink = Str(channel), .belly = 0.4});
   }
 }
 List<Vec3> coil(const Vec3& a, const Vec3& b, double r, int turns, const Vec3& up) {
