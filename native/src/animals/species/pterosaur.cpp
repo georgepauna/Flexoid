@@ -24,7 +24,6 @@ namespace {
  * is. A place of the skin is worked out on the wing as it is in the air, with the bones that hold it there, and then
  * carried back to where those bones have it when it stands. `wings` opens them in a clip.
  */
-const char* const ID = "pterosaur";
 
 // ---- its shape ---------------------------------------------------------------------------------------------------------------------------------------
 struct Bill { double ridge = 1.5, keel = 1.9, wide = 1; List<Lip> rows; };
@@ -488,7 +487,7 @@ void flesh(Kit& k) {
     const double l = hypot(b[1] - a[1], b[2] - a[2]);
     g.nape = f.place(i, 0, a[1] + (0.02 * (b[2] - a[2])) / l, a[2] - (0.02 * (b[1] - a[1])) / l).round < 0 ? -1 : 1;
     // for the paint, which has only the traits to go by
-    keep(ID, k.traits, g);
+    keep(k.traits, g);
   }
   // the head: a case for the eyes, drawn out into the bill
   f.tube({.part = "head", .bones = {"Head"}, .keys = {
@@ -687,7 +686,7 @@ void paintWing(Spot& p, const Rec<RGB>& c, const Traits& t, const Geo& g) {
   p.mix(ink, 0.5 * (1 - smoothstep(0.0, 0.12, v)) * (v >= 0 ? 1 : 0)).mix(ink, 0.55 * smoothstep(0.93, 1, v));
 }
 void paint(Spot& p, const Rec<RGB>& c, const Traits& t) {
-  const Geo& g = *recall<Geo>(ID, t);
+  const Geo& g = *recall<Geo>(t);
   const Str& pat = t.pattern;
   const V3 h0 = g.H(0, 0, 0);
   const double hs = g.hs, sd = t.seed, dy = (p.y - h0[1]) / hs, dz = (p.z - h0[2]) / hs, S = sin(7 * D), C = cos(7 * D), hy = dy * C + dz * S, hz = dz * C - dy * S, zt = g.rows.back().z, z0 = g.rows[0].z;
@@ -1291,7 +1290,7 @@ SpeciesDef pterosaur() {
   // (a small one leaps quicker, and not so high)
   const Named<Gait> small{{"bound", {.time = 0.64, .lift = {0.2, 0.19}, .flex = {40, 26}}}};
   return {
-    .id = ID,
+    .id = "pterosaur",
     .label = "Flying reptile",
     .about = "Skin and one long finger, and it flies. On the ground it walks on its folded wings, and takes off by vaulting over them.",
     .group = "old",

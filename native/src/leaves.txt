@@ -1,5 +1,5 @@
 # The files that only bring things, in the order JavaScript comes to them: a file that needs another is done after it. It is the
-# order things are listed in, and people drawn by chance come of it. (`node native/order.mjs --write` writes it anew.)
+# order things are listed in, and people drawn by chance come of it. (`npx tsx native/order.ts --write` writes it anew.)
 parts/hair
 parts/hairstyles
 parts/beards

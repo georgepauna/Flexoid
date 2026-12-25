@@ -100,7 +100,7 @@ Skel skeleton(const Traits& t) {
   r.notes = {{"chin", 0.056 * H}, {"eye", 0.02 * H}, {"jaw", z(0.196) * H}, {"lip", 0.02 * H}, {"H", H}, {"afloat", 6}, {"heavy", kind == "long" ? 0.8 : 0.5}, {"curled", kind == "curled" ? 1 : 0}};
   if (up) r.winds = {.walk = {.girdle = 7, .tail = 5}, .run = {.girdle = 11, .tail = 6}};
   else r.winds = {.walk = {.girdle = 15, .tail = kind == "long" ? 34 : 24, .turns = 0.85}, .run = {.girdle = 21, .tail = kind == "long" ? 48 : 34, .turns = 0.95}};
-  return remember(ID, t, std::move(s));
+  return remember(t, std::move(s));
 }
 struct Feet { List<Toe> arm, leg; };
 Feet TOES(const Traits& t) {
@@ -311,7 +311,7 @@ void face(Spot& p, const Colors& c, const Traits& t, const ReptileSkel& body, do
   if (out && t.options["throat"] == "dewlap") { const double d = hypot(y + 0.037, z - 0.018); p.mix(c["ink"], 0.8 * edge(0.0205 - d, 0, 0.0016)).mix(c["belly"], edge(0.018 - d, 0, 0.0014)); if (d < 0.018) p.tone(1 - 0.12 * smoothstep(0.004, 0.017, d)); }
 }
 void paint(Spot& p, const Colors& c, const Traits& t) {
-  const ReptileSkel& s = painted(ID, t, skeleton);
+  const ReptileSkel& s = painted(t, skeleton);
   const V3 hj = s.bones.j("Head");
   const double H = headOf(t), x = abs(p.x);
   if (p.on == "spine") { const Where w = whereabouts(p, s); const double out = clamp((w.far / max(0.01, s.wide(w.s)[1]) - 1) * 1.6, 0, 1); p.set(c["crest"]).mix(c["dark"], 0.35 * (1 - out)).mix(c["light"], 0.5 * edge(out, 0.75, 0.2)); return; }

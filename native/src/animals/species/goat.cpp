@@ -95,7 +95,7 @@ void flesh(Kit& k) {
   for (int i = 0; i < static_cast<int>(tail.size()); i++) brush.push_back({k.j(tail[i]), {0.021 - 0.002 * i + c * 0.5, 0.014 + c * 0.4}});
   brush.push_back({{0, end[1] + 0.045 * tl, end[2] + 0.004}, {0.011 + c * 0.3, 0.008 + c * 0.3}});
   f.limb("tail", 0.025, [&] { f.tube({.part = "tail", .bones = listOf<Str>("Hips", tail), .keys = brush, .k = 0.02}); });
-  keep("goat", t, Known{onHead(k.j("Head"), hs, SLOPE), reach(0.232) - 0.232});
+  keep(t, Known{onHead(k.j("Head"), hs, SLOPE), reach(0.232) - 0.232});
 }
 
 /** Short flecks that lie down the coat: salt, or pepper. */
@@ -103,7 +103,7 @@ double fleck(const Spot& p, double seed) { return edge(noise(p.x, p.y * 0.45, p.
 
 void paint(Spot& p, const Rec<RGB>& c, const Traits& t) {
   const Str& pat = t.pattern;
-  const Known* m = recall<Known>("goat", t);
+  const Known* m = recall<Known>(t);
   const bool leg = p.part == "foreleg" || p.part == "hindleg" || p.part == "hoofskin", face = p.part == "head" || p.part == "muzzle", trunk = p.part == "trunk";
   const V3 q = m ? m->on(p.x, p.y, p.z) : V3{};
   const double hx = abs(q[0]), hy = q[1], hz = m ? q[2] - m->nose * smoothstep(0.09, 0.2, q[2]) : 0;
@@ -197,7 +197,7 @@ void parts(Kit& k) {
   const Traits& t = k.traits;
   const double hs = headOf(t), e = k.b("ears");
   const HeadFrame h = headFrame(k.j("Head"), hs, SLOPE);
-  const Known* m = recall<Known>("goat", t);
+  const Known* m = recall<Known>(t);
   const Reach z = [nose = m ? m->nose : 0](double v) { return v + nose * smoothstep(0.09, 0.2, v); };
   k.eye({.at = h(EYE), .r = 0.0192 * hs, .dir = {0.86, 0.02, 0.5}, .iris = 0.8, .pupil = 0.58, .shape = "bar", .lid = 16, .slant = 4});
   const List<V3> line = mapped(earLine(t), [&](const V3& p) { return h(p); });

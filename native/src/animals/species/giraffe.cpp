@@ -222,7 +222,7 @@ void netted(Spot& p, const Rec<RGB>& c, const Traits& t, const Coat& b, const Wh
   }
 }
 void paint(Spot& p, const Rec<RGB>& c, const Traits& t) {
-  const Coat* const known = recall<Coat>("giraffe", t);
+  const Coat* const known = recall<Coat>(t);
   if (!known) return;
   const Coat& b = *known;
   const Str &pat = t.pattern, &horn = t.options["horns"];
@@ -311,7 +311,7 @@ void parts(Kit& k) {
   const auto z = [&](double v) { return far(v, k.b("muzzle")); };
   const Traits& t = k.traits;
   measure(k);
-  keep("giraffe", t, Coat{.h = k.j("Head"), .hs = hs, .knee = k.j("LeftHand")[1], .hock = k.j("LeftFoot")[1], .elbow = k.j("LeftForearm")[1], .hip = k.j("Hips"),
+  keep(t, Coat{.h = k.j("Head"), .hs = hs, .knee = k.j("LeftHand")[1], .hock = k.j("LeftFoot")[1], .elbow = k.j("LeftForearm")[1], .hip = k.j("Hips"),
     .places = strewn(k, [&](double, double y, double, std::string_view part) {
       return part == "trunk" ? 0.108 * g : part == "neck" ? lerp(0.1, 0.05, min(1.0, max(0.0, (y - ny) / (hy - ny)))) * g : part == "head" ? 0.034 * g : part == "foreleg" || part == "hindleg" ? lerp(0.034, 0.088, min(1.0, max(0.0, (y - 0.28) / 0.4))) * g : 0;
     }),

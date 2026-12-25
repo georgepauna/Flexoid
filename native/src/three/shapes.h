@@ -1,6 +1,6 @@
 // The shapes of three.js r187 that Flexoid uses: a box, a cylinder, a plane, an outline drawn out into a solid, and a curve
 // through points. What they work out is worked out as three.js does, step for step. (MIT, © 2010-2026 three.js authors:
-// native/three/LICENSE)
+// native/src/three/LICENSE)
 #pragma once
 #include "geometry.h"
 

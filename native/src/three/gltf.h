@@ -1,5 +1,5 @@
 // A scene as a glTF 2.0 file, byte for byte as three.js's GLTFExporter (r187) writes it: what this library puts into a file, and
-// no more. (after three.js, MIT: native/three/LICENSE)
+// no more. (after three.js, MIT: native/src/three/LICENSE)
 #pragma once
 #include "../materials.h"
 #include "mixer.h"

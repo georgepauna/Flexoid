@@ -1,5 +1,5 @@
 // The tree of things a figure stands in, as three.js has it: what each is turned, moved and scaled by against its parent,
-// and the meshes that hang on it. Nothing here draws. (after three.js r187, MIT: native/three/LICENSE)
+// and the meshes that hang on it. Nothing here draws. (after three.js r187, MIT: native/src/three/LICENSE)
 //
 // Whoever builds an object holds it by `std::shared_ptr` (`std::make_shared<Group>()`), and its parent holds it as long as it
 // is a child; everybody else takes a plain pointer. Whether one is a mesh is asked with `dynamic_cast<Mesh*>(o)`.

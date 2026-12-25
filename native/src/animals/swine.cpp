@@ -231,8 +231,8 @@ void lashes(Kit& k, const V3& at, double r, const V3& dir, double lid, std::stri
   });
 }
 
-const Notes& recall(const Traits& t) { return *animals::recall<Notes>("swine", t); }
-void tusked(const Traits& t, List<Tusk> tusks) { animals::recall<Notes>("swine", t)->tusks = std::move(tusks); }
+const Notes& recall(const Traits& t) { return *animals::recall<Notes>(t); }
+void tusked(const Traits& t, List<Tusk> tusks) { animals::recall<Notes>(t)->tusks = std::move(tusks); }
 void openings(Spot& p, const Notes& n) {
   if (!p.on.empty()) return;
   const Mouth& m = n.mouth;

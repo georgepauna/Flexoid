@@ -705,7 +705,9 @@ const sits = (): Scene[] => [
     s.until();
     ann.sit({ at: v(-2, 0.4, 2.5), yaw: 1 }, { now: true });
     ann.jump(0.6, s.says('jumped'));
+    // (up first; and one who jumps on the spot is not said to be busy)
     s.until();
+    s.run(3);
     ann.sit({ at: v(-2, 0.4, 2.5), yaw: 1 }, { now: true });
     ann.turnTo(-1, s.says('turned'));
     s.until();
@@ -1023,14 +1025,14 @@ const handles = (): Scene[] => [
     s.run(1.2);
   }),
   ...each('perform has something caught on a wall', (t, body) => {
-    const s = new Stage(t), f = figure(body), pole = handledAs(new Object3D(), 'bar', { size: [0.03, 0.03, 1.6] });
-    s.world({ terrain: solidWorld([box(-0.75, 1.6, 1, 0.1, 2.5), post(0.75, 1.7, 0.1, 2.5)]) });
-    const ann = s.join('ann', f);
-    s.thing('pole', pole, v(0, 0, 0));
-    ann.place(0, 0, 0).take('R', pole, { now: true });
+    // (a board by its edge, across a passage that a body goes through and the board does not)
+    const s = new Stage(t, { terrain: solidWorld([box(-0.8, 2.2, 1, 1.4, 2.5), box(0.8, 2.2, 1, 1.4, 2.5)]) }), ann = s.body('ann', body);
+    const board = s.thing('board', handled(new Object3D(), { grasps: [{ handle: [0, 0, 0], thick: 0.022, either: true, round: true, arc: 100 }], weight: [0, 0, 0.2], box: { at: [0, 0, 0.2], size: [0.9, 0.1, 0.3] } }), v(0, 0, 0));
+    ann.place(0, 0, 0).take('R', board, { now: true, keep: hanging });
     s.run(0.3);
     ann.goTo(0, 3.5, { straight: true, then: s.says('through') });
     s.until(5);
+    t.say('caught', ann.has('R')?.blocked);
     ann.goTo(0, 0, { straight: true });
     s.until(5);
   }),
@@ -1368,7 +1370,7 @@ const led = (): Scene[] => [
     ann.play('Kick', { then: s.says('kicked') });
     lead(s, ann, 1.6, () => [0, 2.6], 60);
     ann.play('Wave', { loop: false, then: s.says('waved') });
-    lead(s, ann, 1, () => [0, 2.6]);
+    lead(s, ann, 3, () => [0, 2.6]);
     ann.every = 1, ann.planting = true, ann.flexoid.expression.on = true;
     lead(s, ann, 0.5, () => [0, 2.6]);
   }),
@@ -1398,7 +1400,7 @@ const led = (): Scene[] => [
   ...each('perform jumps', (t, body) => {
     const s = new Stage(t), ann = s.body('ann', body);
     ann.jump(1.2, s.says('jumped'));
-    s.run(2);
+    s.run(3.5);
     ann.jump(0.5).goTo(0, 8, { pace: 'Run', then: s.says('there') });
     s.run(1.8);
     ann.jump(1);

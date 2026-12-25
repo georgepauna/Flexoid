@@ -4,8 +4,10 @@
 #include "../animals/export.h"
 #include "../export.h"
 #include "../game/props.h"
+#include "../hologram.h"
 #include "../presets.h"
 #include "../props/index.h"
+#include "../userdata.h"
 #include "areas.h"
 
 namespace fx::test {
@@ -100,7 +102,14 @@ Made busy(Made f) {
 ClipPtr own() {
   return std::make_shared<AnimationClip>("Own", 1.25, List<KeyframeTrack>{{"Head.quaternion", {0, 0.5, 1.25}, {0, 0, 0, 1, 0, 0.6f, 0, 0.8f, 0, 0, 0, 1}}, {"Hips.position", {0, 1.25}, {0, 1, 0, 0, 0.9f, 0.1f}}});
 }
-Made holder() { return std::make_unique<Flexoid>(FlexoidConfig{}, FlexoidOptions{.faceResolution = 32, .game = {{.lod = 3, .atlas = 128}}}); }
+/** Each as tall as no other: how a fist closes is kept for a body, by the thing's size to the millimetre, so that what was held before would count. */
+Fn<Made()> holder(int nth) {
+  return [=] {
+    FlexoidConfig c;
+    c.body["height"] = 1.7 + nth / 100.0;
+    return std::make_unique<Flexoid>(c, FlexoidOptions{.faceResolution = 32, .game = {{.lod = 3, .atlas = 128}}});
+  };
+}
 void take(Flexoid& f, const std::shared_ptr<Object3D>& thing, Hand hand = Hand::R, const HoldOptions& how = {}) {
   // (what a hand let go of is nobody's any more)
   static std::map<const Flexoid*, std::shared_ptr<Object3D>> had;
@@ -165,16 +174,16 @@ List<Look> looks() {
   out.push_back({"game kept", [] { return Flexoid::fromGameData(std::make_shared<const game::GameData>(Flexoid::gameData(*PRESETS().find("Sergeant"), game::GameOptions{.lod = 2, .face = true}, {}, Flexoid::ALL_OUT))); }, {{"plain", {.animations = clips({"DrawSword"})}}}});
   // things in the hands: every prop of the library once, some the other way round, some out of a pack
   for (int of = 0; of < 8; of++) {
-    Look all{"hand", holder, {}};
+    Look all{"hand", holder(of), {}};
     const auto& ids = props::PROP_IDS();
     for (size_t k = size_t(of); k < ids.size(); k += 8) all.as.push_back({ids[k], PLAIN, [id = ids[k]](Flexoid& f) { take(f, f.prop(id)); }});
     out.push_back(std::move(all));
   }
-  Look left{"left hand", holder, {}};
+  Look left{"left hand", holder(8), {}};
   for (const char* id : {"lantern", "pistol", "bow", "book", "whip", "umbrella", "carbine"}) left.as.push_back({id, PLAIN, [=](Flexoid& f) { take(f, f.prop(id, {.mirror = true}), Hand::L); }});
   out.push_back(std::move(left));
-  out.push_back({"made alone", holder, {{"hammer", PLAIN, [](Flexoid& f) { take(f, props::makeProp("hammer"), Hand::R, {.fingers = Fingers::pinch}); }}, {"book", PLAIN, [](Flexoid& f) { take(f, props::makeProp("book", {.hand = 0.8, .colors = {{"main", "#335577"}}}), Hand::L); }}}});
-  Look packs{"packed", holder, {}};
+  out.push_back({"made alone", holder(9), {{"hammer", PLAIN, [](Flexoid& f) { take(f, props::makeProp("hammer"), Hand::R, {.fingers = Fingers::pinch}); }}, {"book", PLAIN, [](Flexoid& f) { take(f, props::makeProp("book", {.hand = 0.8, .colors = {{"main", "#335577"}}}), Hand::L); }}}});
+  Look packs{"packed", holder(10), {}};
   bool odd = false;
   for (const char* key : {"lantern", "knife", "carbine", "whip", "book", "red"}) {
     packs.as.push_back({key, PLAIN, [=](Flexoid& f) { take(f, pack().make(key, {.mirror = odd}), odd ? Hand::L : Hand::R); }});
@@ -194,6 +203,36 @@ Bytes lefty() {
   c.leftHanded = true, c.body["height"] = 1.95;
   Flexoid f(c, {.faceResolution = 32});
   return exportClips(f, {.bones = "used"});
+}
+
+/** A character made of light (`Hologram`): what it is drawn by, what is held, and that all is as before when it is let go of. */
+List<Str> hologram() {
+  const Made f = person("Outlaw");
+  Hologram holo({.color = "#ff8855", .own = 0.3, .lines = 0, .time = 7300.5});
+  List<Str> out;
+  const auto say = [&](const char* what) {
+    Pieces marks;
+    f->object->traverse([&](Object3D* o) {
+      const Str& no = saidBy(o).noInk;
+      marks.keep(o->name), marks.keep(no == "all" ? Str("true") : no), marks.keep(Doubles{double(o->castShadow)});
+    });
+    const HologramLight l = holo.light();
+    Said of = read(exportGLTF(*f, PLAIN));
+    of.push_back({"light", hash({Doubles{l.color.r, l.color.g, l.color.b, l.sheer, l.own, l.glow, l.lines, l.drift, l.flicker, l.time}, Doubles{double(holo.materials().size())}})});
+    of.push_back({"marks", marks.hash()});
+    out.push_back(line(Str("hologram ") + what, of));
+  };
+  const auto lantern = f->prop("lantern");
+  f->hold(lantern.get());
+  holo.add(f->object.get()).add(f->object.get());
+  say("held");
+  f->setPart("hat", "cowboy"), holo.add(f->object.get());
+  say("changed");
+  holo.remove(f->bones[RightHand]), holo.time = 12;
+  say("in part");
+  holo.remove();
+  say("gone");
+  return out;
 }
 
 }  // namespace
@@ -217,6 +256,7 @@ List<Job> area_export() {
       return lines;
     }});
   }
+  out.push_back({{"hologram held", "hologram changed", "hologram in part", "hologram gone"}, hologram});
   const auto file = [&](const char* name, Fn<Bytes()> make) { out.push_back({{name}, [name = Str(name), make] { return List<Str>{line(name, read(make()))}; }}); };
   file("clips usual", [] { Flexoid f({}, {.faceResolution = 32}); return exportClips(f); });
   file("clips left-handed", lefty);

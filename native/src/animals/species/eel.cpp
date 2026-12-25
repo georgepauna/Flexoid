@@ -1350,7 +1350,7 @@ void parts(Kit& k) {
     const V3 a = h.on(h.nose() - 0.004, 42, -0.003), d{0.5, 0.45, 0.74};
     const auto at = [&](double f) { return V3{g * (a[0] + d[0] * l * f), a[1] + d[1] * l * f, a[2] + d[2] * l * f}; };
     k.cord("nostril", {at(0), at(0.5), at(1)}, [&](double f) { return Girth(r * (1.05 - 0.25 * sin(PI * f) + 0.2 * f)); }, head, {.cols = 8});
-    k.bead("hole", at(1.01), {r * 0.66, r * 0.66, r * 0.3}, head, {.rows = 4, .cols = 8, .turn = {-20, g * 30, 0}});
+    k.bead("hole", at(1.01), {r * 0.66, r * 0.66, r * 0.3}, head, {.rows = 4, .cols = 8, .turn = {-20, g * 30.0, 0}});
     if (nose == "horns") {
       const V3 e = h.on(s.eye[2] + 0.012, 62, -0.004);
       k.spike("horn", {{g * e[0], e[1], e[2]}, {g * (e[0] + 0.012 * N), e[1] + 0.045 * N, e[2] + 0.01 * N}, {g * (e[0] + 0.022 * N), e[1] + 0.088 * N, e[2] - 0.004 * N}, {g * (e[0] + 0.02 * N), e[1] + 0.12 * N, e[2] - 0.028 * N}}, 0.0115 * N, head, {.tip = 0.45, .cols = 8, .steps = 8});

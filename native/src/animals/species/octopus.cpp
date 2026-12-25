@@ -342,7 +342,7 @@ void ringlets(Kit& k, const Plan& q) {
   for (const ArmInfo& a : s.arms) for (int i = 0; i < 6; i++) { const double f = 0.15 + i * 0.115; all.push_back({s.on(a, f, (i % 2 ? 1 : -1) * 34), s.wide(a, f)[0] * 0.46, &a, f}); }
   // (none on an eye)
   std::erase_if(all, [&](const Spread& r) { return hypot(abs(r.at.p.x) - e[0], r.at.p.y - e[1], r.at.p.z - e[2]) < q.eye * 1.5 + r.r; });
-  keep("octopus", k.traits, mapped(all, [](const Spread& r) { return Ringlet{r.at.p, r.r}; }));
+  keep(k.traits, mapped(all, [](const Spread& r) { return Ringlet{r.at.p, r.r}; }));
   if (k.opt("mood") != "angry") return;
   for (const Spread& r : all) {
     const auto& [p, n] = r.at;
@@ -542,7 +542,7 @@ void pattern(Spot& p, const Rec<RGB>& c, const Traits& t, int a) {
   } else if (pat == "rings") {
     p.mix(dark, 0.75 * patches(p, 0.13, 0.36, seed, 0.04));
     double m = 9;
-    if (const auto* all = recall<List<Ringlet>>("octopus", t)) for (const Ringlet& r : *all) m = min(m, sqrt(pow(p.x - r.p.x, 2) + pow(p.y - r.p.y, 2) + pow(p.z - r.p.z, 2)) / r.r);
+    if (const auto* all = recall<List<Ringlet>>(t)) for (const Ringlet& r : *all) m = min(m, sqrt(pow(p.x - r.p.x, 2) + pow(p.y - r.p.y, 2) + pow(p.z - r.p.z, 2)) / r.r);
     if (m < 1.6 && p.on != "lid") p.mix(dark, 1 - edge(m, 1.42, 0.1)).mix(c["glow"], edge(m, 0.76, 0.1) * (1 - edge(m, 1.2, 0.1)));
   } else if (pat == "plain") p.mix(dark, 0.3 * patches(p, 0.26, 0.42, seed, 0.05));
 }

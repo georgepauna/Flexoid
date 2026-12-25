@@ -92,6 +92,8 @@ template <class R, class F, class T, std::size_t N> constexpr int count() {
   else return -1;
 }
 template <class R, class F, class T, std::size_t... I> R call(F& f, T&& t, std::index_sequence<I...>) { return static_cast<R>(f(std::forward<std::tuple_element_t<I, T>>(std::get<I>(t))...)); }
+template <class F> inline constexpr bool maybe = false;
+template <class S> inline constexpr bool maybe<std::function<S>> = true;
 }  // namespace few
 
 /** A function that is kept. As in JavaScript it may be given one that leaves the last arguments out: `[=](double k) { … }` for `(k, theta, t)`. */
@@ -108,11 +110,15 @@ template <class R, class... A> struct Fn<R(A...)> : std::function<R(A...)> {
  private:
   template <class F> static Base wrap(F&& f) {
     using D = std::decay_t<F>;
+    // (one that was given nothing and is handed on as another kind of function is still nothing)
+    if constexpr (few::maybe<D>) if (!f) return Base();
     constexpr int n = few::count<R, D, Args, sizeof...(A)>();
     if constexpr (n == static_cast<int>(sizeof...(A))) return Base(std::forward<F>(f));
     else return Base([f = D(std::forward<F>(f))](A... a) mutable -> R { return few::call<R>(f, std::tuple<A&&...>(std::forward<A>(a)...), std::make_index_sequence<static_cast<std::size_t>(n)>{}); });
   }
 };
+
+namespace few { template <class S> inline constexpr bool maybe<Fn<S>> = true; }
 
 /**
  * An option that is a value or a function that gives one, or was not said: `number | ((theta: number) => number)`.

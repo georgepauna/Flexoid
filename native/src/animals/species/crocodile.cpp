@@ -55,7 +55,7 @@ Skel skeleton(const Traits& t) {
   ReptileSkel& r = rep(s);
   r.notes = {{"chin", 0.088 * H}, {"eye", 0.027 * H * t.body["eyes"]}, {"jaw", zOf(t)(0.48) * H}, {"lip", 0.045 * H}, {"H", H}};
   r.winds = {.walk = {.girdle = 17, .tail = 30}, .run = {.girdle = 22, .tail = 40}};
-  return remember(ID, t, std::move(s));
+  return remember(t, std::move(s));
 }
 struct Feet { List<Toe> arm, leg; };
 Feet TOES(const Traits& t) {
@@ -216,7 +216,7 @@ void face(Spot& p, const Colors& c, const Traits& t, double x, double y, double 
   if (d > 0.033 && d < 0.062) p.tone(1 - 0.4 * (1 - edge(abs(tri(d / 0.0115)), 0.25, 0.2)) * (y < e[1] ? 1 : 0.4));
 }
 void paint(Spot& p, const Colors& c, const Traits& t) {
-  const ReptileSkel& s = painted(ID, t, skeleton);
+  const ReptileSkel& s = painted(t, skeleton);
   const V3 hj = s.bones.j("Head");
   const double H = headOf(t), x = abs(p.x);
   if (startsWith(p.part, "arm") || startsWith(p.part, "leg") || startsWith(p.part, "toe") || startsWith(p.part, "web") || startsWith(p.part, "pad")) {

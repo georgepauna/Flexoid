@@ -131,6 +131,8 @@ class Animal {
     Rec<Gait> gaits;
     /** Every clip it has: its plan's, with its own over them. Worked out once it is asked for. */
     Named<const AnimalClip*> table;
+    /** What it has on: its breed's things, and over them what was asked for. */
+    Rec<WearPick> wear() const { Rec<WearPick> all = breed->wear; return all.take(config.wear), all; }
     Built(const AnimalConfig& config, Read r, double detail);
     Built(const Built&) = delete;
     Built& operator=(const Built&) = delete;

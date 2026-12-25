@@ -143,11 +143,11 @@ void flesh(Kit& k) {
     return Wool::Size{G * small, min(0.46 * G, 0.014 + 0.03 * wl) * high * (0.35 + 0.65 * small)};
   }, folds);
   if (grown) f.relief([wool](double x, double y, double z) { return wool->height(x, y, z); }, wool->most + 0.008 + (coat == "folds" ? 0.03 : 0));
-  keep("sheep", t, Known{wool, on, a, b, reach(0.232) - 0.232});
+  keep(t, Known{wool, on, a, b, reach(0.232) - 0.232});
 }
 
 void paint(Spot& p, const Rec<RGB>& c, const Traits& t) {
-  const Known* m = recall<Known>("sheep", t);
+  const Known* m = recall<Known>(t);
   const Str& pat = t.pattern;
   const double wl = fleece(t);
   const bool hair = t.options["coat"] == "hair", leg = p.part == "foreleg" || p.part == "hindleg" || p.part == "hoofskin", face = p.part == "head" || p.part == "muzzle";
@@ -227,7 +227,7 @@ void parts(Kit& k) {
   const Traits& t = k.traits;
   const double hs = headOf(t), e = k.b("ears"), wl = fleece(t);
   const HeadFrame h = headFrame(k.j("Head"), hs, SLOPE);
-  const Known* m = recall<Known>("sheep", t);
+  const Known* m = recall<Known>(t);
   const bool locks = k.opt("coat") == "locks" && wl > 0.15;
   k.eye({.at = h(EYE), .r = 0.0195 * hs, .dir = {0.86, 0.02, 0.5}, .iris = 0.78, .pupil = 0.62, .shape = "bar", .lid = 14, .slant = -8});
   k.ear({.line = {h(0.04, 0.045, 0.026), h(0.047 + 0.05 * e, 0.045 + 0.006 * e, 0.026 - 0.004 * e), h(0.047 + 0.105 * e, 0.045 - 0.012 * e, 0.026 + 0.004 * e)}, .face = {0.15, -0.25, 1},

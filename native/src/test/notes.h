@@ -1,7 +1,8 @@
-// What the areas motion, hands and words are written with (native/test/notes.ts has the same for Node): a job notes numbers
+// What the areas motion, hands, words and definitions are written with (native/test/notes.ts has the same for Node): a job notes numbers
 // and words under a key, and each key becomes a hash in the job's line.
 #pragma once
 #include "../core/bones.h"
+#include "../json.h"
 #include "../random.h"
 #include "../three/math.h"
 #include "areas.h"
@@ -54,5 +55,25 @@ template <class F> Str refusal(F&& f) {
 template <class L> const auto& pick(Rng& r, const L& all) { return all[size_t(floor(r() * double(all.size())))]; }
 /** Whether a chance of so much came. */
 inline bool comes(Rng& r, double much) { return r() < much; }
+
+/** JSON with the names of each object in order but for the parts, which lie over each other as they stand, and without what is empty. */
+inline Str inOrder(const JsonValue& v, bool stay = false) {
+  using Kind = JsonValue::Kind;
+  switch (v.kind) {
+    case Kind::null: return "null";
+    case Kind::boolean: return v.boolean ? "true" : "false";
+    case Kind::number: return stringify(v.number);
+    case Kind::string: return stringify(v.string);
+    case Kind::list: { List<Str> all; for (const JsonValue& x : v.list) all.push_back(inOrder(x)); return "[" + join(all) + "]"; }
+    case Kind::object: break;
+  }
+  List<std::pair<Str, Str>> all;
+  for (const auto& [k, x] : v.fields) if (const Str said = inOrder(x, k == "parts"); said != "{}") all.push_back({k, said});
+  if (!stay) std::sort(all.begin(), all.end());
+  List<Str> words;
+  for (const auto& [k, x] : all) words.push_back(k + ":" + x);
+  return "{" + join(words) + "}";
+}
+inline Str ordered(const Str& json) { return inOrder(readJson(json)); }
 
 }  // namespace fx::test

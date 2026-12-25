@@ -86,7 +86,7 @@ void stilts(Kit& k, const StiltOptions& o) {
   Flesh& f = k.flesh;
   const double least = (0.66 * f.cell) / min(1, k.detail), R = max(o.shank, least), toe = max(o.toe, least * 0.62);
   const Named<V2>& all = birdOf(k.skel).joints.toes;
-  const auto [side, down] = o.thigh;
+  const double side = o.thigh[0], down = o.thigh[1];
   f.both([&] { f.limb("leg", 0.045, [&] {
     const Vec3 h = v3(k.j("LeftThigh")), n = v3(k.j("LeftShin")), c = v3(k.j("LeftFoot")), b = v3(k.j("LeftToe"));
     const auto on = [&](double v) { return n.clone().lerp(c, v).toArray(); };

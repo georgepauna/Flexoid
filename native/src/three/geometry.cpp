@@ -1,4 +1,4 @@
-// (after three.js r187, MIT, © 2010-2026 three.js authors: native/three/LICENSE)
+// (after three.js r187, MIT, © 2010-2026 three.js authors: native/src/three/LICENSE)
 #include "geometry.h"
 
 namespace fx {

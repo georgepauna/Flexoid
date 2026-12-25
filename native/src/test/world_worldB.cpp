@@ -804,7 +804,9 @@ void sits(List<Scene>& to) {
     s.until();
     ann.sit(Seat{.at = {-2, 0.4, 2.5}, .yaw = 1}, {.now = true});
     ann.jump(0.6, s.says("jumped"));
+    // (up first; and one who jumps on the spot is not said to be busy)
     s.until();
+    s.run(3);
     ann.sit(Seat{.at = {-2, 0.4, 2.5}, .yaw = 1}, {.now = true});
     ann.turnTo(-1, s.says("turned"));
     s.until();
@@ -1155,15 +1157,16 @@ void handles(List<Scene>& to) {
     s.run(1.2);
   });
   each(to, "perform has something caught on a wall", [](Tale& t, const Str& body) {
-    const auto pole = plain();
-    handledAs(pole.get(), HandledKind::bar, KindBox{.size = {0.03, 0.03, 1.6}});
-    Stage s(t, {.terrain = solidWorld({box(-0.75, 1.6, 1, 0.1, 2.5), post(0.75, 1.7, 0.1, 2.5)})});
+    // (a board by its edge, across a passage that a body goes through and the board does not)
+    Stage s(t, {.terrain = solidWorld({box(-0.8, 2.2, 1, 1.4, 2.5), box(0.8, 2.2, 1, 1.4, 2.5)})});
     Performer& ann = s.body("ann", body);
-    s.thing("pole", pole, {0, 0, 0});
-    ann.place(0, 0, 0).take(Hand::R, pole.get(), {.now = true});
+    Object3D* board = s.thing("board", thing({.grasps = List<Grasp>{HandleGrasp{.round = true, .handle = {0, 0, 0}, .thick = 0.022, .either = true, .arc = 100}}, .weight = P3{0, 0, 0.2}, .box = Handling::Box{.at = P3{0, 0, 0.2}, .size = {0.9, 0.1, 0.3}}}), {0, 0, 0});
+    ann.place(0, 0, 0).take(Hand::R, board, {.now = true, .keep = hanging});
     s.run(0.3);
     ann.goTo(0, 3.5, {.straight = true, .then = s.says("through")});
     s.until(5);
+    const auto has = ann.has(Hand::R);
+    t.say("caught", {has ? Opt<bool>(has->blocked) : Opt<bool>()});
     ann.goTo(0, 0, {.straight = true});
     s.until(5);
   });
@@ -1535,7 +1538,7 @@ void led(List<Scene>& to) {
     ann.play("Kick", {.then = s.says("kicked")});
     lead(s, ann, 1.6, [](double) { return To{0, 2.6}; }, 60);
     ann.play("Wave", {.loop = false, .then = s.says("waved")});
-    lead(s, ann, 1, [](double) { return To{0, 2.6}; });
+    lead(s, ann, 3, [](double) { return To{0, 2.6}; });
     ann.every = 1, ann.planting = true, ann.flexoid.expression().on = true;
     lead(s, ann, 0.5, [](double) { return To{0, 2.6}; });
   });
@@ -1571,7 +1574,7 @@ void led(List<Scene>& to) {
     Performer& ann = s.body("ann", body);
     Flexoid& f = ann.flexoid;
     ann.jump(1.2, s.says("jumped"));
-    s.run(2);
+    s.run(3.5);
     ann.jump(0.5).goTo(0, 8, {.pace = "Run", .then = s.says("there")});
     s.run(1.8);
     ann.jump(1);

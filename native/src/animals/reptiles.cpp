@@ -306,16 +306,16 @@ void cuffs(Kit& k, std::string_view channel, const List<Str>& which, int bone, d
 }
 
 // ---- its skin, drawn -----------------------------------------------------------------------------------------------------------------------------
-Skel remember(std::string_view id, const Traits& t, Skel s) {
+Skel remember(const Traits& t, Skel s) {
   ReptileSkel r = rep(s);
   r.bones = s;
-  keep(id, t, std::move(r));
+  keep(t, std::move(r));
   return s;
 }
-const ReptileSkel& painted(std::string_view id, const Traits& t, Skel (*make)(const Traits& t)) {
-  if (const ReptileSkel* s = recall<ReptileSkel>(id, t)) return *s;
+const ReptileSkel& painted(const Traits& t, Skel (*make)(const Traits& t)) {
+  if (const ReptileSkel* s = recall<ReptileSkel>(t)) return *s;
   make(t);
-  return *recall<ReptileSkel>(id, t);
+  return *recall<ReptileSkel>(t);
 }
 
 // ---- how it moves --------------------------------------------------------------------------------------------------------------------------------

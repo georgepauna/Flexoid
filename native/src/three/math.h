@@ -5,7 +5,7 @@
 // (`Vec3 d = a.clone().sub(b);`, never `auto& d`). Beside them there are `+ - *`, which do what `add`, `sub` and
 // `multiplyScalar` do.
 //
-// three.js is under the MIT licence, © 2010-2026 three.js authors: native/three/LICENSE.
+// three.js is under the MIT licence, © 2010-2026 three.js authors: native/src/three/LICENSE.
 #pragma once
 #include "../base.h"
 

@@ -80,7 +80,11 @@ Animal::~Animal() { clear(); }
 
 Animal& Animal::set(const AnimalConfig& next) {
   const AnimalConfig& c = built->config;
-  const bool shape = next.species == c.species && next.breed == c.breed && next.size == c.size && next.body == c.body && next.options == c.options && next.style == c.style && next.detail == c.detail && next.wear == c.wear && next.worn == c.worn;
+  // (a body, or something on it, may go by the pattern or the seed as well)
+  const auto formed = [&](const List<Str>& by) { return (next.pattern != c.pattern && includes(by, "pattern")) || (next.seed != c.seed && includes(by, "seed")); };
+  bool other = formed(built->def->shapedBy);
+  for (const auto& [slot, w] : built->wear()) other = other || (!w.id.empty() && formed(getWear(w.id).shapedBy));
+  const bool shape = !other && next.species == c.species && next.breed == c.breed && next.size == c.size && next.body == c.body && next.options == c.options && next.style == c.style && next.detail == c.detail && next.wear == c.wear && next.worn == c.worn;
   if (!shape) {
     const Str was = current;
     const double time = action ? action->time : 0;
@@ -89,6 +93,8 @@ Animal& Animal::set(const AnimalConfig& next) {
   } else {
     Read t = read(next);
     built->config = next;
+    // (the body is the same one, and what it told of itself still holds)
+    t.traits.told = std::move(built->traits.told);
     built->traits = std::move(t.traits);
     built->colors = std::move(t.colors);
     paint();
@@ -168,8 +174,7 @@ void Animal::build(const AnimalConfig& config) {
   List<Dress> dress;
   MeshBuilder own = std::move(kit.mesh);
   kit.fur = &own;
-  Rec<WearPick> wear = b.breed->wear;
-  wear.take(config.wear);
+  const Rec<WearPick> wear = b.wear();
   for (const WearSlot& slot : WEAR_SLOTS()) {
     const WearPick* w = wear.find(slot);
     if (!w || w->id.empty()) continue;

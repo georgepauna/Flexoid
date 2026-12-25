@@ -1,5 +1,6 @@
 #pragma once
 #include "clips/quadruped.h"
+#include "keep.h"
 #include "kit.h"
 #include "wear.h"
 
@@ -55,21 +56,6 @@ Body& bodyOf(const Skel& s);
 Skel longneck(const QuadJoints& J, const Build& o);
 /** The trunk's underside measured, for lying on it. */
 void measure(Kit& k);
-
-/** What is kept for the paint by what the traits say, whichever they are; the last sixty. */
-void keepBy(std::string_view id, const Traits& t, std::shared_ptr<const void> v);
-std::shared_ptr<const void> keptBy(std::string_view id, const Traits& t);
-/** What the paint has to know of the body it is on, kept by the traits it was built from: a coat is painted again without being built again. */
-template <class T> const T& keep(std::string_view id, const Traits& t, T v) {
-  auto one = std::make_shared<const T>(std::move(v));
-  keepBy(id, t, one);
-  t.kept.set<std::shared_ptr<const T>>(one);
-  return *one;
-}
-/** Null if nothing was. */
-template <class T> const T* recall(std::string_view id, const Traits& t) {
-  return t.kept.get<std::shared_ptr<const T>>([&] { return std::static_pointer_cast<const T>(keptBy(id, t)); }).get();
-}
 
 // ---- cells over the skin -----------------------------------------------------------------------------------------------------------------------
 struct Strewn { V3 p{}; double gap = 0; };

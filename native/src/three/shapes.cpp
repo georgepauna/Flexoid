@@ -1,4 +1,4 @@
-// three.js is under the MIT licence, © 2010-2026 three.js authors: native/three/LICENSE.
+// three.js is under the MIT licence, © 2010-2026 three.js authors: native/src/three/LICENSE.
 #include "shapes.h"
 
 #include <deque>

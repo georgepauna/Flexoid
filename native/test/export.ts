@@ -12,7 +12,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
-import { AnimationClip, Group, type Mesh, type Object3D, QuaternionKeyframeTrack, VectorKeyframeTrack } from 'three';
+import { AnimationClip, type Color, Group, type Mesh, type Object3D, QuaternionKeyframeTrack, VectorKeyframeTrack } from 'three';
 import '../../src/node';
 import '../../src/animals/species';
 import { type Data, hash } from '../../scripts/dev/hash';
@@ -21,6 +21,7 @@ import { Animal } from '../../src/animals/Animal';
 import { exportAnimal } from '../../src/animals/export';
 import type { AnimalConfig } from '../../src/animals/types';
 import { PropPack, propPackData } from '../../src/game/props';
+import { Hologram } from '../../src/hologram';
 import type { HoldOptions } from '../../src/hold';
 
 // A relief on a mesh without tangents (real cloth, once its meshes are merged) is turned about by three.js on a canvas it draws it
@@ -79,7 +80,8 @@ function busy(f: Flexoid): Flexoid {
   return f;
 }
 const own = (): AnimationClip => new AnimationClip('Own', 1.25, [new QuaternionKeyframeTrack('Head.quaternion', [0, 0.5, 1.25], [0, 0, 0, 1, 0, 0.6, 0, 0.8, 0, 0, 0, 1]), new VectorKeyframeTrack('Hips.position', [0, 1.25], [0, 1, 0, 0, 0.9, 0.1])]);
-const holder = (): Flexoid => new Flexoid({}, { faceResolution: 32, game: { lod: 3, atlas: 128 } });
+/** Each as tall as no other: how a fist closes is kept for a body, by the thing's size to the millimetre, so that what was held before would count. */
+const holder = (nth: number) => (): Flexoid => new Flexoid({ body: { height: 1.7 + nth / 100 } }, { faceResolution: 32, game: { lod: 3, atlas: 128 } });
 function take(f: Flexoid, thing: Object3D, hand: 'L' | 'R' = 'R', how: HoldOptions = {}): void {
   f.release('L'), f.release('R');
   f.hold(thing, hand, how);
@@ -128,11 +130,11 @@ const looks = (): Look[] => [
   { who: 'game levels', make: () => { const f = person('Goth', {}, { game: [{ lod: 1, face: true }, { lod: 3 }] }); f.setLevel(1); return f; }, as: [['plain', PLAIN], ['first', PLAIN, (f) => f.setLevel(0)]] },
   { who: 'game kept', make: () => Flexoid.fromGameData(Flexoid.gameData(PRESETS.Sergeant, { lod: 2, face: true }, undefined, 'all')), as: [['plain', { animations: ['DrawSword'] }]] },
   // things in the hands: every prop of the library once, some the other way round, some out of a pack
-  ...[0, 1, 2, 3, 4, 5, 6, 7].map((of): Look => ({ who: 'hand', make: holder, as: PROP_IDS.filter((_, i) => i % 8 === of).map((id) => [id, PLAIN, (f) => take(f, f.prop(id))]) })),
-  { who: 'left hand', make: holder, as: (['lantern', 'pistol', 'bow', 'book', 'whip', 'umbrella', 'carbine'] as const).map((id) => [id, PLAIN, (f) => take(f, f.prop(id, { mirror: true }), 'L')]) },
-  { who: 'made alone', make: holder, as: [['hammer', PLAIN, (f) => take(f, makeProp('hammer'), 'R', { fingers: 'pinch' })], ['book', PLAIN, (f) => take(f, makeProp('book', { hand: 0.8, colors: { main: '#335577' } }), 'L')]] },
+  ...[0, 1, 2, 3, 4, 5, 6, 7].map((of): Look => ({ who: 'hand', make: holder(of), as: PROP_IDS.filter((_, i) => i % 8 === of).map((id) => [id, PLAIN, (f) => take(f, f.prop(id))]) })),
+  { who: 'left hand', make: holder(8), as: (['lantern', 'pistol', 'bow', 'book', 'whip', 'umbrella', 'carbine'] as const).map((id) => [id, PLAIN, (f) => take(f, f.prop(id, { mirror: true }), 'L')]) },
+  { who: 'made alone', make: holder(9), as: [['hammer', PLAIN, (f) => take(f, makeProp('hammer'), 'R', { fingers: 'pinch' })], ['book', PLAIN, (f) => take(f, makeProp('book', { hand: 0.8, colors: { main: '#335577' } }), 'L')]] },
   // (in C++ the pack's `GameData` is lent to the export, which has the colours and pictures of its things)
-  { who: 'packed', make: holder, as: ['lantern', 'knife', 'carbine', 'whip', 'book', 'red'].map((key, i) => [key, PLAIN, (f) => take(f, pack().make(key, { mirror: i % 2 === 1 })!, i % 2 ? 'L' : 'R')]) },
+  { who: 'packed', make: holder(10), as: ['lantern', 'knife', 'carbine', 'whip', 'book', 'red'].map((key, i) => [key, PLAIN, (f) => take(f, pack().make(key, { mirror: i % 2 === 1 })!, i % 2 ? 'L' : 'R')]) },
 ];
 
 /** Files of clips alone. */
@@ -151,6 +153,28 @@ const animals: [name: string, config: AnimalConfig, animations?: string[] | 'non
   ['dog pug dressed', { species: 'dog', breed: 'pug', detail: 0.4, wear: { neck: 'collar' } }, 'none'],
   ['dog realistic', { species: 'dog', breed: 'poodle', detail: 0.4, style: 'realistic' }, ['Walk']],
 ];
+
+/** A character made of light (`Hologram`), as far as it is no shader: what it is drawn by, what is held, and that all is as before when it is let go of. */
+async function hologram(): Promise<string[]> {
+  const f = person('Outlaw'), holo = new Hologram({ color: '#ff8855', own: 0.3, lines: 0, time: 7300.5 }), out: string[] = [];
+  const say = async (what: string) => {
+    const marks: Data[] = [];
+    f.object.traverse((o) => marks.push(o.name, String(o.userData.noInk ?? ''), [Number(o.castShadow)]));
+    holo.update();
+    const light = Object.values((holo as unknown as { uniforms: Record<string, { value: number | Color }> }).uniforms).flatMap(({ value }) => (typeof value === 'number' ? [value] : value.toArray()));
+    out.push(line(`hologram ${what}`, [...read(await exportGLTF(f, PLAIN)), ['light', hash(light, [holo.materials.length])], ['marks', hash(...marks)]]));
+  };
+  f.hold(f.prop('lantern'));
+  holo.add(f.object).add(f.object);
+  await say('held');
+  f.setPart('hat', 'cowboy'), holo.add(f.object);
+  await say('changed');
+  holo.remove(f.bones.RightHand), holo.time = 12;
+  await say('in part');
+  holo.remove();
+  await say('gone');
+  return out;
+}
 
 /** A thing to be made, and what its lines are called: known before it is, so that nothing else has to be made. */
 interface Job { names: string[]; make: (want: (name: string) => boolean) => Promise<string[]> }
@@ -171,6 +195,7 @@ const jobs = (): Job[] => [
       return out;
     },
   })),
+  { names: ['hologram held', 'hologram changed', 'hologram in part', 'hologram gone'], make: hologram },
   ...clipFiles.map(([name, make]): Job => ({ names: [name], make: async () => [line(name, read(await make()))] })),
   ...animals.map(([name, config, animations]): Job => ({
     names: [name],

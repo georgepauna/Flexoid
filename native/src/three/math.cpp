@@ -1,4 +1,4 @@
-// three.js's maths, what is too long for the header. (MIT, © 2010-2026 three.js authors: native/three/LICENSE)
+// three.js's maths, what is too long for the header. (MIT, © 2010-2026 three.js authors: native/src/three/LICENSE)
 #include "math.h"
 
 #include <regex>

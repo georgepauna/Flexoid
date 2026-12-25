@@ -1,4 +1,4 @@
-// What the areas motion, hands and words are written with (native/src/test/notes.h has the same for the C++): a job notes
+// What the areas motion, hands, words and definitions are written with (native/src/test/notes.h has the same for the C++): a job notes
 // numbers and words under a key, and each key becomes a hash in the job's line. And how their lines are made:
 //
 //   npx tsx native/test/motion.ts [processes] [--match REGEX]     Node's lines, once and again when src/ changes, into native/build-port/node:
@@ -34,7 +34,7 @@ export class Notes {
   say(key: string, ...what: unknown[]): void { this.of.push([key, new Log().add(...what).hash()]); }
 }
 /** A line, and what fills it. */
-export type Job = [name: string, make: (to: Notes) => void];
+export type Job = [name: string, make: (to: Notes) => void | Promise<void>];
 
 /** Why it is refused. */
 export const refusal = (f: () => void): string => { try { f(); return 'nothing'; } catch (e) { return (e as Error).message; } };
@@ -43,17 +43,26 @@ export const pick = <T>(r: () => number, all: readonly T[]): T => all[Math.floor
 /** Whether a chance of so much came. */
 export const comes = (r: () => number, much: number): boolean => r() < much;
 
+export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+/** JSON with the names of each object in order but for the parts, which lie over each other as they stand, and without what is empty. */
+function inOrder(v: Json, stay = false): string {
+  if (Array.isArray(v)) return `[${v.map((x) => inOrder(x)).join()}]`;
+  if (!v || typeof v !== 'object') return JSON.stringify(v);
+  return `{${(stay ? Object.keys(v) : Object.keys(v).sort()).map((k) => [k, inOrder(v[k], k === 'parts')]).filter(([, x]) => x !== '{}').map(([k, x]) => `${k}:${x}`).join()}}`;
+}
+export const ordered = (v: unknown): string => inOrder(JSON.parse(JSON.stringify(v)));
+
 // ---- running -----------------------------------------------------------------------------------------------------------------
 const OUT = 'native/build-port/node', args = process.argv.slice(2), after = (flag: string) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined);
 /** Some of the lines, each after the number of its job, as scripts/dev/fingerprints.ts writes them. */
-function make(jobs: Job[], nth: number, shares: number, only: Set<number> | null, match: RegExp | null): void {
+async function make(jobs: Job[], nth: number, shares: number, only: Set<number> | null, match: RegExp | null): Promise<void> {
   let k = 0;
-  jobs.forEach(([name, fill], i) => {
-    if ((only && !only.has(i)) || (match && !match.test(name)) || k++ % shares !== nth) return;
+  for (const [i, [name, fill]] of jobs.entries()) {
+    if ((only && !only.has(i)) || (match && !match.test(name)) || k++ % shares !== nth) continue;
     const to = new Notes();
-    fill(to);
+    await fill(to);
     process.stdout.write(`${i}\t${name} ${to.of.map(([key, h]) => `${key}:${h}`).join(' ')}\n`);
-  });
+  }
 }
 async function run(area: string): Promise<void> {
   const { build } = await import('esbuild'), many = Number(args.find((a) => /^\d+$/.test(a)) ?? 4), match = after('--match'), there = `${OUT}/${area}.jobs`;
@@ -84,6 +93,5 @@ async function run(area: string): Promise<void> {
 /** What an area's file ends with. */
 export function area(name: string, jobs: () => Job[]): void {
   const share = after('--share')?.split('/').map(Number);
-  if (share) make(jobs(), share[0], share[1], after('--only') ? new Set(after('--only')!.split(',').map(Number)) : null, after('--match') ? new RegExp(after('--match')!) : null);
-  else run(name).catch((e: Error) => { console.error(e.message); process.exit(2); });
+  (share ? make(jobs(), share[0], share[1], after('--only') ? new Set(after('--only')!.split(',').map(Number)) : null, after('--match') ? new RegExp(after('--match')!) : null) : run(name)).catch((e: Error) => { console.error(e.message); process.exit(2); });
 }

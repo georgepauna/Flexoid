@@ -84,7 +84,7 @@ const Coat& record(Kit& k) {
   if (w > 0.12) now.wool = std::make_shared<const Net>(strewn(k, [&](double x, double y, double z, std::string_view part) {
     return part == "trunk" || part == "neck" || part == "foreleg" || part == "hindleg" || part == "tail" ? g * (0.72 + 0.6 * noise(x, y, z, 0.07, 9)) : part == "crown" ? g * 0.75 : 0;
   }), 5, 0);
-  return keep("camel", k.traits, std::move(now));
+  return keep(k.traits, std::move(now));
 }
 
 void flesh(Kit& k) {
@@ -199,7 +199,7 @@ void flesh(Kit& k) {
 
 // ---- its coat ----------------------------------------------------------------------------------------------------------------------------------
 void paint(Spot& p, const Rec<RGB>& c, const Traits& t) {
-  const Coat* const known = recall<Coat>("camel", t);
+  const Coat* const known = recall<Coat>(t);
   if (!known) return;
   const Coat& b = *known;
   const Str& pat = t.pattern;

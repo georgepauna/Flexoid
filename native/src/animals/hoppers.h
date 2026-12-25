@@ -99,9 +99,9 @@ void ear(APose& p, char side, const EarWay& o);
 inline void ears(APose& p, const EarWay& o) { ear(p, 'L', o), ear(p, 'R', o); }
 
 // ---- form and paint -----------------------------------------------------------------------------------------------------------------------------
-/** What the paint has to know of a body beyond the place it is asked about: kept by the traits it was made from, which are its own for each animal. */
-template <class T> T& note(const Traits& t, T v) { return t.kept.set<T>(std::move(v)); }
-template <class T> const T& noted(const Traits& t) { if (const T* v = t.kept.find<T>()) return *v; throw Refused("nothing was noted of this animal"); }
+/** What the paint has to know of a body beyond the place it is asked about: it stays where only the coat is painted anew. */
+template <class T> T& note(const Traits& t, T v) { return t.told.set<T>(std::move(v)); }
+template <class T> const T& noted(const Traits& t) { if (const T* v = t.told.find<T>()) return *v; throw Refused("nothing was noted of this animal"); }
 /** The cut of a mouth under a name of its own, so that the paint has a say in it: how deep a place lies says what is lip and what is red. */
 void cutAs(Flesh& f, const Str& name);
 /** A border as fur has it: teeth `gap` long along the form that point the way the hair lies, about -0.5 to 0.5. */

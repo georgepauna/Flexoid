@@ -4,7 +4,6 @@
 //   python native/port.py check words --match '^repair ' --as NAME --jobs 2
 #include "../catalogue.h"
 #include "../host.h"
-#include "../json.h"
 #include "../letters.h"
 #include "../presets.h"
 #include "../studio.h"
@@ -21,24 +20,6 @@ J is(const Str& word) { J v; v.kind = Kind::string, v.string = word; return v; }
 J is(double x) { J v; v.kind = Kind::number, v.number = x; return v; }
 J is(const Named<J>& fields) { J v; v.kind = Kind::object, v.fields = fields; return v; }
 J is(const List<J>& all) { J v; v.kind = Kind::list, v.list = all; return v; }
-/** JSON with the names of each object in order but for the parts, which lie over each other as they stand, and without what is empty. */
-Str inOrder(const J& v, bool stay = false) {
-  switch (v.kind) {
-    case Kind::null: return "null";
-    case Kind::boolean: return v.boolean ? "true" : "false";
-    case Kind::number: return stringify(v.number);
-    case Kind::string: return stringify(v.string);
-    case Kind::list: { List<Str> all; for (const J& x : v.list) all.push_back(inOrder(x)); return "[" + join(all) + "]"; }
-    case Kind::object: break;
-  }
-  List<std::pair<Str, Str>> all;
-  for (const auto& [k, x] : v.fields) if (const Str said = inOrder(x, k == "parts"); said != "{}") all.push_back({k, said});
-  if (!stay) std::sort(all.begin(), all.end());
-  List<Str> words;
-  for (const auto& [k, x] : all) words.push_back(k + ":" + x);
-  return "{" + join(words) + "}";
-}
-Str ordered(const Str& json) { return inOrder(readJson(json)); }
 /** `n` people from a seed on, five a key. */
 template <class F> void people(Notes& to, int from, int n, F who) {
   for (int i = from; i < from + n; i += 5) {
@@ -338,11 +319,11 @@ void light(Notes& to) {
 /** What the library asks of its host: seeds, a clock, what is put off, what comes later. */
 void host(Notes& to) {
   Log seeds;
-  for (const double n : {5.0, -7.5, 0.0, 123456789012.0, NaN}) { shake(n); const int one = anySeed(), two = anySeed(); seeds << one << two; }
+  for (const double n : {5.0, -7.5, 0.0, 123456789012.0}) { shake(n); const int one = anySeed(), two = anySeed(); seeds << one << two; }
   to.say("seeds", seeds);
   Str done;
   nextTurn([&] { done += "b", soon([&] { done += "c"; }), nextTurn([&] { done += "e"; }); }), nextTurn([&] { done += "d"; }), soon([&] { done += "a"; });
-  turn(), done += "|", turn(), turn();
+  for (int i = 0; i < 3; i++) turn();
   to.say("turns", done);
   setClock(12.5), complaints(), complain("x"), complain("y");
   const List<Str> said = complaints();

@@ -260,7 +260,7 @@ void paint(Spot& p, const Rec<RGB>& c, const Traits& t) {
   const Str& pat = t.pattern;
   const double seed = t.seed;
   const bool leg = p.part == "foreleg" || p.part == "hindleg", head = p.part == "head" || p.part == "muzzle", tail = p.part == "tail", body = !leg && !head && !tail, neck = p.part == "neck";
-  const V3 H = t.kept.get<HeadPlace>([] { return HeadPlace(); }).at;
+  const V3 H = t.told.get<HeadPlace>([] { return HeadPlace(); }).at;
   const double ax = abs(p.x), hs = headOf(t), qy = p.y - H[1], qz = p.z - H[2], along = (qz * CP - qy * SP) / hs, up = (qy * CP + qz * SP) / hs, tip = alongAt(TIP, t.body["muzzle"]), wild = noise(p.x, p.y, p.z, 0.09, seed + 40) - 0.5;
   // (a white face or a belt on a coat that is white itself: then the dark is the coat)
   const RGB &coat = c["coat"], &light = c["light"], &dark = c["dark"];
@@ -506,7 +506,7 @@ void face(Kit& k) {
 void parts(Kit& k) {
   const OnHead h = headAt(k);
   const double hs = h.s, tip = alongAt(TIP, k.b("muzzle")), hoofed = 0.85 + 0.15 * k.b("bulk"), ud = k.b("udder");
-  k.traits.kept.set(HeadPlace{h.j});
+  k.traits.told.set(HeadPlace{h.j});
   face(k);
   k.anchor("nose", {.bone = "Head", .at = h(0, 0.0, tip + 0.018), .up = V3{0, -SP, CP}, .ahead = V3{0, CP, SP}, .r = 0.05 * hs});
   k.anchor("mouth", {.bone = "Jaw", .at = h(0, -0.036, tip - 0.01), .up = V3{0, CP, SP}, .ahead = V3{0, -SP, CP}, .r = 0.05 * hs});

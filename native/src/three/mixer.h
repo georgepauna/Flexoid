@@ -1,6 +1,6 @@
 // Clips, and how they are played on a tree of bones, one over the other: three.js's AnimationMixer and AnimationAction
 // (r187), for tracks of a bone's `position`, `quaternion` and `scale`, with the same arithmetic in the same order: which
-// action comes first, how a fade is worked out, what a bone goes back to when nothing moves it. (MIT: native/three/LICENSE)
+// action comes first, how a fade is worked out, what a bone goes back to when nothing moves it. (MIT: native/src/three/LICENSE)
 #pragma once
 #include "math.h"
 

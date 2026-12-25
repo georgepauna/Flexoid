@@ -26,8 +26,10 @@ struct Order {
   BuildRequest wanted;
   /** Only the thread that asked calls it. */
   std::function<void(const BuildReply&)> done;
-  enum { waiting, made, dropped } state = waiting;
   BuildReply reply;
+  bool made = false, given = false;
+  /** What the same thread asked for before this, for as long as it has not been given it. */
+  std::weak_ptr<Order> before;
 };
 
 class ThreadWorker : public BuildWorker {
@@ -36,6 +38,7 @@ class ThreadWorker : public BuildWorker {
     std::mutex lock;
     std::condition_variable news;
     std::deque<std::shared_ptr<Order>> orders;
+    std::unordered_map<std::thread::id, std::weak_ptr<Order>> last;
     bool ended = false;
   };
   std::shared_ptr<Shared> with = std::make_shared<Shared>();
@@ -51,16 +54,18 @@ class ThreadWorker : public BuildWorker {
       lock.unlock();
       BuildReply reply = answer(order->wanted);
       lock.lock();
-      order->reply = std::move(reply), order->state = with.ended ? Order::dropped : Order::made;
+      order->reply = std::move(reply), order->made = true;
     }
   }
-  /** Looks once a turn whether it is made. */
+  /** Looks once a turn whether it is made. (Two may be finished between one look and the next: the one asked for first is given first.) */
   static void wait(std::shared_ptr<Shared> with, std::shared_ptr<Order> order) {
     nextTurn([with = std::move(with), order = std::move(order)] {
       {
         const std::lock_guard lock(with->lock);
-        if (order->state == Order::dropped) return;
-        if (order->state == Order::waiting) return wait(with, order);
+        if (with->ended) return;
+        const std::shared_ptr<Order> before = order->before.lock();
+        if (!order->made || (before && !before->given)) return wait(with, order);
+        order->given = true;
       }
       order->done(order->reply);
     });
@@ -68,12 +73,11 @@ class ThreadWorker : public BuildWorker {
 
  public:
   ThreadWorker() : thread([with = with] { serve(*with); }) {}
-  /** What it has not begun is dropped; what it is at has to be finished, since a build cannot be broken off. */
+  /** Nobody is answered any more. What it is at has to be finished first, since a build cannot be broken off. */
   ~ThreadWorker() override {
     {
       const std::lock_guard lock(with->lock);
       with->ended = true;
-      for (const auto& o : with->orders) o->state = Order::dropped;
       with->orders.clear();
     }
     with->news.notify_one();
@@ -84,6 +88,8 @@ class ThreadWorker : public BuildWorker {
     order->wanted = std::move(wanted), order->done = std::move(done);
     {
       const std::lock_guard lock(with->lock);
+      std::weak_ptr<Order>& last = with->last[std::this_thread::get_id()];
+      order->before = std::exchange(last, order);
       with->orders.push_back(order);
     }
     with->news.notify_one();

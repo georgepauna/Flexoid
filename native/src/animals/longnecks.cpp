@@ -1,6 +1,5 @@
 #include "longnecks.h"
 
-#include <mutex>
 
 #include "../core/prims.h"
 #include "gait.h"
@@ -34,28 +33,6 @@ void measure(Kit& k) {
   const V3 el = k.j("LeftForearm"), kn = k.j("LeftShin");
   b.breast = low(el[2] + 0.02, k.j("Chest")[1] - 0.03);
   b.belly = low(kn[2] - 0.02, k.j("Loin")[1] - 0.04);
-}
-
-namespace {
-struct Remembered { Str id; Rec<double> body; Rec<Str> options; double toon; std::shared_ptr<const void> what; };
-std::mutex remembering;
-List<Remembered>& remembered() { static List<Remembered> all; return all; }
-Remembered* ofTraits(std::string_view id, const Traits& t) {
-  for (Remembered& r : remembered()) if (r.id == id && r.toon == t.toon && r.body == t.body && r.options == t.options) return &r;
-  return nullptr;
-}
-}  // namespace
-void keepBy(std::string_view id, const Traits& t, std::shared_ptr<const void> v) {
-  const std::lock_guard one(remembering);
-  if (Remembered* r = ofTraits(id, t)) return void(r->what = std::move(v));
-  List<Remembered>& all = remembered();
-  all.push_back({Str(id), t.body, t.options, t.toon, std::move(v)});
-  if (all.size() > 60) all.erase(all.begin());
-}
-std::shared_ptr<const void> keptBy(std::string_view id, const Traits& t) {
-  const std::lock_guard one(remembering);
-  const Remembered* r = ofTraits(id, t);
-  return r ? r->what : nullptr;
 }
 
 // ---- cells over the skin -----------------------------------------------------------------------------------------------------------------------

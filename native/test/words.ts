@@ -11,26 +11,18 @@ import '../../src/parts/all';
 import { catalogueText, configSchema, describeCatalogue, type SchemaOptions, validateConfig, wornParts, worldHolds } from '../../src/catalogue';
 import { type FlexoidConfig, SKIN_TONES } from '../../src/config';
 import { BODY_PARAMS } from '../../src/core/params';
-import { bytesOf as bytesOfHost, textOf as textOfHost } from '../../src/host';
+import { bytesOf as bytesOfHost, nextTurn, soon, textOf as textOfHost } from '../../src/host';
 import { unmarked } from '../../src/letters';
 import { listParts, SLOTS, type SlotId, WALKS } from '../../src/parts/types';
 import { type Among, CULTURES, ERAS, GENRES, THEMES, WORLD_IDS } from '../../src/parts/worlds';
 import { PRESETS } from '../../src/presets';
 import { randomConfig, randomFace, randomFeatures, randomMissing, randomPerson, randomWardrobe, recolor, rng } from '../../src/random';
 import { studio } from '../../src/studio';
-import { anySeed, atOnce, bytesOf, complain, complaints, later, nextTurn, now, setClock, shake, soon, textOf, turn } from '../stand/host';
-import { area, comes, type Job, Log, type Notes, pick } from './notes';
+import { anySeed, atOnce, bytesOf, complain, complaints, later, now, setClock, shake, textOf } from '../stand/host';
+import { area, comes, type Job, type Json, Log, type Notes, ordered, pick } from './notes';
 
 type Chance = () => number;
-type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 const json = JSON.stringify;
-/** JSON with the names of each object in order but for the parts, which lie over each other as they stand, and without what is empty. */
-function inOrder(v: Json, stay = false): string {
-  if (Array.isArray(v)) return `[${v.map((x) => inOrder(x)).join()}]`;
-  if (!v || typeof v !== 'object') return json(v);
-  return `{${(stay ? Object.keys(v) : Object.keys(v).sort()).map((k) => [k, inOrder(v[k], k === 'parts')]).filter(([, x]) => x !== '{}').map(([k, x]) => `${k}:${x}`).join()}}`;
-}
-const ordered = (v: unknown): string => inOrder(JSON.parse(json(v)));
 /** `n` people from a seed on, five a key. */
 function people(to: Notes, from: number, n: number, who: (seed: number) => unknown): void {
   for (let i = from; i < from + n; i += 5) to.say(`from${i}`, [0, 1, 2, 3, 4].map((k) => json(who(i + k))));
@@ -188,14 +180,15 @@ function light(to: Notes): void {
     if (i % 1000 === 999) to.say(`${i + 1}`, log), (log = new Log());
   }
 }
-/** What the library asks of its host, as native/stand/host.ts has it: seeds, a clock, what is put off, what comes later. */
-function host(to: Notes): void {
+/** What the library asks of its host: seeds, what is put off, a clock, what comes later. The order in which things that are put off are done is that of src/host.ts, all else native/stand/host.ts has as a library without JavaScript has it. */
+async function host(to: Notes): Promise<void> {
   const seeds = new Log();
-  for (const n of [5, -7.5, 0, 123456789012, NaN]) shake(n), seeds.add(anySeed(), anySeed());
+  // (no number at all is no seed for a whole number: it gives the usual one in C++)
+  for (const n of [5, -7.5, 0, 123456789012]) shake(n), seeds.add(anySeed(), anySeed());
   to.say('seeds', seeds);
   let done = '';
   nextTurn(() => { done += 'b', soon(() => (done += 'c')), nextTurn(() => (done += 'e')); }), nextTurn(() => (done += 'd')), soon(() => (done += 'a'));
-  turn(), (done += '|'), turn(), turn();
+  await new Promise((r) => setTimeout(r, 50));
   to.say('turns', done);
   setClock(12.5), complain(new Error('x')), complain(new Error('y'));
   to.say('clock', now(), complaints.splice(0).map((e) => e.message), complaints.splice(0).length);

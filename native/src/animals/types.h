@@ -189,8 +189,10 @@ struct Traits {
   double seed = 1;
   /** How far the style is a cartoon's or a storybook's (0 to 1): bigger heads and eyes. */
   double toon = 0;
-  /** What the species' own files keep by it (`WeakMap<Traits, …>`). */
+  /** What the species' own files work out by it, once (`WeakMap<Traits, …>`): all of it anew where anything is another. */
   Kept kept;
+  /** What its body tells the coat (keep.h): it stays the animal's where only the coat is another. */
+  Kept told;
 };
 
 /** A thing an animal wears. It is laid on the body by `Kit`'s own measures, so one collar fits a mouse and an ox. */
@@ -203,6 +205,8 @@ struct WearDef {
   /** The species or plans it is for; none: all that have what it is hung on. */
   List<Str> for_;
   List<Str> not_;
+  /** As a species' own. */
+  List<Str> shapedBy;
   Fn<void(Kit& k)> build;
 };
 
@@ -225,6 +229,8 @@ struct SpeciesDef {
   Rec<OptionDef> options;
   /** The first is what it has if nothing is said. */
   List<Str> patterns;
+  /** What its body goes by besides sliders and options, "pattern" or "seed": it is built again where that is another, and not only painted. */
+  List<Str> shapedBy;
   /** Its colours by name, all of them ones a user may change. */
   Rec<Str> colors;
   /** The first is the usual one. */

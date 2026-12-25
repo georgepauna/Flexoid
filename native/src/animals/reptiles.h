@@ -15,9 +15,9 @@
  * `where(p, rep(k))` says of any point how far behind the head's joint it is, `s`, and how far round from the back), so
  * paint, plates, spines and cloth are laid along it even where a tail is curled up.
  *
- *   skeleton: Skel s = sprawler({…}); s.bone("Tongue", "Jaw", …); ReptileSkel& r = rep(s); r.notes = {{"chin", 0.05}, …}; return remember("lizard", t, std::move(s));
+ *   skeleton: Skel s = sprawler({…}); s.bone("Tongue", "Jaw", …); ReptileSkel& r = rep(s); r.notes = {{"chin", 0.05}, …}; return remember(t, std::move(s));
  *   flesh, parts, wear: const ReptileSkel& s = rep(k);
- *   paint: const ReptileSkel& s = painted("lizard", t, skeleton);   (its joints: `s.bones.j("Head")`)
+ *   paint: const ReptileSkel& s = painted(t, skeleton);   (its joints: `s.bones.j("Head")`)
  *   clips: const ReptileSkel& s = rep(p.skel);
  */
 namespace fx::animals::reptiles {
@@ -165,9 +165,9 @@ void cuffs(Kit& k, std::string_view channel, const List<Str>& which, int bone, d
 
 // ---- its skin, drawn -----------------------------------------------------------------------------------------------------------------------------
 /** Has the paint know of a body: it is asked again long after the body was built, and is told only what that was made from. Gives the skeleton on. */
-Skel remember(std::string_view id, const Traits& t, Skel s);
+Skel remember(const Traits& t, Skel s);
 /** The body that is being painted. */
-const ReptileSkel& painted(std::string_view id, const Traits& t, Skel (*make)(const Traits& t));
+const ReptileSkel& painted(const Traits& t, Skel (*make)(const Traits& t));
 /** Where a spot of paint is along the body and round it. */
 inline Where whereabouts(const Spot& p, const ReptileSkel& s) { return serpents::where(p, s); }
 

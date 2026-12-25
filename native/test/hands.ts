@@ -436,7 +436,7 @@ function served(to: Notes): void {
   let ask: (e: { data: unknown }) => void = () => {}, reply: { data?: GameData; error?: string } = {};
   serveBuilds({ addEventListener: (_, l) => (ask = l), postMessage: (m) => (reply = m) });
   [ARMED, '{"parts":{"hat":"nothing of ours"}}', '{"parts":{"top":"tshirt"}}'].forEach((config, i) => {
-    ask({ data: { flexoid: 'build', id: i, config: JSON.parse(config), game: i === 2 ? { lod: 2, atlas: 64 } : { lod: 3 }, face: i ? 0 : 64, out: i ? [] : ['hipR'] } });
+    ask({ data: { flexoid: 'build', id: i, config: JSON.parse(config), game: i === 2 ? { lod: 2, atlas: 64 } : { lod: 3 }, face: i ? undefined : 64, out: i ? [] : ['hipR'] } });
     const d = reply.data, all = new Log().add(reply.error ?? 'built');
     if (d) all.add(d.K, d.opaque.position, d.opaque.normal, d.opaque.uv, d.opaque.color, d.opaque.index, d.atlas, d.stats.triangles, (d.things ?? []).map((t) => [t.id, t.arrays.position]));
     // (in C++ there are three ways to it, and each has to give this)

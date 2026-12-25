@@ -308,7 +308,7 @@ Texture shrink(const Texture& tex, int size, bool unit) {
   return out;
 }
 
-/** Which way a texture runs over a surface, for every vertex, and in a fourth number to which side: three.js's `computeTangents` (MIT: native/three/LICENSE). */
+/** Which way a texture runs over a surface, for every vertex, and in a fourth number to which side: three.js's `computeTangents` (MIT: native/src/three/LICENSE). */
 Floats tangentsOf(const Geometry& g) {
   const int nv = g.count();
   Floats out(size_t(nv) * 4);
@@ -467,6 +467,8 @@ class Dress {
       std::erase_if(s->attributes, [](const auto& a) { return a.first == "JOINTS_0" || a.first == "WEIGHTS_0"; });
       s->attributes["COLOR_0"] = {baked->color, int(baked->color.size()) / max(1, baked->vertices()), true};
       if (!baked->skinIndex.empty()) s->attributes["JOINTS_0"] = {baked->skinIndex, 4, false}, s->attributes["WEIGHTS_0"] = {baked->skinWeight, 4, true};
+      // (a shape that turns nothing says so, as three.js wants one for each)
+      if (baked->turns) for (Shape::Target& t : s->targets) t.normal.resize(t.position.size());
     }
     // Normal-mapped meshes get explicit tangents for the export (and the matching
     // green-channel sign), so importers do not have to derive a tangent space.

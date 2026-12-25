@@ -52,7 +52,7 @@ struct Tusk { List<V3> line; double r = 0; Str bone; };
 struct Mouth { V3 corner{}, tip{}; double open = 0, gap = 0, sag = 0; };
 struct Disc { V3 at{}; V2 r{}; double tilt = 0, wide = 1; };
 struct Notes { V3 head{}; double hs = 1; V3 sh{}, hip{}; double knee = 0, hock = 0; V3 body{}, eye{}; List<PenLine> pen; Mouth mouth; Disc disc; List<Tusk> tusks; };
-inline void notes(const Traits& t, Notes n) { keep("swine", t, std::move(n)); }
+inline void notes(const Traits& t, Notes n) { keep(t, std::move(n)); }
 const Notes& recall(const Traits& t);
 /** Its tusks, known only when they are drawn. */
 void tusked(const Traits& t, List<Tusk> tusks);

@@ -361,6 +361,7 @@ template <Told T> static void writeJson(fx::Json& j, const T& o) {
   j.close();
 }
 
+namespace {
 /** Reads what is there into what is there for it, and says whether it was of the right kind. One that is not is passed over. */
 struct Reader {
   using Value = fx::JsonValue;
@@ -395,7 +396,7 @@ struct Reader {
     return v.isObject();
   }
 };
-template <class T> static bool readAs(const std::string& text, T& o) {
+template <class T> bool readAs(const std::string& text, T& o) {
   try {
     const fx::JsonValue v = fx::readJson(text);
     if (!v.isObject()) return false;
@@ -407,6 +408,7 @@ template <class T> static bool readAs(const std::string& text, T& o) {
     return false;
   }
 }
+}  // namespace
 
 std::string json(const Making& o) { return fx::stringify(o); }
 std::string json(const Shapes& o) { return fx::stringify(o); }

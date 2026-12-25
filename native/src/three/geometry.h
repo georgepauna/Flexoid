@@ -1,5 +1,5 @@
 // Geometries: arrays of what each vertex is, and the little three.js r187 works out on them. (MIT, © 2010-2026 three.js
-// authors: native/three/LICENSE)
+// authors: native/src/three/LICENSE)
 #pragma once
 #include "math.h"
 

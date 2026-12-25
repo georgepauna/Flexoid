@@ -185,7 +185,7 @@ Shape shapeOf(const Traits& t) {
   };
   return s;
 }
-Shape& shape(const Traits& t) { return t.kept.get<Shape>([&] { return shapeOf(t); }); }
+Shape& shape(const Traits& t) { return t.told.get<Shape>([&] { return shapeOf(t); }); }
 /** Where a point of the plate lies: `f` 0 at its front edge and 1 behind, `v` 0 at the first bones and 1 at the tip. */
 struct OnWing { double f, v; };
 OnWing onWing(const Shape& s, double x, double z) {
