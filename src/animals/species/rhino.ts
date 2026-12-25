@@ -978,6 +978,8 @@ function tubes(k: Kit): void {
 }
 /** The rivets of the armour: warts of horn on the plates, closest together low on the shoulder and the rump. */
 function studs(k: Kit, m: Chart): void {
+  // (with its folds drawn out to nothing there are no plates either)
+  if (m.seams.length < 3) return;
   const mesh = k.skinMesh!, nv = mesh.pos.length / 3, near = new Map<string, Vector3[]>(), gap = 0.024, key = (v: number) => Math.floor(v / gap), order = Array.from({ length: nv }, (_, i) => i).sort((a, b) => hash(a + 5) - hash(b + 5)), p = new Vector3(), n = new Vector3(), [, , hz] = k.j('Hips');
   for (const i of order) {
     p.fromArray(mesh.pos, i * 3);
