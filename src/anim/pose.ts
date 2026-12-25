@@ -2,7 +2,7 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 import { wristStrain, anklePoint, ankleTurn, ANKLE_TURN, forearmTurn, hipFlex, hipRoll, rollMost, shoulderWrung, clampFoot, clampForearm, clampNeck, clampShoulder, clampSpine, eased, leastReach, limiting, rangeOf } from './limits';
 import { BONE_DEFS, BONE_NAMES, BONE_PARENT, BoneName, FINGERS } from '../core/bones';
 import type { Aside, Kept } from '../carry';
-import { GRIP_LEAN, gripFrame, pinchedHand } from '../hold';
+import { GRIP_LEAN, gripFrame, Hand, pinchedHand } from '../hold';
 import { Rig } from '../core/rig';
 import { eyeOf, mouthOf } from '../core/face';
 import { Manner, NO_MANNER } from './manner';
@@ -425,6 +425,8 @@ export interface Frame {
   chestP: Vector3;
   /** Where the thing the clip is about is kept, and how it lies there, in the character's space: only for a clip that says (`ClipInfo.carry`). */
   carry?: { at: Vector3; q: Quaternion };
+  /** And what the other hand takes, of a clip that is for both (`ClipCarry.both`). */
+  carryToo?: { at: Vector3; q: Quaternion };
 }
 
 /** Which way the elbow points where a reach does not say, in the chest's frame: down, a little out and back. */
@@ -574,8 +576,9 @@ export class Solver {
   /**
    * `posture: false` leaves out the body's stoop: the T-pose is the same for everyone. `carry` is the place on the
    * body a clip takes its thing from, with the hands' grip frames (`gripFrame`): what `space: 'carry'` reaches for.
+   * `other` is the hand that has a place of its own, and that place.
    */
-  constructor(private rig: Rig, posture = true, private carry: { kept: Kept; grips: Record<'L' | 'R', { position: Vector3; quaternion: Quaternion }>; under?: Aside } | null = null) {
+  constructor(private rig: Rig, posture = true, private carry: { kept: Kept; grips: Record<'L' | 'R', { position: Vector3; quaternion: Quaternion }>; under?: Aside; other?: { hand: Hand; kept: Kept } } | null = null) {
     this.stoop = posture ? clamp(rig.params.stoop ?? 0, 0, 1) : 0;
     this.K = rig.K;
     this.legLen = rig.dims.legU + rig.dims.legL;
@@ -766,9 +769,7 @@ export class Solver {
     }
 
     // where the clip's thing is kept, carried by its bone (trunk and legs are final; a place on an arm would not be)
-    let kept: { at: Vector3; q: Quaternion } | null = null;
-    if (this.carry) {
-      const k = this.carry.kept;
+    const place = (k: Kept): { at: Vector3; q: Quaternion } => {
       const chain: BoneName[] = [];
       for (let bone: BoneName | null = k.bone; bone && bone !== 'Hips'; bone = BONE_PARENT[bone]) chain.unshift(bone);
       const at = hipsP.clone();
@@ -777,11 +778,14 @@ export class Solver {
         at.add(_v.copy(this.off[bone]).applyQuaternion(q));
         q.multiply(p.carryTurn?.bone === bone ? p.carryTurn.q : p.q[bone]);
       }
-      kept = { at: at.add(_v.copy(k.at).sub(rig.joints[k.bone]).applyQuaternion(q)), q: q.multiply(k.q) };
-    }
+      return { at: at.add(_v.copy(k.at).sub(rig.joints[k.bone]).applyQuaternion(q)), q: q.multiply(k.q) };
+    };
+    const kept = this.carry && place(this.carry.kept), keptToo = this.carry?.other && place(this.carry.other.kept);
 
     // arms sent to a point: two-bone IK from the shoulder to the wrist
     const took = { L: false, R: false };
+    // how much of a hand is still at the clip's thing where the body keeps it: a fist that keeps hold (`firm`) goes on from there as it comes away
+    const still = { L: 1, R: 1 };
     const lays: (() => void)[] = [];
     // an arm as it is posed by now: its joints and its grip point
     const armAt = (side: 'L' | 'R') => {
@@ -872,6 +876,8 @@ export class Solver {
         }
         return wrist;
       };
+      // (each hand to its own, of a clip that takes two)
+      const too = this.carry?.other?.hand === side ? this.carry.other : null, own = too ? keptToo : kept, has = too ? { ...this.carry!, kept: too.kept } : this.carry;
       // how far a reach turns the hand to the handle of the clip's thing
       const turnOf = (r: Reach) => (kept && this.carry ? clamp(r.hand ?? (r.space === 'carry' ? 1 : 0), -1, 1) : 0);
       /**
@@ -1057,7 +1063,7 @@ export class Solver {
         lays.push(() => {
           const was = this.laid[side];
           this.laid[side] = null;
-          if (took[side]) return;
+          if (took[side] && !(p.grips[side]?.firm && still[side] < 1)) return;
           const aim = (p.grips[side] && !p.grips[side]!.flat ? p.grips[side] : null) ?? { mix: 0 }, local = this.handPoint(side, false), turn = this.points[side]!.turn;
           const now = armAt(side), other = armAt(side === 'L' ? 'R' : 'L').grip.sub(now.grip).normalize();
           const to = aim.up === 'eye' || aim.fwd === 'eye' || aim.up === 'mouth' || aim.fwd === 'mouth' ? new Vector3() : null;
@@ -1075,7 +1081,7 @@ export class Solver {
           const far = now.handW.angleTo(want);
           // (and on an arm that is nearly straight the hand is left as it is: see `LAY_BENT`)
           const bent = now.elbow.clone().sub(now.root).angleTo(now.wrist.clone().sub(now.elbow));
-          want.copy(now.handW.clone().slerp(want, (1 - clamp(aim.stowed ?? 0, 0, 1)) * (1 - smoothstep(LAY_MOST[0], LAY_MOST[1], far)) * smoothstep(LAY_BENT * 0.6, LAY_BENT * 1.4, bent)));
+          want.copy(now.handW.clone().slerp(want, (took[side] ? 1 - still[side] : 1) * (1 - clamp(aim.stowed ?? 0, 0, 1)) * (1 - smoothstep(LAY_MOST[0], LAY_MOST[1], far)) * smoothstep(LAY_BENT * 0.6, LAY_BENT * 1.4, bent)));
           // the elbow stays on the side it is
           const e = now.elbow.clone().sub(now.root).applyQuaternion(chestQ.clone().invert());
           const pole = [e.x * s, e.y, e.z];
@@ -1136,7 +1142,7 @@ export class Solver {
         const hand = turnOf(r);
         if (r.space === 'carry' || hand !== 0) {
           if (!kept || !this.carry) continue;
-          const { got, handW, roll } = taking(r, hand, kept, this.carry);
+          const { got, handW, roll } = taking(r, hand, own!, has!);
           const { ql, qh } = shared(got, handW, roll);
           set(got.upperW, ql, qh, mix);
           continue;
@@ -1162,20 +1168,23 @@ export class Solver {
       const goal = new Vector3();
       const pole = new Vector3();
       const hands: { handW: Quaternion | null; roll: number; t: number }[] = [];
-      let weight = 0;
+      let weight = 0, there = 0, any = false;
       for (const r of list) {
         const mix = clamp(r.mix ?? 1, 0, 1);
         const hand = turnOf(r);
         const takes = r.space === 'carry' || hand !== 0;
         if (takes && !(kept && this.carry)) continue;
-        const got = takes ? taking(r, hand, kept!, this.carry!) : r.along && r.point && r.point !== 'wrist' ? aiming(r) : null;
+        const got = takes ? taking(r, hand, own!, has!) : r.along && r.point && r.point !== 'wrist' ? aiming(r) : null;
         weight += mix - weight * mix;
+        there += ((r.space === 'carry' ? 1 : Math.abs(hand)) - there) * mix;
+        any ||= takes;
         const t = mix / weight;
         goal.lerp(got ? got.got.wrist : wristOf(r), t);
         pole.lerp(_v.fromArray(r.elbow ?? ELBOW), t);
         hands.push({ handW: got ? got.handW : null, roll: r.roll ?? 0, t });
       }
       if (weight <= 0) continue;
+      if (any) still[side] = there;
       const got = bend(goal, pole.toArray());
       const lowerW = got.upperW.clone().multiply(_q.setFromAxisAngle(AY, -s * got.flex));
       const handW = new Quaternion();
@@ -1204,6 +1213,7 @@ export class Solver {
       chestQ,
       chestP: chestP.multiplyScalar(this.K),
       ...(kept ? { carry: { at: kept.at.multiplyScalar(this.K), q: kept.q } } : {}),
+      ...(keptToo ? { carryToo: { at: keptToo.at.multiplyScalar(this.K), q: keptToo.q } } : {}),
     };
   }
 

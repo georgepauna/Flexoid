@@ -1,5 +1,5 @@
 #pragma once
-#include "pose.h"
+#include "gait.h"
 
 namespace fx::anim {
 
@@ -27,5 +27,10 @@ struct Struck {
 Fn<Struck(double)> blow(const List<Station>& stations);
 /** The arm of a blow, and the weapon in a fist that keeps hold of it. `mix`: how far the arm has gone over to it from how it is posed. */
 void strikes(Pose& p, Hand side, const Struck& b, double mix = 1);
+
+/** How far down the haft from the leading fist the other one is, metres: a fist's breadth. */
+inline constexpr double SECOND = 0.095;
+/** The stances that carry a weapon. */
+const Named<ClipDef>& WEAPONS();
 
 }  // namespace fx::anim

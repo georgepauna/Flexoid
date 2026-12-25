@@ -27,7 +27,7 @@ npx tsx scripts/dev/fingerprints.ts people --check --jobs 6
 | `configs` | the ids in the order they are registered, and what `randomConfig` makes of 200 seeds, every theme and every world | 318 | 0.2 |
 | `tiles` | the inked tiles, every kind at every wear | 67 | 1.4 |
 | `people` | twelve presets at four levels, array by array, with their faces and the things they keep | 171 | 35 on six processes |
-| `parts` | every part by itself on the usual body, and the body as the part leaves it | 932 | 90 on six |
+| `parts` | every part by itself on the usual body, and the body as the part leaves it | 936 | 90 on six |
 | `clips` | every clip on the usual body and on a child | 1,000 | 11 on four |
 | `props` | every prop, piece by piece | 552 | 0.7 |
 | `animals` | the first breed of every kind: flesh, coat, meshes | 83 | 10 on six |

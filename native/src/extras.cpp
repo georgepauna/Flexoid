@@ -154,8 +154,9 @@ class ClipWords {
     Fields f;
     f.must("label", c.label).must("group", c.group).must("duration", c.duration).must("loop", c.loop).may("turn", c.turn).may("speed", c.speed).may("heading", c.heading);
     f.may("paced", c.paced).may("holds", c.holds).may("sized", c.sized).may("fine", c.fine).may("armed", c.armed);
-    if (c.carried) f.raw("carry", Fields().must("hand", letter(c.carried->hand)).must("point", c.carried->point).must("holds", c.carried->holds).must("given", c.carried->given).text());
-    else if (c.carry) f.raw("carry", Fields().must("hand", letter(c.carry->hand)).must("points", c.carry->points).must("holds", c.carry->holds).text());
+    const auto taken = [](const ClipTaken& t) { return Fields().must("hand", letter(t.hand)).must("point", t.point).must("holds", t.holds).must("given", t.given); };
+    if (c.carried) f.raw("carry", taken(*c.carried).raw("other", c.carried->other ? taken(*c.carried->other).text() : "").text());
+    else if (c.carry) f.raw("carry", Fields().must("hand", letter(c.carry->hand)).must("points", c.carry->points).must("holds", c.carry->holds).may("both", c.carry->both).text());
     f.may("from", c.from);
     if (c.whirl) f.raw("whirl", at("whirl", Fields().must("cord", c.whirl->cord).must("from", c.whirl->from).must("to", c.whirl->to).must("turns", c.whirl->turns).must("round", c.whirl->round).must("leaves", c.whirl->leaves)));
     f.may("into", c.into).may("ends", c.ends).raw("hands", hands(c.hands));

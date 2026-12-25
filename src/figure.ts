@@ -3,7 +3,7 @@ import { ClipInfo, ClipMark, marksPassed } from './anim/gait';
 import { Stance, stanceOf } from './anim/fit';
 import { Bearing } from './bearing';
 import { celled } from './cel';
-import { Carry, CARRY_NAMES, CarryId, CarryInfo, ClipCarried, KeptData, SLEEVED } from './carry';
+import { Carry, CARRY_NAMES, CarryId, CarryInfo, carriedBy, ClipCarried, KeptData, SLEEVED } from './carry';
 import type { PartSelection } from './config';
 import { type CordAround, cordsOf } from './cord';
 import { BONE_DEFS, BONE_INDEX, BONE_NAMES, BoneName, TURN_BONES } from './core/bones';
@@ -417,7 +417,7 @@ export abstract class Figure<Name extends string = string> {
 
   /** A playing clip has come to a mark: a thing of the outfit's own is taken or put away (`handling`), and whoever listens is told. */
   protected atMark(mark: ClipMark, name: Name, clip: AnimationClip): void {
-    const use = this.handling && (mark.kind === 'take' || mark.kind === 'stow') ? (clip.userData.carry as ClipCarried | undefined) : undefined;
+    const use = this.handling && (mark.kind === 'take' || mark.kind === 'stow') ? carriedBy(clip.userData.carry as ClipCarried | undefined, mark.bone) : undefined;
     // only where the outfit has the place the clip was baked for: elsewhere the hand goes where such a thing usually is, and the thing is yours
     if (use?.given && this.carry[use.point]) {
       const node = this.carry[use.point]!.node;

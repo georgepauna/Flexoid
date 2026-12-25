@@ -406,6 +406,12 @@ void fighting(Named<FaceRows>& f) {
   f["Lunge"] = blow("effort", "focus", "stern");
   f["ShieldBash"] = blow("effort", "focus", "angry");
   f["SpearThrust"] = blow("effort", "focus", "stern");
+  // (at ease with it, and never quite off the watch: the eyes go where the head is about to)
+  f["CarryBlade"] = {{0.7, "wary", {.look = V2{-0.6, 0}}}, {1.6, "stern", {.amount = 0.5, .look = V2{-0.3, -0.2}, .blink = true}}, {2.2, "focus", {.amount = 0.6, .look = V2{0.6, 0.1}}}, {3.6, "calm", {.look = V2{0, 0}}}, {4.4, "stern", {.amount = 0.4}}};
+  f["CarryShield"] = {{0.7, "focus", {.amount = 0.6, .look = V2{-0.6, 0}}}, {1.7, "calm", {.look = V2{-0.2, -0.1}, .blink = true}}, {2.2, "wary", {.look = V2{0.6, 0.1}}}, {3.6, "stern", {.amount = 0.5, .look = V2{0, 0}}}};
+  f["CarryStaff"] = {{0.7, "calm", {.look = V2{-0.6, 0.1}}}, {1.8, "curious", {.amount = 0.4, .look = V2{-0.4, 0.2}, .blink = true}}, {2.2, "calm", {.look = V2{0.6, 0.1}}}, {3.6, "focus", {.amount = 0.4, .look = V2{0, 0}}}};
+  f["CarryGreat"] = {{0.7, "stern", {.look = V2{-0.6, 0}}}, {1.6, "effort", {.amount = 0.35, .look = V2{-0.3, -0.1}}}, {2.2, "stern", {.amount = 0.7, .look = V2{0.6, 0}, .blink = true}}, {3.6, "puff", {.amount = 0.5, .look = V2{0, 0}}}, {4.3, "smug", {.amount = 0.4}}};
+  f["CarryCrossbow"] = {{0.7, "wary", {.look = V2{-0.6, 0.1}}}, {1.6, "focus", {.amount = 0.6, .look = V2{-0.4, 0}, .blink = true}}, {2.2, "wary", {.amount = 0.7, .look = V2{0.6, 0.1}}}, {3.6, "focus", {.amount = 0.5, .look = V2{0.1, -0.4}}}, {4.3, "calm"}};
   f["ShieldGuard"] = over(3, {{0, "wary", FIXED}, {0.9, "focus", FIXED}, {1.8, "stern", {.amount = 0.6, .dart = 0}}, {2.5, "wary"}});
   f["ShieldBlock"] = {{0, "focus", FIXED}, {{"struck", -0.05}, "wince", {.amount = 0.7, .blink = true, .ease = 0.03}}, {0.3, "strain", {.amount = 0.6}}, {0.6, "stern"}};
   f["HoldTorch"] = {{0, "wary"}, {0.65, "curious", {.amount = 0.6, .look = V2{0.6, 0}}}, {2.25, "focus", {.look = V2{0.4, -0.3}, .dart = 0}}, {3.25, "wary", {.look = V2{-0.3, 0}, .blink = true}}, {4.15, "doubt", {.amount = 0.6, .look = V2{-0.7, 0.1}}}, {5.4, "calm", {.look = V2{-0.1, -0.1}}}};
@@ -616,6 +622,16 @@ void kept(Named<FaceRows>& f) {
   f["HolsterPistol"] = {{0, "stern"}, {{"stow", -0.3}, "calm", {.look = V2{-0.4, -0.9}}}, {{"release", 0.1}, "calm"}, {1.2, "smug", {.amount = 0.5}}};
   f["DrawBack"] = {{0, "stern"}, {{"reach", -0.15}, "effort", {.amount = 0.5}}, {{"take", 0.2}, "angry", {.amount = 0.7}}, {1.2, "focus", FIXED}};
   f["SheatheBack"] = {{0, "stern"}, {{"stow", -0.5}, "doubt", {.amount = 0.6, .look = V2{0.3, 0.5}}}, {{"release", 0}, "calm"}, {2, "smile", {.amount = 0.4}}};
+  f["DrawDaggers"] = {{0, "wary"}, {{"take", 0}, "snarl", {.amount = 0.6}}, {0.75, "focus", FIXED}};
+  f["SheatheDaggers"] = {{0, "stern"}, {{"stow", -0.4}, "focus", {.amount = 0.6, .look = V2{0, -1}}}, {{"release", 0}, "calm"}, {1.4, "smug", {.amount = 0.4}}};
+  f["DrawAxe"] = {{0, "wary"}, {{"take", 0}, "angry", {.amount = 0.6}}, {0.85, "focus", FIXED}};
+  f["StowAxe"] = {{0, "stern"}, {{"stow", -0.4}, "focus", {.amount = 0.5, .look = V2{-0.5, -0.9}}}, {{"release", 0}, "calm"}, {1.5, "calm", {.amount = 0.6}}};
+  f["DrawShield"] = {{0, "wary"}, {{"reach", -0.15}, "effort", {.amount = 0.4}}, {{"take", 0.15}, "stern"}, {1, "focus", FIXED}};
+  f["StowShield"] = {{0, "calm"}, {{"stow", -0.5}, "doubt", {.amount = 0.5, .look = V2{0.5, -0.4}}}, {{"release", 0}, "effort", {.amount = 0.3}}, {1.85, "calm"}};
+  f["DrawStaff"] = {{0, "calm"}, {{"reach", -0.15}, "focus", {.amount = 0.5, .look = V2{-0.5, -0.8}}}, {{"take", 0.2}, "stern"}, {1.1, "calm", FIXED}};
+  f["StowStaff"] = {{0, "calm"}, {{"stow", -0.4}, "doubt", {.amount = 0.5, .look = V2{-0.5, -0.6}}}, {{"release", 0}, "calm"}, {1.7, "smile", {.amount = 0.3}}};
+  f["DrawCrossbow"] = {{0, "wary"}, {{"reach", -0.15}, "effort", {.amount = 0.5}}, {{"take", 0.2}, "stern"}, {1.2, "focus", {.look = V2{0.2, -0.7}}}, {1.42, "wary", FIXED}};
+  f["StowCrossbow"] = {{0, "stern"}, {{"stow", -0.5}, "doubt", {.amount = 0.6, .look = V2{-0.35, 0.5}}}, {{"release", 0}, "effort", {.amount = 0.3}}, {2, "calm"}};
   f["BeltTake"] = taking(V2{-0.5, -1}, "calm", 0.2);
   f["BeltPut"] = putting(V2{-0.5, -1});
   f["SlateTake"] = {{0, "neutral"}, {{"reach", -0.3}, "focus", {.amount = 0.5, .look = V2{-0.5, -1}}}, {{"take", 0.2}, "calm", {.amount = 0.5, .look = V2{-0.3, -0.6}}}, {{"take", 0.62}, "curious", {.amount = 0.6, .look = V2{-0.15, -0.85}, .dart = 0.2}}};

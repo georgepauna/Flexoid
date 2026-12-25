@@ -331,7 +331,7 @@ function carrying(to: Notes): void {
     turns.add(carryTurn(y, z)), kept.add(k.id, k.bone, k.at, k.q, k.holds, k.pull);
   }
   to.say('turns', turns), to.say('mirrored', kept);
-  to.say('uses', Object.values(CARRIED).filter((d) => d.carry).map((d) => { const u = mirrorUse(d.carry!); return [u.hand, u.points, u.holds]; }));
+  to.say('uses', Object.values(CARRIED).filter((d) => d.carry).map((d) => { const u = mirrorUse(d.carry!); return [u.hand, u.points, u.holds, !!u.both]; }));
   to.say('girths', girthOf(0.04), girthOf([0.04, 0.02]));
   for (const who of BODIES) to.say(`aids-${who}`, Object.values(AIDS).map((of) => { const a = of(rigOf(who)); return [a.hand, a.how, a.foot, a.tip, a.fwd]; }));
 }

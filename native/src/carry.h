@@ -92,7 +92,7 @@ Opt<Aside> underTails(const CarryId& id);
 inline constexpr const char* ITEM = "item";
 
 /** What hangs on the belt in plain sight and is lifted off it (`CarryInfo.holds` of each): a hand takes these as it takes what is in a pocket. */
-inline constexpr std::string_view HUNG[] = {"canteen", "flashlight", "radio", "keys", "wrench"};
+inline constexpr std::string_view HUNG[] = {"canteen", "flashlight", "radio", "keys", "wrench", "flask"};
 /**
  * What stands in an open sleeve on the belt with its face out (`CarryInfo.holds`): a hand goes in behind it with its
  * back to the body, and has the thing lying on its palm face up when it turns it up before the body. It is worn on
@@ -128,15 +128,23 @@ struct ClipCarry {
   List<CarryId> points;
   /** The kinds of thing (`CarryInfo.holds`) it is for. */
   List<Str> holds;
+  /** The other hand takes one as well, from the same place on its own side, at a mark of its own: a dagger from each hip. */
+  bool both = false;
 };
 /** The same of a baked clip (`clip.userData.carry`, the animation's extras in a file): the one place this body takes it from. */
-struct ClipCarried {
+struct ClipTaken {
   Hand hand = Hand::R;
   CarryId point;
   Str holds;
   /** The outfit the clip was baked for gives that point. False: it goes where such a thing is usually carried. */
   bool given = false;
 };
+struct ClipCarried : ClipTaken {
+  /** And what the other hand takes, of a clip that is for both (`ClipCarry.both`). */
+  Opt<ClipTaken> other{};
+};
+/** What a baked clip's hand takes or puts back at a mark of that hand's. */
+const ClipTaken& carriedBy(const ClipCarried& use, Bone bone);
 
 /** The same place on the other side of the body. */
 CarryId mirrorCarry(const CarryId& id);

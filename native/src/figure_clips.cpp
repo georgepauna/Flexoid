@@ -27,7 +27,7 @@ void Figure::passed(const AnimationAction& action, double from, const Str& name,
 }
 
 void Figure::atMark(const anim::ClipMark& mark, const Str& name, const AnimationClip& clip) {
-  const ClipCarried* use = handling && (mark.kind == "take" || mark.kind == "stow") && clip.userData && clip.userData->carried ? &*clip.userData->carried : nullptr;
+  const ClipTaken* use = handling && (mark.kind == "take" || mark.kind == "stow") && clip.userData && clip.userData->carried ? &carriedBy(*clip.userData->carried, mark.bone) : nullptr;
   // only where the outfit has the place the clip was baked for: elsewhere the hand goes where such a thing usually is, and the thing is yours
   if (const Carry* place = use && use->given ? carry.find(use->point) : nullptr) {
     if (mark.kind == "stow") stow(use->hand, use->point);

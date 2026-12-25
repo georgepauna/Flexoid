@@ -295,6 +295,8 @@ HandUse drunk(HandUse use) { return use.mouth = true, use; }
 HandUse hung(HandUse use) { return use.hangs = true, use; }
 
 /** The long guns whose parts move (`props/guns.h`): held as the `rifle` is. All of them, and those beside the carbine. */
+/** What one hand strikes with. */
+const List<Str> ONE_HANDED = {"sword", "club", "hatchet", "mace", "truncheon", "dagger", "sabre", "machete", "bat", "prybar", "wrench", "hammer", "mallet", "sickle", "torch", "gladius", "stoneaxe", "flintknife", "skinningknife", "handaxe", "katana", "rapier", "warhammer", "cleaver", "cutlass", "scimitar", "throwknife", "arcblade", "shockbaton", "stoneclub", "fryingpan", "rollingpin", "poker", "trowel", "iceaxe", "boltcutters", "geohammer", "billhook", "falchion", "warflail", "morningstar", "chain", "brokenbottle", "boneclub", "obsidianclub", "khopesh", "tomahawk", "throwaxe", "chainblade", "vibroknife", "tennisracket", "golfclub", "hockeystick", "foil", "rugbeater", "kukri", "swordcane"};
 const List<Str> LONG_GUNS = {"carbine", "compactsmg", "lmg", "pumpgun", "marksman"}, OTHER_GUNS(LONG_GUNS.begin() + 1, LONG_GUNS.end());
 List<Str> guns(List<Str> a, const List<Str>& b, const List<Str>& c = {}) { return a.insert(a.end(), b.begin(), b.end()), a.insert(a.end(), c.begin(), c.end()), a; }
 
@@ -313,7 +315,7 @@ Named<HandUses> held() {
   each(List<Str>{"DownFall", "DownAim", "DownFire", "DownDrag", "DownRise", "ReviveTake"}, {.R = of("sidearm", handle("pistol, by its grip"), {"pistol"})});
   return all.take({
     // (a blow is struck with what the fighter has: the thing drawn from the outfit, or the one the game names with `prefer`; none is made unasked)
-    {"Attack", {.R = also(handle("one-handed weapon: sword, club, hand axe, or what is to hand"), {"sword", "club", "hatchet", "mace", "truncheon", "dagger", "sabre", "machete", "bat", "prybar", "wrench", "hammer", "mallet", "sickle", "torch", "gladius", "stoneaxe", "flintknife", "skinningknife", "handaxe", "katana", "rapier", "warhammer", "cleaver", "cutlass", "scimitar", "throwknife", "arcblade", "shockbaton", "stoneclub", "fryingpan", "rollingpin", "poker", "trowel", "iceaxe", "boltcutters", "geohammer", "billhook", "falchion", "warflail", "morningstar", "chain", "brokenbottle", "boneclub", "obsidianclub", "khopesh", "tomahawk", "throwaxe", "chainblade", "vibroknife", "tennisracket", "golfclub", "hockeystick", "foil", "rugbeater", "kukri", "swordcane"})}},
+    {"Attack", {.R = also(handle("one-handed weapon: sword, club, hand axe, or what is to hand"), ONE_HANDED)}},
     {"Slash", {.R = also(handle("blade"), {"sword", "sabre", "machete", "dagger", "sickle", "gladius", "katana", "rapier", "cutlass", "scimitar", "arcblade", "billhook", "ridingcrop", "falchion", "khopesh", "obsidianclub", "chainblade", "vibroknife", "ritualknife", "kukri", "swordcane", "rugbeater"})}},
     {"Stab", {.R = also(handle("blade, or a short spear"), {"gladius", "sword", "dagger", "sabre", "stabspear", "spear", "javelin", "harpoon", "trident", "flintknife", "skinningknife", "rapier", "katana", "halberd", "cutlass", "throwknife", "arcblade", "brokenbottle", "vibroknife", "ritualknife", "glaive", "foil", "kukri", "swordcane", "handdart"})}},
     {"Crack", {.R = of("whip", handle("a whip: its handle in the fist, the thong out past the thumb"), {"chain"})}},
@@ -348,6 +350,11 @@ Named<HandUses> held() {
     {"Strum", {.L = of("lyre", handle("lyre, by the nearer of its two arms: upright against the left of the chest, its strings towards the palm"), {"smallharp"}), .R = second("the strings, plucked with the fingertips")}},
     {"WandCast", {.R = of("wand", handle("wand, by its grip: its tip 27 cm out past the thumb, pointed where the spell goes"), {"pointer"})}},
     {"Umbrella", {.R = of("umbrella", handle("umbrella, by its handle before the chest: the canopy 80 cm up the shaft, over the head"), {"parasol"})}},
+    {"CarryBlade", {.R = also(handle("one-handed weapon, drawn and low"), ONE_HANDED)}},
+    {"CarryShield", {.L = of("shield", handle("shield, by the bar behind its boss: on its arm, the board out to that side"), {"scutum", "kiteshield", "riotshield", "hideshield", "signshield", "buckler", "pavise"})}},
+    {"CarryStaff", {.R = of("staff", handle("staff or pole arm, upright at the side, its foot off the ground"), {"wizardstaff", "spear", "trident", "halberd", "glaive", "javelin", "harpoon", "stabspear", "totemstaff", "boathook"})}},
+    {"CarryGreat", {.L = second("the same haft, a fist nearer its end"), .R = of("greatsword", handle("two-handed weapon, over the shoulder"), {"greataxe", "maul", "sledgehammer", "splittingmaul", "broadaxe", "bat", "boneclub", "obsidianclub", "chainblade"})}},
+    {"CarryCrossbow", {.L = second("its tiller, from below"), .R = of("crossbow", handle("crossbow, by its grip: across the body, its nose down"), {"harpoongun", "handcannon", "matchlock", "blunderbuss"})}},
     {"SpearGuard", {.L = second("spear or staff, the lead fist 46 cm nearer the point"), .R = of("spear", handle("spear or staff, the rear fist a third of the way up the shaft: held level, its point at a chest"), {"staff", "trident", "javelin", "harpoon", "wizardstaff", "halberd", "pike", "glaive", "boathook"})}},
     {"StaffStrike", {.L = second("the same shaft, the lead fist 46 cm nearer the top"), .R = of("staff", handle("staff or pole arm, the rear fist a third of the way up the shaft: its top comes down from over the shoulder onto a head"), {"wizardstaff", "halberd", "spear", "glaive", "totemstaff", "measuringrod"})}},
     {"GreatSlash", {.L = second("the same grip, a fist nearer the pommel"), .R = of("greatsword", handle("two-handed sword or great axe, the fist under the cross: its edge goes round level, at the height of the chest"), {"greataxe", "halberd", "chainblade", "glaive"})}},
@@ -453,15 +460,25 @@ Named<HandUses> held() {
     {"Water", {.R = of("wateringcan", handle("watering can, by the handle at its back"), {"gardenhose"})}},
     {"Gather", {.R = item("what is picked", 0.6, 1.85)}},
     {"PickUp", {.R = item("what is picked up", 0.85)}},
-    {"DrawSword", {.R = since(0.4, handle("sword, from its scabbard"))}},
-    {"SheatheSword", {.R = until(1.46, handle("sword, to its scabbard"))}},
+    {"DrawSword", {.R = since(0.4, handle("sword from its scabbard, or mace from its ring"))}},
+    {"SheatheSword", {.R = until(1.46, handle("sword to its scabbard, or mace to its ring"))}},
     {"DrawDagger", {.R = since(0.34, handle("dagger, from its sheath"))}},
     {"SheatheDagger", {.R = until(1.15, handle("dagger, to its sheath"))}},
     {"DrawPistol", {.L = since(0.75, second("pistol")), .R = since(0.27, handle("pistol, from its holster"))}},
     {"HolsterPistol", {.L = until(0.2, second("pistol")), .R = until(0.86, handle("pistol, to its holster"))}},
     {"DrawBack", {.R = since(0.46, handle("long blade, from across the back"))}},
     {"SheatheBack", {.R = until(1.56, handle("long blade, to its place across the back"))}},
-    {"BeltTake", {.R = since(0.38, handle("what hangs on the belt: canteen, flashlight, radio, keys, wrench"))}},
+    {"DrawDaggers", {.L = since(0.34, handle("dagger, from the sheath on that side")), .R = since(0.34, handle("dagger, from its sheath"))}},
+    {"SheatheDaggers", {.L = until(1.15, handle("dagger, to the sheath on that side")), .R = until(1.15, handle("dagger, to its sheath"))}},
+    {"DrawAxe", {.R = since(0.36, handle("axe, from the ring behind the hip"))}},
+    {"StowAxe", {.R = until(1.2, handle("axe, to the ring behind the hip"))}},
+    {"DrawShield", {.L = since(0.46, handle("shield, from the back, by the bar behind its boss"))}},
+    {"StowShield", {.L = until(1.5, handle("shield, to the back"))}},
+    {"DrawStaff", {.R = since(0.4, handle("staff, from across the back"))}},
+    {"StowStaff", {.R = until(1.4, handle("staff, to its loops across the back"))}},
+    {"DrawCrossbow", {.L = since(1.35, second("its tiller, from below")), .R = since(0.48, handle("crossbow, from the back, by its grip"))}},
+    {"StowCrossbow", {.L = until(0.2, second("its tiller, from below")), .R = until(1.6, handle("crossbow, to the back"))}},
+    {"BeltTake", {.R = since(0.38, handle("what hangs on the belt: canteen, flashlight, radio, keys, wrench, flask"))}},
     {"BeltPut", {.R = until(1.0, handle("what goes back on the belt"))}},
     {"SlateTake", {.R = since(0.5, item("datapad or slate out of its sleeve: on the open hand, its back on the palm, its face to the grip's +Z and its top to +Y, as `TakeNotes` has one"))}},
     {"SlatePut", {.R = until(1.4, item("datapad or slate, back into its sleeve"))}},
@@ -645,7 +662,7 @@ List<ClipMark> mark(const char* kind, Bone bone, std::initializer_list<double> a
  */
 Named<List<List<ClipMark>>> marked() {
   constexpr Marked stepL{"step", LeftFoot}, stepR{"step", RightFoot}, leap{"leap", Hips}, land{"land", Hips}, strike{"strike", RightHand}, kick{"strike", RightFoot}, launch{"launch", RightHand}, struck{"struck", Chest},
-    reach{"reach", RightHand}, reachL{"reach", LeftHand}, release{"release", RightHand}, releaseL{"release", LeftHand}, take{"take", RightHand}, stow{"stow", RightHand};
+    reach{"reach", RightHand}, reachL{"reach", LeftHand}, release{"release", RightHand}, releaseL{"release", LeftHand}, take{"take", RightHand}, takeL{"take", LeftHand}, stow{"stow", RightHand}, stowL{"stow", LeftHand};
   // (both feet together)
   const auto steps = [&](double t) { return List<ClipMark>{{t, "step", LeftFoot}, {t, "step", RightFoot}}; };
   Named<List<List<ClipMark>>> all;
@@ -707,6 +724,16 @@ Named<List<List<ClipMark>>> marked() {
     {"HolsterPistol", {releaseL(0.2), stow(0.86), release(0.98)}},
     {"DrawBack", {reach(0.42), take(0.46)}},
     {"SheatheBack", {stow(1.56), release(1.7)}},
+    {"DrawDaggers", {stepL(0.26), reach(0.3), reachL(0.3), take(0.34), takeL(0.34), stepR(0.8)}},
+    {"SheatheDaggers", {stepR(0.46), stow(1.15), stowL(1.15), release(1.28), releaseL(1.28), stepL(1.5)}},
+    {"DrawAxe", {stepL(0.29), reach(0.32), take(0.36), stepR(0.79)}},
+    {"StowAxe", {stepR(0.88), stow(1.2), release(1.34), stepL(1.6)}},
+    {"DrawShield", {reachL(0.42), takeL(0.46)}},
+    {"StowShield", {stowL(1.5), releaseL(1.66)}},
+    {"DrawStaff", {reach(0.36), take(0.4)}},
+    {"StowStaff", {stow(1.4), release(1.55)}},
+    {"DrawCrossbow", {reach(0.44), take(0.48), reachL(1.35)}},  // the other hand comes to the tiller as the nose comes round
+    {"StowCrossbow", {releaseL(0.2), stow(1.6), release(1.76)}},
     {"BeltTake", {reach(0.34), take(0.38)}},
     {"BeltPut", {stow(1.0), release(1.14)}},
     {"SlateTake", {reach(0.46), take(0.5)}},
@@ -838,12 +865,12 @@ const Named<SeatInfo> SEATS = {
 // Left out: what the trunk or the legs act (Bow, Laugh, Tired, Sad), and what is aimed out of a turned stance
 // (the rifle, Punch, Cast), which points 30 to 40 degrees aside over a body that faces ahead. The pistol keeps its aim.
 const std::pair<const char*, List<const char*>> GESTURES[] = {
-  {"L", {"CheckWatch"}},
-  {"both", {"OpenHand", "SweepBow", "Hack", "Falcon", "HoldRegalia", "PlayTrumpet", "PlayPanpipes", "Game", "Drip", "Protest", "Signal", "FlyKite", "PlayBagpipes", "PlayAccordion", "Dowse", "BlowLeaves"}},
+  {"L", {"CheckWatch", "CarryShield"}},
+  {"both", {"CarryGreat", "CarryCrossbow", "OpenHand", "SweepBow", "Hack", "Falcon", "HoldRegalia", "PlayTrumpet", "PlayPanpipes", "Game", "Drip", "Protest", "Signal", "FlyKite", "PlayBagpipes", "PlayAccordion", "Dowse", "BlowLeaves"}},
   {"R", {"Shake"}},
-  {"R", {"ClaspArm", "TipHat", "FistBump", "FlickSalute", "CarryBody", "Lead", "Wave", "Point", "Salute", "ThumbsUp", "Beckon", "Halt", "HighFive", "Facepalm", "LookAround", "Give", "Take", "Drink", "HoldItem", "RaiseLantern", "CarryHung", "CarryCrook", "CarryShoulder", "HoldTorch", "Umbrella", "RingBell"}},
+  {"R", {"CarryBlade", "CarryStaff", "ClaspArm", "TipHat", "FistBump", "FlickSalute", "CarryBody", "Lead", "Wave", "Point", "Salute", "ThumbsUp", "Beckon", "Halt", "HighFive", "Facepalm", "LookAround", "Give", "Take", "Drink", "HoldItem", "RaiseLantern", "CarryHung", "CarryCrook", "CarryShoulder", "HoldTorch", "Umbrella", "RingBell"}},
   // the trunk goes with the arm that draws: the hand is on the hilt whatever the gait under it does with the body
-  {"upper", {"DrawSword", "SheatheSword", "DrawDagger", "SheatheDagger", "DrawPistol", "HolsterPistol", "DrawBack", "SheatheBack", "BeltTake", "BeltPut", "SlateTake", "SlatePut"}},
+  {"upper", {"DrawSword", "SheatheSword", "DrawDagger", "SheatheDagger", "DrawPistol", "HolsterPistol", "DrawBack", "SheatheBack", "DrawDaggers", "SheatheDaggers", "DrawAxe", "StowAxe", "DrawShield", "StowShield", "DrawStaff", "StowStaff", "DrawCrossbow", "StowCrossbow", "BeltTake", "BeltPut", "SlateTake", "SlatePut"}},
   // and with the arm that has a glass at the eye or a bottle at the lips: the back and the head go with it, and the thing stays where they have it
   {"upper", {"AimGun", "FireGun", "ThrowGun", "RadioGun"}},
   {"upper", {"Spyglass", "ReadGauge", "Swig", "Examine", "Binoculars", "ReadCompass"}},
@@ -896,7 +923,7 @@ Named<ClipDef> filed() {
   all.take({{"Wave", wave()}, {"Dance", dance()}, {"Sit", sit()}, {"Attack", attack()}});
   all["Cheer"] = cheer();
   all["Bow"] = bow();
-  for (const auto table : {GAITS, AFOOT, STORY, MOVES, SOCIAL, CHORES, COMBAT, HANDLE, POCKETS, VIEW, SOLDIER, DOWNED, ROPED, WORKED_CLIPS, AFIELD, COMPANY_CLIPS, HEARTH_CLIPS, TRADE_CLIPS, RITE_CLIPS, ARTS_CLIPS, ALOFT_CLIPS, GREETING_CLIPS, PASTIME_CLIPS}) all.take(table());
+  for (const auto table : {GAITS, AFOOT, STORY, MOVES, SOCIAL, CHORES, COMBAT, WEAPONS, HANDLE, POCKETS, VIEW, SOLDIER, DOWNED, ROPED, WORKED_CLIPS, AFIELD, COMPANY_CLIPS, HEARTH_CLIPS, TRADE_CLIPS, RITE_CLIPS, ARTS_CLIPS, ALOFT_CLIPS, GREETING_CLIPS, PASTIME_CLIPS}) all.take(table());
 
   each(held(), [](ClipDef& d, const HandUses& hands) { d.hands = hands; });
   each(workplaces(), [](ClipDef& d, const List<ClipPlace>& world) { d.world = world; });
@@ -1380,7 +1407,10 @@ ClipPtr bakeClip(const ClipName& name, const Rig& rig, const BakeOptions& o) {
   // a clip that draws or puts away is baked for the place this outfit keeps the thing, or where one is usually kept
   const Opt<Given> use = carry ? clipCarry(*carry, rig, o.kept) : Opt<Given>{};
   Opt<CarryPlace> place;
+  Opt<Given> too;
+  if (use && carry->both) too = clipCarry(mirrorUse(*carry), rig, o.kept);
   if (use) place = CarryPlace{use->kept, rest, o.swept ? underTails(use->kept.id) : Opt<Aside>{}};
+  if (too) place->other = CarryPlace::Other{across(carry->hand), too->kept};
   Solver solver(rig, !still, place);
   for (const Hand h : SIDES) solver.holds[mirror ? across(h) : h] = def.hands[h] && def.hands[h]->grip == "handle";
   const auto swing = hipSwing(def, rig, o.kept);
@@ -1447,7 +1477,9 @@ ClipPtr bakeClip(const ClipName& name, const Rig& rig, const BakeOptions& o) {
       if (aim.firm) firmly(q, hand[side].q.clone().multiply(rest[side].quaternion));
       const double stowed = clamp(aim.stowed, 0, 1);
       if (stowed > 0 && use && frame.carry) {
-        const Threaded lie = threaded(frame.carry->at, frame.carry->q, use->kept.pull, hand[side].at, rig.K);
+        const bool others = too && side != carry->hand;
+        const Placed& own = others ? *frame.carryToo : *frame.carry;
+        const Threaded lie = threaded(own.at, own.q, (others ? *too : *use).kept.pull, hand[side].at, rig.K);
         q.slerp(lie.q, stowed * lie.near);
       }
       if (static_cast<int>(grips[side].size()) <= i) grips[side].resize(i + 1);
@@ -1532,7 +1564,8 @@ ClipPtr bakeClip(const ClipName& name, const Rig& rig, const BakeOptions& o) {
   // and for one that lets go of a thing and has it again, where the hands are then
   if (!data->tossed.empty()) data->ways = tossWays(data->tossed, rig, frames, times, grips, def.duration);
   // and for one that draws or puts away, which place it was given
-  if (carry && use) data->carried = ClipCarried{carry->hand, use->kept.id, use->kept.holds, use->given};
+  if (carry && use) data->carried = ClipCarried{{carry->hand, use->kept.id, use->kept.holds, use->given}};
+  if (too) data->carried->other = ClipTaken{across(carry->hand), too->kept.id, too->kept.holds, too->given};
   clip->userData = data;
   return clip;
 }

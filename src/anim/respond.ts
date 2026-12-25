@@ -166,7 +166,7 @@ const ROWS: Record<ClipName, Row[]> = {
   Slash: armed(1.1, duck),
   Stab: armed(1.15), Lunge: armed(1.5), ShieldBash: at(0.8, struck('Stagger'), struck('Knockdown'), guard('Block'), evade('Dodge')),
   SpearThrust: armed(1.9),
-  ShieldGuard: [], SpearGuard: [], ShieldBlock: [], HoldTorch: [], RaiseLantern: [], Umbrella: [], Strum: [],
+  CarryBlade: [], CarryShield: [], CarryStaff: [], CarryGreat: [], CarryCrossbow: [], ShieldGuard: [], SpearGuard: [], ShieldBlock: [], HoldTorch: [], RaiseLantern: [], Umbrella: [], Strum: [],
   StaffStrike: armed(1.9, duck),
   Crack: at(2.6, struck('Hit'), struck('HitHead', 'Head'), answer('Startled', 1), answer('Scared', 1), evade('Dodge'), duck),
   GreatSlash: armed(1.7, duck),
@@ -201,7 +201,7 @@ const ROWS: Record<ClipName, Row[]> = {
 
   // from where the body keeps things, and back
   DrawCut: at(1.15, struck('HitGut', 'Hips'), struck('Hit', 'Chest'), struck('Knockdown', 'Chest'), evade('Stagger'), guard('Parry')),
-  DrawSword: [], SheatheSword: [], DrawDagger: [], SheatheDagger: [], DrawPistol: [], HolsterPistol: [], DrawBack: [], SheatheBack: [], BeltTake: [], BeltPut: [], SlateTake: [], SlatePut: [],
+  DrawSword: [], SheatheSword: [], DrawDagger: [], SheatheDagger: [], DrawPistol: [], HolsterPistol: [], DrawBack: [], SheatheBack: [], DrawDaggers: [], SheatheDaggers: [], DrawAxe: [], StowAxe: [], DrawShield: [], StowShield: [], DrawStaff: [], StowStaff: [], DrawCrossbow: [], StowCrossbow: [], BeltTake: [], BeltPut: [], SlateTake: [], SlatePut: [],
   HoldItem: [], PocketTake: [], PocketPut: [], BackPocketTake: [], BackPocketPut: [], BreastPocketTake: [], BreastPocketPut: [], CoatPocketTake: [], CoatPocketPut: [],
   PouchTake: [], PouchPut: [], BagTake: [], BagPut: [], PackTake: [], PackPut: [],
 };

@@ -112,7 +112,7 @@ export function torsoSkin(c: Ctx): (p: Vector3) => Skin {
  * A strap slung from the right shoulder to the left hip and round the back,
  * with a buckle on the chest: what quivers, scabbards and shields hang from.
  */
-export function baldric(c: Ctx, channel: string, metal: string, halfW = 0.015): void {
+export function baldric(c: Ctx, channel: string, metal: string, halfW = 0.015): (th: number) => Pt {
   const d = c.d;
   const gap = topGap(c) + (c.has('cape') ? 0.016 : 0.003);
   const th0 = 172 * DEG;
@@ -132,6 +132,7 @@ export function baldric(c: Ctx, channel: string, metal: string, halfW = 0.015): 
   const keeper = at(FRONT + 2 * DEG);
   const side = new Vector3().crossVectors(along, keeper.n).normalize();
   sweep(c.m(channel), [keeper.p.clone().addScaledVector(side, halfW + 0.001), keeper.p.clone().addScaledVector(keeper.n, 0.005), keeper.p.clone().addScaledVector(side, -halfW - 0.001)], 0.0028, c.rigid('Chest'), { cols: 5 });
+  return at;
 }
 
 /** Local frame of something lying diagonally across the back: +Y runs up towards the right shoulder. */
@@ -518,6 +519,7 @@ registerPart({
   slot: 'back',
   ...filed('ancient | medieval europe norse'),
   label: 'Round shield',
+  keeps: { backL: 'shield' },
   channels: {
     main: { label: 'Face', color: '#2f4f7a' },
     accent: { label: 'Quarters', color: '#d9c27a' },
@@ -526,42 +528,46 @@ registerPart({
     strap: { label: 'Straps', color: '#3d2716', kind: 'leather' },
   },
   build(c) {
-    const chest = c.rigid('Chest');
     baldric(c, 'strap', 'rim', 0.017);
     const R = 0.255 * Math.min(1.15, backScale(c));
-    // +Y of the lathe points away from the body; the shield leans with the strap
-    const M = xf([0.005, c.d.chestY + 0.015, -(stand(c) + 0.03)], [-90 * DEG, 0, 0]).multiply(xf([0, 0, 0], [0, 12 * DEG, 0]));
-    const face = (r: number) => 0.008 + 0.036 * (1 - (r / R) * (r / R));
-    const steps = [0.2, 0.38, 0.56, 0.72, 0.86, 0.94];
-    // boards behind, painted face in front
-    lathe(c.m('back'), [[0, face(0) - 0.012] as [number, number], ...steps.map((f) => [f * R, face(f * R) - 0.012] as [number, number])], M, chest, { cols: 28 });
-    lathe(c.m('main'), [...steps.slice().reverse().map((f) => [f * R, face(f * R)] as [number, number]), [0.05, face(0.05)] as [number, number]], M, chest, { cols: 28 });
-    for (const a of [0, 180]) {
-      lathe(c.m('accent'), [[0.925 * R, face(0.925 * R) + 0.0012], ...[0.72, 0.5, 0.3].map((f) => [f * R, face(f * R) + 0.0012] as [number, number]), [0.062, face(0.062) + 0.0012]], M, chest, { cols: 8, arc: [a * DEG, (a + 90) * DEG] });
-    }
-    // iron rim, riveted through
-    const yo = face(0.93 * R);
-    lathe(c.m('rim'), [[0.92 * R, yo - 0.0135], [0.97 * R, yo - 0.016], [R + 0.004, yo - 0.011], [R + 0.005, yo - 0.004], [R + 0.002, yo + 0.002], [0.97 * R, yo + 0.004], [0.925 * R, yo + 0.0035], [0.925 * R, yo]], M, chest, { cols: 28 });
-    for (let i = 0; i < 12; i++) {
-      const a = ((i + 0.5) / 12) * TAU;
-      ball(c.m('rim'), M.clone().multiply(xf([Math.cos(a) * 0.958 * R, yo + 0.004, Math.sin(a) * 0.958 * R], [0, 0, 0], [0.006, 0.0035, 0.006])), chest, { rows: 4, cols: 6 });
-    }
-    // boss: a flanged dome over the grip
-    const y0 = face(0.06);
-    lathe(c.m('rim'), [[0.072, y0 - 0.002], [0.074, y0 + 0.004], [0.058, y0 + 0.006], [0.054, y0 + 0.012], [0.05, y0 + 0.03], [0.038, y0 + 0.046], [0.02, y0 + 0.055], [0, y0 + 0.058]], M, chest, { cols: 16 });
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * TAU + 0.6;
-      ball(c.m('rim'), M.clone().multiply(xf([Math.cos(a) * 0.066, y0 + 0.006, Math.sin(a) * 0.066], [0, 0, 0], [0.0045, 0.003, 0.0045])), chest, { rows: 4, cols: 6 });
-    }
-    // arm straps on the inside
-    for (const x of [-0.07, 0.085]) {
-      const pts: Vector3[] = [];
-      for (let i = 0; i <= 6; i++) {
-        const u = i / 6;
-        const z = lerp(-0.075, 0.075, u);
-        pts.push(new Vector3(x, face(hyp(x, z)) - 0.013 - 0.012 * Math.sin(Math.PI * u), z).applyMatrix4(M));
+    // +Y of the lathe points away from the body; the shield leans with the strap, and stands off the back by the hand that goes to its bar
+    const M = xf([0.02, c.d.chestY - 0.07, -(stand(c) + 0.042)], [-90 * DEG, 0, 0]).multiply(xf([0, 0, 0], [0, 12 * DEG, 0]));
+    c.keep('backL', { bone: 'BackGear', at: new Vector3(0, -0.028, 0).applyMatrix4(M), y: new Vector3(0, 0, -1).transformDirection(M), z: new Vector3(0, 1, 0).transformDirection(M), pull: [0, 0, 0.09] }, () => {
+      const chest = c.rigid('BackGear');
+      const face = (r: number) => 0.008 + 0.036 * (1 - (r / R) * (r / R));
+      const steps = [0.2, 0.38, 0.56, 0.72, 0.86, 0.94];
+      // boards behind, painted face in front
+      lathe(c.m('back'), [[0, face(0) - 0.012] as [number, number], ...steps.map((f) => [f * R, face(f * R) - 0.012] as [number, number])], M, chest, { cols: 28 });
+      lathe(c.m('main'), [...steps.slice().reverse().map((f) => [f * R, face(f * R)] as [number, number]), [0.05, face(0.05)] as [number, number]], M, chest, { cols: 28 });
+      for (const a of [0, 180]) {
+        lathe(c.m('accent'), [[0.925 * R, face(0.925 * R) + 0.0012], ...[0.72, 0.5, 0.3].map((f) => [f * R, face(f * R) + 0.0012] as [number, number]), [0.062, face(0.062) + 0.0012]], M, chest, { cols: 8, arc: [a * DEG, (a + 90) * DEG] });
       }
-      sweep(c.m('strap'), pts, (): [number, number] => [0.012, 0.0028], chest, { cols: 6, caps: true, up: new Vector3(1, 0, 0) });
-    }
+      // iron rim, riveted through
+      const yo = face(0.93 * R);
+      lathe(c.m('rim'), [[0.92 * R, yo - 0.0135], [0.97 * R, yo - 0.016], [R + 0.004, yo - 0.011], [R + 0.005, yo - 0.004], [R + 0.002, yo + 0.002], [0.97 * R, yo + 0.004], [0.925 * R, yo + 0.0035], [0.925 * R, yo]], M, chest, { cols: 28 });
+      for (let i = 0; i < 12; i++) {
+        const a = ((i + 0.5) / 12) * TAU;
+        ball(c.m('rim'), M.clone().multiply(xf([Math.cos(a) * 0.958 * R, yo + 0.004, Math.sin(a) * 0.958 * R], [0, 0, 0], [0.006, 0.0035, 0.006])), chest, { rows: 4, cols: 6 });
+      }
+      // boss: a flanged dome over the grip
+      const y0 = face(0.06);
+      lathe(c.m('rim'), [[0.072, y0 - 0.002], [0.074, y0 + 0.004], [0.058, y0 + 0.006], [0.054, y0 + 0.012], [0.05, y0 + 0.03], [0.038, y0 + 0.046], [0.02, y0 + 0.055], [0, y0 + 0.058]], M, chest, { cols: 16 });
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * TAU + 0.6;
+        ball(c.m('rim'), M.clone().multiply(xf([Math.cos(a) * 0.066, y0 + 0.006, Math.sin(a) * 0.066], [0, 0, 0], [0.0045, 0.003, 0.0045])), chest, { rows: 4, cols: 6 });
+      }
+      // arm straps on the inside
+      for (const x of [-0.07, 0.085]) {
+        const pts: Vector3[] = [];
+        for (let i = 0; i <= 6; i++) {
+          const u = i / 6;
+          const z = lerp(-0.075, 0.075, u);
+          pts.push(new Vector3(x, face(hyp(x, z)) - 0.013 - 0.012 * Math.sin(Math.PI * u), z).applyMatrix4(M));
+        }
+        sweep(c.m('strap'), pts, (): [number, number] => [0.012, 0.0028], chest, { cols: 6, caps: true, up: new Vector3(1, 0, 0) });
+      }
+      // and the bar behind the boss, which the fist goes round
+      sweep(c.m('back'), [[face(0.1) - 0.014, 0.1], [-0.026, 0.062], [-0.028, 0], [-0.026, -0.062], [face(0.1) - 0.014, -0.1]].map(([y, z]) => new Vector3(0, y, z).applyMatrix4(M)), 0.0115, chest, { cols: 6, caps: true });
+    });
   },
 });

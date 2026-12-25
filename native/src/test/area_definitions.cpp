@@ -198,7 +198,7 @@ void tell(Told& t, const Str& at, const anim::ClipToss::Flight& f) { In{t, at}("
 void tell(Told& t, const Str& at, const anim::ClipToss& c) { In{t, at}("prop", c.prop)("also", c.also)("hand", c.hand)("ways", c.ways); }
 void tell(Told& t, const Str& at, const anim::ClipInfo::Borne& b) { In{t, at}("prop", b.prop)("bone", b.bone)("spot", b.spot)("at", b.at)("up", b.up)("fwd", b.fwd)("hangs", b.hangs); }
 void tell(Told& t, const Str& at, const anim::ClipMark& m) { In{t, at}("t", m.t)("kind", m.kind)("bone", m.bone); }
-void tell(Told& t, const Str& at, const ClipCarry& c) { In{t, at}("hand", c.hand)("points", c.points)("holds", c.holds); }
+void tell(Told& t, const Str& at, const ClipCarry& c) { In{t, at}("hand", c.hand)("points", c.points)("holds", c.holds)("both", c.both); }
 void tell(Told& t, const Str& at, const FaceKey& k) { In{t, at}("t", k.t)("face", k.face)("amount", k.amount)("look", k.look)("dart", k.dart)("talk", k.talk)("blink", k.blink)("ease", k.ease); }
 void tell(Told& t, const Str& at, const FaceTrack& f) { In{t, at}("keys", f.keys)("rounds", f.rounds); }
 void tell(Told& t, const Str& at, const anim::ClipInfo& c) {

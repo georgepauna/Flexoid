@@ -241,7 +241,7 @@ void fighting(Written& r) {
   r["Lunge"] = armed(1.5);
   r["ShieldBash"] = at(0.8, {struck("Stagger"), struck("Knockdown"), guard("Block"), evade("Dodge")});
   r["SpearThrust"] = armed(1.9);
-  r.none({"ShieldGuard", "SpearGuard", "ShieldBlock", "HoldTorch", "RaiseLantern", "Umbrella", "Strum"});
+  r.none({"CarryBlade", "CarryShield", "CarryStaff", "CarryGreat", "CarryCrossbow", "ShieldGuard", "SpearGuard", "ShieldBlock", "HoldTorch", "RaiseLantern", "Umbrella", "Strum"});
   r["StaffStrike"] = armed(1.9, {duck});
   r["Crack"] = at(2.6, {struck("Hit"), struck("HitHead", Head), answer("Startled", 1), answer("Scared", 1), evade("Dodge"), duck});
   r["GreatSlash"] = armed(1.7, {duck});
@@ -293,7 +293,7 @@ void fromAfar(Written& r) {
 
   // from where the body keeps things, and back
   r["DrawCut"] = at(1.15, {struck("HitGut", Hips), struck("Hit", Chest), struck("Knockdown", Chest), evade("Stagger"), guard("Parry")});
-  r.none({"DrawSword", "SheatheSword", "DrawDagger", "SheatheDagger", "DrawPistol", "HolsterPistol", "DrawBack", "SheatheBack", "BeltTake", "BeltPut", "SlateTake", "SlatePut"});
+  r.none({"DrawSword", "SheatheSword", "DrawDagger", "SheatheDagger", "DrawPistol", "HolsterPistol", "DrawBack", "SheatheBack", "DrawDaggers", "SheatheDaggers", "DrawAxe", "StowAxe", "DrawShield", "StowShield", "DrawStaff", "StowStaff", "DrawCrossbow", "StowCrossbow", "BeltTake", "BeltPut", "SlateTake", "SlatePut"});
   r.none({"HoldItem", "PocketTake", "PocketPut", "BackPocketTake", "BackPocketPut", "BreastPocketTake", "BreastPocketPut", "CoatPocketTake", "CoatPocketPut"});
   r.none({"PouchTake", "PouchPut", "BagTake", "BagPut", "PackTake", "PackPut"});
 }

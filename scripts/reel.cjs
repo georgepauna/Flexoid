@@ -1,4 +1,5 @@
-// Dev tool: node scripts/reel.cjs outdir [clips|group:Work|all] [--yaw 30,90] [--config Scrapper] [--n 12] [--rows 6] [--w 130] [--h 190] [--dist 4.2] [--y 0.85]
+// Dev tool: node scripts/reel.cjs outdir [clips|group:Work|all] [--yaw 30,90] [--config Scrapper] [--n 12] [--rows 6] [--w 130] [--h 190] [--dist 4.2] [--y 0.85] [--over CarryBlade,CarryShield] [--prefer sword]
+// `--over`: gestures laid over each clip, with their things in the hands; `--prefer`: what a hand has, where a clip leaves the choice.
 // Strips of clips, a sheet for every few of them (needs `npm run dev` running; PORT=5181 for another port). See demo/reel.ts.
 const { chromium } = require('playwright');
 const { mkdirSync } = require('node:fs');
@@ -18,7 +19,7 @@ const { mkdirSync } = require('node:fs');
   const config = (opt.config ?? 'Scrapper').startsWith('{') ? JSON.parse(opt.config) : opt.config ?? 'Scrapper';
   for (let i = 0; i < clips.length; i += rows) {
     const some = clips.slice(i, i + rows), name = clips.length > rows ? `${String(i / rows).padStart(2, '0')}` : opt.name ?? 'reel';
-    await page.evaluate((r) => (window.unlabel(), window.reel(r)), { clips: some, yaw, config, n, w, h, dist: num('dist', 4.2), y: num('y', 0.85) });
+    await page.evaluate((r) => (window.unlabel(), window.reel(r)), { clips: some, yaw, config, n, w, h, dist: num('dist', 4.2), y: num('y', 0.85), over: opt.over?.split(','), prefer: opt.prefer?.split(',') });
     await page.setViewportSize({ width: n * w, height: some.length * yaw.length * h });
     await page.screenshot({ path: `${out}/${name}.png` });
     console.log(name, some.join(' '));

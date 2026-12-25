@@ -109,7 +109,7 @@ export function underTails(id: CarryId): Aside | undefined {
 export const ITEM = 'item';
 
 /** What hangs on the belt in plain sight and is lifted off it (`CarryInfo.holds` of each): a hand takes these as it takes what is in a pocket. */
-export const HUNG = ['canteen', 'flashlight', 'radio', 'keys', 'wrench'];
+export const HUNG = ['canteen', 'flashlight', 'radio', 'keys', 'wrench', 'flask'];
 /**
  * What stands in an open sleeve on the belt with its face out (`CarryInfo.holds`): a hand goes in behind it with its
  * back to the body, and has the thing lying on its palm face up when it turns it up before the body. It is worn on
@@ -139,6 +139,8 @@ export interface ClipCarry {
   points: CarryId[];
   /** The kinds of thing (`CarryInfo.holds`) it is for. */
   holds: string[];
+  /** The other hand takes one as well, from the same place on its own side, at a mark of its own: a dagger from each hip. */
+  both?: true;
 }
 /** The same of a baked clip (`clip.userData.carry`, the animation's extras in a file): the one place this body takes it from. */
 export interface ClipCarried {
@@ -147,7 +149,11 @@ export interface ClipCarried {
   holds: string;
   /** The outfit the clip was baked for gives that point. False: it goes where such a thing is usually carried. */
   given: boolean;
+  /** And what the other hand takes, of a clip that is for both (`ClipCarry.both`). */
+  other?: Omit<ClipCarried, 'other'>;
 }
+/** What a baked clip's hand takes or puts back at a mark of that hand's. */
+export const carriedBy = (use: ClipCarried | undefined, bone: string): ClipCarried | undefined => (use?.other && bone.startsWith(use.other.hand === 'L' ? 'Left' : 'Right') ? use.other : use);
 
 const swap = (s: string, a: string, b: string) => (s.startsWith(a) ? b + s.slice(a.length) : s.startsWith(b) ? a + s.slice(b.length) : s);
 /** The same place on the other side of the body. */

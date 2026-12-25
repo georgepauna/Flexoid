@@ -7,6 +7,7 @@
 #include "../carry.h"
 #include "../config.h"
 #include "../core/prims.h"
+#include "../props/index.h"
 #include "back.h"
 #include "boots.h"
 #include "bottoms.h"
@@ -158,6 +159,8 @@ struct SheathOpts {
   /** The carry point this sheath is, on the bone it hangs from: the blade is then the thing kept there. */
   Str keep = {};
   Bone bone = Hips;
+  /** It is the left hand's: the blade faces the other way in it. */
+  bool left = false;
 };
 /** Points for hanging it, and across the flat of the blade. */
 struct Sheathed { Vec3 mouth, band, wide; };
@@ -194,7 +197,7 @@ Sheathed sheathed(Ctx& c, const Str& sheath, const Str& metal, const Str& grip, 
     constexpr double taper[] = {1, 0.86, 0.66, 0.08};
     if (!c.alone.empty()) sweep(c.m(metal), {P(-0.008), P(len * 0.45), P(len * 0.82), P(len * 0.95)}, [&](double f) { return Girth(w * 0.76 * taper[toInt(round(f * 3))], th * (0.34 - 0.14 * f)); }, skin, {.cols = 4, .caps = true, .up = wide});
   };
-  if (!o.keep.empty()) c.keep(o.keep, {.bone = o.bone, .at = P(-0.018 - o.grip / 2), .y = dir, .z = wide, .pull = {0, -len, 0}}, o.empty ? Fn<void(const Mat4&)>() : Fn<void(const Mat4&)>(hilt));
+  if (!o.keep.empty()) c.keep(o.keep, {.bone = o.bone, .at = P(-0.018 - o.grip / 2), .y = dir, .z = o.left ? wide.clone().negate() : wide, .pull = {0, -len, 0}}, o.empty ? Fn<void(const Mat4&)>() : Fn<void(const Mat4&)>(hilt));
   else if (!o.empty) hilt();
   return {P(len * 0.035, th), P(bandAt, th), wide};
 }
@@ -2284,6 +2287,18 @@ const List<List<V2>> FLASKS = [] {
   return all;
 }();
 
+/** A steel ring that stands out of a leather frog and is open to the outside: what a haft hangs in by its head, or by its grip. */
+void openRing(Ctx& c, const Str& channel, const Vec3& at, const Vec3& side, const Vec3& out, double r, const Skin& skin) {
+  List<Vec3> ring;
+  for (int i = 0; i <= 10; i++) {
+    const double a = (0.31 + (i / 10.0) * 0.88) * TAU;
+    ring.push_back(at.clone().addScaledVector(side, cos(a) * r).addScaledVector(out, sin(a) * r * 1.15));
+  }
+  sweep(c.m(channel), ring, 0.0026, skin, {.cols = 5, .caps = true});
+}
+/** How big a hand's things are made for this body (`drawProp`). */
+double handed(const Ctx& c) { return c.d.handLen / (0.172 * 1.27); }
+
 void onTheHip() {
   registerPart({
     .id = "scabbard",
@@ -2343,6 +2358,119 @@ void onTheHip() {
       dropStrap(c, "strap", a.p, h.mouth, out, sk, 0.011);
       // a frog round the sheath
       sweep(c.m("strap"), {h.band.clone().addScaledVector(h.wide, -0.017), h.band.clone().addScaledVector(out, 0.003), h.band.clone().addScaledVector(h.wide, 0.017)}, Girth(0.009, 0.002), sk, {.cols = 4, .up = dir});
+    },
+  });
+
+  registerPart({
+    .id = "daggers",
+    .slot = "hip",
+    .filed = filed("ancient medieval-sail fantasy"),
+    .label = "Two daggers",
+    .keeps = {{"hipL", "dagger"}, {"hipR", "dagger"}},
+    .channels = {
+      {"strap", {.label = "Belt & frogs", .color = "#33261c", .kind = "leather"}},
+      {"sheath", {.label = "Sheaths", .color = "#4a2a26", .kind = "leather"}},
+      {"metal", {.label = "Fittings & hilts", .color = "#a9adb2", .kind = "metal"}},
+      {"grip", {.label = "Grips", .color = "#1f1a17", .kind = "leather"}},
+    },
+    .build = [](Ctx& c) {
+      const BeltAt at = hipHang(c, "strap", PI / 2, 0.012);
+      const Skin& sk = c.rigid(Hips);
+      // one to a hip, each hung for the hand of its own side as the single one is
+      for (const double s : {-1.0, 1.0}) {
+        const bool right = s < 0;
+        const double th = right ? PI - 52 * DEG : 52 * DEG;
+        const Pt top = hung(c, at, th, -0.03, 0.016);
+        const Vec3 dir = Vec3(0.08 * s, -0.9, -0.42).normalize(), out = top.n.clone().setY(0).normalize();
+        // (a torn pair has lost the one of the left hand)
+        const Sheathed h = sheathed(c, "sheath", "metal", "grip", {.top = top.p, .dir = dir, .out = out, .len = 0.23, .w = 0.019, .grip = 0.075, .guard = 0.04, .skin = sk, .empty = c.torn() && !right, .noChape = c.ragged() && right, .keep = right ? "hipR" : "hipL", .left = !right});
+        const Pt a = hanger(c, "strap", at, th - 0.02 * s, 0.012);
+        dropStrap(c, "strap", a.p, h.mouth, out, sk, 0.011);
+        sweep(c.m("strap"), {h.band.clone().addScaledVector(h.wide, -0.017), h.band.clone().addScaledVector(out, 0.003), h.band.clone().addScaledVector(h.wide, 0.017)}, Girth(0.009, 0.002), sk, {.cols = 4, .up = dir});
+      }
+    },
+  });
+
+  registerPart({
+    .id = "hatchet",
+    .slot = "hip",
+    .filed = filed("ancient medieval-sail wasteland"),
+    .label = "Axe in a belt ring",
+    .keeps = {{"hipR", "axe"}},
+    .channels = {
+      {"strap", {.label = "Belt & frog", .color = "#3b2b1f", .kind = "leather"}},
+      {"ring", {.label = "Ring", .color = "#8f9296", .kind = "metal"}},
+      {"handle", {.label = "Haft", .color = "#8a6238", .kind = "plastic"}},
+      {"head", {.label = "Head", .color = "#565b61", .kind = "metal"}},
+      {"edge", {.label = "Edge", .color = "#c9d0d4", .kind = "metal"}},
+    },
+    .build = [](Ctx& c) {
+      const BeltAt at = hipHang(c, "strap", PI, 0.02);
+      constexpr double th = 222 * DEG;
+      const Skin &held = c.rigid(Hips), &sk = c.rigid(RightHipGear);
+      // behind the hip, where a swinging arm passes clear of it: a frog on the belt with a ring standing out of it, the axe in it by its head
+      const Pt a = hanger(c, "strap", at, th, 0.017);
+      const Vec3 out = a.n.clone().setY(0).normalize(), side = Vec3().crossVectors(Y, out);
+      const Vec3 top = hung(c, at, th, -0.032, 0.03).p;
+      const Vec3 lug = top.clone().addScaledVector(out, -0.017);
+      dropStrap(c, "strap", a.p, lug, out, held, 0.017);
+      openRing(c, "ring", top, side, out, 0.0165, held);
+      const Vec3 z = side.clone().multiplyScalar(side.z > 0 ? 1 : -1);
+      if (c.torn()) {
+        c.keep("hipR", {.bone = RightHipGear, .at = top.clone().add(Vec3(0, -0.187, 0)), .y = Y, .z = z, .pull = {0, 0.012, 0}});
+        return;
+      }
+      // it hangs plumb but for what the hip under it pushes it out; its edge to the front, as a fist that lies on it from outside has it
+      const double lean = max(0, atan2(hung(c, at, th, -0.2, 0.016).p.sub(top).dot(out), 0.154));
+      const Vec3 up = Vec3(0, cos(lean), 0).addScaledVector(out, -sin(lean));
+      const double off = Vec3().crossVectors(up, z).dot(out) > 0 ? 1 : -1;
+      // taken some way up its haft, which is as low as a short arm gets
+      constexpr double choke = 0.13;
+      c.keep("hipR", {.bone = RightHipGear, .at = top.clone().addScaledVector(up, choke - 0.272), .y = up, .z = z, .pull = {0.05 * off, 0.02, 0}}, [&](const Mat4& m) {
+        props::drawProp("hatchet", m.clone().multiply(Mat4().makeTranslation(0, -choke, 0)), sk, [&](const Str& ch) -> Sink& { return c.m(ch); }, {.hand = handed(c), .worn = c.ragged() ? 2 : 1});
+      });
+    },
+  });
+
+  registerPart({
+    .id = "mace",
+    .slot = "hip",
+    .filed = filed("ancient medieval renaissance"),
+    .label = "Mace at the hip",
+    .keeps = {{"hipL", "mace"}},
+    .channels = {
+      {"strap", {.label = "Belt & hanger", .color = "#3b2b1f", .kind = "leather"}},
+      {"ring", {.label = "Ring", .color = "#9a9da3", .kind = "metal"}},
+      {"handle", {.label = "Haft", .color = "#5e4027", .kind = "plastic"}},
+      {"head", {.label = "Head", .color = "#565b61", .kind = "metal"}},
+      {"trim", {.label = "Bands", .color = "#9aa1a6", .kind = "metal"}},
+      {"grip", {.label = "Grip", .color = "#3f2c20", .kind = "leather"}},
+    },
+    .build = [](Ctx& c) {
+      const BeltAt at = hipHang(c, "strap", 0, 0.03);
+      const Skin &hips = c.rigid(Hips), &sk = c.rigid(LeftHipGear);
+      // head down at the left hip, where a sword would be and drawn as one: its grip stands in a ring that is open to the outside
+      const Pt top = hung(c, at, 22 * DEG, -0.06, 0.034);
+      Vec3 dir = Vec3(0.13, -0.9, -0.4).normalize();
+      const Vec3 out = Vec3(1, 0.05, 0.1).normalize();
+      // (and further out over a hip that is wider below)
+      double wider = 0;
+      for (const double down : {0.1, 0.18, 0.28}) {
+        const Vec3 p = top.p.clone().addScaledVector(dir, down);
+        const double a = atan2(p.z, p.x);
+        const Vec3 q = hung(c, at, a, p.y - at(a, 0, 0).p.y, 0.02).p;
+        wider = max(wider, (hyp(q.x, q.z) - hyp(p.x, p.z)) / down);
+      }
+      dir.setX(dir.x + wider).normalize();
+      const Vec3 wide = Vec3().crossVectors(dir, out).normalize(), flat = Vec3().crossVectors(wide, dir).normalize();
+      openRing(c, "ring", top.p, wide, flat, 0.0185, sk);
+      const auto half = [&](const Vec3&, double f) { return f < 0.5 ? hips : sk; };
+      for (const V2& way : {V2{40, -1}, V2{4, 1}}) {
+        const Pt a = hanger(c, "strap", at, way[0] * DEG);
+        dropStrap(c, "strap", a.p, top.p.clone().addScaledVector(wide, 0.0185 * way[1] * (wide.z > 0 ? -1 : 1)).addScaledVector(flat, -0.006), out, half);
+      }
+      const auto drawn = [&](const Mat4& m) { props::drawProp("mace", m, sk, [&](const Str& ch) -> Sink& { return c.m(ch); }, {.hand = handed(c), .worn = c.ragged() ? 2 : 1}); };
+      c.keep("hipL", {.bone = LeftHipGear, .at = top.p.clone().addScaledVector(dir, -0.082), .y = dir, .z = wide, .pull = {0.05 * sign(Vec3().crossVectors(dir, wide).dot(out)), -0.05, 0}}, c.torn() ? Fn<void(const Mat4&)>() : Fn<void(const Mat4&)>(drawn));
     },
   });
 
@@ -2442,6 +2570,7 @@ void onTheHip() {
     .slot = "hip",
     .filed = filed("medieval renaissance fantasy"),
     .label = "Potion flasks",
+    .keeps = {{"hipL", "flask"}},
     .channels = {
       {"strap", {.label = "Belt & loops", .color = "#3b2b1f", .kind = "leather"}},
       {"glass", {.label = "Glass", .color = "#d6e6e2", .kind = "glass", .opacity = 0.38}},
@@ -2452,7 +2581,9 @@ void onTheHip() {
     },
     .build = [](Ctx& c) {
       const BeltAt at = hipHang(c, "strap", 50 * DEG, 0.03);
-      const Skin& hips = c.rigid(LeftBelt);
+      // on the bone what hangs at this hip swings on, as the one that is taken is; the first of them is the hindmost, which a hand that hangs is nearest to
+      const Skin &belt = c.rigid(Hips), &hips = c.rigid(LeftHipGear);
+      const auto half = [&](const Vec3&, double f) { return f < 0.5 ? belt : hips; };
       constexpr const char* liquids[] = {"red", "green", "blue"};
       constexpr double full[] = {0.52, 0.62, 0.7};
       for (int i = 0; i < 3; i++) {
@@ -2467,28 +2598,37 @@ void onTheHip() {
         // the loop round the neck of the flask, and its strap up to the belt
         lathe(c.m("strap"), {{neckR + 0.0008, neckY}, {neckR + 0.0038, neckY}, {neckR + 0.0038, neckY + 0.008}, {neckR + 0.0008, neckY + 0.008}}, m, hips, {.cols = 10});
         const Vec3 out = hook.n.clone().setY(0).normalize();
-        dropStrap(c, "strap", hook.p, p.clone().add(Vec3(0, neckY + 0.004, 0)).addScaledVector(out, -neckR - 0.002), out, belted(c, LeftBelt, hook.p.y), 0.005);
+        dropStrap(c, "strap", hook.p, p.clone().add(Vec3(0, neckY + 0.004, 0)).addScaledVector(out, -neckR - 0.002), out, half, 0.005);
         // a torn set has lost its last flask: only the loop is left
         if (c.torn() && i == 2) continue;
-        List<V2> glass = prof;
-        glass.push_back({0, lip[1]});
-        lathe(c.m("glass"), glass, m, hips, {.cols = 14});
-        lathe(c.m("cork"), {{lip[0] * 0.8, lip[1] - 0.004}, {lip[0] * 0.92, lip[1] + 0.009}, {0, lip[1] + 0.0095}}, m, hips, {.cols = 8});
-        if (c.ragged() && i == 1) continue;
-        // the potion: the same outline, a little smaller, up to the shoulder of the bottle
-        const double fill = lerp(prof[0][1], lip[1], full[i]);
-        List<V2> liquid;
-        for (int j = 0; j < n; j++) {
-          const auto [r, y] = prof[j];
-          if (y >= fill) {
-            const auto [r0, y0] = prof[j - 1];
-            liquid.push_back({lerp(r0, r, (fill - y0) / (y - y0)) * 0.84, fill});
-            break;
+        const auto flask = [&] {
+          List<V2> glass = prof;
+          glass.push_back({0, lip[1]});
+          lathe(c.m("glass"), glass, m, hips, {.cols = 14});
+          lathe(c.m("cork"), {{lip[0] * 0.8, lip[1] - 0.004}, {lip[0] * 0.92, lip[1] + 0.009}, {0, lip[1] + 0.0095}}, m, hips, {.cols = 8});
+          if (c.ragged() && i == 1) return;
+          // the potion: the same outline, a little smaller, up to the shoulder of the bottle
+          const double fill = lerp(prof[0][1], lip[1], full[i]);
+          List<V2> liquid;
+          for (int j = 0; j < n; j++) {
+            const auto [r, y] = prof[j];
+            if (y >= fill) {
+              const auto [r0, y0] = prof[j - 1];
+              liquid.push_back({lerp(r0, r, (fill - y0) / (y - y0)) * 0.84, fill});
+              break;
+            }
+            liquid.push_back({r * 0.84, j == 0 ? y + 0.002 : y});
           }
-          liquid.push_back({r * 0.84, j == 0 ? y + 0.002 : y});
+          liquid.push_back({0, fill});
+          lathe(c.m(liquids[i]), liquid, m, hips, {.cols = 12});
+        };
+        if (i) {
+          flask();
+          continue;
         }
-        liquid.push_back({0, fill});
-        lathe(c.m(liquids[i]), liquid, m, hips, {.cols = 12});
+        // held by its belly, its mouth up past the thumb, and slipped down out of its loop
+        const Vec3 away = p.clone().setY(0).normalize(), fwd = Vec3().crossVectors(Y, away);
+        c.keep("hipL", {.bone = LeftHipGear, .at = p.clone().add(Vec3(0, -0.008, 0)), .y = Y, .z = fwd.clone().multiplyScalar(fwd.z > 0 ? 1 : -1), .pull = {0, -0.035, 0}}, [&](const Mat4&) { flask(); });
       }
     },
   });
@@ -2598,6 +2738,23 @@ List<Vec3> along(const Mat4& M, const List<V3>& pts) {
   return out;
 }
 
+/**
+ * Two short straps on the one across the body that tie down what lies along the back (`at`: where along it, and half the width they
+ * go round; `deep`: from the back to over the thing, in the frame it lies in). With the thing gone they hang open from the strap.
+ */
+void tied(Ctx& c, const Str& id, const Fn<Pt(double th)>& strap, const Mat4& M, const List<V2>& at, const V2& deep, const Skin& skin) {
+  for (size_t i = 0; i < at.size(); i++) {
+    const auto [y, w] = at[i];
+    if (c.home(id)) {
+      sweep(c.m("strap"), along(M, {{-w, y, deep[0]}, {-w, y, deep[1] + 0.012}, {0, y, deep[1]}, {w, y, deep[1] + 0.012}, {w, y, deep[0]}}), Girth(0.009, 0.002), skin, {.cols = 4, .caps = true, .up = Vec3(0, 1, 0).transformDirection(M)});
+      continue;
+    }
+    const Pt p = strap((i ? -112 : -70) * DEG);
+    const Vec3 end = p.p.clone().addScaledVector(p.n, 0.004).add(Vec3(0.012, -0.085, 0));
+    sweep(c.m("strap"), {p.p, p.p.clone().addScaledVector(p.n, 0.008).add(Vec3(0, -0.02, 0)), end}, Girth(0.009, 0.002), skin, {.cols = 4, .caps = true, .up = Vec3(1, 0, 0)});
+  }
+}
+
 void onTheBack() {
   registerPart({
     .id = "bedroll",
@@ -2705,6 +2862,7 @@ void onTheBack() {
     .slot = "back",
     .filed = filed("prehistoric ancient medieval renaissance fantasy"),
     .label = "Crystal staff",
+    .keeps = {{"backR", "staff"}},
     .channels = {
       {"main", {.label = "Wood", .color = "#5a4030", .kind = "plastic"}},
       {"wrap", {.label = "Bindings", .color = "#8a2f2a"}},
@@ -2715,29 +2873,61 @@ void onTheBack() {
     },
     .build = [](Ctx& c) {
       const Skin& chest = c.rigid(Chest);
-      baldric(c, "strap", "buckle");
+      const auto bal = baldric(c, "strap", "buckle");
       const double k = clamp(c.d.shoulderY / 1.45, 0.8, 1.2), lo = -0.78 * k, hi = 0.52 * k;
-      const Mat4 M = slung(c, 0.03, 0.02, 30 * DEG, 0);
-      // a gnarled shaft, crooked like the branch it was
-      const auto wob = [](double y) { return 0.012 * sin(y * 9) + 0.006 * sin(y * 23 + 1); };
-      const auto P = [&](double x, double y, double z = 0) { return Vec3(wob(y) + x, y, z).applyMatrix4(M); };
-      List<Vec3> pts;
-      constexpr int n = 22;
-      for (int i = 0; i <= n; i++) pts.push_back(P(0, lerp(lo, hi, double(i) / n)));
-      sweep(c.m("main"), pts, [](double f) { return 0.0125 + 0.006 * f + 0.002 * sin(f * 40); }, chest, {.cols = 8, .caps = true});
-      sweep(c.m("metal"), {P(0, lo - 0.012), P(0, lo + 0.05)}, [](double f) { return 0.012 + 0.004 * f; }, chest, {.cols = 8, .caps = true});
-      for (const double y : {-0.12, -0.02, 0.3}) sweep(c.m("wrap"), {P(0, y * k - 0.02), P(0, y * k + 0.02)}, 0.0195, chest, {.cols = 8});
-      // the head: three claws grown round a crystal
-      const double top = hi + 0.01, cy = top + 0.07;
-      for (int i = 0; i < 3; i++) {
-        if (c.ragged() && i == 1) continue;
-        const double a = (i / 3.0) * TAU + 0.5, cx = cos(a), cz = sin(a) * 0.8;
-        sweep(c.m("metal"), {P(cx * 0.01, top - 0.03, cz * 0.01), P(cx * 0.045, top + 0.02, cz * 0.045), P(cx * 0.055, cy, cz * 0.055), P(cx * 0.032, cy + 0.058, cz * 0.032)}, [](double f) { return 0.0085 * (1 - 0.72 * f); }, chest, {.cols = 6, .caps = true});
-      }
-      sweep(c.m("metal"), {P(0, top - 0.04), P(0, top - 0.005)}, 0.021, chest, {.cols = 8, .caps = true});
-      if (c.torn()) return;
-      // an eight-sided crystal, long and pointed
-      lathe(c.m("crystal"), {{0, -0.055}, {0.022, -0.02}, {0.029, 0.01}, {0.02, 0.05}, {0, 0.085}}, M.clone().multiply(xf({wob(cy), cy, 0}, {0, 0.3, 0.1})), chest, {.cols = 6});
+      // over the left shoulder, its foot behind the right hip: a hand that hangs has it a third of the way up, as it is held
+      const Mat4 M = slung(c, 0.032, 0.02, -30 * DEG, 0);
+      tied(c, "backR", bal, M, {{0.1 * k, 0.022}, {-0.2 * k, 0.022}}, {0.02, -0.021}, chest);
+      c.keep("backR", {.bone = BackGear, .at = Vec3(0, -0.34 * k, 0).applyMatrix4(M), .y = Vec3(0, 1, 0).transformDirection(M), .z = BACKN, .pull = {0, 0, 0.07}}, [&](const Mat4&) {
+        const Skin& gear = c.rigid(BackGear);
+        // a gnarled shaft, crooked like the branch it was
+        const auto wob = [](double y) { return 0.012 * sin(y * 9) + 0.006 * sin(y * 23 + 1); };
+        const auto P = [&](double x, double y, double z = 0) { return Vec3(wob(y) + x, y, z).applyMatrix4(M); };
+        List<Vec3> pts;
+        constexpr int n = 22;
+        for (int i = 0; i <= n; i++) pts.push_back(P(0, lerp(lo, hi, double(i) / n)));
+        sweep(c.m("main"), pts, [](double f) { return 0.0125 + 0.006 * f + 0.002 * sin(f * 40); }, gear, {.cols = 8, .caps = true});
+        sweep(c.m("metal"), {P(0, lo - 0.012), P(0, lo + 0.05)}, [](double f) { return 0.012 + 0.004 * f; }, gear, {.cols = 8, .caps = true});
+        for (const double y : {-0.12, -0.02, 0.3}) sweep(c.m("wrap"), {P(0, y * k - 0.02), P(0, y * k + 0.02)}, 0.0195, gear, {.cols = 8});
+        // the head: three claws grown round a crystal
+        const double top = hi + 0.01, cy = top + 0.07;
+        for (int i = 0; i < 3; i++) {
+          if (c.ragged() && i == 1) continue;
+          const double a = (i / 3.0) * TAU + 0.5, cx = cos(a), cz = sin(a) * 0.8;
+          sweep(c.m("metal"), {P(cx * 0.01, top - 0.03, cz * 0.01), P(cx * 0.045, top + 0.02, cz * 0.045), P(cx * 0.055, cy, cz * 0.055), P(cx * 0.032, cy + 0.058, cz * 0.032)}, [](double f) { return 0.0085 * (1 - 0.72 * f); }, gear, {.cols = 6, .caps = true});
+        }
+        sweep(c.m("metal"), {P(0, top - 0.04), P(0, top - 0.005)}, 0.021, gear, {.cols = 8, .caps = true});
+        if (c.torn()) return;
+        // an eight-sided crystal, long and pointed
+        lathe(c.m("crystal"), {{0, -0.055}, {0.022, -0.02}, {0.029, 0.01}, {0.02, 0.05}, {0, 0.085}}, M.clone().multiply(xf({wob(cy), cy, 0}, {0, 0.3, 0.1})), gear, {.cols = 6});
+      });
+    },
+  });
+
+  registerPart({
+    .id = "crossbow",
+    .slot = "back",
+    .filed = filed("medieval renaissance"),
+    .label = "Crossbow",
+    .keeps = {{"backR", "crossbow"}},
+    .channels = {
+      {"main", {.label = "Tiller", .color = "#6b452a", .kind = "plastic"}},
+      {"metal", {.label = "Bow & fittings", .color = "#6f767c", .kind = "metal"}},
+      {"cord", {.label = "String & binding", .color = "#d8cba6", .kind = "straw"}},
+      {"strap", BACK_STRAP},
+      {"buckle", BACK_BUCKLE},
+    },
+    .build = [](Ctx& c) {
+      const Skin &chest = c.rigid(Chest), &gear = c.rigid(BackGear);
+      const auto bal = baldric(c, "strap", "buckle");
+      // nose down, its butt over the right shoulder, the groove against the back so that the grip stands out for the hand: a light one, four fifths of what stands on a wall
+      const double k = 0.82 * clamp(c.d.shoulderY / 1.45, 0.8, 1.15), hold = 0.2 * k;
+      const Mat4 M = slung(c, 0.02 + 0.09 * k, 0.03, 30 * DEG, -0.085);
+      tied(c, "backR", bal, M, {{hold - 0.13 * k, 0.026}, {hold - 0.42 * k, 0.026}}, {0.09 * k, 0.016 * k}, chest);
+      c.keep("backR", {.bone = BackGear, .at = Vec3(0, hold, 0).applyMatrix4(M), .y = Vec3(0, 0, 1), .z = Vec3(0, -1, 0).transformDirection(M), .pull = {0, -0.06, -0.14 * k}}, [&](const Mat4& m) {
+        // (nobody carries one with a bolt on the string)
+        props::drawProp("crossbow", m.clone().multiply(Mat4().makeScale(k, k, k)), gear, [&](const Str& ch) -> Sink& { return c.m(ch); }, {.hand = handed(c), .worn = c.torn() ? 3 : c.ragged() ? 2 : 1, .without = "bolt"});
+      });
     },
   });
 

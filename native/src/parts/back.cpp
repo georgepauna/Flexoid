@@ -90,7 +90,7 @@ Fn<Skin(const Vec3& p)> torsoSkin(Ctx& c) {
   };
 }
 
-void baldric(Ctx& c, const Str& channel, const Str& metal, double halfW) {
+Fn<Pt(double th)> baldric(Ctx& c, const Str& channel, const Str& metal, double halfW) {
   const auto& d = c.d;
   const double gap = topGap(c) + (c.has("cape") ? 0.016 : 0.003);
   const double th0 = 172 * DEG;
@@ -98,7 +98,7 @@ void baldric(Ctx& c, const Str& channel, const Str& metal, double halfW) {
   const double yLo = d.spineY + 0.035;
   const double yc = (yHi + yLo) / 2;
   const double A = (yHi - yLo) / 2;
-  const auto at = [&](double th) { return onTorso(c, th, yc + A * cos(th - th0), gap); };
+  const auto at = [&c, yc, A, th0, gap](double th) { return onTorso(c, th, yc + A * cos(th - th0), gap); };
   const int N = c.n(44);
   List<Pt> pts;
   for (int i = 0; i < N; i++) pts.push_back(at(th0 + (double(i) / N) * TAU));
@@ -110,6 +110,7 @@ void baldric(Ctx& c, const Str& channel, const Str& metal, double halfW) {
   const Pt keeper = at(FRONT + 2 * DEG);
   const Vec3 side = Vec3().crossVectors(along, keeper.n).normalize();
   sweep(c.m(channel), {keeper.p.clone().addScaledVector(side, halfW + 0.001), keeper.p.clone().addScaledVector(keeper.n, 0.005), keeper.p.clone().addScaledVector(side, -halfW - 0.001)}, 0.0028, c.rigid(Chest), {.cols = 5});
+  return at;
 }
 
 /** How far up the back scabbard is closed, in its own frame (its tip is at -0.49, its mouth at 0.28): the rim of the cup the point sits in. */
@@ -461,6 +462,7 @@ void bring() {
     .slot = "back",
     .filed = filed("ancient | medieval europe norse"),
     .label = "Round shield",
+    .keeps = {{"backL", "shield"}},
     .channels = {
       {"main", {.label = "Face", .color = "#2f4f7a"}},
       {"accent", {.label = "Quarters", .color = "#d9c27a"}},
@@ -469,50 +471,57 @@ void bring() {
       {"strap", {.label = "Straps", .color = "#3d2716", .kind = "leather"}},
     },
     .build = [](Ctx& c) {
-      const Skin& chest = c.rigid(Chest);
       baldric(c, "strap", "rim", 0.017);
       const double R = 0.255 * min(1.15, backScale(c));
-      // +Y of the lathe points away from the body; the shield leans with the strap
-      const Mat4 M = xf({0.005, c.d.chestY + 0.015, -(stand(c) + 0.03)}, {-90 * DEG, 0, 0}).multiply(xf({0, 0, 0}, {0, 12 * DEG, 0}));
-      const auto face = [&](double r) { return 0.008 + 0.036 * (1 - (r / R) * (r / R)); };
-      const Doubles steps{0.2, 0.38, 0.56, 0.72, 0.86, 0.94};
-      // boards behind, painted face in front
-      List<V2> boards{{0, face(0) - 0.012}}, front;
-      for (const double f : steps) boards.push_back({f * R, face(f * R) - 0.012});
-      lathe(c.m("back"), boards, M, chest, {.cols = 28});
-      for (size_t i = steps.size(); i-- > 0;) front.push_back({steps[i] * R, face(steps[i] * R)});
-      front.push_back({0.05, face(0.05)});
-      lathe(c.m("main"), front, M, chest, {.cols = 28});
-      for (const double a : {0, 180}) {
-        List<V2> quarter{{0.925 * R, face(0.925 * R) + 0.0012}};
-        for (const double f : {0.72, 0.5, 0.3}) quarter.push_back({f * R, face(f * R) + 0.0012});
-        quarter.push_back({0.062, face(0.062) + 0.0012});
-        lathe(c.m("accent"), quarter, M, chest, {.cols = 8, .arc = V2{a * DEG, (a + 90) * DEG}});
-      }
-      // iron rim, riveted through
-      const double yo = face(0.93 * R);
-      lathe(c.m("rim"), {{0.92 * R, yo - 0.0135}, {0.97 * R, yo - 0.016}, {R + 0.004, yo - 0.011}, {R + 0.005, yo - 0.004}, {R + 0.002, yo + 0.002}, {0.97 * R, yo + 0.004}, {0.925 * R, yo + 0.0035}, {0.925 * R, yo}}, M, chest, {.cols = 28});
-      for (int i = 0; i < 12; i++) {
-        const double a = ((i + 0.5) / 12) * TAU;
-        ball(c.m("rim"), M.clone().multiply(xf({cos(a) * 0.958 * R, yo + 0.004, sin(a) * 0.958 * R}, {0, 0, 0}, {0.006, 0.0035, 0.006})), chest, {.rows = 4, .cols = 6});
-      }
-      // boss: a flanged dome over the grip
-      const double y0 = face(0.06);
-      lathe(c.m("rim"), {{0.072, y0 - 0.002}, {0.074, y0 + 0.004}, {0.058, y0 + 0.006}, {0.054, y0 + 0.012}, {0.05, y0 + 0.03}, {0.038, y0 + 0.046}, {0.02, y0 + 0.055}, {0, y0 + 0.058}}, M, chest, {.cols = 16});
-      for (int i = 0; i < 4; i++) {
-        const double a = (i / 4.0) * TAU + 0.6;
-        ball(c.m("rim"), M.clone().multiply(xf({cos(a) * 0.066, y0 + 0.006, sin(a) * 0.066}, {0, 0, 0}, {0.0045, 0.003, 0.0045})), chest, {.rows = 4, .cols = 6});
-      }
-      // arm straps on the inside
-      for (const double x : {-0.07, 0.085}) {
-        List<Vec3> pts;
-        for (int i = 0; i <= 6; i++) {
-          const double u = i / 6.0;
-          const double z = lerp(-0.075, 0.075, u);
-          pts.push_back(Vec3(x, face(hyp(x, z)) - 0.013 - 0.012 * sin(PI * u), z).applyMatrix4(M));
+      // +Y of the lathe points away from the body; the shield leans with the strap, and stands off the back by the hand that goes to its bar
+      const Mat4 M = xf({0.02, c.d.chestY - 0.07, -(stand(c) + 0.042)}, {-90 * DEG, 0, 0}).multiply(xf({0, 0, 0}, {0, 12 * DEG, 0}));
+      c.keep("backL", {.bone = BackGear, .at = Vec3(0, -0.028, 0).applyMatrix4(M), .y = Vec3(0, 0, -1).transformDirection(M), .z = Vec3(0, 1, 0).transformDirection(M), .pull = {0, 0, 0.09}}, [&](const Mat4&) {
+        const Skin& chest = c.rigid(BackGear);
+        const auto face = [&](double r) { return 0.008 + 0.036 * (1 - (r / R) * (r / R)); };
+        const Doubles steps{0.2, 0.38, 0.56, 0.72, 0.86, 0.94};
+        // boards behind, painted face in front
+        List<V2> boards{{0, face(0) - 0.012}}, front;
+        for (const double f : steps) boards.push_back({f * R, face(f * R) - 0.012});
+        lathe(c.m("back"), boards, M, chest, {.cols = 28});
+        for (size_t i = steps.size(); i-- > 0;) front.push_back({steps[i] * R, face(steps[i] * R)});
+        front.push_back({0.05, face(0.05)});
+        lathe(c.m("main"), front, M, chest, {.cols = 28});
+        for (const double a : {0, 180}) {
+          List<V2> quarter{{0.925 * R, face(0.925 * R) + 0.0012}};
+          for (const double f : {0.72, 0.5, 0.3}) quarter.push_back({f * R, face(f * R) + 0.0012});
+          quarter.push_back({0.062, face(0.062) + 0.0012});
+          lathe(c.m("accent"), quarter, M, chest, {.cols = 8, .arc = V2{a * DEG, (a + 90) * DEG}});
         }
-        sweep(c.m("strap"), pts, Girth(0.012, 0.0028), chest, {.cols = 6, .caps = true, .up = Vec3(1, 0, 0)});
-      }
+        // iron rim, riveted through
+        const double yo = face(0.93 * R);
+        lathe(c.m("rim"), {{0.92 * R, yo - 0.0135}, {0.97 * R, yo - 0.016}, {R + 0.004, yo - 0.011}, {R + 0.005, yo - 0.004}, {R + 0.002, yo + 0.002}, {0.97 * R, yo + 0.004}, {0.925 * R, yo + 0.0035}, {0.925 * R, yo}}, M, chest, {.cols = 28});
+        for (int i = 0; i < 12; i++) {
+          const double a = ((i + 0.5) / 12) * TAU;
+          ball(c.m("rim"), M.clone().multiply(xf({cos(a) * 0.958 * R, yo + 0.004, sin(a) * 0.958 * R}, {0, 0, 0}, {0.006, 0.0035, 0.006})), chest, {.rows = 4, .cols = 6});
+        }
+        // boss: a flanged dome over the grip
+        const double y0 = face(0.06);
+        lathe(c.m("rim"), {{0.072, y0 - 0.002}, {0.074, y0 + 0.004}, {0.058, y0 + 0.006}, {0.054, y0 + 0.012}, {0.05, y0 + 0.03}, {0.038, y0 + 0.046}, {0.02, y0 + 0.055}, {0, y0 + 0.058}}, M, chest, {.cols = 16});
+        for (int i = 0; i < 4; i++) {
+          const double a = (i / 4.0) * TAU + 0.6;
+          ball(c.m("rim"), M.clone().multiply(xf({cos(a) * 0.066, y0 + 0.006, sin(a) * 0.066}, {0, 0, 0}, {0.0045, 0.003, 0.0045})), chest, {.rows = 4, .cols = 6});
+        }
+        // arm straps on the inside
+        for (const double x : {-0.07, 0.085}) {
+          List<Vec3> pts;
+          for (int i = 0; i <= 6; i++) {
+            const double u = i / 6.0;
+            const double z = lerp(-0.075, 0.075, u);
+            pts.push_back(Vec3(x, face(hyp(x, z)) - 0.013 - 0.012 * sin(PI * u), z).applyMatrix4(M));
+          }
+          sweep(c.m("strap"), pts, Girth(0.012, 0.0028), chest, {.cols = 6, .caps = true, .up = Vec3(1, 0, 0)});
+        }
+        // and the bar behind the boss, which the fist goes round
+        const double by = face(0.1) - 0.014;
+        List<Vec3> bar;
+        for (const V2& p : {V2{by, 0.1}, V2{-0.026, 0.062}, V2{-0.028, 0}, V2{-0.026, -0.062}, V2{by, -0.1}}) bar.push_back(Vec3(0, p[0], p[1]).applyMatrix4(M));
+        sweep(c.m("back"), bar, 0.0115, chest, {.cols = 6, .caps = true});
+      });
     },
   });
 }

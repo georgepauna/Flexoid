@@ -358,9 +358,13 @@ void Flexoid::makeReady(const Str& name, bool mirror) {
   const anim::ClipInfo& info = CLIP_INFO().at(name);
   if (!handling || !info.carry) return;
   const ClipPtr clip = getClip(name, mirror);
-  const ClipCarried* use = clip->userData && clip->userData->carried ? &*clip->userData->carried : nullptr;
-  const Carry* at = use && use->given ? carry.find(use->point) : nullptr;
-  if (at && at->filled && std::any_of(info.marks.begin(), info.marks.end(), [](const auto& m) { return m.kind == "take"; })) thing(use->point);
+  if (!clip->userData || !clip->userData->carried || !std::any_of(info.marks.begin(), info.marks.end(), [](const auto& m) { return m.kind == "take"; })) return;
+  const ClipCarried& use = *clip->userData->carried;
+  const auto make = [&](const ClipTaken& u) {
+    if (const Carry* at = u.given ? carry.find(u.point) : nullptr; at && at->filled) thing(u.point);
+  };
+  make(use);
+  if (use.other) make(*use.other);
 }
 
 bool Flexoid::playsOne(bool toEye) const {

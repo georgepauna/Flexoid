@@ -1,7 +1,7 @@
 // Dev-only: draws the little pictures the preview's lists are made of, a sheet of them at a time. `scripts/pictures.cjs` drives it.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { CLIP_INFO, ClipName, FACE_NAMES, FaceName, Flexoid, FlexoidConfig, getPart, InkRenderer, listParts, listProps, makeProp, PRESETS, PropId, SLOTS, SlotId, styleScene } from '../src';
+import { ClipCarried, CLIP_INFO, ClipName, FACE_NAMES, FaceName, Flexoid, FlexoidConfig, getPart, InkRenderer, ITEM, listParts, listProps, makeProp, PRESETS, PropId, SLOTS, SlotId, styleScene } from '../src';
 import { Animal, getWear, listSpecies, WEAR_SLOTS, wearFor } from '../src/animals';
 import { PRESET_LIST } from './preview/lists';
 import { furniture } from './props';
@@ -65,6 +65,14 @@ const HEAD = new Set<SlotId>(['hair', 'beard', 'hat', 'glasses', 'mask', 'ears']
 /** Seen from behind, and the slots of which one side is enough. */
 const BEHIND = new Set<SlotId>(['back', 'cape']), SIDE = new Set<SlotId>(['gloves', 'arms', 'falsehand']);
 
+/** What to wear for a clip that takes a thing of the outfit's: the first part that keeps one where the clip looks for it. */
+function keeper(name: ClipName): FlexoidConfig['parts'] {
+  const use = CLIP_INFO[name].carry;
+  if (!use || use.holds.includes(ITEM)) return {};
+  for (const holds of use.holds) for (const slot of SLOTS) for (const p of listParts(slot)) if (use.points.some((at) => p.keeps?.[at] === holds)) return { [slot]: p.id };
+  return {};
+}
+
 const DRAW: Record<string, (id: string) => Drawn | Promise<Drawn>> = {
   people: (id) => {
     const f = new Flexoid(PRESETS[id], { faceResolution: 512 });
@@ -77,22 +85,29 @@ const DRAW: Record<string, (id: string) => Drawn | Promise<Drawn>> = {
     return { root: o, aim: (job) => aim(room(o), job, 35, 22) };
   },
   clip: (id) => {
-    const f = plain(), name = id as ClipName, info = CLIP_INFO[name], root = new THREE.Group();
+    const name = id as ClipName, info = CLIP_INFO[name], f = plain({ ...PLAIN, parts: { ...PLAIN.parts, ...keeper(name) } }), root = new THREE.Group();
     f.gesture(null);
     if (name === 'TPose') f.stop();
     else f.play(name, { fade: 0 });
     const marks = (name === 'TPose' ? [] : ((f.getClip(name).userData.marks ?? []) as { kind: string; t: number }[])).filter((m) => m.kind !== 'step');
     // the moment it is told by: what it strikes or takes, or a good way into it
     const t = marks.find((m) => m.kind === 'strike' || m.kind === 'launch')?.t ?? marks[0]?.t ?? info.duration * (info.holds ? 0.9 : 0.45);
+    // a thing the outfit keeps is in the hand: just out, or nearly home
+    const use = name === 'TPose' ? undefined : (f.getClip(name).userData.carry as ClipCarried | undefined), taken = marks.find((m) => m.kind === 'take'), stowed = marks.find((m) => m.kind === 'stow');
+    const own = [use, use?.other].filter((u) => u?.given && f.carry[u.point]?.thing) as ClipCarried[], when = !own.length ? t : taken ? taken.t + (info.duration - taken.t) * 0.55 : stowed ? stowed.t * 0.3 : t;
+    f.release('L'), f.release('R');
+    if (stowed) for (const u of own) f.hold(f.thing(u.point)!, u.hand);
     f.mixer.setTime(0);
-    f.update(Math.min(t, info.duration * 0.999));
+    f.update(Math.min(when, info.duration * 0.999));
     root.add(f.object);
-    const props = name === 'TPose' ? [] : f.propsFor(name);
+    // (where a clip leaves the choice, the first it can be played with)
+    const free = (['R', 'L'] as const).flatMap((h) => (info.hands?.[h]?.prop ? [] : info.hands?.[h]?.also?.[0] ?? []));
+    const props = name === 'TPose' || own.length ? [] : f.propsFor(name, { prefer: free });
     f.object.updateMatrixWorld(true);
     for (const p of props) f.propAt(p, f.clipTime);
     for (const p of props) if (!p.object.parent) root.add(p.object);
     if (info.seat) root.add(furniture(info.seat, f.contacts(name)!));
-    return { root, aim: (job) => aim(room(root), job, 38, 8, 0, 1.03), done: () => props.forEach((p) => (f.holding(p.hand) === p.object && f.release(p.hand), p.object.removeFromParent())) };
+    return { root, aim: (job) => aim(room(root), job, 38, 8, 0, 1.03), done: () => (props.forEach((p) => (f.holding(p.hand) === p.object && f.release(p.hand), p.object.removeFromParent())), f.release('L'), f.release('R'), own.forEach((u) => f.thing(u.point, false))) };
   },
   face: (id) => {
     const f = plain({ ...PLAIN, parts: { ...PLAIN.parts, hair: 'short' } });
@@ -137,7 +152,8 @@ for (const slot of SLOTS)
     }
     const c = box.getCenter(new THREE.Vector3());
     // a thing on one side is looked at from that side
-    const yaw = BEHIND.has(slot) ? 156 : SIDE.has(slot) || Math.abs(c.x) > 0.1 ? Math.sign(c.x) * 48 : c.z < -0.09 && slot !== 'hair' && slot !== 'hat' ? 150 : slot === 'ears' ? 48 : 26;
+    const kept = Object.values(f.carry).filter((k) => k.thing).map((k) => k.node.getWorldPosition(new THREE.Vector3())), hid = slot === 'hip' && kept.length === 1 && kept[0].z < -0.03 ? kept[0] : null;
+    const yaw = BEHIND.has(slot) ? 156 : hid && Math.abs(c.x) <= 0.1 ? (Math.atan2(hid.x, hid.z) * 180) / Math.PI : SIDE.has(slot) || Math.abs(c.x) > 0.1 ? Math.sign(c.x) * 48 : c.z < -0.09 && slot !== 'hair' && slot !== 'hat' ? 150 : slot === 'ears' ? 48 : 26;
     return { root: f.object, aim: (job) => aim(box, job, yaw, slot === 'boots' ? 14 : 6, h * 0.12, 1.06) };
   };
 

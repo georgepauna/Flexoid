@@ -62,7 +62,7 @@ class Said {
   void at(const Str& p, const ClipToss& t) { at(p + ".prop", t.prop), at(p + ".also", t.also), at(p + ".hand", t.hand), at(p + ".ways", t.ways); }
   void at(const Str& p, const ClipInfo::Borne& b) { at(p + ".prop", b.prop), at(p + ".bone", b.bone), at(p + ".spot", b.spot), at(p + ".at", b.at), at(p + ".up", b.up), at(p + ".fwd", b.fwd), at(p + ".hangs", b.hangs); }
   void at(const Str& p, const ClipMark& m) { at(p + ".t", m.t), at(p + ".kind", m.kind), at(p + ".bone", m.bone); }
-  void at(const Str& p, const ClipCarry& c) { at(p + ".hand", c.hand), at(p + ".points", c.points), at(p + ".holds", c.holds); }
+  void at(const Str& p, const ClipCarry& c) { at(p + ".hand", c.hand), at(p + ".points", c.points), at(p + ".holds", c.holds), at(p + ".both", c.both); }
   void at(const Str& p, const GunWork& w) { at(p + ".prop", w.prop), at(p + ".hand", w.hand), at(p + ".part", w.part), at(p + ".keys", w.keys), at(p + ".held", w.held), at(p + ".gone", w.gone); }
   void at(const Str& p, const Workplace& w) { at(p + ".height", w.height), at(p + ".deep", w.deep), at(p + ".across", w.across), at(p + ".handle", w.handle), at(p + ".ahead", w.ahead), at(p + ".fire", w.fire); }
   void at(const Str& p, const FaceKey& k) { at(p + ".t", k.t), at(p + ".face", k.face), at(p + ".amount", k.amount), at(p + ".look", k.look), at(p + ".dart", k.dart), at(p + ".talk", k.talk), at(p + ".blink", k.blink), at(p + ".ease", k.ease); }

@@ -45,7 +45,7 @@ void drawProp(const PropId& id, const Mat4& at, const Skin& sk, const ToSink& to
   const double hand = orElse(o.hand, 1.0);
   def.build({
     .m = m,
-    .part = [&](const Str& name) -> ToSink { return cords.has(name) ? ToSink([&](const Str&) -> Sink& { return none; }) : m; },
+    .part = [&](const Str& name) -> ToSink { return cords.has(name) || (!o.without.empty() && name == o.without) ? ToSink([&](const Str&) -> Sink& { return none; }) : m; },
     .sk = sk, .hand = clamp(hand, 0.8, 1.2), .body = clamp(hand, 0.7, 1.25), .worn = orElse(o.worn, 1), .tall = orElse(def.tall, 0.4), .across = 0.26,
   });
   const Mat3 turn = Mat3().getNormalMatrix(at);

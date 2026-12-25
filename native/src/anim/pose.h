@@ -384,6 +384,8 @@ struct Frame {
   Vec3 chestP;
   /** Where the thing the clip is about is kept, and how it lies there, in the character's space: only for a clip that says (`ClipInfo.carry`). */
   Opt<Placed> carry;
+  /** And what the other hand takes, of a clip that is for both (`ClipCarry.both`). */
+  Opt<Placed> carryToo{};
 };
 
 /** A thumb opposed all the way: degrees its first bone swings under the palm, stands out from it at a span of 1 and turns about itself, and how much less of its own curl that bone then has. */
@@ -414,6 +416,9 @@ struct CarryPlace {
   Kept kept;
   PerHand<GripFrame> grips;
   Opt<Aside> under;
+  /** The hand that has a place of its own, and that place. */
+  struct Other { Hand hand; Kept kept; };
+  Opt<Other> other{};
 };
 
 /** Turns Pose controls into bone rotations for one specific skeleton. */

@@ -1,6 +1,7 @@
 #include "handle.h"
 
 #include "combat.h"
+#include "weapons.h"
 
 namespace fx::anim {
 
@@ -60,6 +61,8 @@ struct Draw {
    * has settled), `whip` how far past the last it goes before it comes back to it, as a share of the last turn.
    */
   List<V3> swing{};
+  /** And where its front (its edge, a shield's face) goes with that, a key to a key of `swing`: for a ready pose that says it. Left out, it is all the while where the ready pose has it. */
+  List<V3> face{};
   Opt<double> swung{};
   double whip = 0;
   struct Home { Opt<Via> via{}; List<V3> swing{}; Opt<double> swung{}; };
@@ -204,7 +207,12 @@ Drawn draw(const Draw& o) {
       const double w = home && !home->swing.empty() ? smoothstep(o.clear, orElse(home->swung, isRound), x) : o.whip != 0 ? past(x) : smoothstep(o.clear, isRound, x);
       const double f = min(w, 1) * (n - 1) + max(0, w - 1);
       const int i = max(0, min(n - 2, toInt(floor(f))));
-      p.grip(H, {.up = n > 1 ? mix3(keys[i], keys[i + 1], f - i) : keys[0], .mix = end ? 1 : pulse(x, o.clear - 0.1, o.clear, o.into[0] + 0.1, o.into[1]), .stowed = held});
+      GripAim aim{.up = n > 1 ? mix3(keys[i], keys[i + 1], f - i) : keys[0], .mix = end ? 1 : pulse(x, o.clear - 0.1, o.clear, o.into[0] + 0.1, o.into[1]), .stowed = held};
+      if (end && end->fwd.isAt()) {
+        const auto face = [&](int j) { return j < int(o.face.size()) ? o.face[j] : end->fwd.v; };
+        aim.fwd = mix3(face(i), face(i + 1), f - i), aim.firm = end->firm;
+      }
+      p.grip(H, aim);
     } else {
       GripAim aim;
       if (end) aim = *end, aim.mix = settled;
@@ -295,8 +303,8 @@ const Drawn& gun() {
 // A dagger hangs at the hip of the hand that draws it, hilt up and raked forward. The hand is turned over to take it,
 // thumb down to the guard and the elbow out behind, so that the blade leaves past the thumb as it does a fist
 // that fights with it; it is lifted its own length, which is all there is to clear, and turned up into the guard.
-const Drawn& knife() {
-  static const Drawn d = draw({
+const Draw& KNIFE() {
+  static const Draw d{
     .hand = R,
     .ready = [](Pose& p) { guardArmed(p); },
     .on = 0.3,
@@ -320,7 +328,38 @@ const Drawn& knife() {
     .other = rest({.raise = -62, .swing = 8}),
     .steps = PerHand<V2>{.L = {0.04, 0.3}, .R = {0.6, 0.84}},
     .wait = V2{0.74, 1.02},
-  });
+  };
+  return d;
+}
+const Drawn& knife() {
+  static const Drawn d = draw(KNIFE());
+  return d;
+}
+
+/** The same draw for the hand of the other side. */
+Draw otherSide(const Draw& d) {
+  Draw o = d;
+  o.hand = other(d.hand);
+  for (List<V3>* keys : {&o.swing, &o.face}) for (V3& v : *keys) v[0] = -v[0];
+  return o;
+}
+
+// A dagger from each hip, both hands at once: each arm as the one alone, over a trunk that leans to neither.
+const Drawn& pair() {
+  static const Drawn d = [] {
+    const Draw each = but(KNIFE(), [](Draw& e) { e.turn = 0, e.shoulder = -4, e.shrug = 8, e.look = V2{12, 0}, e.other = {}, e.wait = {}; });
+    return Drawn([right = draw(each), left = draw(otherSide(each))](Pose& p, double x, double care, bool back) {
+      Pose o;
+      o.size = p.size, o.workplace = p.workplace, o.manner = p.manner, o.lens = p.lens;
+      left(o, x, care, back);
+      right(p, x, care, back);
+      for (const Bone part : {LeftShoulder, LeftUpperArm, LeftLowerArm, LeftHand}) p.q[part] = o.q[part];
+      p.reachOf(L) = o.reachOf(L);
+      p.over[L] = o.over[L];
+      p.grips[L] = o.grips[L];
+      p.fingers(L, o.curl[L], o.index[L], o.thumb[L]);
+    });
+  }();
   return d;
 }
 
@@ -431,7 +470,138 @@ const Drawn& slate() {
   return d;
 }
 
-ClipCarry carryAt(List<CarryId> points, List<Str> holds) { return {.hand = R, .points = std::move(points), .holds = std::move(holds)}; }
+/** A stance as the pose a draw ends in: the one place each of its hands goes to is where a draw looks for it. */
+Fn<void(Pose&)> stance(Str name) {
+  return [name](Pose& p) {
+    WEAPONS().at(name).fn(p, 0, 0);
+    for (const Hand side : {L, R}) {
+      auto& over = p.over[side];
+      if (over.empty()) continue;
+      const Reach r = over.front();
+      over.erase(over.begin());
+      p.reach(side, r);
+    }
+  };
+}
+
+// An axe in its ring behind the hip hangs as what is on the belt does and is lifted off as that is, some way up its haft;
+// from there it comes up at the side of the body, its head going forward over the fist into the guard.
+const Drawn& axe() {
+  static const Drawn d = draw({
+    .hand = R,
+    .ready = [](Pose& p) { guardArmed(p); },
+    .on = 0.32,
+    .out = {0.38, 0.54},
+    .via = Draw::Via{.at = {0.42, -0.2, 0.12}, .elbow = {0.6, -0.5, -1}, .span = {0.54, 0.8}},
+    .swing = {{0.1, 0.9, -0.2}, {0.2, 1, 0.3}},
+    .body = {0.36, 1.0},
+    .into = {0.7, 1.08},
+    .clear = 0.54,
+    .free = 0.2,
+    .elbow = {0.6, -0.3, -1},
+    .elbowOut = {0.8, 0.1, -1},
+    .lie = 0.3,
+    .bare = true,
+    .turn = -10,
+    .bow = 4,
+    .hips = 3,
+    .shoulder = -10,
+    .shrug = -4,
+    .weight = 0.3,
+    .dip = 0.024,
+    .look = V2{20, -40},
+    .steps = PerHand<V2>{.L = {0.06, 0.32}, .R = {0.56, 0.82}},
+  });
+  return d;
+}
+
+// A shield on its strap across the back is hitched round to the side of the arm that carries it, by the other hand at the
+// strap; the arm goes behind the back to the bar, low, and brings the board out round its own side with its face outward all the way.
+const Drawn& shield() {
+  static const Drawn d = draw({
+    .hand = L,
+    .ready = stance("CarryShield"),
+    .on = 0.42,
+    .out = {0.46, 0.62},
+    .via = Draw::Via{.at = {0.5, -0.2, -0.08}, .elbow = {0.7, -0.4, -1}, .span = {0.58, 0.88}},
+    .swing = {{0, 1, -0.1}, {0.05, 1, 0}},
+    .face = {{0.1, 0, -1}, {0.95, 0, -0.3}},
+    .body = {0.5, 1.15},
+    .into = {0.84, 1.28},
+    .clear = 0.6,
+    .free = 0.35,
+    .elbow = {1, -1, 0},
+    .lie = 0.0,
+    .bare = true,
+    .turn = 14,
+    .bow = 6,
+    .hips = -4,
+    .shoulder = 6,
+    .weight = 0.4,
+    .dip = 0.008,
+    .look = V2{10, 30},
+    .meet = Draw::Meet{.at = {0.02, -0.02, 0.17}, .elbow = {0.7, -1, -0.2}, .roll = 30},
+    .tilt = Draw::Tilt{BackGear, {24, -10, 45}},
+  });
+  return d;
+}
+
+// A staff slung over the other shoulder stands its foot behind the hip of the hand that takes it: unhooked backwards,
+// swung upright as it comes round the side, and carried.
+const Drawn& pole() {
+  static const Drawn d = draw({
+    .hand = R,
+    .ready = stance("CarryStaff"),
+    .on = 0.36,
+    .out = {0.42, 0.6},
+    .via = Draw::Via{.at = {0.42, -0.22, 0}, .elbow = {0.5, -0.5, -1}, .span = {0.58, 0.9}},
+    .swing = {{0.5, 0.86, 0}, {0.1, 1, -0.05}},
+    .body = {0.46, 1.1},
+    .into = {0.82, 1.24},
+    .clear = 0.58,
+    .free = 0.3,
+    .elbow = {0.6, -0.3, -1},
+    .lie = 0.5,
+    .bare = true,
+    .turn = -12,
+    .bow = 3,
+    .hips = 4,
+    .shoulder = -10,
+    .weight = 0.4,
+    .look = V2{16, -36},
+    .meet = Draw::Meet{.at = {0.06, -0.06, 0.16}, .elbow = {0.7, -1, -0.2}, .roll = 30},
+  });
+  return d;
+}
+
+// A crossbow hangs nose down with its butt over the shoulder: taken by the grip from above, lifted and brought over the
+// shoulder with its nose trailing, and round the side of the body into the other hand.
+const Drawn& crossbow() {
+  static const Drawn d = draw({
+    .hand = R,
+    .ready = stance("CarryCrossbow"),
+    .on = 0.44,
+    .out = {0.5, 0.7},
+    .via = Draw::Via{.at = {0.36, 0.16, 0.24}, .elbow = {0.9, -0.2, -0.4}, .span = {0.68, 1.02}},
+    .swing = {{0, 0.3, 1}, {-0.1, 0.9, 0.5}},
+    .face = {{-0.2, -1, -0.1}, {-0.35, -0.75, 0.55}},
+    .body = {0.56, 1.26},
+    .into = {1.0, 1.42},
+    .clear = 0.7,
+    .free = 0.3,
+    .elbow = {0.6, 0.9, 0.2},
+    .lie = 0.4,
+    .turn = -8,
+    .bow = 10,
+    .shoulder = 10,
+    .look = V2{8, 14},
+    .meet = Draw::Meet{.at = {0.05, -0.12, 0.2}, .elbow = {0.7, -1, -0.2}, .roll = 30},
+    .tilt = Draw::Tilt{BackGear, {10, 0, 8}},
+  });
+  return d;
+}
+
+ClipCarry carryAt(List<CarryId> points, List<Str> holds, Hand hand = R, bool both = false) { return {.hand = hand, .points = std::move(points), .holds = std::move(holds), .both = both}; }
 template <class T> List<Str> words(const T& all) { return List<Str>(std::begin(all), std::end(all)); }
 }  // namespace
 
@@ -444,7 +614,7 @@ const Named<ClipDef>& HANDLE() {
   static const Named<ClipDef> all = [] {
     Named<ClipDef> d;
     d["DrawSword"] = {.label = "Draw sword", .group = "Fight", .duration = 1.4, .loop = false,
-      .carry = carryAt({"hipL"}, {"sword"}), .into = "Guard",
+      .carry = carryAt({"hipL"}, {"sword", "mace"}), .into = "Guard",
       .fn = [](Pose& p, double t) { sword()(p, t, 0, false); }};
     d["DrawCut"] = {.label = "Draw and cut", .group = "Fight", .duration = 1.7, .loop = false,
       .carry = carryAt({"hipL"}, {"sword"}), .into = "Guard",
@@ -482,7 +652,7 @@ const Named<ClipDef>& HANDLE() {
         };
       }()};
     d["SheatheSword"] = {.label = "Sheathe sword", .group = "Fight", .duration = 2.1, .loop = false,
-      .carry = carryAt({"hipL"}, {"sword"}), .from = "Guard",
+      .carry = carryAt({"hipL"}, {"sword", "mace"}), .from = "Guard",
       .fn = away(sword(), {{0, 1.4}, {0.5, 0.92}, {1.05, 0.72}, {1.45, 0.41}, {1.62, 0.3}, {2.1, 0}})};
     d["DrawPistol"] = {.label = "Draw pistol", .group = "Ranged", .duration = 0.9, .loop = false,
       .carry = carryAt({"hipR", "thighR"}, {"pistol"}), .into = "AimPistol",
@@ -514,6 +684,36 @@ const Named<ClipDef>& HANDLE() {
     d["SheatheBack"] = {.label = "Sheathe on the back", .group = "Fight", .duration = 2.2, .loop = false,
       .carry = carryAt({"backR"}, {"sword"}), .from = "Guard",
       .fn = away(back(), {{0, 1.45}, {0.55, 0.98}, {1.15, 0.7}, {1.55, 0.47}, {1.72, 0.34}, {2.2, 0}}, 0.5)};
+    d["DrawDaggers"] = {.label = "Draw two daggers", .group = "Fight", .duration = 1.05, .loop = false,
+      .carry = carryAt({"hipR"}, {"dagger"}, R, true), .into = "Guard",
+      .fn = [](Pose& p, double t) { pair()(p, t, 0, false); }};
+    d["SheatheDaggers"] = {.label = "Sheathe two daggers", .group = "Fight", .duration = 1.6, .loop = false,
+      .carry = carryAt({"hipR"}, {"dagger"}, R, true), .from = "Guard",
+      .fn = away(pair(), {{0, 1.05}, {0.5, 0.6}, {0.95, 0.5}, {1.15, 0.34}, {1.28, 0.25}, {1.6, 0}})};
+    d["DrawAxe"] = {.label = "Draw axe", .group = "Fight", .duration = 1.15, .loop = false,
+      .carry = carryAt({"hipR"}, {"axe"}), .into = "Guard",
+      .fn = [](Pose& p, double t) { axe()(p, t, 0, false); }};
+    d["StowAxe"] = {.label = "Hang up axe", .group = "Fight", .duration = 1.7, .loop = false,
+      .carry = carryAt({"hipR"}, {"axe"}), .from = "Guard",
+      .fn = away(axe(), {{0, 1.15}, {0.5, 0.66}, {0.98, 0.54}, {1.2, 0.36}, {1.34, 0.26}, {1.7, 0}})};
+    d["DrawShield"] = {.label = "Take shield from the back", .group = "Fight", .duration = 1.35, .loop = false,
+      .carry = carryAt({"backL"}, {"shield"}, L), .into = "CarryShield",
+      .fn = [](Pose& p, double t) { shield()(p, t, 0, false); }};
+    d["StowShield"] = {.label = "Sling shield on the back", .group = "Fight", .duration = 2.1, .loop = false,
+      .carry = carryAt({"backL"}, {"shield"}, L), .from = "CarryShield",
+      .fn = away(shield(), {{0, 1.35}, {0.6, 0.84}, {1.15, 0.6}, {1.5, 0.46}, {1.66, 0.34}, {2.1, 0}}, 0.4)};
+    d["DrawStaff"] = {.label = "Take staff from the back", .group = "Fight", .duration = 1.35, .loop = false,
+      .carry = carryAt({"backR"}, {"staff"}), .into = "CarryStaff",
+      .fn = [](Pose& p, double t) { pole()(p, t, 0, false); }};
+    d["StowStaff"] = {.label = "Sling staff on the back", .group = "Fight", .duration = 1.95, .loop = false,
+      .carry = carryAt({"backR"}, {"staff"}), .from = "CarryStaff",
+      .fn = away(pole(), {{0, 1.35}, {0.55, 0.84}, {1.05, 0.58}, {1.4, 0.4}, {1.55, 0.28}, {1.95, 0}}, 0.5)};
+    d["DrawCrossbow"] = {.label = "Take crossbow from the back", .group = "Ranged", .duration = 1.5, .loop = false, .sized = true,
+      .carry = carryAt({"backR"}, {"crossbow"}), .into = "CarryCrossbow",
+      .fn = [](Pose& p, double t) { crossbow()(p, t, 0, false); }};
+    d["StowCrossbow"] = {.label = "Sling crossbow on the back", .group = "Ranged", .duration = 2.3, .loop = false, .sized = true,
+      .carry = carryAt({"backR"}, {"crossbow"}), .from = "CarryCrossbow",
+      .fn = away(crossbow(), {{0, 1.5}, {0.6, 1.02}, {1.2, 0.7}, {1.6, 0.48}, {1.76, 0.36}, {2.3, 0}}, 0.5)};
     return d;
   }();
   return all;

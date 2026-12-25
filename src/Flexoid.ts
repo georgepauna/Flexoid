@@ -821,7 +821,8 @@ export class Flexoid extends Figure<ClipName> {
   /** A clip that will take the outfit's own thing has it made beforehand, so the part is not redrawn in the middle of the move. */
   private makeReady(name: ClipName, mirror: boolean): void {
     const use = this.handling && CLIP_INFO[name].carry ? (this.getClip(name, mirror).userData.carry as ClipCarried | undefined) : undefined;
-    if (use?.given && this.carry[use.point]?.filled && CLIP_INFO[name].marks?.some((m) => m.kind === 'take')) this.thing(use.point);
+    if (!use || !CLIP_INFO[name].marks?.some((m) => m.kind === 'take')) return;
+    for (const u of [use, use.other]) if (u?.given && this.carry[u.point]?.filled) this.thing(u.point);
   }
 
   /** The first use lays the shapes over the head and the eyes; a game build has them from its bake: it is made again with them, unless it was made so. */

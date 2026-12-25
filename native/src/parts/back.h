@@ -24,7 +24,7 @@ Fn<Skin(const Vec3& p)> torsoSkin(Ctx& c);
  * A strap slung from the right shoulder to the left hip and round the back,
  * with a buckle on the chest: what quivers, scabbards and shields hang from.
  */
-void baldric(Ctx& c, const Str& channel, const Str& metal, double halfW = 0.015);
+Fn<Pt(double th)> baldric(Ctx& c, const Str& channel, const Str& metal, double halfW = 0.015);
 
 /** Local frame of something lying diagonally across the back: +Y runs up towards the right shoulder. */
 Mat4 slung(Ctx& c, double depth, double lift, double angle, double x = 0);

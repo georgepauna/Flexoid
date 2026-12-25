@@ -20,7 +20,11 @@ const PROBES: [BoneName, number][] = [['Head', 0.13], ['Chest', 0.19], ['Hips', 
 const STEP = 0.36;
 const _shin = new THREE.Vector3();
 const EDGE = 34;
-const DRAWS: [ClipName, ClipName][] = [['DrawSword', 'SheatheSword'], ['DrawBack', 'SheatheBack'], ['DrawPistol', 'HolsterPistol']];
+/** What an outfit may keep: taken out, put back, and gone about with. */
+const DRAWS: [ClipName, ClipName, ClipName?][] = [
+  ['DrawSword', 'SheatheSword', 'CarryBlade'], ['DrawDaggers', 'SheatheDaggers'], ['DrawDagger', 'SheatheDagger', 'CarryBlade'], ['DrawAxe', 'StowAxe', 'CarryBlade'], ['DrawBack', 'SheatheBack', 'CarryBlade'],
+  ['DrawStaff', 'StowStaff', 'CarryStaff'], ['DrawCrossbow', 'StowCrossbow', 'CarryCrossbow'], ['DrawShield', 'StowShield', 'CarryShield'], ['DrawPistol', 'HolsterPistol'],
+];
 const turnTo = (from: number, to: number, by: number) => {
   const d = Math.atan2(Math.sin(to - from), Math.cos(to - from));
   return from + THREE.MathUtils.clamp(d, -by, by);
@@ -79,7 +83,7 @@ export class World implements View {
   private leaps = true;
   private high = 0;
   private pushing = 0;
-  private armed: [ClipName, ClipName] | null = null;
+  private armed: (typeof DRAWS)[number] | null = null;
   private fx: Effects = noEffects();
   private pace = 0;
   private show = false;
@@ -417,6 +421,8 @@ export class World implements View {
     const { stage } = this.app, a = this.actor, b = this.body, K = a.height / 1.75;
     // (lying, it is where the doll has it)
     if (!this.foot.limp) (a.root.position.copy(b.pos), (a.root.position.y += this.phase === 'free' ? (this.go?.rise ?? 0) : 0), (a.root.rotation.y = this.yaw));
+    // what was drawn is carried as such a thing is, whenever the arms have nothing else to do
+    if (this.armed?.[2] && this.phase === 'free' && !a.flex.gesturing && !this.does.busy && !this.does.carrying) a.flex.gesture(this.armed[2]);
     a.update(sim);
     this.does.tilt = this.foot.tilt(this.yaw);
     // a climb that is over leaves it standing where it ends

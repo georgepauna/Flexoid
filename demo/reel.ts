@@ -1,11 +1,11 @@
 // Dev tool: clips as strips of moments, all from one figure, so that the whole library can be looked through in minutes.
 // A sheet (`sheet.ts`) shows a few pictures as the page draws them; this has no ink and shows how things move.
-// scripts/reel.cjs drives it: node scripts/reel.cjs outdir [clips,…|group:Work] [--yaw 30] [--config Scrapper] [--n 12] [--rows 6]
+// scripts/reel.cjs drives it: node scripts/reel.cjs outdir [clips,…|group:Work] [--yaw 30] [--config Scrapper] [--n 12] [--rows 6] [--over CarryBlade,CarryShield] [--prefer sword]
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { cordsOf, CLIP_INFO, ClipName, Flexoid, FlexoidConfig, PRESETS } from '../src';
+import { cordsOf, CLIP_INFO, ClipName, Flexoid, FlexoidConfig, PRESETS, PropId } from '../src';
 
-interface Reel { clips: ClipName[]; yaw: number[]; config: string | FlexoidConfig; n: number; w: number; h: number; dist: number; y: number; ahead: boolean }
+interface Reel { clips: ClipName[]; yaw: number[]; config: string | FlexoidConfig; n: number; w: number; h: number; dist: number; y: number; ahead: boolean; over?: ClipName[]; prefer?: PropId[] }
 
 let f: Flexoid | null = null, of = '';
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -44,7 +44,9 @@ const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 40);
   camera.updateProjectionMatrix();
   let row = 0;
   for (const name of r.clips) {
-    const info = CLIP_INFO[name], T = info.duration, a = g.play(name, { fade: 0 }), props = g.propsFor(name);
+    const info = CLIP_INFO[name], T = info.duration, a = g.play(name, { fade: 0 }), props = g.propsFor(name, { prefer: r.prefer });
+    // gestures over it, each with what it was drawn for
+    const over = (r.over ?? []).map((n) => ({ a: g.gesture(n, { fade: 0 })!, T: CLIP_INFO[n].duration, props: g.propsFor(n, { prefer: r.prefer }) }));
     for (const yaw of r.yaw) {
       const c = (yaw * Math.PI) / 180, at = new THREE.Vector3(0, r.y * tall, 0);
       camera.position.set(-Math.sin(c), 0.12, Math.cos(c)).multiplyScalar(r.dist * tall).add(at);
@@ -67,9 +69,11 @@ const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 40);
             g.update(by);
           }
         a.time = now;
+        for (const o of over) o.a.time = now % o.T;
         g.mixer.update(0);
         if (!roped) g.update(0);
         for (const p of props) g.propAt(p, a.time);
+        for (const o of over) for (const p of o.props) g.propAt(p, o.a.time);
         g.object.updateMatrixWorld(true);
         const box: [number, number, number, number] = [i * r.w, H - (row + 1) * r.h, r.w, r.h];
         renderer.setViewport(...box);
@@ -78,12 +82,13 @@ const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 40);
       }
       const label = document.createElement('div');
       label.className = 'label';
-      label.textContent = `${name} ${T.toFixed(1)}s${info.loop ? ' loop' : ''}`;
+      label.textContent = `${[name, ...(r.over ?? [])].join(' + ')} ${T.toFixed(1)}s${info.loop ? ' loop' : ''}`;
       label.style.top = `${row * r.h + 3}px`;
       document.body.append(label);
       row++;
     }
-    for (const p of props) (g.holding(p.hand) === p.object && g.release(p.hand), p.object.removeFromParent());
+    for (const p of [...props, ...over.flatMap((o) => o.props)]) (g.holding(p.hand) === p.object && g.release(p.hand), p.object.removeFromParent());
+    g.gesture(null, { fade: 0 });
     a.stop();
   }
 };

@@ -47,7 +47,8 @@ struct PropAbout {
 };
 List<PropAbout> describeProps();
 
-struct KeptProp { Opt<double> hand; Opt<int> worn; };
+/** `without`: a part of it that is left out (the bolt of a crossbow). */
+struct KeptProp { Opt<double> hand; Opt<int> worn; Str without{}; };
 /**
  * Draw a prop where a part keeps it (the wrench in its loop, the keys on their hook): its pieces put through `at`,
  * the matrix `c.keep` hands the drawer, stiff on `sk`, each channel into the sink `to` gives for it. What is taken

@@ -227,8 +227,9 @@ template <class A> void fields(A& a, FaceTrack& v) { a.must("keys", v.keys), a.m
 template <class A> void fields(A& a, anim::ClipInfo::Borne& v) {
   a.must("prop", v.prop), a.must("bone", v.bone), a.must("spot", v.spot), a.must("at", v.at), a.must("up", v.up), a.must("fwd", v.fwd), a.may("hangs", v.hangs);
 }
-template <class A> void fields(A& a, ClipCarry& v) { a.must("hand", v.hand), a.must("points", v.points), a.must("holds", v.holds); }
-template <class A> void fields(A& a, ClipCarried& v) { a.must("hand", v.hand), a.must("point", v.point), a.must("holds", v.holds), a.must("given", v.given); }
+template <class A> void fields(A& a, ClipCarry& v) { a.must("hand", v.hand), a.must("points", v.points), a.must("holds", v.holds), a.may("both", v.both); }
+template <class A> void fields(A& a, ClipTaken& v) { a.must("hand", v.hand), a.must("point", v.point), a.must("holds", v.holds), a.must("given", v.given); }
+template <class A> void fields(A& a, ClipCarried& v) { fields(a, static_cast<ClipTaken&>(v)), a.may("other", v.other); }
 template <class A> void fields(A& a, anim::ClipData& v) {
   a.must("label", v.label), a.must("group", v.group), a.must("duration", v.duration), a.must("loop", v.loop), a.may("holds", v.holds), a.may("speed", v.speed), a.may("heading", v.heading), a.may("turn", v.turn), a.may("ends", v.ends);
   a.may("hands", v.hands), a.may("seat", v.seat), a.may("world", v.world), a.may("whirl", v.whirl), a.may("tossed", v.tossed), a.may("work", v.work), a.may("borne", v.borne), a.may("sized", v.sized), a.may("toEye", v.toEye);

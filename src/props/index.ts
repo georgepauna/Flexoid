@@ -79,16 +79,16 @@ function flip(g: BufferGeometry): void {
 /**
  * Draw a prop where a part keeps it (the wrench in its loop, the keys on their hook): its pieces put through `at`,
  * the matrix `c.keep` hands the drawer, stiff on `sk`, each channel into the sink `to` gives for it. What is taken
- * out of the part is then the same thing a hand gets from `makeProp`.
+ * out of the part is then the same thing a hand gets from `makeProp`. `without`: a part of it that is left out (the bolt of a crossbow).
  */
-export function drawProp(id: PropId, at: Matrix4, sk: Skin, to: (channel: string) => Sink, o: { hand?: number; worn?: number } = {}): void {
+export function drawProp(id: PropId, at: Matrix4, sk: Skin, to: (channel: string) => Sink, o: { hand?: number; worn?: number; without?: string } = {}): void {
   const def = DEFS.get(id);
   if (!def) throw new Error(`no such prop: ${id}`);
   const own = new Map<string, Sink>();
   // (what is kept on a body is one piece with its moving parts, and has no cord hanging from it)
   const none = new Sink();
   const m = (ch: string) => own.get(ch) ?? (own.set(ch, new Sink()), own.get(ch)!);
-  def.build({ m, part: (name) => (cordParts(def)[name] ? () => none : m), sk, hand: clamp(o.hand ?? 1, 0.8, 1.2), body: clamp(o.hand ?? 1, 0.7, 1.25), worn: o.worn ?? 1, tall: def.tall ?? 0.4, across: 0.26 });
+  def.build({ m, part: (name) => (cordParts(def)[name] || name === o.without ? () => none : m), sk, hand: clamp(o.hand ?? 1, 0.8, 1.2), body: clamp(o.hand ?? 1, 0.7, 1.25), worn: o.worn ?? 1, tall: def.tall ?? 0.4, across: 0.26 });
   const turn = new Matrix3().getNormalMatrix(at), v = new Vector3();
   for (const [ch, s] of own) {
     const t = to(ch), first = t.count;

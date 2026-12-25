@@ -56,6 +56,10 @@ Kept mirrorKept(const Kept& k) {
   return out;
 }
 
+const ClipTaken& carriedBy(const ClipCarried& use, Bone bone) {
+  return use.other && std::string_view(boneName(bone)).starts_with(use.other->hand == Hand::L ? "Left" : "Right") ? *use.other : use;
+}
+
 ClipCarry mirrorUse(const ClipCarry& use) {
   ClipCarry out = use;
   out.hand = other(use.hand);

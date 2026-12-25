@@ -492,7 +492,7 @@ void carrying(Notes& to) {
     turns << carryTurn(y, z), mirrored << k.id << k.bone << k.at << k.q << k.holds << k.pull;
   }
   to.say("turns", turns), to.say("mirrored", mirrored);
-  for (const auto& [n, use] : carriers()) { const ClipCarry u = mirrorUse(use); uses << u.hand << u.points << u.holds; }
+  for (const auto& [n, use] : carriers()) { const ClipCarry u = mirrorUse(use); uses << u.hand << u.points << u.holds << u.both; }
   to.say("uses", uses);
   Log girths;
   put(girths, girthOf(0.04)), put(girths, girthOf({0.04, 0.02}));

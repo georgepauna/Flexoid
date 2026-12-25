@@ -311,8 +311,8 @@ struct Trunk {
   /** The chest as the clip wrote it, for hands that are out at something, and how far they are that. */
   Opt<Placed> was;
   double away = 0;
-  /** Where the clip's thing is kept. */
-  Opt<Placed> kept;
+  /** Where the clip's thing is kept, and the other hand's own. */
+  Opt<Placed> kept, keptToo;
 };
 
 }  // namespace
@@ -327,6 +327,8 @@ struct Solver::Arm {
   const bool right;
   /** The hand's grips are on something: turned by a thing, and not to be turned again. */
   bool took = false;
+  /** How much of the hand is still at what is kept, of a reach that went there. */
+  double still = 1;
   Quat posed, shoulderW;
   Vec3 root;
   double L1, L2;
@@ -447,11 +449,14 @@ struct Solver::Arm {
    */
   Turned taking(const Reach& r, double hand) {
     took = true;
-    const Placed& kept = *in.kept;
-    const CarryPlace& carry = *solver.carry;
-    const GripFrame& g = carry.grips[side];
-    const V3& pull = carry.kept.pull;
-    const bool inside = carry.kept.inside && hand > 0;
+    // (each hand to its own, of a clip that takes two)
+    const auto& other = solver.carry->other;
+    const bool too = other && other->hand == side;
+    const Placed& kept = too ? *in.keptToo : *in.kept;
+    const Kept& own = too ? other->kept : solver.carry->kept;
+    const GripFrame& g = solver.carry->grips[side];
+    const V3& pull = own.pull;
+    const bool inside = own.inside && hand > 0;
     const double turn = abs(hand);
     Opt<Vec3> base;
     if (r.space == Space::carry) base = Vec3(r.at[0], r.at[1], r.at[2]).applyQuaternion(kept.q).add(kept.at);
@@ -664,7 +669,8 @@ struct Solver::Arm {
     Vec3 goal, pole;
     struct Had { Opt<Quat> handW; double roll, t; };
     List<Had> hands;
-    double weight = 0;
+    double weight = 0, there = 0;
+    bool any = false;
     for (const Reach& r : list) {
       const double mix = clamp(r.mix, 0, 1), hand = turnOf(r);
       const bool handle = r.space == Space::carry || hand != 0;
@@ -673,12 +679,15 @@ struct Solver::Arm {
       if (handle) got = taking(r, hand);
       else if (lies(r)) got = aiming(r);
       weight += mix - weight * mix;
+      there += ((r.space == Space::carry ? 1 : abs(hand)) - there) * mix;
+      any = any || handle;
       const double t = mix / weight;
       goal.lerp(got ? got->got.wrist : wristOf(r), t);
       pole.lerp(Vec3(elbowOf(r)), t);
       hands.push_back({got ? Opt<Quat>(got->handW) : Opt<Quat>(), r.roll, t});
     }
     if (weight <= 0) return;
+    if (any) still = there;
     const Bent got = bend(goal, pole.toArray());
     const Quat lowerW = got.upperW.clone().multiply(flexed(got));
     Quat handW;
@@ -699,7 +708,7 @@ struct Solver::Arm {
   void lay(const Arm& otherArm) {
     const Opt<Quat> was = solver.laid[side];
     solver.laid[side].reset();
-    if (took) return;
+    if (took && !(p.grips[side] && p.grips[side]->firm && still < 1)) return;
     GripAim aim;
     if (aims()) aim = *p.grips[side];
     else aim.mix = 0;
@@ -723,7 +732,7 @@ struct Solver::Arm {
     const double far = now.handW.angleTo(want);
     // (and on an arm that is nearly straight the hand is left as it is: see `LAY_BENT`)
     const double bent = now.elbow.clone().sub(now.root).angleTo(now.wrist.clone().sub(now.elbow));
-    want = now.handW.clone().slerp(want, (1 - clamp(aim.stowed, 0, 1)) * (1 - smoothstep(LAY_MOST[0], LAY_MOST[1], far)) * smoothstep(LAY_BENT * 0.6, LAY_BENT * 1.4, bent));
+    want = now.handW.clone().slerp(want, (took ? 1 - still : 1) * (1 - clamp(aim.stowed, 0, 1)) * (1 - smoothstep(LAY_MOST[0], LAY_MOST[1], far)) * smoothstep(LAY_BENT * 0.6, LAY_BENT * 1.4, bent));
     // the elbow stays on the side it is
     const Vec3 e = now.elbow.clone().sub(now.root).applyQuaternion(in.chestQ.clone().invert());
     const V3 pole{e.x * s, e.y, e.z};
@@ -954,8 +963,7 @@ Frame Solver::solve(Pose& p) {
   }
 
   // where the clip's thing is kept, carried by its bone (trunk and legs are final; a place on an arm would not be)
-  if (carry) {
-    const Kept& k = carry->kept;
+  const auto lies = [&](const Kept& k) {
     List<Bone> chain;
     for (Bone bone = k.bone; bone != NO_BONE && bone != Hips; bone = parentOf(bone)) chain.push_back(bone);
     Vec3 at = hipsP;
@@ -965,8 +973,10 @@ Frame Solver::solve(Pose& p) {
       q.multiply(p.carryTurn && p.carryTurn->bone == *bone ? p.carryTurn->q : p.q[*bone]);
     }
     at.add(k.at.clone().sub(rig.joints[k.bone]).applyQuaternion(q));
-    trunk.kept = Placed{at, q.multiply(k.q)};
-  }
+    return Placed{at, q.multiply(k.q)};
+  };
+  if (carry) trunk.kept = lies(carry->kept);
+  if (carry && carry->other) trunk.keptToo = lies(carry->other->kept);
 
   Arm left(*this, p, trunk, L);
   left.send();
@@ -989,6 +999,7 @@ Frame Solver::solve(Pose& p) {
     }
   Frame out{p.q, hipsP.clone().multiplyScalar(K), chestQ, chestP.clone().multiplyScalar(K), {}};
   if (trunk.kept) out.carry = Placed{trunk.kept->at.clone().multiplyScalar(K), trunk.kept->q};
+  if (trunk.keptToo) out.carryToo = Placed{trunk.keptToo->at.clone().multiplyScalar(K), trunk.keptToo->q};
   return out;
 }
 
