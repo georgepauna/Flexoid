@@ -43,7 +43,7 @@ struct Seat {
 using SeatRef = std::shared_ptr<const Seat>;
 
 /** Those of the bodies that were asked for last, 13 KB each: the one asked for longest ago first. */
-thread_local List<std::pair<SeatKey, SeatRef>> seats;
+List<std::pair<SeatKey, SeatRef>>& seatsOf() { static thread_local PerThread<List<std::pair<SeatKey, SeatRef>>> mine; return mine(); }
 constexpr size_t SEATS = 32;
 
 SeatRef build(const Tube& torso, const Tube& leg, const Opt<Cheeks>& cheeks, double y0, double y1) {
@@ -81,6 +81,7 @@ Fn<void(Vec3&)> seatRelief(const Tube& torso, const Tube& leg, const Opt<Cheeks>
   return [=](Vec3& p) {
     if (p.y <= y0 || p.y >= y1) return;
     if (!of->seat) {
+      List<std::pair<SeatKey, SeatRef>>& seats = seatsOf();
       const auto had = std::find_if(seats.begin(), seats.end(), [&](const auto& s) { return s.first == of->body; });
       if (had != seats.end()) {
         of->seat = had->second;

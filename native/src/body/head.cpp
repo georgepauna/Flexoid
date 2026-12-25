@@ -1008,7 +1008,7 @@ struct Painted {
   int size = 0;
   FaceTextures tex;
 };
-thread_local List<Painted> faceCache;
+List<Painted>& faceCache() { static thread_local PerThread<List<Painted>> mine; return mine(); }
 
 Str faceKey(const HeadGrid& g, const FaceColors& colors) {
   return g.key + "|" + colors.skin + "|" + colors.brows + "|" + colors.mouth + "|" + text(colors.real) + (colors.hairs ? "h" : "") + (colors.toon != 0 ? "t" + text(colors.toon) : "");
@@ -1017,7 +1017,7 @@ Str faceKey(const HeadGrid& g, const FaceColors& colors) {
 Opt<FaceTextures> cachedFace(const HeadGrid& g, const FaceColors& colors, int size, bool exact = false) {
   const Str key = faceKey(g, colors);
   const Painted* best = nullptr;
-  for (const Painted& e : faceCache) if (e.key == key && (exact ? e.size == size : e.size >= size) && (!best || e.size > best->size)) best = &e;
+  for (const Painted& e : faceCache()) if (e.key == key && (exact ? e.size == size : e.size >= size) && (!best || e.size > best->size)) best = &e;
   return best ? Opt<FaceTextures>(best->tex) : std::nullopt;
 }
 
@@ -1530,8 +1530,9 @@ FaceTextures FacePainter::finished() {
   tex.map = finish(std::move(alb), S, true, "face_albedo");
   tex.normalMap = finish(normalsFromHeight(hgt, S, S, 5 * (double(S) / 1024), true), S, false, "face_normal");
   if (!orm.empty()) tex.roughnessMap = finish(std::move(orm), S, false, "face_rough");
-  faceCache.insert(faceCache.begin(), {key, S, tex});
-  if (faceCache.size() > 8) faceCache.resize(8);
+  List<Painted>& last = faceCache();
+  last.insert(last.begin(), {key, S, tex});
+  if (last.size() > 8) last.resize(8);
   return tex;
 }
 
@@ -1716,7 +1717,8 @@ Texture drawnEye(const Str& irisColor, double big, double real) {
 
 Texture eyeTexture(const Str& irisColor, double irisSize, double real, double toon) {
   // (the last 48 of this thread, the oldest first)
-  thread_local List<std::pair<Str, Texture>> eyeCache;
+  static thread_local PerThread<List<std::pair<Str, Texture>>> mine;
+  List<std::pair<Str, Texture>>& eyeCache = mine();
   // the iris against the eyeball, 1 to 1.3 (in steps, so that a crowd shares a few textures)
   const double big = round(clamp(irisSize - 1, 0, 0.3) * 10) / 10;
   const Str id = irisColor + "|" + text(big) + "|" + text(real) + (toon != 0 ? "|t" + text(toon) : "");

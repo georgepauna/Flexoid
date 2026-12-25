@@ -22,7 +22,7 @@ struct Drawn {
   double detail = 0;
   std::shared_ptr<const FleshMesh> skin;
 };
-Drawn& drawn() { thread_local Drawn last; return last; }
+Drawn& drawn() { static thread_local PerThread<Drawn> last; return last(); }
 
 bool same(const Traits& a, const Traits& b) { return a.body == b.body && a.options == b.options && a.pattern == b.pattern && a.seed == b.seed && a.toon == b.toon; }
 

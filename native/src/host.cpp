@@ -21,18 +21,18 @@ int anySeed() {
 void setClock(double ms) { clock_ = ms; }
 double now() { return clock_; }
 
-static thread_local List<std::function<void()>> first, then;
-void soon(std::function<void()> f) { first.push_back(std::move(f)); }
-void nextTurn(std::function<void()> f) { then.push_back(std::move(f)); }
+static thread_local PerThread<List<std::function<void()>>> first, then;
+void soon(std::function<void()> f) { first().push_back(std::move(f)); }
+void nextTurn(std::function<void()> f) { then().push_back(std::move(f)); }
 
 /** What waits for whoever was calling to be done, and what that puts off in its turn. */
 static void settle() {
-  while (!first.empty()) for (const auto& f : std::exchange(first, {})) f();
+  while (!first().empty()) for (const auto& f : std::exchange(first(), {})) f();
 }
 void turn() {
   settle();
   // (what these put off for a later turn is not done in this one)
-  for (const auto& f : std::exchange(then, {})) f(), settle();
+  for (const auto& f : std::exchange(then(), {})) f(), settle();
 }
 
 static std::mutex complaining;

@@ -25,7 +25,7 @@ Everybody writes against headers somebody else is writing at the same time, so a
 - `sin cos exp pow hypot round max min` and the rest are those of `fx` (`base.h`), never `std::`; `**` is `pow`. `x || y` of numbers is `either(x, y)`. `Math.floor(x) | 0` and the like: `toInt`. `a % b` of doubles is `mod`.
 - `sort` is `std::stable_sort`. A `Map`, a `Set` or an object is gone through in the order things were put in: `Named`, or a vector beside an `unordered_map`.
 - C++ does not say in which order the arguments of a call are worked out. Two calls that draw from the same random numbers go into two lines.
-- **No state between calls.** The scratch vectors at the head of a TypeScript file are locals here. A cache is `thread_local`, or filled once and never changed (`static const`). A game builds on several threads.
+- **No state between calls.** The scratch vectors at the head of a TypeScript file are locals here. A cache is a `static thread_local PerThread<T>` (`base.h`; a plain `thread_local` with a destructor breaks the heap when a thread ends, built by MinGW's GCC), or filled once and never changed (`static const`). A game builds on several threads.
 - A lambda that is kept (in a struct, a list, a return value) takes what it needs by value (`[=]`); one that is only called may take it by reference (`[&]`).
 
 ## Working

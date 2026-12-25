@@ -13,7 +13,8 @@ template <class T, class Tag> T& ofBody(const Rig& rig) {
     std::array<Vec3, BONE_COUNT> joints;
     T made;
   };
-  thread_local List<std::unique_ptr<Body>> bodies;
+  static thread_local PerThread<List<std::unique_ptr<Body>>> mine;
+  List<std::unique_ptr<Body>>& bodies = mine();
   for (const auto& b : bodies) if (b->K == rig.K && b->params == rig.params && b->joints == rig.joints) return b->made;
   if (bodies.size() >= 8) bodies.erase(bodies.begin());
   bodies.push_back(std::make_unique<Body>(Body{rig.params, rig.K, rig.joints, {}}));

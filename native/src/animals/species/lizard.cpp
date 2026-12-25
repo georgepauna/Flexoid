@@ -640,7 +640,7 @@ struct Say {
 };
 /** (what is said beside a pose, while one clip fills it: `after`, which ends every one of them, has the last look and lets go of it) */
 struct Said { const APose* of = nullptr; Say say; };
-Said& said() { thread_local Said s; return s; }
+Said& said() { static thread_local PerThread<Said> s; return s(); }
 Say& say(const APose& p) { Said& s = said(); if (s.of != &p) s = {&p, {}}; return s.say; }
 /** From one place to the next in a jerk, and there it stays: `n` looks in a round. */
 double dart(double u, int n, double seed, double quick = 0.12) {

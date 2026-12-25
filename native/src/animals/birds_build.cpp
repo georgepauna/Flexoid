@@ -113,8 +113,8 @@ struct Coat { Sink* sink; };
 const Barb* barb(const Spot& p) {
   if (p.on.empty() || p.on[0] != '~') return nullptr;
   // (asked for at every vertex of every feather: each place of the table is read once)
-  thread_local std::unordered_map<Str, Barb> barbs;
-  const auto [at, first] = barbs.try_emplace(Str(p.on));
+  static thread_local PerThread<std::unordered_map<Str, Barb>> barbs;
+  const auto [at, first] = barbs().try_emplace(Str(p.on));
   if (first) {
     const Str& on = at->first;
     const size_t i = on.find('~', 1), v = on.find('~', i + 1), u = on.find('~', v + 1);

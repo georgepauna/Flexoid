@@ -431,7 +431,8 @@ void places(Kit& k, const PlacesOptions& o) {
 // ---- the paint ---------------------------------------------------------------------------------------------------------------------------------
 const LegPart* legOf(const Spot& p) {
   // (asked for every place of the coat, and there are few parts)
-  thread_local std::map<Str, Opt<LegPart>, std::less<>> known;
+  static thread_local PerThread<std::map<Str, Opt<LegPart>, std::less<>>> mine;
+  auto& known = mine();
   auto l = known.find(p.part);
   if (l == known.end()) {
     Opt<LegPart> made;

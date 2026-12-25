@@ -17,8 +17,9 @@ static int wrapped(int a, int n) { return ((a % n) + n) % n; }
 static double sm(double t) { return t * t * (3 - 2 * t); }
 
 // the corners of the cells asked about, per noise (its cells and its seed): drawn once, asked for by every texel of the tile
-static thread_local std::unordered_map<int64_t, Doubles> lattices;
+static std::unordered_map<int64_t, Doubles>& latticesOf() { static thread_local PerThread<std::unordered_map<int64_t, Doubles>> mine; return mine(); }
 double noise(double u, double v, int fx, int fy, int seed) {
+  std::unordered_map<int64_t, Doubles>& lattices = latticesOf();
   Doubles& at = lattices[fx + 256 * (fy + 256 * static_cast<int64_t>(seed))];
   if (at.empty()) {
     // (whoever asks for noise without making a tile of it does not keep a great many of these)
@@ -473,7 +474,7 @@ TextureSet drawn(std::string_view kind, const Pattern& p, int level, double hatc
       alb[i * 4 + 2] = toSRGB((o.b + up) * down * sb);
       alb[i * 4 + 3] = 255;
     }
-  lattices.clear();
+  latticesOf().clear();
   TextureSet set{.map = tex(std::move(alb), true), .normalMap = nullptr, .roughnessMap = nullptr, .repeat = p.repeat};
   set.map->name = Str(kind) + "_ink" + (level ? "_" + std::to_string(level) : Str());
   return set;

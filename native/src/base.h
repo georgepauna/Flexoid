@@ -25,8 +25,12 @@
 #include <vector>
 
 #include "../js/jsmath.h"
+#include "kept.h"
 
 namespace fx {
+
+/** What each thread keeps for itself: `static thread_local PerThread<T> mine; mine().…`, never a plain `thread_local` with a destructor (kept.h says why). */
+template <class T> using PerThread = flexitect::in::Kept<T>;
 
 // The C++ library's own functions differ from V8's in the last bit; inside `fx` these are found first. Never `std::sin`.
 using js::sin, js::cos, js::tan, js::asin, js::acos, js::atan, js::atan2, js::exp, js::log, js::log2, js::cbrt, js::tanh, js::pow, js::hypot;

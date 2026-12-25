@@ -27,8 +27,8 @@ template <class Make> auto paced(Make make) {
   static std::atomic<int> made{0};
   const int id = ++made;
   return [make, id](double pace) -> const T& {
-    static thread_local std::unordered_map<int, std::vector<Kept>> kept;
-    std::vector<Kept>& mine = kept[id];
+    static thread_local PerThread<std::unordered_map<int, std::vector<Kept>>> kept;
+    std::vector<Kept>& mine = kept()[id];
     for (const Kept& k : mine) if (k.pace == pace) return *k.made;
     mine.push_back({pace, std::make_shared<const T>(make(pace))});
     return *mine.back().made;

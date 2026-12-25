@@ -230,7 +230,8 @@ void arched(Kit& k, const Arched& o) {
 }
 const Horn* horn(const Spot& p) {
   if (p.on.empty() || p.on[0] != '=') return nullptr;
-  thread_local std::map<Str, Horn, std::less<>> all;
+  static thread_local PerThread<std::map<Str, Horn, std::less<>>> mine;
+  auto& all = mine();
   const auto known = all.find(p.on);
   if (known != all.end()) return &known->second;
   // "=up=0.250=0.900"

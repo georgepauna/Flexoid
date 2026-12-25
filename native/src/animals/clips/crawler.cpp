@@ -20,7 +20,7 @@ bool armed(const APose& p) { return !crawlerOf(p.skel).arms.empty(); }
 
 /** What `drawIn` asked of a leg, in units: brought to leg lengths where the clip's own is known (`Alive`, which takes the pose out again). */
 struct Drawn { Str id; double out, ahead; };
-std::unordered_map<const APose*, List<Drawn>>& allDrawn() { thread_local std::unordered_map<const APose*, List<Drawn>> all; return all; }
+std::unordered_map<const APose*, List<Drawn>>& allDrawn() { static thread_local PerThread<std::unordered_map<const APose*, List<Drawn>>> all; return all(); }
 
 APose& thin(APose& p, const Str& name, const Bend& o, char side) {
   int n = 0;

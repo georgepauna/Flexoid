@@ -38,7 +38,8 @@ BentFinger bentFinger(const Rig& rig, Hand hand, Finger finger, const anim::Fram
  */
 template <class Known> Known& knownOf(const Rig& rig) {
   struct Entry { std::weak_ptr<const int> of; Known known; };
-  thread_local std::unordered_map<const int*, Entry> all;
+  static thread_local PerThread<std::unordered_map<const int*, Entry>> mine;
+  std::unordered_map<const int*, Entry>& all = mine();
   /** At how many of them those whose rig is gone are next thrown out. */
   thread_local size_t full = 64;
   const auto had = all.find(rig.own.get());

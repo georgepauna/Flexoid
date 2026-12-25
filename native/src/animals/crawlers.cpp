@@ -149,7 +149,7 @@ const Frames::At& Frames::operator()(int i) const {
 namespace {
 
 /** (`WeakMap<APose, …>`: `settle` takes a pose out again) */
-std::unordered_map<const APose*, Named<List<Held>>>& allHeld() { thread_local std::unordered_map<const APose*, Named<List<Held>>> all; return all; }
+std::unordered_map<const APose*, Named<List<Held>>>& allHeld() { static thread_local PerThread<std::unordered_map<const APose*, Named<List<Held>>>> all; return all(); }
 void hold(const APose& p, const Str& id, double k, const Opt<Vec3>& at) { if (k > 0) heldOf(p)[id].push_back({min(1.0, k), at}); }
 /** What a bone has been turned by. */
 Quat turned(const APose& p, std::string_view bone) { const Quat* q = p.turns.get(bone); return q ? *q : Quat(); }
