@@ -191,9 +191,11 @@ export function makeProp(id: PropId, o: PropOptions = {}): Group {
   hangCords(id, g, cords, !!o.mirror);
   // what the fist closes on: as the thing says, else as it is found to be where the hand takes it
   if (def.grip === 'handle') g.userData.girth = def.thick ? girthOf(def.thick).map((v) => v * (o.hand ?? 1)) : girthIn(g, o.hand ?? 1);
-  if (def.draws) g.userData.strung = { on: false, reach: def.draws.reach, nock: [(o.mirror ? -1 : 1) * def.draws.nock[0], def.draws.nock[1], def.draws.nock[2]], with: def.draws.with ?? [] };
+  if (def.draws) g.userData.strung = strungAs(def.draws, !!o.mirror);
   return g;
 }
+/** What a thing that is drawn by the other hand says of it (`userData.strung`). */
+export const strungAs = (d: NonNullable<PropDef['draws']>, mirror: boolean): { on: boolean; reach: number; nock: [number, number, number]; with: string[] } => ({ on: false, reach: d.reach, nock: [(mirror ? -1 : 1) * d.nock[0], d.nock[1], d.nock[2]], with: d.with ?? [] });
 
 /** Make the cords of a prop out of the meshes they are drawn as (each gets a geometry of its own, which the graphics card lets go of when the thing is taken out of the scene). */
 export function hangCords(id: PropId, g: Object3D, meshes: Record<string, Mesh[]>, mirror = false): void {
@@ -244,8 +246,8 @@ export function propPart(prop: Object3D, name: string, k: number): Object3D | nu
 /** The moving parts of a prop that are on it now, by name. */
 export const propParts = (prop: Object3D): Record<string, Object3D> => Object.fromEntries(prop.children.filter((c) => c.userData.moves).map((c) => [c.name, c]));
 
-/** The second shape of a piece of a thing that is drawn (`PropDef.draws`): where each of its points is at full draw, as a morph target. */
-function drawn(g: BufferGeometry, channel: string, d: Pick<NonNullable<PropDef['draws']>, 'shift'>, mirror: boolean, name = ''): void {
+/** The second shape of a piece of a thing that is drawn (`PropDef.draws`) or bent (`PropMove.shift`): where each of its points is at the end of that, as a morph target. */
+export function drawn(g: BufferGeometry, channel: string, d: Pick<NonNullable<PropDef['draws']>, 'shift'>, mirror: boolean, name = ''): void {
   const pos = g.getAttribute('position'), to = new Float32Array(pos.count * 3), p = new Vector3(), out = new Vector3(), s = mirror ? -1 : 1;
   for (let i = 0; i < pos.count; i++) {
     d.shift(channel, p.set(s * pos.getX(i), pos.getY(i), pos.getZ(i)), out.set(0, 0, 0));

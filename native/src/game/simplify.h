@@ -93,8 +93,17 @@ struct ThinResult {
  * `target`: stop at this many triangles. `tolerance`: stop sooner, when the
  * cheapest line left would cost more than this (a length): with a target of 0
  * the figure is thinned by what is lost and not by a count. `shade` is the
- * length one whole step of painted colour (black to white) counts as.
+ * length one whole step of painted colour (black to white) counts as. `bits`:
+ * what is no grid (a box: a key, a stud, a fringe) may go as well, each whole
+ * and at half its size, which is what a ball costs that is taken away; and a
+ * rod that would be gone costs half its length, not its thickness. What a
+ * thing's own length is measured to stays.
  */
-ThinResult thin(const List<const ThinMesh*>& meshes, double target, double lever, double tolerance = INF, double shade = 0, double room = 0);
+/** The box round all of these points. */
+struct Bounds {
+  V3 lo{INF, INF, INF}, hi{-INF, -INF, -INF};
+  void take(const Floats& p);
+};
+ThinResult thin(const List<const ThinMesh*>& meshes, double target, double lever, double tolerance = INF, double shade = 0, double room = 0, bool bits = false);
 
 }  // namespace fx::game

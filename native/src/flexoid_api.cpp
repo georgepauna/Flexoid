@@ -4,14 +4,17 @@
 
 #include "Flexoid.h"
 #include "anim/clips.h"
+#include "cord.h"
 #include "expression.h"
 #include "game/pack.h"
+#include "game/props.h"
 #include "json.h"
 #include "presets.h"
 #include "random.h"
 #include "reach.h"
 #include "style.h"
 #include "tight.h"
+#include "userdata.h"
 
 namespace fx {
 /** Has every leaf bring its things, in the order of leaves.txt: written as the library is built (CMakeLists.txt, port.py). */
@@ -25,6 +28,7 @@ using fx::Str;
 using fx::game::GameArrays;
 using fx::game::GameData;
 using fx::game::GameOptions;
+using fx::game::PropPackData;
 
 namespace {
 
@@ -64,16 +68,18 @@ fx::List<GameOptions> optionsOf(const Making& how) {
   }
   return all;
 }
+/** What a thing that the outfit keeps is drawn as: its arrays as they are, and nothing bends it. */
+Piece stiff(const Str&, const GameArrays& a) { return fx::tight(a, "thing", {}); }
 /** (the pictures are taken out of the build and not copied: they are most of it) */
-Level levelOf(GameData& d, int lod) {
+template <class Drawn> Level levelOf(GameData& d, int lod, const Drawn& thing) {
   const auto piece = [](const GameArrays& a, const char* kind) { return fx::tight(a, kind, fx::FACE_SHAPES); };
   const auto picture = [](fx::Opt<std::vector<uint8_t>>& p) { return p ? std::move(*p) : std::vector<uint8_t>(); };
   Level out;
   out.level = lod, out.triangles = d.stats.triangles + d.stats.things.value_or(0);
-  out.pieces.push_back(piece(d.opaque, "body"));
+  if (d.opaque.vertices()) out.pieces.push_back(piece(d.opaque, "body"));
   if (d.face) out.pieces.push_back(piece(*d.face, "face"));
   if (d.glass) out.pieces.push_back(piece(*d.glass, "glass"));
-  if (d.things) for (const auto& t : *d.things) out.things.push_back({t.id, piece(t.arrays, "thing")});
+  if (d.things) for (const auto& t : *d.things) out.things.push_back({t.id, thing(t.id, t.arrays)});
   out.atlas = std::move(d.atlas), out.side = d.side, out.blocks = d.sharp;
   out.made = picture(d.made), out.glow = picture(d.glow), out.small = d.small;
   out.relief = picture(d.relief), out.stuff = picture(d.stuff);
@@ -88,7 +94,8 @@ GameArrays few(const GameArrays& a) {
   if (a.uv) out.uv = first(*a.uv, 6);
   if (a.inkId) out.inkId = first(*a.inkId, 3);
   if (const int n = a.vertices()) out.color = first(a.color, a.color.size() / n * 3);
-  out.skinIndex = first(a.skinIndex, 12), out.skinWeight = first(a.skinWeight, 12), out.index = {0, 1, 2};
+  out.skinIndex = first(a.skinIndex, 12), out.skinWeight = first(a.skinWeight, 12);
+  if (a.vertices()) out.index = {0, 1, 2};
   if (a.shapes) {
     out.shapes.emplace();
     for (const auto& [name, offsets] : *a.shapes) out.shapes->emplace_back(name, fx::Floats(9));
@@ -126,14 +133,156 @@ Person madeOf(const std::string& config, const Making& how) {
   {
     // (measured on the first level that was asked for)
     const auto shown = fx::Flexoid::fromGameData(data);
+    out.hand = fx::handSize(shown->rig), out.body = shown->rig.K / 0.9632;
     shown->object->traverse([&](fx::Object3D* o) {
       if (const auto* m = dynamic_cast<const fx::SkinnedMesh*>(o)) out.reach = fx::max(out.reach, fx::reachOf(*m, shown->bones[fx::Hips]));
     });
   }
   out.kept = fx::game::packGame(light(*data));
   // (from here on the build is nobody's but ours)
-  out.levels.push_back(levelOf(*data, *wanted[0].lod));
-  for (size_t i = 0; i < data->further.size(); i++) out.levels.push_back(levelOf(data->further[i], *wanted[i + 1].lod));
+  out.levels.push_back(levelOf(*data, *wanted[0].lod, stiff));
+  for (size_t i = 0; i < data->further.size(); i++) out.levels.push_back(levelOf(data->further[i], *wanted[i + 1].lod, stiff));
+  return out;
+}
+
+// ---- props -----------------------------------------------------------------------
+
+/** The first three rows of a matrix, one after another, at a place in a list. */
+void rows(const fx::Mat4& m, float* out) {
+  for (int r = 0; r < 3; r++) for (int c = 0; c < 4; c++) out[r * 4 + c] = float(m.elements[c * 4 + r]);
+}
+bool isPlace(const Str& name) {
+  return std::any_of(std::begin(fx::CARRY_NAMES), std::end(fx::CARRY_NAMES), [&](const auto& c) { return c.first == name; });
+}
+
+/** Every prop a clip is drawn with: in a hand, borne, let go of and had again, or stood beside the figure. */
+std::vector<std::string> propsOf(const Str& name, const fx::anim::ClipInfo& c) {
+  std::vector<std::string> all;
+  const auto add = [&](const Str& id) { if (!id.empty() && !fx::includes(all, id)) all.push_back(id); };
+  for (const fx::Hand h : {fx::Hand::L, fx::Hand::R}) if (c.hands[h]) add(c.hands[h]->prop);
+  if (c.borne) add(c.borne->prop);
+  for (const auto& t : c.tossed) add(t.prop);
+  for (const auto& w : fx::anim::placesOf(name)) add(w.prop);
+  return all;
+}
+
+/** The rope a part of a prop is the mesh of, if it is one, and whether it is the open shape that comes in the place of the other. */
+struct Rope { Str name; const fx::props::PropCord* def = nullptr; bool spread = false; };
+Rope ropeOf(const Str& id, const Str& part) {
+  const fx::props::PropDef* def = fx::props::getProp(id);
+  const fx::Named<Str> cords = fx::props::cordParts(def);
+  const Str* name = cords.find(part);
+  return name ? Rope{*name, def->cords.find(*name), *name != part} : Rope{};
+}
+using Entry = PropPackData::Entry;
+/** The shapes that bend a prop's mesh, or that of a part of it, in the order they are numbered by. */
+std::vector<std::string_view> shapesOf(const Entry& p, const Str& part) {
+  const fx::props::PropDef* def = fx::props::getProp(p.id);
+  std::vector<std::string_view> names;
+  if (const Rope rope = ropeOf(p.id, part); rope.def) {
+    if (rope.def->opens && rope.def->opens->to && !rope.spread) names.push_back(fx::OPEN);
+    return names;
+  }
+  if (p.whole || (!part.empty() && !(def->draws && fx::includes(def->draws->with, part)))) return names;
+  if (def->draws) names.push_back(fx::game::DRAW);
+  for (const auto& [name, mv] : def->moves) if (mv.shift) names.push_back(name);
+  return names;
+}
+/** Which prop of a pack a mesh is of, and which part of it. */
+std::pair<const Entry&, Str> whichOf(const PropPackData& d, const Str& id) {
+  const size_t cut = id.find('/');
+  const Str key = id.substr(0, cut);
+  return {*std::find_if(d.props.begin(), d.props.end(), [&](const Entry& p) { return p.key == key; }), cut == Str::npos ? Str() : id.substr(cut + 1)};
+}
+/** The meshes of a prop out of a pack as they are now, in the space of whatever it is in: its own, those of its parts, its ropes. */
+void placed(fx::Object3D* object, const PropPackData& d, std::vector<Placed>& out) {
+  const Str key = object->name;
+  const Entry& p = whichOf(d, key).first;
+  object->traverse([&](fx::Object3D* o) {
+    const auto* m = dynamic_cast<const fx::Mesh*>(o);
+    if (!m) return;
+    const Str part = m->name.size() > key.size() ? m->name.substr(key.size() + 1) : Str();
+    const Rope rope = ropeOf(p.id, part);
+    const fx::Cord* cord = rope.def ? fx::cordOf(object, rope.name) : nullptr;
+    const auto names = shapesOf(p, part);
+    Placed& is = out.emplace_back();
+    is.id = part.empty() ? key : key + "/" + part, is.shown = true;
+    for (const fx::Object3D* x = o; x; x = x->parent) is.shown = is.shown && x->visible;
+    if (!cord) {
+      is.at.resize(12), rows(m->matrixWorld, is.at.data());
+      for (const std::string_view name : names) {
+        const int* k = m->morphTargetDictionary.find(name);
+        is.shapes.push_back(k ? float(m->morphTargetInfluences[*k]) : 0);
+      }
+      return;
+    }
+    const fx::Doubles R = cord->rows(rope.spread);
+    const auto& M = object->matrixWorld.elements;
+    is.at.resize(R.size());
+    for (size_t i = 0; i < R.size(); i += 12) for (int r = 0; r < 3; r++) for (int c = 0; c < 4; c++) is.at[i + r * 4 + c] = float(M[r] * R[i + c] + M[4 + r] * R[i + 4 + c] + M[8 + r] * R[i + 8 + c] + (c == 3 ? M[12 + r] : 0));
+    is.shapes.assign(names.size(), float(cord->open));
+  });
+}
+/** A rope without its mesh has one vertex a bone: where its rings are is what `Cord::rows` tells. */
+GameArrays laid(const GameArrays& a, const fx::props::PropCord& def) {
+  const fx::Doubles at = fx::cordBones(def);
+  const size_t n = at.size(), per = a.vertices() ? a.color.size() / a.vertices() : 3;
+  GameArrays out;
+  for (const double z : at) out.position.insert(out.position.end(), {0, 0, float(z)}), out.normal.insert(out.normal.end(), {0, 1, 0});
+  if (a.uv) out.uv = fx::Floats(n * 2);
+  if (a.inkId) out.inkId = fx::List<uint8_t>(n);
+  out.color.resize(n * per), out.index = {0, 1, 2};
+  return out;
+}
+
+Props propsMade(const std::vector<Prop>& of, const Making& how) {
+  if (of.empty()) throw Refused("no props are asked for");
+  const auto called = [](const Prop& o) -> const std::string& { return o.key.empty() ? o.id : o.key; };
+  fx::List<fx::game::PropAsk> asks;
+  for (const Prop& o : of) {
+    const fx::props::PropDef* def = fx::props::getProp(o.id);
+    const Str& key = called(o);
+    if (!def) throw Refused("there is no prop \"" + o.id + "\"");
+    if (isPlace(key) || key.find('/') != Str::npos) throw Refused("a prop cannot go by \"" + key + "\"");
+    if (std::count_if(of.begin(), of.end(), [&](const Prop& x) { return called(x) == key; }) > 1) throw Refused("two props go by \"" + key + "\": give one of them another key");
+    fx::game::PropAsk& a = asks.emplace_back();
+    a.id = o.id, a.key = key, a.hand = o.hand, a.body = o.body, a.whole = o.whole;
+    for (const Coloured& c : o.colors) {
+      if (!def->channels.has(c.channel)) throw Refused("the prop \"" + o.id + "\" has no colour \"" + c.channel + "\"");
+      a.colors[c.channel] = c.color;
+    }
+    if (!o.condition.empty()) {
+      if (fx::conditionLevel(o.condition) < 0) throw Refused("a prop is \"pristine\", \"worn\", \"ragged\" or \"torn\", not \"" + o.condition + "\"");
+      a.condition = o.condition;
+    }
+    for (const auto& k : {o.hand, o.body}) if (k && !(*k > 0)) throw Refused("a prop is made for a hand and a body that have a size");
+  }
+  const fx::List<GameOptions> wanted = optionsOf(how);
+  Props out;
+  std::vector<PropPackData> all;
+  for (const GameOptions& o : wanted) all.push_back(fx::game::propPackData(asks, o));
+  {
+    const PropPackData& first = all[0];
+    PropPackData kept{light(first.game), first.props};
+    if (first.game.things) for (size_t i = 0; i < first.game.things->size(); i++) {
+      const auto& t = (*first.game.things)[i];
+      const auto [p, part] = whichOf(first, t.id);
+      if (const Rope rope = ropeOf(p.id, part); rope.def) (*kept.game.things)[i].arrays = laid(t.arrays, *rope.def);
+    }
+    out.kept = fx::game::packProps(kept);
+    const fx::game::PropPack pack(fx::game::unpackProps(out.kept));
+    for (const Entry& p : first.props) {
+      const auto o = pack.make(p.key);
+      o->updateMatrixWorld(true);
+      placed(o.get(), first, out.lying);
+    }
+  }
+  for (size_t i = 0; i < all.size(); i++)
+    out.levels.push_back(levelOf(all[i].game, *wanted[i].lod, [&](const Str& id, const GameArrays& a) {
+      const auto [p, part] = whichOf(all[i], id);
+      const Rope rope = ropeOf(p.id, part);
+      return fx::tight(rope.def ? fx::roped(a, *rope.def, rope.spread) : a, "thing", shapesOf(p, part));
+    }));
   return out;
 }
 
@@ -146,10 +295,6 @@ fx::Hand handOf(const std::string& hand) {
 /** Refuses what is no part of the body for a gesture. */
 void partly(const std::string& part) {
   if (!fx::includes(std::array<std::string_view, 5>{"L", "R", "both", "head", "upper"}, part)) throw Refused("a gesture takes \"L\", \"R\", \"both\", \"head\" or \"upper\" of the body, not \"" + part + "\"");
-}
-/** The first three rows of a matrix, one after another, at a place in a list. */
-void rows(const fx::Mat4& m, float* out) {
-  for (int r = 0; r < 3; r++) for (int c = 0; c < 4; c++) out[r * 4 + c] = float(m.elements[c * 4 + r]);
 }
 
 }  // namespace
@@ -188,7 +333,8 @@ Answer<std::vector<ClipOf>> clips() {
       const fx::anim::ClipInfo& c = fx::anim::CLIP_INFO().at(name);
       ClipOf& o = all.emplace_back(ClipOf{.name = name, .group = c.group, .label = c.label, .seconds = c.duration, .loop = c.loop, .speed = c.speed.value_or(0), .heading = c.heading.value_or(0), .turn = c.turn.value_or(0)});
       for (const fx::anim::ClipMark& m : c.marks) o.marks.push_back({m.kind, fx::boneName(m.bone), m.t});
-      o.from = c.from, o.into = c.into, o.holds = c.holds, o.gesture = c.gesture;
+      o.from = c.from, o.into = c.into, o.holds = c.holds, o.gesture = c.gesture, o.props = propsOf(name, c);
+      for (const fx::Hand h : {fx::Hand::L, fx::Hand::R}) if (const auto& use = c.hands[h]) o.hands.push_back({h == fx::Hand::L ? "L" : "R", use->prop, use->also});
     }
     return all;
   });
@@ -203,6 +349,21 @@ Answer<std::vector<std::string>> bones() {
   });
 }
 
+Answer<std::vector<PropOf>> props() {
+  return asked([] {
+    std::vector<PropOf> all;
+    for (const fx::props::PropDef* p : fx::props::listProps()) {
+      PropOf& o = all.emplace_back(PropOf{.id = p->id, .label = p->label, .about = p->about, .kind = p->kind});
+      for (const auto& [name, channel] : p->channels) o.channels.push_back(name);
+      for (const auto& [name, move] : p->moves) o.parts.push_back(name);
+    }
+    return all;
+  });
+}
+Answer<Props> makeProps(const std::vector<Prop>& of, const Making& how) {
+  return asked([&] { return propsMade(of, how); });
+}
+
 struct Figure::Inside {
   std::unique_ptr<fx::Flexoid> who;
   /** The mesh its face is moved by, where it moves. */
@@ -211,6 +372,117 @@ struct Figure::Inside {
   std::vector<Mark> passed;
   /** What stands for the game's own in a hand that is closed on it. */
   fx::anim::PerHand<std::shared_ptr<fx::Object3D>> theirs{std::make_shared<fx::Object3D>(), std::make_shared<fx::Object3D>()};
+
+  using Thing = std::shared_ptr<fx::Object3D>;
+  using Pack = std::shared_ptr<const fx::game::PropPack>;
+  /** What it is in: a prop of a clip that is the world's stands there. */
+  std::shared_ptr<fx::Object3D> round = std::make_shared<fx::Object3D>();
+  /** What props it was brought. */
+  Pack pack;
+  /** A prop it has, with the pack it is of; and whether it was told to take it: then it keeps it when a clip is over. */
+  struct Has { Thing object; Pack of; bool own = false; };
+  /** In the order it got them. */
+  std::vector<Has> has;
+  /** The props a clip or a gesture was asked for with: those of the clip that plays have no action here. */
+  struct Act { fx::ActionPtr by; fx::List<fx::ClipProp> props; };
+  std::vector<Act> acts;
+  /** The props a clip is to have rather than its own, and which of the pack's each is. */
+  struct Wants { fx::List<Str> prefer; fx::Named<Str> keys; };
+
+  /** Which prop of the library's one of its own is, by its key. */
+  const Str* idOf(const Str& key) const {
+    if (pack) for (const Entry& p : pack->data.props) if (p.key == key) return &p.id;
+    return nullptr;
+  }
+  /** Which props are to be had with a clip: none, or those it was drawn with, but for the ones that are named. */
+  template <class How> std::optional<Wants> wanted(const How& how) const {
+    Wants w;
+    for (const std::string& key : how.prefer) {
+      const Str* id = idOf(key);
+      if (!id) throw Refused("there is no prop \"" + key + "\" here: bring it first");
+      w.prefer.push_back(*id);
+      if (!w.keys.has(*id)) w.keys[*id] = key;
+    }
+    return pack && how.props.value_or(!w.prefer.empty()) ? std::optional(std::move(w)) : std::nullopt;
+  }
+  bool isHad(const fx::Object3D* o) const { return std::any_of(has.begin(), has.end(), [&](const Has& h) { return h.object.get() == o; }); }
+
+  /** What a clip has with it from now on, or a gesture; the props of the clip before are gone, but for those this one has as well. */
+  void act(const fx::ActionPtr& by, const Str& clip, const std::optional<Wants>& wants, const std::optional<bool>& mirror) {
+    Act now{by, {}};
+    if (wants) {
+      fx::PropsFor o;
+      o.mirror = mirror, o.prefer = wants->prefer, o.pack = pack.get(), o.keys = wants->keys, o.only = true;
+      now.props = who->propsFor(clip, o);
+    }
+    // (one that was sent away by this, and what another has in a hand that is this one's now)
+    const auto on = who->gestureActions();
+    const auto inHand = [](const fx::ClipProp& p) { return !p.world && !p.borne; };
+    std::vector<Act> ended;
+    std::vector<Thing> old, used;
+    for (Act& a : acts) {
+      const bool gone = a.by == by || (a.by && !fx::includes(on, who->renewed(a.by)));
+      const auto ends = [&](const fx::ClipProp& p) { return gone || (inHand(p) && std::any_of(now.props.begin(), now.props.end(), [&](const fx::ClipProp& q) { return inHand(q) && q.hand == p.hand; })); };
+      Act& e = ended.emplace_back(Act{a.by, {}});
+      for (const fx::ClipProp& p : a.props) if (ends(p)) e.props.push_back(p), old.push_back(p.object);
+      std::erase_if(a.props, ends);
+    }
+    for (fx::ClipProp& p : now.props) {
+      // (the very thing the hand has already, or the clip before had, goes on being that)
+      const auto same = [&](const Thing& o) { return o && !fx::includes(used, o) && isHad(o.get()) && o->name == p.object->name && fx::saidBy(o.get()).mirrored == fx::saidBy(p.object.get()).mirrored; };
+      if (const fx::Object3D* in = who->holding(p.hand); in && isHad(in)) {
+        const Thing o = std::find_if(has.begin(), has.end(), [&](const Has& h) { return h.object.get() == in; })->object;
+        if (same(o)) { used.push_back(p.object = o); continue; }
+      }
+      if (const auto o = std::find_if(old.begin(), old.end(), same); o != old.end()) p.object = *o;
+      used.push_back(p.object);
+    }
+    over(ended, used);
+    std::erase_if(acts, [](const Act& a) { return a.props.empty(); });
+    for (const Thing& o : used) if (!isHad(o.get())) has.push_back({o, pack});
+    if (!now.props.empty()) acts.push_back(now);
+    const double t = by ? by->time : who->clipTime();
+    for (const fx::ClipProp& p : now.props) who->propAt(p, t);
+    tidy();
+  }
+  /** These are over: what they had is gone, but for what it was told to take and has in a hand still. */
+  void over(const std::vector<Act>& these, const std::vector<Thing>& but = {}) {
+    for (const Act& a : these)
+      for (const fx::ClipProp& p : a.props) {
+        const Thing o = p.object;
+        std::optional<fx::Hand> hand;
+        for (const fx::Hand h : {fx::Hand::R, fx::Hand::L}) if (who->holding(h) == o.get()) hand = h;
+        if (fx::includes(but, o) || (hand && std::any_of(has.begin(), has.end(), [&](const Has& h) { return h.object == o && h.own; }))) continue;
+        if (hand) who->release(*hand);
+        o->removeFromParent();
+      }
+    tidy();
+  }
+  /** A hand is the game's own from now on: what a clip had in it is no longer the clip's to put there. */
+  void free(fx::Hand hand) {
+    if (const fx::Object3D* had = who->holding(hand)) for (Act& a : acts) std::erase_if(a.props, [&](const fx::ClipProp& p) { return p.object.get() == had; });
+  }
+  /** What is nowhere any more is not had, nor what stands about and is no clip's. */
+  void tidy() {
+    for (const Has& h : has)
+      if (h.object->parent == round.get() && std::none_of(acts.begin(), acts.end(), [&](const Act& a) { return std::any_of(a.props.begin(), a.props.end(), [&](const fx::ClipProp& p) { return p.object == h.object; }); })) h.object->removeFromParent();
+    std::erase_if(has, [&](const Has& h) {
+      const fx::Object3D* o = h.object.get();
+      while (o && o != round.get()) o = o->parent;
+      return !o;
+    });
+  }
+  /** What the clip and the gestures take up or leave is in the hand or stands, as they have it now. */
+  void go() {
+    if (acts.empty()) return;
+    const auto on = who->gestureActions();
+    std::vector<Act> ended;
+    for (Act& a : acts) if (a.by) a.by = who->renewed(a.by);
+    std::erase_if(acts, [&](const Act& a) { return a.by && !fx::includes(on, a.by) && (ended.push_back(a), true); });
+    over(ended);
+    for (const Act& a : acts) for (const fx::ClipProp& p : a.props) who->propAt(p, a.by ? a.by->time : who->clipTime());
+    tidy();
+  }
 };
 Figure::Inside& Figure::inside() const {
   if (!in) throw Refused("there is no figure here: Figure::make gives one");
@@ -224,6 +496,7 @@ Answer<Figure> Figure::make(const std::vector<uint8_t>& kept, double seed) {
     Inside& in = *out.in;
     in.who = fx::Flexoid::fromGameData(std::make_shared<const GameData>(fx::game::unpackGame(kept)));
     in.who->seed = seed;
+    in.round->add(in.who->object);
     in.who->onMark = [&in](const fx::anim::ClipMark& m, const Str& clip) { in.passed.push_back({m.kind, fx::boneName(m.bone), clip, m.t}); };
     in.who->object->traverse([&in](fx::Object3D* o) {
       if (auto* m = dynamic_cast<fx::Mesh*>(o); m && !m->morphTargetInfluences.empty() && !in.head) in.head = std::static_pointer_cast<fx::Mesh>(m->shared_from_this());
@@ -234,21 +507,25 @@ Answer<Figure> Figure::make(const std::vector<uint8_t>& kept, double seed) {
 
 Answer<double> Figure::play(const std::string& clip, const Playing& how) const {
   return asked([&] {
-    fx::Flexoid& who = *inside().who;
+    Inside& in = inside();
     known(clip);
+    const auto wants = in.wanted(how);
     fx::PlayOptions o;
     o.fade = how.fade, o.loop = how.loop, o.speed = how.speed, o.at = how.at.value_or(0), o.mirror = how.mirror;
-    return who.play(clip, o)->getClip()->duration;
+    const double duration = in.who->play(clip, o)->getClip()->duration;
+    in.act(nullptr, clip, wants, how.mirror);
+    return duration;
   });
 }
 Answer<bool> Figure::gesture(const std::string& clip, const Gesturing& how) const {
   return asked([&] {
-    fx::Flexoid& who = *inside().who;
+    Inside& in = inside();
     known(clip);
     if (how.part) partly(*how.part);
+    const auto wants = in.wanted(how);
     fx::GestureOptions o;
     o.fade = how.fade, o.loop = how.loop, o.speed = how.speed, o.part = how.part.value_or(""), o.hold = how.hold, o.mirror = how.mirror;
-    who.gesture(clip, o);
+    in.act(in.who->gesture(clip, o), clip, wants, how.mirror);
   });
 }
 Answer<bool> Figure::letGo(const std::string& part) const {
@@ -260,7 +537,11 @@ Answer<bool> Figure::letGo(const std::string& part) const {
   });
 }
 Answer<bool> Figure::stop() const {
-  return asked([&] { inside().who->stop(); });
+  return asked([&] {
+    Inside& in = inside();
+    in.who->stop();
+    in.over(std::exchange(in.acts, {}));
+  });
 }
 Answer<double> Figure::time() const {
   return asked([&] { return inside().who->clipTime(); });
@@ -304,27 +585,61 @@ Answer<bool> Figure::lookAway() const {
   return asked([&] { inside().who->expression().lookAt({}); });
 }
 
+Answer<bool> Figure::bring(const std::vector<uint8_t>& kept) const {
+  return asked([&] { inside().pack = std::make_shared<const fx::game::PropPack>(fx::game::unpackProps(kept)); });
+}
 Answer<bool> Figure::take(const std::string& thing, const std::string& hand) const {
   return asked([&] {
-    fx::Flexoid& who = *inside().who;
-    fx::Object3D* o = who.thing(thing);
-    if (!o) throw Refused("the outfit keeps nothing at \"" + thing + "\"");
-    who.hold(o, handOf(hand));
+    Inside& in = inside();
+    const fx::Hand h = handOf(hand);
+    if (fx::Object3D* kept = in.who->thing(thing)) return in.free(h), in.who->hold(kept, h);
+    const Str* id = in.idOf(thing);
+    if (!id) throw Refused(isPlace(thing) ? "the outfit keeps nothing at \"" + thing + "\"" : "there is no prop \"" + thing + "\" here: bring it first");
+    // (the other way round in the hand it was not made for)
+    const auto own = fx::game::propHand(*id);
+    const auto o = in.pack->make(thing, {.mirror = own && *own != h});
+    in.free(h);
+    in.has.push_back({o, in.pack, true});
+    in.who->hold(o.get(), h);
+    in.tidy();
   });
 }
 Answer<bool> Figure::putBack(const std::string& hand, const std::string& thing) const {
-  return asked([&] { inside().who->stow(handOf(hand), thing); });
+  return asked([&] {
+    Inside& in = inside();
+    const fx::Hand h = handOf(hand);
+    in.free(h);
+    in.who->stow(h, thing);
+  });
 }
 Answer<bool> Figure::grasp(const std::string& hand, const std::array<double, 2>& thick) const {
   return asked([&] {
-    const Inside& in = inside();
+    Inside& in = inside();
     const fx::Hand h = handOf(hand);
     if (!(thick[0] > 0 && thick[1] > 0)) throw Refused("a handle is thicker than nothing, across and deep");
+    in.free(h);
     in.who->hold(in.theirs[h].get(), h, {.thick = fx::FistGirth(thick[0], thick[1])});
+    in.tidy();
   });
 }
 Answer<bool> Figure::open(const std::string& hand) const {
-  return asked([&] { inside().who->putAway(handOf(hand)); });
+  return asked([&] {
+    Inside& in = inside();
+    const fx::Hand h = handOf(hand);
+    in.free(h);
+    in.who->putAway(h);
+    in.tidy();
+  });
+}
+Answer<bool> Figure::work(const std::string& prop, const std::string& part, double much) const {
+  return asked([&] {
+    Inside& in = inside();
+    in.tidy();
+    bool any = false, had = false;
+    for (const Inside::Has& h : in.has) if (h.object->name == prop) any = true, had = (fx::props::propPart(h.object.get(), part, much) != nullptr) || had;
+    if (!any) throw Refused("it has no prop \"" + prop + "\"");
+    return had;
+  });
 }
 
 Answer<std::vector<Mark>> Figure::update(double dt) const {
@@ -332,17 +647,18 @@ Answer<std::vector<Mark>> Figure::update(double dt) const {
     Inside& in = inside();
     in.passed.clear();
     in.who->update(dt);
+    in.go();
     return std::exchange(in.passed, {});
   });
 }
 Answer<Pose> Figure::pose() const {
   return asked([&] {
-    const Inside& in = inside();
+    Inside& in = inside();
     fx::Flexoid& who = *in.who;
     const fx::Skeleton& skeleton = *who.skeleton;
     Pose out;
     out.bones.resize(skeleton.bones.size() * 12);
-    who.object->updateMatrixWorld(true);
+    in.round->updateMatrixWorld(true);
     for (size_t i = 0; i < skeleton.bones.size(); i++) rows(skeleton.bones[i]->matrixWorld * skeleton.boneInverses[i], &out.bones[i * 12]);
     if (in.head) {
       out.face.resize(fx::FACE_SHAPE_COUNT);
@@ -355,6 +671,8 @@ Answer<Pose> Figure::pose() const {
       p.id = id, p.shown = o->visible, p.at.resize(12);
       rows(o->matrixWorld, p.at.data());
     }
+    in.tidy();
+    for (const Inside::Has& h : in.has) placed(h.object.get(), h.of->data, out.props);
     out.grips.resize(24);
     for (const fx::Hand h : {fx::Hand::L, fx::Hand::R}) {
       const fx::Object3D* has = who.holding(h);
@@ -385,15 +703,20 @@ template <> constexpr auto FIELDS<Shapes> = std::tuple(field("of", &Shapes::of),
 template <> constexpr auto FIELDS<Piece> = std::tuple(field("kind", &Piece::kind), field("vertices", &Piece::vertices), field("min", &Piece::min), field("step", &Piece::step), field("max", &Piece::max), field("at", &Piece::at), field("look", &Piece::look), field("atlasMin", &Piece::atlasMin), field("atlasStep", &Piece::atlasStep), field("index", &Piece::index), field("shapes", &Piece::shapes));
 template <> constexpr auto FIELDS<Thing> = std::tuple(field("id", &Thing::id), field("piece", &Thing::piece));
 template <> constexpr auto FIELDS<Level> = std::tuple(field("level", &Level::level), field("triangles", &Level::triangles), field("pieces", &Level::pieces), field("things", &Level::things), field("atlas", &Level::atlas), field("side", &Level::side), field("blocks", &Level::blocks), field("made", &Level::made, true), field("glow", &Level::glow, true), field("small", &Level::small), field("relief", &Level::relief, true), field("stuff", &Level::stuff, true));
-template <> constexpr auto FIELDS<Person> = std::tuple(field("config", &Person::config), field("height", &Person::height), field("reach", &Person::reach), field("surface", &Person::surface), field("levels", &Person::levels), field("kept", &Person::kept));
+template <> constexpr auto FIELDS<Person> = std::tuple(field("config", &Person::config), field("height", &Person::height), field("reach", &Person::reach), field("hand", &Person::hand), field("body", &Person::body), field("surface", &Person::surface), field("levels", &Person::levels), field("kept", &Person::kept));
 template <> constexpr auto FIELDS<Chance> = std::tuple(field("world", &Chance::world), field("theme", &Chance::theme));
 template <> constexpr auto FIELDS<Moment> = std::tuple(field("kind", &Moment::kind), field("bone", &Moment::bone), field("at", &Moment::at));
-template <> constexpr auto FIELDS<ClipOf> = std::tuple(field("name", &ClipOf::name), field("group", &ClipOf::group), field("label", &ClipOf::label), field("seconds", &ClipOf::seconds), field("loop", &ClipOf::loop), field("speed", &ClipOf::speed), field("heading", &ClipOf::heading), field("turn", &ClipOf::turn), field("marks", &ClipOf::marks), field("from", &ClipOf::from), field("into", &ClipOf::into), field("holds", &ClipOf::holds), field("gesture", &ClipOf::gesture));
-template <> constexpr auto FIELDS<Playing> = std::tuple(field("fade", &Playing::fade), field("loop", &Playing::loop), field("speed", &Playing::speed), field("at", &Playing::at), field("mirror", &Playing::mirror));
-template <> constexpr auto FIELDS<Gesturing> = std::tuple(field("fade", &Gesturing::fade), field("loop", &Gesturing::loop), field("speed", &Gesturing::speed), field("part", &Gesturing::part), field("hold", &Gesturing::hold), field("mirror", &Gesturing::mirror));
+template <> constexpr auto FIELDS<ClipHand> = std::tuple(field("hand", &ClipHand::hand), field("prop", &ClipHand::prop), field("also", &ClipHand::also));
+template <> constexpr auto FIELDS<PropOf> = std::tuple(field("id", &PropOf::id), field("label", &PropOf::label), field("about", &PropOf::about), field("kind", &PropOf::kind), field("channels", &PropOf::channels), field("parts", &PropOf::parts));
+template <> constexpr auto FIELDS<Coloured> = std::tuple(field("channel", &Coloured::channel), field("color", &Coloured::color));
+template <> constexpr auto FIELDS<Prop> = std::tuple(field("id", &Prop::id), field("key", &Prop::key, true), field("colors", &Prop::colors, true), field("condition", &Prop::condition, true), field("hand", &Prop::hand), field("body", &Prop::body), field("whole", &Prop::whole));
+template <> constexpr auto FIELDS<ClipOf> = std::tuple(field("name", &ClipOf::name), field("group", &ClipOf::group), field("label", &ClipOf::label), field("seconds", &ClipOf::seconds), field("loop", &ClipOf::loop), field("speed", &ClipOf::speed), field("heading", &ClipOf::heading), field("turn", &ClipOf::turn), field("marks", &ClipOf::marks), field("from", &ClipOf::from), field("into", &ClipOf::into), field("holds", &ClipOf::holds), field("gesture", &ClipOf::gesture), field("hands", &ClipOf::hands), field("props", &ClipOf::props));
+template <> constexpr auto FIELDS<Playing> = std::tuple(field("fade", &Playing::fade), field("loop", &Playing::loop), field("speed", &Playing::speed), field("at", &Playing::at), field("mirror", &Playing::mirror), field("props", &Playing::props), field("prefer", &Playing::prefer, true));
+template <> constexpr auto FIELDS<Gesturing> = std::tuple(field("fade", &Gesturing::fade), field("loop", &Gesturing::loop), field("speed", &Gesturing::speed), field("part", &Gesturing::part), field("hold", &Gesturing::hold), field("mirror", &Gesturing::mirror), field("props", &Gesturing::props), field("prefer", &Gesturing::prefer, true));
 template <> constexpr auto FIELDS<Mark> = std::tuple(field("kind", &Mark::kind), field("bone", &Mark::bone), field("clip", &Mark::clip), field("at", &Mark::at));
-template <> constexpr auto FIELDS<Placed> = std::tuple(field("id", &Placed::id), field("shown", &Placed::shown), field("at", &Placed::at));
-template <> constexpr auto FIELDS<Pose> = std::tuple(field("bones", &Pose::bones), field("face", &Pose::face), field("things", &Pose::things), field("grips", &Pose::grips), field("eye", &Pose::eye), field("hips", &Pose::hips));
+template <> constexpr auto FIELDS<Placed> = std::tuple(field("id", &Placed::id), field("shown", &Placed::shown), field("at", &Placed::at), field("shapes", &Placed::shapes, true));
+template <> constexpr auto FIELDS<Props> = std::tuple(field("levels", &Props::levels), field("lying", &Props::lying), field("kept", &Props::kept));
+template <> constexpr auto FIELDS<Pose> = std::tuple(field("bones", &Pose::bones), field("face", &Pose::face), field("things", &Pose::things), field("props", &Pose::props), field("grips", &Pose::grips), field("eye", &Pose::eye), field("hips", &Pose::hips));
 template <class T> concept Told = !std::is_null_pointer_v<std::remove_const_t<decltype(FIELDS<T>)>>;
 }  // namespace
 
@@ -466,7 +789,12 @@ std::string json(const Level& o) { return fx::stringify(o); }
 std::string json(const Person& o) { return fx::stringify(o); }
 std::string json(const Chance& o) { return fx::stringify(o); }
 std::string json(const Moment& o) { return fx::stringify(o); }
+std::string json(const ClipHand& o) { return fx::stringify(o); }
 std::string json(const ClipOf& o) { return fx::stringify(o); }
+std::string json(const PropOf& o) { return fx::stringify(o); }
+std::string json(const Coloured& o) { return fx::stringify(o); }
+std::string json(const Prop& o) { return fx::stringify(o); }
+std::string json(const Props& o) { return fx::stringify(o); }
 std::string json(const Playing& o) { return fx::stringify(o); }
 std::string json(const Gesturing& o) { return fx::stringify(o); }
 std::string json(const Mark& o) { return fx::stringify(o); }
@@ -480,7 +808,12 @@ bool read(const std::string& text, Level& o) { return readAs(text, o); }
 bool read(const std::string& text, Person& o) { return readAs(text, o); }
 bool read(const std::string& text, Chance& o) { return readAs(text, o); }
 bool read(const std::string& text, Moment& o) { return readAs(text, o); }
+bool read(const std::string& text, ClipHand& o) { return readAs(text, o); }
 bool read(const std::string& text, ClipOf& o) { return readAs(text, o); }
+bool read(const std::string& text, PropOf& o) { return readAs(text, o); }
+bool read(const std::string& text, Coloured& o) { return readAs(text, o); }
+bool read(const std::string& text, Prop& o) { return readAs(text, o); }
+bool read(const std::string& text, Props& o) { return readAs(text, o); }
 bool read(const std::string& text, Playing& o) { return readAs(text, o); }
 bool read(const std::string& text, Gesturing& o) { return readAs(text, o); }
 bool read(const std::string& text, Mark& o) { return readAs(text, o); }

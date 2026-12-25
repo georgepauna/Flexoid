@@ -117,6 +117,8 @@ const _acc = new Float32Array(BONE_COUNT);
 const _p = [0, 0, 0], _new = [0, 0, 0], _was = [0, 0, 0];
 /** An outer layer under the one it lies on shows as a patch of the wrong colour: that is this many times worse than a surface as far out of place. */
 const DIVE = 8;
+/** What a link of a thing's chain is dearer than its size says: gone one by one, they leave what hangs by them in the air. */
+const LINK = 5;
 
 export interface ThinResult {
   /** New triangle lists, one per mesh. */
@@ -126,13 +128,37 @@ export interface ThinResult {
   worst: number;
 }
 
+/** The box round all of these points. */
+export function boundsOf(all: ArrayLike<number>[]): { lo: number[]; hi: number[] } {
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (const p of all) for (let i = 0; i < p.length; i++) { const k = i % 3; if (p[i] < lo[k]) lo[k] = p[i]; if (p[i] > hi[k]) hi[k] = p[i]; }
+  return { lo, hi };
+}
+/** What of a list of triangles hangs together, by where its corners are (a box has each of them three times): which triangles, and half of how big it is. */
+function pieces(pos: ArrayLike<number>, ix: number[]): { tris: number[]; half: number; lo: number[]; hi: number[] }[] {
+  const at = new Map<string, number>(), top: number[] = [], find = (i: number) => { while (top[i] !== i) i = top[i] = top[top[i]]; return i; };
+  const corner = ix.map((v) => { const key = `${pos[v * 3]} ${pos[v * 3 + 1]} ${pos[v * 3 + 2]}`; let k = at.get(key); if (k === undefined) at.set(key, (k = top.push(top.length) - 1)); return k; });
+  for (let t = 0; t < ix.length; t += 3) for (const k of [1, 2]) { const a = find(corner[t]), b = find(corner[t + k]); if (a !== b) top[Math.max(a, b)] = Math.min(a, b); }
+  const out = new Map<number, { tris: number[]; lo: number[]; hi: number[] }>();
+  for (let i = 0; i < ix.length; i++) {
+    const r = find(corner[i]), o = out.get(r) ?? out.set(r, { tris: [], lo: [Infinity, Infinity, Infinity], hi: [-Infinity, -Infinity, -Infinity] }).get(r)!;
+    if (i % 3 === 0) o.tris.push(i / 3);
+    for (let k = 0; k < 3; k++) { const x = pos[ix[i] * 3 + k]; o.lo[k] = Math.min(o.lo[k], x); o.hi[k] = Math.max(o.hi[k], x); }
+  }
+  return [...out.values()].map((o) => ({ ...o, half: hyp(o.hi[0] - o.lo[0], o.hi[1] - o.lo[1], o.hi[2] - o.lo[2]) / 2 }));
+}
+
 /**
  * `target`: stop at this many triangles. `tolerance`: stop sooner, when the
  * cheapest line left would cost more than this (a length): with a target of 0
  * the figure is thinned by what is lost and not by a count. `shade` is the
- * length one whole step of painted colour (black to white) counts as.
+ * length one whole step of painted colour (black to white) counts as. `bits`:
+ * what is no grid (a box: a key, a stud, a fringe) may go as well, each whole
+ * and at half its size, which is what a ball costs that is taken away; and a
+ * rod that would be gone costs half its length, not its thickness. What a
+ * thing's own length is measured to stays.
  */
-export function thin(meshes: ThinMesh[], target: number, lever: number, tolerance = Infinity, shade = 0, room = 0): ThinResult {
+export function thin(meshes: ThinMesh[], target: number, lever: number, tolerance = Infinity, shade = 0, room = 0, bits = false): ThinResult {
   const grids: Grid[] = [];
   const free: number[][] = meshes.map(() => []);
   const firsts: number[] = [], owners: Int32Array[] = [];
@@ -235,6 +261,7 @@ export function thin(meshes: ThinMesh[], target: number, lever: number, toleranc
     return n;
   };
   for (const g of grids) total += g.tris = walk(g, null);
+  const ends = bits ? boundsOf(meshes.map((m) => m.pos)) : null, loose = bits ? meshes.flatMap((mesh, m) => pieces(mesh.pos, free[m]).map((b) => ({ m, ...b }))) : [];
 
   // Layers: per mesh and vertex, the grids under it and those over it by their places in `grids`
   const place = new Map<number, number>();
@@ -397,8 +424,10 @@ export function thin(meshes: ThinMesh[], target: number, lever: number, toleranc
     const lo = whole ? line[0] : line[k - 1], hi = whole ? line[3] : line[k + 1];
     if (g.fixed[axis].has(id) || g.apart[axis].has(lo * 65536 + hi) || (whole && (g.fixed[0].has(line[1]) || g.fixed[0].has(line[2])))) return Infinity;
     // the last row between two ends that are points: without it there is nothing left to draw
-    if (mesh.whole && !axis && line.length === 3 && [lo, hi].every((r) => g.cols.every((c) => same(mesh.pos, P(g, r, g.cols[0]), P(g, r, c))))) return Infinity;
-    let worst = 0;
+    const last = (mesh.whole || bits) && !axis && line.length === 3 && [lo, hi].every((r) => g.cols.every((c) => same(mesh.pos, P(g, r, g.cols[0]), P(g, r, c))));
+    if (last && mesh.whole) return Infinity;
+    // (of a thing: a rod that goes is missed by its length, not by how thick it was)
+    let worst = last ? Math.sqrt(sq(mesh.pos[P(g, hi, 0)] - mesh.pos[P(g, lo, 0)], mesh.pos[P(g, hi, 0) + 1] - mesh.pos[P(g, lo, 0) + 1], mesh.pos[P(g, hi, 0) + 2] - mesh.pos[P(g, lo, 0) + 2])) / 2 : 0;
     // a block that would join cloth to a hole or to a torn edge closes it: that costs the size of what is closed
     const p = mesh.pos;
     for (let i = 0; i + 1 < across.length; i++) {
@@ -451,6 +480,8 @@ export function thin(meshes: ThinMesh[], target: number, lever: number, toleranc
         }
       }
     }
+    // (and of a thing, a loop that goes whole may be a link of the chain the rest of it hangs by)
+    if (whole && bits) worst *= LINK;
     shape = worst * g.care;
     held = low > worst;
     // a layer that comes through is as bad wherever it is: care is for shape
@@ -498,10 +529,19 @@ export function thin(meshes: ThinMesh[], target: number, lever: number, toleranc
       }
     }
   });
+  loose.forEach((b, i) => ends!.lo.every((x, k) => b.lo[k] > x + 1e-6) && ends!.hi.every((x, k) => b.hi[k] < x - 1e-6) && push({ err: b.half, shape: b.half, when: 0, g: -1 - i, axis: 0, id: 0, ver: 0 }));
   let worst = 0, when = 0;
-  const stale = new Set<number>();
+  const stale = new Set<number>(), lost = new Set<number>();
   while (total > target && heap.length) {
     const c = pop();
+    if (c.g < 0) {
+      if (c.err > tolerance) break;
+      const b = loose[-1 - c.g];
+      for (const t of b.tris) lost.add(b.m * 2 ** 32 + t);
+      total -= b.tris.length;
+      if (c.err > worst) worst = c.err;
+      continue;
+    }
     const g = grids[c.g];
     if (!g.tris) continue;
     // a line is costed again when its grid has changed, or anything has where it lies on something
@@ -555,7 +595,7 @@ export function thin(meshes: ThinMesh[], target: number, lever: number, toleranc
     }
     stale.clear();
   }
-  const out = free.map((f) => f.slice());
+  const out = free.map((f, m) => (lost.size ? f.filter((_, i) => !lost.has(m * 2 ** 32 + ((i / 3) | 0))) : f.slice()));
   for (const g of grids) if (g.tris) walk(g, (a, b, c) => out[g.m].push(a, b, c));
   return { idx: out.map((o) => Uint32Array.from(o)), triangles: total, worst };
 }

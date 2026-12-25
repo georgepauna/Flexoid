@@ -87,7 +87,7 @@ Field::Field(const List<CoverMesh>& meshes, double width) : h(width) {
   seen.assign(nt, -1);
 }
 
-PieceSet lyingOn(Field& field, const List<CoverMesh>& meshes, const PieceSet& thin, double touch) {
+PieceSet lyingOn(Field& field, const List<CoverMesh>& meshes, const PieceSet& thin, double touch, double share) {
   const Flags thinned(thin);
   std::unordered_map<int, int> all, on;
   for (const CoverMesh& m : meshes) {
@@ -103,7 +103,7 @@ PieceSet lyingOn(Field& field, const List<CoverMesh>& meshes, const PieceSet& th
     }
   }
   PieceSet out;
-  for (const auto& [id, n] : all) { const auto o = on.find(id); if ((o == on.end() ? 0 : o->second) >= 0.2 * n) out.insert(id); }
+  for (const auto& [id, n] : all) { const auto o = on.find(id); if ((o == on.end() ? 0 : o->second) >= share * n) out.insert(id); }
   return out;
 }
 

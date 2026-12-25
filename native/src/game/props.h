@@ -10,7 +10,7 @@ using props::PropId;
 
 /**
  * A pack of props for a game: the things clips are drawn with (`props/index.h`), baked once for every figure there is. One
- * atlas and one material for the whole pack, each prop one stiff mesh in the frame a held thing has, its colours in
+ * atlas and one material for the whole pack, each prop one mesh in the frame a held thing has, its colours in
  * its vertices. A prop of `makeProp` is a mesh and a material a colour channel, made when it is asked for; out of a
  * pack it is one mesh that is already there, drawn with the material every other prop of the pack is drawn with.
  *
@@ -36,11 +36,16 @@ struct PropAsk {
   /** The size of the hand, and of the body, it is made for, against those of an adult of 1.75 m (default 1, as `makeProp`). */
   Opt<double> hand;
   Opt<double> body;
-  /** A prop with moving parts (`PropDef.moves`) as one mesh, its parts where they lie at rest: one draw call, for a gun in somebody else's hands. A part that is only shown when it is used (`PropMove.loose`) is left out. */
+  /** A prop with moving parts (`PropDef.moves`) as one stiff mesh, its parts where they lie at rest: one draw call, for a gun in somebody else's hands. What is only shown when it is used (`PropMove.loose`, the arrow of a bow) is left out. */
   bool whole = false;
   /** Without its smallest pieces (`PropOptions.plain`): what goes with `whole`, and its default there. */
   Opt<bool> plain;
+  /** For a thing that is made to measure (`PropOptions`): how high it stands (default: as the clip that is done at it has it, for this `body`) and how wide what stands on it is, metres. */
+  Opt<double> tall;
+  Opt<double> across;
 };
+/** The shape a bow has at full draw (`PropDef.draws`), by its name among those of its mesh. What bends another prop is named for the part (`PropMove.shift`). */
+inline constexpr const char* DRAW = "draw";
 /** Props by their ids alone. */
 List<PropAsk> asked(const List<PropId>& ids);
 
@@ -48,8 +53,8 @@ List<PropAsk> asked(const List<PropId>& ids);
 struct PropPackData {
   /** The bake: no figure in it, every prop a thing of its own (`GameData.things`, by its key). */
   GameData game;
-  struct Entry { Str key; PropId id; double hand = 1, body = 1; bool whole = false; };
-  /** What is in it: by key, which prop of the library's, and the hand and body it was made for. */
+  struct Entry { Str key; PropId id; double hand = 1, body = 1; bool whole = false; Opt<std::array<double, 4>> girth; };
+  /** What is in it: by key, which prop of the library's, the hand and body it was made for, and what the fist closes on, where one does. */
   List<Entry> props;
 };
 
@@ -58,6 +63,9 @@ struct PropPackData {
  * hand has the same way as well (what `prefer` can ask for: a slate for the clipboard, a mallet for the hammer).
  */
 List<PropId> clipProps(const List<Str>& clips, bool also = false);
+
+/** The hand the library's clips have a prop in, where that is always the same one: the hand it was made for (a clipboard's left). In the other it is to be the other way round (`PropPack::make`). */
+Opt<Hand> propHand(const PropId& id);
 
 /** Bakes a pack of props. The work of a build: for a build step or another thread, not for the frame a game is in. */
 PropPackData propPackData(const List<PropAsk>& asks, const GameOptions& options = {});
@@ -96,6 +104,8 @@ class PropPack {
   struct Made {
     PropId id;
     double hand = 1, body = 1;
+    Opt<std::array<double, 4>> girth;
+    /** None where it is nothing but its cords. */
     std::shared_ptr<Geometry> geometry;
     /** Its parts that move and its cords; none where it is one mesh with them. */
     Opt<Named<std::shared_ptr<Geometry>>> parts;

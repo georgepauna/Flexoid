@@ -69,6 +69,8 @@ struct Cand {
 double sq(double x, double y, double z) { return x * x + y * y + z * z; }
 /** An outer layer under the one it lies on shows as a patch of the wrong colour: that is this many times worse than a surface as far out of place. */
 constexpr double DIVE = 8;
+/** What a link of a thing's chain is dearer than its size says: gone one by one, they leave what hangs by them in the air. */
+constexpr double LINK = 5;
 
 bool same(const Floats& p, int a, int b) {
   const double dx = double(p[a]) - p[b], dy = double(p[a + 1]) - p[b + 1], dz = double(p[a + 2]) - p[b + 2];
@@ -88,9 +90,39 @@ int seat(const List<int>& line, double x) {
   return lo;
 }
 
+/** Something of a list of triangles that hangs together: which triangles, and half of how big it is. */
+struct Loose {
+  int m = 0;
+  List<int> tris;
+  V3 lo{INF, INF, INF}, hi{-INF, -INF, -INF};
+  double half() const { return hyp(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2; }
+};
+/** What of a list of triangles hangs together, by where its corners are (a box has each of them three times). */
+List<Loose> pieces(int m, const Floats& pos, const List<uint32_t>& ix) {
+  std::map<std::array<float, 3>, int> at;
+  List<int> top, corner;
+  const auto find = [&](int i) { while (top[i] != i) i = top[i] = top[top[i]]; return i; };
+  for (uint32_t v : ix) {
+    const auto [k, fresh] = at.try_emplace({pos[v * 3] + 0.0f, pos[v * 3 + 1] + 0.0f, pos[v * 3 + 2] + 0.0f}, int(top.size()));
+    if (fresh) top.push_back(k->second);
+    corner.push_back(k->second);
+  }
+  for (size_t t = 0; t < ix.size(); t += 3) for (int k : {1, 2}) if (const int a = find(corner[t]), b = find(corner[t + k]); a != b) top[max(a, b)] = min(a, b);
+  List<Loose> out;
+  List<int> which(top.size(), -1);
+  for (size_t i = 0; i < ix.size(); i++) {
+    int& w = which[find(corner[i])];
+    if (w < 0) w = int(out.size()), out.emplace_back().m = m;
+    if (i % 3 == 0) out[w].tris.push_back(int(i / 3));
+    for (int k = 0; k < 3; k++) { const double x = pos[ix[i] * 3 + k]; out[w].lo[k] = min(out[w].lo[k], x), out[w].hi[k] = max(out[w].hi[k], x); }
+  }
+  return out;
+}
+
 struct Thinning {
   const List<const ThinMesh*>& meshes;
   const double lever, shade, room;
+  const bool bits;
   List<Grid> grids;
   List<List<int>> under, over;
   // of the line last costed: whether it would be cheaper with what is under it thinned, and how far the surface moves
@@ -99,7 +131,7 @@ struct Thinning {
   const double slack, through;
   std::array<float, BONE_COUNT> acc{};
 
-  Thinning(const List<const ThinMesh*>& meshes, double lever, double shade, double room) : meshes(meshes), lever(lever), shade(shade), room(room), slack(3 * room), through(60 * room) {}
+  Thinning(const List<const ThinMesh*>& meshes, double lever, double shade, double room, bool bits) : meshes(meshes), lever(lever), shade(shade), room(room), bits(bits), slack(3 * room), through(60 * room) {}
 
   /** Walk the quads left in a grid, those between some of its lines; `emit` gets the corners of each triangle. */
   template <class Emit> int walk(const Grid& g, Emit&& emit, int i0, int i1, int j0, int j1) const {
@@ -283,12 +315,14 @@ struct Thinning {
     if (g.fixed[axis].has(id) || g.apart[axis].has(int64_t(lo) * 65536 + hi) || (whole && (g.fixed[0].has(line[1]) || g.fixed[0].has(line[2])))) return INF;
     const Floats& p = *mesh.pos;
     // the last row between two ends that are points: without it there is nothing left to draw
-    if (mesh.whole && !axis && n == 3) {
+    double worst = 0;
+    if ((mesh.whole || bits) && !axis && n == 3) {
       bool points = true;
       for (int r : {lo, hi}) for (int c : g.cols) if (points && !same(p, P(g, r, g.cols[0]), P(g, r, c))) points = false;
-      if (points) return INF;
+      if (points && mesh.whole) return INF;
+      // (of a thing: a rod that goes is missed by its length, not by how thick it was)
+      if (points) { const int a = P(g, lo, 0), b = P(g, hi, 0); worst = sqrt(sq(double(p[b]) - p[a], double(p[b + 1]) - p[a + 1], double(p[b + 2]) - p[a + 2])) / 2; }
     }
-    double worst = 0;
     // a block that would join cloth to a hole or to a torn edge closes it: that costs the size of what is closed
     for (int i = 0; i + 1 < wide; i++) {
       const int x0 = across[i], x1 = across[i + 1];
@@ -343,6 +377,8 @@ struct Thinning {
         }
       }
     }
+    // (and of a thing, a loop that goes whole may be a link of the chain the rest of it hangs by)
+    if (whole && bits) worst *= LINK;
     shape = worst * g.care;
     held = low > worst;
     // a layer that comes through is as bad wherever it is: care is for shape
@@ -384,8 +420,12 @@ struct Heap {
 };
 }  // namespace
 
-ThinResult thin(const List<const ThinMesh*>& meshes, double target, double lever, double tolerance, double shade, double room) {
-  Thinning T(meshes, lever, shade, room);
+void Bounds::take(const Floats& p) {
+  for (size_t i = 0; i < p.size(); i++) { const size_t k = i % 3; const double x = p[i]; if (x < lo[k]) lo[k] = x; if (x > hi[k]) hi[k] = x; }
+}
+
+ThinResult thin(const List<const ThinMesh*>& meshes, double target, double lever, double tolerance, double shade, double room, bool bits) {
+  Thinning T(meshes, lever, shade, room, bits);
   List<Grid>& grids = T.grids;
   List<List<uint32_t>> free(meshes.size());
   List<int> firsts;
@@ -462,6 +502,8 @@ ThinResult thin(const List<const ThinMesh*>& meshes, double target, double lever
   }
   const auto none = [](int, int, int) {};
   for (Grid& g : grids) total += g.tris = T.walk(g, none);
+  List<Loose> loose;
+  if (bits) for (int m = 0; m < int(meshes.size()); m++) for (Loose& b : pieces(m, *meshes[m]->pos, free[m])) loose.push_back(std::move(b));
 
   // Layers: per mesh and vertex, the grids under it and those over it by their places in `grids`
   std::unordered_map<int, int> place;
@@ -497,11 +539,29 @@ ThinResult thin(const List<const ThinMesh*>& meshes, double target, double lever
       }
     }
   }
+  Bounds ends;
+  if (bits) for (const ThinMesh* m : meshes) ends.take(*m->pos);
+  for (int i = 0; i < int(loose.size()); i++) {
+    const Loose& b = loose[i];
+    bool within = true;
+    for (int k = 0; k < 3; k++) if (!(b.lo[k] > ends.lo[k] + 1e-6 && b.hi[k] < ends.hi[k] - 1e-6)) within = false;
+    if (within) heap.push({b.half(), b.half(), 0, -1 - i, 0, 0, 0});
+  }
   double worst = 0;
   int when = 0;
   Few stale;
+  List<List<uint8_t>> lost(meshes.size());
   while (total > target && !heap.all.empty()) {
     Cand c = heap.pop();
+    if (c.g < 0) {
+      if (c.err > tolerance) break;
+      const Loose& b = loose[-1 - c.g];
+      lost[b.m].resize(free[b.m].size() / 3, 0);
+      for (int t : b.tris) lost[b.m][t] = 1;
+      total -= static_cast<int>(b.tris.size());
+      if (c.err > worst) worst = c.err;
+      continue;
+    }
     Grid& g = grids[c.g];
     if (!g.tris) continue;
     // a line is costed again when its grid has changed, or anything has where it lies on something
@@ -558,6 +618,11 @@ ThinResult thin(const List<const ThinMesh*>& meshes, double target, double lever
       }
     }
     stale.all.clear();
+  }
+  for (size_t m = 0; m < free.size(); m++) if (!lost[m].empty()) {
+    size_t n = 0;
+    for (size_t i = 0; i < free[m].size(); i++) if (!lost[m][i / 3]) free[m][n++] = free[m][i];
+    free[m].resize(n);
   }
   for (const Grid& g : grids) if (g.tris) T.walk(g, [&](int a, int b, int c) { for (int v : {a, b, c}) free[g.m].push_back(v); });
   return {std::move(free), total, worst};

@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { Box3, DataTexture, Euler, Mesh, MeshStandardMaterial, Object3D, Ray, Raycaster, SkinnedMesh, Vector3 } from 'three';
+import { Box3, type BufferAttribute, DataTexture, Euler, Mesh, MeshStandardMaterial, Object3D, Ray, Raycaster, SkinnedMesh, Triangle, Vector3 } from 'three';
 import '../src/node';
 import { spread, SWINGS, swings, swung } from '../src/game/bake';
 import { CoverMesh, Field, findCovered, settle } from '../src/game/hidden';
 import { Lie, thin, ThinMesh } from '../src/game/simplify';
-import { BONE_NAMES, BuildWorker, CARRY_NAMES, CarryId, CONDITIONS, exportGLB, EYE_SHAPES, FACE_SHAPES, HEAD_SHAPES, Flexoid, FlexoidConfig, gameBuffers, gameMeshes, gameSettings, INK_ID, localWorker, makeProp, packGame, packProps, PRESETS, PropPack, propPackData, clipProps, randomConfig, rng, SCANNER, SlotId, SLOTS, tintGame, unpackGame, unpackProps } from '../src';
+import { BONE_NAMES, BuildWorker, CARRY_NAMES, CarryId, CONDITIONS, exportGLB, EYE_SHAPES, FACE_SHAPES, HEAD_SHAPES, Flexoid, FlexoidConfig, gameBuffers, gameMeshes, gameSettings, INK_ID, localWorker, makeProp, packGame, packProps, PRESETS, PropPack, PropId, propHand, propPackData, clipProps, randomConfig, rng, SCANNER, SlotId, SLOTS, tintGame, unpackGame, unpackProps } from '../src';
+import { propPieces } from '../src/props';
 import { BODIES, check, side } from './kit';
 
 describe('game build', () => {
@@ -1449,6 +1450,47 @@ describe('a pack of props', () => {
     expect(alone.object.quaternion.angleTo(turn)).toBeLessThan(1e-6);
     f.dispose();
     pack.dispose();
+  });
+  it('keeps the shape of a thing at every level: nothing of it that is long is gone for being thin, or for a budget its boxes alone are over', () => {
+    // the case between the keys and the folds, the tube round the bell, a stock, the links of two chains, a handle, a stick
+    const parts: [PropId, string][] = [['accordion', 'main'], ['trumpet', 'main'], ['anchor', 'main'], ['warflail', 'trim'], ['parasol', 'handle'], ['incense', 'stick'], ['chain', 'main']];
+    const tri = new Triangle(), p = new Vector3(), q = new Vector3();
+    for (const lod of [1, 2, 3] as const) {
+      const all = propPackData(parts.map(([id]) => id), { lod, atlas: 64 }).game.things!;
+      for (const [id, channel] of parts) {
+        // (each against the thing it is of in the pack: a chain is one by itself, straight)
+        for (const piece of propPieces(id).filter((p) => p.channel === channel)) {
+          const drawn = all.filter((t) => t.id === (piece.part ? `${id}/${piece.part}` : id)).map((t) => t.arrays), pos = piece.geometry.getAttribute('position'), size = new Box3().setFromBufferAttribute(pos as BufferAttribute).getSize(new Vector3()).length();
+          let far = 0;
+          for (let v = 0; v < pos.count; v += Math.max(1, Math.floor(pos.count / 80))) {
+            p.fromBufferAttribute(pos, v);
+            let near = Infinity;
+            for (const a of drawn) for (let i = 0; i < a.index.length; i += 3) {
+              tri.a.fromArray(a.position, a.index[i] * 3), tri.b.fromArray(a.position, a.index[i + 1] * 3), tri.c.fromArray(a.position, a.index[i + 2] * 3);
+              near = Math.min(near, tri.closestPointToPoint(p, q).distanceToSquared(p));
+            }
+            far = Math.max(far, near);
+          }
+          expect(Math.sqrt(far) / size, `${id} at level ${lod}`).toBeLessThan([0.05, 0.06, 0.1][lod - 1]);
+        }
+      }
+    }
+  });
+  it('bends what bends: a bow with its arrow on the string, a crossbow and a bellows out of a pack as made alone', () => {
+    const pack = new PropPack(unpackProps(packProps(propPackData(['longbow', 'crossbow', 'bellows', { id: 'longbow', key: 'far', whole: true }], { lod: 1, atlas: 64 }))));
+    const names = (o: Object3D) => Object.keys((o.children[0] as Mesh).morphTargetDictionary ?? {}).sort();
+    expect([names(pack.make('longbow')!), names(pack.make('crossbow')!), names(pack.make('bellows')!), names(pack.make('far')!)]).toEqual([['draw'], ['slack'], ['breath'], []]);
+    // drawn, the string is at the nock's place a hand's breadth or more behind where it was
+    const bow = pack.make('longbow')!, mesh = bow.children[0] as Mesh, on = mesh.geometry.morphAttributes.position![0];
+    const most = Math.max(...Array.from({ length: on.count }, (_, i) => Math.hypot(on.getX(i), on.getY(i), on.getZ(i))));
+    expect(most).toBeCloseTo((makeProp('longbow').userData.strung as { reach: number }).reach, 1);
+    expect(bow.children.map((c) => c.visible), 'the arrow is there while it is drawn').toEqual([true, ...bow.children.slice(1).map(() => false)]);
+    expect(bow.children.length).toBeGreaterThan(1);
+    expect(pack.make('far')!.children.length).toBe(1);
+    pack.dispose();
+  });
+  it('knows the hand a thing was made for, where that is one hand alone', () => {
+    expect([propHand('board'), propHand('pen'), propHand('shield')]).toEqual(['L', 'R', 'L']);
   });
   it('takes the scanner whole: within what a pack gives a thing, with what is on its screen still in front of the pane', () => {
     const count = (o: Object3D) => { let n = 0; o.traverse((m) => { const g = (m as Mesh).geometry; if (g) n += (g.index ? g.index.count : g.getAttribute('position').count) / 3; }); return n; };

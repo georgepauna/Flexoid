@@ -462,13 +462,14 @@ List<ClipProp> Flexoid::propsFor(const Str& name, const PropsFor& opts) {
     for (const Str& id : opts.prefer) if (includes(also, id)) return &id;
     return nullptr;
   };
-  /** The thing itself: the pack's, or made as ever. */
+  // the thing itself: the pack's, or made as ever
   const auto made = [&](const Str& id) -> std::shared_ptr<Object3D> {
     if (opts.pack) {
       const Str* asked = opts.keys.find(id);
       if (const Opt<Str> key = opts.pack->keyFor(id, handSize(rig), asked ? Opt<Str>(*asked) : std::nullopt))
         if (std::shared_ptr<Group> g = opts.pack->make(*key, {.mirror = mirror})) return g;
     }
+    if (opts.only) return nullptr;
     const Named<Str>* colors = opts.colors.find(id);
     return prop(id, {.colors = colors ? *colors : Named<Str>{}, .condition = opts.condition, .mirror = mirror});
   };
@@ -489,7 +490,7 @@ List<ClipProp> Flexoid::propsFor(const Str& name, const PropsFor& opts) {
     ClipProp p{.id = id, .hand = hand, .object = made(id)};
     p.hold.fingers = props::propFingers(*props::getProp(id));
     p.tossed = ClipProp::Toss{hand, clip->userData->ways[i], middle, hypot(side[0] - middle[0], side[1] - middle[1], side[2] - middle[2]), info.duration, info.loop};
-    out.push_back(std::move(p));
+    if (p.object) out.push_back(std::move(p));
   }
   for (const Hand drawn : {Hand::L, Hand::R}) {
     const Opt<anim::HandUse>& use = info.hands[drawn];
@@ -505,6 +506,7 @@ List<ClipProp> Flexoid::propsFor(const Str& name, const PropsFor& opts) {
     if (fixed || use->from || use->to) for (const ClipPlace& w : anim::placesOf(name, told)) if (w.prop == def->id && (w.hand ? *w.hand : drawn) == drawn) { place = w; break; }
     if (fixed && !place && told) continue;
     ClipProp p{.id = def->id, .hand = mirror ? other(drawn) : drawn, .object = made(def->id)};
+    if (!p.object) continue;
     p.hold.fingers = props::propFingers(*def);
     if (use->hangs || def->hangs) p.hold.hangs = true;
     p.from = use->from, p.to = use->to;
@@ -518,7 +520,7 @@ List<ClipProp> Flexoid::propsFor(const Str& name, const PropsFor& opts) {
     borneOn(p, name, mirror);
     out.push_back(std::move(p));
   }
-  // what only stands in the world, made to the measure the place gives: the trivet under a pot over an open fire
+  // what only stands in the world, made to the measure the place gives: the trivet under a pot over an open fire (the pack's own only where nothing is to be made)
   for (const ClipPlace& place : anim::placesOf(name, told)) {
     if (place.prop.empty() || (info.hands.L && info.hands.L->prop == place.prop) || (info.hands.R && info.hands.R->prop == place.prop)) continue;
     const double k = place.body ? rig.K / 0.9632 : 1;
@@ -526,7 +528,8 @@ List<ClipProp> Flexoid::propsFor(const Str& name, const PropsFor& opts) {
     if (const Named<Str>* colors = opts.colors.find(place.prop)) asked.colors = *colors;
     if (place.made && place.made->tall) asked.tall = *place.made->tall * k;
     if (place.made && place.made->across) asked.across = *place.made->across * k;
-    ClipProp p{.id = place.prop, .hand = mirror ? Hand::R : Hand::L, .object = prop(place.prop, asked)};
+    ClipProp p{.id = place.prop, .hand = mirror ? Hand::R : Hand::L, .object = opts.only ? made(place.prop) : prop(place.prop, asked)};
+    if (!p.object) continue;
     p.hold.fingers = Fingers::open;
     p.world = true;
     p.stands = stood(place), p.goes = place.goes;

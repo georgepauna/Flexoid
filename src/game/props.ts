@@ -1,15 +1,16 @@
 import { BufferGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Texture } from 'three';
-import { CLIP_INFO, ClipName } from '../anim/clips';
+import { CLIP_INFO, ClipName, placesOf } from '../anim/clips';
+import type { Hand } from '../hold';
 import type { Condition } from '../config';
-import { girthOf } from '../hold';
-import { cordParts, getProp, hangCords, partNodes, PropId, propPieces } from '../props';
+import type { Girth } from '../hold';
+import { cordParts, drawn, getProp, hangCords, makeProp, partNodes, PropId, propPieces, strungAs } from '../props';
 import { bakeGameData, GamePiece } from './bake';
 import { GameData, GameOptions, gameMeshes } from './data';
 import { packGame, unpackGame } from './pack';
 
 /**
  * A pack of props for a game: the things clips are drawn with (`props.ts`), baked once for every figure there is. One
- * atlas and one material for the whole pack, each prop one stiff mesh in the frame a held thing has, its colours in
+ * atlas and one material for the whole pack, each prop one mesh in the frame a held thing has, its colours in
  * its vertices. A prop of `makeProp` is a mesh and a material a colour channel, made when it is asked for; out of a
  * pack it is one mesh that is already there, drawn with the material every other prop of the pack is drawn with.
  *
@@ -34,18 +35,23 @@ export interface PropAsk {
   /** The size of the hand, and of the body, it is made for, against those of an adult of 1.75 m (default 1, as `makeProp`). */
   hand?: number;
   body?: number;
-  /** A prop with moving parts (`PropDef.moves`) as one mesh, its parts where they lie at rest: one draw call, for a gun in somebody else's hands. A part that is only shown when it is used (`PropMove.loose`) is left out. */
+  /** A prop with moving parts (`PropDef.moves`) as one stiff mesh, its parts where they lie at rest: one draw call, for a gun in somebody else's hands. What is only shown when it is used (`PropMove.loose`, the arrow of a bow) is left out. */
   whole?: boolean;
   /** Without its smallest pieces (`PropOptions.plain`): what goes with `whole`, and its default there. */
   plain?: boolean;
+  /** For a thing that is made to measure (`PropOptions`): how high it stands (default: as the clip that is done at it has it, for this `body`) and how wide what stands on it is, metres. */
+  tall?: number;
+  across?: number;
 }
+/** The shape a bow has at full draw (`PropDef.draws`), by its name among those of its mesh. What bends another prop is named for the part (`PropMove.shift`). */
+export const DRAW = 'draw';
 
 /** A pack of props as plain arrays (`packProps` makes one block of bytes of it). */
 export interface PropPackData {
   /** The bake: no figure in it, every prop a thing of its own (`GameData.things`, by its key). */
   game: GameData;
-  /** What is in it: by key, which prop of the library's, and the hand and body it was made for. */
-  props: { key: string; id: PropId; hand: number; body: number; whole?: boolean }[];
+  /** What is in it: by key, which prop of the library's, the hand and body it was made for, and what the fist closes on, where one does. */
+  props: { key: string; id: PropId; hand: number; body: number; whole?: boolean; girth?: Girth }[];
 }
 
 /**
@@ -62,14 +68,45 @@ export function clipProps(clips: ClipName[], also = false): PropId[] {
   return [...out];
 }
 
+/** The hand the library's clips have a prop in, where that is always the same one: the hand it was made for (a clipboard's left). In the other it is to be the other way round (`PropPack.make`). */
+export function propHand(id: PropId): Hand | null {
+  const all = Object.values(CLIP_INFO), hands = (has: 'prop' | 'also') => (['L', 'R'] as const).filter((h) => all.some((c) => ((use) => (has === 'prop' ? use?.prop === id : !!use?.also?.includes(id)))(c.hands?.[h])));
+  const own = hands('prop'), of = own.length ? own : hands('also');
+  return of.length === 1 ? of[0] : null;
+}
+/** How high a thing that is made to measure stands in the clip that is done at it (`ClipPlace.made`), for a body of this size. */
+function tallFor(id: PropId, body: number): number | undefined {
+  if (getProp(id)?.tall === undefined) return undefined;
+  for (const name of Object.keys(CLIP_INFO) as ClipName[]) for (const w of placesOf(name) ?? []) if (w.prop === id && w.made?.tall !== undefined) return w.made.tall * (w.body ? body : 1);
+  return undefined;
+}
+
 /** Bakes a pack of props. The work of a build: for a build step or a worker, not for the frame a game is in. */
 export function propPackData(asks: (PropId | PropAsk)[], options: GameOptions = {}): PropPackData {
   const pieces: GamePiece[] = [], props: PropPackData['props'] = [];
   for (const ask of asks) {
-    const a: PropAsk = typeof ask === 'string' ? { id: ask } : ask, key = a.key ?? a.id;
+    const said: PropAsk = typeof ask === 'string' ? { id: ask } : ask, a: PropAsk = { ...said, tall: said.tall ?? tallFor(said.id, said.body ?? said.hand ?? 1) }, key = a.key ?? a.id;
     if (props.some((p) => p.key === key)) throw new Error(`Two props called "${key}" in one pack: give one of them a key`);
-    for (const p of propPieces(a.id, { ...a, plain: a.plain ?? a.whole })) if (!(a.whole && p.part && getProp(a.id)?.moves?.[p.part]?.loose)) pieces.push({ key: `${a.id}_${p.channel}`, geometry: p.geometry, material: p.material, sink: p.sink, ink: false, thing: p.part && (!a.whole || cordParts(getProp(a.id))[p.part]) ? `${key}/${p.part}` : key });
-    props.push({ key, id: a.id, hand: a.hand ?? 1, body: a.body ?? a.hand ?? 1, ...(a.whole ? { whole: true } : {}) });
+    const def = getProp(a.id), bends = a.whole ? [] : Object.entries(def?.moves ?? {}).flatMap(([name, mv]) => (mv.shift ? [{ name, shift: mv.shift }] : []));
+    for (const p of propPieces(a.id, { ...a, plain: a.plain ?? a.whole })) {
+      // (what is on the string of a bow is there while it is drawn alone: a part that is shown or not)
+      const nocked = !p.part && !!def?.draws?.with?.includes(p.channel), part = p.part ?? (nocked ? p.channel : undefined);
+      if (a.whole && (nocked || (p.part && def?.moves?.[p.part]?.loose))) continue;
+      // (what bends it is a second shape of the thing itself, not of a part that moves on it)
+      if (!p.part) {
+        if (def?.draws && !a.whole) drawn(p.geometry, p.channel, def.draws, false, DRAW);
+        for (const b of bends) drawn(p.geometry, p.channel, b, false, b.name);
+      }
+      pieces.push({ key: `${a.id}_${p.channel}`, geometry: p.geometry, material: p.material, sink: p.sink, ink: false, thing: part && (!a.whole || cordParts(def)[part]) ? `${key}/${part}` : key });
+    }
+    // (what the fist closes on, measured where the prop does not say it: on all of it, before anything of it is thinned)
+    let girth: Girth | null = null;
+    if (def?.grip === 'handle') {
+      const g = makeProp(a.id, { hand: a.hand, body: a.body, tall: a.tall, across: a.across });
+      girth = g.userData.girth as Girth | null;
+      g.traverse((o) => { const m = o as Mesh; if (m.isMesh) m.geometry.dispose(), (m.material as MeshStandardMaterial).dispose(); });
+    }
+    props.push({ key, id: a.id, hand: a.hand ?? 1, body: a.body ?? a.hand ?? 1, ...(a.whole ? { whole: true } : {}), ...(girth ? { girth } : {}) });
   }
   const game = bakeGameData(pieces, 1, options);
   for (const p of pieces) p.geometry.dispose(), p.material.dispose();
@@ -92,21 +129,25 @@ export function unpackProps(bytes: ArrayBuffer | Uint8Array): PropPackData {
  */
 export class PropPack {
   readonly material: MeshStandardMaterial;
-  private readonly made = new Map<string, { id: PropId; hand: number; body: number; geometry: BufferGeometry; parts: Record<string, BufferGeometry> | null }>();
+  private readonly made = new Map<string, { id: PropId; hand: number; body: number; girth?: Girth; geometry: BufferGeometry | null; parts: Record<string, BufferGeometry> | null }>();
 
   constructor(readonly data: PropPackData) {
     const built = gameMeshes(data.game);
     this.material = built.opaque.material;
     this.material.name = 'flexoid_props';
     built.opaque.geometry.dispose();
+    const enter = (key: string, geometry: BufferGeometry | null) => {
+      const p = data.props.find((q) => q.key === key);
+      if (p) this.made.set(key, { id: p.id, hand: p.hand, body: p.body, girth: p.girth, geometry, parts: p.whole && !getProp(p.id)?.cords ? null : {} });
+    };
+    for (const t of built.things) enter(t.id, t.geometry);
+    // (a part that moves is a thing of its own in the bake, `gun/magazine`; and a bola is nothing but its cords)
     for (const t of built.things) {
-      const p = data.props.find((q) => q.key === t.id);
-      if (p) this.made.set(t.id, { id: p.id, hand: p.hand, body: p.body, geometry: t.geometry, parts: p.whole && !getProp(p.id)?.cords ? null : {} });
-    }
-    // (a part that moves is a thing of its own in the bake: `gun/magazine`)
-    for (const t of built.things) {
-      const cut = t.id.lastIndexOf('/'), of = cut > 0 && !this.made.has(t.id) ? this.made.get(t.id.slice(0, cut)) : null;
-      if (of?.parts) of.parts[t.id.slice(cut + 1)] = t.geometry;
+      const cut = t.id.lastIndexOf('/'), key = t.id.slice(0, Math.max(cut, 0));
+      if (!key || this.made.has(t.id)) continue;
+      if (!this.made.has(key)) enter(key, null);
+      const parts = this.made.get(key)?.parts;
+      if (parts) parts[t.id.slice(cut + 1)] = t.geometry;
     }
   }
 
@@ -130,21 +171,38 @@ export class PropPack {
   make(key: string, opts: { mirror?: boolean } = {}): Group | null {
     const p = this.made.get(key);
     if (!p) return null;
-    const g = new Group(), mesh = new Mesh(p.geometry, this.material);
-    g.name = mesh.name = key;
+    const g = new Group(), mesh = p.geometry && new Mesh(p.geometry, this.material);
+    g.name = key;
     g.userData.prop = p.id;
     g.userData.packed = true;
-    if (getProp(p.id)?.pinch) g.userData.pinch = true;
-    // (what the fist closes on, where the prop says it: else it is measured on the mesh when a hand takes it)
-    const thick = getProp(p.id)?.thick;
-    if (thick) g.userData.girth = girthOf(thick).map((v) => v * p.hand);
+    const def = getProp(p.id), bends = mesh?.morphTargetDictionary ?? {};
+    if (def?.pinch) g.userData.pinch = true;
+    // (a pack of an earlier version does not say it: then it is measured on the mesh when a hand takes it)
+    if (p.girth) g.userData.girth = opts.mirror ? [-p.girth[1], -p.girth[0], p.girth[2], p.girth[3]] : p.girth;
     // (the same mesh seen the other way round: three.js turns the faces of what is scaled so)
-    if (opts.mirror) (g.userData.mirrored = true), (mesh.scale.x = -1);
-    mesh.castShadow = mesh.receiveShadow = true;
-    g.add(mesh);
+    if (opts.mirror) g.userData.mirrored = true;
+    if (DRAW in bends && def?.draws) g.userData.strung = strungAs(def.draws, !!opts.mirror);
+    else if (Object.keys(bends).length) g.userData.bends = Object.keys(bends);
+    if (mesh) {
+      mesh.name = key;
+      mesh.castShadow = mesh.receiveShadow = true;
+      if (opts.mirror) mesh.scale.x = -1;
+      g.add(mesh);
+    }
+    // (what is on the string of a bow is seen while it is drawn)
+    for (const channel of def?.draws?.with ?? []) {
+      if (!p.parts?.[channel]) continue;
+      const nocked = new Mesh(p.parts[channel], this.material);
+      nocked.name = `${key}_${channel}`;
+      nocked.userData.channel = channel;
+      nocked.castShadow = nocked.receiveShadow = true;
+      nocked.visible = false;
+      if (opts.mirror) nocked.scale.x = -1;
+      g.add(nocked);
+    }
     // (a cord is bent by itself: each one made has a geometry of its own for it, and the pack's material)
     const cords: Record<string, Mesh[]> = {};
-    for (const name of Object.keys(cordParts(getProp(p.id)))) {
+    for (const name of Object.keys(cordParts(def))) {
       if (!p.parts?.[name]) continue;
       const cord = new Mesh(p.parts[name], this.material);
       cord.name = `${key}_${name}`;
@@ -172,7 +230,7 @@ export class PropPack {
   }
 
   dispose(): void {
-    for (const p of this.made.values()) [p.geometry, ...Object.values(p.parts ?? {})].forEach((g) => g.dispose());
+    for (const p of this.made.values()) [p.geometry, ...Object.values(p.parts ?? {})].forEach((g) => g?.dispose());
     for (const t of [this.material.map, this.material.normalMap, this.material.roughnessMap, this.material.emissiveMap]) t?.dispose();
     this.material.dispose();
     this.made.clear();

@@ -110,7 +110,7 @@ using PieceSet = std::unordered_set<int>;
  * Of the given pieces (thin ones: line work), those that lie on another
  * surface: a fifth of their vertices have one within `touch` along the normal.
  */
-PieceSet lyingOn(Field& field, const List<CoverMesh>& meshes, const PieceSet& thin, double touch);
+PieceSet lyingOn(Field& field, const List<CoverMesh>& meshes, const PieceSet& thin, double touch, double share = 0.2);
 
 struct Touch {
   List<int> tri;

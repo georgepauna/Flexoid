@@ -881,17 +881,22 @@ export class Flexoid extends Figure<ClipName> {
    * that is already made and the pack's own material, in the colours it was baked with (`colors` and `condition` say
    * nothing then); what it has not is made as ever. `keys` says which of the pack's, by prop, where one is there more
    * than once; without it, the one made for the hand nearest this character's in size. Such an object is the pack's:
-   * released when the clip is over, never disposed of.
+   * released when the clip is over, never disposed of. With `only` nothing is made: what the pack has not is left out.
    */
-  propsFor(name: ClipName, opts: { mirror?: boolean; colors?: Partial<Record<PropId, Record<string, string>>>; condition?: Condition; prefer?: PropId[]; pack?: PropPack; keys?: Partial<Record<PropId, string>> } = {}): ClipProp[] {
+  propsFor(name: ClipName, opts: { mirror?: boolean; colors?: Partial<Record<PropId, Record<string, string>>>; condition?: Condition; prefer?: PropId[]; pack?: PropPack; keys?: Partial<Record<PropId, string>>; only?: boolean } = {}): ClipProp[] {
     const hands = CLIP_INFO[name]?.hands, mirror = this.mirrors(name, opts), out: ClipProp[] = [], tosses = CLIP_INFO[name]?.tossed ?? [];
     const worked = (id: PropId): Pick<ClipProp, 'works'> => ((works) => (works?.length ? { works } : {}))(CLIP_INFO[name].works?.filter((w) => w.prop === id));
+    // the thing itself: the pack's, or made as ever
+    const made = (id: PropId): Group | null => {
+      const key = opts.pack?.keyFor(id, handSize(this.rig), opts.keys?.[id]);
+      return (key && opts.pack!.make(key, { mirror })) || (opts.only ? null : this.prop(id, { colors: opts.colors?.[id], condition: opts.condition, mirror }));
+    };
     // what is let go of and had again: each thing of its own, its ways through the air as they were baked for this body
     tosses.forEach((toss, i) => {
       const id = opts.prefer?.find((x) => toss.also?.includes(x)) ?? toss.prop, def = getProp(id)!, told = this.getClip(name, mirror).userData as { tossed: ClipToss[]; ways: TossWay[][] };
-      const packed = opts.pack?.keyFor(id, handSize(this.rig), opts.keys?.[id]), spots = propSpots(id, { hand: handSize(this.rig), mirror }) ?? {}, middle = spots.middle ?? [0, 0, 0], side = spots.side ?? middle;
-      const object = (packed && opts.pack!.make(packed, { mirror })) || this.prop(id, { colors: opts.colors?.[id], condition: opts.condition, mirror });
-      out.push({ id, hand: told.tossed[i].hand, object, hold: { fingers: propFingers(def) }, tossed: { hand: told.tossed[i].hand, ways: told.ways[i], middle, r: Math.hypot(side[0] - middle[0], side[1] - middle[1], side[2] - middle[2]), duration: CLIP_INFO[name].duration, loop: CLIP_INFO[name].loop } });
+      const spots = propSpots(id, { hand: handSize(this.rig), mirror }) ?? {}, middle = spots.middle ?? [0, 0, 0], side = spots.side ?? middle;
+      const object = made(id);
+      if (object) out.push({ id, hand: told.tossed[i].hand, object, hold: { fingers: propFingers(def) }, tossed: { hand: told.tossed[i].hand, ways: told.ways[i], middle, r: Math.hypot(side[0] - middle[0], side[1] - middle[1], side[2] - middle[2]), duration: CLIP_INFO[name].duration, loop: CLIP_INFO[name].loop } });
     });
     for (const drawn of ['L', 'R'] as const) {
       const use = hands?.[drawn], other = opts.prefer?.find((id) => use?.also?.includes(id)), def = getProp(other ?? use?.prop ?? '');
@@ -901,8 +906,8 @@ export class Flexoid extends Figure<ClipName> {
       // (and a thing the clip takes up from the world or leaves in it: where it stands before, or after)
       const place = use.grip === 'fixed' || use.from !== undefined || use.to !== undefined ? placesOf(name, this.work[name])?.find((w) => w.prop === def.id && (w.hand ?? drawn) === drawn) : undefined, s = mirror ? -1 : 1;
       if (use.grip === 'fixed' && !place && this.work[name]) continue;
-      const packed = opts.pack?.keyFor(def.id, handSize(this.rig), opts.keys?.[def.id]);
-      const object = (packed && opts.pack!.make(packed, { mirror })) || this.prop(def.id, { colors: opts.colors?.[def.id], condition: opts.condition, mirror });
+      const object = made(def.id);
+      if (!object) continue;
       const q = place && new Quaternion().setFromRotationMatrix(((y, z) => new Matrix4().makeBasis(new Vector3().crossVectors(y, z), y, z))(new Vector3(...(place.up ?? [0, 1, 0])).normalize(), new Vector3(...(place.fwd ?? [0, 0, 1])).normalize()));
       const stands = place && q ? { stands: { position: this.placed(place, s), quaternion: [q.x, s * q.y, s * q.z, q.w] as [number, number, number, number] } } : {};
       // (a thing that is drawn by the other hand: from when that hand is on it to when it lets go)
@@ -910,10 +915,11 @@ export class Flexoid extends Figure<ClipName> {
       const pull = (def.draws || Object.values(def.cords ?? {}).some((c) => c.other !== undefined)) && hands?.[drawn === 'L' ? 'R' : 'L'], strung = pull && (pull.from !== undefined || !def.draws) ? { strung: [pull.from ?? 0, pull.to ?? Infinity] as [number, number] } : {};
       out.push({ id: def.id, hand, object, hold: { fingers: propFingers(def), ...(use.hangs || def.hangs ? { hangs: true } : {}) }, ...(use.from !== undefined ? { from: use.from } : {}), ...(use.to !== undefined ? { to: use.to } : {}), ...stands, ...(place?.goes ? { goes: true as const } : {}), ...strung, ...this.cordEnds(name, def.id, mirror), ...worked(def.id), ...this.borneOn(name, def.id, mirror) });
     }
-    // what only stands in the world, made to the measure the place gives: the trivet under a pot over an open fire
+    // what only stands in the world, made to the measure the place gives: the trivet under a pot over an open fire (the pack's own only where nothing is to be made)
     for (const place of placesOf(name, this.work[name]) ?? []) {
       if (!place.prop || (['L', 'R'] as const).some((h) => hands?.[h]?.prop === place.prop)) continue;
-      const s = mirror ? -1 : 1, object = this.prop(place.prop, { colors: opts.colors?.[place.prop], condition: opts.condition, mirror, ...this.measured(place) });
+      const s = mirror ? -1 : 1, object = opts.only ? made(place.prop) : this.prop(place.prop, { colors: opts.colors?.[place.prop], condition: opts.condition, mirror, ...this.measured(place) });
+      if (!object) continue;
       const q = new Quaternion().setFromRotationMatrix(((y, z) => new Matrix4().makeBasis(new Vector3().crossVectors(y, z), y, z))(new Vector3(...(place.up ?? [0, 1, 0])).normalize(), new Vector3(...(place.fwd ?? [0, 0, 1])).normalize()));
       out.push({ id: place.prop, hand: mirror ? 'R' : 'L', object, hold: { fingers: false }, world: true, stands: { position: this.placed(place, s), quaternion: [q.x, s * q.y, s * q.z, q.w] }, ...(place.goes ? { goes: true as const } : {}), ...worked(place.prop), ...this.cordEnds(name, place.prop, mirror) });
     }

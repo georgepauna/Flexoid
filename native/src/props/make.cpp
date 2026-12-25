@@ -14,8 +14,9 @@ void flip(Geometry& g) {
   for (size_t k = 0; k + 2 < g.index.size(); k += 3) std::swap(g.index[k + 1], g.index[k + 2]);
 }
 
-/** The second shape of a piece of a thing that is drawn (`PropDef.draws`): where each of its points is at full draw, as a morph target. */
-void drawn(Geometry& g, const Str& channel, const Fn<void(const Str&, const Vec3&, Vec3&)>& shift, bool mirror, const Str& name = {}) {
+}  // namespace
+
+void drawn(Geometry& g, const Str& channel, const Fn<void(const Str&, const Vec3&, Vec3&)>& shift, bool mirror, const Str& name) {
   const Floats& pos = g.position;
   const double s = mirror ? -1 : 1;
   Morph shape{.name = name};
@@ -30,7 +31,7 @@ void drawn(Geometry& g, const Str& channel, const Fn<void(const Str&, const Vec3
   g.morphs.push_back(std::move(shape));
 }
 
-}  // namespace
+Strung strungAs(const PropDraws& d, bool mirror) { return {.on = false, .reach = d.reach, .nock = {(mirror ? -1 : 1) * d.nock[0], d.nock[1], d.nock[2]}, .with = d.with}; }
 
 std::shared_ptr<Group> makeProp(const PropId& id, const PropOptions& o) {
   const PropDef* def = DEFS().get(id);
@@ -74,7 +75,7 @@ std::shared_ptr<Group> makeProp(const PropId& id, const PropOptions& o) {
   // what the fist closes on: as the thing says, else as it is found to be where the hand takes it
   const double hand = orElse(o.hand, 1.0);
   if (def->grip == "handle") own.girth = def->thick ? Opt<FistGirth>(girthOf(*def->thick).times(hand)) : girthIn(g.get(), hand);
-  if (def->draws) own.strung = Strung{.on = false, .reach = def->draws->reach, .nock = {(o.mirror ? -1 : 1) * def->draws->nock[0], def->draws->nock[1], def->draws->nock[2]}, .with = def->draws->with};
+  if (def->draws) own.strung = strungAs(*def->draws, o.mirror);
   return g;
 }
 

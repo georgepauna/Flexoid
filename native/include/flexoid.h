@@ -137,6 +137,9 @@ struct Person {
   /** How tall it is, and how far from its hips it reaches in any pose, in metres. */
   double height = 0;
   double reach = 0;
+  /** How large its hand and its body are against those of an adult of 1.75 m: for props that are made for it alone (`Prop`). */
+  double hand = 1;
+  double body = 1;
   /** How it takes the light, by its style: "real" surfaces, soft paint ("painted"), ink on plain paint ("inked"), or "flat" colour with one hard shadow. */
   std::string surface;
   /** In the order they were asked for. */
@@ -179,6 +182,15 @@ struct Moment {
   double at = 0;
 };
 
+/** What a hand has in a clip. */
+struct ClipHand {
+  /** "L" or "R". */
+  std::string hand;
+  /** The prop the clip was drawn with, by its id (`props`); empty where it was drawn for no thing in particular. */
+  std::string prop;
+  /** Those the hand has the same way: a sword, an axe or a club for a blow. */
+  std::vector<std::string> also;
+};
 /** A clip of the library's: what it is called, how long it is, what happens in it when, what goes before and after it, and how the figure is to be moved while it plays. */
 struct ClipOf {
   std::string name;
@@ -201,6 +213,10 @@ struct ClipOf {
   bool holds = false;
   /** What of the body `Figure::gesture` takes of it by itself ("L", "R", "both", "head", "upper"), for a clip that reads well over a gait; empty for one that is meant for the whole body. */
   std::string gesture;
+  /** The hands that have something in it, the left one first. */
+  std::vector<ClipHand> hands;
+  /** Every prop it is drawn with, in a hand or beside the figure: what `makeProps` is to be asked for where it is played with `props`. */
+  std::vector<std::string> props;
 };
 Answer<std::vector<ClipOf>> clips();
 /** The expressions a face can wear, by name. */
@@ -209,6 +225,76 @@ Answer<std::vector<std::string>> expressions();
 Answer<std::vector<std::string>> faceShapes();
 /** The bones, in the order a vertex numbers them and `Pose::bones` has them. */
 Answer<std::vector<std::string>> bones();
+
+// ---- props -------------------------------------------------------------------------------------------------------------
+//
+// The library's things for the hands: weapons, tools, vessels, instruments. They are made by themselves, for as many figures
+// as there are, all of one call on one picture:
+//
+//   const auto things = flexoid::makeProps({{.id = "sword"}, {.id = "cup"}, {.id = "sword", .key = "red", .colors = {{"grip", "#8a2b2b"}}}});
+//   figure->bring(things->kept);                 // from now on it can take them
+//   figure->take("red", "R");                    // … into a hand, by key
+//   figure->play("Drink", {.props = true});      // … or as a clip was drawn with them, for as long as it plays
+//   figure->pose()->props;                       // where they are, to be drawn with `things->levels`
+
+/** A prop of the library's. */
+struct PropOf {
+  std::string id;
+  /** What it is called for people, what it is in a line, and what it is for ("weapon", "tool", "vessel" …). */
+  std::string label;
+  std::string about;
+  std::string kind;
+  /** Its colours, by name. */
+  std::vector<std::string> channels;
+  /** Its parts that move, by name (`Figure::work`): a lid, a bolt, the bellows of a forge. */
+  std::vector<std::string> parts;
+};
+Answer<std::vector<PropOf>> props();
+
+/** A colour of a prop: which of `PropOf::channels`, and what it is to be, as "#rrggbb". */
+struct Coloured {
+  std::string channel;
+  std::string color;
+};
+/** A prop that is wanted. */
+struct Prop {
+  std::string id;
+  /** What it goes by, where that is not its id: one prop may be there more than once, a red and a green book. */
+  std::string key;
+  std::vector<Coloured> colors;
+  /** "pristine", "worn", "ragged" or "torn"; worn, unless given. */
+  std::string condition;
+  /** The size of the hand and of the body it is for, against those of an adult of 1.75 m (`Person::hand`, `Person::body`): 1, unless given. */
+  std::optional<double> hand;
+  std::optional<double> body;
+  /** As one stiff mesh, its parts where they lie at rest and without its smallest pieces: for somebody further off. */
+  bool whole = false;
+};
+/** Where a thing the outfit keeps is now, or a prop, or a part of one. */
+struct Placed {
+  std::string id;
+  /** Whether it is seen: in a bag it is not. */
+  bool shown = false;
+  /**
+   * Three rows of four, from the thing's own space to the figure's. One that is mirrored, for the other hand, has its
+   * triangles the other way round. A rope or a net has more than one bone: twelve numbers for each, in the order its
+   * vertices number them.
+   */
+  std::vector<float> at;
+  /** How far it is in each of the shapes that bend it, where it has some (a bow's string, a bellows), as `Shapes::of` numbers them. */
+  std::vector<float> shapes;
+};
+/** Props that are made. */
+struct Props {
+  /** In the order they were asked for: their meshes in `Level::things`, by key, and those of their parts by key and part ("crossbow/bolt"); no `pieces`. */
+  std::vector<Level> levels;
+  /** How each lies when nobody has it, in its own space: for one that is on the ground or on a wall. */
+  std::vector<Placed> lying;
+  /** What `Figure::bring` needs, on whichever thread: some hundred bytes a prop, without meshes and pictures. */
+  std::vector<uint8_t> kept;
+};
+/** Props in one call: some milliseconds each. Of `Making` it takes `levels` and `atlas`. */
+Answer<Props> makeProps(const std::vector<Prop>& of, const Making& how = {});
 
 // ---- a figure that moves -----------------------------------------------------------------------------------------------
 
@@ -224,6 +310,14 @@ struct Playing {
   std::optional<double> at;
   /** The other way round, left for right; as the figure is, unless given. */
   std::optional<bool> mirror;
+  /**
+   * Whether it has what the clip was drawn with, out of what it was brought: in the hand from the moment the clip takes it up,
+   * on its body or beside it, for as long as this clip plays. What a hand had goes away for it, unless it is that very prop;
+   * what the figure was not brought is left out. Else, and unless given, the hands keep what they have.
+   */
+  std::optional<bool> props;
+  /** Props by their keys, to have in place of what the clip was drawn with, where a hand has them the same way (`ClipHand::also`). To name one is to ask for `props`. */
+  std::vector<std::string> prefer;
 };
 
 /** How a gesture is laid over the clip that plays. */
@@ -236,6 +330,9 @@ struct Gesturing {
   /** Seconds into it at which it stays until it is let go; then it plays on from there. */
   std::optional<double> hold;
   std::optional<bool> mirror;
+  /** As in `Playing`, for as long as the gesture is on. */
+  std::optional<bool> props;
+  std::vector<std::string> prefer;
 };
 
 /** A moment that was passed: a foot that comes down ("step"), a blow that lands. */
@@ -248,22 +345,16 @@ struct Mark {
   double at = 0;
 };
 
-/** Where a thing the outfit keeps is now. */
-struct Placed {
-  std::string id;
-  /** Whether it is seen: in a bag it is not. */
-  bool shown = false;
-  /** Three rows of four, from the thing's own space to the figure's. */
-  std::vector<float> at;
-};
-
 /** A figure as it stands at this moment, in its own space: a game puts it where it is in the world. */
 struct Pose {
   /** Twelve numbers a bone, three rows of four: from where a vertex was made to where it is. */
   std::vector<float> bones;
   /** How much of each shape of the face there is, 0 to 1, in the order of `faceShapes`; empty where the face does not move. */
   std::vector<float> face;
+  /** What the outfit keeps, by the place it is kept at. */
   std::vector<Placed> things;
+  /** The props it has: a mesh of `Props::levels` each, by the same name. */
+  std::vector<Placed> props;
   /**
    * Where each hand has what it holds, the left one's twelve numbers and then the right one's: three rows of four, from the
    * space of the thing to the figure's. Of an empty hand, where it would have a handle. A thing for a hand has its origin where
@@ -334,7 +425,12 @@ class Figure {
   /** Look where it will again. */
   Answer<bool> lookAway() const;
 
-  /** Take a thing the outfit keeps into a hand ("L" or "R"), and put it back where it is kept. A clip that draws or stows one does that by itself. */
+  /** What props there are for it from now on: `Props::kept`. What it has already it keeps. */
+  Answer<bool> bring(const std::vector<uint8_t>& kept) const;
+  /**
+   * Take a thing the outfit keeps ("hipL"), or a prop it was brought by its key, into a hand ("L" or "R"); and put it back
+   * where it is kept, or a prop there where nothing hangs. A clip that draws or stows a thing does that by itself.
+   */
   Answer<bool> take(const std::string& thing, const std::string& hand = "R") const;
   Answer<bool> putBack(const std::string& hand, const std::string& thing) const;
   /**
@@ -343,8 +439,10 @@ class Figure {
    * palm. What the outfit keeps and the hand had goes back to its place.
    */
   Answer<bool> grasp(const std::string& hand, const std::array<double, 2>& thick = {0.03, 0.03}) const;
-  /** The hand lets go of what it has, and is the clip's again. A thing of the outfit's goes back to its place. */
+  /** The hand lets go of what it has, and is the clip's again. A thing of the outfit's goes back to its place, a prop is gone. */
   Answer<bool> open(const std::string& hand) const;
+  /** A part of a prop it has, so much of its way (0 to 1): a crossbow that stays spanned, a lid that is up. A clip that was given its `props` works them itself. Whether the prop has such a part. */
+  Answer<bool> work(const std::string& prop, const std::string& part, double much) const;
 
   /** So many seconds further: once a frame. What was passed on the way is given back. */
   Answer<std::vector<Mark>> update(double dt) const;
@@ -372,7 +470,12 @@ std::string json(const Level& o);
 std::string json(const Person& o);
 std::string json(const Chance& o);
 std::string json(const Moment& o);
+std::string json(const ClipHand& o);
 std::string json(const ClipOf& o);
+std::string json(const PropOf& o);
+std::string json(const Coloured& o);
+std::string json(const Prop& o);
+std::string json(const Props& o);
 std::string json(const Playing& o);
 std::string json(const Gesturing& o);
 std::string json(const Mark& o);
@@ -386,7 +489,12 @@ bool read(const std::string& text, Level& o);
 bool read(const std::string& text, Person& o);
 bool read(const std::string& text, Chance& o);
 bool read(const std::string& text, Moment& o);
+bool read(const std::string& text, ClipHand& o);
 bool read(const std::string& text, ClipOf& o);
+bool read(const std::string& text, PropOf& o);
+bool read(const std::string& text, Coloured& o);
+bool read(const std::string& text, Prop& o);
+bool read(const std::string& text, Props& o);
 bool read(const std::string& text, Playing& o);
 bool read(const std::string& text, Gesturing& o);
 bool read(const std::string& text, Mark& o);

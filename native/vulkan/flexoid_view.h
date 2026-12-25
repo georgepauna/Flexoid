@@ -10,6 +10,14 @@
 //   figure->play("Walk");
 //   … each frame: figure->update(dt); people.pose(there, *figure->pose()); people.prepare(cmd); …
 //
+// Props are handed over the same way, once for everybody who has something of them:
+//
+//   auto things = flexoid::makeProps({{.id = "sword"}, {.id = "cup"}});
+//   figure->bring(things->kept), figure->take("sword");
+//   const auto bag = people.add(std::move(*things));
+//   people.props(there, bag);                                               // what `Pose::props` names is drawn from it
+//   const auto lies = people.stand(bag, "cup", flex::stood({1, 0.8f, -5})); // … and one that nobody has, on a table
+//
 // Everything here is called from the thread that records the frame.
 #pragma once
 #include "flex/flex_stage.h"
@@ -25,6 +33,8 @@ struct Drawing {
   uint32_t at[4] = {};
   /** Bytes on the card: what is drawn from, and the pictures. */
   uint64_t meshes = 0, pictures = 0;
+  /** Props that nobody has, and how many of them are seen. */
+  uint32_t apart = 0, apartSeen = 0;
   /** Levels that are still on their way there. */
   uint32_t coming = 0;
 };
@@ -39,7 +49,7 @@ struct ViewOptions {
 
 class View {
  public:
-  /** A person that was handed over, and a figure that stands somewhere. 0 is none. */
+  /** A person that was handed over, or a bag of props, and a figure or a prop that stands somewhere. 0 is none. */
   using Kind = uint32_t;
   using One = uint32_t;
 
@@ -52,10 +62,16 @@ class View {
 
   /** Takes a person over (`std::move` it, and nothing is copied), with the levels it was made with. It is seen as soon as its coarsest level is on the card. */
   Kind add(Person p);
-  /** Lets it go, and every figure of it that stands. */
+  /** Takes props over (`makeProps`). */
+  Kind add(Props p);
+  /** Lets it go, and every figure of it that stands; of props, those that stand, and what figures had of them. */
   void forget(Kind k);
 
   One stand(Kind k, const flex::M4& where);
+  /** A prop that nobody has, by its key, as `Props::lying` has it. `pose` has it otherwise: it goes by `Pose::props` then. */
+  One stand(Kind props, const std::string& key, const flex::M4& where);
+  /** What the props of a figure are drawn from (`Pose::props`), beside those it was given before: where two have a prop by the same name, it is that of the later. */
+  void props(One o, Kind props);
   void move(One o, const flex::M4& where);
   void remove(One o);
   void show(One o, bool shown);

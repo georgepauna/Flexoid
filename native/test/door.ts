@@ -5,7 +5,7 @@
 // A mesh, a picture and a pose are told as a mark of their bytes, all else as JSON.
 import '../../src/node';
 import fs from 'node:fs';
-import { anyone, bones, clips, expressions, faceShapes, Figure, make, type Making, type Person, type Pose, preset, presets, themes, worlds } from './flexoid';
+import { anyone, bones, clips, expressions, faceShapes, Figure, type Level, make, makeProps, type Making, type Person, type Placed, type Playing, type Pose, preset, presets, type Prop, props, type Props, themes, worlds } from './flexoid';
 import type { Piece } from './tight';
 
 const mark = (...all: (ArrayBufferView | undefined)[]): string => {
@@ -20,20 +20,22 @@ const ofPiece = (p: Piece): string => {
   if (s) Object.assign(s, { at: [], turn: [], tint: [] });
   return m;
 };
-const ofPerson = (p: Person): string[] => {
+const ofLevels = (levels: Level[]): string[] => {
   const out: string[] = [];
-  for (const l of p.levels) {
+  for (const l of levels) {
     out.push(`level ${l.level}: ${mark(l.atlas)} ${mark(l.made)} ${mark(l.glow)} ${mark(l.relief)} ${mark(l.stuff)}`);
     for (const x of [...l.pieces, ...l.things.map((t) => t.piece)]) out.push(`${x.kind} ${ofPiece(x)}`);
     Object.assign(l, { atlas: [], made: [], glow: [], relief: [], stuff: [] });
   }
-  out.push(`kept ${mark(p.kept)}`);
-  out.push(JSON.stringify({ ...p, kept: [] }));
   return out;
 };
+const ofPerson = (p: Person): string[] => [...ofLevels(p.levels), `kept ${mark(p.kept)}`, JSON.stringify({ ...p, kept: [] })];
+const ofPlaced = (all: Placed[]): string => all.map((t) => `${mark(t.at)} ${mark(t.shapes)}`).join(' ');
+const bare = (all: Placed[]): object[] => all.map((t) => ({ ...t, at: [], shapes: [] }));
+const ofProps = (p: Props): string[] => [...ofLevels(p.levels), `kept ${mark(p.kept)} ${ofPlaced(p.lying)}`, JSON.stringify({ ...p, kept: [], lying: bare(p.lying) })];
 const ofPose = (p: Pose): string => {
-  const m = `${mark(p.bones)} ${mark(p.face)} ${[...p.things.map((t) => mark(t.at)), mark(p.grips)].join(' ')}`;
-  return `${m} ${JSON.stringify({ ...p, bones: [], face: [], grips: [], things: p.things.map((t) => ({ ...t, at: [] })) })}`;
+  const m = `${mark(p.bones)} ${mark(p.face)} ${ofPlaced(p.things)} ${ofPlaced(p.props)} ${mark(p.grips)}`;
+  return `${m} ${JSON.stringify({ ...p, bones: [], face: [], grips: [], things: bare(p.things), props: bare(p.props) })}`;
 };
 /** Without what is empty or missing, and its names in order: a struct has every field, and tells none from empty no more. */
 const plain = (v: unknown): unknown => {
@@ -75,7 +77,17 @@ else if (two) {
   const say = (s: string): void => void process.stdout.write(`${s}\n`);
   for (const [name, list] of Object.entries({ presets, worlds, themes, expressions, faceShapes, bones })) say(`${name} ${list().join()}`);
   for (const c of clips()) say(`clip ${JSON.stringify(c)}`);
+  for (const p of props()) say(`prop ${JSON.stringify(p)}`);
   say(said(() => preset('nobody')));
+  // what goes into hands: things that bend, ropes, a net, one in a colour of its own, one stiff, and what the clips below are drawn with
+  const wanted: Prop[] = [{ id: 'cup' }, { id: 'longbow' }, { id: 'crossbow' }, { id: 'crossbow', key: 'far', whole: true }, { id: 'sword', key: 'red', colors: [{ channel: 'grip', color: '#8a2b2b' }], condition: 'ragged' }, { id: 'board', hand: 0.8, body: 0.85 }];
+  const played: [string, Playing][] = [['Drink', { props: true }], ['Shoot', { prefer: ['longbow'] }], ['TakeNotes', { props: true, mirror: true }], ['Stir', { props: true }], ['Push', { props: true }], ['Pump', { props: true, at: 0.3 }], ['Lasso', { props: true }], ['CastNet', { props: true, mirror: true }], ['Juggle', { props: true }], ['Cradle', { props: true }], ['SetDownPail', { props: true }], ['RaiseLantern', { props: true }], ['Attack', { prefer: ['red'] }]];
+  for (const c of clips()) if (played.some(([name]) => name === c.name)) for (const id of c.props) if (!wanted.some((w) => w.id === id)) wanted.push({ id });
+  for (const wrong of [[], [{ id: 'nothing' }], [{ id: 'cup', key: 'hipL' }], [{ id: 'cup', key: 'a/b' }], [{ id: 'cup' }, { id: 'sword', key: 'cup' }], [{ id: 'cup', colors: [{ channel: 'nose', color: '#ffffff' }] }], [{ id: 'cup', condition: 'new' }], [{ id: 'cup', hand: 0 }]] as Prop[][]) say(said(() => makeProps(wrong)));
+  const things = makeProps(wanted, { levels: [0, 1, 3], atlas: 256 }), bag = things.kept;
+  for (const l of ofProps(things)) say(l);
+  // and every prop there is, thinned as for somebody some way off
+  for (const l of ofProps(makeProps(props().map(({ id }) => ({ id })), { levels: [2], atlas: 512 }))) say(l);
   // one with armour, one with a gun at the hip and goggles, one by chance, and one far off without a face
   const asked: [string, string, Making][] = [
     ['Knight', preset('Knight'), {}],
@@ -107,6 +119,15 @@ else if (two) {
     // something of the game's own in a hand, and in both
     say(said(() => f.grasp('R'))), say(said(() => f.play('Attack'))), step(20), say(said(() => f.grasp('L', [0.05, 0.03]))), step(10), say(said(() => f.open('R'))), step(10), say(said(() => f.open('L'))), say(said(() => f.open('L'))), say(said(() => f.grasp('R', [0, 1])));
     for (const t of f.pose().things.slice(0, 1)) say(said(() => f.take(t.id))), say(said(() => f.grasp('R'))), step(10), say(said(() => f.take(t.id))), say(said(() => f.open('R'))), step(10);
+    // props: before there are any, in both hands, with a clip, with a gesture over another clip, worked, put where nothing hangs, and gone
+    say(said(() => f.take('cup'))), say(said(() => f.play('Drink', { props: true }))), step(10), say(said(() => f.play('Drink', { prefer: ['cup'] }))), say(said(() => f.bring(bag)));
+    say(said(() => f.take('cup'))), say(said(() => f.play('Walk'))), step(10), say(said(() => f.take('cup', 'L'))), step(10), say(said(() => f.open('R'))), step(10);
+    for (const [clip, how] of played) say(said(() => f.play(clip, how))), step(40);
+    say(said(() => f.play('Walk'))), step(10), say(said(() => f.take('red'))), say(said(() => f.gesture('Drink', { props: true }))), step(20), say(said(() => f.letGo())), step(10);
+    say(said(() => f.play('Stir', { props: true }))), step(10), say(said(() => f.gesture('Drink', { props: true, part: 'R' }))), step(20), say(said(() => f.take('red', 'R'))), step(10), say(said(() => f.play('Idle'))), step(10);
+    say(said(() => f.take('crossbow'))), say(said(() => f.work('crossbow', 'slack', 0.4))), step(10), say(said(() => f.work('crossbow', 'nothing', 1))), say(said(() => f.work('cup', 'lid', 1)));
+    for (const place of ['hipL', 'hipR', 'thighR', 'chest']) say(said(() => f.putBack('R', place))), step(10);
+    say(said(() => f.take('board', 'R'))), say(said(() => f.take('hipL', 'L'))), step(10), say(said(() => f.open('R'))), say(said(() => f.open('L'))), step(10);
     f.stop(), step(10);
   }
 }

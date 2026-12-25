@@ -13,7 +13,7 @@ namespace {
 constexpr uint32_t NONE = ~0u;
 /** Pixels to a metre from which on somebody is drawn at level 0, 1 and 2; and how much further one stays at a level, so that one at the limit does not go to and fro. */
 constexpr float FROM[3] = {400, 160, 60}, STAYS = 0.9f;
-/** Shapes of a face that are on at once at the most (all 165 expressions need eleven). */
+/** Shapes that are on at once at the most (all 165 expressions need eleven). */
 constexpr size_t MOVES = 12;
 /** The most figures of each quality. */
 constexpr int PEOPLE[5] = {10, 16, 30, 60, 120};
@@ -33,13 +33,17 @@ Told3 joined(const M4& a, const float* b) {
   return o;
 }
 V3 v3(const std::array<double, 3>& a) { return {(float)a[0], (float)a[1], (float)a[2]}; }
+/** A point by three rows of four. */
+V3 at(const float* m, const V3& p) { return {m[0] * p.x + m[1] * p.y + m[2] * p.z + m[3], m[4] * p.x + m[5] * p.y + m[6] * p.z + m[7], m[8] * p.x + m[9] * p.y + m[10] * p.z + m[11]}; }
+/** Whether three rows have a thing the other way round, left for right. */
+bool turned(const float* m) { return m[0] * (m[5] * m[10] - m[6] * m[9]) - m[1] * (m[4] * m[10] - m[6] * m[8]) + m[2] * (m[4] * m[9] - m[5] * m[8]) < 0; }
 
 /** What one draw needs of a mesh that is on the card. */
 struct PieceOn {
   uint32_t first = 0, corners = 0, index = 0, indices = 0;
   bool wide = false;
   float box[4]{}, laid[4]{}, steps[3]{};
-  /** Where each shape of the face begins among the offsets, by its number; and the stretch all of them take. */
+  /** Where each of its shapes begins among the offsets, by its number; and the stretch all of them take. */
   std::vector<uint32_t> at, turn, tint;
   uint32_t shapes = 0, shapesMany = 0;
 };
@@ -50,6 +54,8 @@ struct LevelOn {
   uint32_t triangles = 0, numbers = 1;
   std::vector<PieceOn> solid, glass;
   std::vector<ThingOn> things;
+  /** Of props: which of `things` each name is (`KindOn::names`), -1 for one this level has not. */
+  std::vector<int> named;
   Image atlas, made, glow, relief;
   VkDescriptorPool pool = VK_NULL_HANDLE;
   VkDescriptorSet set = VK_NULL_HANDLE;
@@ -60,6 +66,12 @@ struct KindOn {
   std::vector<LevelOn> levels;
   float height = 1.75f, reach = 1.5f;
   int paint = 0;
+  /** Of props: how each lies, the names of their meshes, and the box round each. */
+  bool props = false;
+  std::vector<Placed> lying;
+  std::map<std::string, uint32_t> names;
+  struct Box { V3 low, high; };
+  std::vector<Box> boxes;
 };
 struct OneOn {
   uint32_t kind = 0;
@@ -75,6 +87,14 @@ struct OneOn {
   float far = 0, reach = 1;
   bool here = false;
   uint32_t bones = NONE, thingBones = NONE, lamps = NONE;
+  /** The first number for a surface that none of its own has. */
+  uint32_t free = 0;
+  /** What its props are drawn from, and what each of `Pose::props` is of that: kind 0 for what is not seen, or is of none. */
+  std::vector<uint32_t> packs;
+  struct Has { uint32_t kind = 0, name = 0, bones = NONE; bool turned = false; };
+  std::vector<Has> has;
+  /** How far from `hips` they reach. */
+  float wide = 0;
 };
 /** Several instances of one mesh, in one draw. */
 struct Call { const LevelOn* level; const PieceOn* piece; uint32_t first, many; int paint; };
@@ -204,6 +224,51 @@ struct View::Inside {
     k.person = std::move(p);
     return kinds.add(std::move(k));
   }
+  Kind add(Props p) {
+    KindOn k;
+    k.props = true, k.height = k.reach = 0, k.lying = std::move(p.lying);
+    std::sort(p.levels.begin(), p.levels.end(), [](const Level& a, const Level& b) { return a.level < b.level; });
+    for (const Level& l : p.levels) {
+      LevelOn on;
+      on.level = (int)l.level, k.levels.push_back(std::move(on));
+      for (const Thing& t : l.things) {
+        const auto [i, first] = k.names.emplace(t.id, (uint32_t)k.boxes.size());
+        if (first) k.boxes.push_back({v3(t.piece.min), v3(t.piece.max)});
+      }
+    }
+    k.person.levels = std::move(p.levels);
+    return kinds.add(std::move(k));
+  }
+  /** Finds what each of a figure's props is drawn from, and how far they reach: of a rope, wherever its bones have it. */
+  void sort(OneOn& o) {
+    o.has.assign(o.pose.props.size(), {});
+    const bool alone = kinds.find(o.kind)->props;
+    V3 low{1e9f, 1e9f, 1e9f}, high{-1e9f, -1e9f, -1e9f};
+    o.wide = 0;
+    const auto take = [&](const V3& p, float round) {
+      if (alone) low = {std::min(low.x, p.x - round), std::min(low.y, p.y - round), std::min(low.z, p.z - round)}, high = {std::max(high.x, p.x + round), std::max(high.y, p.y + round), std::max(high.z, p.z + round)};
+      else o.wide = std::max(o.wide, flex::length(p - o.hips) + round);
+    };
+    for (size_t i = 0; i < o.has.size(); i++) {
+      const Placed& t = o.pose.props[i];
+      if (!t.shown || t.at.size() < ROWS) continue;
+      for (size_t n = o.packs.size(); n-- > 0;) {
+        const KindOn* k = kinds.find(o.packs[n]);
+        const auto f = k->names.find(t.id);
+        if (f == k->names.end()) continue;
+        o.has[i] = {o.packs[n], f->second, NONE, turned(t.at.data())};
+        const KindOn::Box& b = k->boxes[f->second];
+        const size_t bones = t.at.size() / ROWS;
+        if (bones == 1) for (int c = 0; c < 8; c++) take(at(t.at.data(), {c & 1 ? b.high.x : b.low.x, c & 2 ? b.high.y : b.low.y, c & 4 ? b.high.z : b.low.z}), 0);
+        else {
+          const float round = std::max({-b.low.x, b.high.x, -b.low.y, b.high.y});
+          for (size_t j = 0; j < bones; j++) take(at(&t.at[j * ROWS], {0, 0, b.high.z * std::min(1.0f, (float)j / (float)(bones - 2))}), round);
+        }
+        break;
+      }
+    }
+    if (alone && high.x >= low.x) o.hips = (low + high) * 0.5f, o.wide = flex::length(high - low) * 0.5f;
+  }
   void give(PieceOn& p) {
     corners.give(p.first, p.corners), (p.wide ? longs : shorts).give(p.index, p.indices), shapes.give(p.shapes, p.shapesMany);
   }
@@ -222,6 +287,7 @@ struct View::Inside {
     KindOn* k = kinds.find(n);
     if (!k) return;
     for (LevelOn& l : k->levels) drop(l);
+    for (auto& [i, o] : ones.all) if (o.kind != n && std::erase(o.packs, n)) sort(o);
     for (auto i = ones.all.begin(); i != ones.all.end();) i = i->second.kind == n ? ones.all.erase(i) : std::next(i);
     kinds.all.erase(n), stage.touch();
   }
@@ -291,7 +357,12 @@ struct View::Inside {
       (p.kind == "glass" ? o.glass : o.solid).push_back(send(cmd, p));
       if (p.kind != "glass") for (size_t i = 7; i < p.look.size(); i += 8) if (p.look[i] < 128) o.numbers = std::max(o.numbers, p.look[i] + 1u);
     }
-    for (const Thing& t : l.things) if (!t.piece.index.empty()) o.things.push_back({t.id, send(cmd, t.piece)});
+    o.named.assign(k.names.size(), -1);
+    for (const Thing& t : l.things) {
+      if (t.piece.index.empty()) continue;
+      if (k.props) o.named[k.names.at(t.id)] = (int)o.things.size();
+      o.things.push_back({t.id, send(cmd, t.piece)});
+    }
     o.triangles = (uint32_t)l.triangles, o.known = !l.relief.empty() && !l.stuff.empty() ? 2 : !l.made.empty() ? 1 : 0;
     // (the pictures go by a buffer of their own: the largest are sixteen megabytes, and what the frames share would stay as large)
     const uint32_t side = (uint32_t)l.side, small = (uint32_t)l.small;
@@ -344,7 +415,7 @@ struct View::Inside {
     return which[0] | which[1] << 8 | which[2] << 16 | which[3] << 24;
   }
   /** The bones of a figure and of its things, told once a frame, for the picture and every shadow map. */
-  void tellBones(OneOn& o, const KindOn& k) {
+  void tellBones(OneOn& o) {
     if (o.bones != NONE) return;
     o.bones = (uint32_t)boneTold.size() * 3;
     static const float still[12] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
@@ -352,17 +423,21 @@ struct View::Inside {
     for (size_t i = 0; i < n; i++) boneTold.push_back(joined(o.where, o.posed ? &o.pose.bones[i * ROWS] : still));
     o.thingBones = (uint32_t)boneTold.size() * 3;
     if (o.posed) for (const Placed& t : o.pose.things) boneTold.push_back(joined(o.where, t.at.data()));
-    (void)k;
+    for (size_t i = 0; i < o.has.size(); i++) {
+      if (!o.has[i].kind) continue;
+      o.has[i].bones = (uint32_t)boneTold.size() * 3;
+      for (size_t j = 0; j + ROWS <= o.pose.props[i].at.size(); j += ROWS) boneTold.push_back(joined(o.where, &o.pose.props[i].at[j]));
+    }
   }
-  void tell(const OneOn& o, const LevelOn& l, const PieceOn& p, uint32_t bones, bool looks) {
+  /** `surface`: the number of its first surface. `shapes`: how much there is of each of the shapes it has. */
+  void tell(const OneOn& o, const PieceOn& p, uint32_t bones, uint32_t surface, const std::vector<float>* shapes, bool turned) {
     OneTold t{};
     std::memcpy(t.box, p.box, 16), std::memcpy(t.laid, p.laid, 16), std::memcpy(t.steps, p.steps, 12), t.steps[3] = o.open;
-    // (from a start of its own, so far on that none of its numbers comes round to the first: then a coat over a shirt has the higher everywhere)
-    t.what[0] = bones, t.what[1] = 0, t.what[2] = p.first, t.what[3] = o.number % (l.numbers < 128 ? 129 - l.numbers : 1), t.more[0] = o.lamps;
-    if (looks && !p.at.empty() && !o.pose.face.empty()) {
+    t.what[0] = bones, t.what[1] = 0, t.what[2] = p.first, t.what[3] = surface, t.more[0] = o.lamps, t.more[1] = turned;
+    if (shapes && !p.at.empty()) {
       const uint32_t first = (uint32_t)moveTold.size();
-      for (size_t i = 0; i < std::min(p.at.size(), o.pose.face.size()); i++) {
-        const float much = o.pose.face[i];
+      for (size_t i = 0; i < std::min(p.at.size(), shapes->size()); i++) {
+        const float much = (*shapes)[i];
         if (std::fabs(much) < 0.002f || p.at[i] == NONE) continue;
         moveTold.push_back({p.at[i], i < p.turn.size() ? p.turn[i] : NONE, i < p.tint.size() ? p.tint[i] : NONE, much});
       }
@@ -377,14 +452,43 @@ struct View::Inside {
   }
   /** Everything of some figures of one kind at one level: a call for each mesh, however many wear it. */
   void lay(std::vector<Call>& to, std::vector<Call>* glass, const KindOn& k, const LevelOn& l, const std::vector<OneOn*>& all, bool looks) {
+    // (from a start of its own, so far on that none of its numbers comes round to the first: then a coat over a shirt has the higher everywhere)
+    const auto start = [&](const OneOn& o) { return o.number % (l.numbers < 128 ? 129 - l.numbers : 1); };
+    const auto face = [&](const OneOn& o) { return looks ? &o.pose.face : nullptr; };
+    for (OneOn* o : all) o->free = start(*o) + l.numbers;
     const auto call = [&](std::vector<Call>& into, const PieceOn& p, uint32_t first) { if (oneTold.size() > first) into.push_back({&l, &p, first, (uint32_t)oneTold.size() - first, k.paint}); };
-    for (const PieceOn& p : l.solid) { const uint32_t f = (uint32_t)oneTold.size(); for (const OneOn* o : all) tell(*o, l, p, o->bones, looks); call(to, p, f); }
+    for (const PieceOn& p : l.solid) { const uint32_t f = (uint32_t)oneTold.size(); for (const OneOn* o : all) tell(*o, p, o->bones, start(*o), face(*o), false); call(to, p, f); }
     for (const ThingOn& t : l.things) {
       const uint32_t f = (uint32_t)oneTold.size();
-      for (const OneOn* o : all) if (o->posed) for (size_t i = 0; i < o->pose.things.size(); i++) if (o->pose.things[i].shown && o->pose.things[i].id == t.id) tell(*o, l, t.piece, o->thingBones + (uint32_t)i * 3, false);
+      for (const OneOn* o : all) if (o->posed) for (size_t i = 0; i < o->pose.things.size(); i++) if (o->pose.things[i].shown && o->pose.things[i].id == t.id) tell(*o, t.piece, o->thingBones + (uint32_t)i * 3, start(*o), nullptr, turned(o->pose.things[i].at.data()));
       call(to, t.piece, f);
     }
-    if (glass) for (const OneOn* o : all) for (const PieceOn& p : l.glass) { const uint32_t f = (uint32_t)oneTold.size(); tell(*o, l, p, o->bones, looks); call(*glass, p, f); }
+    if (glass) for (const OneOn* o : all) for (const PieceOn& p : l.glass) { const uint32_t f = (uint32_t)oneTold.size(); tell(*o, p, o->bones, start(*o), face(*o), false); call(*glass, p, f); }
+  }
+  /** The props that some have, each at the level that `which` says: a call for each mesh, however many have it. They take the light as whoever has them does. */
+  template <class Which> void layProps(std::vector<Call>& to, const std::vector<OneOn*>& who, const Which& which) {
+    struct Item { const LevelOn* level; const PieceOn* piece; int paint; std::vector<std::pair<const OneOn*, size_t>> all; };
+    std::vector<Item> items;
+    for (OneOn* o : who) {
+      const int paint = kinds.find(o->kind)->paint;
+      for (size_t i = 0; i < o->has.size(); i++) {
+        if (!o->has[i].kind) continue;
+        KindOn& k = *kinds.find(o->has[i].kind);
+        const LevelOn* l = thereOf(k, which(*o, k));
+        const int n = l ? l->named[o->has[i].name] : -1;
+        if (n < 0) continue;
+        tellBones(*o);
+        const PieceOn* p = &l->things[(size_t)n].piece;
+        auto x = std::find_if(items.begin(), items.end(), [&](const Item& a) { return a.piece == p && a.paint == paint; });
+        if (x == items.end()) items.push_back({l, p, paint, {}}), x = items.end() - 1;
+        x->all.push_back({o, i});
+      }
+    }
+    for (const Item& x : items) {
+      const uint32_t first = (uint32_t)oneTold.size();
+      for (const auto& [o, i] : x.all) tell(*o, *x.piece, o->has[i].bones, (o->free + (uint32_t)i) % 128, &o->pose.props[i].shapes, o->has[i].turned);
+      to.push_back({x.level, x.piece, first, (uint32_t)oneTold.size() - first, x.paint});
+    }
   }
 
   void prepare(VkCommandBuffer cmd) {
@@ -400,22 +504,23 @@ struct View::Inside {
     // who is seen, and how large
     const float tall = std::fabs(f.projection.m[5]) * f.height * 0.5f;
     const bool flat = f.projection.m[15] == 1;
-    std::vector<OneOn*> seen, cast;
+    std::vector<OneOn*> seen, cast, apart, apartSeen;
     for (auto& [n, o] : ones.all) {
       const KindOn& k = *kinds.find(o.kind);
-      told.figures++, o.here = false, o.bones = NONE, o.pixels = 0;
-      if (!o.shown || k.levels.empty()) continue;
-      o.at = o.where.at(o.hips), o.reach = k.reach * o.size, o.far = std::max(0.05f, flex::length(o.at - stage.eye));
-      const float metre = tall / (flat ? 1 : o.far), high = k.height * o.size * metre;
-      if (high < q.least || o.far - o.reach > q.reach) continue;
+      (k.props ? told.apart : told.figures)++, o.here = false, o.bones = NONE, o.pixels = 0;
+      if (!o.shown || k.levels.empty() || (k.props && !o.wide)) continue;
+      o.at = o.where.at(o.hips), o.reach = std::max(k.reach, o.wide) * o.size, o.far = std::max(0.05f, flex::length(o.at - stage.eye));
+      const float metre = tall / (flat ? 1 : o.far), high = (k.props ? 2 * o.wide : k.height) * o.size * metre;
+      // (a cup goes when it is a few pixels: how small somebody may be is said of a whole figure)
+      if (high < (k.props ? q.least * 0.25f : q.least) || o.far - o.reach > q.reach) continue;
       if (stage.seen.ball(o.at, o.reach)) {
-        o.pixels = high, seen.push_back(&o);
+        o.pixels = high, (k.props ? apartSeen : seen).push_back(&o), o.here = k.props;
         const float m = metre * o.size * q.closer;
         int level = 3;
         for (int l = 2; l >= 0; l--) if (m >= FROM[l] * (o.level <= l ? STAYS : 1)) level = l;
         o.level = level;
       } else o.level = 3;
-      cast.push_back(&o);
+      (k.props ? apart : cast).push_back(&o);
     }
     const auto larger = [](const OneOn* a, const OneOn* b) { return a->far < b->far; };
     std::sort(seen.begin(), seen.end(), larger), std::sort(cast.begin(), cast.end(), larger);
@@ -434,6 +539,10 @@ struct View::Inside {
     const auto want = [&](KindOn& k, size_t n, int rank) { if (k.levels[n].state == LevelOn::away) k.levels[n].state = LevelOn::asked, wanted.push_back({&k, n, rank}); };
     for (OneOn* o : cast) { KindOn& k = *kinds.find(o->kind); want(k, k.levels.size() - 1, -1); }
     for (size_t i = 0; i < seen.size(); i++) { KindOn& k = *kinds.find(seen[i]->kind); want(k, fit(k, seen[i]->level), (int)i); }
+    const auto wantProps = [&](const std::vector<OneOn*>& who, bool finest) {
+      for (size_t i = 0; i < who.size(); i++) for (const OneOn::Has& h : who[i]->has) if (h.kind) { KindOn& k = *kinds.find(h.kind); want(k, finest ? fit(k, who[i]->level) : k.levels.size() - 1, finest ? (int)i : -1); }
+    };
+    wantProps(cast, false), wantProps(apart, false), wantProps(seen, true), wantProps(apartSeen, true);
     for (auto& [n, k] : kinds.all) if (!k.levels.empty()) want(k, k.levels.size() - 1, 1 << 20);
     std::stable_sort(wanted.begin(), wanted.end(), [](const Wanted& a, const Wanted& b) { return a.rank < b.rank; });
     uint64_t sent = 0;
@@ -452,7 +561,7 @@ struct View::Inside {
         KindOn& k = *kinds.find(o->kind);
         const LevelOn* l = level(*o, k);
         if (!l) continue;
-        tellBones(*o, k);
+        tellBones(*o);
         auto g = std::find_if(gs.begin(), gs.end(), [&](const Group& x) { return x.level == l; });
         if (g == gs.end()) gs.push_back({&k, l, {}}), g = gs.end() - 1;
         g->all.push_back(o);
@@ -460,10 +569,13 @@ struct View::Inside {
       return gs;
     };
     for (OneOn* o : seen) o->lamps = lampsOf(*o);
+    for (OneOn* o : apartSeen) o->lamps = lampsOf(*o), o->free = o->number % 128;
     for (const Group& g : grouped(seen, [&](OneOn& o, KindOn& k) { return thereOf(k, fit(k, o.level)); })) {
       lay(calls, &panes, *g.kind, *g.level, g.all, true);
       told.seen += (uint32_t)g.all.size(), told.at[std::clamp(g.level->level, 0, 3)] += (uint32_t)g.all.size();
     }
+    const auto near_ = [&](const OneOn& o, const KindOn& k) { return fit(k, o.level); };
+    layProps(calls, seen, near_), layProps(calls, apartSeen, near_), told.apartSeen = (uint32_t)apartSeen.size();
     // (what is seen through is laid over what is behind it: from far to near)
     std::reverse(panes.begin(), panes.end());
     for (int m = 0; m < stage.maps(); m++) if (stage.due(m)) {
@@ -471,6 +583,8 @@ struct View::Inside {
       for (OneOn* o : cast) if (stage.shade(m).seen.ball(o->at, o->reach)) in.push_back(o);
       // (the nearest map is so fine that a coarse figure would lie in the shade of itself)
       for (const Group& g : grouped(in, [&](OneOn& o, KindOn& k) { return thereOf(k, m || !o.here ? k.levels.size() - 1 : fit(k, std::max(1, o.level))); })) lay(shades[m], nullptr, *g.kind, *g.level, g.all, false);
+      for (OneOn* o : apart) if (stage.shade(m).seen.ball(o->at, o->reach)) in.push_back(o);
+      layProps(shades[m], in, [&](const OneOn& o, const KindOn& k) { return m || !o.here ? k.levels.size() - 1 : fit(k, std::max(1, o.level)); });
     }
 
     // fine levels that nobody was seen at for a while make room
@@ -524,8 +638,25 @@ View::~View() = default;
 void View::target(const flex::Target& t) { in->target = t, in->makePipes(); }
 View::Kind View::add(Person p) { return in->add(std::move(p)); }
 void View::forget(Kind k) { in->forget(k); }
+View::Kind View::add(Props p) { return in->add(std::move(p)); }
+View::One View::stand(Kind k, const std::string& key, const M4& where) {
+  const KindOn* bag = in->kinds.find(k);
+  if (!bag || !bag->props || !bag->names.count(key)) return 0;
+  OneOn o;
+  o.kind = k, o.packs = {k}, o.posed = true, o.number = in->numbered += 47;
+  for (const Placed& p : bag->lying) if (p.id == key || p.id.compare(0, key.size() + 1, key + "/") == 0) o.pose.props.push_back(p);
+  in->sort(o);
+  const One n = in->ones.add(std::move(o));
+  return move(n, where), n;
+}
+void View::props(One n, Kind props) {
+  OneOn* o = in->ones.find(n);
+  const KindOn* k = in->kinds.find(props);
+  if (!o || !k || !k->props) return;
+  std::erase(o->packs, props), o->packs.push_back(props), in->sort(*o);
+}
 View::One View::stand(Kind k, const M4& where) {
-  if (!in->kinds.find(k)) return 0;
+  if (!in->kinds.find(k) || in->kinds.find(k)->props) return 0;
   OneOn o;
   // (two who stand side by side begin far from one another)
   o.kind = k, o.number = in->numbered += 47;
@@ -535,7 +666,7 @@ View::One View::stand(Kind k, const M4& where) {
 void View::move(One n, const M4& where) { if (OneOn* o = in->ones.find(n)) o->where = where, o->size = flex::length({where.m[0], where.m[1], where.m[2]}); }
 void View::remove(One n) { in->ones.all.erase(n); }
 void View::show(One n, bool shown) { if (OneOn* o = in->ones.find(n)) o->shown = shown; }
-void View::pose(One n, const Pose& p) { if (OneOn* o = in->ones.find(n)) o->pose = p, o->hips = v3(p.hips), o->posed = !p.bones.empty(); }
+void View::pose(One n, const Pose& p) { if (OneOn* o = in->ones.find(n)) o->pose = p, o->hips = v3(p.hips), o->posed = !p.bones.empty() || in->kinds.find(o->kind)->props, in->sort(*o); }
 void View::open(One n, float much) { if (OneOn* o = in->ones.find(n)) o->open = much; }
 float View::seen(One n) const { const OneOn* o = in->ones.find(n); return o ? o->pixels : 0; }
 void View::prepare(VkCommandBuffer cmd) { in->prepare(cmd); }

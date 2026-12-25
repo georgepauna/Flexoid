@@ -99,7 +99,7 @@ export type { GameOptions, GameBuild, GameData, GameArrays, GameChannel, GameMes
 export { serveBuilds, localWorker } from './game/serve';
 export { packGame, unpackGame, clipData, clipOf } from './game/pack';
 export type { ClipData } from './game/pack';
-export { PropPack, propPackData, packProps, unpackProps, clipProps } from './game/props';
+export { PropPack, propPackData, packProps, unpackProps, clipProps, propHand } from './game/props';
 export type { PropAsk, PropPackData } from './game/props';
 export { alongStairs, carryWay, FLAT, ledgeWay, onRung, onTread, rungHeight, rungNear, stairsGround, stairsSlope } from './world/contact';
 export type { Affordance, Balance, Box, Carryable, CarryWay, Contact, Hit, Ladder, Ledge, LedgeWay, Room, Stairs, Terrain } from './world/contact';

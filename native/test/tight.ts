@@ -1,11 +1,14 @@
 // (native/src/tight.cpp, over the TypeScript) A mesh of a game build as the Vulkan renderer draws it (docs/NATIVE.md, "What there is to draw"): 32 bytes a vertex where
 // the arrays have 47, in two runs. The first is all that a shadow wants: where a vertex is and which bones it hangs on. The
 // second is how it looks. What is made is the build's own arrays (`src/game`); here they are only written down smaller.
+import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
+import { cordBones } from '../../src/cord';
 import type { GameArrays } from '../../src/game/data';
+import type { PropCord } from '../../src/props/base';
 
-/** What the shapes of a face do to its vertices. */
+/** What the shapes of a face do to its vertices, or those that bend a prop. */
 export interface Shapes {
-  /** Which shapes these are: their numbers in the list `faceShapes` gives, which is also the order of `Pose.face`. */
+  /** Which shapes these are: their numbers in the list `faceShapes` gives, which is also the order of `Pose.face`; of a prop, their places in `Placed.shapes`. */
   of: number[];
   /** Three numbers a vertex and one that is nothing, one shape after another: times `step` they are metres. */
   at: Int16Array;
@@ -36,7 +39,7 @@ export interface Piece {
   atlasMin: [number, number];
   atlasStep: [number, number];
   index: Uint32Array;
-  /** For a face. */
+  /** For a face, and for a prop that is bent. */
   shapes?: Shapes;
 }
 
@@ -63,7 +66,30 @@ function offsets(by: Record<string, Float32Array>, names: readonly string[], ver
   return { of, at, step };
 }
 
-/** The arrays of a mesh, packed. `names`: every shape a face can have, in the order they are numbered by. */
+/** The shape a rope's mesh has when what is at its end has opened (`PropCord.opens`). */
+export const OPEN = 'open';
+/** A rope's mesh as it is baked, straight, with the bones it is bent by (`cordBones`): two a vertex, or the last alone for what is past its end. And its `OPEN` shape, where that is one of the same mesh. */
+export function roped(a: GameArrays, def: PropCord, spread: boolean): GameArrays {
+  const { position: p, normal } = a, n = p.length / 3, last = cordBones(def).length, L = def.length, skinIndex = new Uint8Array(n * 4), skinWeight = new Uint8Array(n * 4);
+  for (let v = 0; v < n; v++) {
+    const z = p[v * 3 + 2];
+    if (z >= L && (def.tip || def.opens)) { (skinIndex[v * 4] = last), (skinWeight[v * 4] = 255); continue; }
+    const u = Math.min(Math.max(z / L, 0), 1) * (last - 1), i = Math.min(Math.floor(u), last - 2), k = Math.round((u - i) * 255);
+    (skinIndex[v * 4] = i), (skinIndex[v * 4 + 1] = i + 1), (skinWeight[v * 4] = 255 - k), (skinWeight[v * 4 + 1] = k);
+  }
+  const out: GameArrays = { ...a, skinIndex, skinWeight };
+  if (!def.opens?.to || spread) return out;
+  const g = new BufferGeometry(), to = new Vector3(), from = new Vector3(), far = new Float32Array(p.length), turn = new Float32Array(p.length);
+  g.setAttribute('position', new BufferAttribute(Float32Array.from(p), 3)), g.setIndex(new BufferAttribute(a.index, 1));
+  const at = g.getAttribute('position');
+  for (let v = 0; v < n; v++) if (p[v * 3 + 2] >= L) def.opens.to(from.set(p[v * 3], p[v * 3 + 1], p[v * 3 + 2] - L), to.copy(from)), at.setXYZ(v, to.x, to.y, to.z + L);
+  g.computeVertexNormals();
+  const N = g.getAttribute('normal');
+  for (let v = 0; v < n; v++) if (p[v * 3 + 2] >= L) for (let d = 0; d < 3; d++) (far[v * 3 + d] = at.getComponent(v, d) - p[v * 3 + d]), (turn[v * 3 + d] = N.getComponent(v, d) - normal[v * 3 + d]);
+  return { ...out, shapes: { [OPEN]: far }, turns: { [OPEN]: turn }, tints: null };
+}
+
+/** The arrays of a mesh, packed. `names`: every shape it can have, in the order they are numbered by: those of a face, or of a prop. */
 export function tight(a: GameArrays, kind: Piece['kind'], names: readonly string[]): Piece {
   const { position: p, normal: n, uv, color, inkId, skinIndex: si, skinWeight: sw } = a, vertices = p.length / 3, per = vertices ? color.length / vertices : 3;
   const min: Piece['min'] = [Infinity, Infinity, Infinity], max: Piece['max'] = [-Infinity, -Infinity, -Infinity];

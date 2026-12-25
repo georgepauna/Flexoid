@@ -1,5 +1,8 @@
 #include "tight.h"
 
+#include "cord.h"
+#include "three/geometry.h"
+
 namespace fx {
 
 using flexoid::Piece;
@@ -84,6 +87,40 @@ Piece tight(const game::GameArrays& a, std::string_view kind, std::span<const st
     Offsets d = offsets(a.shapes, names, vertices), t = offsets(a.turns, names, vertices), c = offsets(a.tints, names, vertices);
     out.shapes = Shapes{.of = std::move(d.of), .at = std::move(d.at), .step = d.step, .turns = std::move(t.of), .turn = std::move(t.at), .turnStep = t.step, .tints = std::move(c.of), .tint = std::move(c.at), .tintStep = c.step};
   }
+  return out;
+}
+
+game::GameArrays roped(const game::GameArrays& a, const props::PropCord& def, bool spread) {
+  const Floats& p = a.position;
+  const int n = a.vertices(), last = int(cordBones(def).size());
+  const double L = def.length;
+  game::GameArrays out = a;
+  out.skinIndex.assign(size_t(n) * 4, 0), out.skinWeight.assign(size_t(n) * 4, 0);
+  for (int v = 0; v < n; v++) {
+    const double z = p[v * 3 + 2];
+    uint8_t *at = &out.skinIndex[v * 4], *much = &out.skinWeight[v * 4];
+    if (z >= L && (def.tip != 0 || def.opens)) { at[0] = uint8_t(last), much[0] = 255; continue; }
+    const double u = min(max(z / L, 0), 1) * (last - 1), i = min(floor(u), last - 2), k = round((u - i) * 255);
+    at[0] = uint8_t(i), at[1] = uint8_t(i + 1), much[0] = uint8_t(255 - k), much[1] = uint8_t(k);
+  }
+  if (!def.opens || !def.opens->to || spread) return out;
+  Geometry g;
+  g.position = p, g.index.assign(a.index.begin(), a.index.end());
+  for (int v = 0; v < n; v++) {
+    if (p[v * 3 + 2] < L) continue;
+    const Vec3 from(p[v * 3], p[v * 3 + 1], p[v * 3 + 2] - L);
+    Vec3 to = from;
+    def.opens->to(from, to);
+    g.position[v * 3] = float(to.x), g.position[v * 3 + 1] = float(to.y), g.position[v * 3 + 2] = float(to.z + L);
+  }
+  g.computeVertexNormals();
+  Floats far(p.size()), turn(p.size());
+  for (int v = 0; v < n; v++) {
+    if (p[v * 3 + 2] < L) continue;
+    for (int d = v * 3; d < v * 3 + 3; d++) far[d] = float(double(g.position[d]) - double(p[d])), turn[d] = float(double(g.normal[d]) - double(a.normal[d]));
+  }
+  out.shapes.emplace(), out.turns.emplace(), out.tints.reset();
+  out.shapes->emplace_back(Str(OPEN), std::move(far)), out.turns->emplace_back(Str(OPEN), std::move(turn));
   return out;
 }
 

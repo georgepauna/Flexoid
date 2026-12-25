@@ -39,6 +39,15 @@ export const cordsOf = (prop: Object3D): readonly Cord[] => CORDS.get(prop) ?? N
 /** One cord of a prop, by its name (default: the first). */
 export const cordOf = (prop: Object3D, name?: string): Cord | null => cordsOf(prop).find((c) => name === undefined || c.name === name) ?? null;
 
+/** How many joints a cord moves by. */
+const jointsOf = (def: PropCord): number => def.points ?? Math.min(Math.max(Math.round(def.length / 0.085), 8), 30);
+/**
+ * A cord as a mesh with bones, for a renderer that bends it on the card (docs/NATIVE.md, "Props"): how far along it each bone
+ * is, two a joint. A vertex of the straight mesh hangs on the two bones it is between, and what is past the end on one more.
+ * A cord made of a mesh that has its vertices there (one a bone will do) says in `rows` where they are.
+ */
+export const cordBones = (def: PropCord): number[] => { const n = 2 * jointsOf(def); return Array.from({ length: n + 1 }, (_, i) => (def.length * i) / n); };
+
 const inv = new Matrix4(), v = new Vector3(), a = new Vector3(), b = new Vector3(), t = new Vector3(), up = new Vector3(), x = new Vector3(), y = new Vector3(), c = new Vector3(), was = new Vector3(), turn = new Quaternion();
 const smooth = (e0: number, e1: number, at: number) => ((s) => s * s * (3 - 2 * s))(Math.min(Math.max((at - e0) / (e1 - e0), 0), 1));
 
@@ -77,6 +86,8 @@ export class Cord {
   private pieces: Piece[] = [];
   private rings: number[] = [];
   private frames: Float64Array;
+  /** The frame of what is past the end, where something hangs there. */
+  private last: Float64Array | null = null;
   private root = new Vector3();
   private rootWas = new Vector3();
   private way = new Vector3();
@@ -100,7 +111,7 @@ export class Cord {
   private size = 1;
 
   constructor(private object: Object3D, readonly name: string, readonly def: PropCord, meshes: Mesh[], spread: Mesh[] = [], private mirror = false) {
-    const joints = def.points ?? Math.min(Math.max(Math.round(def.length / 0.085), 8), 30);
+    const joints = jointsOf(def);
     this.length = def.length;
     this.n = joints + 1 + (def.tip ? 1 : 0);
     this.points = Array.from({ length: this.n }, () => new Vector3());
@@ -424,6 +435,25 @@ export class Cord {
     this.pieces.push({ geometry, pos, nor, open, ring, spread, mesh });
   }
 
+  /**
+   * Three rows of four for each ring of its meshes, in the order they were taken, and last for what is past its end: from the
+   * mesh as it was drawn, straight, to where it is now, in the thing's own space (of a mirrored thing: the other way round, as
+   * the rest of its meshes are). `spread`: for the open shape that comes in the place of the other (`opens.part`), which is
+   * drawn together across the cord while it opens.
+   */
+  rows(spread = false): Float64Array {
+    const n = this.rings.length, out = new Float64Array((n + 1) * 12), wide = spread ? this.wide() : 1, m = this.mirror ? -1 : 1;
+    for (let i = 0; i <= n; i++) {
+      const F = i < n ? this.frames : (this.last ?? this.frames), o = i < n ? i * 12 : this.last ? 0 : (n - 1) * 12, z = i < n ? this.rings[i] : this.def.length, k = i < n ? 1 : wide;
+      for (let d = 0; d < 3; d++) (out[i * 12 + d * 4] = m * F[o + 3 + d] * k), (out[i * 12 + d * 4 + 1] = F[o + 6 + d] * k), (out[i * 12 + d * 4 + 2] = F[o + 9 + d]), (out[i * 12 + d * 4 + 3] = F[o + d] - F[o + 9 + d] * z);
+    }
+    return out;
+  }
+  /** How far across the cord the open shape is spread. */
+  private wide(): number {
+    return 0.12 + 0.88 * smooth(0.1, 1, this.open);
+  }
+
   /** What it has on the graphics card, let go of; it is there again when it is next drawn. */
   dispose(): void {
     for (const p of this.pieces) p.geometry.dispose();
@@ -482,7 +512,7 @@ export class Cord {
       c.toArray(frames, r * 12), x.toArray(frames, r * 12 + 3), y.toArray(frames, r * 12 + 6), t.toArray(frames, r * 12 + 9);
     }
     // what is at the end has its own +Y as near up as it goes, and comes round to that and does not jump
-    const end = def.tip || def.opens ? new Float64Array(12) : null;
+    const end = (this.last = def.tip || def.opens ? new Float64Array(12) : null);
     if (end) {
       t.copy(P[n - 1]).sub(P[n - 2]).normalize();
       v.copy(t).transformDirection(this.object.matrixWorld);
@@ -501,7 +531,7 @@ export class Cord {
     }
     const lo = a.set(Infinity, Infinity, Infinity), hi = b.set(-Infinity, -Infinity, -Infinity);
     for (const piece of this.pieces) {
-      const { pos, nor, ring, open, geometry, mesh, spread } = piece, other = !!def.opens?.part, wide = spread ? 0.12 + 0.88 * smooth(0.1, 1, this.open) : 1;
+      const { pos, nor, ring, open, geometry, mesh, spread } = piece, other = !!def.opens?.part, wide = spread ? this.wide() : 1;
       if (other) mesh.visible = spread ? this.open > 0.2 : this.open <= 0.2;
       const P0 = geometry.getAttribute('position'), N0 = geometry.getAttribute('normal'), outP = P0.array as Float32Array, outN = N0.array as Float32Array, k = open ? this.open : 0;
       for (let i = 0; i < pos.length; i += 3) {

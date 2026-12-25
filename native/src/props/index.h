@@ -22,6 +22,7 @@
 
 namespace fx {
 struct Handling;
+struct Strung;  // userdata.h
 }
 
 namespace fx::props {
@@ -90,6 +91,11 @@ Opt<Handling> propHandling(const PropId& id, const PropOptions& o = {});
  * `Flexoid::hold`. A small one says so itself (`userData->pinch`).
  */
 std::shared_ptr<Group> makeProp(const PropId& id, const PropOptions& o = {});
+
+/** The second shape of a piece of a thing that is drawn (`PropDef.draws`) or bent (`PropMove.shift`): where each of its points is at the end of that, as a morph target. */
+void drawn(Geometry& g, const Str& channel, const Fn<void(const Str&, const Vec3&, Vec3&)>& shift, bool mirror, const Str& name = {});
+/** What a thing that is drawn by the other hand says of it (`UserData::strung`). */
+Strung strungAs(const PropDraws& d, bool mirror);
 
 /** Make the cords of a prop out of the meshes they are drawn as (each gets a geometry of its own). */
 void hangCords(const PropId& id, Object3D* g, const Named<List<Mesh*>>& meshes, bool mirror = false);

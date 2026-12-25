@@ -3,6 +3,7 @@
 //   door            the lines
 //   door speed      how long it takes
 #include "flexoid.h"
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -20,21 +21,33 @@ static std::string marked(Piece& p) {
   p.at.clear(), p.look.clear(), p.index.clear();
   return m;
 }
-static void show(Person& p) {
-  for (Level& l : p.levels) {
+static void show(std::vector<Level>& levels) {
+  for (Level& l : levels) {
     std::printf("level %g: %s %s %s %s %s\n", l.level, mark(l.atlas).c_str(), mark(l.made).c_str(), mark(l.glow).c_str(), mark(l.relief).c_str(), mark(l.stuff).c_str());
     for (Piece& x : l.pieces) std::printf("%s\n", marked(x).c_str());
     for (Thing& t : l.things) std::printf("%s\n", marked(t.piece).c_str());
     l.atlas.clear(), l.made.clear(), l.glow.clear(), l.relief.clear(), l.stuff.clear();
   }
+}
+static void show(Person& p) {
+  show(p.levels);
   std::printf("kept %s\n", mark(p.kept).c_str());
   p.kept.clear();
   std::printf("%s\n", json(p).c_str());
 }
+static std::string marked(std::vector<Placed>& all) {
+  std::string m;
+  for (Placed& t : all) m += (m.empty() ? "" : " ") + mark(t.at) + " " + mark(t.shapes), t.at.clear(), t.shapes.clear();
+  return m;
+}
+static void show(Props& p) {
+  show(p.levels);
+  std::printf("kept %s %s\n", mark(p.kept).c_str(), marked(p.lying).c_str());
+  p.kept.clear();
+  std::printf("%s\n", json(p).c_str());
+}
 static void show(Pose p) {
-  std::string m = mark(p.bones) + " " + mark(p.face) + " ";
-  for (Placed& t : p.things) m += mark(t.at) + " ", t.at.clear();
-  m += mark(p.grips);
+  const std::string things = marked(p.things), props = marked(p.props), m = mark(p.bones) + " " + mark(p.face) + " " + things + " " + props + " " + mark(p.grips);
   p.bones.clear(), p.face.clear(), p.grips.clear();
   std::printf("pose %s %s\n", m.c_str(), json(p).c_str());
 }
@@ -88,7 +101,25 @@ int main(int argc, char** argv) {
   listed("presets", presets()), listed("worlds", worlds()), listed("themes", themes()), listed("expressions", expressions()), listed("faceShapes", faceShapes()), listed("bones", bones());
   const auto all = clips();
   for (const ClipOf& c : *all) std::printf("clip %s\n", json(c).c_str());
+  for (const PropOf& p : *props()) std::printf("prop %s\n", json(p).c_str());
   std::printf("refused: %s\n", preset("nobody").why.c_str());
+  // what goes into hands: things that bend, ropes, a net, one in a colour of its own, one stiff, and what the clips below are drawn with
+  std::vector<Prop> wanted = {{.id = "cup"}, {.id = "longbow"}, {.id = "crossbow"}, {.id = "crossbow", .key = "far", .whole = true}, {.id = "sword", .key = "red", .colors = {{"grip", "#8a2b2b"}}, .condition = "ragged"}, {.id = "board", .hand = 0.8, .body = 0.85}};
+  const auto with = [](std::optional<bool> mirror = {}, std::optional<double> at = {}) { Playing o; o.props = true, o.mirror = mirror, o.at = at; return o; };
+  const auto rather = [](const char* key) { Playing o; o.prefer = {key}; return o; };
+  const std::pair<const char*, Playing> played[] = {{"Drink", with()}, {"Shoot", rather("longbow")}, {"TakeNotes", with(true)}, {"Stir", with()}, {"Push", with()}, {"Pump", with({}, 0.3)}, {"Lasso", with()}, {"CastNet", with(true)}, {"Juggle", with()}, {"Cradle", with()}, {"SetDownPail", with()}, {"RaiseLantern", with()}, {"Attack", rather("red")}};
+  for (const ClipOf& c : *all) for (const auto& [name, how] : played) if (c.name == name) for (const std::string& id : c.props) if (std::none_of(wanted.begin(), wanted.end(), [&](const Prop& w) { return w.id == id; })) wanted.push_back({.id = id});
+  for (const std::vector<Prop>& wrong : std::vector<std::vector<Prop>>{{}, {{.id = "nothing"}}, {{.id = "cup", .key = "hipL"}}, {{.id = "cup", .key = "a/b"}}, {{.id = "cup"}, {.id = "sword", .key = "cup"}}, {{.id = "cup", .colors = {{"nose", "#ffffff"}}}}, {{.id = "cup", .condition = "new"}}, {{.id = "cup", .hand = 0}}}) std::printf("refused: %s\n", makeProps(wrong).why.c_str());
+  auto things = makeProps(wanted, {.levels = {0, 1, 3}, .atlas = 256});
+  if (!things) return std::printf("refused: %s\n", things.why.c_str()), 1;
+  const auto bag = things->kept;
+  show(*things);
+  // and every prop there is, thinned as for somebody some way off
+  std::vector<Prop> every;
+  for (const PropOf& p : *props()) every.push_back({.id = p.id});
+  auto shelf = makeProps(every, {.levels = {2}, .atlas = 512});
+  if (!shelf) return std::printf("refused: %s\n", shelf.why.c_str()), 1;
+  show(*shelf);
   Chance classical;
   classical.world = "classical";
   Making plain, armed, far, still;
@@ -150,6 +181,17 @@ int main(int argc, char** argv) {
     // something of the game's own in a hand, and in both
     said(f.grasp("R")), said(f.play("Attack")), step(20), said(f.grasp("L", {0.05, 0.03})), step(10), said(f.open("R")), step(10), said(f.open("L")), said(f.open("L")), said(f.grasp("R", {0, 1}));
     if (const auto has = f.pose(); !has->things.empty()) said(f.take(has->things[0].id)), said(f.grasp("R")), step(10), said(f.take(has->things[0].id)), said(f.open("R")), step(10);
+    // props: before there are any, in both hands, with a clip, with a gesture over another clip, worked, put where nothing hangs, and gone
+    said(f.take("cup")), said(f.play("Drink", with())), step(10), said(f.play("Drink", rather("cup"))), said(f.bring(bag));
+    said(f.take("cup")), said(f.play("Walk")), step(10), said(f.take("cup", "L")), step(10), said(f.open("R")), step(10);
+    for (const auto& [clip, how] : played) said(f.play(clip, how)), step(40);
+    Gesturing drink, sip;
+    drink.props = true, sip.props = true, sip.part = "R";
+    said(f.play("Walk")), step(10), said(f.take("red")), said(f.gesture("Drink", drink)), step(20), said(f.letGo()), step(10);
+    said(f.play("Stir", with())), step(10), said(f.gesture("Drink", sip)), step(20), said(f.take("red", "R")), step(10), said(f.play("Idle")), step(10);
+    said(f.take("crossbow")), whether(f.work("crossbow", "slack", 0.4)), step(10), whether(f.work("crossbow", "nothing", 1)), whether(f.work("cup", "lid", 1));
+    for (const char* place : {"hipL", "hipR", "thighR", "chest"}) said(f.putBack("R", place)), step(10);
+    said(f.take("board", "R")), said(f.take("hipL", "L")), step(10), said(f.open("R")), said(f.open("L")), step(10);
     f.stop(), step(10);
   }
 }

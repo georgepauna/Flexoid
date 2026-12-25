@@ -279,7 +279,7 @@ template <class A> void fields(A& a, GameData& v) {
   a.null("made", v.made), a.null("glow", v.glow), a.must("small", v.small), a.may("relief", v.relief), a.may("stuff", v.stuff), a.must("stats", v.stats), a.may("carry", v.carry), a.may("beforeEye", v.beforeEye), a.may("eye", v.eye), a.may("aid", v.aid);
   a.may("source", v.source), a.may("further", v.further), a.may("clips", v.clips);
 }
-template <class A> void fields(A& a, PropPackData::Entry& v) { a.must("key", v.key), a.must("id", v.id), a.must("hand", v.hand), a.must("body", v.body), a.may("whole", v.whole); }
+template <class A> void fields(A& a, PropPackData::Entry& v) { a.must("key", v.key), a.must("id", v.id), a.must("hand", v.hand), a.must("body", v.body), a.may("whole", v.whole), a.may("girth", v.girth); }
 template <class A> void fields(A& a, PropPackData& v) { a.must("game", v.game), a.must("props", v.props); }
 
 template <class T> std::vector<uint8_t> packed(const T& d) {

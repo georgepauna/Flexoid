@@ -93,8 +93,10 @@ struct PropsFor {
   Named<Named<Str>> colors = {};
   Opt<Condition> condition = {};
   List<Str> prefer = {};
-  game::PropPack* pack = nullptr;
+  const game::PropPack* pack = nullptr;
   Named<Str> keys = {};
+  /** Nothing is made: what the pack has not is left out. */
+  bool only = false;
 };
 
 /** How a `Flexoid` is to be made, beside what it is. */

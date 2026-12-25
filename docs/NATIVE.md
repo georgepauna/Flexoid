@@ -1,13 +1,13 @@
 # Flexoid in C++, drawn with Vulkan
 
-A native library that generates and draws, so that a game needs no JavaScript: what `src/` does, written again in C++ by hand (`native/src`), with a renderer in place of three.js. **What is there** (2026-12-25): everything of `src/` that is no browser's: people, their clothes, clips and faces, things, animals, what acts in a place (`src/world`), game builds and the GLB export ("How the C++ is written"); an interface for a game ("What a game is given"); and a renderer for people ("The renderer"). **What is not**: the interface and the renderer do not have animals, single props, the world or the full build yet: a game that wants those today includes the library's own headers. Flexitect, Flexenv and Flexvis have the same, and what they share (the qualities, the description of a frame, the maths) is the same file in each. None of them needs another.
+A native library that generates and draws, so that a game needs no JavaScript: what `src/` does, written again in C++ by hand (`native/src`), with a renderer in place of three.js. **What is there** (2026-12-26): everything of `src/` that is no browser's: people, their clothes, clips and faces, things, animals, what acts in a place (`src/world`), game builds and the GLB export ("How the C++ is written"); an interface for a game ("What a game is given"); and a renderer for people and props ("The renderer"). **What is not**: the interface and the renderer do not have animals, the world or the full build yet: a game that wants those today includes the library's own headers. Flexitect, Flexenv and Flexvis have the same, and what they share (the qualities, the description of a frame, the maths) is the same file in each. None of them needs another.
 
 ## What it has to be
 
 - **C++20 with CMake, in `native/`.** Two targets: the core, which generates and needs nothing, and the renderer, which needs Vulkan 1.1 and no extension. No window and no engine: the game hands over its device and its command buffers.
 - **The TypeScript stays the reference.** The same configuration gives the same arrays, bit for bit (`GameData`, clips, animals, props). Pictures are compared with a tolerance: two graphics cards do not agree on the last bit either.
 - **No threads of its own.** A bake is a function without side effects that the game runs on whichever thread it likes, as the worker is given one now.
-- **Nothing is left out for good.** The first version draws game builds (levels 0 to 3). Animals and props, what acts in a place (`src/world`), and the full build, 30 to 55 meshes with the skin, eye and hair shaders of `src/flesh.ts`, come after it.
+- **Nothing is left out for good.** The first version draws game builds (levels 0 to 3), of people and of props. Animals, what acts in a place (`src/world`), and the full build, 30 to 55 meshes with the skin, eye and hair shaders of `src/flesh.ts`, come after it.
 
 ## What the C++ is held against
 
@@ -76,7 +76,13 @@ const auto there = people.stand(knight, flex::stood({2, 0, -5}, 0.6f));
 // each frame, between stage.begin and the game's own drawing:
 people.pose(there, *figure->pose());
 people.prepare(cmd);                                              // then shade(cmd, k) for each map, draw(cmd), glass(cmd)
+
+const auto bag = people.add(std::move(*things));                  // what flexoid::makeProps gave
+people.props(there, bag);                                         // what Pose::props names is drawn from it
+const auto lies = people.stand(bag, "cup", flex::stood({1, 0.8f, -5}));   // one that nobody has
 ```
+
+**Props** go the way of the people they are with: their level, their maps, their place in the order. All of one `makeProps` are one mesh and one picture, so a prop is a range of it, and one draw a prop. A mirrored one (in the other hand) is drawn with its triangles turned round and its normals back. What bends it is a shape in the vertex shader, as a face's is; a rope, a net or a chain has bones, two for each joint, which come with `Placed::at`. One that nobody has is seen, sent and thinned by its own size.
 
 In a frame:
 
@@ -119,7 +125,7 @@ The hologram (`src/hologram.ts`) and `PaintHold` (`src/paint.ts`) are not there.
 native/build/bin/view out.png --who Knight,anyone/7 --clip Walk --face grin --line 1.1 --quality high --check
 ```
 
-It needs no window. `--check` turns the validation layer on, `--crowd 60` stands so many of them there and has them walk, `--level 2` draws that level however large it is, `--style cartoon`, `--hour 0 --lamp`; the head of `test/view.cpp` has the rest.
+It needs no window. `--props` gives a clip what it was drawn with (`--prefer longbow` something else that does as well), `--take sword,shield` puts one into the right and the left hand, `--lay cup,whip` lays some on the ground. `--check` turns the validation layer on, `--crowd 60` stands so many of them there and has them walk, `--level 2` draws that level however large it is, `--style cartoon`, `--hour 0 --lamp`; the head of `test/view.cpp` has the rest.
 
 **On a phone** (Android 13, 1920 × 1080, 2026-12-26), milliseconds a frame:
 
@@ -227,6 +233,8 @@ for (;;) {
 - `clips()` says of every clip what a game has to know before it plays: its marks with their times, which clip's pose it begins and ends in, whether it stays in its last one, and what of it is laid over a gait. `Figure::pace` and `pause` fit a clip that plays to the time the game's rules have for it; every `Mark` that comes back from `update` says its own time in the clip, so how late the frame was is known (`tests/timing.test.ts`).
 - **Weapons and tools of the game's own.** `Pose::grips` is where each hand has what it holds, and says how a thing is made for it: its origin in the fist, +Y along the handle out past the thumb, +Z the way the knuckles face, one mesh for both hands. `Figure::grasp("R", {0.03, 0.03})` closes the hand round a handle that thick, whatever the clip does with the fingers, and `open` lets go of it (`tests/inhand.test.ts`). For a weapon that is also worn, dress the figure in a part that keeps one (a scabbard: `hipL`) and draw the game's mesh with `Placed::at` in place of the library's: that is the same space in the scabbard and in the hand, so the clips that draw and stow it do so with the game's.
 
+- **Props** of the library's (`props()` names all of them): `makeProps` makes the ones a game wants, some milliseconds each, for as many figures as there are; `figure->bring(things->kept)` says that it may have them. Then `take("sword", "R")` puts one into a hand, `play("Drink", {.props = true})` has a clip played with what it was drawn with, from the moment the hand takes it up to when it lets go, and `Pose::props` says where each is, how far it is bent, and where the bones of a rope are. `ClipOf::hands` says what a clip has in which hand and what would do as well (`prefer`). A bow is drawn as its string is pulled, the wheels of a barrow turn, a lid stays where `work` puts it.
+
 `native/test/door.ts` and `door.cpp` put four people and their figures through the same things on both sides (`npm run native -- door`).
 
 ## Not decided
@@ -238,5 +246,5 @@ for (;;) {
 
 ## Not measured
 
-What the library adds to a game's size: `prints.exe`, which has all of it and its tests, is 55 MB with MSVC. Animals, single props and the full build in a frame of the renderer, which does not draw them yet.
+What the library adds to a game's size: `prints.exe`, which has all of it and its tests, is 55 MB with MSVC. Animals and the full build in a frame of the renderer, which does not draw them yet.
 

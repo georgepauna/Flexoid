@@ -34,6 +34,13 @@ struct CordAround {
   Opt<Vec3> other;
 };
 
+/**
+ * A cord as a mesh with bones, for a renderer that bends it on the card (docs/NATIVE.md, "Props"): how far along it each bone
+ * is, two a joint. A vertex of the straight mesh hangs on the two bones it is between, and what is past the end on one more.
+ * A cord made of a mesh that has its vertices there (one a bone will do) says in `rows` where they are.
+ */
+Doubles cordBones(const props::PropCord& def);
+
 class Cord {
  public:
   const Str name;
@@ -84,6 +91,13 @@ class Cord {
   Cord& settle();
   /** Move it by a frame. What a `Flexoid` holds is moved by the flexoid. */
   void update(double dt, const CordAround& around = {});
+  /**
+   * Three rows of four for each ring of its meshes, in the order they were taken, and last for what is past its end: from the
+   * mesh as it was drawn, straight, to where it is now, in the thing's own space (of a mirrored thing: the other way round, as
+   * the rest of its meshes are). `spread`: for the open shape that comes in the place of the other (`opens.part`), which is
+   * drawn together across the cord while it opens.
+   */
+  Doubles rows(bool spread = false) const;
 
  private:
   struct Piece {
@@ -107,6 +121,8 @@ class Cord {
   List<Piece> pieces;
   Doubles rings;
   Doubles frames;
+  /** The frame of what is past the end, where something hangs there. */
+  Opt<std::array<double, 12>> last;
   Vec3 root, rootWas, way, wayWas, hand, handWas, far, farWas;
   Floats solidsWas;
   Vec3 flat{0, 1, 0};
@@ -131,6 +147,8 @@ class Cord {
   void shape(Doubles& out) const;
   void lie();
   void bend(double dt);
+  /** How far across the cord the open shape is spread. */
+  double wide() const;
 };
 
 /** The cords of a prop, in the order it has them; none for a thing without. */

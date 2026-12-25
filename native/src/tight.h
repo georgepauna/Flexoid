@@ -6,10 +6,16 @@
 
 #include "../include/flexoid.h"
 #include "game/data.h"
+#include "props/base.h"
 
 namespace fx {
 
-/** The arrays of a mesh, packed. `kind`: what `Piece::kind` says. `names`: every shape a face can have, in the order they are numbered by. */
+/** The arrays of a mesh, packed. `kind`: what `Piece::kind` says. `names`: every shape it can have, in the order they are numbered by: those of a face, or of a prop. */
 flexoid::Piece tight(const game::GameArrays& a, std::string_view kind, std::span<const std::string_view> names);
+
+/** The shape a rope's mesh has when what is at its end has opened (`PropCord.opens`). */
+inline constexpr std::string_view OPEN = "open";
+/** A rope's mesh as it is baked, straight, with the bones it is bent by (`cordBones`): two a vertex, or the last alone for what is past its end. And its `OPEN` shape, where that is one of the same mesh. */
+game::GameArrays roped(const game::GameArrays& a, const props::PropCord& def, bool spread);
 
 }  // namespace fx

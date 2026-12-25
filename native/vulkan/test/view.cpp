@@ -1,7 +1,9 @@
 // Draws people without a window, writes the picture and says how long it took: what the renderer is looked at with, on a desk
 // and on a phone. `view out.png [--quality medium] [--size 1600x900] [--who Knight,anyone/7]… [--crowd 60] [--levels 1,2,3] [--level 2]
-// [--clip Walk] [--face smile] [--after 0.6] [--look x,y,z] [--turn 0.4] [--eye x,y,z --at x,y,z] [--fov 30] [--hour 12] [--lamp] [--plain] [--direct]
+// [--clip Walk] [--props] [--prefer longbow] [--take sword,shield] [--lay cup,whip] [--face smile] [--after 0.6] [--look x,y,z] [--turn 0.4] [--eye x,y,z --at x,y,z] [--fov 30] [--hour 12] [--lamp] [--plain] [--direct]
 // [--line 1.1] [--outline 2] [--hollows 0.6] [--close 8] [--style cartoon] [--check] [--frames 60] [--card 0]`
+// `--props` plays the clip with what it was drawn with, `--prefer` with other props that do as well; `--take` puts one into the right hand
+// and one into the left, `--lay` lays some on the ground before them.
 // `--level` draws them at that level, however large they are in the picture. `--direct` leaves out the finish and has the look's colours
 // all the same; `--plain` shows light as three.js does.
 #include "../flex/flex_finish.h"
@@ -65,23 +67,24 @@ static VKAPI_ATTR VkBool32 VKAPI_CALL says(VkDebugUtilsMessageSeverityFlagBitsEX
   return VK_FALSE;
 }
 
-static std::vector<std::string> parts(const std::string& s, char by = ',') { std::vector<std::string> o; for (size_t a = 0; a <= s.size();) { const size_t e = std::min(s.find(by, a), s.size()); if (e > a) o.push_back(s.substr(a, e - a)); a = e + 1; } return o; }
+static std::vector<std::string> parts(const std::string& s, char by = ',', bool all = false) { std::vector<std::string> o; for (size_t a = 0; a <= s.size();) { const size_t e = std::min(s.find(by, a), s.size()); if (e > a || all) o.push_back(s.substr(a, e - a)); a = e + 1; } return o; }
 
 int main(int argc, char** argv) {
   std::string out = argc > 1 ? argv[1] : "view.png", quality = "medium", clip = "Idle", face, style;
   uint32_t W = 1600, H = 900, which = ~0u;
   int frames = 60, crowd = 0, level = -1;
   float hour = 12, fov = 30, after = 0.5f, turn = 0, close = 0;
-  bool lamp = false, validate = false, looked = false, plain = false, direct = false, looks = false;
+  bool with = false, lamp = false, validate = false, looked = false, plain = false, direct = false, looks = false;
   Look look;
   V3 eye, at, to;
-  std::vector<std::string> who;
+  std::vector<std::string> who, prefer, take, lay;
   std::vector<double> levels;
   for (int i = 2; i < argc; i++) {
     const std::string k = argv[i];
     const char* v = i + 1 < argc ? argv[i + 1] : "";
     if (k == "--check") { validate = true; continue; }
     if (k == "--lamp") { lamp = true; continue; }
+    if (k == "--props") { with = true; continue; }
     if (k == "--plain") { plain = true; continue; }
     if (k == "--direct") { direct = true; continue; }
     i++;
@@ -108,6 +111,9 @@ int main(int argc, char** argv) {
     else if (k == "--eye") std::sscanf(v, "%f,%f,%f", &eye.x, &eye.y, &eye.z), looked = true;
     else if (k == "--at") std::sscanf(v, "%f,%f,%f", &at.x, &at.y, &at.z);
     else if (k == "--who") { for (const auto& s : parts(v)) who.push_back(s); }
+    else if (k == "--prefer") prefer = parts(v), with = true;
+    else if (k == "--take") take = parts(v, ',', true);
+    else if (k == "--lay") lay = parts(v);
     else if (k == "--levels") { for (const auto& s : parts(v)) levels.push_back(std::atof(s.c_str())); }
     else { std::fprintf(stderr, "what is %s?\n", k.c_str()); return 2; }
   }
@@ -259,6 +265,23 @@ int main(int argc, char** argv) {
   std::erase_if(made, [](const auto& p) { return p.second.levels.empty(); });
   if (made.empty()) return 1;
   std::printf("%zu people made in %.0f ms\n", made.size(), ms(t0));
+  // ---- props: what the clip was drawn with, and what is asked for
+  flexoid::Props things;
+  {
+    std::vector<flexoid::Prop> of;
+    const auto add = [&](const std::string& id) { if (std::none_of(of.begin(), of.end(), [&](const flexoid::Prop& p) { return p.id == id; })) of.push_back({.id = id}); };
+    for (const auto* l : {&prefer, &take, &lay}) for (const std::string& id : *l) if (!id.empty()) add(id);
+    if (with) for (const flexoid::ClipOf& c : *flexoid::clips()) if (c.name == clip) for (const std::string& id : c.props) add(id);
+    if (!of.empty()) {
+      const auto t = Clock::now();
+      flexoid::Making how;
+      how.levels = levels, how.atlas = 1024;
+      auto p = flexoid::makeProps(of, how);
+      if (!p) { std::fprintf(stderr, "%s\n", p.why.c_str()); return 1; }
+      things = std::move(*p);
+      std::printf("%zu props made in %.0f ms, %zu bytes kept\n", of.size(), ms(t), things.kept.size());
+    }
+  }
   std::vector<double> cpu[3], card, shades;
   flexoid::Drawing d;
   {
@@ -271,6 +294,8 @@ int main(int argc, char** argv) {
     std::vector<std::vector<uint8_t>> kept;
     float high = 0;
     for (auto& [name, p] : made) high = std::max(high, (float)p.height), kept.push_back(p.kept), kinds.push_back(people.add(std::move(p)));
+    const std::vector<uint8_t> bagKept = things.kept;
+    const flexoid::View::Kind bag = things.levels.empty() ? 0 : people.add(std::move(things));
     const size_t n = crowd ? (size_t)crowd : kinds.size();
     const int across = crowd ? std::max(1, (int)std::ceil(std::sqrt(n * 1.8))) : (int)n;
     for (size_t i = 0; i < n; i++) {
@@ -279,14 +304,19 @@ int main(int argc, char** argv) {
       if (!f) { std::fprintf(stderr, "%s\n", f.why.c_str()); return 1; }
       flexoid::Playing how;
       how.at = crowd ? i * 0.13 : 0;
+      if (with) how.props = true, how.prefer = prefer;
+      if (bag) f->bring(bagKept);
       const auto played = f->play(clip, how);
       if (!played) { std::fprintf(stderr, "%s\n", played.why.c_str()); return 1; }
+      for (size_t j = 0; j < take.size() && j < 2; j++) if (take[j].empty()) continue; else if (const auto had = f->take(take[j], j ? "L" : "R"); !had) { std::fprintf(stderr, "%s\n", had.why.c_str()); return 1; }
       if (!face.empty()) f->express(face, 1, true);
       if (looks) f->lookAt({to.x - where.x, to.y, to.z - where.z});
       // (as it stands so many seconds on, which is what the picture shows)
       for (int j = 0; j < (int)(after * 60); j++) f->update(1 / 60.0);
       all.push_back({people.stand(kinds[i % kinds.size()], stood(where, turn)), std::move(*f), where});
+      if (bag) people.props(all.back().one, bag);
     }
+    for (size_t i = 0; i < lay.size(); i++) people.stand(bag, lay[i], stood({((float)i - (float)(lay.size() - 1) / 2.0f) * 0.6f, 0.05f, 0.9f}, 1.2f));
     if (!looked) { const float wide = std::max(across * 1.1f, high * 1.15f * W / H); at = {0, high * 0.52f, 0}, eye = at + V3{0, high * (crowd ? 0.9f : 0.06f), wide / 2 / std::tan(fov * 3.14159265f / 360) / ((float)W / H) + 0.3f}; }
     if (level >= 0) {
       const float metre[4] = {520, 230, 95, 45}, now = H / 2.0f / std::tan(fov * 3.14159265f / 360) / length(eye - at);
@@ -389,6 +419,7 @@ int main(int argc, char** argv) {
     std::printf("%s, %s, %ux%u: all there after %.0f ms and %d frames\n", gpu.card.deviceName, quality.c_str(), W, H, ready, count - frames);
     std::printf("card %.3f ms (shadows %.3f), processor %.3f ms to pose, %.3f to look round and %.3f to record\n", mid(card), mid(shades), mid(cpu[0]), mid(cpu[1]), mid(cpu[2]));
     std::printf("%u figures, %u seen (%u at level 0, %u at 1, %u at 2, %u at 3); %u draws of %u triangles, for shadows %u of %u; meshes %.1f MB, pictures %.1f MB, all of it %.1f MB in %.1f\n", d.figures, d.seen, d.at[0], d.at[1], d.at[2], d.at[3], d.draws, d.triangles, d.shadeDraws, d.shadeTriangles, d.meshes / 1048576.0, d.pictures / 1048576.0, gpu.inUse() / 1048576.0, gpu.taken() / 1048576.0);
+    if (d.apart) std::printf("%u of %u props that nobody has are seen\n", d.apartSeen, d.apart);
     png(out.c_str(), back.memory.at, W, H);
   }
   }

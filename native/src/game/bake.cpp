@@ -37,6 +37,16 @@ bool faceWear(const Str& key) { return startsWith(key, "glasses_") || startsWith
 constexpr double SHEATH = 4;
 /** Layers that lie on each other keep this much between them while they are thinned (a length for a figure of reference size), or what they had if that was less. */
 constexpr double ROOM = 0.0005;
+/**
+ * How far out of place anything of a thing that stands alone may be, as a share of its size, at levels 1 to 3: with no
+ * end to it, a thing whose boxes alone are over its budget lost everything else of it (an accordion its case).
+ */
+constexpr double BEARS[] = {0.02, 0.035, 0.06};
+static double extent(const List<const GamePiece*>& used) {
+  Bounds b;
+  for (const GamePiece* u : used) b.take(u->geometry->position);
+  return hyp(b.hi[0] - b.lo[0], b.hi[1] - b.lo[1], b.hi[2] - b.lo[2]);
+}
 /** Triangles left free in a budget for each weld that is made after thinning. */
 constexpr int SEW_ROOM = 6;
 /** For `bones: "few"`: the bone that takes over each bone's vertices, and which hand's ring or little finger a bone is of (1 left, 2 right; 0 neither). */
@@ -147,10 +157,10 @@ struct Bake {
     }
     return keep;
   }
-  /** Shapes laid over the pieces (`shapeFace`) go with their vertices. */
+  /** Shapes laid over the pieces go with their vertices: a face's (`shapeFace`) where they are asked for, and what bends a thing always. */
   const List<Morph>& moves(const GamePiece& p) const {
     static const List<Morph> none;
-    return opts.face ? p.geometry->morphs : none;
+    return opts.face || !p.thing.empty() ? p.geometry->morphs : none;
   }
   static const Morph* named(const List<Morph>& all, const Str& name) { for (const Morph& m : all) if (m.name == name) return &m; return nullptr; }
   static const Floats* painted(const GamePiece& p) { return p.material->vertexColors && !p.geometry->color.empty() ? &p.geometry->color : nullptr; }
@@ -171,13 +181,15 @@ struct Bake {
     int hidden = 0;
     double worst = 0;
   };
-  Laid lay(List<const GamePiece*> used, double target, double each, const List<const GamePiece*>& inside);
+  Laid lay(List<const GamePiece*> used, double target, double each, const List<const GamePiece*>& inside, bool alone = false);
   GameData bake(const List<GamePiece>& pieces);
 };
 
 /** Steps 1 and 2 for pieces that are in one place together: the figure, or one thing that is out. */
-Bake::Laid Bake::lay(List<const GamePiece*> used, double target, double each, const List<const GamePiece*>& inside) {
+Bake::Laid Bake::lay(List<const GamePiece*> used, double target, double each, const List<const GamePiece*>& inside, bool alone) {
   const int N = static_cast<int>(used.size());
+  // (a thing that is out is thinned to its budget, but never past what its shape can bear, by its size)
+  const double bears = alone && opts.lod && !std::isfinite(opts.tolerance) ? BEARS[opts.lod - 1] * extent(used) : opts.tolerance * K;
   // 1. what is covered, and what is line work: grids only millimetres across
   int pieceId = 1;
   PieceSet lines;
@@ -227,7 +239,8 @@ Bake::Laid Bake::lay(List<const GamePiece*> used, double target, double each, co
   const double CELL = 0.0225 * K;
   Field field(cover, CELL);
   // lines drawn on a surface (seams, a check, stitches) are finer than this build's triangles: they go
-  const PieceSet fine = opts.lines != Lines::None ? PieceSet() : lyingOn(field, cover, lines, 0.006 * K);
+  // (of a thing only what lies on it for most of its length: a stick of incense stands in its holder by a fifth)
+  const PieceSet fine = opts.lines != Lines::None ? PieceSet() : lyingOn(field, cover, lines, 0.006 * K, alone ? 0.6 : 0.2);
   CoverResult covered = findCovered(field, cover, 0.03 * K, {0.01 * K, 0.035 * K}, fine, 0.06 * K);
   // (what of a surface is inside a limb that will be sewn to it is out of sight as well: nothing is spent on it)
   for (int i = 0; i < N; i++) {
@@ -384,7 +397,7 @@ Bake::Laid Bake::lay(List<const GamePiece*> used, double target, double each, co
     const double most = thing ? each : target != 0 ? max(left, target / 2) : 0;
     List<const ThinMesh*> these;
     for (int i : list) these.push_back(&mesh[i]);
-    ThinResult t = thin(these, most != 0 ? max(most / 2, most - SEW_ROOM * double(sews.size())) : 0, 0.1 * K, opts.tolerance * K, std::isfinite(opts.tolerance) ? 0.01 * K : 0, ROOM * K);
+    ThinResult t = thin(these, most != 0 ? max(most / 2, most - SEW_ROOM * double(sews.size())) : 0, 0.1 * K, bears, std::isfinite(opts.tolerance) ? 0.01 * K : 0, ROOM * K, alone);
     for (size_t k = 0; k < list.size(); k++) laid.idx[list[k]] = std::move(t.idx[k]);
     if (thing) left -= t.triangles;
     else laid.worst = t.worst;
@@ -654,7 +667,7 @@ GameData Bake::bake(const List<GamePiece>& pieces) {
   for (const GamePiece* p : all) if (p->kept) inside.push_back(p);
   Laid laid;
   for (auto& [id, list] : sets) {
-    Laid more = lay(std::move(list), id.empty() ? opts.triangles : each, each, id.empty() ? inside : List<const GamePiece*>());
+    Laid more = lay(std::move(list), id.empty() ? opts.triangles : each, each, id.empty() ? inside : List<const GamePiece*>(), !id.empty());
     if (id.empty()) { laid = std::move(more); continue; }
     const auto join = [](auto& to, auto& of) { to.insert(to.end(), std::make_move_iterator(of.begin()), std::make_move_iterator(of.end())); };
     join(laid.list, more.list), join(laid.idx, more.idx), join(laid.lift, more.lift), join(laid.look, more.look);
@@ -928,12 +941,12 @@ GameData Bake::bake(const List<GamePiece>& pieces) {
     const int back = opts.triangles > 0 && p.key == "body_eye" && blink < S ? blink : -1;
     const V3 tint{mat.color.r, mat.color.g, mat.color.b};
     const bool mine = !p.thing.empty() && !p.home;
-    if (mine && !things.has(p.thing)) things[p.thing] = std::make_shared<Welded>();
+    if (mine && !things.has(p.thing)) things[p.thing] = std::make_shared<Welded>(), things[p.thing]->moved.resize(S);
     const bool isGlass = mat.transparent && !mine;
     const int inkId = isGlass ? 0 : surface(p.key);
     const bool neck = p.key == "body_skin";
     Welded& o = mine ? *things[p.thing] : isGlass ? glass : S && !moves(p).empty() ? faced : body;
-    const bool shapes = !mine && &o != &body;
+    const bool shapes = &o != &body;
     const int first = o.count();
     std::unordered_map<int64_t, int> atRest, atBend;
     atRest.reserve(ix.size() / 3);

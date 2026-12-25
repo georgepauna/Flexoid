@@ -2,22 +2,27 @@
 // door.ts and door.cpp hold against each other. A change there is made here as well. It holds no rules of its own: what a
 // figure is and how it moves, the library decides.
 import '../../src/parts/all';
-import { Matrix4, type Mesh, Object3D, type SkinnedMesh, Vector3 } from 'three';
-import type { CarryId } from '../../src/carry';
-import { CLIP_INFO, type ClipName } from '../../src/anim/clips';
-import type { FlexoidConfig } from '../../src/config';
+import { type AnimationAction, Group, Matrix4, type Mesh, Object3D, type SkinnedMesh, Vector3 } from 'three';
+import { CARRY_NAMES, type CarryId } from '../../src/carry';
+import { CLIP_INFO, type ClipName, placesOf } from '../../src/anim/clips';
+import { CONDITIONS, type Condition, type FlexoidConfig } from '../../src/config';
+import { cordBones, cordOf } from '../../src/cord';
 import { BONE_NAMES } from '../../src/core/bones';
 import { FACE_NAMES, FACE_SHAPES, type FaceName } from '../../src/expression';
-import { Flexoid } from '../../src/Flexoid';
+import { type ClipProp, Flexoid } from '../../src/Flexoid';
 import type { GameArrays, GameData, GameOptions } from '../../src/game/data';
 import { packGame, unpackGame } from '../../src/game/pack';
+import { DRAW, packProps, type PropAsk, propHand, PropPack, propPackData, type PropPackData, unpackProps } from '../../src/game/props';
+import { handSize } from '../../src/hold';
 import { THEMES, type Theme } from '../../src/parts/types';
 import { WORLD_IDS, type WorldId } from '../../src/parts/worlds';
 import { PRESETS } from '../../src/presets';
+import { cordParts, getProp, listProps, type PropId, propPart } from '../../src/props';
+import type { PropCord } from '../../src/props/base';
 import { randomConfig } from '../../src/random';
 import { reachOf } from '../../src/reach';
 import { resolveStyle, surfaceKind } from '../../src/style';
-import { type Piece, tight } from './tight';
+import { OPEN, type Piece, roped, tight } from './tight';
 
 /** How a figure is to be made. What is not said is as the library has it. */
 export interface Making {
@@ -65,6 +70,9 @@ export interface Person {
   /** How tall it is, and how far from its hips it reaches in any pose, in metres. */
   height: number;
   reach: number;
+  /** How large its hand and its body are against those of an adult of 1.75 m: for props that are made for it alone (`Prop`). */
+  hand: number;
+  body: number;
   /** How it takes the light, by its style: a real surface, soft paint, ink on plain paint, or flat colour with one hard shadow. */
   surface: 'real' | 'painted' | 'inked' | 'flat';
   levels: Level[];
@@ -76,22 +84,25 @@ const optionsOf = (how: Making): GameOptions[] => (how.levels ?? [1, 2, 3]).map(
   const lod = (l <= 0 ? 0 : l >= 3 ? 3 : Math.round(l)) as 0 | 1 | 2 | 3, own = [2048, 1024, 512, 256][lod];
   return { lod, face: how.face !== false, ...(how.atlas !== undefined && how.atlas < own ? { atlas: how.atlas } : {}) };
 });
-function levelOf(d: GameData, lod: number): Level {
-  const pieces = [tight(d.opaque, 'body', FACE_SHAPES)];
+/** The names of the shapes a thing has, and its arrays. */
+type Shaped = (id: string, a: GameArrays) => [GameArrays, readonly string[]];
+function levelOf(d: GameData, lod: number, shaped: Shaped = (_, a) => [a, []]): Level {
+  const pieces = d.opaque.position.length ? [tight(d.opaque, 'body', FACE_SHAPES)] : [];
   if (d.face) pieces.push(tight(d.face, 'face', FACE_SHAPES));
   if (d.glass) pieces.push(tight(d.glass, 'glass', FACE_SHAPES));
   return {
-    level: lod, triangles: d.stats.triangles + (d.stats.things ?? 0), pieces, things: (d.things ?? []).map((t) => ({ id: t.id, piece: tight(t.arrays, 'thing', FACE_SHAPES) })),
+    level: lod, triangles: d.stats.triangles + (d.stats.things ?? 0), pieces, things: (d.things ?? []).map((t) => { const [a, names] = shaped(t.id, t.arrays); return { id: t.id, piece: tight(a, 'thing', names) }; }),
     atlas: d.atlas, side: d.side, blocks: d.sharp, made: d.made ?? undefined, glow: d.glow ?? undefined, small: d.small, relief: d.relief, stuff: d.stuff,
   };
 }
 /** A build without its pictures, and with one triangle in place of each mesh: what moves a figure asks for no more of it. */
+const few = (a: GameArrays): GameArrays => ({
+  position: a.position.slice(0, 9), normal: a.normal.slice(0, 9), uv: a.uv && a.uv.slice(0, 6), inkId: a.inkId && a.inkId.slice(0, 3), color: a.color.slice(0, (a.color.length / (a.position.length / 3)) * 3),
+  skinIndex: a.skinIndex.slice(0, 12), skinWeight: a.skinWeight.slice(0, 12), index: a.position.length ? new Uint16Array([0, 1, 2]) : new Uint16Array(0),
+  shapes: a.shapes && Object.fromEntries(Object.keys(a.shapes).map((k) => [k, new Float32Array(9)])), turns: null, tints: null,
+});
 function light(d: GameData): GameData {
-  const none = new Uint8Array(0), few = (a: GameArrays): GameArrays => ({
-    position: a.position.slice(0, 9), normal: a.normal.slice(0, 9), uv: a.uv && a.uv.slice(0, 6), inkId: a.inkId && a.inkId.slice(0, 3), color: a.color.slice(0, (a.color.length / (a.position.length / 3)) * 3),
-    skinIndex: a.skinIndex.slice(0, 12), skinWeight: a.skinWeight.slice(0, 12), index: new Uint16Array([0, 1, 2]),
-    shapes: a.shapes && Object.fromEntries(Object.keys(a.shapes).map((k) => [k, new Float32Array(9)])), turns: null, tints: null,
-  });
+  const none = new Uint8Array(0);
   return { ...d, opaque: few(d.opaque), glass: null, face: d.face && few(d.face), atlas: none, made: null, glow: null, relief: undefined, stuff: undefined, things: d.things?.map((t) => ({ id: t.id, arrays: few(t.arrays) })), further: undefined };
 }
 
@@ -103,8 +114,9 @@ export function make(config: string, how: Making = {}): Person {
   const shown = Flexoid.fromGameData(data);
   let reach = 0;
   shown.object.traverse((o: Object3D) => { const m = o as SkinnedMesh; if (m.isSkinnedMesh) reach = Math.max(reach, reachOf(m, shown.bones.Hips)); });
+  const hand = handSize(shown.rig), body = shown.rig.K / 0.9632;
   shown.dispose();
-  return { config: JSON.stringify(whole), height: (whole.body?.height ?? 1.75), reach, surface: surfaceKind(resolveStyle(whole.style).surface), levels: all.map((d, i) => levelOf(d, asked[i].lod!)), kept: packGame(light(data)) };
+  return { config: JSON.stringify(whole), height: (whole.body?.height ?? 1.75), reach, hand, body, surface: surfaceKind(resolveStyle(whole.style).surface), levels: all.map((d, i) => levelOf(d, asked[i].lod!)), kept: packGame(light(data)) };
 }
 
 /** How somebody drawn by chance is to be dressed: by a world (`worlds`) or by one of the plain themes (`themes`); by neither, by anything there is. */
@@ -138,6 +150,14 @@ export interface Moment {
   /** Seconds into the clip. */
   at: number;
 }
+/** What a hand has in a clip. */
+export interface ClipHand {
+  hand: string;
+  /** The prop the clip was drawn with, by its id (`props`); empty where it was drawn for no thing in particular. */
+  prop: string;
+  /** Those the hand has the same way: a sword, an axe or a club for a blow. */
+  also: string[];
+}
 /** A clip of the library's: what it is called, how long it is, what happens in it when, what goes before and after it, and how the figure is to be moved while it plays. */
 export interface ClipOf {
   name: string;
@@ -156,9 +176,18 @@ export interface ClipOf {
   into: string;
   holds: boolean;
   gesture: string;
+  /** The hands that have something in it, the left one first. */
+  hands: ClipHand[];
+  /** Every prop it is drawn with, in a hand or beside the figure: what `makeProps` is to be asked for where it is played with `props`. */
+  props: string[];
+}
+/** Every prop a clip is drawn with: in a hand, borne, let go of and had again, or stood beside the figure. */
+function propsOf(name: ClipName): string[] {
+  const c = CLIP_INFO[name], all = [c.hands?.L?.prop, c.hands?.R?.prop, c.borne?.prop, ...(c.tossed ?? []).map((t) => t.prop), ...(placesOf(name) ?? []).map((w) => w.prop)];
+  return [...new Set(all.flatMap((id) => (id ? [id as string] : [])))];
 }
 export function clips(): ClipOf[] {
-  return Flexoid.animations.map((name) => { const c = CLIP_INFO[name]; return { name, group: c.group, label: c.label, seconds: c.duration, loop: c.loop, speed: c.speed ?? 0, heading: c.heading ?? 0, turn: c.turn ?? 0, marks: (c.marks ?? []).map((m) => ({ kind: m.kind, bone: m.bone, at: m.t })), from: c.from ?? '', into: c.into ?? '', holds: !!c.holds, gesture: c.gesture ?? '' }; });
+  return Flexoid.animations.map((name) => { const c = CLIP_INFO[name]; return { name, group: c.group, label: c.label, seconds: c.duration, loop: c.loop, speed: c.speed ?? 0, heading: c.heading ?? 0, turn: c.turn ?? 0, marks: (c.marks ?? []).map((m) => ({ kind: m.kind, bone: m.bone, at: m.t })), from: c.from ?? '', into: c.into ?? '', holds: !!c.holds, gesture: c.gesture ?? '', hands: (['L', 'R'] as const).flatMap((hand) => { const use = c.hands?.[hand]; return use ? [{ hand, prop: use.prop ?? '', also: [...(use.also ?? [])] }] : []; }), props: propsOf(name) }; });
 }
 /** The expressions a face can wear, by name. */
 export function expressions(): string[] {
@@ -173,6 +202,131 @@ export function bones(): string[] {
   return [...BONE_NAMES];
 }
 
+/** A prop of the library's. */
+export interface PropOf {
+  id: string;
+  label: string;
+  about: string;
+  kind: string;
+  /** Its colours, by name. */
+  channels: string[];
+  /** Its parts that move, by name (`Figure.work`). */
+  parts: string[];
+}
+export function props(): PropOf[] {
+  return listProps().map((p) => ({ id: p.id, label: p.label, about: p.about, kind: p.kind ?? '', channels: Object.keys(p.channels), parts: Object.keys(p.moves ?? {}) }));
+}
+/** A colour of a prop: which of `PropOf.channels`, and what it is to be, as "#rrggbb". */
+export interface Coloured {
+  channel: string;
+  color: string;
+}
+/** A prop that is wanted. */
+export interface Prop {
+  id: string;
+  /** What it goes by, where that is not its id. */
+  key?: string;
+  colors?: Coloured[];
+  /** "pristine", "worn", "ragged" or "torn"; worn, unless given. */
+  condition?: string;
+  /** The size of the hand and of the body it is for, against those of an adult of 1.75 m: 1, unless given. */
+  hand?: number;
+  body?: number;
+  /** As one stiff mesh, its parts where they lie at rest and without its smallest pieces. */
+  whole?: boolean;
+}
+/** Where a thing the outfit keeps is now, or a prop, or a part of one. */
+export interface Placed {
+  id: string;
+  /** Whether it is seen: in a bag it is not. */
+  shown: boolean;
+  /** Three rows of four, from the thing's own space to the figure's; of a rope or a net twelve numbers for each of its bones. */
+  at: Float32Array;
+  /** How far it is in each of the shapes that bend it, where it has some, as `Shapes.of` numbers them. */
+  shapes: Float32Array;
+}
+/** Props that are made. */
+export interface Props {
+  /** In the order they were asked for: their meshes in `Level.things`, by key, and those of their parts by key and part. */
+  levels: Level[];
+  /** How each lies when nobody has it, in its own space. */
+  lying: Placed[];
+  /** What `Figure.bring` needs. */
+  kept: Uint8Array;
+}
+
+/** The rope a part of a prop is the mesh of, if it is one, and whether it is the open shape that comes in the place of the other. */
+function ropeOf(id: string, part: string): { name: string; def: PropCord; spread: boolean } | null {
+  const def = getProp(id), name = cordParts(def)[part];
+  return name ? { name, def: def!.cords![name], spread: name !== part } : null;
+}
+/** The shapes that bend a prop's mesh, or that of a part of it, in the order they are numbered by. */
+function shapesOf(p: PropPackData['props'][number], part: string): string[] {
+  const def = getProp(p.id), rope = ropeOf(p.id, part);
+  if (rope) return rope.def.opens?.to && !rope.spread ? [OPEN] : [];
+  if (p.whole || (part && !def?.draws?.with?.includes(part))) return [];
+  return [...(def?.draws ? [DRAW] : []), ...Object.entries(def?.moves ?? {}).flatMap(([name, mv]) => (mv.shift ? [name] : []))];
+}
+/** Which prop of a pack a mesh is of, and which part of it. */
+function whichOf(d: PropPackData, id: string): [PropPackData['props'][number], string] {
+  const cut = id.indexOf('/');
+  return [d.props.find((p) => p.key === (cut < 0 ? id : id.slice(0, cut)))!, cut < 0 ? '' : id.slice(cut + 1)];
+}
+/** The meshes of a prop out of a pack as they are now, in the space of whatever it is in: its own, those of its parts, its ropes. */
+function placed(object: Object3D, d: PropPackData): Placed[] {
+  const out: Placed[] = [], key = object.name, [p] = whichOf(d, key);
+  object.traverse((o) => {
+    const m = o as Mesh;
+    if (!m.isMesh) return;
+    let shown = true;
+    for (let x: Object3D | null = m; x; x = x.parent) shown &&= x.visible;
+    const part = m.name.slice(key.length + 1), rope = ropeOf(p.id, part), cord = rope && cordOf(object, rope.name), is = { id: part ? `${key}/${part}` : key, shown };
+    if (!rope || !cord) {
+      const at = new Float32Array(12);
+      rows(m.matrixWorld.elements, at, 0);
+      return void out.push({ ...is, at, shapes: Float32Array.from(shapesOf(p, part), (name) => { const k: number | undefined = m.morphTargetDictionary?.[name]; return k === undefined ? 0 : m.morphTargetInfluences![k]; }) });
+    }
+    const R = cord.rows(rope.spread), at = new Float32Array(R.length), M = object.matrixWorld.elements;
+    for (let i = 0; i < R.length; i += 12) for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) at[i + r * 4 + c] = M[r] * R[i + c] + M[4 + r] * R[i + 4 + c] + M[8 + r] * R[i + 8 + c] + (c === 3 ? M[12 + r] : 0);
+    out.push({ ...is, at, shapes: Float32Array.from(shapesOf(p, part), () => cord.open) });
+  });
+  return out;
+}
+
+/** Props in one call. Of `Making` it takes `levels` and `atlas`. */
+export function makeProps(of: Prop[], how: Making = {}): Props {
+  if (!of.length) throw new Error('no props are asked for');
+  const asks = of.map((o): PropAsk => {
+    const def = getProp(o.id), key = o.key || o.id, colors: Record<string, string> = {};
+    if (!def) throw new Error(`there is no prop "${o.id}"`);
+    if (key in CARRY_NAMES || key.includes('/')) throw new Error(`a prop cannot go by "${key}"`);
+    if (of.some((x) => x !== o && (x.key || x.id) === key)) throw new Error(`two props go by "${key}": give one of them another key`);
+    for (const c of o.colors ?? []) {
+      if (!Object.hasOwn(def.channels, c.channel)) throw new Error(`the prop "${o.id}" has no colour "${c.channel}"`);
+      colors[c.channel] = c.color;
+    }
+    if (o.condition && !(CONDITIONS as readonly string[]).includes(o.condition)) throw new Error(`a prop is "pristine", "worn", "ragged" or "torn", not "${o.condition}"`);
+    for (const k of [o.hand, o.body]) if (k !== undefined && !(k > 0)) throw new Error('a prop is made for a hand and a body that have a size');
+    return { id: o.id as PropId, key, colors, condition: (o.condition || undefined) as Condition | undefined, hand: o.hand, body: o.body, whole: o.whole };
+  });
+  const wanted = optionsOf(how), all = wanted.map((o) => propPackData(asks, o)), first = all[0];
+  // (a rope without its mesh has one vertex a bone: where its rings are is what `Cord.rows` tells)
+  const laid = (a: GameArrays, def: PropCord): GameArrays => {
+    const at = cordBones(def), n = at.length, per = a.color.length / (a.position.length / 3);
+    return { position: Float32Array.from(at.flatMap((z) => [0, 0, z])), normal: Float32Array.from(at.flatMap(() => [0, 1, 0])), uv: a.uv && new Float32Array(n * 2), inkId: a.inkId && new Uint8Array(n), color: new Uint16Array(n * per), skinIndex: new Uint8Array(0), skinWeight: new Uint8Array(0), index: new Uint16Array([0, 1, 2]), shapes: null, turns: null, tints: null };
+  };
+  const game = light(first.game);
+  game.things = first.game.things?.map((t) => { const [p, part] = whichOf(first, t.id), rope = ropeOf(p.id, part); return { id: t.id, arrays: rope ? laid(t.arrays, rope.def) : few(t.arrays) }; });
+  const kept = packProps({ game, props: first.props }), pack = new PropPack(unpackProps(kept)), lying: Placed[] = [];
+  for (const { key } of first.props) {
+    const o = pack.make(key)!;
+    o.updateMatrixWorld(true);
+    lying.push(...placed(o, first));
+  }
+  const levels = all.map((d, i) => levelOf(d.game, wanted[i].lod!, (id, a) => { const [p, part] = whichOf(d, id), rope = ropeOf(p.id, part); return [rope ? roped(a, rope.def, rope.spread) : a, shapesOf(p, part)]; }));
+  return { levels, lying, kept };
+}
+
 /** How a clip is played. */
 export interface Playing {
   /** Seconds in which it takes over from what plays: 0.25, unless given. */
@@ -184,6 +338,10 @@ export interface Playing {
   at?: number;
   /** The other way round, left for right; as the figure is, unless given. */
   mirror?: boolean;
+  /** Whether it has what the clip was drawn with, out of what it was brought, for as long as this clip plays. */
+  props?: boolean;
+  /** Props by their keys, to have in place of what the clip was drawn with. To name one is to ask for `props`. */
+  prefer?: string[];
 }
 /** A gesture laid over the clip that plays. */
 export interface Gesturing {
@@ -195,6 +353,9 @@ export interface Gesturing {
   /** Seconds into it at which it stays until it is let go. */
   hold?: number;
   mirror?: boolean;
+  /** As in `Playing`, for as long as the gesture is on. */
+  props?: boolean;
+  prefer?: string[];
 }
 /** A moment that was passed: a foot that comes down, a blow that lands. */
 export interface Mark {
@@ -205,14 +366,6 @@ export interface Mark {
   /** Where in the clip it lies, in seconds. */
   at: number;
 }
-/** Where a thing the outfit keeps is now. */
-export interface Placed {
-  id: string;
-  /** Whether it is seen: in a bag it is not. */
-  shown: boolean;
-  /** Three rows of four, from the thing's own space to the figure's. */
-  at: Float32Array;
-}
 /** A figure as it stands at this moment, in its own space: metres, up is +Y, it looks along +Z and stands on 0. */
 export interface Pose {
   /** Twelve numbers a bone, three rows of four: from where a vertex was made to where it is. */
@@ -220,6 +373,8 @@ export interface Pose {
   /** How much of each shape of the face there is, 0 to 1, in the order of `faceShapes`; empty where the face does not move. */
   face: Float32Array;
   things: Placed[];
+  /** The props it has: a mesh of `Props.levels` each, by the same name. */
+  props: Placed[];
   /** Where each hand has what it holds, or would have a handle: the left one's three rows of four, then the right one's. */
   grips: Float32Array;
   /** Between its eyes. */
@@ -236,6 +391,19 @@ function partly(part?: string): void {
 const _m = new Matrix4(), _v = new Vector3();
 const rows = (e: ArrayLike<number>, out: Float32Array, o: number): void => { for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) out[o + r * 4 + c] = e[c * 4 + r]; };
 
+/** The props a clip or a gesture was asked for with: those of the clip that plays have no action here. */
+interface Act {
+  by: AnimationAction | null;
+  props: ClipProp[];
+}
+/** The props a clip is to have rather than its own, and which of the pack's each is. */
+interface Wants {
+  prefer: PropId[];
+  keys: Partial<Record<PropId, string>>;
+}
+/** Whether two things are the same prop of a pack, the same way round. */
+const alike = (a: Object3D, b: Object3D): boolean => a.name === b.name && !a.userData.mirrored === !b.userData.mirrored;
+
 /** A figure that moves: its clips, its face, its hands. Every one is of the thread it was made on; several of the same person can be made from one `kept`. */
 export class Figure {
   private readonly who: Flexoid;
@@ -243,11 +411,19 @@ export class Figure {
   private passed: Mark[] = [];
   /** What stands for the game's own in a hand that is closed on it. */
   private readonly theirs = { L: new Object3D(), R: new Object3D() };
+  /** What it is in: a prop of a clip that is the world's stands there. */
+  private readonly round = new Group();
+  /** What props it was brought. */
+  private pack: PropPack | null = null;
+  /** The props it has, in the order it got them, each with the pack it is of; and those it was told to take, which it keeps when a clip is over. */
+  private has: { object: Object3D; of: PropPackData; own: boolean }[] = [];
+  private acts: Act[] = [];
 
   /** `kept`: what `make` gave with the person. `seed`: what its blinks and glances come of, another for every figure of a scene. */
   constructor(kept: Uint8Array, seed: number = 1) {
     this.who = Flexoid.fromGameData(unpackGame(kept));
     this.who.seed = seed;
+    this.round.add(this.who.object);
     this.who.onMark = (m, clip) => { this.passed.push({ kind: m.kind, bone: m.bone, clip, at: m.t }); };
     let head: Mesh | null = null;
     this.who.object.traverse((o: Object3D) => { const m = o as Mesh; if (m.isMesh && m.morphTargetInfluences && !head) head = m; });
@@ -257,13 +433,17 @@ export class Figure {
   /** Play a clip of the library's in place of the one before; how many seconds it takes. */
   play(clip: string, how: Playing = {}): number {
     if (!Object.hasOwn(CLIP_INFO, clip)) throw new Error(`there is no clip "${clip}"`);
-    return this.who.play(clip as ClipName, how).getClip().duration;
+    const wants = this.wanted(how);
+    const { duration } = this.who.play(clip as ClipName, { fade: how.fade, loop: how.loop, speed: how.speed, at: how.at, mirror: how.mirror }).getClip();
+    this.act(null, clip as ClipName, wants, how.mirror);
+    return duration;
   }
   /** Lay a clip's arms over what plays: a wave while it walks. */
   gesture(clip: string, how: Gesturing = {}): void {
     if (!Object.hasOwn(CLIP_INFO, clip)) throw new Error(`there is no clip "${clip}"`);
     partly(how.part);
-    this.who.gesture(clip as ClipName, how);
+    const wants = this.wanted(how), by = this.who.gesture(clip as ClipName, { fade: how.fade, loop: how.loop, speed: how.speed, part: how.part, hold: how.hold, mirror: how.mirror });
+    this.act(by, clip as ClipName, wants, how.mirror);
   }
   /** Let the gestures go: all of them, or those that have something of a part of the body. */
   letGo(part?: Gesturing['part']): void {
@@ -273,6 +453,7 @@ export class Figure {
   /** Everything stops, and it stands as it was made. */
   stop(): void {
     this.who.stop();
+    this.over(this.acts);
   }
   /** How many seconds into its clip it is. */
   time(): number {
@@ -318,34 +499,127 @@ export class Figure {
   lookAway(): void {
     this.who.expression.lookAt(null);
   }
-  /** Take a thing the outfit keeps into a hand, and put it back where it is kept. A clip that draws or stows one does that by itself. */
+  /** What props there are for it from now on: `Props.kept`. */
+  bring(kept: Uint8Array): void {
+    this.pack = new PropPack(unpackProps(kept));
+  }
+  /** Take a thing the outfit keeps, or a prop it was brought by its key, into a hand, and put it back where it is kept, or a prop there where nothing hangs. A clip that draws or stows one does that by itself. */
   take(thing: string, hand: 'L' | 'R' = 'R'): void {
-    const o = this.who.thing(thing as CarryId);
-    if (!o) throw new Error(`the outfit keeps nothing at "${thing}"`);
+    const kept = this.who.thing(thing as CarryId);
+    if (kept) return this.free(hand), void this.who.hold(kept, hand);
+    const id = this.idOf(thing);
+    if (!id) throw new Error(thing in CARRY_NAMES ? `the outfit keeps nothing at "${thing}"` : `there is no prop "${thing}" here: bring it first`);
+    // (the other way round in the hand it was not made for)
+    const own = propHand(id), o = this.pack!.make(thing, { mirror: !!own && own !== hand })!;
+    this.free(hand);
+    this.has.push({ object: o, of: this.pack!.data, own: true });
     this.who.hold(o, hand);
+    this.tidy();
   }
   putBack(hand: 'L' | 'R', thing: string): void {
+    this.free(hand);
     this.who.stow(hand, thing as CarryId);
   }
   /** Close a hand round something of the game's own, a handle so many metres across and deep, and let go of what it has. */
   grasp(hand: 'L' | 'R', thick: [number, number] = [0.03, 0.03]): void {
     if (!(thick[0] > 0 && thick[1] > 0)) throw new Error('a handle is thicker than nothing, across and deep');
+    this.free(hand);
     this.who.hold(this.theirs[hand], hand, { thick });
+    this.tidy();
   }
   open(hand: 'L' | 'R'): void {
+    this.free(hand);
     this.who.putAway(hand);
+    this.tidy();
+  }
+  /** A part of a prop it has, so much of its way (0 to 1). Whether the prop has such a part. */
+  work(prop: string, part: string, much: number): boolean {
+    this.tidy();
+    const all = this.has.filter((h) => h.object.name === prop);
+    if (!all.length) throw new Error(`it has no prop "${prop}"`);
+    return all.map((h) => !!propPart(h.object, part, much)).some((had) => had);
+  }
+
+  /** Which prop of the library's one of its own is, by its key. */
+  private idOf(key: string): PropId | null {
+    return this.pack?.data.props.find((p) => p.key === key)?.id ?? null;
+  }
+  /** Which props are to be had with a clip: none, or those it was drawn with, but for the ones that are named. */
+  private wanted(how: Playing | Gesturing): Wants | null {
+    const prefer: PropId[] = [], keys: Wants['keys'] = {};
+    for (const key of how.prefer ?? []) {
+      const id = this.idOf(key);
+      if (!id) throw new Error(`there is no prop "${key}" here: bring it first`);
+      prefer.push(id), (keys[id] ??= key);
+    }
+    return this.pack && (how.props ?? prefer.length > 0) ? { prefer, keys } : null;
+  }
+  /** What a clip has with it from now on, or a gesture; the props of the clip before are gone, but for those this one has as well. */
+  private act(by: AnimationAction | null, clip: ClipName, wants: Wants | null, mirror?: boolean): void {
+    const now: Act = { by, props: wants ? this.who.propsFor(clip, { mirror, ...wants, pack: this.pack!, only: true }) : [] }, used: Object3D[] = [], over: Act[] = [];
+    // (one that was sent away by this, and what another has in a hand that is this one's now)
+    const on = this.who.gestureActions, gone = (a: Act): boolean => a.by === by || (!!a.by && !on.includes(this.who.renewed(a.by))), inHand = (p: ClipProp): boolean => !p.world && !p.borne;
+    for (const a of this.acts) {
+      const ends = (p: ClipProp): boolean => gone(a) || (inHand(p) && now.props.some((q) => inHand(q) && q.hand === p.hand));
+      over.push({ by: a.by, props: a.props.filter(ends) });
+      a.props = a.props.filter((p) => !ends(p));
+    }
+    const old = over.flatMap((a) => a.props.map((p) => p.object));
+    for (const p of now.props) {
+      // (the very thing the hand has already, or the clip before had, goes on being that)
+      const same = [this.who.holding(p.hand), ...old].find((o) => o && !used.includes(o) && this.has.some((h) => h.object === o) && alike(o, p.object));
+      if (same) p.object = same as Group;
+      used.push(p.object);
+    }
+    this.over(over, used);
+    for (const object of used) if (!this.has.some((h) => h.object === object)) this.has.push({ object, of: this.pack!.data, own: false });
+    this.acts = this.acts.filter((a) => a.props.length);
+    if (now.props.length) this.acts.push(now);
+    const t = by ? by.time : this.who.clipTime;
+    for (const p of now.props) this.who.propAt(p, t);
+    this.tidy();
+  }
+  /** These are over: what they had is gone, but for what it was told to take and has in a hand still. */
+  private over(these: Act[], but: Object3D[] = []): void {
+    this.acts = this.acts.filter((a) => !these.includes(a));
+    for (const a of these)
+      for (const { object: o } of a.props) {
+        const hand = (['L', 'R'] as const).find((h) => this.who.holding(h) === o);
+        if (but.includes(o) || (hand && this.has.some((h) => h.object === o && h.own))) continue;
+        if (hand) this.who.release(hand);
+        o.removeFromParent();
+      }
+    this.tidy();
+  }
+  /** A hand is the game's own from now on: what a clip had in it is no longer the clip's to put there. */
+  private free(hand: 'L' | 'R'): void {
+    const had = this.who.holding(hand);
+    if (had) for (const a of this.acts) a.props = a.props.filter((p) => p.object !== had);
+  }
+  /** What is nowhere any more is not had, nor what stands about and is no clip's. */
+  private tidy(): void {
+    for (const { object: o } of this.has) if (o.parent === this.round && !this.acts.some((a) => a.props.some((p) => p.object === o))) o.removeFromParent();
+    this.has = this.has.filter((h) => { let o: Object3D | null = h.object; while (o && o !== this.round) o = o.parent; return !!o; });
   }
 
   /** So many seconds further. What was passed on the way is given back. */
   update(dt: number): Mark[] {
     this.passed = [];
     this.who.update(dt);
+    // (what a clip takes up or leaves is in the hand or stands, as the clip has it now)
+    if (this.acts.length) {
+      const on = this.who.gestureActions;
+      for (const a of this.acts) if (a.by) a.by = this.who.renewed(a.by);
+      this.over(this.acts.filter((a) => a.by && !on.includes(a.by)));
+      for (const a of this.acts) for (const p of a.props) this.who.propAt(p, a.by ? a.by.time : this.who.clipTime);
+      this.tidy();
+    }
     return this.passed;
   }
   /** As it stands now. */
   pose(): Pose {
-    const { who } = this, { skeleton, object } = who, all = new Float32Array(skeleton.bones.length * 12);
-    object.updateMatrixWorld(true);
+    const { who } = this, { skeleton } = who, all = new Float32Array(skeleton.bones.length * 12);
+    this.round.updateMatrixWorld(true);
     for (let i = 0; i < skeleton.bones.length; i++) rows(_m.multiplyMatrices(skeleton.bones[i].matrixWorld, skeleton.boneInverses[i]).elements, all, i * 12);
     const face = new Float32Array(this.head ? FACE_SHAPES.length : 0), inf = this.head?.morphTargetInfluences, names = this.head?.morphTargetDictionary;
     if (inf && names) for (let i = 0; i < FACE_SHAPES.length; i++) { const k: number | undefined = names[FACE_SHAPES[i]]; if (k !== undefined) face[i] = inf[k]; }
@@ -355,13 +629,15 @@ export class Figure {
       if (!o) continue;
       const at = new Float32Array(12);
       rows(o.matrixWorld.elements, at, 0);
-      things.push({ id, shown: o.visible, at });
+      things.push({ id, shown: o.visible, at, shapes: new Float32Array(0) });
     }
+    this.tidy();
+    const props = this.has.flatMap((h) => placed(h.object, h.of));
     const grips = new Float32Array(24);
     (['L', 'R'] as const).forEach((h, i) => rows((who.holding(h) ?? who.grips[h]).matrixWorld.elements, grips, i * 12));
     who.eyePoint(_v, false);
     const eye: Pose['eye'] = [_v.x, _v.y, _v.z];
     _v.setFromMatrixPosition(who.bones.Hips.matrixWorld);
-    return { bones: all, face, things, grips, eye, hips: [_v.x, _v.y, _v.z] };
+    return { bones: all, face, things, props, grips, eye, hips: [_v.x, _v.y, _v.z] };
   }
 }

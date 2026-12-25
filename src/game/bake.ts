@@ -5,7 +5,7 @@ import { Sew, Sink } from '../core/builder';
 import { sewLater } from '../core/weld';
 import { AtlasInput, Rect, sharpAtlas } from './atlas';
 import { CoverMesh, Field, TOUCH, Touch, findCovered, lyingOn, settle } from './hidden';
-import { Lie, thin } from './simplify';
+import { boundsOf, Lie, thin } from './simplify';
 import { armPieces, closeArms } from './arms';
 import { faceSquare, GameArrays, GameBuild, GameChannel, GameData, gameMeshes, GameOptions, gameSettings, GLOW } from './data';
 import { hatched } from '../textures';
@@ -58,6 +58,12 @@ const SWAYS: number[] = [...CAPE, ...HANG_BONES.map((n) => BONE_INDEX[n])];
 const FACE_WEAR = /^(glasses|beard|mask)_/;
 /** How much dearer a line of what sheathes a thing that is out is than one of anything else. */
 const SHEATH = 4;
+/**
+ * How far out of place anything of a thing that stands alone may be, as a share of its size, at levels 1 to 3: with no
+ * end to it, a thing whose boxes alone are over its budget lost everything else of it (an accordion its case).
+ */
+const BEARS = [0.02, 0.035, 0.06];
+const extent = (pos: ArrayLike<number>[]): number => { const { lo, hi } = boundsOf(pos); return hyp(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]); };
 /** Layers that lie on each other keep this much between them while they are thinned (a length for a figure of reference size), or what they had if that was less. */
 const ROOM = 0.0005;
 /** Triangles left free in a budget for each weld that is made after thinning. */
@@ -303,8 +309,8 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
   const tileData = (map: DataTexture) => (opts.hatch < 1 ? hatched(map.name, Math.max(0, opts.hatch)) : null) ?? (map.image.data as Uint8Array);
   const all = pieces.filter((p) => (opts.lines === 'ink' || !p.ink) && p.geometry.index && p.geometry.index.count && shown(p).length);
   const arr = (p: GamePiece, name: string) => p.geometry.getAttribute(name).array as ArrayLike<number>;
-  // shapes laid over the pieces (`shapeFace`) go with their vertices
-  const moves = (p: GamePiece): BufferAttribute[] => (opts.face ? ((p.geometry.morphAttributes.position as BufferAttribute[] | undefined) ?? []) : []);
+  // shapes laid over the pieces go with their vertices: a face's (`shapeFace`) where they are asked for, and what bends a thing always
+  const moves = (p: GamePiece): BufferAttribute[] => (opts.face || p.thing ? ((p.geometry.morphAttributes.position as BufferAttribute[] | undefined) ?? []) : []);
   const shapeNames = [...new Set(all.flatMap((p) => moves(p).map((m) => m.name)))];
   const close = opts.lod <= 1, also = (p: GamePiece, what: 'normal' | 'color', name: string) => (close && opts.face ? ((p.geometry.morphAttributes[what] as BufferAttribute[] | undefined)?.find((m) => m.name === name)?.array ?? null) : null);
   let from = 0;
@@ -313,7 +319,9 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
   // with no budget of its own a thing is thinned by what may be lost, like the figure of level 0, or not at all
   const each = opts.thing || (isFinite(opts.tolerance) ? 0 : Infinity);
   // Steps 1 and 2 for pieces that are in one place together: the figure, or one thing that is out
-  const lay = (used: GamePiece[], target: number, inside: GamePiece[] = []) => {
+  const lay = (used: GamePiece[], target: number, inside: GamePiece[] = [], alone = false) => {
+    // (a thing that is out is thinned to its budget, but never past what its shape can bear, by its size)
+    const bears = alone && opts.lod && !isFinite(opts.tolerance) ? BEARS[opts.lod - 1] * extent(used.map((p) => arr(p, 'position'))) : opts.tolerance * K;
     // 1. what is covered, and what is line work: grids only millimetres across
     let pieceId = 1;
     const lines = new Set<number>();
@@ -352,7 +360,8 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     const CELL = 0.0225 * K;
     const field = new Field(cover, CELL);
     // lines drawn on a surface (seams, a check, stitches) are finer than this build's triangles: they go
-    const fine = opts.lines ? new Set<number>() : lyingOn(field, cover, lines, 0.006 * K);
+    // (of a thing only what lies on it for most of its length: a stick of incense stands in its holder by a fifth)
+    const fine = opts.lines ? new Set<number>() : lyingOn(field, cover, lines, 0.006 * K, alone ? 0.6 : 0.2);
     const covered = findCovered(field, cover, 0.03 * K, [0.01 * K, 0.035 * K], fine, 0.06 * K);
     // (what of a surface is inside a limb that will be sewn to it is out of sight as well: nothing is spent on it)
     used.forEach((p, i) => {
@@ -476,7 +485,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     for (const [id, list] of [...sets].reverse()) {
       const sews = id ? [] : list.flatMap((i) => used[i].sink.sews.map((s): [number, Sew] => [i, s]));
       const most = id ? each : target && Math.max(left, target / 2);
-      const t = thin(list.map((i) => mesh[i]), most && Math.max(most / 2, most - SEW_ROOM * sews.length), 0.1 * K, opts.tolerance * K, isFinite(opts.tolerance) ? 0.01 * K : 0, ROOM * K);
+      const t = thin(list.map((i) => mesh[i]), most && Math.max(most / 2, most - SEW_ROOM * sews.length), 0.1 * K, bears, isFinite(opts.tolerance) ? 0.01 * K : 0, ROOM * K, alone);
       list.forEach((i, k) => (thinned.idx[i] = t.idx[k]));
       if (id) left -= t.triangles;
       else thinned.worst = t.worst;
@@ -679,7 +688,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     if (!sets.has(id)) sets.set(id, []);
     sets.get(id)!.push(p);
   }
-  const laid = [...sets].map(([id, list]) => ({ list, ...lay(list, id ? each : opts.triangles, id ? [] : all.filter((p) => p.kept)) }));
+  const laid = [...sets].map(([id, list]) => ({ list, ...lay(list, id ? each : opts.triangles, id ? [] : all.filter((p) => p.kept), !!id) }));
   const used = laid.flatMap((l) => l.list);
   const thinned = { idx: laid.flatMap((l) => l.idx), worst: laid[0].worst };
   const lift = laid.flatMap((l) => l.lift), look = laid.flatMap((l) => l.look);
@@ -945,7 +954,8 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
   // what the face shapes move is welded by itself: a shape is paid for by every vertex of the mesh it is on
   const faced: typeof out | null = shapeNames.length ? { pos: [], nor: [], uv: [], col: [], si: [], sw: [], idx: [], ink: [], moved: shapeNames.map(() => []), turned: shapeNames.map(() => []), tinted: shapeNames.map(() => []) } : null;
   // a thing is welded by itself: no skin, and glass on it (there is none yet) would be drawn solid
-  const things = new Map<string, { pos: number[]; nor: number[]; uv: number[]; col: number[]; idx: number[]; ink: number[] }>();
+  type Thing = { pos: number[]; nor: number[]; uv: number[]; col: number[]; idx: number[]; ink: number[]; moved: number[][] };
+  const things = new Map<string, Thing>();
   const channels = new Map<object, Record<string, GameChannel>>();
   used.forEach((p, i) => {
     const ix = thinned.idx[i];
@@ -957,7 +967,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     // a lid of a few triangles sags onto the ball where it shuts: the eyeball of a thinned build draws back as it does
     const back = opts.triangles > 0 && p.key === 'body_eye' ? shapeNames.indexOf('blink') : -1;
     const tint = p.material.color;
-    const mine = p.thing && !p.home ? (things.get(p.thing) ?? things.set(p.thing, { pos: [], nor: [], uv: [], col: [], idx: [], ink: [] }).get(p.thing)!) : null;
+    const mine = p.thing && !p.home ? (things.get(p.thing) ?? things.set(p.thing, { pos: [], nor: [], uv: [], col: [], idx: [], ink: [], moved: shapeNames.map(() => []) }).get(p.thing)!) : null;
     const isGlass = p.material.transparent && !mine;
     const inkId = isGlass ? 0 : surface(p.key), neck = p.key === 'body_skin';
     const o = mine ?? (isGlass ? glass : faced && moves(p).length ? faced : out);
@@ -991,7 +1001,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
           const up = lift[i][v];
           o.pos.push(pos[v * 3] + facing[v * 3] * up, pos[v * 3 + 1] + facing[v * 3 + 1] * up, pos[v * 3 + 2] + facing[v * 3 + 2] * up);
           o.nor.push(facing[v * 3], facing[v * 3 + 1], facing[v * 3 + 2]);
-          if (!mine && o !== out) own.forEach((m, k) => (m ? (o as typeof glass).moved[k].push(m[v * 3], m[v * 3 + 1], m[v * 3 + 2]) : (o as typeof glass).moved[k].push(0, 0, k === back ? -0.0022 * K : 0)));
+          if (mine || o !== out) own.forEach((m, k) => (m ? (o as typeof glass).moved[k].push(m[v * 3], m[v * 3 + 1], m[v * 3 + 2]) : (o as typeof glass).moved[k].push(0, 0, k === back ? -0.0022 * K : 0)));
           if (!mine && o === faced && close)
             for (let k = 0; k < shapeNames.length; k++) {
               const n1 = turn[k], h1 = hue[k];
@@ -1063,10 +1073,10 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     }
   });
 
+  // a shape that moves nothing of a mesh is left out
+  const some = (of: number[][]) => shapeNames.map((name, k) => [name, new Float32Array(of[k])] as const).filter(([, m]) => m.some((x) => x !== 0));
   const arrays = (o: typeof glass & { ink?: number[] }, uv: number[] | null, alpha: boolean): GameArrays => {
     const nv = o.pos.length / 3;
-    // a shape that moves nothing of this mesh is left out
-    const some = (of: number[][]) => shapeNames.map((name, k) => [name, new Float32Array(of[k])] as const).filter(([, m]) => m.some((x) => x !== 0));
     const shapes = some(o.moved), turns = some(o.turned), tints = some(o.tinted);
     // colours carry the tint as well as the shading now, and dark cloth needs the finer steps of 16 bits
     const color = new Uint16Array(nv * (alpha ? 4 : 3));
@@ -1087,7 +1097,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
       ...(channels.has(o) ? { channels: channels.get(o)! } : {}),
     };
   };
-  const rigid = (o: { pos: number[]; nor: number[]; uv: number[]; col: number[]; idx: number[]; ink: number[] }): GameArrays => ({
+  const rigid = (o: Thing): GameArrays => ({
     position: new Float32Array(o.pos),
     normal: new Float32Array(o.nor),
     uv: new Float32Array(o.uv),
@@ -1096,7 +1106,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     skinIndex: new Uint8Array(0),
     skinWeight: new Uint8Array(0),
     index: o.pos.length / 3 > 65535 ? new Uint32Array(o.idx) : new Uint16Array(o.idx),
-    shapes: null,
+    shapes: ((s) => (s.length ? Object.fromEntries(s) : null))(some(o.moved)),
     turns: null,
     tints: null,
     ...(channels.has(o) ? { channels: channels.get(o)! } : {}),

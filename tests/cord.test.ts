@@ -164,7 +164,7 @@ describe('a rope that moves', () => {
   });
 
   it('comes out of a pack as one mesh of its own on the pack\'s material, each moving by itself', () => {
-    const pack = new PropPack(unpackProps(packProps(propPackData(['whip', { id: 'castnet', key: 'net', whole: true }], { lod: 1 }))));
+    const pack = new PropPack(unpackProps(packProps(propPackData(['whip', { id: 'castnet', key: 'net', whole: true }, 'bola'], { lod: 1 }))));
     const a = pack.make('whip')!, b = pack.make('whip', { mirror: true })!, scene = new Scene();
     scene.add(a, b);
     a.position.y = b.position.y = 1.2;
@@ -183,6 +183,10 @@ describe('a rope that moves', () => {
     expect(gone).toBe(1);
     const net = pack.make('net')!;
     expect(net.children.map((c) => [c.name, c.visible])).toEqual([['net', true], ['net_net', true], ['net_spread', false]]);
+    // (and one that is nothing but its cords)
+    const bola = pack.make('bola')!;
+    expect(bola.children.map((c) => c.name)).toEqual(['bola_strings']);
+    expect(cordOf(bola)).toBeTruthy();
     pack.dispose();
   });
 });

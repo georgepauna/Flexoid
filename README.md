@@ -1039,7 +1039,7 @@ Two more rules, for things of your own that go where these go. A thing **hung** 
 
 Each animation in the file also carries what `CLIP_INFO` says of it as its extras: after loading with three.js, `clip.userData.hands`, `.loop`, `.speed`, `.holds` and the rest.
 
-**A pack of props, for a game.** A made prop is a mesh and a material for each colour channel, built when it is asked for. A game that shows many makes them once, ahead of time, as a pack: every prop one stiff mesh with its colours in its vertices, the whole pack one atlas and one material.
+**A pack of props, for a game.** A made prop is a mesh and a material for each colour channel, built when it is asked for. A game that shows many makes them once, ahead of time, as a pack: every prop one mesh with its colours in its vertices, the whole pack one atlas and one material. What bends or moves in it does so out of a pack too: the string of a bow, a bellows, a whip, a bolt.
 
 ```ts
 // in a build step or a worker
@@ -1051,7 +1051,7 @@ pack.warm(renderer);
 for (const p of f.propsFor('TakeNotes', { pack, prefer: ['slate'] })) f.hold(p.object, p.hand, p.hold);
 ```
 
-`clipProps(clips, also)` lists the props those clips are drawn with (with `also`, what `prefer` can ask for as well). An entry of `propPackData` is a prop's id, or `{ id, key, colors, condition, hand, body }` for one in other colours, worn, or made for another size of hand; `options` are a game build's (`lod`, `atlas`). `propsFor(name, { pack })` takes what the pack has out of it and makes the rest as ever; `keys: { book: 'ledger' }` says which where a prop is there more than once, and without it the one made for the hand nearest the figure's is taken. `pack.make(key, { mirror })` gives one directly. Twenty-six props are 1.3 MiB at level 2 (an atlas of 512, a prop thinned to 250 triangles) and 4.4 MiB at level 1, open in a millisecond or three, and a prop out of a pack is one draw call. What it gives up: a packed prop's colours and wear are baked in, no part of it can be hidden (the water in the pail), and the object is the pack's own, to release and never to dispose of (`pack.dispose()` frees them all).
+`clipProps(clips, also)` lists the props those clips are drawn with (with `also`, what `prefer` can ask for as well). An entry of `propPackData` is a prop's id, or `{ id, key, colors, condition, hand, body }` for one in other colours, worn, or made for another size of hand; `options` are a game build's (`lod`, `atlas`). `propsFor(name, { pack })` takes what the pack has out of it and makes the rest as ever; `keys: { book: 'ledger' }` says which where a prop is there more than once, and without it the one made for the hand nearest the figure's is taken. `pack.make(key, { mirror })` gives one directly. Twenty-six props are 1.3 MiB at level 2 (an atlas of 512, a prop thinned to 250 triangles, or to what keeps its shape where that is more) and 4.4 MiB at level 1, open in a millisecond or three, and a prop out of a pack is one draw call. `propHand(id)` says which hand the clips have a thing in, where it is always the same: in the other it is made with `mirror`. What it gives up: a packed prop's colours and wear are baked in, a channel of it cannot be hidden (the water in the pail), and the object is the pack's own, to release and never to dispose of (`pack.dispose()` frees them all).
 
 #### Guns that work
 

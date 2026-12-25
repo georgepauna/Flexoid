@@ -102,7 +102,7 @@ export interface PropMove {
   /**
    * It does not slide or turn but bends the thing itself (the leather of a bellows, the arms of a crossbow): how far a
    * point of a channel has gone at the end of its way. The thing's meshes get a second shape for it (a morph target
-   * named for the part), and it has no node. A thing out of a pack is as it was drawn.
+   * named for the part), and it has no node.
    */
   shift?(channel: string, p: Vector3, out: Vector3): void;
 }

@@ -238,8 +238,8 @@ Str extrasOf(const Object3D& object) {
   }
   const props::PropDef* def = u.prop.empty() ? nullptr : props::getProp(u.prop);
   f.may("prop", u.prop).may("packed", u.packed).may("pinch", u.pinch);
-  // (a prop out of a pack says first what the fist closes on, where its kind knows it; else it was found when a hand took it)
-  const bool known = u.packed && def && def->thick;
+  // (a prop out of a pack says first what the fist closes on; one made alone was measured once it was made)
+  const bool known = u.packed && def && def->grip == "handle";
   const auto girth = [&] {
     if (u.girth) f.must("girth", jsonOf(*u.girth));
     else if (def && !u.packed && def->grip == "handle") f.raw("girth", "null");

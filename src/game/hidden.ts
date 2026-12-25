@@ -161,9 +161,9 @@ const GEO = 13;
 
 /**
  * Of the given pieces (thin ones: line work), those that lie on another
- * surface: a fifth of their vertices have one within `touch` along the normal.
+ * surface: a fifth of their vertices (`share`) have one within `touch` along the normal.
  */
-export function lyingOn(field: Field, meshes: CoverMesh[], thin: Set<number>, touch: number): Set<number> {
+export function lyingOn(field: Field, meshes: CoverMesh[], thin: Set<number>, touch: number, share = 0.2): Set<number> {
   const all = new Map<number, number>(), on = new Map<number, number>();
   for (const m of meshes) {
     if (!m.solid) continue;
@@ -178,7 +178,7 @@ export function lyingOn(field: Field, meshes: CoverMesh[], thin: Set<number>, to
     }
   }
   const out = new Set<number>();
-  for (const [id, n] of all) if ((on.get(id) ?? 0) >= 0.2 * n) out.add(id);
+  for (const [id, n] of all) if ((on.get(id) ?? 0) >= share * n) out.add(id);
   return out;
 }
 

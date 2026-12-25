@@ -2,11 +2,11 @@
 struct One {
   vec4 box;    // where its corners are counted from, and metres to a step
   vec4 laid;   // the same for its place in the atlas
-  vec4 steps;  // metres to a step of what the face's shapes move, of what they turn and of what they tint; how much of the light from all round comes to it
-  uvec4 what;  // the first of its bones; the first of its face's shapes and, from bit 24 on, how many; its first corner; the number of its first surface
-  uvec4 more;  // the lamps of the frame that reach it, a byte each, 255 for none
+  vec4 steps;  // metres to a step of what its shapes move, of what they turn and of what they tint; how much of the light from all round comes to it
+  uvec4 what;  // the first of its bones; the first of its shapes (of a face, or that bend a prop) and, from bit 24 on, how many; its first corner; the number of its first surface
+  uvec4 more;  // the lamps of the frame that reach it, a byte each, 255 for none; 1 where it is the other way round, its triangles with it
 };
-/** A shape of the face that is on: where its offsets, its turns and its tints begin, ~0 for none, and how much of it there is. */
+/** A shape that is on: where its offsets, its turns and its tints begin, ~0 for none, and how much of it there is. */
 struct Move { uint at, turn, tint; float much; };
 layout(std430, set = 1, binding = 0) readonly buffer Ones { One of[]; } ones;
 /** Three rows a bone, from where a corner was made to where it is in the world. */

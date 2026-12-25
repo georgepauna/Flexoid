@@ -15,8 +15,17 @@ constexpr double RUB = 0.7;
 constexpr double FAST = 90;
 
 double within(double x, double lo, double hi) { return min(max(x, lo), hi); }
+/** How many joints a cord moves by. */
+int jointsOf(const props::PropCord& def) { return def.points ? toInt(*def.points) : toInt(within(fx::round(def.length / 0.085), 8, 30)); }
 
 }  // namespace
+
+Doubles cordBones(const props::PropCord& def) {
+  const int n = 2 * jointsOf(def);
+  Doubles out(n + 1);
+  for (int i = 0; i <= n; i++) out[i] = (def.length * i) / n;
+  return out;
+}
 
 List<Cord*> cordsOf(const Object3D* prop) {
   List<Cord*> out;
@@ -30,7 +39,7 @@ Cord* cordOf(const Object3D* prop, std::string_view name) {
 
 Cord::Cord(Object3D* object, Str name, const props::PropCord& def, const List<Mesh*>& meshes, const List<Mesh*>& spread, bool mirror)
     : name(std::move(name)), def(def), length(def.length), object(object), mirror(mirror) {
-  const int joints = def.points ? *def.points : toInt(within(fx::round(def.length / 0.085), 8, 30));
+  const int joints = jointsOf(def);
   n = joints + 1 + (def.tip != 0 ? 1 : 0);
   points.resize(n);
   p.resize(n * 3), q.resize(n * 3), s.resize(n * 3);
@@ -399,6 +408,23 @@ void Cord::lie() {
   object->matrixWorld = m;
 }
 
+double Cord::wide() const { return 0.12 + 0.88 * smoothstep(0.1, 1, open); }
+
+Doubles Cord::rows(bool spread) const {
+  const int count = int(rings.size());
+  const double m = mirror ? -1 : 1;
+  Doubles out((count + 1) * 12);
+  for (int i = 0; i <= count; i++) {
+    const double* F = i < count ? &frames[i * 12] : last ? last->data() : &frames[(count - 1) * 12];
+    const double z = i < count ? rings[i] : def.length, k = i < count || !spread ? 1 : wide();
+    for (int d = 0; d < 3; d++) {
+      double* row = &out[i * 12 + d * 4];
+      row[0] = m * F[3 + d] * k, row[1] = F[6 + d] * k, row[2] = F[9 + d], row[3] = F[d] - F[9 + d] * z;
+    }
+  }
+  return out;
+}
+
 /** The mesh goes by the points: every ring of it square to the curve through them. */
 void Cord::bend(double dt) {
   const int joints = n - 1 - (def.tip != 0 ? 1 : 0);
@@ -457,10 +483,11 @@ void Cord::bend(double dt) {
     y.addScaledVector(t, -y.dot(t)).normalize();
     x.crossVectors(y, t);
     P[joints].toArray(end, 0), x.toArray(end, 3), y.toArray(end, 6), t.toArray(end, 9);
+    last = end;
   }
   Vec3 lo(INF, INF, INF), hi(-INF, -INF, -INF);
   for (const auto& [pos, nor, opened, spread, mesh, ring] : pieces) {
-    const double wide = spread ? 0.12 + 0.88 * smoothstep(0.1, 1, open) : 1, k = opened ? open : 0;
+    const double across = spread ? wide() : 1, k = opened ? open : 0;
     if (def.opens && !def.opens->part.empty()) mesh->visible = spread ? open > 0.2 : open <= 0.2;
     Floats &outP = mesh->geometry->position, &outN = mesh->geometry->normal;
     for (size_t i = 0; i < pos.size(); i += 3) {
@@ -471,7 +498,7 @@ void Cord::bend(double dt) {
         px += (opened->pos[i] - px) * k, py += (opened->pos[i + 1] - py) * k, pz += (opened->pos[i + 2] - pz) * k;
         nx += (opened->nor[i] - nx) * k, ny += (opened->nor[i + 1] - ny) * k, nz += (opened->nor[i + 2] - nz) * k;
       }
-      if (wide < 1 && past) px *= wide, py *= wide;
+      if (across < 1 && past) px *= across, py *= across;
       const double l = pz < 0 ? pz : pz > L ? pz - L : 0;
       for (int d = 0; d < 3; d++) {
         const double there = F[d] + F[3 + d] * px + F[6 + d] * py + F[9 + d] * l;

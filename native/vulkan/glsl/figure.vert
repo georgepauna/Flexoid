@@ -29,7 +29,8 @@ void main() {
   vec4 x, y, z, q = vec4(p, 1.0);
   hung(o.what.x, inBones, inHung, x, y, z);
   outAt = vec3(dot(x, q), dot(y, q), dot(z, q));
-  outNormal = normalize(vec3(dot(x.xyz, n), dot(y.xyz, n), dot(z.xyz, n)));
+  // (of one that is mirrored the front of a triangle is its back, and what looks at the back turns the normal round)
+  outNormal = normalize(vec3(dot(x.xyz, n), dot(y.xyz, n), dot(z.xyz, n))) * (o.more.y != 0u ? -1.0 : 1.0);
   outTint = vec4(max(c, vec3(0.0)), inTint.a);
   outLaid = o.laid.xy + inFacing.zw * 65535.0 * o.laid.zw;
   // (its surfaces are numbered one after another from a start of its own, so that a coat over a shirt always has the higher; what is painted, a face, in the row that has no hollows)
