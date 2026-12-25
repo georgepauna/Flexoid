@@ -1469,6 +1469,7 @@ SpeciesDef duck() {
       {"sails", {"On the back", {"none", "sails", "ruffles"}}},
     },
     .patterns = {"plain", "drake", "scalloped", "edged", "darkneck", "mandarin", "pied"},
+    .shapedBy = {"pattern"},
     .colors = {{"coat", "#cbc6ba"}, {"back", "#8d7f6f"}, {"breast", "#7a3c28"}, {"head", "#1f6b4c"}, {"sheen", "#3c4f8f"}, {"ring", "#f4efe2"}, {"tail", "#e9e4d8"}, {"wing", "#8f8274"}, {"primary", "#4f463d"}, {"mirror", "#2f58b5"}, {"dark", "#2a2624"}, {"light", "#f3eee1"}, {"crest", "#1f6b4c"}, {"sail", "#e0812c"}, {"face", "#c8322b"}, {"eyes", "#4a2a1a"}, {"beak", "#d9b53c"}, {"beakMark", "#2b2723"}, {"beakTip", "#2f2a24"}, {"mouth", "#a3554a"}, {"tongue", "#d98a80"}, {"legs", "#e8792c"}, {"scale", "#a34c18"}, {"claws", "#3a2f28"}},
     .breeds = {
       {"mallard", {.label = "Mallard drake", .about = "A green head, a white collar and two curls in his tail: he knows how he looks.", .options = {{"tail", "curls"}}, .pattern = "drake"}},

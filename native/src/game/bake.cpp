@@ -1,5 +1,7 @@
 #include "bake.h"
 
+#include <iterator>
+
 #include "../core/math.h"
 #include "../core/turn.h"
 #include "../core/weld.h"

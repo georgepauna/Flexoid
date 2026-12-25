@@ -1,6 +1,7 @@
 #include "swimmers.h"
 
 #include <cstdio>
+#include <iterator>
 
 #include "../core/prims.h"
 #include "wear.h"

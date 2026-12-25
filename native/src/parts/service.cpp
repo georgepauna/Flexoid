@@ -187,7 +187,7 @@ void bring() {
       const double end = arm.m("wrist", -0.014);
       const Fit sl = fitted(c, O - 0.003, {.tight = 0.003, .slack = 0.006, .folds = 0.004});
       fittedSleeves(c, "main", end, sl, {.ink = "ink", .neck = neck});
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube& tube = c.tube("arm", side);
         if (!c.ragged()) band(c, "pocket", tube, end - 0.04 / AL, end + 0.003 / AL, sl(0, end) + 0.0002, 0.0036);
         // a patch on the elbow
@@ -237,7 +237,7 @@ void bring() {
       const double end = arm.m("wrist", -0.012);
       const Fit sl = [=](double, double tt) { return O - 0.004 + 0.003 * smoothstep(0.02, 0.12, tt); };
       fittedSleeves(c, "main", end, sl, {.neck = neck});
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube& tube = c.tube("arm", side);
         reflective(c, tube, end - 0.1 / AL, end - 0.05 / AL, sl(0, end) + 0.0012);
         reflective(c, tube, arm.m("bicep", 0.0), arm.m("bicep", 0.05), sl(0, arm.m("bicep")) + 0.0012);
@@ -269,7 +269,7 @@ void bring() {
       // straight and wide all the way down
       const auto loose = [=](double k, double th, double t, double sgn) { return LAYER.bottom + 0.006 + 0.005 * smoothstep(0, 0.25, k) * (1 - 0.5 * near(th, outer(-sgn), 1.2)) + (t > 0 ? fold(th, t) : 0); };
       trouserLegs(c, "main", end, loose, 0.008, finer(leg, knee, 26, 0.14));
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("leg", side);
         const Fit fit = [=](double th, double t) { return loose(t / end, th, t, sgn); };
         legLines(c, "ink", tube, sgn, fit, end, {.stack = true});

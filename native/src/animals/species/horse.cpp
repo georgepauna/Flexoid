@@ -1888,6 +1888,7 @@ SpeciesDef horse() {
       {"socks", {"White socks", {"none", "one", "two", "four"}}},
     },
     .patterns = {"bay", "plain", "dapple", "pinto", "spotted", "stripes", "dun"},
+    .shapedBy = {"seed"},
     .colors = {{"coat", "#8a4f2a"}, {"dark", "#2b211e"}, {"light", "#c79a6b"}, {"mark", "#f3eee3"}, {"mane", "#1a1312"}, {"eyes", "#4a2a18"}, {"nose", "#4b3a36"}, {"earIn", "#a37d68"}, {"hoof", "#4a3d34"}, {"mouth", "#7a3a3c"}},
     .breeds = {
       {"riding", {.label = "Riding horse", .about = "A bay with black points, easy in all its paces.", .options = {{"marks", "star"}, {"socks", "one"}}}},

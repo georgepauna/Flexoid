@@ -126,7 +126,7 @@ void bring() {
       fittedSleeves(c, "main", end, wide, {.lip = 0.007, .ink = "ink", .neck = neck});
       List<Stroke> flutes;
       for (const double a : spread(0, TAU * (11.0 / 12), 12)) flutes.push_back({arm.m("shoulder", 0.075), end - 0.01 / AL, a, a});
-      c.sides([&](Side side, double, auto) { strokes(c, "ink", c.tube("arm", side), above(wide, 0.0006), flutes, {.width = 0.0014, .taper = false}); });
+      c.sides([&](Side side, double, SideBone) { strokes(c, "ink", c.tube("arm", side), above(wide, 0.0006), flutes, {.width = 0.0014, .taper = false}); });
       const SkirtOpts shape = ownThigh({.top = t.sOf(waist), .hem = c.torn() ? 0.36 : 0.1, .offset = O, .flare = 0.24, .pleats = 26, .pleatDepth = 0.011, .sharp = true, .rows = 24, .cols = 104, .bloom = 0.008, .clear = 0.024, .seat = 0.08});
       skirt(c, "main", shape);
       skirtLines(c, "ink", shape, beside(pleatLines(shape, 2), 0.12), {0.04, 0.95}, 0.0036);
@@ -458,7 +458,7 @@ void bring() {
     .channels = {{"main", {.label = "Straps", .color = "#c9a65a", .kind = "straw"}}, {"sole", {.label = "Reed sole", .color = "#d9c288", .kind = "straw"}}, {"edge", {.label = "Bound edge", .color = "#8f7240", .kind = "straw"}}},
     .build = [](Ctx& c) {
       const BootSpec reed{.off = 0.0024, .top = 0, .sole = 0.011, .margin = 0.004, .crisp = 0.24, .toe = Toe::Point};
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Shoe sh = shoe(c, side, sgn, reed);
         const double H = reed.sole, k = sh.ft, x = c.d.hipX * sgn, toe = sgn > 0 ? 180 - 63 : 63;
         const Skin& hb = c.rigid(sh.footBone);

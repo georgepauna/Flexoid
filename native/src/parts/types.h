@@ -219,6 +219,12 @@ struct KeepOpts {
 using Answer = std::variant<std::monostate, PartPtr, double, bool, std::shared_ptr<const Trunk>, Str>;
 using Reads = Named<Answer>;
 
+/** The bones of one side by what they are called on both: `bone("Hand")`. */
+struct SideBone {
+  const char* side;
+  Bone operator()(std::string_view n) const { return boneOf(side + Str(n)); }
+};
+
 /** Everything a part needs while it draws itself. All lengths are reference metres. */
 struct Ctx {
   const Rig& rig;
@@ -345,11 +351,8 @@ struct Ctx {
   const Vec3& J(Bone bone) const { return rig.joints[bone]; }
   const Skin& rigid(Bone bone) const { return fx::rigid(bone); }
   bool has(std::string_view slot, std::string_view tag = {}) { const PartDef* p = wears(slot); return p && (tag.empty() || p->tagged(tag)); }
-  /** Run once per side: sgn is +1 for the character's left, -1 for the right. `c.sides([&](Side side, double s, auto bone) { … bone("Hand") … })` */
-  template <class F> void sides(F&& fn) {
-    fn(Side::L, 1.0, [](std::string_view n) { return boneOf("Left" + Str(n)); });
-    fn(Side::R, -1.0, [](std::string_view n) { return boneOf("Right" + Str(n)); });
-  }
+  /** Run once per side: sgn is +1 for the character's left, -1 for the right. `c.sides([&](Side side, double s, SideBone bone) { … bone("Hand") … })` */
+  template <class F> void sides(F&& fn) { fn(Side::L, 1.0, SideBone{"Left"}), fn(Side::R, -1.0, SideBone{"Right"}); }
   /** The tube of an 'arm', a 'hand', a 'leg' or a 'foot'. */
   const Tube& tube(std::string_view name, Side side) const { return t[Str(name) + letter(side)]; }
   /** Draw a piece on a tube of the body, torn and laid on what it is sewn to; tells where its points are (none where a limb is missing). */

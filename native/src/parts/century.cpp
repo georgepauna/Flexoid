@@ -54,7 +54,7 @@ void serviceTunic(Ctx& c, bool open) {
   rivets(c, "buttons", "torso", t.m("waist", -0.031), {FRONT}, O + 0.0065, 0.014);
   bodyLines(c, "ink", fit, waist + 0.02 / L, {.front = 0.0});
   skirtLines(c, "ink", shape, {BACK, FRONT + 1.5, FRONT - 1.5}, {0.2, 0.95});
-  c.sides([&](Side side, double, auto) {
+  c.sides([&](Side side, double, SideBone) {
     const Tube& tube = c.tube("arm", side);
     const double w = end - (open ? 0.022 : 0.038) / AL;
     patch(c, "trim", tube, arm.m("shoulder", -0.02), arm.m("shoulder", 0.05), 70 * DEG, 110 * DEG, [sl](double, double th, double tt) { return sl(th, tt) + 0.003; }, 0.003, 4);
@@ -130,7 +130,7 @@ void bringCoats() {
       bodyLines(c, "ink", fit, waist + 0.02 / L, {.front = 0.0});
       skirtLines(c, "ink", coat.shape, {BACK, FRONT + 1.5, FRONT - 1.5}, {0.2, 0.95});
       // shoulder boards with a button, and deep cuffs piped along their top
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube& tube = c.tube("arm", side);
         patch(c, "braid", tube, arm.m("shoulder", -0.024), arm.m("shoulder", 0.045), 66 * DEG, 114 * DEG, [sl](double, double th, double tt) { return sl(th, tt) + 0.0035; }, 0.004, 4);
         rivets(c, "buttons", tube, arm.m("shoulder", -0.016), {90 * DEG}, sl(0, 0) + 0.009, 0.0044);
@@ -170,7 +170,7 @@ void bringCoats() {
       skirtLines(c, "ink", shape, {BACK, FRONT + 1.5, FRONT - 1.5}, {0.12, 0.96});
       for (const double s : {1, -1}) skirt(c, "trim", shape.with({.theta = V2{FRONT + s * 0.95 - 0.22, FRONT + s * 0.95 + 0.22}, .cols = 4, .range = V2{0.16, 0.24}, .extra = 0.003, .lip = 0.002}));
       bodyLines(c, "ink", fit, waist + 0.02 / L, {.front = 0.0});
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube& tube = c.tube("arm", side);
         const double w = arm.m("wrist", -0.012);
         if (!c.torn()) band(c, "trim", tube, w - 0.085 / AL, w + 0.002 / AL, sl(0, w) + 0.0004, 0.0034);
@@ -209,7 +209,7 @@ void bringCoats() {
       for (const double s : {1, -1}) strokes(c, "ink", "torso", [&](double th, double tt) { return fit(th, tt) + 0.0006; }, {{waist - 0.012 / L, waist + 0.05 / L, FRONT + s * 0.62, FRONT + s * 0.86}}, {.width = 0.0034, .taper = false});
       skirtLines(c, "ink", shape, {BACK}, {0.2, 0.96});
       bodyLines(c, "ink", fit, waist + 0.02 / L, {.front = 0.0});
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube& tube = c.tube("arm", side);
         const double w = arm.m("wrist", -0.012);
         strokes(c, "ink", tube, sl(0, w) + 0.0006, {{w - 0.06 / arm.length, w - 0.06 / arm.length, 0, TAU}}, {.width = 0.0014, .taper = false, .n = 14});
@@ -357,7 +357,7 @@ void bringSailors() {
       // close to the knee, then out in a bell that covers the shoe behind
       const bottoms::Off off = [=](double, double th, double t) { return LAYER.bottom + 0.001 + 0.004 * smoothstep(0.08, 0.5, t / end) + fold(th, t) + (0.05 + 0.014 * near(th, BACK, 1.4)) * pow(smoothstep(knee - 0.04, end, t), 1.4); };
       const Fn<double(double t)> rows = finer(leg, knee, 26, 0.14);
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("leg", side);
         const double to = end - (c.ragged() ? 0.05 * c.rand(sgn > 0 ? 11 : 12) : 0) / L;
         c.loft("main", tube, {.from = 0, .to = to, .rows = rows, .offset = off, .lipEnd = 0.008});

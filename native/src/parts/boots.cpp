@@ -663,7 +663,7 @@ void bring() {
       {"eyelets", {.label = "Eyelets", .color = "#a4a7ab", .kind = "metal"}},
     },
     .build = [](Ctx& c) {
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Shoe sh = shoe(c, side, sgn, SNEAKERS());
         const double ft = sh.ft;
         upper(sh, "main");
@@ -697,7 +697,7 @@ void bring() {
       {"elastic", {.label = "Elastic & loops", .color = "#211e1c", .kind = "knit"}},
     },
     .build = [](Ctx& c) {
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Shoe sh = shoe(c, side, sgn, ANKLE());
         const Tube& leg = sh.leg;
         upper(sh, "main");
@@ -740,7 +740,7 @@ void bring() {
     },
     .build = [](Ctx& c) {
       const BootSpec s = tallSpec(c);
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Shoe sh = shoe(c, side, sgn, s);
         const Tube& leg = sh.leg;
         upper(sh, "main");
@@ -778,7 +778,7 @@ void bring() {
     },
     .build = [](Ctx& c) {
       const BootSpec s = combatSpec(c);
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Shoe sh = shoe(c, side, sgn, s);
         const Tube& leg = sh.leg;
         const double ft = sh.ft;
@@ -818,7 +818,7 @@ void bring() {
     },
     .build = [](Ctx& c) {
       const BootSpec s = cowboySpec(c);
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Shoe sh = shoe(c, side, sgn, s);
         upper(sh, "main");
         sole(sh, "sole");
@@ -862,7 +862,7 @@ void bring() {
       {"buckle", {.label = "Buckles", .color = "#97907a", .kind = "metal"}},
     },
     .build = [](Ctx& c) {
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Shoe sh = shoe(c, side, sgn, SANDALS());
         const Tube& foot = sh.foot;
         const Tube& leg = sh.leg;
@@ -928,7 +928,7 @@ void bring() {
     },
     .build = [](Ctx& c) {
       const BootSpec s = plateSpec(c);
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Shoe sh = shoe(c, side, sgn, s);
         const Tube& foot = sh.foot;
         const Tube& leg = sh.leg;
@@ -996,7 +996,7 @@ void bring() {
     },
     .build = [](Ctx& c) {
       const BootSpec s = furSpec(c);
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Shoe sh = shoe(c, side, sgn, s);
         const Tube& leg = sh.leg;
         const double ft = sh.ft;
@@ -1055,7 +1055,7 @@ void bring() {
       {"trim", {.label = "Stitching", .color = "#b9ac8a"}},
     },
     .build = [](Ctx& c) {
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Shoe sh = shoe(c, side, sgn, ELF());
         upper(sh, "main", 30);
         sole(sh, "sole");

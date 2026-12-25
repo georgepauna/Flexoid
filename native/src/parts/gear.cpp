@@ -650,7 +650,7 @@ void bring() {
     .channels = {{"main", WRAP}, {"ink", INK}},
     .build = [](Ctx& c) {
       const Tube& arm = c.t.armL;
-      c.sides([&](Side side, double, auto) { wrapping(c, "main", c.tube("arm", side), arm.m("elbow", side == Side::L ? 0.05 : 0.11), arm.m("wrist", -0.012), armGap(c, true)); });
+      c.sides([&](Side side, double, SideBone) { wrapping(c, "main", c.tube("arm", side), arm.m("elbow", side == Side::L ? 0.05 : 0.11), arm.m("wrist", -0.012), armGap(c, true)); });
     },
   });
 
@@ -681,7 +681,7 @@ void bring() {
       {"metal", {.label = "Spikes", .color = "#c2bdaa", .kind = "metal"}},
     },
     .build = [](Ctx& c) {
-      c.sides([&](Side side, double, auto) { spikedCuff(c, side, "main", "metal"); });
+      c.sides([&](Side side, double, SideBone) { spikedCuff(c, side, "main", "metal"); });
       armBand(c, Side::L, "main", "metal", 0.03, 0.03);
     },
   });
@@ -698,7 +698,7 @@ void bring() {
     },
     .build = [](Ctx& c) {
       const Tube& arm = c.t.armL;
-      c.sides([&](Side side, double, auto) { jointPad(c, "main", "cap", "strap", c.tube("arm", side), arm.m("elbow", 0.004), 180 * DEG, armGap(c), 0.082, 0.11, 0.022); });
+      c.sides([&](Side side, double, SideBone) { jointPad(c, "main", "cap", "strap", c.tube("arm", side), arm.m("elbow", 0.004), 180 * DEG, armGap(c), 0.082, 0.11, 0.022); });
     },
   });
 
@@ -734,7 +734,7 @@ void bring() {
     .label = "Knee pads",
     .channels = PAD_CHANNELS,
     .build = [](Ctx& c) {
-      c.sides([&](Side side, double, auto) { kneePad(c, side, "main", "cap", "strap"); });
+      c.sides([&](Side side, double, SideBone) { kneePad(c, side, "main", "cap", "strap"); });
     },
   });
 
@@ -751,7 +751,7 @@ void bring() {
       {"trim", {.label = "Rivets", .color = "#c5c0ae", .kind = "metal"}},
     },
     .build = [](Ctx& c) {
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         shinGuard(c, side, "main", "strap", "trim");
         kneePad(c, side, "pad", "cap", "strap");
       });
@@ -782,7 +782,7 @@ void bring() {
     .channels = {{"main", WRAP}, {"ink", INK}},
     .build = [](Ctx& c) {
       const Tube& leg = c.t.legL;
-      c.sides([&](Side side, double, auto) { wrapping(c, "main", c.tube("leg", side), leg.m("knee", 0.085), leg.m("ankle", -0.03), shinGap(c), 0.028); });
+      c.sides([&](Side side, double, SideBone) { wrapping(c, "main", c.tube("leg", side), leg.m("knee", 0.085), leg.m("ankle", -0.03), shinGap(c), 0.028); });
     },
   });
 

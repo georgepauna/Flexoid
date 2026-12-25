@@ -125,7 +125,7 @@ void bringTops() {
       const double end = arm.m("wrist", -0.01);
       const Fit sl = fitted(c, S, {.tight = 0.003, .slack = 0.004});
       fittedSleeves(c, "net", end, sl, {.neck = nk});
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube& tube = c.tube("arm", side);
         for (const double y : spread(arm.m("bicep", -0.02), end - 0.03 / AL, 7)) piping(c, "trim", tube, [&](double f) { const double i = round(f * 14); return V2{y + ((mod(i, 2) ? 0.011 : -0.011) / AL), (i / 14) * TAU}; }, [&](double th, double tt) { return sl(th, tt) + 0.0004; }, 0.0019, 14, 4);
         band(c, "trim", tube, end - 0.014 / AL, end + 0.002 / AL, sl(0, end), 0.003);
@@ -255,7 +255,7 @@ void bringTops() {
       const double end = arm.m("wrist", -0.02);
       const Fit sl = fitted(c, O - 0.001, {.tight = 0.001, .slack = 0.003, .folds = 0.002});
       fittedSleeves(c, "main", end, sl, {.ink = "ink", .neck = neck});
-      c.sides([&](Side side, double, auto) { band(c, "trim", c.tube("arm", side), end - 0.034 / AL, end + 0.002 / AL, sl(0, end) + 0.0002, 0.002); });
+      c.sides([&](Side side, double, SideBone) { band(c, "trim", c.tube("arm", side), end - 0.034 / AL, end + 0.002 / AL, sl(0, end) + 0.0002, 0.002); });
       const SkirtOpts shape = hipLength({.top = t.sOf(waist), .hem = c.d.hipY - (c.torn() ? 0.02 : 0.05), .offset = O, .flare = 0.1, .hemFn = [](double th) { return -0.085 * pow(near(th, FRONT, 0.85), 1.6); }, .rows = 10, .cols = 52, .bloom = 0.005});
       skirt(c, "main", shape);
       skirt(c, "trim", shape.with({.range = V2{0.86, 0.99}, .extra = 0.0014, .lip = 0}));
@@ -375,7 +375,7 @@ void bringLegs() {
     .walks = {"labourer", "traveller", "guard", "rogue", "townsfolk", "performer", "learned", "gentry"},
     .channels = {{"main", {.label = "Cord", .color = "#8a6238", .kind = "straw"}}, {"sole", {.label = "Plaited sole", .color = "#c9a45a", .kind = "straw"}}},
     .build = [](Ctx& c) {
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Shoe sh = shoe(c, side, sgn, {.off = 0.0024, .top = 0, .sole = 0.013, .margin = 0.004, .crisp = 0.24, .toe = Toe::Round});
         const Tube &foot = sh.foot, &leg = sh.leg;
         const double H = sh.s.sole, k = sh.ft;
@@ -713,7 +713,7 @@ void bringTheRest() {
     .build = [](Ctx& c) {
       const Tube& arm = c.t.armL;
       const double AL = arm.length, u = armGap(c) + 0.002, w = armGapH(c, true) + 0.004;
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("arm", side);
         if (sgn < 0) {
           for (int i = 0; i < (c.torn() ? 1 : 3); i++) piping(c, "ring", tube, [&](double f) { return V2{arm.m("wrist", -0.016 - i * 0.019 - 0.002 * cos(f * TAU + i)), f * TAU}; }, w, 0.0078, 28, 8);
@@ -745,7 +745,7 @@ void bringTheRest() {
     .build = [](Ctx& c) {
       const Tube& leg = c.t.legL;
       const double L = leg.length, g = shinGap(c) + 0.001, t0 = leg.m("knee", 0.075);
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("leg", side);
         const Skin s = skinAt(tube, t0);
         const int n = 16;

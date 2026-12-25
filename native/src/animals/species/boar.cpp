@@ -729,6 +729,7 @@ SpeciesDef boar() {
     },
     .options = {{"ears", {"Ears", {"round", "tasselled"}}}, {"mane", {"Crest", {"bristling", "flowing"}}}},
     .patterns = {"grizzled", "striped", "plain", "masked"},
+    .shapedBy = {"pattern"},
     .colors = {{"coat", "#5b4a3d"}, {"dark", "#2b2423"}, {"light", "#a08a6e"}, {"crest", "#241d1c"}, {"skin", "#6a4f49"}, {"disc", "#5a4341"}, {"nostril", "#191112"}, {"eyes", "#8a4a1e"}, {"earIn", "#7a5a50"}, {"mouth", "#6d2a2d"}, {"tusk", "#efe3c4"}, {"hoof", "#2e2723"}, {"bristle", "#c9b48f"}},
     .breeds = {
       {"wild", {.label = "Wild boar", .about = "The one in the woods: dark, bristling, and between you and the way out.", .body = {{"tusks", 1.15}}}},

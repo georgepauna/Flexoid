@@ -911,6 +911,7 @@ SpeciesDef species() {
       {"feet", {"Legs", {"feathered", "bare"}}},
     },
     .patterns = {"plain", "streaked", "barred", "spotted", "scaled", "flecked"},
+    .shapedBy = {"pattern"},
     .colors = {
       {"coat", "#8a6242"}, {"breast", "#dcc09a"}, {"legging", "#d2b58e"}, {"head", "#80583a"}, {"disc", "#c9a27a"}, {"rim", "#4a3022"}, {"brow", "#f0e4cc"}, {"mask", "#6e4a34"}, {"throat", "#f3ead6"}, {"tuft", "#3d2a1f"}, {"wing", "#74503a"}, {"lining", "#e2caa6"}, {"tail", "#7d5840"}, {"bar", "#45301f"}, {"dark", "#4b3222"}, {"light", "#f0dfc0"},
       {"eyes", "#2a1a12"}, {"cere", "#a89a78"}, {"beak", "#d7c79a"}, {"beakTip", "#a89668"}, {"mouth", "#c67a78"}, {"legs", "#c9b48c"}, {"scale", "#8f7a58"}, {"claws", "#2b2422"},

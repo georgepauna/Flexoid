@@ -358,7 +358,7 @@ void armholeSeam(Ctx& c, const Str& channel, const Ease& off, double width, Opt<
     p.addScaledVector(n, off(th, t));
     far.push_back(max(hyp(p.y - d.shoulderY, p.z), c.shoulderCloth ? c.shoulderCloth(seamAt(d, th), th) : 0) + 0.0006);
   }
-  c.sides([&](Side side, double sgn, auto) {
+  c.sides([&](Side side, double sgn, SideBone) {
     if (only && side != *only) return;
     List<Vec3> path;
     List<Skin> skins;
@@ -576,7 +576,7 @@ double seat(Ctx& c, const Str& channel, double offset, double rise) {
 }
 
 void trouserLegs(Ctx& c, const Str& channel, const Of<double(double sgn)>& to, const Of<double(double k, double theta, double t, double sgn)>& offset, double lip, const Of<double(double t)>& rows, Opt<bool> tear) {
-  c.sides([&](Side side, double sgn, auto) {
+  c.sides([&](Side side, double sgn, SideBone) {
     LoftOpts o;
     o.from = 0;
     o.to = to(sgn);

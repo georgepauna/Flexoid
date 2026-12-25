@@ -1,6 +1,7 @@
 #include "hands.h"
 
 #include <charconv>
+#include <iterator>
 
 namespace fx {
 

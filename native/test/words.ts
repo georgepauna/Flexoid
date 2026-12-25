@@ -48,7 +48,7 @@ const chances = (): Job[] => [
   ...WORLD_IDS.map((world): Job => [`world ${world}`, (to) => { people(to, 11, 10, (i) => randomConfig(i, { world })); for (const walk of WALKS) to.say(walk, json(randomConfig(101, { walk, world })), json(randomConfig(102, { walk, world }))); }]),
   ...ERAS.map((era): Job => [`era ${era}`, (to) => { for (const culture of CULTURES) to.say(culture, json(randomConfig(1, { era, culture })), json(randomConfig(2, { era, culture }))); }]),
   ...WALKS.map((walk): Job => [`walk ${walk}`, (to) => people(to, 1, 30, (i) => randomPerson(i, { walk }))]),
-  ['genres', (to) => people(to, 1, 30, (i) => randomConfig(i, { era: ['medieval', 'renaissance'], genres: i % 3 ? GENRES[i % 2] : 'all' }))],
+  ['genres', (to) => people(to, 1, 30, (i) => randomConfig(i, { era: ['medieval', 'renaissance'], genres: i % 3 ? [GENRES[i % 2]] : 'all' }))],
   ['builds', (to) => people(to, 1, 30, (i) => randomConfig(i, { build: BUILDS[i % 4], features: KINDS[i % 3] } as object))],
   ['limbs', (to) => {
     people(to, 1, 60, (i) => randomConfig(i, { missing: true, ...(i % 2 ? { theme: THEMES[i % 6] } : { walk: WALKS[i % 8] }) }));
@@ -174,7 +174,7 @@ function light(to: Notes): void {
   let log = new Log();
   for (let i = 0; i < N; i++) {
     const y = 1 - (2 * i + 1) / N, s = Math.sqrt(1 - y * y), a = i * 2.399963229728653, d = new Vector3(s * Math.cos(a), y, s * Math.sin(a));
-    const hit = new Raycaster(new Vector3(), d).intersectObjects(lamps)[0] as { object: Mesh } | undefined, c = hit && ((hit.object.material as MeshBasicMaterial).color as Color);
+    const hit = new Raycaster(new Vector3(), d).intersectObjects(lamps)[0] as unknown as { object: Mesh } | undefined, c = hit && ((hit.object.material as MeshBasicMaterial).color as Color);
     log.add(c ? [c.r, c.g, c.b] : wall(y));
     if (i % 1000 === 999) to.say(`${i + 1}`, log), (log = new Log());
   }

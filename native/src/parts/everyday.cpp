@@ -467,7 +467,7 @@ void bringCaps() {
     },
     .build = [](Ctx& c) {
       const Tube& arm = c.t.armL;
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         // a torn pair has lost one
         if (c.torn() && sgn < 0) return;
         const Tube& tube = c.tube("arm", side);
@@ -552,7 +552,7 @@ void bringSuits() {
       const Fit sl = fitted(c, LAYER.top, {.tight = 0.003, .slack = 0.005, .folds = 0.0035});
       fittedSleeves(c, "main", wrist, sl, {.ink = "ink", .neck = neck});
       if (!c.ragged()) cuffs(c, "panel", wrist, sl(0, wrist) + 0.0005, 0.04, 0.003);
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("arm", side);
         const double b0 = arm.m("bicep", 0.035);
         band(c, "panel", tube, b0, b0 + 0.016 / AL, 0, 0, {.steps = 3, .offset = sewnOn(sl, 0.0006, 0.0012)});
@@ -583,7 +583,7 @@ void bringSuits() {
       const Off off = [=](double k, double th, double tt) { return U + 0.0005 + 0.003 * smoothstep(0.08, 0.45, k) * (1 - smoothstep(0.75, 1, k)) + (tt > 0 ? fold(th, tt) : 0); };
       const Fit fit = [=](double th, double tt) { return off(tt / end, th, tt); };
       const Fn<double(double t)> rows = finer(leg, knee, 26, 0.14);
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("leg", side);
         c.loft("main", tube, {.from = 0, .to = end, .rows = rows, .offset = off, .lipEnd = 0.006});
         legLines(c, "ink", tube, sgn, fit, end, {.stack = true});
@@ -644,7 +644,7 @@ void bringSuits() {
       const Fit sl = fitted(c, LAYER.top + 0.001, {.tight = 0.002, .slack = 0.006, .folds = 0.004});
       fittedSleeves(c, "main", wrist, sl, {.ink = "ink", .neck = neck});
       if (!c.ragged()) cuffs(c, "main", wrist, sl(0, wrist) + 0.0005, 0.035, 0.003);
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const double b0 = arm.m("bicep", 0.02);
         band(c, "band", c.tube("arm", side), b0, b0 + 0.028 / AL, 0, 0, {.steps = 3, .offset = sewnOn(sl, 0.0008, 0.0012)});
       });
@@ -675,7 +675,7 @@ void bringSuits() {
       const Off loose = [=](double k, double th, double tt) { return LAYER.bottom + 0.004 + (0.003 + 0.006 * sin(PI * pow(k, 0.7))) * smoothstep(0, 0.3, k) + (tt > 0 ? fold(th, tt) : 0); };
       const Fit fit = [=](double th, double tt) { return loose(tt / end, th, tt); };
       const Fn<double(double t)> rows = finer(leg, knee, 26, 0.14);
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("leg", side);
         c.loft("main", tube, {.from = 0, .to = end, .rows = rows, .offset = loose, .lipEnd = 0.006});
         legLines(c, "ink", tube, sgn, fit, end, {.stack = true});
@@ -735,7 +735,7 @@ void bringHazards() {
       const double wrist = arm.m("wrist", -0.006);
       const Fit sl = fitted(c, O - 0.001, {.tight = 0.001, .slack = 0.014, .folds = 0.006});
       fittedSleeves(c, "main", wrist, sl, {.ink = "ink", .neck = neck});
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube& tube = c.tube("arm", side);
         band(c, "seal", tube, wrist - 0.04 / AL, wrist + 0.002 / AL, 0, 0, {.steps = 3, .offset = sewnOn(sl, 0.0008, 0.002)});
         taped(c, tube, wrist - 0.062 / AL, wrist - 0.04 / AL, 0, TAU, sl, 16);
@@ -800,7 +800,7 @@ void bringHazards() {
       const Ease fold = creases(leg, knee, BACK, 0.005);
       const Fit off = [=](double th, double t) { return B + 0.008 + 0.007 * smoothstep(0, knee, t) + 0.002 * sin(th * 3 + t * 9) + (t > 0 ? fold(th, t) : 0); };
       trouserLegs(c, "main", end, [=](double, double th, double t) { return off(th, t); }, 0.005, finer(leg, knee, 28, 0.14), c.torn());
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("leg", side);
         const double o = outer(sgn);
         legLines(c, "ink", tube, sgn, off, end, {.stack = true});

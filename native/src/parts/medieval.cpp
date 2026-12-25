@@ -123,7 +123,7 @@ void bring() {
         return O - 0.006 + 0.02 * k + 0.06 * pow(k, 1.6) * pow(near(th, 270 * DEG, 1.5), 1.3);
       };
       shoulderCaps(c, "main", bell(90 * DEG, arm.m("shoulder")), neck);
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube& tube = c.tube("arm", side);
         sleeveTube(c, "main", tube, end, bell, {.rows = 28, .lip = 0.009});
         joint(c, "ink", tube, el, 0, bell, {.count = 3, .reach = 0.04, .arc = 1.2});
@@ -227,7 +227,7 @@ void bring() {
       const Fit sl = fitted(c, O - 0.003, {.tight = 0.004, .slack = 0.005}), over = [=](double th, double tt) { return sl(th, tt) + 0.0055; };
       fittedSleeves(c, "mail", end, sl, {.lip = 0.006, .neck = neck, .halves = Halves{.L = "main", .R = "main"}});
       armholeSeam(c, "ink", over);
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube& tube = c.tube("arm", side);
         const double a1 = arm.m("bicep", -0.035);
         sleeveTube(c, "main", tube, a1, over, {.rows = 12, .lip = 0.005});
@@ -350,7 +350,7 @@ void bring() {
         return O - 0.002 + 0.006 * k + 0.05 * k * k * pow(near(th, 270 * DEG, 1.4), 1.3);
       };
       fittedSleeves(c, "main", end, drip, {.lip = 0.004, .neck = neck});
-      c.sides([&](Side side, double, auto) { strokes(c, "ink", c.tube("arm", side), drip, {{el + 0.03 / AL, end - 0.03 / AL, 236 * DEG, 250 * DEG}, {el + 0.06 / AL, end - 0.02 / AL, 292 * DEG, 300 * DEG}}, {.width = 0.0028}); });
+      c.sides([&](Side side, double, SideBone) { strokes(c, "ink", c.tube("arm", side), drip, {{el + 0.03 / AL, end - 0.03 / AL, 236 * DEG, 250 * DEG}, {el + 0.06 / AL, end - 0.02 / AL, 292 * DEG, 300 * DEG}}, {.width = 0.0028}); });
     },
     .covers = [](Ctx& c) { return all(torsoCover(c, c.t.torso.m("waist", -0.03), c.t.torso.m("collar", -0.05)), underBriefsCovers(c), armCover(c.t.armL.m("wrist", 0.01))); },
   });
@@ -377,7 +377,7 @@ void bring() {
       shoulderCaps(c, "main", O - 0.001, neck);
       // (a turn round each armhole, which those of the body end in)
       armholeSeam(c, "edge", sl, 0.0045);
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const bool off = c.torn() && sgn < 0;
         const double end = off ? arm.m("elbow", 0.03) : arm.m("wrist", -0.004);
         const Tube& tube = c.tube("arm", side);
@@ -409,7 +409,7 @@ void bring() {
       const Tube& leg = c.t.legL;
       const double top = seat(c, "main", U, 0.0);
       wound(c, "edge", "torso", 0.03, top - 0.01, 4, U + 0.0002);
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const bool off = c.torn() && sgn > 0;
         const double end = off ? leg.m("knee", 0.04) : leg.m("ankle", -0.012);
         const Tube& tube = c.tube("leg", side);
@@ -501,7 +501,7 @@ void bring() {
       torsoStrokes(c, "ink", above(fit, 0.0004), {{t.m("waist", 0.08), t.m("waist", 0.04), 1.3, 0.6}}, {}, BACK);
       const Fit sl = fitted(c, O - 0.0008, {.tight = 0.004, .slack = 0.005});
       fittedSleeves(c, "main", arm.m("wrist", 0.004), sl, {.lip = 0.006, .ink = "ink", .neck = neck});
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube& tube = c.tube("arm", side);
         const double e = arm.m("elbow", 0.03), w = arm.m("wrist", -0.012), n = c.ragged() ? 5 : 7;
         for (int i = 0; i < n; i++) rivets(c, "buttons", tube, lerp(e, w, i / (n - 1)), {200 * DEG}, above(sl, 0.0016), 0.0034);
@@ -870,7 +870,7 @@ void bring() {
       bodice(c, "fur", coat.waist, neck, O + 0.006, V2{FRONT - 0.07, FRONT + 0.07}, 14, 3);
       skirt(c, "fur", shape.with({.theta = V2{FRONT - 0.07, FRONT + 0.07}, .cols = 3, .extra = 0.006, .lip = 0.003}));
       if (!c.torn()) skirt(c, "fur", shape.with({.range = V2{0.925, 1}, .extra = 0.007, .lip = 0.004}));
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const double w = arm.m("wrist", -0.012);
         band(c, "fur", c.tube("arm", side), w - 0.075 / AL, w + 0.004 / AL, coat.sl(0, w) + 0.002, 0.009);
       });

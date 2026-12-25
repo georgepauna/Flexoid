@@ -362,7 +362,7 @@ void bringLongToes() {
     .walks = {"gentry", "performer", "townsfolk"},
     .channels = {{"main", {.label = "Leather", .color = "#6a2430", .kind = "leather"}}, {"sole", {.label = "Sole", .color = "#3a2a20", .kind = "leather"}}, {"trim", {.label = "Strap & edge", .color = "#d2a94a", .kind = "leather"}}, {"metal", {.label = "Buckle", .color = "#c9b37a", .kind = "metal"}}, {"ink", inkAs("Cut work")}},
     .build = [](Ctx& c) {
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Shoe sh = shoe(c, side, sgn, POULAINE());
         upper(sh, "main", 34);
         sole(sh, "sole");
@@ -447,7 +447,7 @@ void bringSlashed() {
       fittedSleeves(c, "main", wrist, sl, {.neck = neck});
       struct Balloon { double from, to, big; int n; };
       const Balloon balloons[] = {{arm.m("shoulder", 0.012), arm.m("elbow", -0.04), 0.036, 9}, {arm.m("elbow", -0.03), arm.m("elbow", 0.1), 0.019, 7}};
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("arm", side);
         const char *ch = sgn > 0 ? "main" : "second", *other = sgn > 0 ? "second" : "main";
         for (int b = 0; b < 2; b++) {
@@ -485,7 +485,7 @@ void bringSlashed() {
       const double B = LAYER.bottom + 0.001, L = leg.length, top = seat(c, "main", B), knee = leg.m("knee", -0.045), a0 = leg.m("hip", 0.05), H = LAYER.under + 0.0024, low = footOfHose(c);
       const auto down = [=](double y) { return clamp(y / knee, 0, 1); };
       const auto swell = [=](double y) { return 0.021 * pow(max(0, sin(PI * pow(down(y), 0.85))), 0.6); };
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("leg", side);
         if (sgn > 0) {
           // paned: strips of cloth from the hip to the garter, the lining bagging between them
@@ -698,7 +698,7 @@ void bringHoopsAndTabard() {
       fittedSleeves(c, "panel", wrist, sl, {.ink = "ink", .neck = neck, .halves = Halves{"main", "main"}});
       const V2 round{-62 * DEG, 242 * DEG};
       const auto roll = [=](double k, double th) { return 0.019 * pow(max(0, sin(PI * k)), 0.6) * smoothstep(round[0], 0, th) * smoothstep(round[1], 180 * DEG, th); };
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube& tube = c.tube("arm", side);
         const double a0 = arm.m("shoulder", -0.012), a1 = arm.m("shoulder", 0.052);
         c.loft("main", tube, {.from = a0, .to = a1, .cols = 30, .steps = 7, .theta = round, .offset = [=](double k, double th, double tt) { return sl(th, tt) + 0.0022 + roll(k, th); }, .tear = false});
@@ -766,7 +766,7 @@ void bringHoopsAndTabard() {
       const double AL = arm.length, g = y.gap + 0.007 + (c.has("top", "ease") ? 0.012 : 0);
       const double start = arm.m("shoulder", -0.036), end = arm.m("elbow", 0.0), mid = 90 * DEG, W = 1.32;
       const auto o = [=](double k, double th) { return g + 0.018 * k + 0.003 * sin(th * 5) * k; };
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         if (c.torn() && sgn < 0) return;
         const Tube& tube = c.tube("arm", side);
         c.loft("main", tube, {.from = start, .to = end, .rows = 14, .cols = 20, .theta = V2{mid - W, mid + W}, .offset = o, .lipEnd = 0.004});

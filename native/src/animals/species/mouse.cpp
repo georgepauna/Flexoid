@@ -649,6 +649,7 @@ SpeciesDef mouse() {
     .sliders = RODENT_SLIDERS(),
     .options = {{"tail", {"Tail", {"long", "tuft", "bush", "stub"}}}, {"ears", {"Ears", {"round", "small", "petal"}}}, {"coat", {"Coat", {"smooth", "whorls"}}}},
     .patterns = {"wild", "plain", "hooded", "golden", "striped", "patched", "coarse"},
+    .shapedBy = {"pattern"},
     .colors = {{"coat", "#94806a"}, {"dark", "#4d4138"}, {"light", "#e9dfce"}, {"rust", "#b08657"}, {"skin", "#e3a698"}, {"tail", "#cf9a8c"}, {"eyes", "#1b1311"}, {"pupil", "#0d0a0a"}, {"nose", "#dc8f86"}, {"earIn", "#e6a99c"}, {"teeth", "#f0dcae"}, {"claws", "#efe0cf"}, {"mouth", "#a14a50"}, {"lips", "#7a4742"}, {"rim", "#33261f"}},
     .breeds = {
       {"house", {.label = "House mouse", .about = "Grey-brown, all ears and tail. Lives behind the skirting board."}},

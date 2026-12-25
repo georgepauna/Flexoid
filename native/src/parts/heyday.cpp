@@ -174,7 +174,7 @@ void bring() {
       };
       const auto rows = finer(leg, knee, 30, 0.14);
       trouserLegs(c, "main", end, [=](double, double th, double tt) { return off(th, tt); }, 0.006, rows);
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("leg", side);
         for (const double a : {FRONT, BACK}) {
           ridge(c, "main", tube, leg.m("hip", 0.06), end - 0.02 / L, a, 0.06, [=](double, double th, double tt) { return off(th, tt); }, 0.003, rows);
@@ -320,7 +320,7 @@ void bring() {
       fittedSleeves(c, "main", end, sl, {.ink = "ink", .neck = neck});
       cuffs(c, "third", end, sl(0, end) + 0.0005, 0.016, 0.002);
       struct Dyed { double y; const char* channel; };
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube& tube = c.tube("arm", side);
         const double A = tube.length;
         for (const Dyed& o : {Dyed{0.035, "fourth"}, Dyed{0.075, "second"}, Dyed{0.11, "third"}}) {
@@ -372,7 +372,7 @@ void bring() {
       const Fit sl = [=](double th, double tt) { return base(th, tt) + 0.008 * sin(PI * clamp((tt - bicep) / (w - bicep), 0, 1)) + 0.006 * smoothstep(w - 0.07 / AL, w - 0.03 / AL, tt) * (1 - smoothstep(w - 0.03 / AL, w - 0.006 / AL, tt)); };
       fittedSleeves(c, "main", w, sl, {.ink = "ink", .neck = neck});
       cuffs(c, "trim", w, sl(0, w) - 0.002, 0.026, 0.004);
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube& tube = c.tube("arm", side);
         const double a = arm.m("bicep", 0.01);
         const Off sewn = [=](double, double th, double tt) { return sl(th, tt) + 0.0016; };
@@ -401,7 +401,7 @@ void bring() {
         return B + 0.017 * pow(sin(PI * pow(k, 0.8) * 0.97), 0.7) * (1 + 0.14 * sin(th * 5 + k * 9)) + 0.009 * smoothstep(0.82, 0.9, k) * (1 - smoothstep(0.92, 0.985, k)) + (tt > 0 ? fold(th, tt) : 0);
       };
       trouserLegs(c, "main", end, [=](double, double th, double tt) { return off(th, tt); }, 0.004, finer(leg, knee, 28, 0.14));
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("leg", side);
         const double o = outer(sgn);
         const auto zig = [=](double tt) { return 0.17 * (2 * abs(mod((tt * L) / 0.13 + 50, 1) - 0.5) - 0.5); };
@@ -434,7 +434,7 @@ void bring() {
       const StrapLine line = strapLine(c, 0.125, 0.115, c.torn() ? 0.1 : 0.12, 1, 0.034);
       seat(c, "main", O, 0);
       bodice(c, "main", low, line, O);
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Line cut = [&leg, sgn](double th) { return leg.m("hip", 0.1 - 0.075 * max(0, sgn * cos(th)) + 0.02 * near(th, BACK, 1.2)); };
         const Tube& tube = c.tube("leg", side);
         c.loft("main", tube, {.from = 0, .to = cut, .rows = 24, .cols = 40, .offset = O, .lipEnd = 0.003});
@@ -462,7 +462,7 @@ void bring() {
     .build = [](Ctx& c) {
       const Tube& leg = c.t.legL;
       const double L = leg.length, B = max(0.0035, c.has("bottom") ? LAYER.bottom - 0.001 : 0) + (c.has("boots", "high") ? 0.02 : 0);
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("leg", side);
         const double a = leg.m("knee", c.ragged() && sgn < 0 ? 0.17 : 0.075), z = leg.m("ankle", 0.012), n = 7.5;
         const Fit S = [=](double th, double tt) {
@@ -518,7 +518,7 @@ void bring() {
       const Fit sl = [=](double th, double tt) { return base(th, tt) + 0.024 * smoothstep(el - 0.02 / AL, w - 0.085 / AL, tt) * (1 - smoothstep(w - 0.075 / AL, w - 0.05 / AL, tt)) * (1 + 0.12 * sin(th * 7)); };
       fittedSleeves(c, "main", w, sl, {.ink = "ink", .neck = neck});
       cuffs(c, "main", w, base(0, w) + 0.0008, 0.052, 0.003);
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube& tube = c.tube("arm", side);
         for (const double y : {0.014, 0.032}) {
           const Pt q = on(tube, w - y / AL, 200 * DEG, base(200 * DEG, w) + 0.004);
@@ -563,7 +563,7 @@ void bring() {
         return O + 0.004 + (0.022 * f + 0.085 * pow(f, 1.5) * near(th, 270 * DEG, 1.75)) * (1 + 0.1 * sin(th * 5 + 1) * f);
       };
       fittedSleeves(c, "main", el, sl, {.lip = 0.005, .ink = "ink", .neck = neck});
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         for (const double a : {236, 270, 304}) strokes(c, "ink", c.tube("arm", side), sl, {{arm.m("shoulder", 0.1), el - 0.012 / AL, (270 + (a - 270) * 0.6) * DEG, a * DEG}}, {.width = 0.0024});
       });
       // the hood: a V of its lining in front, a long bag of it down the back
@@ -756,7 +756,7 @@ void bring() {
       seat(c, "main", O, 0);
       bodice(c, "main", low, line, [=](double, double th, double tt) { return fit(th, tt); });
       trouserLegs(c, "main", end, O, 0.003, finer(leg, leg.m("hip", 0.05), 26, 0.12));
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("leg", side);
         const double o = outer(sgn);
         band(c, "trim", tube, end - 0.014 / LL, end + 0.002 / LL, O, 0.0018, {.tear = false});
@@ -812,7 +812,7 @@ void bring() {
       const double end = arm.m("bicep", 0.03);
       const Fit sl = fitted(c, O - 0.001, {.tight = 0.005, .slack = 0.002});
       fittedSleeves(c, "main", end, sl, {.ink = "ink", .neck = neck});
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube& tube = c.tube("arm", side);
         for (int i = 0; i < 5; i++) {
           const double a = 90 * DEG + (i / 5.0) * TAU;
@@ -902,7 +902,7 @@ void bring() {
       const Tube& arm = c.t.armL;
       const double g = (c.has("top", "sleeves") ? topLayer(c) : 0.003) + 0.003;
       const char* const colours[] = {"main", "second", "third"};
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("arm", side);
         const int n = (sgn > 0 ? 5 : 3) - (c.ragged() ? 1 : 0);
         for (int i = 0; i < n; i++) {
@@ -1065,7 +1065,7 @@ void bring() {
       const Dims& d = c.d;
       const double hs = d.handLen / 0.172;
       struct Finger { double z, x, r; };
-      c.sides([&](Side, double sgn, auto bone) {
+      c.sides([&](Side, double sgn, SideBone bone) {
         const Skin &hand = c.rigid(bone("Hand")), &fingers = c.rigid(bone("MiddleProximal")), &thumb = c.rigid(bone("ThumbProximal"));
         const auto at = [&](double x, double y, double z) { return V3{(d.wristX + x * hs) * sgn, d.shoulderY + y * hs, z * hs}; };
         ball(c.m("main"), xf(at(0.055, 0, 0), {0, 0, 0}, {0.072 * hs, 0.044 * hs, 0.062 * hs}), hand, {.rows = 12, .cols = 20});
@@ -1094,7 +1094,7 @@ void bring() {
       struct Toe { double dx, r; };
       // flat where it stands
       const auto flat = [](double low) { return [=](Vec3& q) { if (q.y < low) q.y = low; }; };
-      c.sides([&](Side, double sgn, auto bone) {
+      c.sides([&](Side, double sgn, SideBone bone) {
         const Skin &foot = c.rigid(bone("Foot")), &toes = c.rigid(bone("Toes"));
         const double x0 = sgn * d.hipX;
         const auto P = [&](double dx, double y, double z) { return V3{x0 + dx * k * sgn, y * k, z * k}; };
@@ -1130,7 +1130,7 @@ void bring() {
       const double w = arm.m("wrist", 0.035);
       const Fit sl = [=, root = arm.m("shoulder", 0.02), el = arm.m("elbow")](double th, double tt) { return O - 0.002 + 0.012 + 0.075 * smoothstep(root, el, tt) * near(th, 270 * DEG, 1.35) + 0.014 * smoothstep(el, w, tt); };
       fittedSleeves(c, "main", w, sl, {.lip = 0.005, .neck = neck});
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         for (const double a : {215, 250, 290, 325}) strokes(c, "ink", c.tube("arm", side), sl, {{arm.m("shoulder", 0.07), w - 0.02 / AL, (a < 270 ? 232 : 308) * DEG, a * DEG}}, {.width = 0.0026});
       });
       for (const double x : {-0.9, -0.35, 0.35, 0.9})

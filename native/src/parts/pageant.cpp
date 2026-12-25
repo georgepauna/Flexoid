@@ -162,7 +162,7 @@ void bringStage() {
       skirtLines(c, "ink", shape, {BACK}, {0.04, 1}, 0.012);
       for (const double s : {1, -1}) button(c, "buttons", hem + 0.014 / L, BACK + s * 0.17, O + 0.003, 0.008);
       // cuffs, and a bow at the throat
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube& tube = c.tube("arm", side);
         const double w = arm.m("wrist", -0.01);
         band(c, "trim", tube, w - 0.1 / AL, w + 0.002 / AL, O - 0.0036, 0.0042);
@@ -178,7 +178,7 @@ void bringStage() {
         ball(c.m("tie"), facing(n.p.clone().addScaledVector(n.n, 0.004), n.n, {0.008, 0.01, 0.007}), sn, {.rows = 4, .cols = 8});
       }
       // epaulettes: a board on each shoulder with a fringe round its outer end
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         if (c.torn() && sgn < 0) return;
         const Tube& tube = c.tube("arm", side);
         const double a0 = arm.m("shoulder", 0.012), g = O + 0.004, up = 90 * DEG;
@@ -253,7 +253,7 @@ void bringStage() {
     .walks = {"performer"},
     .channels = {{"main", {.label = "Satin", .color = "#efb9bd"}}, {"sole", {.label = "Sole", .color = "#c9a98e", .kind = "leather"}}, {"ribbon", {.label = "Ribbons", .color = "#f3c9cb"}}},
     .build = [](Ctx& c) {
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Shoe sh = shoe(c, side, sgn, POINTE());
         upper(sh, "main", 26);
         sole(sh, "sole");
@@ -318,7 +318,7 @@ void bringGifts() {
       const double w = arm.m("wrist", -0.012);
       const Fit sl = fitted(c, O - 0.002, {.tight = 0.006, .slack = 0.012, .folds = 0.004});
       fittedSleeves(c, "main", w, sl, {.ink = "ink", .neck = neck});
-      c.sides([&](Side side, double, auto) { furRound(c, "fur", c.tube("arm", side), w - 0.05 / AL, w + 0.008 / AL, [=](double th, double tt) { return sl(th, tt) - 0.001; }, 0.016); });
+      c.sides([&](Side side, double, SideBone) { furRound(c, "fur", c.tube("arm", side), w - 0.05 / AL, w + 0.008 / AL, [=](double th, double tt) { return sl(th, tt) - 0.001; }, 0.016); });
     },
     .covers = [](Ctx& c) { return all(torsoCover(c, c.t.torso.m("hips", -0.05), c.t.torso.m("neckBase", -0.004)), armCover(c.t.armL.m("wrist", -0.014))); },
   });
@@ -418,7 +418,7 @@ void bringBones() {
       const double w = arm.m("wrist", -0.006);
       const Fit sl = fitted(c, O, {.tight = 0.0006, .slack = 0.0004});
       fittedSleeves(c, "main", w, sl, {.lip = 0.002, .neck = neck});
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube& tube = c.tube("arm", side);
         const double out = 60 * DEG, el = arm.m("elbow");
         const auto knob = [&](double y, double x, double r) {
@@ -448,7 +448,7 @@ void bringBones() {
       const double O = LAYER.under + 0.001, LL = leg.length, end = leg.m("ankle", 0.012), knee = leg.m("knee");
       seat(c, "main", O, 0);
       trouserLegs(c, "main", end, O, 0.002, finer(leg, knee, 26, 0.14), c.torn());
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("leg", side);
         const double mid = FRONT - (outer(sgn) == 0 ? 0.12 : -0.12);
         const auto bone = [&](double y0, double y1, double x, double r, double bow = 0) { piping(c, "bone", tube, [&](double f) { return V2{lerp(y0, y1, f), mid + x + bow * sin(PI * f)}; }, O - r * 0.95, r * 1.7, 16, 8); };
@@ -604,7 +604,7 @@ void bringStraw() {
     .build = [](Ctx& c) {
       const Tube& arm = c.t.armL;
       const double AL = arm.length, w = arm.m("wrist", -0.03), g = (c.has("top", "thicksleeves") ? LAYER.outer + 0.004 : c.has("top", "sleeves") || c.has("top", "sleeved") ? LAYER.top + 0.006 : LAYER.under) + 0.002;
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube& tube = c.tube("arm", side);
         const Skin& hold = c.rigid(side == Side::L ? LeftLowerArm : RightLowerArm);
         band(c, "main", tube, w - 0.012 / AL, w + 0.014 / AL, g, 0.0055, {.steps = 4, .tear = false});

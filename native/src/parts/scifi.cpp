@@ -301,7 +301,7 @@ void bringTops() {
       const double sh = arm.m("shoulder");
       const double el = arm.m("elbow");
       const double wr = arm.m("wrist", -0.012);
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("arm", side);
         c.loft("main", tube, {.from = 0, .to = sh + 0.02 / AL, .rows = 24, .offset = S - 0.002, .lipEnd = 0.007});
         bellows(c, "joint", tube, sh + 0.012 / AL, sh + 0.072 / AL, S - 0.007, 0.0075, 0.015);
@@ -377,7 +377,7 @@ void bringTops() {
       const double wrist = arm.m("wrist", -0.01);
       const Fit sl = fitted(c, O + 0.0005, {.tight = 0.0048, .slack = 0.0006});
       fittedSleeves(c, "main", wrist, sl, {.lip = 0.004, .neck = neck});
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube& tube = c.tube("arm", side);
         const double el = arm.m("elbow");
         // a stripe along the top of the arm with a lit edge, flex ribbing behind the elbow, drawn seams
@@ -494,7 +494,7 @@ void bringTops() {
       const double r = arm.ring(arm.m("shoulder")).r[2];
       const double G = LAYER.top + 0.004;
       const double el = arm.m("elbow");
-      c.sides([&](Side side, double sgn, auto bone) {
+      c.sides([&](Side side, double sgn, SideBone bone) {
         const Tube& tube = c.tube("arm", side);
         bellows(c, "under", tube, el - 0.036 / AL, el + 0.036 / AL, [=](double th, double tt) { return usl(th, tt) + 0.0004; }, 0.0032, 0.012);
         const bool gone = sgn < 0 && lost(c, 4, 0.6);
@@ -596,7 +596,7 @@ void bringTops() {
       fittedSleeves(c, "main", wrist, sl, {.ink = "ink", .neck = line});
       if (!c.ragged()) cuffs(c, "panel", wrist, sl(0, wrist) - 0.001, 0.036, 0.0055);
       const double el = arm.m("elbow");
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("arm", side);
         // padded shoulders, ribbed across; flex ribbing behind the elbows; a strip of light round the upper arm
         bellows(c, "panel", tube, arm.m("shoulder", -0.022), arm.m("shoulder", 0.086), [=](double a, double tt) { return sl(a, tt) + 0.001; }, 0.0062, 0.027, {.cols = 10, .theta = V2{8 * DEG, 172 * DEG}});
@@ -714,7 +714,7 @@ void bringTops() {
       const Fit sl = fitted(c, O - 0.0005, {.tight = 0.003, .slack = 0.005, .folds = 0.0035});
       fittedSleeves(c, "main", wrist, sl, {.ink = "ink", .neck = neck});
       if (!c.ragged()) cuffs(c, "pocket", wrist, sl(0, wrist) - 0.0012, 0.034, 0.0042);
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("arm", side);
         const Off sf = [=](double, double th, double tt) { return sl(th, tt); };
         if (sgn > 0) {
@@ -777,7 +777,7 @@ void bringLegs() {
       const double k1 = knee + 0.058 / L;
       const double end = leg.m("ankle", -0.03);
       const bool tuck = c.has("boots", "tall") && !overBoots(c);
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("leg", side);
         const double inner = legAng(sgn, PI);
         const auto slim = [=](double th) { return 1 - 0.5 * near(th, inner, 1.2); };
@@ -835,7 +835,7 @@ void bringLegs() {
       lines(c, "ink", "torso", O + 0.0006, {{t.m("crotch", 0.03), top - 0.032, FRONT, FRONT}, {t.m("crotch", 0.03), top - 0.032, BACK, BACK}}, 0.0015);
       torsoStrokes(c, "ink", O + 0.0006, {{top - 0.034, t.m("crotch", 0.045), 0.75, 0.3}}, {.width = 0.0015, .taper = false});
       const double knee = leg.m("knee");
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("leg", side);
         const double o = legAng(sgn, 0);
         // a contrast panel down the outside with a lit edge, hard pads on the knees, flex ribbing behind them
@@ -895,7 +895,7 @@ void bringLegs() {
       const double end = arm.m("wrist", 0.012);
       const Fit sl = fitted(c, O, {.tight = 0.002, .slack = 0.002});
       fittedSleeves(c, "main", end, sl, {.lip = 0.003, .neck = neck});
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube& tube = c.tube("arm", side);
         // a pad on the shoulder, ribbing in the crook of the elbow, a tube down the outside of the arm, a sealed cuff
         panel(c, "panel", tube, arm.m("shoulder", 0.025), arm.m("bicep", -0.005), 20 * DEG, 160 * DEG, sl, {.thick = 0.004, .bevel = 0.008, .rows = 4, .cols = 6});
@@ -925,7 +925,7 @@ void bringLegs() {
       trouserLegs(c, "main", end, O, 0.004);
       band(c, "panel", "torso", top - 0.03, top - 0.002, O, 0.003);
       lines(c, "ink", "torso", O + 0.0006, {{t.m("crotch", 0.03), top - 0.032, FRONT, FRONT}, {t.m("crotch", 0.03), top - 0.032, BACK, BACK}}, 0.0015);
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("leg", side);
         const double o = legAng(sgn, 0);
         panel(c, "panel", tube, knee - 0.05 / L, knee + 0.055 / L, FRONT - 0.65, FRONT + 0.65, O, {.thick = 0.005, .bevel = 0.007, .rows = 6, .cols = 6});
@@ -976,7 +976,7 @@ void bringLegs() {
       if (!lost(c, 21, 0.4)) panel(c, "main", "torso", t.m("crotch", 0.05), top - 0.04, BACK - 0.62, BACK + 0.62, U, {.thick = 0.007, .bevel = 0.008, .rows = 4, .cols = 8});
       lines(c, "ink", "torso", U + 0.0088, {{g0 + 0.012 / TL, top - 0.05, FRONT, FRONT}});
       const double knee = leg.m("knee");
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("leg", side);
         const double o = legAng(sgn, 0);
         bellows(c, "under", tube, knee - 0.05 / L, knee + 0.05 / L, U + 0.0003, 0.0034, 0.013);
@@ -1050,7 +1050,7 @@ void bringLegs() {
       };
       trouserLegs(c, "main", end, loose, 0.006, finer(leg, knee, 26, 0.14));
       const Str g = lit(c, "panel");
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("leg", side);
         const Gap fit = [=](double th, double tt) { return loose(tt / end, th, tt, sgn); };
         const double o = legAng(sgn, 0);
@@ -1130,7 +1130,7 @@ void bringBoots() {
     },
     .build = [](Ctx& c) {
       const BootSpec s = magSpec(c);
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Shoe sh = shoe(c, side, sgn, s);
         const double ft = sh.ft;
         upper(sh, "main", 19);
@@ -1169,7 +1169,7 @@ void bringBoots() {
     },
     .build = [](Ctx& c) {
       const BootSpec s = sabatonSpec(c);
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Shoe sh = shoe(c, side, sgn, s);
         const Tube& leg = sh.leg;
         // three broad lames over the foot and a hard toe
@@ -1208,7 +1208,7 @@ void bringBoots() {
       {"glow", GLOW},
     },
     .build = [](Ctx& c) {
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Shoe sh = shoe(c, side, sgn, RUNNER());
         const double ft = sh.ft;
         upper(sh, "main");
@@ -1827,7 +1827,7 @@ void bringShoulders() {
       const Tube& t = c.t.torso;
       const double g = armGap(c) + 0.002;
       const double UP = 90 * DEG;
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("arm", side);
         const double AL = tube.length;
         const double t0 = arm.m("shoulder", -0.052);
@@ -1871,7 +1871,7 @@ void bringShoulders() {
       const Tube& arm = c.t.armL;
       const double G = topLayer(c);
       const double R = arm.ring(arm.m("shoulder")).r[2] + G + 0.02;
-      c.sides([&](Side side, double sgn, auto bone) {
+      c.sides([&](Side side, double sgn, SideBone bone) {
         const Tube& tube = c.tube("arm", side);
         const Skin skin = mixSkin({{bone("Deltoid"), 0.5}, {bone("Shoulder"), 0.5}});
         // a lame on the arm under each pad, then the pad itself: a rib over the top and a light let into its face
@@ -2619,7 +2619,7 @@ void bringGloves() {
     },
     .build = [](Ctx& c) {
       const double hs = handScale(c);
-      c.sides([&](Side side, double sgn, auto bone) {
+      c.sides([&](Side side, double sgn, SideBone bone) {
         const Tube& arm = c.tube("arm", side);
         const Tube& h = c.tube("hand", side);
         const double L = arm.length;
@@ -2665,7 +2665,7 @@ void bringGloves() {
     },
     .build = [](Ctx& c) {
       const double hs = handScale(c);
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& arm = c.tube("arm", side);
         const Tube& h = c.tube("hand", side);
         // padded: thicker than a fitted glove everywhere
@@ -2703,7 +2703,7 @@ void bringGloves() {
     },
     .build = [](Ctx& c) {
       const double hs = handScale(c);
-      c.sides([&](Side side, double sgn, auto bone) {
+      c.sides([&](Side side, double sgn, SideBone bone) {
         const Tube& arm = c.tube("arm", side);
         const Tube& h = c.tube("hand", side);
         const Skin& hb = c.rigid(bone("Hand"));
@@ -2751,7 +2751,7 @@ void bringGloves() {
     },
     .build = [](Ctx& c) {
       const double hs = handScale(c);
-      c.sides([&](Side side, double sgn, auto bone) {
+      c.sides([&](Side side, double sgn, SideBone bone) {
         const Tube& arm = c.tube("arm", side);
         const Tube& h = c.tube("hand", side);
         if (side == Side::L) {
@@ -3114,7 +3114,7 @@ void bringLimbs() {
       const Tube& arm = c.t.armL;
       const double AL = arm.length;
       const double el = arm.m("elbow");
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("arm", side);
         const double GU = armOver(c);
         const double GF = armOver(c, true);
@@ -3184,7 +3184,7 @@ void bringLimbs() {
       const Tube& leg = c.t.legL;
       const double L = leg.length;
       const double knee = leg.m("knee");
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("leg", side);
         const double o = legAng(sgn, 0);
         const double GU = legOver(c);
@@ -3214,7 +3214,7 @@ void bringLimbs() {
     .build = [](Ctx& c) {
       const Tube& leg = c.t.legL;
       const double L = leg.length;
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("leg", side);
         const double G = legOver(c, true);
         const double t0 = leg.m("knee", 0.09);

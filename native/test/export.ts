@@ -12,16 +12,18 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
-import { AnimationClip, type Color, Group, type Mesh, type Object3D, QuaternionKeyframeTrack, VectorKeyframeTrack } from 'three';
+import { AnimationClip, type Color, Group, type Mesh, type MeshStandardMaterial, type Object3D, QuaternionKeyframeTrack, VectorKeyframeTrack } from 'three';
 import '../../src/node';
 import '../../src/animals/species';
+import '../../src/animals/wardrobe';
 import { type Data, hash } from '../../scripts/dev/hash';
-import { exportClips, exportGLTF, type ExportOptions, Flexoid, type FlexoidConfig, makeProp, PRESETS, PROP_IDS } from '../../src';
+import { exportClips, exportGLTF, type ExportOptions, Flexoid, type FlexoidConfig, makeProp, PRESETS, PROP_IDS, propHandling } from '../../src';
 import { Animal } from '../../src/animals/Animal';
 import { exportAnimal } from '../../src/animals/export';
 import type { AnimalConfig } from '../../src/animals/types';
 import { PropPack, propPackData } from '../../src/game/props';
 import { Hologram } from '../../src/hologram';
+import { handled, handledAs, HANDLED_KINDS } from '../../src/handling';
 import type { HoldOptions } from '../../src/hold';
 
 // A relief on a mesh without tangents (real cloth, once its meshes are merged) is turned about by three.js on a canvas it draws it
@@ -55,6 +57,14 @@ function read(file: ArrayBuffer | object): Piece[] {
   const parts = Array.from({ length: Math.ceil(numbers.length / MOST) || 1 }, (_, i): Piece => [`numbers${i || ''}`, hash(...numbers.slice(i * MOST, (i + 1) * MOST))]);
   return [['json', hash(text)], ...parts, ['pictures', hash(...pictures)], ['file', hash(new Uint8Array(file))]];
 }
+/** Things that say how they are taken: what the library knows of its own, each kind of `handledAs`, and what a game lays over it. */
+const HANDLED: [what: string, make: () => Object3D][] = [
+  ...(['cup', 'sack', 'basketball'] as const).map((id): [string, () => Object3D] => [id, () => handled(makeProp(id), propHandling(id)!)]),
+  ...HANDLED_KINDS.map((kind): [string, () => Object3D] => [`as a ${kind}`, () => handledAs(makeProp('book'), kind)]),
+  ['as a square box', () => handledAs(makeProp('book'), 'box', { at: [0, 0.1, 0], size: [0.08, 0.2, 0.08] })],
+  ['as a long box', () => handledAs(makeProp('book'), 'box', { size: [0.2, 0.1, 0.06] })],
+  ['as a seat', () => handledAs(makeProp('book'), 'box', undefined, { mass: 4.5, lies: { flat: { base: [0, 0.1, 0], up: [0, 0, 1] } }, spots: { clasp: [0, 0.2, 0.1] }, seats: [{ at: [0, 0.45, 0] }, { at: [0.5, 0.45, 0], turn: 90, tuck: 0.2 }] })],
+];
 /** Everything about an object that an export moves for a while. */
 function state(root: Object3D): Data[] {
   const all: Data[] = [root.parent?.name ?? 'nowhere'];
@@ -135,7 +145,7 @@ const looks = (): Look[] => [
   { who: 'left hand', make: holder(8), as: (['lantern', 'pistol', 'bow', 'book', 'whip', 'umbrella', 'carbine'] as const).map((id) => [id, PLAIN, (f) => take(f, f.prop(id, { mirror: true }), 'L')]) },
   { who: 'made alone', make: holder(9), as: [['hammer', PLAIN, (f) => take(f, makeProp('hammer'), 'R', { fingers: 'pinch' })], ['book', PLAIN, (f) => take(f, makeProp('book', { hand: 0.8, colors: { main: '#335577' } }), 'L')]] },
   // (a thing says how it is taken, and the file says it after it)
-  { who: 'handled', make: holder(11), as: (['sword', 'bucket', 'rifle', 'crate', 'ladder', 'book'] as const).map((id) => [id, PLAIN, (f) => { const thing = makeProp(id); setHandling(thing, propHandling(id)!); take(f, thing); }]) },
+  { who: 'handled', make: holder(11), as: HANDLED.map(([what, make]) => [what, PLAIN, (f) => take(f, make())]) },
   // (in C++ the pack's `GameData` is lent to the export, which has the colours and pictures of its things)
   { who: 'packed', make: holder(10), as: ['lantern', 'knife', 'carbine', 'whip', 'book', 'red'].map((key, i) => [key, PLAIN, (f) => take(f, pack().make(key, { mirror: i % 2 === 1 })!, i % 2 ? 'L' : 'R')]) },
 ];

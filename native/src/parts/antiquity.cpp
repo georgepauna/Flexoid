@@ -212,7 +212,7 @@ void bringShoes() {
     .walks = {"gentry", "guard", "townsfolk", "traveller", "learned", "performer", "rogue"},
     .channels = {{"main", {.label = "Leather", .color = "#b5702f", .kind = "leather"}}, {"sole", {.label = "Sole", .color = "#4d3420", .kind = "leather"}}, {"strap", {.label = "Straps", .color = "#6a2f2a", .kind = "leather"}}, {"metal", {.label = "Knobs", .color = "#c9a44a", .kind = "metal"}}, {"ink", INK}},
     .build = [](Ctx& c) {
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Shoe sh = shoe(c, side, sgn, PERSIAN());
         upper(sh, "main", 30);
         sole(sh, "sole");
@@ -295,7 +295,7 @@ void bringCoats() {
       const double end = arm.m("wrist", 0.004);
       const Fit sl = fitted(c, O - 0.002, {.tight = 0.003, .slack = 0.006, .folds = 0.004});
       fittedSleeves(c, "main", end, sl, {.ink = "ink", .neck = neck});
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube& tube = c.tube("arm", side);
         if (!c.ragged()) band(c, "edge", tube, end - 0.03 / AL, end + 0.001 / AL, sl(0, end) + 0.0002, 0.0026);
         const double b = arm.m("bicep", 0.0);

@@ -145,7 +145,7 @@ void bring() {
       const double end = c.t.armL.m("bicep", 0.04);
       const Fit sl = fitted(c, O, {.tight = 0.005, .slack = 0.004});
       fittedSleeves(c, "main", end, sl, {.lip = 0.007, .ink = "ink", .neck = neck});
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube& arm = c.tube("arm", side);
         const double AL = arm.length;
         c.loft("fur", arm, {.from = end - 0.03 / AL, .to = end + 0.008 / AL, .cols = 16, .steps = 4, .offset = [=](double k, double th) { return sl(th, end) + (0.006 + 0.005 * noise1(th * 6)) * sqrt(max(0, sin(PI * k))); }});
@@ -233,7 +233,7 @@ void bring() {
         return B + 0.004 * smoothstep(0.04, 0.3, k) * (1 - 0.6 * smoothstep(0.55, 0.75, k)) + (t > 0 ? fold(th, t) : 0);
       };
       trouserLegs(c, "main", end, [=](double, double th, double t) { return off(th, t); }, 0.006, finer(leg, knee, 26, 0.14));
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("leg", side);
         ridge(c, "main", tube, leg.m("hip", 0.03), end, outer(sgn), 0.08, [=](double, double th, double t) { return off(th, t); }, 0.0024, 26);
         // thongs crossed down the shin
@@ -261,7 +261,7 @@ void bring() {
     .walks = {"labourer", "townsfolk", "learned", "gentry", "guard", "rogue", "traveller", "performer"},
     .channels = {{"main", HIDE}, {"fur", FUR}, {"sole", {.label = "Sole", .color = "#4a3a2a", .kind = "leather"}}, {"strap", THONG}},
     .build = [](Ctx& c) {
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Shoe sh = shoe(c, side, sgn, HIDEBOOT());
         const Tube* leg = &sh.leg;
         const double top = HIDEBOOT().top;
@@ -365,7 +365,7 @@ void bring() {
     .build = [](Ctx& c) {
       const double hs = handScale(c);
       const double base = sleeveGap(c) + PALM;
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube &h = c.tube("hand", side), &arm = c.tube("arm", side);
         c.loft("main", h, {.from = 0, .to = h.m("knuckles", -0.006 * hs), .rows = 24, .offset = [](double k, double th) { return PALM + 0.0008 * sin(k * 22 + th); }, .lipEnd = 0.003});
         for (const double m : {0.018, 0.05}) band(c, "strap", h, h.m("wrist", m * hs), h.m("wrist", (m + 0.007) * hs), PALM + 0.0008, 0.0014);

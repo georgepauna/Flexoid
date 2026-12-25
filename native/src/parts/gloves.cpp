@@ -231,7 +231,7 @@ void bring() {
     },
     .build = [](Ctx& c) {
       const double hs = handScale(c);
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& arm = c.tube("arm", side);
         const Tube& h = c.tube("hand", side);
         hand(c, "main", side, sgn);
@@ -262,7 +262,7 @@ void bring() {
     },
     .build = [](Ctx& c) {
       const double len = longLen(c);
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& arm = c.tube("arm", side);
         hand(c, "main", side, sgn, PALM - 0.0008, GROW - 0.0006);
         fingerSeams(c, "main", sgn, GROW - 0.0006);
@@ -301,7 +301,7 @@ void bring() {
     .build = [](Ctx& c) {
       const double hs = handScale(c);
       const double len = gauntletLen(c);
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& arm = c.tube("arm", side);
         const Tube& h = c.tube("hand", side);
         const double L = arm.length;
@@ -380,7 +380,7 @@ void bring() {
     },
     .build = [](Ctx& c) {
       const double hs = handScale(c);
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& h = c.tube("hand", side);
         const Tube& arm = c.tube("arm", side);
         const Skin& hb = c.rigid(sideBone(side, "Hand"));
@@ -430,7 +430,7 @@ void bring() {
     .build = [](Ctx& c) {
       const double hs = handScale(c);
       const auto& d = c.d;
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& arm = c.tube("arm", side);
         const Tube& h = c.tube("hand", side);
         const double off = 0.0075;
@@ -498,7 +498,7 @@ void bring() {
     .build = [](Ctx& c) {
       const double hs = handScale(c);
       const auto& d = c.d;
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& arm = c.tube("arm", side);
         const Skin& hb = c.rigid(sideBone(side, "Hand"));
         // the fist: padded over the knuckles, flatter underneath, narrowing to the wrist
@@ -561,7 +561,7 @@ void bring() {
       const BracerSpan s = bracerSpan(c);
       // worn over a shirt sleeve, or snug on a bare forearm
       const double base = max(0.008, sleeveGap(c) + 0.007);
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube& arm = c.tube("arm", side);
         const double t0 = arm.m("wrist", -s.len);
         const double t1 = arm.m("wrist", -s.end);

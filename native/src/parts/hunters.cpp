@@ -195,7 +195,7 @@ void worn() {
         blob(0.0365, 0.008, 0.0105, 0.0085, 0.02);
       }
       // the limbs
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const TubeName A = side == Side::L ? TubeName::armL : TubeName::armR, G = side == Side::L ? TubeName::legL : TubeName::legR;
         for (const int k : {0, 1}) for (int i = 0; i < 4; i++) {
           if (c.ragged() && c.rand(i + k * 5) < 0.35) continue;
@@ -315,7 +315,7 @@ void worn() {
     .build = [](Ctx& c) {
       const Tube& arm = c.t.armL;
       const double AL = arm.length, g = armGapH(c, true) + 0.0055;
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("arm", side);
         const double at = arm.m("wrist", -0.04), half = 0.021 / AL;
         const Skin s = skinAt(tube, at);
@@ -357,7 +357,7 @@ void worn() {
     .build = [](Ctx& c) {
       const Tube& arm = c.t.armL;
       const double AL = arm.length, u = armGap(c) + 0.0015, w = armGapH(c, true) + 0.0012;
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("arm", side);
         const double b = arm.m("bicep", 0.0);
         const Skin s = skinAt(tube, b);

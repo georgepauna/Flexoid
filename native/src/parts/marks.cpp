@@ -104,7 +104,7 @@ void seams(Ctx& c, const Str& channel) {
     {t.m("hips", 0.035), t.m("hips", -0.07), FRONT - 1.15, FRONT - 0.5},
     {t.m("hips", 0.035), t.m("hips", -0.07), FRONT + 1.15, FRONT + 0.5},
   });
-  c.sides([&](Side side, double, auto) {
+  c.sides([&](Side side, double, SideBone) {
     const TubeName A = side == Side::L ? TubeName::armL : TubeName::armR, G = side == Side::L ? TubeName::legL : TubeName::legR;
     skinLines(c, channel, A, {ring(arm.m("shoulder", 0.045)), ring(arm.m("elbow", -0.022)), ring(arm.m("elbow", 0.026)), ring(arm.m("wrist", -0.022)), {arm.m("shoulder", 0.045), arm.m("elbow", -0.022), 90 * DEG, 90 * DEG}});
     skinLines(c, channel, G, {ring(leg.m("thigh", -0.06)), ring(leg.m("knee", -0.04)), ring(leg.m("knee", 0.045)), ring(leg.m("ankle", -0.05)), {leg.m("knee", 0.045), leg.m("ankle", -0.05), FRONT, FRONT}});
@@ -145,7 +145,7 @@ void bring() {
         skinLines(c, "main", tube, {ring(lerp(a, b, 0.34)), ring(lerp(a, b, 0.66))}, 0.0016);
       };
       band(TubeName::torso, t.m("waist", -0.028), t.m("waist", 0.02), 48);
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const TubeName A = side == Side::L ? TubeName::armL : TubeName::armR, G = side == Side::L ? TubeName::legL : TubeName::legR;
         band(A, arm.m("elbow", -0.022), arm.m("elbow", 0.026), 20);
         band(A, arm.m("wrist", -0.04), arm.m("wrist", -0.022), 16);
@@ -177,7 +177,7 @@ void bring() {
         skinPatch(c, "main", TubeName::torso, lean(-0.04), lean(-0.02), cheek(0.25, 0.7), 8);
       }
       skinPatch(c, "main", TubeName::head, br + 0.012 / H, br + 0.05 / H, {FRONT - 0.07, FRONT + 0.07}, 3);
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         for (const double x : {0.0, 0.036}) skinPatch(c, "main", side == Side::L ? TubeName::armL : TubeName::armR, arm.m("bicep", x - 0.011), arm.m("bicep", x + 0.011), {0, TAU}, 20);
       });
     },

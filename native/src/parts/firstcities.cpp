@@ -142,7 +142,7 @@ void bringDress() {
       const double end = arm.m("bicep", 0.02);
       const Fit sl = fitted(c, O - 0.001, {.tight = 0.003, .slack = 0.006, .folds = 0.002});
       fittedSleeves(c, "main", end, sl, {.ink = "ink", .neck = neck});
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube& tube = c.tube("arm", side);
         band(c, "trim", tube, end - 0.022 / AL, end + 0.002 / AL, sl(0, end) + 0.0002, 0.0024);
         if (c.torn()) return;
@@ -210,7 +210,7 @@ void bringDress() {
       const double end = arm.m("bicep", 0.04);
       const Fit sl = fitted(c, S, {.tight = 0.003, .slack = 0.005, .folds = 0.002});
       fittedSleeves(c, "under", end, sl, {.ink = "ink", .neck = nk});
-      c.sides([&](Side side, double, auto) { band(c, "trim", c.tube("arm", side), end - 0.02 / AL, end + 0.002 / AL, sl(0, end) + 0.0002, 0.002); });
+      c.sides([&](Side side, double, SideBone) { band(c, "trim", c.tube("arm", side), end - 0.02 / AL, end + 0.002 / AL, sl(0, end) + 0.0002, 0.002); });
       const SkirtOpts shape = ownThigh({.top = t.sOf(waist), .hem = c.torn() ? 0.34 : 0.1, .offset = O, .flare = 0.1, .rows = 24, .cols = 66, .bloom = 0.004, .clear = 0.02, .seat = 0.07, .sewn = [&c](const Sewn& at) {
         // the border climbs it in a spiral, twice round, with its fringe
         const double step = TAU / c.n(66), a = round((FRONT + 1.1) / step) * step;
@@ -284,7 +284,7 @@ void bringDress() {
       const double end = arm.m("bicep", 0.0), e2 = arm.m("elbow", -0.02);
       const Fit us = fitted(c, LAYER.top - 0.001, {.tight = 0.003, .slack = 0.006, .folds = 0.003}), sl = fitted(c, O - 0.001, {.tight = 0.003, .slack = 0.002});
       fittedSleeves(c, "lace", end, sl, {.lip = 0.007, .neck = neck});
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("arm", side);
         c.loft("under", tube, {.from = end - 0.03 / AL, .to = e2, .rows = 10, .offset = over(us), .lipEnd = 0.005});
         band(c, "fringe", tube, e2 - 0.018 / AL, e2 + 0.001 / AL, us(0, e2) + 0.0002, 0.002);
@@ -474,7 +474,7 @@ void bringLegs() {
     .walks = {"townsfolk", "learned", "gentry", "guard", "labourer", "traveller", "performer", "rogue"},
     .channels = {{"main", {.label = "Heel cup", .color = "#8a3a2a", .kind = "leather"}}, {"sole", {.label = "Sole", .color = "#6a4a2c", .kind = "leather"}}, {"second", {.label = "Second colour", .color = "#2f4f7a", .kind = "leather"}}, {"cord", {.label = "Cord", .color = "#d9c08a"}}},
     .build = [](Ctx& c) {
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Shoe sh = shoe(c, side, sgn, HEEL);
         const double H = HEEL.sole, k = sh.ft, toe = sgn > 0 ? 180 - 63 : 63;
         const Skin &hb = c.rigid(sh.footBone), &tb = c.rigid(side == Side::L ? LeftToes : RightToes);
@@ -525,7 +525,7 @@ void bringLegs() {
       {"tongue", {.label = "Tongue", .color = "#8a5a38", .kind = "leather"}},
     },
     .build = [](Ctx& c) {
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const double top = LACED.top;
         const Shoe sh = shoe(c, side, sgn, LACED);
         upper(sh, "main", 28);
@@ -899,7 +899,7 @@ void bringGear() {
     .build = [](Ctx& c) {
       const Tube& arm = c.t.armL;
       const double AL = arm.length, w = armGapH(c, true) + 0.002, u = armGap(c) + 0.0048;
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("arm", side);
         const double y = arm.m("wrist", -0.024), b = arm.m("bicep", 0.004);
         band(c, "main", tube, y - 0.0105 / AL, y + 0.0105 / AL, w - 0.001, 0.0042);

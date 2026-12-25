@@ -1,5 +1,7 @@
 #include "lower.h"
 
+#include <iterator>
+
 #include "../core/math.h"
 #include "../core/seat.h"
 #include "../core/solid.h"

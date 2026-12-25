@@ -79,7 +79,7 @@ void bringTops() {
       const double end = arm.m("wrist", -0.006), shoulder = arm.m("shoulder", 0.05);
       const Fit sl = fitted(c, O - 0.002, {.tight = 0.007, .slack = 0.011, .folds = 0.0035});
       fittedSleeves(c, "main", end, sl, {.ink = "ink", .neck = neck});
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube& tube = c.tube("arm", side);
         c.loft("fleece", tube, {.from = end - 0.045 / AL, .to = end + 0.008 / AL, .cols = 24, .steps = 6, .offset = [=](double k, double th) { return sl(th, end) - 0.001 + (0.013 + fluff(th, 4)) * pow(sin(PI * lerp(0.06, 0.94, k)), 0.6); }, .tear = false});
         piping(c, "trim", tube, [=](double f) { return V2{lerp(shoulder, end - 0.05 / AL, f), BACK}; }, [=](double th, double tt) { return sl(th, tt) + 0.0006; }, 0.0019, 18, 4);
@@ -136,7 +136,7 @@ void bringTops() {
       const double end = arm.m("wrist", 0.012), b = arm.m("bicep", 0.02);
       const Fit sl = fitted(c, O - 0.003, {.tight = 0.003, .slack = 0.005, .folds = 0.0035});
       fittedSleeves(c, "main", end, sl, {.ink = "ink", .neck = neck});
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube& tube = c.tube("arm", side);
         band(c, "trim", tube, end - 0.036 / AL, end + 0.002 / AL, sl(0, end) + 0.0002, 0.0026);
         c.loft("trim", tube, {.from = b - 0.012 / AL, .to = b + 0.012 / AL, .cols = 22, .steps = 2, .offset = [=](double, double th, double tt) { return sl(th, tt) + 0.0016; }, .lipStart = 0.002, .lipEnd = 0.002, .tear = false});
@@ -195,7 +195,7 @@ void bringTops() {
       const Fit base = fitted(c, S, {.tight = 0.002, .slack = 0.004, .folds = 0.0025});
       const Fit sl = [=](double th, double tt) { return base(th, tt) + 0.02 * smoothstep(s0, s1, tt) * smoothstep(elbow, s2, tt) * (0.75 + 0.25 * cos(th * 8)); };
       fittedSleeves(c, "gown", end, sl, {.ink = "ink", .neck = nk});
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube& tube = c.tube("arm", side);
         band(c, "trim", tube, end - 0.045 / AL, end + 0.002 / AL, sl(0, end) + 0.0002, 0.0026);
         band(c, "main", tube, end - 0.056 / AL, end - 0.047 / AL, sl(0, end) + 0.0002, 0.002);
@@ -262,7 +262,7 @@ void bringLegs() {
       const Ease fold = creases(leg, knee, BACK, 0.0035);
       const auto off = [=](double sgn, double th, double t) { return B + 0.013 * smoothstep(0.04, 0.3, t) * (1 - smoothstep(above, below, t)) * (1 - 0.7 * near(th, outer(sgn) + PI, 1.6)) + 0.002 + (t > 0 ? fold(th, t) : 0); };
       trouserLegs(c, "main", [torn = c.torn(), cut = leg.m("knee", 0.18), end](double sgn) { return torn && sgn < 0 ? cut : end; }, [=](double, double th, double t, double sgn) { return off(sgn, th, t); }, 0.005, finer(leg, knee, 28, 0.13));
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("leg", side);
         const Fit fit = [=](double th, double t) { return off(sgn, th, t); };
         const double inner = outer(sgn) + PI, a = leg.m("hip", 0.02), b = leg.m("knee", 0.14), narrows = leg.m("knee", -0.16);
@@ -302,7 +302,7 @@ void bringLegs() {
     .tags = {"tall"},
     .channels = {{"main", {.label = "Leather", .color = "#5a3626", .kind = "leather"}}, {"scroll", {.label = "Scrolls", .color = "#2f7a5e", .kind = "leather"}}, {"sock", {.label = "Felt stocking", .color = "#e6dcc2", .kind = "felt"}}, {"sole", {.label = "Felt sole", .color = "#d8cba8", .kind = "felt"}}, {"trim", applique("Stocking edge")}},
     .build = [](Ctx& c) {
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Shoe sh = shoe(c, side, sgn, FELTBOOT());
         upper(sh, "main", 30);
         sole(sh, "sole");
@@ -580,7 +580,7 @@ void bringHands() {
     .tags = {"cuffed"},
     .channels = {{"main", {.label = "Leather", .color = "#b58a55", .kind = "leather"}}, {"trim", applique()}, {"thong", {.label = "Thongs & strap", .color = "#4a2f1e", .kind = "leather"}}, {"ring", {.label = "Ring", .color = SILVER, .kind = "metal"}}},
     .build = [](Ctx& c) {
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& arm = c.tube("arm", side);
         const double AL = c.t.armL.length, wrist = c.t.armL.m("wrist", 0);
         const bool sleeved = c.wears("top") != nullptr;

@@ -279,7 +279,7 @@ void bringPattens() {
       {"ink", INK},
     },
     .build = [](Ctx& c) {
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Shoe sh = shoe(c, side, sgn, PATTEN);
         const Skin& hb = c.rigid(sh.footBone);
         const double k = sh.ft, X0 = c.d.hipX * sgn;
@@ -396,7 +396,7 @@ void bringOthers() {
     .channels = {{"main", {.label = "Skin", .color = "@skin", .kind = "skin"}}, {"pad", {.label = "Fingertips", .color = "#6a4a58", .kind = "skin"}}},
     .build = [](Ctx& c) {
       const double hs = handScale(c);
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         c.loft("main", c.tube("hand", side), {.from = 0, .to = 1, .rows = 24, .offset = [](double, double th, double t) { return 0.0016 + 0.002 * smoothstep(0.3, 0.8, t) * abs(cos(th)); }});
         cuff(c, "main", side, 0.026, [](double k) { return 0.0006 + 0.001 * k; }, 0.001, 0.0016);
         // a finger of the hand's own, set `dz` along the knuckles, so much fatter and longer
@@ -442,7 +442,7 @@ void bringOthers() {
     .build = [](Ctx& c) {
       const Tube& leg = c.t.legL;
       const double k = c.d.footLen / 0.272, lift = c.d.legL;
-      c.sides([&](Side side, double sgn, auto bone) {
+      c.sides([&](Side side, double sgn, SideBone bone) {
         const Tube& tube = c.tube("leg", side);
         const Skin &low = c.rigid(bone("LowerLeg")), &foot = c.rigid(bone("Foot")), &toe = c.rigid(bone("Toes")), &thigh = c.rigid(bone("UpperLeg"));
         const double X0 = c.d.hipX * sgn, tA = leg.m("knee", 0.035);

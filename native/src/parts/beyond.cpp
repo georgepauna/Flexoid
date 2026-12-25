@@ -135,7 +135,7 @@ void bring() {
         track(TubeName::head, n + 7, {{head.m("chin", 0.02), F + s * 1.3}, {e - 0.035 / H, F + s * 1.3}, {e - 0.022 / H, F + s * 0.98}, {e - 0.022 / H, F + s * 0.78}}, 0.0027);
         track(TubeName::head, n + 8, {{e - 0.05 / H, F + s * 1.12}, {head.m("mouth", 0.0), F + s * 1.12}, {head.m("mouth", -0.012), F + s * 0.86}}, 0.0024);
       }
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const bool left = side == Side::L;
         const TubeName U = left ? TubeName::armL : TubeName::armR, G = left ? TubeName::legL : TubeName::legR;
         const double n = left ? 40 : 60, el = arm.m("elbow"), w = arm.m("wrist", -0.02), up = 90 * DEG;
@@ -336,7 +336,7 @@ void bring() {
       const double w = arm.m("wrist", -0.006);
       const Fit sl = fitted(c, O - 0.0005, {.tight = 0.003, .slack = 0.003});
       fittedSleeves(c, "main", w, sl, {.ink = "ink", .neck = neck});
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube& tube = c.tube("arm", side);
         band(c, "yoke", tube, w - 0.05 / AL, w + 0.002 / AL, sl(0, w), 0.0018);
         band(c, "trim", tube, w - 0.056 / AL, w - 0.05 / AL, sl(0, w), 0.0024, {.tear = false});
@@ -383,7 +383,7 @@ void bring() {
       const double w = arm.m("wrist", -0.004);
       const Fit sl = fitted(c, O, {.tight = 0.0006, .slack = 0.0002});
       fittedSleeves(c, "main", w, sl, {.lip = 0.002, .neck = [n = t.m("neckBase", 0)] { return n; }});
-      c.sides([&](Side side, double, auto bone) {
+      c.sides([&](Side side, double, SideBone bone) {
         const Tube& tube = c.tube("arm", side);
         const double el = arm.m("elbow"), out = 90 * DEG;
         scales(c, "scale", side == Side::L ? TubeName::armL : TubeName::armR, arm.m("shoulder", 0.02), el - 0.03 / AL, out, 0.75, sl, 0.015);
@@ -421,7 +421,7 @@ void bring() {
       const Str g = lit(c, "scale");
       seat(c, "main", O, 0.0);
       trouserLegs(c, "main", end, O, 0.002, finer(leg, knee, 26, 0.14), c.torn());
-      c.sides([&](Side side, double sgn, auto bone) {
+      c.sides([&](Side side, double sgn, SideBone bone) {
         const Tube& tube = c.tube("leg", side);
         const double o = outer(sgn), inn = outer(-sgn);
         scales(c, "scale", side == Side::L ? TubeName::legL : TubeName::legR, leg.m("hip", 0.0), end - 0.05 / LL, o, 0.62, F, 0.02);
@@ -589,7 +589,7 @@ void bring() {
       const double w = arm.m("wrist", -0.004), el = arm.m("elbow");
       const Fit sl = fitted(c, O - 0.001, {.tight = 0.006, .slack = 0.008, .folds = 0.002});
       fittedSleeves(c, "main", w, sl, {.ink = "ink", .neck = [=] { return nk; }});
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube& tube = c.tube("arm", side);
         const bool left = side == Side::L;
         const Fit over = [=](double th, double y) { return sl(th, y) + 0.0006; };
@@ -793,7 +793,7 @@ void bring() {
         block(c.m("pad"), p, Y, 0.05, 0.06, 0.014, s, 0.9);
         lamp(c, {p.p.clone().addScaledVector(p.n, 0.0072), p.n}, Y, 0.03, 0.01, s, "line", g, 0.002);
       }
-      c.sides([&](Side side, double sgn, auto bone) {
+      c.sides([&](Side side, double sgn, SideBone bone) {
         const Tube& tube = c.tube("arm", side);
         // one end has come undone and hangs from the elbow
         const bool undone = c.ragged() && sgn > 0;
@@ -824,7 +824,7 @@ void bring() {
       const double top = seat(c, "main", O + 0.001, 0.0);
       trouserLegs(c, "main", leg.m("hip", 0.09), O + 0.001, 0.002, 14, false);
       band(c, "main", c.t.torso, top - 0.05, top + 0.004, O + 0.0012, 0.0022);
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("leg", side);
         const double a = leg.m("hip", 0.075), stop = c.torn() && sgn > 0 ? leg.m("knee", -0.02) : end;
         wound(c, "main", tube, a, stop, LL, F, {.pitch = 0.043, .tilt = 0.011, .seed = sgn > 0 ? 7.0 : 9.0});
@@ -1017,7 +1017,7 @@ void bring() {
       const double w = arm.m("wrist", -0.006), el = arm.m("elbow");
       const Fit sl = fitted(c, O - 0.002, {.tight = 0.003, .slack = 0.003});
       fittedSleeves(c, "dark", w, sl, {.neck = [n = t.m("neckBase", 0)] { return n; }});
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube& tube = c.tube("arm", side);
         segments(c, "main", tube, arm.m("shoulder", -0.03), arm.m("shoulder", 0.075), 3, [=](double th, double y) { return sl(th, y) + 0.004 * max(0, sin(th)); }, 0.0095, V2{90 * DEG - 1.7, 90 * DEG + 1.7}, -1);
         segments(c, "main", tube, arm.m("bicep", 0.02), el - 0.03 / AL, 2, sl, 0.0065, {}, -1);
@@ -1053,7 +1053,7 @@ void bring() {
         p = on(t, tt, FRONT + u * lerp(0.2, 0.6, k), B0 + 0.0085).p;
       }, .tear = false});
       strip(c, g, t, [=](double f) { return V2{top - 0.024, FRONT + lerp(-0.24, 0.24, f)}; }, B0 + 0.0085, 0.0036, 8, 0.003);
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("leg", side);
         const double o = outer(sgn);
         segments(c, "main", tube, leg.m("hip", 0.035), knee - 0.055 / LL, 5, F, 0.0085, V2{o - 2.1, o + 2.1}, -1);

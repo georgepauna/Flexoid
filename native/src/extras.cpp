@@ -1,5 +1,7 @@
 #include "extras.h"
 
+#include <iterator>
+
 #include "anim/clips.h"
 #include "anim/fit.h"
 #include "json.h"
@@ -42,21 +44,33 @@ Str jsonOf(const props::PropMove& m) {
   return f.text();
 }
 
+/** In the order in which `handlingFor` and `propHandling` say it, which goes by the kind of thing, and what is said beside that after it. */
 Str jsonOf(const Handling& h) {
   Fields f;
+  // (a box is the one that says of itself that it is not round)
+  const bool box = h.level && !h.up && !h.mouth;
   if (h.grasps) {
     List<Str> all;
     for (const Grasp& g : *h.grasps) {
       Fields one;
-      const auto side = [&](const Opt<Hand>& hand, bool round) { if (hand) one.must("hand", letter(*hand)); one.may("round", round); };
-      if (const SpotGrasp* s = g.spot()) side(s->hand, s->round), one.must("thumb", s->thumb).must("fingers", s->fingers).may("palm", s->palm).may("flat", s->flat);
-      else if (const HandleGrasp* s = g.handle()) side(s->hand, s->round), one.must("handle", s->handle).must("along", s->along).must("front", s->front).must("thick", s->thick).may("either", s->either).must("arc", s->arc);
+      if (g.hand()) one.must("hand", letter(*g.hand()));
+      if (const HandleGrasp* s = g.handle()) {
+        one.must("handle", s->handle).must("along", s->along).must("front", s->front).must("thick", s->thick).may("either", s->either).may("round", s->round);
+        if (s->arc != 180) one.must("arc", s->arc);
+      } else if (const SpotGrasp* s = g.spot(); s->flat) one.must("flat", true).may("palm", s->palm).must("fingers", s->fingers).must("thumb", s->thumb).may("round", s->round);
+      else {
+        one.must("thumb", s->thumb).must("fingers", s->fingers).may("palm", s->palm);
+        if (s->round || box) one.must("round", s->round);
+      }
       all.push_back(one.text());
     }
     f.raw("grasps", "[" + join(all) + "]");
   }
-  f.may("mouth", h.mouth).may("tip", h.tip).may("base", h.base).may("up", h.up).may("level", h.level).may("weight", h.weight).may("mass", h.mass);
+  f.may("mouth", h.mouth).may("tip", h.tip);
+  if (h.up) f.may("base", h.base).may("up", h.up).may("level", h.level).may("weight", h.weight).may("hangs", h.hangs);
+  else f.may("level", h.level).may("weight", h.weight).may("hangs", h.hangs).may("base", h.base);
   if (h.box) f.raw("box", Fields().may("at", h.box->at).must("size", h.box->size).text());
+  f.may("mass", h.mass);
   if (h.lies) {
     Fields all;
     for (const auto& [name, lie] : *h.lies) all.raw(name.c_str(), Fields().must("base", lie.base).must("up", lie.up).text());
@@ -74,7 +88,7 @@ Str jsonOf(const Handling& h) {
     }
     f.raw("seats", "[" + join(all) + "]");
   }
-  return f.may("hangs", h.hangs).text();
+  return f.text();
 }
 
 /** A clip's fields on their way into JSON, each object in the order its source has. */

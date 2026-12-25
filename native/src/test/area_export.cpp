@@ -117,6 +117,25 @@ void take(Flexoid& f, const std::shared_ptr<Object3D>& thing, Hand hand = Hand::
   f.hold(thing.get(), hand, how);
   had[&f] = thing;
 }
+/** Things that say how they are taken: what the library knows of its own, each kind of `handledAs`, and what a game lays over it. */
+List<std::pair<Str, Fn<std::shared_ptr<Object3D>()>>> handledThings() {
+  using Thing = std::shared_ptr<Object3D>;
+  List<std::pair<Str, Fn<Thing()>>> out;
+  for (const char* id : {"cup", "sack", "basketball"}) out.push_back({id, [=]() -> Thing { const auto g = props::makeProp(id); return handled(g.get(), *props::propHandling(id)), g; }});
+  const auto as = [&](const Str& what, HandledKind kind, const Opt<KindBox>& box = {}, const Handling& more = {}) {
+    out.push_back({what, [=]() -> Thing { const auto g = props::makeProp("book"); return handledAs(g.get(), kind, box, more), g; }});
+  };
+  for (size_t i = 0; i < std::size(HANDLED_KINDS); i++) as("as a " + Str(HANDLED_KINDS[i]), HandledKind(i));
+  as("as a square box", HandledKind::box, KindBox{{0, 0.1, 0}, {0.08, 0.2, 0.08}});
+  as("as a long box", HandledKind::box, KindBox{{}, {0.2, 0.1, 0.06}});
+  Handling more;
+  more.mass = 4.5;
+  more.lies = Named<Handling::Lie>{{"flat", {{0, 0.1, 0}, {0, 0, 1}}}};
+  more.spots = Named<P3>{{"clasp", {0, 0.2, 0.1}}};
+  more.seats = List<Handling::Seat>{{.at = {0, 0.45, 0}}, {.at = {0.5, 0.45, 0}, .turn = 90, .tuck = 0.2}};
+  as("as a seat", HandledKind::box, {}, more);
+  return out;
+}
 const game::PropPack& pack() {
   static const game::PropPack all(game::propPackData({{.id = "lantern"}, {.id = "knife"}, {.id = "carbine"}, {.id = "whip"}, {.id = "book"}, {.id = "book", .key = "red", .colors = {{"main", "#aa2211"}}}}, {.lod = 2, .atlas = 256}));
   return all;
@@ -157,7 +176,9 @@ List<Look> looks() {
     for (const char* who : {"Outlaw", "Goth", "Fairy"})
       out.push_back({Str(style) + " " + who, [=] { return person(who, styled(style)); }, {{"plain", PLAIN}, {"light", WITH(LIGHT, o.face = true)}, {"small face", WITH(PLAIN, o.faceResolution = 32)}}});
   out.push_back({"torn Knight", [] { return person("Knight", [](FlexoidConfig& c) { c.condition = "torn"; }); }, {{"plain", PLAIN}, {"light", LIGHT}}});
-  out.push_back({"bare", [] { return std::make_unique<Flexoid>(FlexoidConfig{}, FlexoidOptions{.faceResolution = 128}); }, {{"plain", PLAIN}, {"light", LIGHT}, {"small face", WITH(PLAIN, o.faceResolution = 48)}}});
+  out.push_back({"bare", [] { return std::make_unique<Flexoid>(FlexoidConfig{}, FlexoidOptions{.faceResolution = 128}); }, {{"plain", PLAIN}, {"light", LIGHT}, {"small face", WITH(PLAIN, o.faceResolution = 48)}, {"cut out", PLAIN, [](Flexoid& f) {
+    f.object->traverse([](Object3D* o) { if (const Mesh* m = dynamic_cast<const Mesh*>(o); m && m->name == "body_nail") m->material->alphaTest = 0.4; });
+  }}}});
   // game builds
   int i = 0;
   for (const char* who : {"Outlaw", "Knight", "Goth", "Sergeant", "Survivor"}) {
@@ -169,6 +190,7 @@ List<Look> looks() {
   }
   out.push_back({"game realistic Outlaw", [] { Made f = person("Outlaw", styled("realistic"), {.game = {{.lod = 1, .face = true}}}); f->thingsOut(); return f; }, {{"plain", PLAIN}, {"no tangents", WITH(PLAIN, o.tangents = false)}, {"light", LIGHT}}});
   out.push_back({"game few", [] { return person("Knight", {}, {.game = {{.lod = 2, .atlas = 256, .bones = "few", .lines = game::Lines::Ink, .sharp = true}}}); }, {{"plain", {.animations = clips({"Walk"})}}, {"all bones", WITH(PLAIN, o.bones = "all")}}});
+  out.push_back({"game glowing", [] { return person("Operator", {}, {.game = {{.lod = 1, .sharp = true}}}); }, {{"plain", PLAIN}, {"quantized", WITH(PLAIN, o.quantize = true)}}});
   out.push_back({"game arms", [] { return person("Outlaw", {}, {.game = {{.only = "arms"}}}); }, {{"plain", {.animations = clips({"ViewIdle"})}}}});
   out.push_back({"game levels", [] { Made f = person("Goth", {}, {.game = {{.lod = 1, .face = true}, {.lod = 3}}}); f->setLevel(1); return f; }, {{"plain", PLAIN}, {"first", PLAIN, [](Flexoid& f) { f.setLevel(0); }}}});
   out.push_back({"game kept", [] { return Flexoid::fromGameData(std::make_shared<const game::GameData>(Flexoid::gameData(*PRESETS().find("Sergeant"), game::GameOptions{.lod = 2, .face = true}, {}, Flexoid::ALL_OUT))); }, {{"plain", {.animations = clips({"DrawSword"})}}}});
@@ -183,6 +205,10 @@ List<Look> looks() {
   for (const char* id : {"lantern", "pistol", "bow", "book", "whip", "umbrella", "carbine"}) left.as.push_back({id, PLAIN, [=](Flexoid& f) { take(f, f.prop(id, {.mirror = true}), Hand::L); }});
   out.push_back(std::move(left));
   out.push_back({"made alone", holder(9), {{"hammer", PLAIN, [](Flexoid& f) { take(f, props::makeProp("hammer"), Hand::R, {.fingers = Fingers::pinch}); }}, {"book", PLAIN, [](Flexoid& f) { take(f, props::makeProp("book", {.hand = 0.8, .colors = {{"main", "#335577"}}}), Hand::L); }}}});
+  // (a thing says how it is taken, and the file says it after it)
+  Look taken{"handled", holder(11), {}};
+  for (const auto& [what, make] : handledThings()) taken.as.push_back({what, PLAIN, [make = make](Flexoid& f) { take(f, make()); }});
+  out.push_back(std::move(taken));
   Look packs{"packed", holder(10), {}};
   bool odd = false;
   for (const char* key : {"lantern", "knife", "carbine", "whip", "book", "red"}) {
@@ -273,6 +299,8 @@ List<Job> area_export() {
   };
   animal("dog", {.species = "dog", .detail = 0.4});
   animal("dog pug dressed", {.species = "dog", .breed = "pug", .wear = {{"neck", "collar"}}, .detail = 0.4}, {.animations = List<Str>{}});
+  animal("dog in glasses", {.species = "dog", .wear = {{"face", "roundglasses"}}, .detail = 0.4}, {.animations = List<Str>{}});
+  for (const char* species : {"cat", "horse", "duck", "octopus", "bee"}) animal(species, {.species = species, .detail = 0.4});
   animal("dog realistic", {.species = "dog", .breed = "poodle", .style = Str("realistic"), .detail = 0.4}, {.animations = clips({"Walk"})});
   return out;
 }

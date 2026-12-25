@@ -195,7 +195,7 @@ void bring() {
     .channels = {{"main", {.label = "Leather", .color = "#5c3a24", .kind = "leather"}}, {"cuff", {.label = "Turned-down cuff", .color = "#76502f", .kind = "leather"}}, {"sole", {.label = "Sole & heel", .color = "#33231a", .kind = "leather"}}, {"ink", INK}},
     .build = [](Ctx& c) {
       const BootSpec s = cuffedSpec(c);
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Shoe sh = shoe(c, side, sgn, s);
         const Tube& leg = sh.leg;
         const double slit = FRONT - sgn * 0.12;
@@ -242,7 +242,7 @@ void bring() {
       };
       const Off over = [=](double, double th, double t) { return off(th, t); };
       trouserLegs(c, "main", end, [=](double, double th, double t) { return off(th, t); }, 0.004, [=](double t) { return t < tie + 0.02 && t > knee - 0.1 ? 90 : 40; });
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("leg", side);
         ridge(c, "main", tube, leg.m("hip", 0.03), leg.m("knee", 0.1), sgn > 0 ? 0 : PI, 0.07, over, 0.0016, 26);
         band(c, "band", tube, end - 0.02 / L, end + 0.002 / L, W + 0.0004, 0.002);

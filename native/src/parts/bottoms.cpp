@@ -102,7 +102,7 @@ void bring() {
       // cut as trunks: the legs end below the crease where the thigh leaves the body
       const double end = leg.m("hip", TRUNK);
       trouserLegs(c, "main", end, LAYER.under, 0.004);
-      c.sides([&](Side side, double, auto) { band(c, "band", c.tube("leg", side), end - 0.014 / leg.length, end + 0.002 / leg.length, LAYER.under, 0.002); });
+      c.sides([&](Side side, double, SideBone) { band(c, "band", c.tube("leg", side), end - 0.014 / leg.length, end + 0.002 / leg.length, LAYER.under, 0.002); });
       // the seams of the front panel, and the seat seam
       const double fit = LAYER.under;
       for (const double s : {1, -1}) strokes(c, "ink", "torso", fit, {{top - 0.024, top * 0.34, FRONT + s * 0.34, FRONT + s * 0.1}}, {.width = 0.0015, .taper = false, .bow = s * 0.004});
@@ -134,7 +134,7 @@ void bring() {
       };
       const Ease fit = [=](double th, double t) { return off(0, th, t); };
       trouserLegs(c, "main", end, off, 0.009, 30);
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("leg", side);
         const double o = outer(sgn);
         // a broad stripe down the outside of each leg, and the cuff
@@ -195,7 +195,7 @@ void bring() {
       const auto dense = finer(leg, knee, 26, 0.14);
       const auto rows = [=](double t) { return t > end * 0.82 ? (3.5 * L) / 0.034 : dense(t); };
       trouserLegs(c, "main", end, off, 0.006, rows);
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("leg", side);
         ridge(c, "main", tube, leg.m("hip", 0.03), end, outer(sgn), 0.07, off, 0.0016, rows);
         // stitched hems
@@ -239,7 +239,7 @@ void bring() {
         return LAYER.bottom + 0.003 + bag * (1 - 0.55 * near(th, outer(-sgn), 1.2)) + (t > 0 ? fold(th, t) : 0);
       };
       trouserLegs(c, "main", end, loose, 0.006, finer(leg, knee, 26, 0.14));
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("leg", side);
         band(c, "main", tube, leg.m("ankle", -0.075), leg.m("ankle", -0.03), LAYER.bottom + 0.003, 0.005);
         const auto fit = [=](double th, double t) { return loose(t / end, th, t, sgn); };
@@ -370,7 +370,7 @@ void bring() {
       trouserLegs(c, "under", end, [=](double, double th, double t) { return cloth(th, t); }, 0.006, finer(leg, knee, 26, 0.14));
       band(c, "strap", "torso", top - 0.034, top - 0.002, LAYER.bottom, 0.004);
       buckle(c, "trim", top - 0.018, LAYER.bottom + 0.002);
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("leg", side);
         const double inner = outer(-sgn);
         legLines(c, "ink", tube, sgn, cloth, end, {.seam = false});

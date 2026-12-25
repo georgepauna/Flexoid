@@ -122,7 +122,7 @@ void bringClothes() {
       const Fit base = fitted(c, O + 0.0012, {.tight = 0.004, .slack = 0.006, .folds = 0.002});
       const Fit sl = [=](double a, double tt) { return base(a, tt) + 0.034 * pow(smoothstep(open, end, tt), 1.3) * (0.3 + 0.7 * near(a, BACK, 1.8)); };
       fittedSleeves(c, "yoke", end, sl, {.lip = 0.007, .ink = "ink", .neck = neck});
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("arm", side);
         if (!(c.torn() && sgn > 0)) fringe(c, "fringe", tube, end - 0.004 / AL, 0.07, 1, [=](double a) { return sl(a, end); }, {.n = 26, .L = AL});
         c.loft("trim", tube, {.from = end - 0.026 / AL, .to = end - 0.006 / AL, .cols = 22, .steps = 2, .offset = [=](double, double a, double tt) { return sl(a, tt) + 0.0014; }, .lipStart = 0.002, .tear = false});
@@ -204,7 +204,7 @@ void bringClothes() {
       const double wrist = arm.m("wrist", -0.008);
       const Fit sl = fitted(c, O, {.tight = 0.006, .slack = 0.009, .folds = 0.003});
       fittedSleeves(c, "main", wrist, sl, {.lip = 0.006, .ink = "ink", .neck = neck});
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("arm", side);
         const double a0 = arm.m("shoulder", 0.045), UP = 90 * DEG;
         c.loft("trim", tube, {.from = a0, .to = wrist - 0.012 / AL, .rows = finer(arm, arm.m("elbow"), 22), .cols = 5, .theta = V2{UP - 0.36, UP + 0.36}, .offset = [=](double, double a, double tt) { return sl(a, tt) + 0.0018; }, .tear = false});
@@ -255,7 +255,7 @@ void bringClothes() {
       const double end = arm.m("bicep", 0.01);
       const Fit sl = [=, root = arm.m("shoulder", 0.02)](double th, double tt) { return O + 0.003 + 0.02 * smoothstep(root, end, tt) * (0.45 + 0.55 * near(th, BACK, 1.8)); };
       fittedSleeves(c, "main", end, sl, {.lip = 0.007, .neck = neck});
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube& tube = c.tube("arm", side);
         c.loft("band", tube, {.from = end - 0.03 / AL, .to = end - 0.004 / AL, .cols = 20, .steps = 2, .offset = [=](double, double th, double tt) { return sl(th, tt) + 0.0014; }, .tear = false});
         c.loft("figure", tube, {.from = end - 0.02 / AL, .to = end - 0.014 / AL, .cols = 20, .steps = 1, .offset = [=](double, double th, double tt) { return sl(th, tt) + 0.0022; }, .tear = false});
@@ -362,7 +362,7 @@ void bringClothes() {
       const Ease fold = creases(leg, knee, BACK, 0.003);
       const Fit off = [=, calf = leg.m("knee", 0.09)](double th, double t) { return B + 0.0035 * smoothstep(0.03, 0.2, t) + 0.004 * smoothstep(calf, end, t) + (t > 0 ? fold(th, t) : 0); };
       trouserLegs(c, "main", [torn = c.torn(), end, rag = leg.m("knee", 0.2)](double sgn) { return torn && sgn > 0 ? rag : end; }, [=](double, double th, double t) { return off(th, t); }, 0.005, finer(leg, knee, 26, 0.14));
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("leg", side);
         const double low = c.torn() && sgn > 0 ? leg.m("knee", 0.19) : end - 0.002, o = outer(sgn), hi = leg.m("hip", 0.09);
         // the flap: it stands off the outside of the leg, and its edge is the ribbon
@@ -445,7 +445,7 @@ void bringClothes() {
     .tags = {"tall"},
     .channels = {{"main", HIDE("#b58a58")}, {"cuff", {.label = "Cuff & fringe", .color = "#d2b283", .kind = "leather"}}, {"seam", {.label = "Seam & thongs", .color = "#5a3f28", .kind = "leather"}}, {"disc", {.label = "Buttons", .color = SILVER, .kind = "metal"}}, {"bead", BEADWORK("#2f7a96", "Beads")}},
     .build = [](Ctx& c) {
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const BootSpec& s = HIGHMOC();
         const Shoe sh = shoe(c, side, sgn, s);
         const Tube& leg = sh.leg;

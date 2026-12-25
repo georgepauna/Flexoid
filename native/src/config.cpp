@@ -63,7 +63,7 @@ void writeJson(Json& j, const Missing& m) {
 namespace {
 
 /** The words of a face by their names, in the usual order. */
-constexpr std::pair<std::string_view, Opt<Str> body::SomeFace::*> FACE[] = {
+constexpr std::pair<std::string_view, decltype(&body::SomeFace::mouth)> FACE[] = {
   {"mouth", &body::SomeFace::mouth}, {"brows", &body::SomeFace::brows}, {"eyes", &body::SomeFace::eyes},
   {"stubble", &body::SomeFace::stubble}, {"lines", &body::SomeFace::lines}, {"lashes", &body::SomeFace::lashes},
 };

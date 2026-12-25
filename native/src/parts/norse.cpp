@@ -141,7 +141,7 @@ void bringTops() {
       strokes(c, "ink", t, S + 0.0005, gathers, {.width = 0.0015});
       rivets(c, "pins", t, collar(FRONT) - 0.012 / L, {FRONT}, S + 0.002, 0.0095);
       fittedSleeves(c, "shift", end, sl, {.ink = "ink", .neck = collar});
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube& tube = c.tube("arm", side);
         band(c, "shift", tube, end - 0.014 / AL, end + 0.002 / AL, sl(0, end) + 0.0004, 0.0026);
         List<Stroke> cuff;
@@ -221,7 +221,7 @@ void bringTops() {
       const double wrist = arm.m("wrist", -0.012);
       const Fit sl = fitted(c, O - 0.003, {.tight = 0.004, .slack = 0.005}), sq = [=](double th, double tt) { return sl(th, tt) + 0.0032 * pow(abs(sin(th * 3)), 0.7); };
       fittedSleeves(c, "main", wrist, sq, {.neck = neck});
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube& tube = c.tube("arm", side);
         List<Stroke> down;
         for (const double a : spread(0, 300 * DEG, 6)) down.push_back({arm.m("shoulder", 0.05), wrist - 0.034 / AL, a, a});
@@ -377,7 +377,7 @@ void bringLegs() {
       // The cloth ends a hand below the knee, under the winding, so that a trouser leg can be torn off without it. A frayed
       // end is cut through all that lies there, the winding too: that one goes on down into the shoe
       trouserLegs(c, "main", [=, &c, leg = &leg](double sgn) { return c.ragged() && !(c.torn() && sgn < 0) ? end : leg->m("knee", 0.12); }, [=](double, double th, double t) { return off(th, t); }, 0.006, finer(leg, knee, 26, 0.14));
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("leg", side);
         const bool down = c.torn() && sgn < 0;
         ridge(c, "main", tube, leg.m("hip", 0.03), k0, outer(sgn), 0.07, [=](double, double th, double t) { return off(th, t); }, 0.0018, 18);
@@ -416,7 +416,7 @@ void bringLegs() {
         return B + full * (0.042 * (1 - 0.72 * inside) + 0.0042 * sin(th * 7 + 1.2) * smoothstep(0.2, 0.8, k)) + (t > 0 ? fold(th, t) : 0);
       };
       trouserLegs(c, "main", end, [=](double, double th, double t, double sgn) { return bag(sgn, th, t); }, 0.004, finer(leg, leg.m("knee"), 34, 0.12));
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("leg", side);
         const Fit off = [=](double th, double t) { return bag(sgn, th, t); };
         const bool down = c.torn() && sgn < 0;
@@ -449,7 +449,7 @@ void bringLegs() {
     .walks = {"labourer", "townsfolk", "learned", "gentry", "guard", "rogue", "traveller", "performer"},
     .channels = {{"main", {.label = "Leather", .color = "#7a4c2c", .kind = "leather"}}, {"sole", {.label = "Sole", .color = "#3f2b1c", .kind = "leather"}}, {"toggle", {.label = "Toggles", .color = "#d9c9a0", .kind = "plastic"}}, {"thong", {.label = "Loops", .color = "#33221a", .kind = "leather"}}},
     .build = [](Ctx& c) {
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Shoe sh = shoe(c, side, sgn, FLAPSHOE());
         const Tube& leg = sh.leg;
         upper(sh, "main");

@@ -758,6 +758,7 @@ SpeciesDef crow() {
       {"bristles", {"Bristles on the beak", {"bristles", "bare"}}},
     },
     .patterns = {"plain", "naped", "pied", "jay", "speckled"},
+    .shapedBy = {"pattern"},
     .colors = {
       {"coat", "#24252b"}, {"breast", "#25262c"}, {"legging", "#232429"}, {"head", "#1f2025"}, {"nape", "#26272e"}, {"throat", "#24252b"}, {"bristle", "#18191d"}, {"wing", "#1f2026"}, {"lining", "#35363e"}, {"tail", "#1f2026"}, {"rump", "#24252b"}, {"sheen", "#56607e"}, {"gloss", "#475883"}, {"dark", "#15161c"}, {"light", "#f3f1ea"}, {"patch", "#3f8fd6"},
       {"eyes", "#3a2418"}, {"beak", "#2b2c33"}, {"beakTip", "#1d1e24"}, {"mouth", "#b0616a"}, {"legs", "#2a2b31"}, {"scale", "#4a4c57"}, {"claws", "#17181d"},

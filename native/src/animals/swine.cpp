@@ -932,7 +932,7 @@ List<WearDef> wardrobe() {
     {.id = "pig-wings", .label = "Wings for the play", .about = "Goose feathers on a frame, two straps and great hopes.", .slot = "back",
      .channels = {{"strap", {"cloth", "#d9c7a0"}}, {"feather", {"cloth", "#f6f2e8"}}, {"down", {"felt", "#e3dccb"}}, {"frame", {"leather", "#9a6b3e"}}, {"metal", {"metal", "#c9b27a"}}}, .for_ = both, .build = wings},
     {.id = "pig-bib", .label = "Racing silks", .about = "A racing coat with a number on both sides (another one for every `seed`).", .slot = "body",
-     .channels = {{"cloth", {"cloth", "#2f6f8f"}}, {"hem", {"cloth", "#f2ead6"}}, {"plate", {"cloth", "#f6f1e2"}}, {"figure", {"felt", "#26221f"}}, {"strap", {"leather", "#4a372a"}}, {"metal", {"metal", "#c9c3b4"}}}, .for_ = both, .build = racingSilks},
+     .channels = {{"cloth", {"cloth", "#2f6f8f"}}, {"hem", {"cloth", "#f2ead6"}}, {"plate", {"cloth", "#f6f1e2"}}, {"figure", {"felt", "#26221f"}}, {"strap", {"leather", "#4a372a"}}, {"metal", {"metal", "#c9c3b4"}}}, .for_ = both, .shapedBy = {"seed"}, .build = racingSilks},
     {.id = "pig-boots", .label = "Rubber boots", .about = "Four short rubber boots, for one that does not like mud after all.", .slot = "feet",
      .channels = {{"rubber", {"rubber", "#d9a72c"}}, {"sole", {"rubber", "#4a3b30"}}, {"lining", {"cloth", "#8f6a2a"}}}, .for_ = both, .build = boots},
     {.id = "pig-tailbow", .label = "Tail bow", .about = "A ribbon tied at the root of the tail.", .slot = "tail",

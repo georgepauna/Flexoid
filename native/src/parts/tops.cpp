@@ -127,7 +127,7 @@ void sleeves(Ctx& c, const Str& channel, double to, const Off& offset, double li
   const double elbow = arm.m("elbow");
   // long sleeves crease inside the elbow
   const Ease fold = folds && to > elbow ? creases(arm, elbow, 0, folds, 0.045) : Ease();
-  c.sides([&](Side side, double, auto) {
+  c.sides([&](Side side, double, SideBone) {
     LoftOpts o{.from = 0, .to = to, .rows = 24, .offset = offset, .lipEnd = lip};
     if (fold) o.rows = finer(arm, elbow, 24), o.offset = [=](double k, double th, double t) { return offset(k, th, t) + fold(th, t); };
     c.loft(channel, c.tube("arm", side), o);
@@ -158,7 +158,7 @@ void fittedSleeves(Ctx& c, const Str& channel, double to, const Fit& off, const 
   if (o.halves) for (const Side side : SIDES) shoulderCaps(c, side == Side::L ? o.halves->L : o.halves->R, cap, o.neck, false, side);
   else shoulderCaps(c, channel, cap, o.neck);
   if (!o.ink.empty()) armholeSeam(c, o.ink, off);
-  c.sides([&](Side side, double, auto) {
+  c.sides([&](Side side, double, SideBone) {
     const Tube& tube = c.tube("arm", side);
     SleeveOpts s{.lip = orElse(o.lip, 0.006)};
     if (isLong) s.rows = finer(arm, el, 24);
@@ -274,7 +274,7 @@ double rolledTo(Ctx& c) { return c.t.armL.m("elbow", -0.03); }
 void sleeveRolls(Ctx& c, const Str& channel, const Str& ink, double to, double offset, double fat) {
   if (c.torn()) return;
   const double AL = c.t.armL.length;
-  c.sides([&](Side side, double, auto) {
+  c.sides([&](Side side, double, SideBone) {
     const Tube& tube = c.tube("arm", side);
     for (const auto& [a, b, h] : List<V3>{{0.046, 0.004, 0.0052}, {0.036, 0.008, 0.0078}}) band(c, channel, tube, to - a / AL, to + b / AL, offset + 0.0004, h * fat);
     strokes(c, ink, tube, offset + 0.0033 + 0.0052 * fat, {{to - 0.03 / AL, to - 0.012 / AL, 40 * DEG, 150 * DEG}, {to - 0.006 / AL, to - 0.022 / AL, 200 * DEG, 310 * DEG}}, {.width = 0.002});
@@ -283,7 +283,7 @@ void sleeveRolls(Ctx& c, const Str& channel, const Str& ink, double to, double o
 
 void cuffs(Ctx& c, const Str& channel, double to, double offset, double width, double height) {
   const double L = c.t.armL.length;
-  c.sides([&](Side side, double, auto) { band(c, channel, c.tube("arm", side), to - width / L, to + 0.003 / L, offset, height); });
+  c.sides([&](Side side, double, SideBone) { band(c, channel, c.tube("arm", side), to - width / L, to + 0.003 / L, offset, height); });
 }
 
 List<Cover> armCover(double to) {
@@ -609,7 +609,7 @@ void bring() {
       for (const double s : {1, -1}) insidePocket(c, t.m("chest", -0.03), FRONT + s * (gap + 0.03), O + ease(FRONT + s * (gap + 0.03), t.m("chest", -0.03)));
       // reinforced panels: a pad on each shoulder, a patch on each elbow, a zipped pocket on the left sleeve
       const Fit sl = fitted(c, O - 0.004, {.tight = 0.0035, .slack = 0.005});
-      c.sides([&](Side side, double sgn, auto) {
+      c.sides([&](Side side, double sgn, SideBone) {
         const Tube& tube = c.tube("arm", side);
         patch(c, "panel", tube, arm.m("shoulder", 0.03), arm.m("shoulder", 0.1), 35 * DEG, 145 * DEG, [=](double, double th, double tt) { return sl(th, tt) + 0.001; }, 0.0045, 5);
         patch(c, "panel", tube, arm.m("elbow", -0.045), arm.m("elbow", 0.055), 125 * DEG, 235 * DEG, [=](double, double th, double tt) { return sl(th, tt) + 0.001; }, 0.0035, 6);
@@ -679,7 +679,7 @@ void bring() {
       buttons(c, "buttons", t.m("waist", 0.03), t.m("chest", -0.02), 3, FRONT + gap + 0.09, O + 0.001, 0.009);
       // epaulettes buttoned down on the shoulders
       const Tube& arm = c.t.armL;
-      c.sides([&](Side side, double, auto) { patch(c, "trim", c.tube("arm", side), arm.m("shoulder", -0.012), arm.m("shoulder", 0.05), 68 * DEG, 112 * DEG, O - 0.002, 0.004, 4); });
+      c.sides([&](Side side, double, SideBone) { patch(c, "trim", c.tube("arm", side), arm.m("shoulder", -0.012), arm.m("shoulder", 0.05), 68 * DEG, 112 * DEG, O - 0.002, 0.004, 4); });
     },
     .covers = [](Ctx& c) { return all(torsoCover(c, c.t.torso.m("hips", 0.035), c.t.torso.m("collar", -0.025)), armCover(c.t.armL.m("wrist", -0.012))); },
   });
@@ -799,7 +799,7 @@ void bring() {
       // arms: layered pauldrons, plates on the upper arm and forearm, a cop on the elbow
       const double r = arm.ring(arm.m("shoulder")).r[2];
       const Dims& d = c.d;
-      c.sides([&](Side side, double sgn, auto bone) {
+      c.sides([&](Side side, double sgn, SideBone bone) {
         const Tube& tube = c.tube("arm", side);
         const Skin mix = skin({{bone("Deltoid"), 0.6}, {bone("Shoulder"), 0.4}});
         const double R = r + A + 0.01;
@@ -904,7 +904,7 @@ void bring() {
       };
       shoulderCaps(c, "main", bell(90 * DEG, arm.m("shoulder")), neck);
       armholeSeam(c, "ink", bell);
-      c.sides([&](Side side, double, auto) {
+      c.sides([&](Side side, double, SideBone) {
         const Tube& tube = c.tube("arm", side);
         sleeveTube(c, "main", tube, end, bell, {.rows = 28, .lip = 0.008});
         c.loft("trim", tube, {.from = end - 0.03 / AL, .to = end + 0.002 / AL, .steps = 3, .offset = [=](double, double th, double tt) { return bell(th, min(tt, end)) + 0.003; }});
