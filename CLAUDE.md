@@ -59,5 +59,5 @@ Every design is an original, generic archetype (a space suit, a gambeson, a park
 
 - No licence has been chosen for this project; do not add one unasked.
 - Keep the parts table and the counts in `README.md` true when parts are added (`python3 scripts/dev/parts-table.py`).
-- **Finished work ships without asking** (the owner's standing wish, 2026-12-22): once the whole suite has passed, commit, push to `main`, update the hosted page and see that the preview app gets the build.
-- The page is also published by hand as a hosted page from `dist-preview/`; rebuilding it does not update that one. The preview app fetches its page from GitHub Pages, which the `preview` workflow fills on a push to `main`; its APK is `site/flexoid-preview.apk`, which the same workflow publishes; it is built by hand, with `android/build_apk.sh publish`, only when `android/` changes (`docs/DEVELOPMENT.md`).
+- **Finished work ships without asking** (the owner's standing wish, 2026-12-22): once the whole suite has passed, commit, push to `main` and see that the page on GitHub Pages, and with it the preview app, gets the build. That is the only page there is (the owner's word, 2026-12-26).
+- The preview app fetches its page from GitHub Pages, which the `preview` workflow fills on a push to `main`; its APK is `site/flexoid-preview.apk`, which the same workflow publishes; it is built by hand, with `android/build_apk.sh publish`, only when `android/` changes (`docs/DEVELOPMENT.md`).

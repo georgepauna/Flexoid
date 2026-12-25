@@ -121,16 +121,16 @@ native/build/bin/view out.png --who Knight,anyone/7 --clip Walk --face grin --li
 
 It needs no window. `--check` turns the validation layer on, `--crowd 60` stands so many of them there and has them walk, `--level 2` draws that level however large it is, `--style cartoon`, `--hour 0 --lamp`; the head of `test/view.cpp` has the rest.
 
-**On a phone** (Android 13, 1920 × 1080, 2026-12-25), milliseconds a frame; the figures were still posed by the version before this one, which took about seven times as long for it on a PC:
+**On a phone** (Android 13, 1920 × 1080, 2026-12-26), milliseconds a frame:
 
 | | `phone` | `low` | `medium` | `high` | `ultra` |
 |---|---|---|---|---|---|
-| one figure, the graphics processor | 0.9 | 1.1 | 4.5 | 4.5 | 4.5 |
-| a crowd of 60, the graphics processor | 1.8 | 3.2 | 7.2 | 9.3 | 9.9 |
+| one figure, the graphics processor | 1.1 | 1.5 | 4.5 | 4.5 | 4.5 |
+| a crowd of 60, the graphics processor | 1.9 | 3.0 | 7.1 | 9.5 | 10.0 |
 | of them drawn | 10 | 16 | 30 | 60 | 60 |
 | triangles of them, in thousands | 50 | 81 | 151 | 433 | 481 |
-| all 60 posed, one thread (whose clock follows the load) | 3.4 | 3.5 | 6.2 | 6.0 | 6.5 |
-| memory of the card used, in MB | 30 | 34 | 87 | 113 | 153 |
+| all 60 posed, one thread (whose clock follows the load: 0.6 at its full speed) | 1.3 | 1.6 | 4.8 | 5.7 | 5.9 |
+| memory of the card used, in MB | 27 | 31 | 85 | 104 | 148 |
 
 From `medium` on most of it is the shared frame (four samples, the finish), which one figure pays as well. Pipelines take 0.4 s once. The same scenes drawn there and on a PC are 0.3 to 0.5 of 255 apart on average, and there the validation layer has nothing to say; the phone has no such layer, so `--check` stops there.
 
@@ -184,19 +184,19 @@ Animals have a check of their own, `npx tsx native/test/animal-clips.ts dog` (or
 
 Everything built anew takes eight and a half minutes with MSVC on a PC with 24 cores, two and a half with GCC under Linux and seven with MinGW. The library starts in 0.02 s. `npm run native` takes Node half an hour the first time, nearly all of it for `deep`; what Node made is kept until `src/` changes.
 
-For a phone: `cmake -S native -B out -G Ninja -DCMAKE_TOOLCHAIN_FILE=<ndk>/build/cmake/android.toolchain.cmake -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 -DANDROID_STL=c++_static -DCMAKE_BUILD_TYPE=Release`. It builds with the NDK 29 in four minutes, and the programs in `out/bin` run from a shell on the phone; they are some 57 MB each once `llvm-strip` has been over them, nearly all of it the library. **It has not been run on a phone yet**: what is said of phones here is of the version before it.
+For a phone: `cmake -S native -B out -G Ninja -DCMAKE_TOOLCHAIN_FILE=<ndk>/build/cmake/android.toolchain.cmake -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 -DANDROID_STL=c++_static -DCMAKE_BUILD_TYPE=Release`. It builds with the NDK 29 in four minutes, and the programs in `out/bin` run from a shell on the phone; they are some 57 MB each once `llvm-strip` has been over them, nearly all of it the library. Run on a phone (Android 13, 2026-12-26): what a game is given (1,018 lines) and fourteen areas (8,369 lines, all but `deep`, `played`, `export` and the animals) are the same as Node's, and 120 threads each moved a figure and ended.
 
-How long it takes (`Knight`, one thread of a PC's fast cores, milliseconds, the middle one of five runs in turns: `door speed`, and for Node `native/test/door.ts speed`):
+How long it takes (`Knight`, one thread, milliseconds, on a PC's fast cores the middle one of five runs in turns, on a phone of three: `door speed`, and for Node `native/test/door.ts speed`):
 
-| | C++, MSVC | C++, GCC 13 | Node |
-|---|---|---|---|
-| a person at level 0 | 644 | 633 | 1,800 |
-| at level 1 | 323 | 310 | 883 |
-| at level 2 | 287 | 271 | 1,106 |
-| at level 3 | 260 | 243 | 979 |
-| one more `Figure` of a build | 0.4 | 0.3 | 1.6 |
-| a clip that was not baked with it | 1.8 | 1.6 | 19 |
-| a hundred that walk, one frame | 1.1 | 0.85 | 6.9 |
+| | C++, MSVC | C++, GCC 13 | a phone, the NDK's Clang | Node |
+|---|---|---|---|---|
+| a person at level 0 | 644 | 633 | 616 | 1,800 |
+| at level 1 | 323 | 310 | 315 | 883 |
+| at level 2 | 287 | 271 | 292 | 1,106 |
+| at level 3 | 260 | 243 | 259 | 979 |
+| one more `Figure` of a build | 0.4 | 0.3 | 0.3 | 1.6 |
+| a clip that was not baked with it | 1.8 | 1.6 | 1.9 | 19 |
+| a hundred that walk, one frame | 1.1 | 0.85 | 1.0 | 6.9 |
 
 So the C++ makes a person three to four times as fast as Node, and moves a crowd seven times as fast; and as many people at once as there are threads. (Windows puts a program without a window on the slow cores, where all of it takes half as long again: measure with the program held to the fast ones.)
 
