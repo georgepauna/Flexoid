@@ -676,7 +676,7 @@ function shots(): Scene[] {
     for (const who of [a, b]) for (const size of ['face', 'bust', 'waist', 'full'] as const) for (const [side, up, fov] of [[25, 0, 24], [-40, 15, 35]]) framed(t, size, closeUp(who, { size, side, up, fov }));
     for (const [of, on] of [[a, b], [b, a]]) framed(t, 'over', overShoulder(of, on)), framed(t, 'over', overShoulder(of, on, { side: 'L', size: 'face', back: 0.8 })), framed(t, 'over', overShoulder(of, on, { side: 'R', size: 'waist' }));
     framed(t, 'both', twoShot(a, b)), framed(t, 'both', twoShot(b, a, { side: -1, fov: 40, aspect: 1, room: 0.2 }));
-    for (const from of [v(0.05, 1.2, 0.02), v(1.5, 0.5, 1.4), v(0.3, 1.5, 1.6), v(3, 1, 3)]) framed(t, 'clear', clearView(cast, { from, at: b.eyes(), fov: 30 })), framed(t, 'clear', clearView(cast, { from: from.clone(), at: a.eyes(), fov: 30 }, 0.4));
+    for (const from of [v(0.05, 1.2, 0.02), v(1.5, 0.5, 1.4), v(0.3, 1.5, 1.6), v(3, 1, 3)]) framed(t, 'clear', clearView(cast, { from: from.clone(), at: b.eyes(), fov: 30 })), framed(t, 'clear', clearView(cast, { from: from.clone(), at: a.eyes(), fov: 30 }, 0.4));
   };
   return each('shots of two', (t, body) => {
     const cast = new Cast({ solids: [{ at: v(1.6, 0, 1.4), size: v(0.8, 1, 0.5), yaw: 0.3 }, { at: v(-1, 0, 0.5), radius: 0.3, height: 2 }] }), f = figure(body), g = figure('usual'), ann = cast.add(f), ben = cast.add(g);

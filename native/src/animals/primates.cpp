@@ -1270,8 +1270,893 @@ OwnClips monkeyClips() {
   };
 }
 
+// ---- what they wear ---------------------------------------------------------------------------------------------------------------------------------
+void dressed(Kit& k, Fit o, bool tailless) {
+  const auto& h = o.h;
+  const Opt<Vec3> top = k.flesh.hit(h(0, 0.06, 0.022), {0, 1, -0.1}, 1, true), side = k.flesh.hit(h(0, 0.085, 0.03), {1, 0, 0}, 1, true);
+  const MouthOf m = mouthOf(o.face);
+  o.lift = tailless ? 0 : 0.12;
+  k.skel.kept.set(o);
+  // (a monkey's crown is all tufts: a hat that does not press them flat stands on them)
+  if (top && side) k.anchor("hat", {.bone = "Head", .at = top->clone().addScaledVector(Vec3(0, 1, -0.16).normalize(), o.lift * side->x), .up = {0, 1, -0.16}, .r = side->x});
+  k.anchor("mouth", {.bone = "Jaw", .at = h(0, m.corner[1] - 0.012, m.tip[2])});
+  if (!tailless) return;
+  if (const Opt<Vec3> p = k.flesh.hit(k.j("Hips"), {0, 0.5, -1}, 1, true)) k.anchor("tail", {.bone = "Hips", .at = *p, .ahead = {0, 0, -1}, .r = 0.05});
+}
+
+namespace {
+
+const Fit& fit(const Kit& k) { return *k.skel.kept.find<Fit>(); }
+/** Places given in a matrix' own space. */
+auto within(const Mat4& m) { return [m](double x, double y, double z) { return Vec3(x, y, z).applyMatrix4(m); }; }
+List<V2> scaled(const List<V2>& prof, double r) { return mapped(prof, [&](const V2& p) -> V2 { return {p[0] * r, p[1] * r}; }); }
+/** A place on cloth: where, which way is out there, and the bones that move it. */
+struct Patch { Vec3 p, n; Skin skin; };
+using Rows = List<List<Vec3>>;
+/** Points and the ways out of them, row by row, as a grid is drawn from them. */
+struct Grid {
+  Floats P, H;
+  int i = 0;
+  Grid(int rows, int cols) : P(rows * cols * 3), H(P.size()) {}
+  void put(const Vec3& p, const Vec3& n) { p.toArray(P, i), n.toArray(H, i), i += 3; }
+};
+
+/** The trunk's middle line for cloth round it, `from` 0 (the hips) to the root of the neck. */
+Pts middle(Kit& k, double from, double to = 1) {
+  const V3 n = k.j("Neck1");
+  List<V3> line = backLine(k, from, min(1.0, to), 6);
+  if (to > 1) line.push_back({0, n[1] - 0.02, n[2] - 0.012});
+  return line;
+}
+
+/** Where cloth lies on the coat: the skin under it and which way is out there, until `flat` has laid all the hair there on the skin (`Kit.press` looks for the skin under every point of every lock, which takes seconds for a whole jacket). */
+struct Laid { List<RingPoint> all; };
+void laid(Kit& k, const Vec3& p, const Vec3& n) { k.kept.get<Laid>([] { return Laid(); }).all.push_back({p, n}); }
+void flat(Kit& k, double near) {
+  struct Lock { Sink* s; int from, to; Vec3 at; };
+  List<Lock> locks;
+  for (const Kit::Tag& t : k.tags) if (t.on == "lock" && t.at && k.fur) if (Sink* s = Kit::drawnIn(*k.fur, t.sink)) locks.push_back({s, t.from, t.to, v3(t.at)});
+  Vec3 p, low(9, 9, 9), high(-9, -9, -9);
+  // (hair may stand off as far as it is long, but only over the cloth, not beside it)
+  List<double> lens = mapped(locks, [&](const Lock& t) {
+    double l = 0;
+    for (int i = t.from; i < t.to; i++) l = max(l, p.fromArray(t.s->pos, i * 3).distanceToSquared(t.at));
+    return sqrt(l);
+  });
+  std::sort(lens.begin(), lens.end());
+  const double far = max(near, lens.empty() ? 0 : lens[static_cast<int>(lens.size() * 0.95)]);
+  const List<RingPoint> cloth = std::exchange(k.kept.get<Laid>([] { return Laid(); }).all, {});
+  std::unordered_map<int, List<const RingPoint*>> cells;
+  const auto c = [&](double x) { return toInt(floor(x / far)) + 200; };
+  const auto key = [](int x, int y, int z) { return (x * 512 + y) * 512 + z; };
+  for (const RingPoint& q : cloth) cells[key(c(q.p.x), c(q.p.y), c(q.p.z))].push_back(&q), low.min(q.p), high.max(q.p);
+  low.subScalar(far), high.addScalar(far);
+  const RingPoint* best = nullptr;
+  double over = 0;
+  // (outside the cloth's own box `best` and `over` stay what they were)
+  const auto under = [&](const Vec3& p) {
+    if (p.x < low.x || p.y < low.y || p.z < low.z || p.x > high.x || p.y > high.y || p.z > high.z) return false;
+    double least = near * near;
+    best = nullptr;
+    const int a = c(p.x), b = c(p.y), d = c(p.z);
+    for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) {
+      const auto at = cells.find(key(a + x, b + y, d + z));
+      if (at != cells.end()) for (const RingPoint* q : at->second) {
+        const double h = (p.x - q->p.x) * q->n.x + (p.y - q->p.y) * q->n.y + (p.z - q->p.z) * q->n.z, l = q->p.distanceToSquared(p) - 0.9 * h * h;
+        if (l < least && h < far && h > -near) least = l, best = q, over = h + 0.004;
+      }
+    }
+    return best != nullptr;
+  };
+  // (a lock that grows under the cloth is cut short as well, or it would come out wherever an arm is lifted)
+  for (const Lock& t : locks) {
+    const double part = under(t.at) ? 0.2 : 1;
+    for (int i = t.from; i < t.to; i++) {
+      p.fromArray(t.s->pos, i * 3).sub(t.at).multiplyScalar(part).add(t.at);
+      if (under(p) && over > 0) p.addScaledVector(best->n, -over);
+      if (best) p.toArray(t.s->pos, i * 3);
+    }
+  }
+}
+void flat(Kit& k) { flat(k, min(0.09, max(0.03, 0.42 * k.need("girth").r))); }
+
+/** Cloth round the trunk, as `wrap` has laid it. */
+struct Cloth {
+  Rows grid, nor;
+  List<List<Skin>> skins;
+  Fn<double(double f)> half;
+  double thick = 0;
+  /** `f` along the trunk, `deg` round it from the top. */
+  Patch at(double f, double deg, double lift = 0) const {
+    const int R = static_cast<int>(grid.size()) - 1, C = static_cast<int>(grid[0].size()) - 1;
+    const double a = min(R - 1e-3, max(0.0, f * R)), wide = half(f), b = min(C - 1e-3, max(0.0, (deg + wide) / (2 * wide) * C));
+    const int i = static_cast<int>(a), j = static_cast<int>(b);
+    const double t = a - i, u = b - j;
+    const auto mix = [&](const Rows& g) { return g[i][j].clone().lerp(g[i][j + 1], u).lerp(g[i + 1][j].clone().lerp(g[i + 1][j + 1], u), t); };
+    const Vec3 n = mix(nor).normalize();
+    return {mix(grid).addScaledVector(n, thick + lift), n, skins[toInt(round(a))][toInt(round(b))]};
+  }
+};
+struct WrapOptions {
+  Fn<double(double f)> half;
+  double off = 0, thick = 0;
+  Str hem;
+  Opt<double> edge;
+  int rows = 16, cols = 36;
+  Fn<double(double f, double deg)> lift;
+};
+/** Cloth round the trunk, the arms coming out through it: round from the top `half` degrees to each side (180: closed), which may change along it. Thick, with a hem all the way round. */
+Cloth wrap(Kit& k, std::string_view channel, const Pts& line, const WrapOptions& o) {
+  const Curve c = curve(line);
+  const int R = o.rows, C = k.n(o.cols);
+  constexpr int N = 48;
+  Cloth out{.half = o.half, .thick = o.thick};
+  for (int i = 0; i <= R; i++) {
+    const double f = double(i) / R, half = o.half(f);
+    const Vec3 p = c(f), z = c(min(1.0, f + 0.03)).sub(c(max(0.0, f - 0.03))).normalize();
+    auto ring = k.ring(p, z, N, 0);
+    // (what sticks out of the ring by itself, the root of a tail, is not gone round)
+    const List<double> far = mapped(ring, [&](const RingPoint& q) { return q.p.distanceTo(p); });
+    List<double> sorted = far;
+    std::sort(sorted.begin(), sorted.end());
+    const double most = 1.7 * sorted[N >> 1];
+    for (int j = 0; j < N; j++) if (far[j] > most) ring[j].p.sub(p).multiplyScalar(most / far[j]).add(p);
+    List<Vec3> row, nr;
+    for (int j = 0; j <= C; j++) {
+      const double deg = lerp(-half, half, double(j) / C), g = mod(mod(deg, 360) + 360, 360) / 360 * N, rest = g - floor(g);
+      const RingPoint &a = ring[toInt(floor(g)) % N], &b = ring[(toInt(floor(g)) % N + 1) % N];
+      const Vec3 n = a.n.clone().lerp(b.n, rest).normalize();
+      row.push_back(a.p.clone().lerp(b.p, rest).addScaledVector(n, o.off + (o.lift ? o.lift(f, deg) : 0)));
+      nr.push_back(n);
+    }
+    out.skins.push_back(mapped(row, [&](const Vec3& q, int j) { return k.trunkAt(q.clone().addScaledVector(nr[j], -o.off)); }));
+    out.grid.push_back(std::move(row));
+    out.nor.push_back(std::move(nr));
+  }
+  const auto &grid = out.grid, &nor = out.nor;
+  for (int i = 0; i <= R; i++) for (int j = 0; j <= C; j++) laid(k, grid[i][j].clone().addScaledVector(nor[i][j], -o.off), nor[i][j]);
+  for (const auto& [lift, sign] : {std::pair{o.thick, 1.0}, std::pair{0.0, -1.0}}) {
+    Grid g(R + 1, C + 1);
+    for (int i = 0; i <= R; i++) for (int j = 0; j <= C; j++) g.put(grid[i][j].clone().addScaledVector(nor[i][j], lift), nor[i][j].clone().multiplyScalar(sign));
+    addGrid(k.sink(channel), R + 1, C + 1, g.P, [&](int i, int j) -> const Skin& { return out.skins[i][j]; }, {.hint = &g.H});
+  }
+  List<std::pair<int, int>> edge;
+  for (int j = 0; j < C; j++) edge.emplace_back(0, j);
+  for (int i = 0; i < R; i++) edge.emplace_back(i, C);
+  for (int j = 0; j < C; j++) edge.emplace_back(R, C - j);
+  for (int i = 0; i < R; i++) edge.emplace_back(R - i, 0);
+  const int all = static_cast<int>(edge.size());
+  sweep(k.sink(o.hem.empty() ? channel : std::string_view(o.hem)), mapped(edge, [&](const std::pair<int, int>& e) { return grid[e.first][e.second].clone().addScaledVector(nor[e.first][e.second], o.thick * 0.5); }), orElse(o.edge, o.thick * 0.8),
+    [&](const Vec3&, double f) { const auto& e = edge[toInt(round(f * all)) % all]; return out.skins[e.first][e.second]; }, {.closed = true, .cols = 6});
+  return out;
+}
+
+struct SleeveOptions { Of<double(double f)> off; double thick = 0; Str hem; Opt<double> edge; };
+/** Sleeves on both arms from `a` to `b` (0 the shoulder, 1 the elbow, 2 the wrist), each ring as wide as the arm is there. One that begins at the shoulder is set in: its first ring stands upright round the whole shoulder and the next ones turn down into the arm. */
+void sleeves(Kit& k, std::string_view channel, double a, double b, const SleeveOptions& o) {
+  const int cap = a <= 0 ? 6 : 0, R = cap + max(3, toInt(round(6 * (b - a)))), C = k.n(18);
+  // (the right one is the left one's mirror image, and is not measured again)
+  List<double> hits((R + 1) * C);
+  k.sides([&](int s, const Str& side) {
+    const Vec3 sh = v3(k.j(side + "UpperArm")), el = v3(k.j(side + "Forearm")), wr = v3(k.j(side + "Hand"));
+    const Curve way = curve({sh, sh.clone().lerp(el, 0.5), el, el.clone().lerp(wr, 0.5), wr});
+    constexpr double start = 0.36;
+    Grid g(R + 1, C);
+    Rows pts, ways;
+    List<double> deep;
+    List<Vec3> mids;
+    List<List<Skin>> skins;
+    Sink& sink = k.sink(channel);
+    for (int i = 0; i <= R; i++) {
+      const double q = cap ? min(1.0, double(i) / cap) : 1, f = (i <= cap ? lerp(0, cap ? start : a, q) : lerp(cap ? start : a, b, double(i - cap) / (R - cap))) / 2;
+      const Vec3 along = way(min(1.0, f + 0.04)).sub(way(max(0.0, f - 0.04))).normalize(), z = cap ? Vec3(s, 0, 0).multiplyScalar(cos(q * PI / 2)).addScaledVector(along, sin(q * PI / 2)).normalize() : along;
+      const Vec3 u = Vec3(0, 0, 1).addScaledVector(z, -z.z).normalize(), w = Vec3().crossVectors(z, u);
+      const double off = o.off(double(i) / R);
+      Vec3 p = way(f);
+      p.x -= sh.x * 0.28 * (1 - q);
+      const List<Vec3> d = circle(C, [&](double c, double s) { return u.clone().multiplyScalar(c).addScaledVector(w, s); });
+      List<double> l;
+      for (int j = 0; j < C; j++) {
+        double& hit = hits[i * C + (s > 0 ? j : (C - j) % C)];
+        if (s > 0) { const Opt<Vec3> h = k.flesh.hit(p, d[j], 0.5); hit = h ? h->distanceTo(p) : 0.03; }
+        l.push_back(hit);
+      }
+      List<double> sorted = l;
+      std::sort(sorted.begin(), sorted.end());
+      const double most = lerp(1.45, 1.25, q) * sorted[static_cast<int>(C * 0.4)];
+      for (double& e : l) e = min(e, most);
+      const List<Vec3> row = mapped(d, [&](const Vec3& way, int j) { return p.clone().addScaledVector(way, max(l[j], 0.25 * l[(j + 1) % C] + 0.5 * l[j] + 0.25 * l[(j + C - 1) % C]) + off + o.thick); });
+      for (int j = 0; j < C; j++) g.put(row[j], d[j]);
+      skins.push_back(mapped(row, [&](const Vec3& q, int j) { return k.skinAt(q.clone().addScaledVector(d[j], -off - o.thick)); }));
+      pts.push_back(row);
+      ways.push_back(d);
+      deep.push_back(off + o.thick);
+      mids.push_back(p);
+    }
+    for (int i = 0; i <= R; i++) for (int j = 0; j < C; j++) laid(k, pts[i][j].clone().addScaledVector(ways[i][j], -deep[i]), ways[i][j]);
+    addGrid(sink, R + 1, C, g.P, [&](int i, int j) -> const Skin& { return skins[i][j]; }, {.closed = true, .hint = &g.H});
+    for (const int i : cap ? List<int>{R} : List<int>{0, R})
+      sweep(k.sink(o.hem.empty() ? channel : std::string_view(o.hem)), mapped(pts[i], [&](const Vec3& q) { return q.clone().addScaledVector(q.clone().sub(mids[i]).normalize(), -o.thick * 0.6); }), orElse(o.edge, o.thick * 0.9), [&](const Vec3&, double f) { return skins[i][toInt(round(f * C)) % C]; }, {.closed = true, .cols = 6});
+  });
+}
+
+/** A band of one colour laid on cloth between two ways over it. */
+void braid(Kit& k, std::string_view channel, const List<Patch>& pts, double r, bool closed = false) {
+  const int n = static_cast<int>(pts.size());
+  sweep(k.sink(channel), mapped(pts, [](const Patch& q) { return q.p; }), r, [&](const Vec3&, double f) { return pts[min(n - 1, toInt(round(f * (closed ? n : n - 1))) % n)].skin; }, {.closed = closed, .cols = 6, .caps = !closed});
+}
+void button(Kit& k, std::string_view channel, const Patch& q, double r) { ball(k.sink(channel), facing(q.p, q.n, {r, r, r * 0.55}), q.skin, {.rows = 5, .cols = 9}); }
+
+struct HatOptions { double ahead = 0, tilt = 0; Fn<void(Vec3& p)> warp; };
+/** Something turned on the hat's place: `prof` [half width, height] in halves of the head's width, the hair under it pressed flat. Gives its matrix (halves of the head's width). */
+Mat4 hat(Kit& k, std::string_view channel, const List<V2>& prof, const HatOptions& o = {}) {
+  const Anchor& a = k.need("hat");
+  const Mat4 m = k.stand("hat", {.up = (-0.17 - fit(k).lift) * a.r, .ahead = o.ahead * a.r, .tilt = o.tilt}).scale(Vec3(a.r, a.r, a.r * 1.08));
+  List<Vec3> under;
+  for (const double r : {0.3, 0.6, 0.9, 1.15}) for (const double y : {-0.5, -0.25, 0.0, 0.12}) for (const Vec3& p : circle(14, [&](double c, double s) { return Vec3(c * r, y, s * r).applyMatrix4(m); })) under.push_back(p);
+  k.press(under, a.r * 0.42);
+  lathe(k.sink(channel), prof, m, k.on(a.bone), {.cols = k.n(26), .warp = o.warp});
+  return m;
+}
+/** A strap from the hat under the chin. */
+void chinstrap(Kit& k, std::string_view channel, double wide = 0.0075, std::string_view metal = {}) {
+  const auto& h = fit(k).h;
+  const Anchor& a = k.need("hat");
+  const double hs = fit(k).face.hs;
+  const Skin on = k.on(a.bone);
+  const auto out = k.strap(channel, h(0, 0.05, 0.036), {0, 0.5, 1}, {.wide = wide * hs, .thick = 0.0028 * hs, .off = 0.003 * hs, .arc = V2{64, 296}, .skin = [&](const Vec3& p) { return p.y < h(0, 0.02, 0)[1] ? k.skinAt(p) : on; }});
+  if (!metal.empty()) buckle(k, metal, out[toInt(round(out.size() * 0.2))], wide * 1.7 * hs, Vec3(0, 1, 0), on);
+}
+
+const ChannelLook BRASS{"metal", "#d3ac4c"}, STEEL{"metal", "#b9bec4"}, HIDE{"leather", "#6b442b"};
+/** One banana from its stalk to its tip, bent as they are. */
+void banana(Kit& k, const Vec3& from, const Vec3& way, const Vec3& bend, double len, const Skin& skin) {
+  const auto at = [&](double f) { return from.clone().addScaledVector(way, len * f).addScaledVector(bend, len * 0.3 * sin(f * PI * 0.9)); };
+  constexpr double th[] = {0.055, 0.075, 0.125, 0.155, 0.165, 0.16, 0.14, 0.09, 0.035};
+  sweep(k.sink("banana"), filled(9, [&](int i) { return at(i / 8.0); }), [&](double f) { return th[toInt(round(f * 8))] * len; }, skin, {.cols = 6, .caps = true});
+  sweep(k.sink("stalk"), {at(-0.16), at(-0.05), at(0.03)}, [&](double f) { return (0.05 + 0.016 * f) * len; }, skin, {.cols = 6, .caps = true});
+  k.bead("stalk", at(1.005), 0.042 * len, skin, {.rows = 4, .cols = 6});
+}
+
+void fez(Kit& k) {
+  const Anchor& a = k.need("hat");
+  const double r = a.r;
+  const Skin s = k.on(a.bone);
+  const auto at = within(hat(k, "felt", {{0.76, -0.2}, {0.8, -0.23}, {0.82, -0.2}, {0.78, 0.2}, {0.68, 0.82}, {0.64, 0.87}, {0.4, 0.89}, {0.001, 0.89}}, {.tilt = -6}));
+  sweep(k.sink("felt"), circle(24, [&](double c, double z) { return at(c * 0.8, -0.19, z * 0.8); }), r * 0.035, s, {.closed = true, .cols = 6});
+  k.bead("tassel", at(0, 0.91, 0), r * 0.07, s);
+  k.cord("tassel", {at(0, 0.92, 0), at(0.4, 0.95, 0.12), at(0.72, 0.84, 0.2), at(0.83, 0.55, 0.24)}, r * 0.028, s, {.cols = 6});
+  k.bead("tassel", at(0.84, 0.5, 0.24), r * 0.075, s);
+  for (int i = 0; i < 12; i++) {
+    const double q = i / 12.0 * PI * 2;
+    k.lock(at(0.84 + 0.03 * cos(q), 0.48, 0.24 + 0.03 * sin(q)), {cos(q) * 0.14, -1, sin(q) * 0.14}, {.len = r * 0.42, .wide = r * 0.05, .thick = 0.7, .skin = s, .points = 3, .sink = "tassel", .belly = 0.8});
+  }
+  chinstrap(k, "strap", 0.004);
+}
+
+void pillbox(Kit& k) {
+  const Anchor& a = k.need("hat");
+  const double r = a.r;
+  const Skin s = k.on(a.bone);
+  const auto at = within(hat(k, "cloth", {{0.78, -0.12}, {0.83, -0.15}, {0.84, -0.1}, {0.83, 0.36}, {0.79, 0.42}, {0.5, 0.45}, {0.001, 0.46}}, {.ahead = 0.1, .tilt = 7}));
+  for (const V2& e : List<V2>{{-0.1, 0.04}, {0.08, 0.022}, {0.15, 0.022}, {0.37, 0.034}}) sweep(k.sink("gold"), circle(26, [&](double c, double z) { return at(c * 0.845, e[0], z * 0.845); }), r * e[1], s, {.closed = true, .cols = 6});
+  k.bead("brass", at(0, 0.48, 0), {r * 0.12, r * 0.06, r * 0.12}, s);
+  k.bead("brass", at(0, 0.23, 0.87), {r * 0.11, r * 0.11, r * 0.045}, s);
+  chinstrap(k, "strap", 0.0055);
+}
+
+void leafHat(Kit& k) {
+  const Anchor& a = k.need("hat");
+  const double r = a.r;
+  const Skin s = k.on(a.bone);
+  const Mat4 m = hat(k, "leaf", {{0.7, -0.1}, {0.62, 0.08}, {0.36, 0.24}, {0.001, 0.32}}, {.tilt = -4});
+  const auto at = within(m);
+  const Vec3 up = Vec3(0, 1, 0).transformDirection(m);
+  for (int i = 0; i < 9; i++) {
+    // each leaf from the top out over the edge, folded along its rib and drooping at its point
+    const double q = i * 2.4, big = 1.32 + 0.16 * sin(i * 1.9), low = i % 2 ? 0.03 : 0, d0 = cos(q), d1 = sin(q);
+    const auto leaf = [&](double u, double f) {
+      const double w = 0.46 * pow(sin(PI * min(1.0, 0.1 + 0.9 * f)), 0.7), x = u * w, l = 0.06 + big * f;
+      return at(d0 * l - d1 * x, 0.36 + low - 0.28 * f - 0.34 * f * f * f - 0.13 * std::abs(u) * w * 2 + 0.02 * sin(f * 24) * std::abs(u), d1 * l + d0 * x);
+    };
+    for (const int side : {1, -1}) sheet(k.sink("leaf"), 9, 6, [&](double u, double f, Vec3& out) { out = leaf(u * 2 - 1, f).addScaledVector(up, side * r * 0.006); }, [&] { return s; }, up.clone().multiplyScalar(side));
+    sweep(k.sink("rib"), filled(7, [&](int j) { return leaf(0, j / 6.0).addScaledVector(up, r * 0.012); }), [&](double f) { return r * lerp(0.028, 0.01, f); }, s, {.cols = 5, .caps = true});
+  }
+  for (int i = 0; i < 6; i++) { const double q = i / 6.0 * PI * 2; ball(k.sink("petal"), facing(at(0.17 * cos(q), 0.47, 0.17 * sin(q)), Vec3(cos(q) * 0.6, 1, sin(q) * 0.6), {r * 0.13, r * 0.13, r * 0.03}), s, {.rows = 5, .cols = 9}); }
+  k.bead("heart", at(0, 0.5, 0), r * 0.09, s);
+  chinstrap(k, "vine", 0.0055);
+}
+
+void explorer(Kit& k) {
+  const Anchor& a = k.need("hat");
+  const double r = a.r;
+  const Skin s = k.on(a.bone);
+  const auto at = within(hat(k, "canvas", {{0.84, -0.13}, {1.1, -0.2}, {1.44, -0.34}, {1.49, -0.36}, {1.48, -0.31}, {1.14, -0.13}, {0.93, -0.05}, {0.9, 0.12}, {0.84, 0.38}, {0.66, 0.62}, {0.36, 0.75}, {0.001, 0.79}},
+    {.tilt = -3, .warp = [](Vec3& p) { const double z = max(0.0, std::abs(p.z) - 0.9); p.z += sign(p.z) * z * 0.3, p.y -= 0.35 * z * z; }}));
+  for (const V3& e : List<V3>{{0.0, 0.93, 0.05}, {0.08, 0.925, 0.05}, {0.15, 0.91, 0.045}}) sweep(k.sink("band"), circle(26, [&](double c, double z) { return at(c * e[1], e[0], z * e[1]); }), r * e[2], s, {.closed = true, .cols = 6});
+  // the seams of its panels, the knob, the eyelets
+  for (int i = 0; i < 6; i++) {
+    const double q = i / 6.0 * PI * 2 + 0.52, c = cos(q), z = sin(q);
+    k.cord("band", mapped(List<V2>{{0.9, 0.17}, {0.85, 0.38}, {0.67, 0.63}, {0.37, 0.765}, {0.08, 0.8}}, [&](const V2& e) { return at(c * e[0], e[1], z * e[0]); }), r * 0.014, s, {.cols = 5});
+  }
+  k.bead("metal", at(0, 0.82, 0), {r * 0.1, r * 0.07, r * 0.1}, s);
+  for (const int x : {-1, 1}) for (const double z : {-0.12, 0.12}) k.bead("metal", at(x * 0.84, 0.37, z), r * 0.035, s, {.rows = 4, .cols = 7});
+  chinstrap(k, "strap", 0.0075, "metal");
+}
+
+void headphones(Kit& k) {
+  const auto& h = fit(k).h;
+  const double hs = fit(k).face.hs, y = 0.056, z = 0.004, up = h(0, y, 0)[1], ahead = h(0, 0, z)[2];
+  const Skin s = k.on("Head");
+  const auto ring = k.ring(h(0, y, z), {0, 0, 1}, 48, 0.007 * hs);
+  const Opt<Vec3> hit = k.flesh.hit(h(0, y, z), {1, 0, 0}, 1, true);
+  const double side = max(hit ? hit->x : 0, fit(k).ear[0] * 0.94);
+  List<Vec3> under;
+  for (const double d : {-0.012, 0.0, 0.012}) for (const RingPoint& q : ring) under.push_back(q.p.clone().add(Vec3(0, 0, d * hs)));
+  k.press(under, 0.026 * hs);
+  const List<Vec3> top = filled(21, [&](int i) {
+    const int d = i - 10;
+    const RingPoint& q = ring[(d + 48) % 48];
+    return q.p.clone().addScaledVector(q.n, 0.006 * hs + 0.012 * hs * smoothstep(5, 10, std::abs(d)));
+  });
+  List<Vec3> bow(top.rbegin(), top.rend());
+  std::stable_sort(bow.begin(), bow.end(), [](const Vec3& p, const Vec3& q) { return p.x < q.x; });
+  bow.insert(bow.begin(), Vec3(-side - 0.018 * hs, h(0, y + 0.01, 0)[1], ahead));
+  bow.push_back(Vec3(side + 0.018 * hs, h(0, y + 0.01, 0)[1], ahead));
+  sweep(k.sink("metal"), bow, Girth(0.0075 * hs, 0.0026 * hs), s, {.cols = 8, .caps = true, .up = {0, 0, 1}});
+  sweep(k.sink("pad"), List<Vec3>(top.begin() + 4, top.begin() + 17), Girth(0.0115 * hs, 0.0055 * hs), s, {.cols = 10, .caps = true, .up = {0, 0, 1}});
+  k.sides([&](int x) {
+    const Mat4 m = Mat4().makeRotationZ(-PI / 2 * x).setPosition(side * x, up, ahead);
+    const double R = 0.03 * hs;
+    lathe(k.sink("pad"), scaled({{0.62, -0.05}, {0.98, -0.02}, {1.08, 0.16}, {1, 0.36}, {0.7, 0.4}}, R), m, s, {.cols = 20});
+    lathe(k.sink("shell"), scaled({{0.9, 0.34}, {0.94, 0.44}, {0.86, 0.72}, {0.6, 0.86}, {0.001, 0.88}}, R), m, s, {.cols = 20});
+    lathe(k.sink("light"), scaled({{0.42, 0.85}, {0.44, 0.92}, {0.34, 0.92}, {0.33, 0.85}}, R), m, s, {.cols = 16});
+  });
+}
+
+void bubble(Kit& k) {
+  const auto& h = fit(k).h;
+  const Face& f = fit(k).face;
+  const V3& E = fit(k).ear;
+  const Anchor& a = k.need("hat");
+  const Skin s = k.on("Head");
+  const double hs = f.hs, z0 = -0.1, z1 = mouthOf(f).tip[2] + 0.026, top = (a.at.y - h(0, 0, 0)[1]) / hs + 0.03, y0 = -0.075;
+  const Vec3 c = v3(h(0, (top + y0) / 2, (z0 + z1) / 2)), R(max(0.118 * hs, E[0] + 0.026 * hs), (top - y0) / 2 * hs * 1.08, (z1 - z0) / 2 * hs * 1.1);
+  const auto on = [&](double x, double y, double z) { return Vec3(c.x + x * R.x, c.y + y * R.y, c.z + z * R.z); };
+  k.bead("glass", c, R.toArray(), s, {.rows = 16, .cols = 28});
+  // the ring it stands on, tipped as the neck is
+  const Anchor& n = k.need("neck");
+  const Vec3 N = n.ahead, m = c.clone().addScaledVector(N, -min(R.y, R.z) * 0.72), u(1, 0, 0), w = Vec3().crossVectors(N, u).normalize();
+  const double Q = max(n.r * 1.12, R.x * 0.78);
+  const auto loop = [&](double q, double up) { return circle(30, [&](double c, double s) { return m.clone().addScaledVector(u, c * q).addScaledVector(w, s * q).addScaledVector(N, up); }); };
+  sweep(k.sink("metal"), loop(Q, 0), 0.0085 * hs, s, {.closed = true, .cols = 8});
+  sweep(k.sink("shell"), loop(Q * 1.04, -0.013 * hs), 0.0115 * hs, s, {.closed = true, .cols = 8});
+  for (int i = 0; i < 8; i++) { const double q = i / 8.0 * PI * 2; k.bead("metal", m.clone().addScaledVector(u, cos(q) * Q * 1.13).addScaledVector(w, sin(q) * Q * 1.13).addScaledVector(N, -0.013 * hs), 0.0045 * hs, s, {.rows = 4, .cols = 7}); }
+  // the plates at the sides, an aerial on the one and a lamp on the other
+  k.sides([&](int x) { lathe(k.sink("shell"), scaled({{0.024, -0.004}, {0.025, 0.004}, {0.019, 0.01}, {0.001, 0.011}}, hs), Mat4().makeRotationZ(-PI / 2 * x).setPosition(on(x * 0.985, 0.02, -0.12)), s, {.cols = 18}); });
+  const Vec3 p = on(1.05, 0.05, -0.12);
+  k.cord("metal", {p, p.clone().add(Vec3(0.006 * hs, 0.05 * hs, -0.006 * hs)), p.clone().add(Vec3(0.004 * hs, 0.1 * hs, -0.02 * hs))}, 0.0018 * hs, s, {.cols = 5});
+  k.bead("lamp", p.clone().add(Vec3(0.004 * hs, 0.103 * hs, -0.02 * hs)), 0.006 * hs, s);
+  k.bead("lamp", on(-1.06, 0.02, -0.12), {0.006 * hs, 0.011 * hs, 0.011 * hs}, s);
+}
+
+void sunglasses(Kit& k) {
+  const auto& h = fit(k).h;
+  const Face& f = fit(k).face;
+  const V3& E = fit(k).ear;
+  const double hs = f.hs, ex = f.eye[0], ey = f.eye[1], R = min(ex * 0.96, 0.0285) * hs, x0 = max(ex * 1.04 * hs, R * 1.08), y0 = ey - 0.002, yy = h(0, y0, 0)[1];
+  const Skin s = k.on("Head");
+  // before whatever sticks out most round the eyes: a brow, the bridge of the nose, the eyes themselves
+  double z = h(0, 0, f.eye[2] + f.eye[3] + 0.004)[2];
+  for (const double x : {0.35, 1.0, 1.5}) for (const double y : {-0.008, 0.006, 0.02}) {
+    const Opt<Vec3> hit = k.flesh.hit(h(ex * x, y0 + y, 0.03), {0, 0, 1}, 1, true);
+    z = max(z, (hit ? hit->z : 0) + (y > 0.01 ? -0.007 : 0.004) * hs);
+  }
+  k.sides([&](int x) {
+    const Mat4 m = facing(Vec3(x0 * x, yy, z), Vec3(0.2 * x, -0.06, 1), R);
+    const auto at = within(m);
+    lathe(k.sink("lens"), {{0.98, 0}, {0.7, 0.1}, {0.35, 0.15}, {0.001, 0.17}}, m.clone().multiply(Mat4().makeRotationX(PI / 2)), s, {.cols = 24});
+    sweep(k.sink("frame"), circle(24, [&](double c, double s) { return at(c, s, 0); }), R * 0.11, s, {.closed = true, .cols = 7});
+    // the arm back to the ear, and its hook behind it
+    const Vec3 a = at(1.02 * x, 0.3, -0.06), e(max(E[0], std::abs(a.x)) * x * 0.98, E[1] + 0.012 * hs, E[2]);
+    const auto wide = [&](Vec3 p) {
+      if (const Opt<Vec3> q = k.flesh.hit({0, p.y, p.z}, {double(x), 0, 0}, 1, true)) p.x = x * max(std::abs(p.x), std::abs(q->x) + 0.004 * hs);
+      return p;
+    };
+    k.cord("frame", {a, wide(a.clone().lerp(e, 0.4)), wide(a.clone().lerp(e, 0.75)), wide(e), wide(e.clone().add(Vec3(0, -0.016 * hs, -0.016 * hs)))}, Girth(R * 0.06, R * 0.12), s, {.cols = 6});
+    k.bead("frame", a, R * 0.13, s, {.rows = 5, .cols = 8});
+  });
+  const double b = x0 - R;
+  k.cord("frame", {{-b * 1.02, yy + R * 0.24, z}, {0, yy + R * 0.36, z + R * 0.1}, {b * 1.02, yy + R * 0.24, z}}, R * 0.1, s, {.cols = 6});
+}
+
+void tie(Kit& k) {
+  const Anchor& a = k.need("neck");
+  const double r = min(a.r, 0.085 * fit(k).face.hs), t = r * 0.07;
+  const auto band = k.strap("collar", a.at, a.ahead, {.wide = r * 0.42, .thick = t, .off = t * 0.4, .skin = k.skinAt});
+  const int n = static_cast<int>(band.size()), mid = toInt(round(n / 2.0)), step = max(1, toInt(round(n / 28.0)));
+  const RingPoint& low = band[mid];
+  const Vec3 side(1, 0, 0), down = Vec3(0, -1, 0).lerp(a.ahead.clone().negate(), 0.55).normalize();
+  // its points turned down on both sides of the knot
+  for (const int x : {1, -1}) {
+    const List<Vec3> p = filled(5, [&](int i) { const RingPoint& q = band[(mid - x * (1 + i) * step + n) % n]; return q.p.clone().addScaledVector(q.n, t * 0.4).addScaledVector(a.ahead, r * 0.2); });
+    const List<Vec3> e = mapped(p, [&](const Vec3& q, int i) { const Onto o = k.flesh.onto(q.clone().addScaledVector(down, r * (0.62 - 0.1 * i)).addScaledVector(side, x * r * 0.1), true); return o.p.clone().addScaledVector(o.n, t * 1.6); });
+    for (int i = 0; i < 4; i++) for (const double d : {0.0, t * 0.5}) quad(k, "collar", mapped(List<Vec3>{p[i], p[i + 1], e[i + 1], e[i]}, [&](const Vec3& q) { return q.clone().addScaledVector(low.n, d); }));
+    k.cord("collar", e, t * 0.4, k.skinAt, {.cols = 5});
+  }
+  // the tie lies on the breast: narrow at the knot, widest above its point
+  constexpr int R = 12;
+  constexpr double W[] = {0.13, 0.15, 0.17, 0.19, 0.21, 0.235, 0.26, 0.285, 0.31, 0.33, 0.33, 0.2, 0.01};
+  const double len = r * 2.9;
+  const Vec3 top = low.p.clone().addScaledVector(low.n, t);
+  Rows grid;
+  List<Vec3> nor;
+  Vec3 c = top;
+  for (int i = 0; i <= R; i++) {
+    if (i) c = k.flesh.onto(c.addScaledVector(i < 3 ? down : Vec3(0, -0.25, -1).normalize(), len / R), true).p;
+    const Onto o = k.flesh.onto(c, true);
+    grid.push_back(mapped(List<double>{-1, -0.5, 0, 0.5, 1}, [&](double x) {
+      if (!i) return top.clone().addScaledVector(side, x * W[i] * r);
+      const Onto q = k.flesh.onto(o.p.clone().addScaledVector(side, x * W[i] * r), true);
+      return q.p.clone().addScaledVector(q.n.clone().lerp(o.n, 0.6).normalize(), t * (2.2 + 0.5 * (1 - x * x)));
+    }));
+    nor.push_back(o.n);
+  }
+  List<Vec3> flatly;
+  for (const auto& row : grid) for (const Vec3& p : row) flatly.push_back(p);
+  k.press(flatly, r * 0.55);
+  const List<Skin> skins = mapped(flatly, [&](const Vec3& p) { return k.skinAt(p); });
+  for (const int s : {1, -1}) {
+    Grid g(R + 1, 5);
+    for (int i = 0; i <= R; i++) for (const Vec3& p : grid[i]) g.put(Vec3(p.x + nor[i].x * t * 0.3 * s, p.y + nor[i].y * t * 0.3 * s, p.z + nor[i].z * t * 0.3 * s), nor[i].clone().multiplyScalar(s));
+    addGrid(k.sink("tie"), R + 1, 5, g.P, [&](int i, int j) -> const Skin& { return skins[i * 5 + j]; }, {.hint = &g.H});
+  }
+  List<Vec3> edge = mapped(grid, [](const List<Vec3>& q) { return q[0]; });
+  for (int i = R; i >= 0; i--) edge.push_back(grid[i][4]);
+  sweep(k.sink("knot"), edge, t * 0.38, k.skinAt, {.closed = true, .cols = 5});
+  ball(k.sink("knot"), facing(top.clone().addScaledVector(down, r * 0.06).addScaledVector(low.n, t * 0.6), low.n, {r * 0.21, r * 0.19, r * 0.13}), k.skinAt(low.p), {.rows = 7, .cols = 12, .warp = [](Vec3& p) { p.x *= 1 + 0.25 * p.y; }});
+  const auto pin = [&](int j) { return grid[5][j].clone().addScaledVector(nor[5], t * 0.6); };
+  k.cord("pin", {pin(0), pin(2), pin(4)}, t * 0.45, k.skinAt, {.cols = 6});
+}
+
+void tyre(Kit& k) {
+  const Anchor& a = k.need("neck");
+  const Vec3 c = v3(k.j("Neck1")).lerp(a.at, 0.1).add(Vec3(0, -0.25, -0.1).multiplyScalar(a.r)), z = Vec3(0, 0.8, 1).normalize();
+  List<double> far = mapped(k.ring(c, z, 40, 0, true), [&](const RingPoint& q) { return q.p.distanceTo(c); });
+  std::sort(far.begin(), far.end());
+  const double R = min(a.r * 1.75, far[30]), r = a.r * 0.4, Q = R + r * 0.7;
+  const Skin s = k.skel.skin({{"Chest", 0.6}, {"Neck1", 0.4}});
+  const Vec3 u(1, 0, 0), w = Vec3().crossVectors(z, u).normalize();
+  const Mat4 m = Mat4().makeBasis(u, z, w.clone().negate()).setPosition(c);
+  const auto at = within(m);
+  k.press(circle(40, [&](double x, double y) { return c.clone().addScaledVector(u, x * R).addScaledVector(w, y * R); }), r * 1.1);
+  const List<V2> prof{{-0.62, -0.5}, {-0.3, -0.82}, {0.4, -0.86}, {0.72, -0.72}, {0.86, -0.4}, {0.86, 0.4}, {0.72, 0.72}, {0.4, 0.86}, {-0.3, 0.82}, {-0.62, 0.5}, {-0.5, 0.3}, {-0.5, -0.3}, {-0.62, -0.5}};
+  lathe(k.sink("rubber"), mapped(prof, [&](const V2& p) -> V2 { return {Q + p[0] * r, p[1] * r}; }), m, s, {.cols = 40});
+  // the blocks of its tread, and a white line on its walls
+  for (int i = 0; i < 26; i++) for (const double y : {-0.52, 0.0, 0.52}) {
+    const double q = (i + (y ? 0 : 0.5)) / 26 * PI * 2;
+    box(k.sink("rubber"), facing(at(cos(q) * (Q + r * 0.88), y * r, sin(q) * (Q + r * 0.88)), Vec3(cos(q), 0, sin(q)).transformDirection(m)), {r * 0.42, r * 0.34, r * 0.16}, s);
+  }
+  for (const double y : {-0.87, 0.87}) sweep(k.sink("white"), circle(36, [&](double c, double s) { return at(c * (Q + r * 0.12), y * r, s * (Q + r * 0.12)); }), r * 0.07, s, {.closed = true, .cols = 5});
+  // what is left of the rope
+  const auto e = [&](double d, double x, double y) { return at(cos(d) * (Q + x * r), y * r, sin(d) * (Q + x * r)); };
+  constexpr double d = 0.7;
+  for (const double o : {0.0, 0.09, 0.18}) sweep(k.sink("rope"), circle(14, [&](double c, double s) { return e(d + o * 0.8, 0.15 + 1.05 * c, 1.02 * s); }), r * 0.13, s, {.closed = true, .cols = 6});
+  k.cord("rope", {e(d + 0.07, 1.1, 0.2), e(d + 0.1, 1.5, 0.5), e(d + 0.24, 1.6, 0.9), e(d + 0.3, 1.2, 1.3)}, r * 0.13, s, {.cols = 6});
+}
+
+/** How thick cloth is: on a small animal thicker for its size, or its hems and braids would be nothing but lines. */
+double stuff(const Kit& k) { const double r = k.need("girth").r; return r * lerp(0.095, 0.056, smoothstep(0.07, 0.17, r)); }
+/** How a coat's front goes: buttoned to `f` of its length, and from there open to a V. */
+double front(double f, double to, double open, double gap = 176) { return lerp(gap, open, smoothstep(to, 1, f)); }
+/** A standing collar on the neck of a coat, from one lapel to the other. */
+void standing(Kit& k, std::string_view channel, std::string_view hem, const Cloth& c, double half, double high, double thick) {
+  constexpr int C = 26;
+  struct Rim { Vec3 p, n; Skin skin; Vec3 way; double high; };
+  const List<Rim> rim = filled(C + 1, [&](int i) {
+    const double d = lerp(-half, half, double(i) / C), end = double(min(i, C - i)) / C;
+    const Patch q = c.at(1, d, -thick * 0.5);
+    return Rim{q.p, q.n, q.skin, q.p.clone().sub(c.at(0.9, d, -thick * 0.5).p).normalize().addScaledVector(q.n, 0.1).normalize(), high * (0.35 + 0.65 * smoothstep(0, 0.16, end))};
+  });
+  const auto at = [&](int i, double f, double l) { return rim[i].p.clone().addScaledVector(rim[i].way, rim[i].high * f).addScaledVector(rim[i].n, l * thick); };
+  for (const double l : {0.5, -0.5}) {
+    Grid g(4, C + 1);
+    for (int r = 0; r < 4; r++) for (int i = 0; i <= C; i++) g.put(at(i, r / 3.0 - (r ? 0 : 0.2), l), rim[i].n.clone().multiplyScalar(sign(l)));
+    addGrid(k.sink(channel), 4, C + 1, g.P, [&](int, int i) -> const Skin& { return rim[i].skin; }, {.hint = &g.H});
+  }
+  List<Vec3> edge{at(0, 0, 0)};
+  for (int i = 0; i <= C; i++) edge.push_back(at(i, 1, 0));
+  edge.push_back(at(C, 0, 0));
+  sweep(k.sink(hem), edge, thick * 0.75, [&](const Vec3&, double f) { return rim[min(C, max(0, toInt(round(f * (C + 2))) - 1))].skin; }, {.cols = 6, .caps = true});
+}
+
+void waistcoat(Kit& k) {
+  const double r = k.need("girth").r, t = stuff(k);
+  const Cloth c = wrap(k, "cloth", middle(k, 0.36, 1.1), {.half = [](double f) { return front(f, 0.68, 136); }, .off = t * 0.9, .thick = t, .hem = "hem"});
+  for (int i = 0; i < 4; i++) button(k, "button", c.at(0.06 + i * 0.15, 171, t * 0.5), r * 0.052);
+  // a pocket on each side with its welt, and the chain from a buttonhole to the watch
+  for (const int x : {1, -1}) braid(k, "hem", filled(5, [&](int i) { return c.at(0.26 + 0.012 * i, x * (118 + 7 * i), t * 0.4); }), t * 0.75);
+  braid(k, "brass", filled(9, [&](int i) { const double f = i / 8.0; return c.at(lerp(0.36, 0.3, f) - 0.13 * sin(f * PI), lerp(171, 128, f), t * 0.7); }), t * 0.32);
+  const Patch w = c.at(0.275, 124, t * 0.9);
+  ball(k.sink("brass"), facing(w.p, w.n, {r * 0.12, r * 0.12, r * 0.045}), w.skin, {.rows = 6, .cols = 14});
+  // the strap behind, drawn in by a buckle
+  braid(k, "hem", mapped(List<double>{-62, -40, -20, 0, 20, 40, 62}, [&](double d) { return c.at(0.2, d, t * 0.4); }), t * 1.1);
+  const Patch b = c.at(0.2, 0, t * 1.3);
+  buckle(k, "brass", {b.p, b.n}, r * 0.24, Vec3(1, 0, 0), k.trunkAt(b.p));
+  flat(k);
+}
+
+void jacket(Kit& k) {
+  const double r = k.need("girth").r, t = stuff(k);
+  const Cloth c = wrap(k, "cloth", middle(k, 0.34, 1.1), {.half = [](double f) { return front(f, 0.86, 164, 178); }, .off = t * 0.9, .thick = t, .hem = "gold", .edge = t * 0.62});
+  for (const int x : {1, -1}) {
+    for (int i = 0; i < 5; i++) button(k, "brass", c.at(0.09 + i * 0.165, x * (158 - 5 * i), t * 0.4), r * 0.056);
+    braid(k, "gold", filled(12, [&](int i) { return c.at(0.02 + i / 11.0 * 0.94, x * (168 - 2 * i * 0.4), t * 0.15); }), t * 0.3);
+  }
+  // the seams of its back run together at the waist
+  for (const int x : {1, -1}) braid(k, "dark", filled(10, [&](int i) { return c.at(0.02 + i / 9.0 * 0.9, x * (22 + 34 * pow(i / 9.0, 2)), 0); }), t * 0.22);
+  sleeves(k, "cloth", 0, 1.82, {.off = [&](double f) { return t * (1.1 + 0.7 * (1 - f)); }, .thick = t, .hem = "gold", .edge = t * 0.7});
+  sleeves(k, "dark", 1.52, 1.76, {.off = t * 2, .thick = t * 0.7, .hem = "gold", .edge = t * 0.5});
+  standing(k, "cloth", "gold", c, 164, k.need("neck").r * 0.36, t);
+  flat(k);
+}
+
+void organCoat(Kit& k) {
+  const double r = k.need("girth").r, t = stuff(k);
+  const Cloth c = wrap(k, "cloth", middle(k, 0.24, 1.1), {.half = [](double f) { return lerp(128, 168, smoothstep(0, 0.42, f)); }, .off = t * 0.8, .thick = t, .hem = "trim", .lift = [&](double f, double d) { return 0.14 * r * (1 - smoothstep(0, 0.4, f)) * (0.6 + 0.4 * cos(d / 180 * PI * 6)); }});
+  // cords from edge to edge over the breast, a loop at each end and a toggle between
+  for (int i = 0; i < 4; i++) {
+    const double f = 0.45 + i * 0.13, w = 26 - 2 * i;
+    constexpr double out[] = {0, 0.25, 0.5, 0.75, 1, 1.05, 0.85, 0.7}, loop[] = {0, 0, 0, 0, 0, 0.03, 0.045, 0.012};
+    for (const int x : {1, -1}) braid(k, "gold", filled(8, [&](int j) { return c.at(f + loop[j], x * (167 - w * out[j]), t * 0.35); }), t * 0.36);
+    braid(k, "gold", filled(9, [&](int j) { const double d = 168 + j / 8.0 * 24; return c.at(f, d > 180 ? -(360 - d) : d, t * 0.5); }), t * 0.36);
+    button(k, "brass", c.at(f, 167, t * 0.8), r * 0.05);
+  }
+  sleeves(k, "cloth", 0, 0.92, {.off = t, .thick = t, .hem = "trim", .edge = t * 0.9});
+  sleeves(k, "gold", 0.72, 0.8, {.off = t * 2.1, .thick = t * 0.25});
+  standing(k, "trim", "gold", c, 168, k.need("neck").r * 0.36, t);
+  k.sides([&](int x, const Str& side) {
+    // an epaulette: a pad on the shoulder with a fringe
+    const Vec3 S = v3(k.j(side + "UpperArm")), B = v3(k.j(side + "Blade"));
+    const Onto o = k.flesh.onto(S.clone().lerp(B, 0.35).add(Vec3(x * r * 0.4, r * 0.7, 0)));
+    const Skin skin = k.skinAt(o.p);
+    const Vec3 n = o.n.clone().lerp(Vec3(x * 0.5, 1, 0), 0.4).normalize();
+    const Mat4 m = facing(o.p.clone().addScaledVector(n, t * 2.2), n, {r * 0.26, r * 0.26, t * 0.9});
+    ball(k.sink("trim"), m, skin, {.rows = 6, .cols = 16});
+    const List<Vec3> rim = circle(18, [&](double c, double s) { return Vec3(c, s, 0).applyMatrix4(m); });
+    const Vec3 mid = Vec3().setFromMatrixPosition(m);
+    sweep(k.sink("gold"), rim, t * 0.45, skin, {.closed = true, .cols = 6});
+    for (const Vec3& p : rim) {
+      Vec3 d = p.clone().sub(mid).normalize();
+      if (d.x * x > -0.35) k.lock(p, d.multiplyScalar(0.5).add(Vec3(0, -1, 0)), {.len = r * 0.26, .wide = r * 0.05, .thick = 0.6, .skin = skin, .points = 3, .sink = "gold", .belly = 0.7});
+    }
+  });
+  flat(k);
+}
+
+void nappy(Kit& k) {
+  const double r = k.need("girth").r, t = stuff(k) * 1.4;
+  const Vec3 H = v3(k.j("Hips")), L = v3(k.j("Loin")), B = v3(k.j("Body")), end(0, H.y - r * 0.1, H.z - r * 0.34);
+  const Cloth c = wrap(k, "cloth", {end, {0, H.y - r * 0.12, H.z}, {0, lerp(L.y, B.y, 0.15) - r * 0.2, lerp(L.z, B.z, 0.15)}}, {.half = [](double) { return 180.0; }, .off = t * 0.8, .thick = t, .hem = "hem", .edge = t * 0.5, .rows = 10,
+    .lift = [&](double f, double d) { return t * (0.5 * sin(PI * f) + 0.35 * sin(PI * f) * cos(d / 180 * PI * 11)); }});
+  // the seat of it, round behind
+  const List<Vec3>& seat = c.grid[0];
+  constexpr int R = 5;
+  const int C = static_cast<int>(seat.size()) - 1;
+  const List<double> far = mapped(seat, [&](const Vec3& q) { return q.distanceTo(end); });
+  const double big = *std::min_element(far.begin(), far.end());
+  Grid g(R + 1, C + 1);
+  List<Skin> skins;
+  for (int i = 0; i <= R; i++) {
+    const double a = double(i) / R * 1.5;
+    for (int j = 0; j <= C; j++) {
+      const Vec3 w = seat[j].clone().sub(end).normalize().multiplyScalar(cos(a)).add(Vec3(0, 0, -sin(a)));
+      const Opt<Vec3> hit = k.flesh.hit(end, w, 1, true);
+      const double l = lerp(far[j], min(big * 1.05, (hit ? hit->distanceTo(end) : big) + t * 0.6), smoothstep(0, 0.35, double(i) / R));
+      const Vec3 p = i ? end.clone().addScaledVector(w, l + t * smoothstep(0, 0.2, double(i) / R)) : seat[j].clone().addScaledVector(c.nor[0][j], t * 1.4);
+      g.put(p, w);
+      skins.push_back(k.trunkAt(p));
+    }
+  }
+  addGrid(k.sink("cloth"), R + 1, C + 1, g.P, [&](int i, int j) -> const Skin& { return skins[i * (C + 1) + j]; }, {.hint = &g.H});
+  // the flap over the belly, and the pin through it
+  braid(k, "hem", mapped(List<double>{176, 150, 124, 104}, [&](double d, int i) { return c.at(0.94 - 0.2 * i, d, t * 0.2); }), t * 0.3);
+  braid(k, "hem", mapped(List<double>{184, 210, 236, 256}, [&](double d, int i) { return c.at(0.94 - 0.2 * i, d - 360, t * 0.2); }), t * 0.3);
+  for (const int x : {1, -1}) {
+    const List<Patch> q = filled(3, [&](int i) { return c.at(0.74, x * (132 + 11 * (i - 1)), t * 0.7); });
+    braid(k, "pin", q, t * 0.2);
+    braid(k, "pin", mapped(q, [&](const Patch& e, int i) { return Patch{c.at(0.84 - 0.02 * i, x * (121 + 11 * i), t * 0.6).p, e.n, e.skin}; }), t * 0.17);
+    ball(k.sink("head"), facing(q[2].p, q[2].n, {r * 0.085, r * 0.1, r * 0.05}), q[2].skin, {.rows = 5, .cols = 10});
+  }
+  for (size_t i = 0; i < g.P.size(); i += 3) {
+    const Vec3 n = Vec3().fromArray(g.H, static_cast<int>(i));
+    laid(k, Vec3().fromArray(g.P, static_cast<int>(i)).addScaledVector(n, -1.6 * t), n);
+  }
+  flat(k);
+}
+
+/** A ball squared off to a box with round edges, the more the smaller `e` is. */
+Fn<void(Vec3& p)> squared(double e) {
+  return [e](Vec3& p) { for (double* c : {&p.x, &p.y, &p.z}) *c = sign(*c) * pow(std::abs(*c), e); };
+}
+
+void harness(Kit& k) {
+  const double r = k.need("girth").r, t = stuff(k) * 1.45;
+  const Cloth c = wrap(k, "suit", middle(k, 0.2, 1.1), {.half = [](double) { return 179.5; }, .off = t * 0.7, .thick = t, .hem = "band", .edge = t * 0.62, .rows = 30, .lift = [&](double f, double) { return 0.55 * t * std::abs(sin(f * PI * 5)); }});
+  for (const double f : {0.2, 0.4, 0.6, 0.8}) braid(k, "box", filled(32, [&](int i) { return c.at(f, -178 + i * 11.5, -t * 0.1); }), t * 0.16, true);
+  sleeves(k, "suit", 0, 0.98, {.off = [&](double f) { return t * (0.9 + 0.35 * std::abs(sin(f * PI * 3))); }, .thick = t, .hem = "band", .edge = t * 0.62});
+  // the pack: a box with rounded edges between the shoulders, two bottles in it
+  const Patch b = c.at(0.62, 0);
+  const Skin& s = b.skin;
+  const Mat4 M = Mat4().makeBasis(Vec3(1, 0, 0), b.n, Vec3(1, 0, 0).cross(b.n));
+  const auto P = [&](double x, double y, double w) { return b.p.clone().add(Vec3(x * r, y * r, w * r).applyMatrix4(M)); };
+  const auto sq = squared(0.42);
+  ball(k.sink("box"), M.clone().scale(Vec3(r * 0.56, r * 0.26, r * 0.62)).setPosition(P(0, 0.16, 0)), s, {.rows = 12, .cols = 24, .warp = sq});
+  for (const double x : {-0.25, 0.25}) {
+    constexpr double wide[] = {0.05, 0.13, 0.17, 0.17, 0.17, 0.13, 0.05};
+    sweep(k.sink("metal"), mapped(List<double>{-0.52, -0.46, -0.3, 0, 0.3, 0.46, 0.52}, [&](double w) { return P(x, 0.42, w); }), [&](double f) { return r * wide[toInt(round(f * 6))]; }, s, {.cols = 12, .caps = true});
+    for (const double w : {-0.2, 0.2}) k.cord("band", {P(x - 0.19, 0.36, w), P(x - 0.12, 0.56, w), P(x, 0.61, w), P(x + 0.12, 0.56, w), P(x + 0.19, 0.36, w)}, r * 0.028, s, {.cols = 6});
+  }
+  k.bead("red", P(0, 0.44, 0.5), r * 0.05, s);
+  // hoses over the shoulders to the box on the breast
+  const Patch g = c.at(0.7, 180, t * 0.4);
+  const Mat4 G = facing(g.p, g.n);
+  const auto at = [&](double x, double y, double w) { return Vec3(x * r, y * r, w * r).applyMatrix4(G); };
+  ball(k.sink("box"), G.clone().scale(Vec3(r * 0.36, r * 0.24, r * 0.12)), g.skin, {.rows = 10, .cols = 20, .warp = sq});
+  for (const auto& [channel, x] : {std::pair{"lamp", -0.2}, std::pair{"red", 0.0}, std::pair{"metal", 0.2}}) k.bead(channel, at(x, 0.1, 0.12), r * 0.045, g.skin, {.rows = 5, .cols = 8});
+  k.cord("hose", {at(-0.2, -0.08, 0.125), at(0, -0.1, 0.13), at(0.2, -0.08, 0.125)}, r * 0.022, g.skin, {.cols = 5});
+  for (const int x : {1, -1}) {
+    constexpr double along[] = {0.72, 0.86, 0.93, 0.93, 0.86, 0.74}, round_[] = {30, 52, 78, 106, 134, 160};
+    const List<Patch> way = filled(6, [&](int i) { return c.at(along[i], x * round_[i], t * 0.8); });
+    const Curve line = curve(mapped(way, [](const Patch& q) { return q.p; }));
+    braid(k, "hose", filled(26, [&](int i) {
+      const double f = i / 25.0 * 5;
+      const int a = min(4, toInt(f));
+      return Patch{line(i / 25.0), {}, way[a + (f - a > 0.5 ? 1 : 0)].skin};
+    }), r * 0.05);
+  }
+  flat(k);
+}
+
+void bananaBelt(Kit& k) {
+  const double r = k.need("girth").r, t = stuff(k);
+  const Memo* m = k.skel.kept.find<Memo>();
+  const double big = m && !m->knuckles ? 1.35 : 1;
+  const Vec3 p = curve(middle(k, 0.2, 0.75))(0.35);
+  const auto belt = k.strap("strap", p, {0, 0, 1}, {.wide = r * 0.22, .thick = t, .off = t * 0.8, .cols = 36});
+  const int n = static_cast<int>(belt.size());
+  for (const double d : {42, 72, 102, 134, 226, 258, 288, 318}) {
+    const RingPoint& q = belt[toInt(round(d / 360 * n)) % n];
+    const Skin s = k.trunkAt(q.p);
+    const Vec3 x = q.n.clone().cross(Vec3(0, 0, 1)).normalize(), at = q.p.clone().addScaledVector(q.n, r * 0.09);
+    banana(k, at.clone().add(Vec3(0, 0, r * 0.3 * big)), Vec3(0, 0, -1), q.n, r * 0.72 * big, s);
+    // the loop it sits in
+    k.cord("strap", {at.clone().addScaledVector(x, -r * 0.16).addScaledVector(q.n, -r * 0.1), at.clone().addScaledVector(x, -r * 0.13).addScaledVector(q.n, r * 0.16), at.clone().addScaledVector(q.n, r * 0.25), at.clone().addScaledVector(x, r * 0.13).addScaledVector(q.n, r * 0.16), at.clone().addScaledVector(x, r * 0.16).addScaledVector(q.n, -r * 0.1)},
+      Girth(r * 0.03, r * 0.075), s, {.cols = 6, .up = {0, 0, 1}});
+  }
+  const RingPoint& b = belt[n >> 1];
+  buckle(k, "metal", b, r * 0.3, Vec3(1, 0, 0), k.trunkAt(b.p));
+}
+
+void championsBelt(Kit& k) {
+  const double r = k.need("girth").r, t = stuff(k);
+  const Vec3 p = curve(middle(k, 0.2, 0.75))(0.4);
+  const auto belt = k.strap("strap", p, {0, 0, 1}, {.wide = r * 0.42, .thick = t, .off = t * 0.8, .cols = 40});
+  const int n = static_cast<int>(belt.size());
+  const auto plate = [&](double d, double w, double h) {
+    // a plate laid on the strap, a raised rim round it, a stone in the middle and rays from it
+    const RingPoint& q = belt[toInt(round(d / 360 * n)) % n];
+    const Skin s = k.trunkAt(q.p);
+    const Mat4 m = facing(q.p.clone().addScaledVector(q.n, t * 0.3), q.n);
+    const auto bend = [&](double x, double y, double z) { return Vec3(x * w, y * h, z * t - 0.42 * pow(x * w, 2) / r).applyMatrix4(m); };
+    const auto shape = [](double a) { return 1 + 0.07 * cos(a * 8); };
+    sheet(k.sink("gold"), 5, 32, [&](double u, double f, Vec3& o) { const double a = u * PI * 2, e = f * shape(a); o = bend(cos(a) * e, sin(a) * e, 1.5 - 0.5 * f); }, [&] { return s; }, q.n, true);
+    sweep(k.sink("trim"), filled(32, [&](int i) { const double a = i / 32.0 * PI * 2; return bend(cos(a) * shape(a), sin(a) * shape(a), 0.8); }), t * 0.8, s, {.closed = true, .cols = 6});
+    for (int i = 0; i < 8; i++) {
+      const double a = i / 8.0 * PI * 2 + 0.39, c = cos(a), z = sin(a);
+      k.cord("trim", {bend(c * 0.36, z * 0.36, 2), bend(c * 0.58, z * 0.58, 1.9), bend(c * 0.8, z * 0.8, 1.6)}, t * 0.32, s, {.cols = 5});
+    }
+    ball(k.sink("gem"), facing(bend(0, 0, 1.8), q.n, {h * 0.27, h * 0.27, t * 1.4}), s, {.rows = 6, .cols = 14});
+  };
+  plate(180, r * 0.42, r * 0.36);
+  plate(112, r * 0.22, r * 0.25);
+  plate(248, r * 0.22, r * 0.25);
+  plate(62, r * 0.15, r * 0.19);
+  plate(298, r * 0.15, r * 0.19);
+  buckle(k, "trim", belt[0], r * 0.34, Vec3(1, 0, 0), k.trunkAt(belt[0].p));
+}
+
+void backpack(Kit& k) {
+  const double g = k.need("girth").r, r = g * lerp(1.45, 1, smoothstep(0.08, 0.16, g));
+  const Vec3 c = curve(middle(k, 0.3, 1))(0.62), top = *k.flesh.hit(c, {0, 1, 0}, 2, true), n = k.flesh.onto(top, true).n.setX(0).normalize(), z = Vec3(1, 0, 0).cross(n).normalize();
+  const Skin s = k.trunkAt(top);
+  const Mat4 M = Mat4().makeBasis(Vec3(1, 0, 0), n, z);
+  const auto P = [&](double x, double y, double w) { return top.clone().add(Vec3(x * r, y * r, w * r).applyMatrix4(M)); };
+  const auto B = [&](std::string_view channel, const V3& at, const V3& size, double e = 0.5) { ball(k.sink(channel), M.clone().scale(Vec3(size).multiplyScalar(r)).setPosition(P(at[0], at[1], at[2])), s, {.rows = 12, .cols = 22, .warp = squared(e)}); };
+  k.press(filled(49, [&](int i) { return P((i % 7) * 0.18 - 0.54, 0.02, (i / 7) * 0.2 - 0.6); }), r * 0.24);
+  B("canvas", {0, 0.32, -0.04}, {0.5, 0.36, 0.56});
+  B("canvas", {0, 0.62, -0.2}, {0.34, 0.16, 0.3});
+  B("flap", {0, 0.36, 0.3}, {0.53, 0.39, 0.26}, 0.55);
+  B("flap", {0, 0.72, -0.12}, {0.36, 0.09, 0.2}, 0.55);
+  // two straps with buckles hold the flap, and one the pocket
+  for (const double x : {-0.27, 0.27}) {
+    k.cord("strap", {P(x, 0.62, 0.5), P(x, 0.77, 0.3), P(x, 0.75, 0.02), P(x, 0.72, -0.08)}, Girth(r * 0.014, r * 0.05), s, {.cols = 6, .up = {1, 0, 0}});
+    buckle(k, "metal", {P(x, 0.78, 0.1), n}, r * 0.14, z, s);
+  }
+  buckle(k, "metal", {P(0, 0.83, -0.16), n}, r * 0.13, z, s);
+  // a blanket rolled up on top, towards the head
+  constexpr double roll[] = {0.09, 0.17, 0.18, 0.18, 0.18, 0.17, 0.09};
+  sweep(k.sink("roll"), mapped(List<double>{-0.62, -0.6, -0.3, 0, 0.3, 0.6, 0.62}, [&](double x) { return P(x, 0.34, 0.66); }), [&](double f) { return r * roll[toInt(round(f * 6))]; }, s, {.cols = 14, .caps = true});
+  for (const double x : {-0.36, 0.36}) sweep(k.sink("strap"), circle(16, [&](double c, double s) { return P(x, 0.34 + 0.2 * s, 0.66 + 0.2 * c); }), Girth(r * 0.02, r * 0.045), s, {.closed = true, .cols = 6, .up = {1, 0, 0}});
+  // and one round each arm: over the shoulder, down the breast, back under the armpit
+  k.sides([&](int x, const Str& side) {
+    const Vec3 S = v3(k.j(side + "UpperArm"));
+    const double X = std::abs(S.x);
+    const auto at = [&](double px, double y, double w) { return k.flesh.onto({x * px, S.y + y * g, S.z + w * g}, true).p; };
+    const Curve way = curve({P(x * 0.34, 0.2, 0.56), at(X * 0.62, 0.85, 0.1), at(X * 0.72, 0.3, 0.62), at(X * 0.7, -0.35, 0.52), at(X * 0.72, -0.75, 0.02), at(X * 0.85, -0.6, -0.5), at(X * 0.9, -0.05, -0.8), P(x * 0.44, 0.16, -0.42)});
+    // (on the skin all the way, not only where the line was laid down)
+    const List<Vec3> pts = filled(25, [&](int i) {
+      Vec3 p = way(i / 24.0);
+      if (i == 0 || i == 24) return p;
+      Onto q = k.flesh.onto(p, true);
+      return p.sub(q.p).dot(q.n) > g * 0.07 ? p.add(q.p) : q.p.addScaledVector(q.n, g * 0.07);
+    });
+    k.press(pts, g * 0.24);
+    k.cord("strap", pts, Girth(r * 0.026, r * 0.075), k.trunkAt, {.cols = 6, .up = {double(x), 0.2, 0}});
+    const Vec3& b = pts[10];
+    const Vec3 out = k.flesh.onto(b, true).n;
+    buckle(k, "metal", {b.clone().addScaledVector(out, r * 0.02), out}, r * 0.17, Vec3(0, 1, 0), k.trunkAt(b));
+  });
+}
+
+void cymbals(Kit& k) {
+  const double F = fit(k).F, r = fit(k).r, w = fit(k).w, R = max(F, w * 1.9) * 1.15;
+  k.sides([&](int, const Str& side) {
+    const V3 p = k.j(side + "Paw");
+    const double px = p[0], pz = p[2], y = r * 0.32;
+    const Skin s = k.skel.skin({{side + "Hand", 0.5}, {side + "Paw", 0.5}});
+    const Mat4 m = Mat4().setPosition(px, 0, pz + F * 0.12);
+    for (const double d : {0.0, -r * 0.16}) lathe(k.sink("brass"), mapped(List<V2>{{1, 0}, {0.8, 0.12}, {0.62, 0.17}, {0.44, 0.2}, {0.36, 0.42}, {0.22, 0.6}, {0.001, 0.66}}, [&](const V2& e) -> V2 { return {e[0] * R, y + e[1] * r * 0.7 + d}; }), m, s, {.cols = 32, .flip = d != 0});
+    for (const double q : {1.0, 0.84, 0.68, 0.54}) sweep(k.sink("brass"), circle(30, [&](double c, double s) { return Vec3(c * q * R, y + r * (q == 1 ? 0 : 0.7 * (0.2 - 0.17 * (q - 0.44) / 0.4)), s * q * R).applyMatrix4(m); }), r * (q == 1 ? 0.11 : 0.045), s, {.closed = true, .cols = 5});
+    // the loop over the back of the hand
+    const double h = r * 3.3;
+    k.cord("strap", {{px - w * 1.12, r * 0.6, pz - F * 0.1}, {px - w * 1.1, h * 0.62, pz - F * 0.12}, {px - w * 0.5, h, pz - F * 0.14}, {px + w * 0.5, h, pz - F * 0.14}, {px + w * 1.1, h * 0.62, pz - F * 0.12}, {px + w * 1.12, r * 0.6, pz - F * 0.1}}, Girth(r * 0.22, r * 0.75), s, {.cols = 6, .up = {0, 0, 1}});
+  });
+}
+
+void gloves(Kit& k) {
+  const double F = fit(k).F, r = fit(k).r, w = fit(k).w;
+  k.sides([&](int x, const Str& side) {
+    const auto j = [&](const char* n) { return v3(k.j(side + n)); };
+    const Vec3 W = j("Hand"), P = j("Paw"), T = j("Thumb"), E = j("Thumb2"), B = j("Fingers"), el = j("Forearm");
+    const double H = r * 2.5;
+    /** How much of a vertex goes with some bones of this side. */
+    const auto share = [&](const Sink& s, int i, const List<int>& bones) { double n = 0; for (int j = 0; j < 4; j++) if (includes(bones, s.si[i * 4 + j])) n += s.sw[i * 4 + j]; return n; };
+    const auto named = [&](std::initializer_list<const char*> n) { List<int> all; for (const char* b : n) all.push_back(k.skel.index[side + b]); return all; };
+    // the fingers are a fist in it: they are drawn in to where they fold, and the thumb into its own piece
+    struct Into { List<int> bones; Vec3 to; double by; };
+    const List<Into> into{{named({"Fingers", "Index"}), B, 0.3}, {named({"Thumb2"}), E, 0.45}};
+    if (k.fur) for (const auto& [_, s] : k.fur->sinks) for (int i = 0; i < static_cast<int>(s->si.size() / 4); i++) for (const Into& e : into) if (share(*s, i, e.bones) > 0.5) Vec3().fromArray(s->pos, i * 3).sub(e.to).multiplyScalar(e.by).add(e.to).toArray(s->pos, i * 3);
+    // three pieces, each as stiff as padding is: one that bent at the wrist and the knuckles would fold inside out there
+    const double tall = H * 1.28, z0 = lerp(W.z, P.z, 0.45), z1 = B.z + tall * 0.85;
+    const Vec3 up1 = W.clone().lerp(el, 0.22), mid = W.clone().lerp(P, 0.55);
+    const Skin hand = k.on(side + "Hand");
+    sweep(k.sink("leather"), {W.clone().lerp(el, 0.06), W.clone().lerp(el, 0.03), W}, w * 1.12, hand, {.cols = 18, .caps = true});
+    k.bead("leather", W, {w * 1.16, w * 1.16, w * 1.16}, hand, {.rows = 10, .cols = 18});
+    k.bead("leather", mid, {w * 1.24, max(w * 1.1, mid.y * 0.97), W.distanceTo(P) * 0.6}, hand, {.rows = 10, .cols = 18});
+    ball(k.sink("leather"), Mat4().makeScale(w * 1.55, tall * 0.98, (z1 - z0) / 2).setPosition(P.x, tall * 0.98, (z0 + z1) / 2), k.on(side + "Paw"), {.rows = 14, .cols = 22, .warp = squared(0.78)});
+    // nothing of the hand is thicker than the leather over it
+    const Vec3 line[] = {up1, W, mid, P, B}, way = up1.clone().sub(W);
+    const double wide[] = {1.02 * w, 1.12 * w, 1.1 * w, tall, 0.9 * tall};
+    const List<int> palm = named({"Hand", "Paw", "Fingers", "Index", "Thumb", "Forearm", "Twist"});
+    if (k.fur) for (const auto& [_, s] : k.fur->sinks) for (int i = 0; i < static_cast<int>(s->si.size() / 4); i++) if (share(*s, i, palm) > 0.5) {
+      double far = INF, most = 0;
+      Vec3 at = Vec3().fromArray(s->pos, i * 3), q;
+      if (at.clone().sub(W).dot(way) > way.lengthSq()) continue;
+      for (int j = 0; j < 4; j++) {
+        const Vec3 d = line[j + 1].clone().sub(line[j]);
+        const double t = min(1.0, max(0.0, at.clone().sub(line[j]).dot(d) / d.lengthSq()));
+        const Vec3 c = line[j].clone().addScaledVector(d, t);
+        const double l = c.distanceTo(at);
+        if (l < far) far = l, q = c, most = 0.6 * lerp(wide[j], wide[j + 1], t);
+      }
+      if (far > most) at.sub(q).multiplyScalar(most / far).add(q).toArray(s->pos, i * 3);
+    }
+    // the thumb, sewn to it
+    const Vec3 d = E.clone().sub(T).normalize();
+    List<Vec3> th{T.clone().addScaledVector(d, -r * 0.6), T.clone().lerp(E, 0.6), E, E.clone().addScaledVector(d, F * 0.22), E.clone().addScaledVector(d, F * 0.36)};
+    for (Vec3& p : th) p.y = max(p.y, r * 2);
+    constexpr double thick[] = {1.8, 2.1, 2.2, 2, 1};
+    sweep(k.sink("leather"), th, [&](double f) { return r * thick[toInt(round(f * 4))]; }, [&](const Vec3&, double f) { return k.on(side + (f < 0.4 ? "Thumb" : "Thumb2")); }, {.cols = 12, .caps = true});
+    // the cuff, its lacing on the outside
+    const Vec3 a = W.clone().lerp(el, -0.02), b = W.clone().lerp(el, 0.27), up(0, 0, 1);
+    const Skin s = k.skinAt(W);
+    const Opt<Vec3> hit = k.flesh.hit(b, {double(x), 0, 0}, 1);
+    const double c = max(w * 0.98, (hit ? hit->distanceTo(b) : w) + r * 0.6);
+    const List<double> steps{0, 0.25, 0.5, 0.75, 1};
+    sweep(k.sink("cuff"), mapped(steps, [&](double f) { return a.clone().lerp(b, f); }), [&](double f) { return lerp(w * 1.02, c, f); }, s, {.cols = 18, .up = up});
+    const Vec3 n = b.clone().sub(a).normalize(), q1 = Vec3().crossVectors(n, up).normalize(), q2 = Vec3().crossVectors(q1, n);
+    const List<Vec3> round = circle(18, [&](double c, double s) { return q1.clone().multiplyScalar(c).addScaledVector(q2, s); });
+    for (const double f : steps) for (const Vec3& d : round) laid(k, a.clone().lerp(b, f).addScaledVector(d, lerp(w * 1.02, c, f) * 0.92), d);
+    sweep(k.sink("leather"), mapped(round, [&](const Vec3& d) { return b.clone().addScaledVector(d, c); }), r * 0.4, s, {.closed = true, .cols = 6});
+    for (int i = 0; i < 4; i++) {
+      const Vec3 q = a.clone().lerp(b, 0.18 + i * 0.2);
+      const double R = lerp(w * 1.02, c, 0.18 + i * 0.2) + r * 0.1;
+      k.cord("leather", {q.clone().add(Vec3(x * R * 0.88, 0, R * 0.48)), q.clone().add(Vec3(x * R, r * 0.5, 0)), q.clone().add(Vec3(x * R * 0.88, 0, -R * 0.48))}, r * 0.17, s, {.cols = 5});
+    }
+  });
+  flat(k, w * 1.3);
+}
+
+void bananaInHand(Kit& k) {
+  const double F = fit(k).F, r = fit(k).r, L = F * 2;
+  const Skin s = k.skel.skin({{"LeftHand", 0.35}, {"LeftPaw", 0.65}});
+  const Vec3 c = v3(k.j("LeftPaw")).add(Vec3(0, -r * 0.7, F * 0.36));
+  const auto at = [&](double f) { return c.clone().add(Vec3(-L * (f - 0.28), -r * 0.4 - L * 0.16 * sin(f * PI), 0)); };
+  constexpr double th[] = {0.05, 0.1, 0.125, 0.13, 0.125}, tip[] = {0.115, 0.115, 0.1, 0.075, 0.03};
+  sweep(k.sink("banana"), mapped(List<double>{0, 0.14, 0.28, 0.42, 0.54}, at), [&](double f) { return th[toInt(round(f * 4))] * L; }, s, {.cols = 6, .caps = true});
+  sweep(k.sink("stalk"), {at(-0.14), at(-0.05), at(0.02)}, 0.04 * L, s, {.cols = 6, .caps = true});
+  sweep(k.sink("flesh"), mapped(List<double>{0.5, 0.66, 0.8, 0.92, 1}, at), [&](double f) { return tip[toInt(round(f * 4))] * L; }, s, {.cols = 9, .caps = true});
+  // four strips of its peel hang down over the hand
+  const Vec3 b = at(0.54);
+  for (int i = 0; i < 4; i++) {
+    const double q = i / 4.0 * PI * 2 + 0.5;
+    const Vec3 d(0.1, cos(q), sin(q));
+    const List<Vec3> e{b.clone().addScaledVector(d, 0.1 * L), b.clone().addScaledVector(d, 0.24 * L).add(Vec3(-0.07 * L, 0, 0)), b.clone().addScaledVector(d, 0.36 * L).add(Vec3(0.02 * L, 0, 0)), b.clone().addScaledVector(d, 0.4 * L).add(Vec3(0.18 * L, 0, 0))};
+    sweep(k.sink("banana"), e, [&](double f) { return Girth(0.012 * L, lerp(0.075, 0.018, f) * L); }, s, {.cols = 6, .caps = true, .up = {1, 0, 0}});
+  }
+}
+
+List<WearDef> wardrobe() {
+  const List<Str> both{"monkey", "gorilla"};
+  return {
+    {.id = "monkey-fez", .label = "Fez", .about = "Red felt, a black tassel, and an elastic under the chin.", .slot = "head",
+     .channels = {{"felt", {"felt", "#a8272c"}}, {"tassel", {"braid", "#1f1b20"}}, {"strap", HIDE}}, .for_ = both, .build = fez},
+    {.id = "monkey-pillbox", .label = "Bellhop's cap", .about = "A round cap with a stripe of gold, worn over one ear.", .slot = "head",
+     .channels = {{"cloth", {"cloth", "#b02a35"}}, {"gold", {"braid", "#e0b64c"}}, {"brass", BRASS}, {"strap", {"leather", "#201a1c"}}}, .for_ = both, .build = pillbox},
+    {.id = "monkey-leafhat", .label = "Hat of leaves", .about = "Big leaves laid over each other, held by a vine, with a blossom on top. The rain runs off it.", .slot = "head",
+     .channels = {{"leaf", {"leather", "#4f8a3a"}}, {"rib", {"leather", "#a9c25a"}}, {"vine", {"braid", "#6a5a2e"}}, {"petal", {"cloth", "#e0567a"}}, {"heart", {"plastic", "#f2c53d"}}}, .for_ = both, .build = leafHat},
+    {.id = "monkey-explorer", .label = "Explorer's helmet", .about = "Cork and canvas, for expeditions as far as the fruit bowl.", .slot = "head",
+     .channels = {{"canvas", {"cloth", "#d6c496"}}, {"band", {"cloth", "#7d6a41"}}, {"strap", HIDE}, {"metal", BRASS}}, .for_ = both, .build = explorer},
+    {.id = "monkey-headphones", .label = "Headphones", .about = "Big padded ones. It hears nothing you say.", .slot = "head",
+     .channels = {{"shell", {"plastic", "#e8663c"}}, {"pad", {"leather", "#26242a"}}, {"metal", STEEL}, {"light", {"glow", "#7fe3c8"}}}, .for_ = both, .build = headphones},
+    {.id = "monkey-bubble", .label = "Space helmet", .about = "A glass bubble on a steel ring, with a lamp and an aerial. First in orbit, as so often.", .slot = "head",
+     .channels = {{"glass", {"glass", "#cfe8f4", 0.2}}, {"metal", STEEL}, {"shell", {"plastic", "#eceae4"}}, {"lamp", {"glow", "#ff9b3d"}}}, .for_ = both, .build = bubble},
+    {.id = "monkey-sunglasses", .label = "Sunglasses", .about = "Round, dark and far too cool.", .slot = "face",
+     .channels = {{"lens", {"glass", "#17151c", 0.86}}, {"frame", {"plastic", "#d9a62e"}}}, .for_ = both, .build = sunglasses},
+    {.id = "monkey-tie", .label = "Collar and tie", .about = "A white collar and a striped tie: it has an appointment.", .slot = "neck",
+     .channels = {{"collar", {"cloth", "#f1ede2"}}, {"tie", {"stripe", "#2f4f86"}}, {"knot", {"cloth", "#29406c"}}, {"pin", BRASS}}, .for_ = both, .build = tie},
+    {.id = "gorilla-tyre", .label = "Old tyre", .about = "Off a truck, and off its rope too. Worn round the neck, for the look of it.", .slot = "neck",
+     .channels = {{"rubber", {"rubber", "#2a292c"}}, {"white", {"rubber", "#c9c4b8"}}, {"rope", {"braid", "#b08a55"}}}, .for_ = both, .build = tyre},
+    {.id = "monkey-waistcoat", .label = "Waistcoat", .about = "Buttoned over the belly, a watch in its pocket, a strap and a buckle behind.", .slot = "body",
+     .channels = {{"cloth", {"check", "#7c5a3a"}}, {"hem", {"cloth", "#4c3423"}}, {"button", {"plastic", "#e6d6ae"}}, {"brass", BRASS}}, .for_ = both, .build = waistcoat},
+    {.id = "monkey-jacket", .label = "Bellhop's jacket", .about = "Short, red and buttoned twice over, with gold round the cuffs. Take your bag?", .slot = "body",
+     .channels = {{"cloth", {"cloth", "#b02a35"}}, {"gold", {"braid", "#e0b64c"}}, {"brass", BRASS}, {"dark", {"cloth", "#5c1720"}}}, .for_ = both, .build = jacket},
+    {.id = "monkey-organcoat", .label = "Organ-grinder's coat", .about = "Short sleeves, gold frogs across the breast and a tassel on each shoulder. It plays for coins.", .slot = "body",
+     .channels = {{"cloth", {"felt", "#2f5d6b"}}, {"gold", {"braid", "#dcb04a"}}, {"trim", {"felt", "#c2402f"}}, {"brass", BRASS}}, .for_ = both, .build = organCoat},
+    {.id = "monkey-nappy", .label = "Nappy", .about = "White and well padded, closed with a big pin.", .slot = "body",
+     .channels = {{"cloth", {"cloth", "#f3f0e8"}}, {"hem", {"knit", "#a9cfe0"}}, {"pin", {"metal", "#c6ccd2"}}, {"head", {"plastic", "#e88aa0"}}}, .for_ = both, .build = nappy},
+    {.id = "monkey-harness", .label = "Space harness", .about = "A padded white suit with air on its back, two hoses and more buttons than it needs.", .slot = "body",
+     .channels = {{"suit", {"cloth", "#e9e7e0"}}, {"band", {"rubber", "#d9672c"}}, {"box", {"plastic", "#c3c7cc"}}, {"hose", {"rubber", "#4a4d55"}}, {"metal", STEEL}, {"lamp", {"glow", "#7de06a"}}, {"red", {"glow", "#ff5a43"}}}, .for_ = both, .build = harness},
+    {.id = "monkey-bananabelt", .label = "Banana belt", .about = "Eight rounds, peeled as needed.", .slot = "body",
+     .channels = {{"strap", HIDE}, {"metal", BRASS}, {"banana", {"plastic", "#f0c62f"}}, {"stalk", {"leather", "#6d5a24"}}}, .for_ = both, .build = bananaBelt},
+    {.id = "gorilla-belt", .label = "Champion's belt", .about = "More gold than leather. Nobody has asked for it back.", .slot = "body",
+     .channels = {{"strap", {"leather", "#2a2228"}}, {"gold", {"metal", "#e2b73f"}}, {"gem", {"plastic", "#c8283c"}}, {"trim", {"metal", "#c4c8ce"}}}, .for_ = both, .build = championsBelt},
+    {.id = "monkey-backpack", .label = "Little backpack", .about = "Room for a map, a rope and a great many nuts.", .slot = "back",
+     .channels = {{"canvas", {"cloth", "#6f8a4c"}}, {"flap", {"cloth", "#4f6637"}}, {"strap", HIDE}, {"metal", BRASS}, {"roll", {"stripe", "#b8552f"}}}, .for_ = both, .build = backpack},
+    {.id = "monkey-cymbals", .label = "Cymbals", .about = "One in each hand. Made for Clap; everywhere else merely loud.", .slot = "feet",
+     .channels = {{"brass", {"metal", "#dcb04c"}}, {"strap", {"leather", "#8c2f2a"}}}, .for_ = both, .build = cymbals},
+    {.id = "gorilla-gloves", .label = "Boxing gloves", .about = "Laced and padded. The trees are glad of them.", .slot = "feet",
+     .channels = {{"leather", {"leather", "#c22f2a"}}, {"cuff", {"leather", "#f0ebe0"}}, {"lace", {"braid", "#f0ebe0"}}}, .for_ = both, .build = gloves},
+    {.id = "monkey-banana", .label = "A banana in its hand", .about = "Half peeled. Made for the clip that eats it.", .slot = "feet",
+     .channels = {{"banana", {"plastic", "#f0c62f"}}, {"stalk", {"leather", "#6d5a24"}}, {"flesh", {"cloth", "#f7ecc4"}}}, .for_ = both, .build = bananaInHand},
+  };
+}
+
+}  // namespace
+
 }  // namespace fx::animals::primates
 
 namespace fx {
-void bring_animals_primates() {}
+void bring_animals_primates() { animals::registerWear(animals::primates::wardrobe()); }
 }  // namespace fx

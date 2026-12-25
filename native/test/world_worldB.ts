@@ -1314,7 +1314,7 @@ const led = (): Scene[] => [
     s.run(1.5);
     ben.jump(0.6);
     s.until(8);
-    t.say('place', ben.place(0, 1.5).at, ben.place(0, 0.5, 1, 0.3).at);
+    t.say('place', ben.place(0, 1.5).at.clone(), ben.place(0, 0.5, 1, 0.3).at);
   }),
 ];
 

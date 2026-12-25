@@ -1,6 +1,7 @@
 #include "../../core/prims.h"
 #include "../cervids.h"
 #include "../paint.h"
+#include "../wear.h"
 
 namespace fx::animals {
 
