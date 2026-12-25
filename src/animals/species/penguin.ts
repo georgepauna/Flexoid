@@ -659,6 +659,7 @@ registerSpecies({
     crest: { label: 'Crest', values: ['none', 'brows', 'plumes'] },
   },
   patterns: ['emperor', 'king', 'hooded', 'bonnet', 'crested', 'blue', 'banded', 'mask', 'woolly'],
+  shapedBy: ['pattern'],
   colors: { back: '#4b5563', belly: '#f6f1e3', head: '#22242b', dark: '#1d1f25', breast: '#f3d57a', patch: '#f0a62c', flipper: '#3a4250', lining: '#f3eee2', skin: '#d88a90', light: '#fbf8ef', crest: '#f2c531', eyes: '#4a2d1c', beak: '#2b2a2f', beakTip: '#2b2a2f', stripe: '#e5794f', mouth: '#b5615e', tongue: '#d98a86', legs: '#37353a', scale: '#1f1d21', claws: '#17161a' },
   breeds: {
     emperor: { label: 'Emperor', about: 'The biggest and the calmest: he has stood through a winter with an egg on his feet.', pattern: 'emperor' },

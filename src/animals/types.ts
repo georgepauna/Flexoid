@@ -153,6 +153,8 @@ export interface SpeciesDef {
   options?: Record<string, { label: string; values: string[] }>;
   /** The first is what it has if nothing is said. */
   patterns?: string[];
+  /** What its body goes by besides sliders and options: it is built again where that is another, and not only painted. */
+  shapedBy?: ('pattern' | 'seed')[];
   /** Its colours by name, all of them ones a user may change. */
   colors: Record<string, string>;
   /** The first is the usual one. */
@@ -197,6 +199,8 @@ export interface WearDef {
   /** The species or plans it is for; none: all that have what it is hung on. */
   for?: string[];
   not?: string[];
+  /** As a species' own. */
+  shapedBy?: ('pattern' | 'seed')[];
   build(k: Kit): void;
 }
 

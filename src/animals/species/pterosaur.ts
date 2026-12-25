@@ -2,6 +2,7 @@ import { carried, lie, wag } from '../clips/quadruped';
 import { claws, toes } from '../dinosaurs';
 import type { Toe } from '../dinosaurs';
 import { stride } from '../gait';
+import { keep, recall } from '../keep';
 import type { Kit } from '../kit';
 import { At, bill, blade, buckle, clamp, clip, curve, D, fish, give, L, lerp, Lip, lipAt, Matrix4, mirrored, pegs, Quaternion, round, show, smoothstep, spin, stand, stitch, sweep, TAU, V, V3, v3, Vector3, wire, X, Y, YZ, Z, addGrid } from '../oldreptiles';
 import type { Skin } from '../oldreptiles';
@@ -47,11 +48,8 @@ interface Geo {
   nape: number; bare: [number, number]; crest: { foot: V3[]; edge: V3[] } | null; vane: number;
 }
 const GEO = new WeakMap<Skel, Geo>();
-const kept2 = new Map<string, Geo>();
-const keyOf = (t: Traits): string => JSON.stringify([t.body, t.options, t.toon]);
-let last: [Traits, Geo] | null = null;
 /** For the paint, which has only the traits to go by. */
-const geoOf = (t: Traits): Geo => { if (last?.[0] !== t) last = [t, kept2.get(keyOf(t))!]; return last[1]; };
+const geoOf = (t: Traits): Geo => recall<Geo>(t)!;
 /** A way in the plane of the wing. */
 const way = (phi: number): Vector3 => V(0, -Math.cos(phi * D), -Math.sin(phi * D));
 const phiOf = (a: YZ, b: YZ): number => Math.atan2(-(b[1] - a[1]), -(b[0] - a[0])) / D;
@@ -111,9 +109,7 @@ function skeleton(t: Traits): Skel {
   GEO.set(s, g);
   const M = spreadOf(s);
   g.span = M.at('Wing4', way(ph.Wing4).multiplyScalar(len.Wing4)).x;
-  kept2.set(keyOf(t), g);
-  if (kept2.size > 60) kept2.delete(kept2.keys().next().value!);
-  last = null;
+  keep(t, g);
   return s;
 }
 

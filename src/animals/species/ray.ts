@@ -133,9 +133,9 @@ interface Shape {
   beat: Beat;
   snout: number;
 }
-const MADE = new WeakMap<Traits, Shape>();
+const MADE = new WeakMap<Traits['body'], Shape>();
 function shape(t: Traits): Shape {
-  const had = MADE.get(t);
+  const had = MADE.get(t.body);
   if (had) return had;
   const b = BUILDS[t.options.build] ?? BUILDS.manta, B = (n: string) => t.body[n] ?? 1, bulk = B('bulk'), T = B('tail'), z0 = b.tail[0], Z = (z: number) => (z < z0 ? z0 + (z - z0) * T : z), W = b.span * B('span'), toon = 1 + 0.12 * t.toon;
   const h = new Hull(b.st.map((s) => ({ z: Z(s.z), y: (s.y ?? 0) * bulk, w: s.w * lerp(1, bulk, 0.5), up: s.up * bulk, down: (s.down ?? s.up) * bulk })));
@@ -155,7 +155,7 @@ function shape(t: Traits): Shape {
     s.fins.push(blade('TailUp', `Tail${b.tail[1]}`, 'tail', [[0, e.y, h.end + 0.02], [0, e.y + 0.06 * up, h.end - 0.03], [0, e.y + 0.125 * up, h.end - 0.085 * up]], [0.06, 0.066, 0.018], { joints: 2 }), blade('TailLow', `Tail${b.tail[1]}`, 'tail', [[0, e.y, h.end + 0.015], [0, e.y - 0.04, h.end - 0.022], [0, e.y - 0.08, h.end - 0.05]], [0.055, 0.056, 0.016], { joints: 2 }));
   }
   s.joints = { hull: h, head: b.head, chest: [b.chest], back: [b.back], tail: Array.from({ length: b.tail[1] }, (_, i) => lerp(z0, h.end, i / b.tail[1])), jaw: [s.mouth[1], b.mouth.z - (b.mouth.front ? 0.075 : 0.045)], eye, style: { axis: 'up', much: 0.022, from: 0.42, head: 0.06, arms: 0, soft: 0.35, bank: 27, gape: 0, ...b.style } };
-  MADE.set(t, s);
+  MADE.set(t.body, s);
   return s;
 }
 const near = (b: Build, Z: (z: number) => number, q: number): string => { const n = b.tail[1], end = Z(b.st[b.st.length - 1].z), i = Math.floor(((b.tail[0] - q) / (b.tail[0] - end)) * n); return i < 0 ? 'Loin' : `Tail${Math.min(n, i + 1)}`; };

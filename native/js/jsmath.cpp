@@ -3,6 +3,9 @@
 // file, letter for letter, in every library that uses it. Compile it without fast maths and without contraction
 // (-ffp-contract=off): a multiply and an add made one is another number.
 //
+// `pow` is the exception: V8 asks the operating system's own library for it, so its last digit is not the same on every system.
+// Here it is fdlibm's, the same everywhere, which is not always the last digit that Node gives.
+//
 // The functions from fdlibm keep their notice:
 // ====================================================
 // Copyright (C) 1993, 2004 by Sun Microsystems, Inc. All rights reserved.

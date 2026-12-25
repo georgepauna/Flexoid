@@ -62,20 +62,7 @@ export function measure(k: Kit): void {
   b.belly = low(kn[2] - 0.02, k.j('Loin')[1] - 0.04);
 }
 
-/** What the paint has to know of the body it is on, kept by the traits it was built from: a coat is painted again without being built again. */
-const kept = new Map<string, unknown>();
-let lastT: Traits | null = null, lastK: unknown;
-const keyOf = (id: string, t: Traits) => id + JSON.stringify([t.body, t.options, t.toon]);
-export function keep<T>(id: string, t: Traits, v: T): T {
-  kept.set(keyOf(id, t), v);
-  if (kept.size > 60) kept.delete(kept.keys().next().value!);
-  lastT = null;
-  return v;
-}
-export function recall<T>(id: string, t: Traits): T | undefined {
-  if (t !== lastT) (lastT = t), (lastK = kept.get(keyOf(id, t)));
-  return lastK as T | undefined;
-}
+export { keep, recall } from './keep';
 
 // ---- cells over the skin -----------------------------------------------------------------------------------------------------------------------
 /** Places on the outside of the body's tubes, about `gap` apart, for patches and curls to grow round. (By the forms and not by the mesh: they stay where they are however fine it is built.) */

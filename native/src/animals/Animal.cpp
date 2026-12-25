@@ -100,7 +100,8 @@ Animal& Animal::set(const AnimalConfig& next) {
     paint();
     for (Piece& p : meshes) {
       if (!p.look || p.worn) continue;
-      const Str* own = built->colors.find(p.look->color);
+      const Str* own = built->colors.find(p.mesh->name);
+      if (!own) own = built->colors.find(p.look->color);
       p.mesh->material->color.set(own ? *own : p.look->color);
     }
   }

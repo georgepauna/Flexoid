@@ -4,6 +4,7 @@ import { addGrid, sweep } from '../../core/builder';
 import { clamp, hash, lerp, smoothstep, TAU } from '../../core/math';
 import { ball, box, facing, lathe, sheet, xf } from '../../core/prims';
 import { breathe, clip, gaitOf, gaze, grow, LEVEL, lie, sack, STANDING, step } from '../clips/tentacled';
+import { keep, recall } from '../keep';
 import { curve, Kit, v3 } from '../kit';
 import { cells, cloud, edge, noise, patches, RGB, spots, Spot, stripes } from '../paint';
 import { blinks, hold, keys, ramp, wave } from '../pose';
@@ -170,9 +171,7 @@ function octopus(k: Kit, q: Plan): void {
 
 /** The rings of a blue-ringed one: where they are, and how big. (Kept by what shapes the body, for the paint.) */
 interface Ringlet { p: Vector3; r: number; n: Vector3; arm: ArmInfo | null; f: number }
-const RINGS = new Map<string, Ringlet[]>(), OF = new WeakMap<Traits, Ringlet[]>();
-const keyOf = (t: Traits): string => JSON.stringify([t.body, t.options, t.toon]);
-const ringsOf = (t: Traits): Ringlet[] => { let r = OF.get(t); if (!r) OF.set(t, (r = RINGS.get(keyOf(t)) ?? [])); return r; };
+const ringsOf = (t: Traits): Ringlet[] => recall<Ringlet[]>(t) ?? [];
 /** Places strewn over the mantle, evenly and in no rows: `n` of them, `v` from and to along it. */
 function overMantle(k: Kit, n: number, from = 0.05, to = 1): { p: Vector3; n: Vector3; v: number }[] {
   const q = plan(k.traits), out: { p: Vector3; n: Vector3; v: number }[] = [], line = q.form === 'octopus' ? curve(SACK.map((_, i) => v3(sackAt(q, i).p))) : null;
@@ -242,9 +241,7 @@ function parts(k: Kit): void {
     const list: Ringlet[] = overMantle(k, 34, 0.1, 0.96).map((w, i) => ({ p: w.p, n: w.n, r: (0.026 + 0.012 * hash(i * 1.9)) * h, arm: null, f: 0 }));
     for (const a of s.arms) for (let i = 0; i < 6; i++) { const f = 0.15 + i * 0.115, c = s.on(a, f, (i % 2 ? 1 : -1) * 34); list.push({ p: c.p, n: c.n, r: s.wide(a, f)[0] * 0.46, arm: a, f }); }
     for (let i = list.length - 1; i >= 0; i--) if (Math.hypot(Math.abs(list[i].p.x) - e[0], list[i].p.y - e[1], list[i].p.z - e[2]) < eye * 1.5 + list[i].r) list.splice(i, 1);
-    RINGS.set(keyOf(t), list);
-    if (RINGS.size > 40) RINGS.delete(RINGS.keys().next().value!);
-    OF.set(t, list);
+    keep(t, list);
     if (t.options.mood === 'angry') for (const r of list) {
       const x = new Vector3(0, 1, 0).cross(r.n), pts: Vector3[] = [];
       if (x.lengthSq() < 1e-4) x.set(1, 0, 0);
@@ -779,6 +776,7 @@ registerSpecies({
     light: { label: 'Lights', values: ['none', 'glow'] },
   },
   patterns: ['mottled', 'plain', 'spotted', 'rings', 'banded', 'zebra', 'flecked'],
+  shapedBy: ['pattern'],
   colors: { skin: '#c4552f', dark: '#7d2a24', pale: '#f0c08a', light: '#f3cfae', suckers: '#f7e2cb', eyes: '#e6b93e', siphon: '#3a1a1c', glow: '#35b6ff', shell: '#f2e4cc', stripe: '#b0472a', pearl: '#e9dcc8' },
   breeds: {
     reef: { label: 'Reef octopus', about: 'Brick red and mottled, with horns over its eyes when it feels like it.', options: { skin: 'warty' } },

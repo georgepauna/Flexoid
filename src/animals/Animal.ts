@@ -114,9 +114,10 @@ export class Animal {
   toJSON(): AnimalConfig {
     return JSON.parse(JSON.stringify(this.built.config));
   }
-  /** Changed: what differs is built or painted again, and what plays goes on. A colour, a pattern or a seed is only painted. */
+  /** Changed: what differs is built or painted again, and what plays goes on. A colour is only painted, and so are a pattern and a seed where the body does not go by them (`shapedBy`). */
   set(change: Partial<AnimalConfig>): this {
-    const next = { ...this.built.config, ...change }, shape = (c: AnimalConfig) => JSON.stringify([c.species, c.breed, c.size, c.body, c.options, c.style, c.detail, c.wear, c.worn]);
+    const { built } = this, next = { ...built.config, ...change }, worn = Object.values({ ...built.breed.wear, ...built.config.wear }), by = [built.def, ...worn.flatMap((w) => (w ? [getWear(typeof w === 'string' ? w : w.id)] : []))].flatMap((d) => d.shapedBy ?? []);
+    const shape = (c: AnimalConfig) => JSON.stringify([c.species, c.breed, c.size, c.body, c.options, c.style, c.detail, c.wear, c.worn, by.map((k) => c[k])]);
     if (shape(next) !== shape(this.built.config)) {
       const { current, action } = this, time = action?.time ?? 0;
       this.build(next);
@@ -124,12 +125,14 @@ export class Animal {
     } else {
       this.built.config = next;
       const t = this.traits(next);
+      // (the body is the same one, and what its species keeps by it still holds)
+      t.traits.body = this.built.traits.body;
       this.built.traits = this.built.kit.traits = t.traits;
       this.built.colors = t.colors;
       this.paint();
       for (const m of this.meshes) {
         const look = m.userData.look as ChannelLook | undefined;
-        if (look && !m.userData.worn) (m.material as MeshStandardMaterial).color.set(t.colors[look.color] ?? look.color);
+        if (look && !m.userData.worn) (m.material as MeshStandardMaterial).color.set(t.colors[m.name] ?? t.colors[look.color] ?? look.color);
       }
     }
     return this;

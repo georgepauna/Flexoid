@@ -163,11 +163,11 @@ registerSpecies({
       return { gap: G * small, high: Math.min(0.46 * G, 0.014 + 0.03 * wl) * A * (0.35 + 0.65 * small) };
     }, folds);
     if (grown) f.relief(wool.height, wool.most + 0.008 + (coat === 'folds' ? 0.03 : 0));
-    keep<Known>('sheep', t, { wool, on, neck: [a, b], nose: reach(0.232) - 0.232 });
+    keep<Known>(t, { wool, on, neck: [a, b], nose: reach(0.232) - 0.232 });
   },
 
   paint(p, c, t) {
-    const m = recall<Known>('sheep', t), pat = t.pattern, wl = fleece(t), hair = t.options.coat === 'hair', leg = p.part === 'foreleg' || p.part === 'hindleg' || p.part === 'hoofskin', face = p.part === 'head' || p.part === 'muzzle', q = m?.on(p.x, p.y, p.z), curl = m && p.on !== 'lid' && p.on !== 'ear' && p.on !== 'earIn' ? m.wool.on(p) : null;
+    const m = recall<Known>(t), pat = t.pattern, wl = fleece(t), hair = t.options.coat === 'hair', leg = p.part === 'foreleg' || p.part === 'hindleg' || p.part === 'hoofskin', face = p.part === 'head' || p.part === 'muzzle', q = m?.on(p.x, p.y, p.z), curl = m && p.on !== 'lid' && p.on !== 'ear' && p.on !== 'earIn' ? m.wool.on(p) : null;
     if (q && m && gob(p, c, Math.abs(q[0]), q[1], q[2] - m.nose, SLOPE)) return;
     // the colour of the wool where a curl has its middle, so that each is of one
     const at = curl ? curl.q.c : null, wx = at?.x ?? p.x, wy = at?.y ?? p.y, wz = at?.z ?? p.z, pied = pat === 'pied' ? edge(cloud(wx, wy, wz, 0.21, t.seed), 0.545, at ? 0.001 : 0.02) : 0;
@@ -215,7 +215,7 @@ registerSpecies({
   },
 
   parts(k) {
-    const t = k.traits, hs = headOf(t), h = headFrame(k.j('Head'), hs, SLOPE), e = k.b('ears'), wl = fleece(t), m = recall<Known>('sheep', t);
+    const t = k.traits, hs = headOf(t), h = headFrame(k.j('Head'), hs, SLOPE), e = k.b('ears'), wl = fleece(t), m = recall<Known>(t);
     k.eye({ at: h(...EYE), r: 0.0195 * hs, dir: [0.86, 0.02, 0.5], iris: 0.78, pupil: 0.62, shape: 'bar', lid: 14, slant: -8 });
     k.ear({ line: [h(0.04, 0.045, 0.026), h(0.047 + 0.05 * e, 0.045 + 0.006 * e, 0.026 - 0.004 * e), h(0.047 + 0.105 * e, 0.045 - 0.012 * e, 0.026 + 0.004 * e)], face: [0.15, -0.25, 1], wide: (v) => 0.026 * hs * Math.sqrt(e) * Math.pow(Math.sin(Math.PI * Math.pow(0.12 + 0.88 * v, 0.85)), 0.7) + 0.0004, cup: 0.6 });
     mouthful(k, h, hs, (v) => v + (m?.nose ?? 0) * smoothstep(0.09, 0.2, v));

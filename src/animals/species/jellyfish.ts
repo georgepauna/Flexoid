@@ -521,6 +521,7 @@ registerSpecies({
     face: { label: 'Face', values: ['none', 'friendly'] },
   },
   patterns: ['plain', 'striped', 'rayed', 'spotted', 'veined', 'ringed'],
+  shapedBy: ['pattern'],
   colors: { skin: '#e8b7d8', dark: '#b06aa8', pale: '#fbeaf6', lips: '#f0cfe6', bell: '#bcd8f2', mark: '#e9f3ff', thread: '#dfe9fb', heart: '#f08fd0', glow: '#8ff0ff', eyes: '#3a4a7a' },
   breeds: {
     moon: { label: 'Moon jelly', about: 'A saucer of moonlight with four rings in it and a short fringe.', body: { bell: 1.08, dome: 0.66, threads: 0.36, mane: 2.4, stout: 0.6, lips: 0.72, frill: 1.05 }, options: { rim: 'scalloped' } },

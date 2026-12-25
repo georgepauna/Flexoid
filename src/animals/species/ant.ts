@@ -538,6 +538,7 @@ registerSpecies({
     petals: { label: 'Petals on its legs', values: ['none', 'some'] },
   },
   patterns: ['plain', 'two', 'banded', 'amber', 'mottled', 'petal'],
+  shapedBy: ['pattern'],
   colors: { head: '#8a2f1f', chest: '#9a3a22', gaster: '#3a1d1a', legs: '#6a2a1e', light: '#e8b07a', dark: '#1f1214', jaw: '#7a3a22', eyes: '#c98a2e', feeler: '#6a2a1e', bristle: '#d9b48a', shield: '#6f8f3a', shin: '#c9573a', blush: '#e88aa8', wing: '#d8e4e4', edge: '#7a5a3a', vein: '#6a4a34', fan: '#e8dcb8', leaf: '#6fae3e', rib: '#b9d97a' },
   breeds: {
     red: { label: 'Red wood ant', about: 'Builds a hill as high as a man out of pine needles, one at a time, and defends it from walkers.', pattern: 'two' },

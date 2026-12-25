@@ -222,11 +222,11 @@ registerSpecies({
       ...tail.map((b, i) => ({ p: k.j(b), r: [0.021 - 0.002 * i + c * 0.5, 0.014 + c * 0.4] as [number, number] })),
       { p: [0, end[1] + 0.045 * tl, end[2] + 0.004], r: [0.011 + c * 0.3, 0.008 + c * 0.3] },
     ] }));
-    keep<Known>('goat', t, { on: onHead(k.j('Head'), hs, SLOPE), nose: reach(0.232) - 0.232 });
+    keep<Known>(t, { on: onHead(k.j('Head'), hs, SLOPE), nose: reach(0.232) - 0.232 });
   },
 
   paint(p, c, t) {
-    const pat = t.pattern, m = recall<Known>('goat', t), leg = p.part === 'foreleg' || p.part === 'hindleg' || p.part === 'hoofskin', face = p.part === 'head' || p.part === 'muzzle', trunk = p.part === 'trunk', q = m?.on(p.x, p.y, p.z), hx = q ? Math.abs(q[0]) : 0, hy = q ? q[1] : 0, hz = q ? q[2] - (m!.nose) * smoothstep(0.09, 0.2, q[2]) : 0;
+    const pat = t.pattern, m = recall<Known>(t), leg = p.part === 'foreleg' || p.part === 'hindleg' || p.part === 'hoofskin', face = p.part === 'head' || p.part === 'muzzle', trunk = p.part === 'trunk', q = m?.on(p.x, p.y, p.z), hx = q ? Math.abs(q[0]) : 0, hy = q ? q[1] : 0, hz = q ? q[2] - (m!.nose) * smoothstep(0.09, 0.2, q[2]) : 0;
     if (q && gob(p, c, hx, hy, hz, SLOPE)) return;
     p.set(c.coat);
     const back = trunk || p.part === 'neck' ? edge(p.round + 7 * (noise(p.x, p.y, p.z, 0.03, 3) - 0.5), 74, 7) : 0, sock = leg ? edge(p.s + 0.03 * (noise(p.x, p.y, p.z, 0.02, 5) - 0.5), p.part === 'foreleg' ? 0.53 : 0.52, 0.03) : 0;
@@ -262,7 +262,7 @@ registerSpecies({
   },
 
   parts(k) {
-    const t = k.traits, hs = headOf(t), h = headFrame(k.j('Head'), hs, SLOPE), e = k.b('ears'), m = recall<Known>('goat', t), z = (v: number) => v + (m?.nose ?? 0) * smoothstep(0.09, 0.2, v), hang = k.opt('ears') === 'hanging';
+    const t = k.traits, hs = headOf(t), h = headFrame(k.j('Head'), hs, SLOPE), e = k.b('ears'), m = recall<Known>(t), z = (v: number) => v + (m?.nose ?? 0) * smoothstep(0.09, 0.2, v), hang = k.opt('ears') === 'hanging';
     k.eye({ at: h(...EYE), r: 0.0192 * hs, dir: [0.86, 0.02, 0.5], iris: 0.8, pupil: 0.58, shape: 'bar', lid: 16, slant: 4 });
     const line = earLine(t).map((p) => h(...p));
     if (hang) k.ear({ line, face: [-1, 0, -0.25], wide: (v) => (0.021 + 0.009 * e) * hs * Math.pow(Math.sin(Math.PI * (0.12 + 0.8 * Math.pow(v, 0.9))), 0.65), cup: 0.35 });

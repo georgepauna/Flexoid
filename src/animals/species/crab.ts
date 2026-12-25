@@ -393,6 +393,7 @@ registerSpecies({
     growth: { label: 'What grows on it', values: ['none', 'weed', 'barnacles'] },
   },
   patterns: ['mottled', 'plain', 'speckled', 'mosaic', 'bands'],
+  shapedBy: ['seed'],
   colors: { shell: '#5f7a4a', light: '#e9dcb4', dark: '#2c3326', mark: '#c9b45a', legs: '#6f8450', claws: '#7a8a4c', tips: '#3a2f2a', eyes: '#c98a2e', feeler: '#a8583a', house: '#d9b98a', houseMark: '#a4573a' },
   breeds: {
     shore: { label: 'Shore crab', about: 'The one under every stone at low tide: green, quick and ready to fight anybody.', body: {}, options: { form: 'crab', outline: 'oval', rim: 'teeth', big: 'left' }, pattern: 'mottled' },

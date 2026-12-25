@@ -42,20 +42,7 @@ const frames = new WeakMap<Skel, { h: HeadFrame; hs: number; ear: V3[]; reach: (
 /** The left horn as it was drawn, row by row: its middle, its way, its front and side, and how thick it is that way. */
 const hornOf = new WeakMap<Kit, { p: Vector3; t: Vector3; f: Vector3; x: Vector3; r: [number, number] }[]>();
 
-/** What the paint has to know of the body it is on: kept by the traits it was built from, for a coat is painted again without being built again. */
-const kept = new Map<string, unknown>();
-let lastT: Traits | null = null, lastK: unknown;
-const keyOf = (id: string, t: Traits) => id + JSON.stringify([t.body, t.options, t.toon]);
-export function keep<T>(id: string, t: Traits, v: T): T {
-  kept.set(keyOf(id, t), v);
-  if (kept.size > 80) kept.delete(kept.keys().next().value!);
-  lastT = null;
-  return v;
-}
-export function recall<T>(id: string, t: Traits): T | undefined {
-  if (t !== lastT) (lastT = t), (lastK = kept.get(keyOf(id, t)));
-  return lastK as T | undefined;
-}
+export { keep, recall } from './keep';
 
 /**
  * The four legs: `w` how muscled at the top, `thin` how thick the dry part is, `wool` how much of a trouser is on them

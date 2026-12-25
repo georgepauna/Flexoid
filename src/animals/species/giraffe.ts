@@ -174,7 +174,7 @@ registerSpecies({
 
   fur: { len: 0.045, gap: 0.0095, much: 0.12, dark: 0.22, light: 0.12 },
   paint(p, c, t) {
-    const b = recall<Coat>('giraffe', t);
+    const b = recall<Coat>(t);
     if (b) coat(p, c, t, b);
   },
 
@@ -183,7 +183,7 @@ registerSpecies({
     const { h, hs } = bodyOf(k.skel), z = (v: number) => far(v, k.b('muzzle')), t = k.traits, e = k.b('ears');
     measure(k);
     const g = k.b('patches'), nk = [k.j('Neck1')[1], k.j('Head')[1]];
-    keep<Coat>('giraffe', t, { h: [...k.j('Head')], hs, knee: k.j('LeftHand')[1], hock: k.j('LeftFoot')[1], elbow: k.j('LeftForearm')[1], hip: k.j('Hips'), nets: new Map(), places: strewn(k, (_x, y, _z, part) => (part === 'trunk' ? 0.108 * g : part === 'neck' ? lerp(0.1, 0.05, Math.min(1, Math.max(0, (y - nk[0]) / (nk[1] - nk[0])))) * g : part === 'head' ? 0.034 * g : part === 'foreleg' || part === 'hindleg' ? lerp(0.034, 0.088, Math.min(1, Math.max(0, (y - 0.28) / 0.4))) * g : 0)) });
+    keep<Coat>(t, { h: [...k.j('Head')], hs, knee: k.j('LeftHand')[1], hock: k.j('LeftFoot')[1], elbow: k.j('LeftForearm')[1], hip: k.j('Hips'), nets: new Map(), places: strewn(k, (_x, y, _z, part) => (part === 'trunk' ? 0.108 * g : part === 'neck' ? lerp(0.1, 0.05, Math.min(1, Math.max(0, (y - nk[0]) / (nk[1] - nk[0])))) * g : part === 'head' ? 0.034 * g : part === 'foreleg' || part === 'hindleg' ? lerp(0.034, 0.088, Math.min(1, Math.max(0, (y - 0.28) / 0.4))) * g : 0)) });
     k.eye({ at: h(...EYE), r: 0.0205 * hs, dir: [0.93, 0.08, 0.38], iris: 0.9, pupil: 0.6, shape: 'bar', lid: 24, slant: -8, rim: 0.2 });
     lashes(k, h(...EYE), 0.0205 * hs, [0.93, 0.08, 0.38], hs, 0.02);
     k.ear({ line: earLine(t).map((q) => h(...q)), face: [0.15, -0.2, 1], wide: (v) => 0.0315 * (0.45 + 0.55 * e) * hs * Math.pow(Math.sin(Math.PI * Math.min(1, 0.12 + 0.87 * Math.pow(v, 0.9))), 0.8), cup: 0.62 });

@@ -4,6 +4,7 @@ import { sweep } from '../../core/builder';
 import { clamp, lerp, smoothstep, TAU } from '../../core/math';
 import { lathe, sheet } from '../../core/prims';
 import { clip, dead, nest, stand, twitch } from '../clips/serpent';
+import { keep, recall } from '../keep';
 import type { Kit } from '../kit';
 import { cells, edge, noise, RGB, Spot } from '../paint';
 import { APose, hold, keys, ramp, wave } from '../pose';
@@ -54,7 +55,7 @@ function show(p: APose, l: Line): void {
 
 function flesh(k: Kit): void {
   const f = k.flesh, s = skelOf(k), t = k.traits, H = headOf(t), h = k.local('Head', H), W = t.body.jaw, sn = t.body.snout, z = (v: number) => (v < 0.05 ? v : 0.05 + (v - 0.05) * sn);
-  on = { k: s, H, at: s.j('Head') };
+  keep<Seen>(t, { k: s, H, at: s.j('Head') });
   f.cell = 0.009;
   const top = s.j('Head')[1];
   f.finer('y', top - 0.1 * H, top + 0.1 * H, 1.7);
@@ -156,7 +157,8 @@ function pattern(p: Spot, c: Record<string, RGB>, t: Traits, s: number, r: numbe
   }
 }
 const w0: Where = { s: 0, round: 0, far: 0, a: 0, b: 0 };
-let on: { k: SerpentSkel; H: number; at: V3 } | null = null;
+/** What the paint has to know of the body: its line, how big the head is, and where. */
+interface Seen { k: SerpentSkel; H: number; at: V3 }
 /** How far a place of the head (seen from above, both halves alike) is from lines. */
 const lines = (x: number, z: number, ls: [number, number][][]): number => {
   let m = 9;
@@ -166,7 +168,7 @@ const lines = (x: number, z: number, ls: [number, number][][]): number => {
 /** The great scales on top of the head of most snakes, as one half of them lies. */
 const SHIELDS: [number, number][][] = [[[0, 0.232], [0, 0.15], [0.017, 0.14], [0.021, 0.098], [0, 0.082], [0, 0.008]], [[0, 0.197], [0.022, 0.192], [0.034, 0.186]], [[0, 0.152], [0.017, 0.14], [0.032, 0.144]], [[0.021, 0.098], [0.036, 0.09]], [[0.034, 0.08], [0.052, 0.074], [0.056, 0.026], [0.034, 0.002], [0, 0.008]]];
 function paint(p: Spot, c: Record<string, RGB>, t: Traits): void {
-  const { k, H, at } = on!, x = Math.abs(p.x) / H, y = (p.y - at[1]) / H, z0 = (p.z - at[2]) / H, sn = t.body.snout, z = z0 < 0.05 ? z0 : 0.05 + (z0 - 0.05) / sn, head = p.on === 'lid' || (Math.abs(p.x) < 0.16 * H && y > -0.07 && z > -0.03 && y < 0.09 && z0 < 0.4);
+  const { k, H, at } = recall<Seen>(t)!, x = Math.abs(p.x) / H, y = (p.y - at[1]) / H, z0 = (p.z - at[2]) / H, sn = t.body.snout, z = z0 < 0.05 ? z0 : 0.05 + (z0 - 0.05) / sn, head = p.on === 'lid' || (Math.abs(p.x) < 0.16 * H && y > -0.07 && z > -0.03 && y < 0.09 && z0 < 0.4);
   if (!head) {
     const w = where(p, k, w0);
     // (a hood is flat: across it scales go by how far out they are, and not by the angle)

@@ -5,6 +5,7 @@ import { clamp, hash, lerp, smoothstep, TAU } from '../core/math';
 import { ball, box, lathe, xf } from '../core/prims';
 import { carried, down, lie, QUADRUPED, wag } from './clips/quadruped';
 import type { Flesh } from './flesh';
+import { keep, recall as kept } from './keep';
 import { curve, type Kit } from './kit';
 import type { Spot } from './paint';
 import { APose, blinks, hold, keys, ramp, ring, wave } from './pose';
@@ -182,17 +183,8 @@ export function lashes(k: Kit, at: V3, r: number, dir: V3, lid: number, channel:
 interface Notes { head: V3; hs: number; sh: V3; hip: V3; knee: number; hock: number; body: V3; eye: V3; pen: PenLine[]; mouth: Mouth; disc: { at: V3; r: [number, number]; tilt: number; wide: number }; tusks?: Tusk[] }
 /** The left one of a pair of tusks: the points it runs through, how thick it is at its root, and the jaw it is in. */
 export interface Tusk { line: V3[]; r: number; bone: string }
-const NOTES = new Map<string, Notes>(), HERE = new WeakMap<Traits, Notes>(), keyOf = (t: Traits): string => JSON.stringify([t.body, t.options, t.toon]);
-export function notes(t: Traits, n: Notes): void {
-  if (NOTES.size > 60) NOTES.clear();
-  NOTES.set(keyOf(t), n);
-  HERE.set(t, n);
-}
-export function recall(t: Traits): Notes {
-  let n = HERE.get(t);
-  if (!n) HERE.set(t, (n = NOTES.get(keyOf(t))!));
-  return n;
-}
+export const notes = (t: Traits, n: Notes): void => void keep(t, n);
+export const recall = (t: Traits): Notes => kept<Notes>(t)!;
 export interface Mouth { corner: V3; tip: V3; open: number; gap: number; sag: number }
 /** The mouth and the nostrils drawn where they are to a pixel: what the mesh knows of them is one cell coarse, and its edge is the teeth of a saw. */
 export function openings(p: Spot, n: Notes): void {
@@ -660,7 +652,7 @@ registerWear(
     },
   },
   {
-    id: 'pig-bib', label: 'Racing silks', about: 'A racing coat with a number on both sides (another one for every `seed`).', slot: 'body', for: SWINE,
+    id: 'pig-bib', label: 'Racing silks', about: 'A racing coat with a number on both sides (another one for every `seed`).', slot: 'body', for: SWINE, shapedBy: ['seed'],
     channels: { cloth: { kind: 'cloth', color: '#2f6f8f' }, hem: { kind: 'cloth', color: '#f2ead6' }, plate: { kind: 'cloth', color: '#f6f1e2' }, figure: { kind: 'felt', color: '#26221f' }, strap: { kind: 'leather', color: '#4a372a' }, metal: { kind: 'metal', color: '#c9c3b4' } },
     build(k) {
       const g = k.need('girth'), r = g.r, t = r * 0.045, line = backLine(k, 0.12, 0.86), wool = 0.013 * (k.traits.body.fleece ?? 0), grid = k.cover('cloth', line, { reach: (f) => r * (1.75 + 0.25 * Math.sin(Math.PI * f)), off: t * 0.7 + wool, thick: t, hem: 'hem', rows: wool ? 9 : 18, cols: wool ? 16 : 30 });

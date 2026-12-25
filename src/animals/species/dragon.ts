@@ -1032,6 +1032,7 @@ registerSpecies({
   },
   options: FORMS,
   patterns: ['plain', 'banded', 'dappled', 'blotched', 'flamed', 'eyed', 'masked'],
+  shapedBy: ['seed'],
   colors: { coat: '#b8392c', back: '#7c1f22', belly: '#e8b565', mark: '#e07a34', web: '#d4623c', frill: '#e07a34', crest: '#5a1a1f', mane: '#d9a441', claw: '#2e2622', horn: '#e0cda2', eyes: '#f7c23c', mouth: '#5b1d22', tongue: '#d0606a', line: '#3a1213', fire: '#e65a00', fireMid: '#ffae00', fireCore: '#fff0a0' },
   channels: { crest: { kind: 'leather', color: 'crest' }, claw: { kind: 'leather', color: 'claw' }, horn: { kind: 'leather', color: 'horn' }, tongue: { kind: 'skin', color: 'tongue' }, whisker: { kind: 'leather', color: 'crest' }, fire: { kind: 'glow', color: 'fire' }, fireMid: { kind: 'glow', color: 'fireMid' }, fireCore: { kind: 'glow', color: 'fireCore' } },
   breeds: {

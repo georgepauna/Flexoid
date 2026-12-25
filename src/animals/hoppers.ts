@@ -4,6 +4,7 @@ import { addGrid, sweep } from '../core/builder';
 import { clamp, hash, lerp, smoothstep, TAU } from '../core/math';
 import { box, cyl, lathe, sheet, xf } from '../core/prims';
 import type { Flesh } from './flesh';
+import { keep, recall } from './keep';
 import { curve, EyeOptions, Kit, RingPoint, v3 } from './kit';
 import { noise, Spot } from './paint';
 import { APose } from './pose';
@@ -258,9 +259,8 @@ export const ears = (p: APose, o: Parameters<typeof ear>[2]): void => (ear(p, 'L
 
 // ---- form and paint -----------------------------------------------------------------------------------------------------------------------------
 /** What the paint has to know of a body beyond the place it is asked about: kept by the sliders it was made from, which are its own for each animal. */
-const NOTES = new WeakMap<Traits['body'], unknown>();
-export function note<T>(t: Traits, v: T): T { NOTES.set(t.body, v); return v; }
-export const noted = <T>(t: Traits): T => NOTES.get(t.body) as T;
+export const note = keep;
+export const noted = <T>(t: Traits): T => recall<T>(t)!;
 /** The cut of a mouth under a name of its own, so that the paint has a say in it: how deep a place lies says what is lip and what is red. */
 export function cutAs(f: Flesh, name: string): void { for (const w of (f as unknown as { wedges: { cut: string }[] }).wedges) if (w.cut === 'mouth') w.cut = name; }
 /** A border as fur has it: teeth `gap` long along the form that point the way the hair lies, about -0.5 to 0.5. */

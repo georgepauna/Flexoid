@@ -5,6 +5,7 @@ import { addGrid, sweep } from '../../core/builder';
 import { clamp, lerp, smoothstep, TAU } from '../../core/math';
 import { box, lathe } from '../../core/prims';
 import { clip } from '../clips/serpent';
+import { keep, recall } from '../keep';
 import type { Kit } from '../kit';
 import { cells, edge, noise, RGB, Spot } from '../paint';
 import { APose, hold, keys, ramp, ring, wave } from '../pose';
@@ -73,7 +74,6 @@ function shellOf(t: Traits, s: SerpentSkel): Shell {
   o.middle.copy(at);
   return o;
 }
-let shell: Shell | null = null;
 
 // ---- the skeleton ------------------------------------------------------------------------------------------------------------------------------
 function skeleton(t: Traits): SerpentSkel {
@@ -130,10 +130,12 @@ function show(p: APose, l: Line): void {
 
 // ---- the flesh ---------------------------------------------------------------------------------------------------------------------------------
 const w0: Where = { s: 0, round: 0, far: 0, a: 0, b: 0 };
-let on: { k: SerpentSkel; H: number; at: V3; low: number } | null = null;
+/** What the paint has to know of the body: its line, how big the head is, and where, and its shell if it has one. */
+interface Seen { k: SerpentSkel; H: number; at: V3; shell?: Shell }
+const shellOn = (t: Traits): Shell => recall<Seen>(t)!.shell!;
 function flesh(k: Kit): void {
   const f = k.flesh, s = skelOf(k), t = k.traits, H = headOf(t), h = k.local('Head', H), T = t.body.thick, long = s.long, top = topOf(t);
-  on = { k: s, H, at: s.j('Head'), low: 0 };
+  const seen = keep<Seen>(t, { k: s, H, at: s.j('Head') });
   f.cell = 0.0102;
   f.finer('z', h(0, 0, -0.03)[2], h(0, 0, 0.17)[2], 1.5);
   trunk(k, { per: 3, k: 0.012 });
@@ -159,7 +161,7 @@ function flesh(k: Kit): void {
     f.dig({ cut: 'hole', at: s.on(0.47 * long, -74, 0.006).p.toArray() as V3, r: [0.016, 0.014, 0.018], k: 0.008 });
     if (t.options.back === 'keel') f.crease(Array.from({ length: 8 }, (_, i) => s.on(lerp(0.6, 0.97, i / 7) * long, 0).p.toArray() as V3), 0.022, -0.014);
   } else {
-    shell = shellOf(t, s);
+    const shell = (seen.shell = shellOf(t, s));
     // (in pieces, or every point of the skin asks all of it)
     const n = shell.p.length, step = 10;
     f.limb('shell', 0.006, () => { for (let i = 0; i < n - 1; i += step) { const list: number[] = []; for (let j = i; j <= Math.min(n - 1, i + step); j += 2) list.push(j); if (list.length > 1) f.tube({ part: 'shell', bones: ['Shell'], k: 0.0035, side: shell!.axis.toArray() as V3, keys: list.map((j) => ({ p: shell!.p[j].toArray() as V3, r: shell!.r[j] })) }); } });
@@ -186,7 +188,7 @@ function onShell(p: Spot, o: Shell): { q: number; a: number; seam: number } {
   return { q: -(o.q[i] + (2 * (x * tx + y * ty + z * tz)) / l / ROUND), a: Math.atan2(x * o.axis.x + y * o.axis.y + z * o.axis.z, x * d.x + y * d.y + z * d.z) / D, seam: e - b };
 }
 function paintShell(p: Spot, c: Record<string, RGB>, t: Traits): void {
-  const o = shell!, { q, a, seam } = onShell(p, o), age = clamp(q / 3, 0, 1), kind = t.pattern, seed = t.seed, bands = (list: [number, number][], soft = 1.6) => { let m = 0; for (const [at, w] of list) m = Math.max(m, 1 - edge(Math.abs(a - at), w, soft)); return m; };
+  const o = shellOn(t), { q, a, seam } = onShell(p, o), age = clamp(q / 3, 0, 1), kind = t.pattern, seed = t.seed, bands = (list: [number, number][], soft = 1.6) => { let m = 0; for (const [at, w] of list) m = Math.max(m, 1 - edge(Math.abs(a - at), w, soft)); return m; };
   p.set(c.shell).mix(c.glow, 0.45 * smoothstep(20, 80, a) + 0.25 * age);
   const fleck = noise(q * 9, a / 40, 1, 1, seed);
   if (kind === 'mottled') {
@@ -220,8 +222,8 @@ function paintBack(p: Spot, c: Record<string, RGB>, t: Traits, s: number, r: num
 }
 function paint(p: Spot, c: Record<string, RGB>, t: Traits): void {
   // (the end of its tube that looks out of its mouth is no shell but skin)
-  if (p.part === 'shell') { const o = shell!, n = o.p.length - 1, d = o.p[n], e = o.p[n - 1], x = d.x - e.x, y = d.y - e.y, z = d.z - e.z; if ((p.x - d.x) * x + (p.y - d.y) * y + (p.z - d.z) * z < 0.12 * o.r[n] * Math.hypot(x, y, z) || Math.hypot(p.x - d.x, p.y - d.y, p.z - d.z) > 1.1 * o.r[n]) return paintShell(p, c, t); }
-  const { k, H, at } = on!, x = Math.abs(p.x) / H, y = (p.y - at[1]) / H, z = (p.z - at[2]) / H, w = where(p, k, w0), a = Math.abs(w.round), part = p.part, stalk = part === 'stalk' || p.on === 'lid', head = stalk || part === 'head' || part === 'cheek' || part === 'lip' || part === 'feeler';
+  if (p.part === 'shell') { const o = shellOn(t), n = o.p.length - 1, d = o.p[n], e = o.p[n - 1], x = d.x - e.x, y = d.y - e.y, z = d.z - e.z; if ((p.x - d.x) * x + (p.y - d.y) * y + (p.z - d.z) * z < 0.12 * o.r[n] * Math.hypot(x, y, z) || Math.hypot(p.x - d.x, p.y - d.y, p.z - d.z) > 1.1 * o.r[n]) return paintShell(p, c, t); }
+  const { k, H, at } = recall<Seen>(t)!, x = Math.abs(p.x) / H, y = (p.y - at[1]) / H, z = (p.z - at[2]) / H, w = where(p, k, w0), a = Math.abs(w.round), part = p.part, stalk = part === 'stalk' || p.on === 'lid', head = stalk || part === 'head' || part === 'cheek' || part === 'lip' || part === 'feeler';
   p.set(c.coat).mix(c.shade, 0.75 * smoothstep(64, 14, a) * (stalk ? 0.5 : 1)).mix(c.light, 0.8 * (head ? edge(-y, 0.012, 0.03) : edge(a, 108, 26)));
   if (p.cut === 'gape') { p.set(c.mouth).tone(1 - 0.5 * smoothstep(0.1, 0.03, z)).mix(c.coat, 1 - edge(0.142 - z, 0.012, 0.006)); return; }
   if (p.cut === 'hole') { p.set(c.shade).tone(0.45); return; }
@@ -247,7 +249,7 @@ function parts(k: Kit): void {
   k.eye({ at: e, r: 0.0345 * H * t.body.eyes, dir: [0.2, 0.06, 1], iris: 0.62, pupil: 0.62, shape: 'round', lid: t.options.look === 'stern' ? 38 : t.options.look === 'sleepy' ? 46 : 14, slant: t.options.look === 'stern' ? 20 : -5, rim: 0.16 });
   if (!bare(t)) {
     // the rim of its mouth, thick and turned out a little
-    const o = shell!, n = o.p.length - 1, c = o.p[n], r = o.r[n], d = o.out[n], pts = Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * TAU; return c.clone().addScaledVector(d, Math.cos(a) * r).addScaledVector(o.axis, Math.sin(a) * r); });
+    const o = shellOn(k.traits), n = o.p.length - 1, c = o.p[n], r = o.r[n], d = o.out[n], pts = Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * TAU; return c.clone().addScaledVector(d, Math.cos(a) * r).addScaledVector(o.axis, Math.sin(a) * r); });
     sweep(k.sink('lip'), pts, 0.0125 * t.body.shell, k.on('Shell'), { closed: true, cols: 8 });
     // What shuts it when nobody looks out. (There the shell is one skin with the back, which goes in with it: the last of the tube is drawn once more, inside.)
     const skin = k.on('Shell'), m = 24, way = (i: number) => o.p[Math.min(n, i + 1)].clone().sub(o.p[Math.max(0, i - 1)]).normalize();
@@ -275,7 +277,7 @@ function topOfBack(k: Kit): { p: Vector3; n: Vector3; bone: string } {
   // (from above and not from within: a shell is hollow in the middle)
   const from = (x: number, z: number) => { const p = k.flesh.hit([x, 1.2, z], [0, -1, 0]); return p && { p, n: k.flesh.normal(p.x, p.y, p.z, new Vector3()) }; };
   if (!bare(k.traits)) {
-    const o = shell!, tall = k.opt('shell') === 'cone', n = o.p.length - 1;
+    const o = shellOn(k.traits), tall = k.opt('shell') === 'cone', n = o.p.length - 1;
     let i = n;
     for (let j = tall ? n - 14 : 0; j <= n; j++) if (o.p[j].y + o.r[j] > o.p[i].y + o.r[i]) i = j;
     const e = from(o.p[i].x, o.p[i].z);
@@ -615,7 +617,7 @@ const WEAR: WearDef[] = [
         k.sides((s) => { const o = k.flesh.hit([c.x + s * 0.5, c.y + 0.2, c.z], [-s, -0.36, 0]); if (o) plate(k, o, k.flesh.normal(o.x, o.y, o.z, new Vector3()), 0.056, k.skinAt(o)); });
         return;
       }
-      const o = shell!, skin = k.on('Shell'), n = o.p.length - 1, tall = k.opt('shell') === 'cone', line = (a: number) => Array.from({ length: ROUND - 2 }, (_, i) => { const j = n - 1 - i, d = o.out[j].clone().multiplyScalar(Math.cos(a)).addScaledVector(o.axis, Math.sin(a)); return { p: o.p[j].clone().addScaledVector(d, o.r[j] + 0.001), n: d }; });
+      const o = shellOn(k.traits), skin = k.on('Shell'), n = o.p.length - 1, tall = k.opt('shell') === 'cone', line = (a: number) => Array.from({ length: ROUND - 2 }, (_, i) => { const j = n - 1 - i, d = o.out[j].clone().multiplyScalar(Math.cos(a)).addScaledVector(o.axis, Math.sin(a)); return { p: o.p[j].clone().addScaledVector(d, o.r[j] + 0.001), n: d }; });
       for (const a of [-0.24, 0.24]) strip(k, 'stripe', line(a), o.axis, 0.011 * k.b('shell'), 0.004, skin);
       const c = tall ? o.p[n - 6].clone().lerp(o.p[Math.max(0, n - 16)], 0.5) : o.middle.clone().addScaledVector(new Vector3(0, 1, 0.2), 0.012);
       k.sides((s) => { const p = k.flesh.hit([c.x + s * 0.8, c.y, c.z], [-s, 0, 0]); if (!p) return; if (!tall) p.x = s * Math.max(s * p.x, Math.max(...o.p.slice(-ROUND).map((v, i) => s * v.x + o.r[n + 1 - ROUND + i] * 0.9)) - 0.045 * k.b('shell')); plate(k, p, new Vector3(s, 0.22, 0.1).normalize(), (tall ? 0.062 : 0.085) * k.b('shell'), skin); });

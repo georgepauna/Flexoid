@@ -258,7 +258,7 @@ registerSpecies({
 
   fur: { len: 0.045, gap: 0.0095, much: 0.15, dark: 0.24, light: 0.13 },
   paint(p, c, t) {
-    const b = recall<Coat>('camel', t);
+    const b = recall<Coat>(t);
     if (b) coat(p, c, t, b);
   },
 
@@ -305,7 +305,7 @@ interface Coat { h: V3; hs: number; slope: number; knee: number; kneeX: number; 
 function record(k: Kit): Coat {
   const { hs, slope } = bodyOf(k.skel), w = k.b('wool'), g = 0.041 * (0.8 + 0.25 * w), old: Coat = { h: k.j('Head'), hs, slope, knee: k.j('LeftHand')[1], kneeX: k.j('LeftHand')[0], hock: k.j('LeftFoot')[1], elbow: k.j('LeftForearm')[1], hip: k.j('Hips'), chest: k.j('Chest'), back: k.j('Body')[1], places: [], wool: null };
   if (w > 0.12) old.places = strewn(k, (x, y, z, part) => (part === 'trunk' || part === 'neck' || part === 'foreleg' || part === 'hindleg' || part === 'tail' ? g * (0.72 + 0.6 * noise(x, y, z, 0.07, 9)) : part === 'crown' ? g * 0.75 : 0));
-  return keep('camel', k.traits, old);
+  return keep(k.traits, old);
 }
 /** How much of the fleece is on a place: not the face and not the shanks. */
 function woolly(b: Coat, x: number, y: number, z: number): number {

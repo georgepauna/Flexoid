@@ -258,7 +258,7 @@ registerSpecies({
   fur: { len: 0.05, gap: 0.0085, much: 0.13, dark: 0.3, light: 0.14 },
   paint(p, c, t) {
     const pat = t.pattern, seed = t.seed, leg = p.part === 'foreleg' || p.part === 'hindleg', head = p.part === 'head' || p.part === 'muzzle', tail = p.part === 'tail', ax = Math.abs(p.x), body = !leg && !head && !tail;
-    const hs = headOf(t), H = HEADS.get(t) ?? [0, 0.9, 0.6], qy = p.y - H[1], qz = p.z - H[2], along = (qz * CP - qy * SP) / hs, up = (qy * CP + qz * SP) / hs, tip = alongAt(TIP, t.body.muzzle), wild = noise(p.x, p.y, p.z, 0.09, seed + 40) - 0.5;
+    const hs = headOf(t), H = HEADS.get(t.body) ?? [0, 0.9, 0.6], qy = p.y - H[1], qz = p.z - H[2], along = (qz * CP - qy * SP) / hs, up = (qy * CP + qz * SP) / hs, tip = alongAt(TIP, t.body.muzzle), wild = noise(p.x, p.y, p.z, 0.09, seed + 40) - 0.5;
     // (a white face or a belt on a coat that is white itself: then the dark is the coat)
     const base = (pat === 'whiteface' || pat === 'belted') && Math.hypot(...c.coat.map((v, i) => v - c.light[i])) < 0.35 ? c.dark : c.coat;
     p.set(base);
@@ -321,7 +321,7 @@ registerSpecies({
 
   parts(k) {
     const hs = headOf(k.traits), h = headAt(k), e = k.b('ears'), mz = k.b('muzzle'), tip = alongAt(TIP, mz), mw = 1.1 - 0.1 * mz, head = k.on('Head'), hoofed = 0.85 + 0.15 * k.b('bulk');
-    HEADS.set(k.traits, k.j('Head'));
+    HEADS.set(k.traits.body, k.j('Head'));
     k.eye({ at: h(...EYE), r: 0.0245 * hs, dir: [0.9, 0.12, 0.62], iris: 0.92, pupil: 0.62, shape: 'bar', lid: 24, slant: -7, rim: 0.3 });
     // lashes, long and turned up
     k.sides((s, side) => {
@@ -359,7 +359,7 @@ registerSpecies({
 
 const wrist = (k: Kit): number => k.j('LeftHand')[1] + 0.05;
 /** Where the head is, for the paint, which is asked about places and not told of joints. */
-const HEADS = new WeakMap<Traits, V3>();
+const HEADS = new WeakMap<Traits['body'], V3>();
 
 /** The line of the left horn from the poll, along the world's axes and in the head's own size. */
 const HORNS: Record<string, { at: V3[]; r: number; rings: number; flat?: number }> = {

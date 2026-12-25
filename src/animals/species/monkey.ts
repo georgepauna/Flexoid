@@ -136,6 +136,7 @@ registerSpecies({
     ears: { label: 'Ears', values: ['round', 'tufted', 'pointed'] },
   },
   patterns: ['capped', 'plain', 'pale', 'snowy', 'masked', 'bluenose', 'mantled', 'ringed'],
+  shapedBy: ['pattern'],
   colors: { coat: '#7a5233', dark: '#38261d', light: '#ecd6a8', mark: '#4f7fc0', accent: '#c8433a', face: '#dfae90', skin: '#6d4b41', lip: '#b0705f', eyes: '#8a5520', rim: '#2a1a16', mouth: '#5b2529', ear: '#cf9a80', nostril: '#3a211d', rump: '#c98a80' },
   breeds: {
     capuchin: { label: 'Capuchin', about: 'The clever one: a dark cap over a cream face, and a tail that holds on.' },

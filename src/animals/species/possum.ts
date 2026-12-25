@@ -464,6 +464,7 @@ registerSpecies({
     young: { label: 'Young on its back', values: ['no', 'yes'] },
   },
   patterns: ['opossum', 'brushtail', 'glider', 'devil', 'quokka', 'barred', 'bilby', 'spotted', 'numbat', 'thylacine', 'plain'],
+  shapedBy: ['pattern'],
   colors: { coat: '#8f8c89', dark: '#2f2b2a', light: '#f4efe4', tan: '#c3b8a8', eyes: '#1f1512', nose: '#e59a98', earIn: '#3a3331', mouth: '#a8434a', paws: '#e0a8a0', claws: '#d9cbb8', whisker: '#f4efe4', tail: '#dba79c' },
   breeds: {
     opossum: { label: 'Opossum', about: 'A white face, bare ears, a tail like a rope, and a talent for dying.', size: 0.95, body: { fur: 1.25 }, clips: { Scream: scream('Show all fifty teeth', { gape: 46, high: 6 }), ...standing('Stand up and look') } },

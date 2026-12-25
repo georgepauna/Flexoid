@@ -2,6 +2,7 @@
 #include "../../core/prims.h"
 #include "../clips/quadruped.h"
 #include "../gait.h"
+#include "../keep.h"
 #include "../kit.h"
 #include "../paint.h"
 #include "../wear.h"
@@ -52,10 +53,9 @@ Skel supple(const Skel& s) {
 /** Where the head is and how big, for the paint, and the flesh itself: worked out once for each animal. */
 struct Frame { double hs, y, z; const Flesh* flesh = nullptr; };
 Frame& frameOf(const Traits& t) {
-  return t.kept.get<Frame>([&] {
-    const QuadJoints q = joints(t);
-    return Frame{headOf(t), q.head[0], q.head[1]};
-  });
+  if (Frame* had = recall<Frame>(t)) return *had;
+  const QuadJoints q = joints(t);
+  return keep(t, Frame{headOf(t), q.head[0], q.head[1]});
 }
 
 // ---- how it moves ---------------------------------------------------------------------------------------------------------------------------------

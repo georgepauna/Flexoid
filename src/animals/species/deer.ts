@@ -443,6 +443,7 @@ registerSpecies({
     tusks: { label: 'Tusks', values: ['no', 'yes'] },
   },
   patterns: ['red', 'spotted', 'tundra', 'dark', 'plain'],
+  shapedBy: ['pattern', 'seed'],
   colors: { coat: '#9c5a30', dark: '#4a2a1b', light: '#e3c39a', mark: '#f5ecd8', eyes: '#3a2115', nose: '#241d1c', earIn: '#d9b99a', hoof: '#2f2824', mouth: '#7a3a3c', antler: '#6d4c30', tine: '#efe2c2', velvet: '#7b5a44' },
   breeds: {
     stag: { label: 'Red stag', about: 'The king of the glen, twelve points and a mane.', body: { throat: 1.5, ruff: 1.3, bulk: 1.34, antlers: 1.02, neck: 1.0, bone: 1.08 }, colors: { coat: '#8d5533' } },
