@@ -22,6 +22,7 @@ import { BONE_NAMES } from '../../src/core/bones';
 import { Flexoid } from '../../src/Flexoid';
 import type { Contact } from '../../src/world/contact';
 import worldA from './world_worldA';
+import worldB from './world_worldB';
 
 export const DT = 1 / 60;
 /** The bodies a scene is played with: the usual one, a child and a big one. */
@@ -68,7 +69,7 @@ export class Tale {
 export type Scene = [name: string, play: (t: Tale) => void];
 
 /** A line for each file of scenes. */
-const SCENES: (() => Scene[])[] = [worldA];
+const SCENES: (() => Scene[])[] = [worldA, worldB];
 
 // ---- running -----------------------------------------------------------------------------------------------------------------
 const OUT = 'native/build-port/node', args = process.argv.slice(2), after = (flag: string) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined);

@@ -279,20 +279,6 @@ Named<Opt<AnimalClip>> going() {
       p.tail({.up = 18 * hold(t, 0.44, 0.66, 0.8, 1.2)});
       p.ears({.back = -10 + 26 * hold(t, 0.4, 0.55, 0.9, 1.2)});
     }, {.tempo = false, .marks = {{"leap", 0.46}, {"land", 0.92}}})},
-    {"Pull", clip("Pull a load", "move", "walk", true, [](APose& p, double, double u, const A& a) {
-      carried(p, a);
-      // leaning into the collar: low before, the hind legs pushing from far behind
-      p.y -= 0.07;
-      p.up -= 5;
-      p.z += 0.07;
-      p.neck({.up = -15}).head({.up = -5});
-      go(p, a, "walk", u, {.much = 0.72, .drop = 14});
-      p.shift("*", {.ahead = -0.09});
-      p.spine({.arch = 5});
-      p.neck({.up = 4 * cos(TAU * 2 * (u - 0.31))});
-      p.tail({.wave = 4, .at = u});
-      p.ears({.back = 13});
-    }, {.speed = 0.72})},
   };
 }
 /** Lying, sleeping, eating, drinking. */
@@ -378,7 +364,7 @@ Named<Opt<AnimalClip>> resting() {
     }, {})},
   };
 }
-/** What it says and feels, and how it fights. */
+/** What it says and feels. */
 Named<Opt<AnimalClip>> feeling() {
   return {
     {"Call", clip("Neigh", "voice", 2.1, false, [](APose& p, double t, double, const A& a) {
@@ -449,41 +435,9 @@ Named<Opt<AnimalClip>> feeling() {
       p.blink(0.25);
       p.breathe(u * 2);
     }, {})},
-    {"Kick", clip("Kick out behind", "fight", 1.25, false, [](APose& p, double t, double, const A& a) {
-      carried(p, a);
-      const double w = hold(t, 0, 0.3, 0.32, 0.46), k = hold(t, 0.34, 0.46, 0.54, 0.82), land = hold(t, 0.8, 0.92, 0.96, 1.2);
-      p.y += -0.07 * w + 0.1 * k - 0.06 * land;
-      p.z += 0.1 * w + 0.12 * k;
-      p.up += -3 * w - 21 * k;
-      p.spine({.arch = 13 * w - 12 * k});
-      p.neck({.up = -18 * max(w, k), .left = 12 * max(w, k)}).head({.up = 6 * k, .left = 16 * max(w, k)});
-      const double s = hold(t, 0.38, 0.47, 0.5, 0.64);
-      p.leg("H", {.up = 0.42 * hold(t, 0.32, 0.42, 0.62, 0.88), .ahead = 0.12 * w - 0.1 * k, .flat = 1 - k, .free = k, .joints = {lerp(2, -78, s), lerp(-34, 58, s), lerp(30, -52, s), lerp(-60, -20, s)}});
-      p.ears({.back = 56 * max(w, k)});
-      p.tail({.up = 34 * k});
-      p.jaw(4 * k);
-    }, {.marks = {{"hit", 0.48}}})},
-    {"Rear", clip("Rear", "fight", 2.5, false, [](APose& p, double t, double, const A& a) {
-      carried(p, a, 0.4);
-      const double w = hold(t, 0, 0.32, 0.36, 0.6), k = keys(t, {{0.3, 0}, {0.95, 1.04}, {1.2, 0.98}, {1.45, 1}, {2.05, 0}, {2.5, 0}}), land = hold(t, 1.98, 2.1, 2.16, 2.45), s = hold(t, 0.8, 1, 1.45, 1.7);
-      p.y -= 0.12 * w + 0.09 * land;
-      p.up -= 5 * w;
-      p.hips(12 * w);
-      p.shift("H", {.ahead = 0.14 * w});
-      rear(p, k);
-      // the forelegs beat the air (both have the joints that `rear` gave them in common, so what is said of one goes for the other as well)
-      List<double> beat = p.legs["FL"].joints;
-      beat[1] += 30 * s * wave(t * 1.9), beat[2] += 34 * s * wave(t * 1.9 - 0.15), beat[0] += 10 * s * wave(t * 1.9 + 0.1);
-      beat[1] += 30 * s * wave(t * 1.9 + 0.45), beat[2] += 34 * s * wave(t * 1.9 + 0.3), beat[0] += 10 * s * wave(t * 1.9 + 0.55);
-      p.leg("F", {.joints = beat});
-      p.neck({.up = -8 * w - 16 * k}).head({.up = -14 * k + 8 * s, .tilt = 5 * s * wave(t)});
-      p.jaw(15 * hold(t, 0.7, 0.9, 1.3, 1.6));
-      p.ears({.back = 34 * hold(t, 0.2, 0.5, 1.6, 2.1)});
-      p.tail({.up = 14 * k, .wave = 6, .at = t});
-      p.leg("H", {.tip = 0});
-    }, {.marks = {{"top", 0.95}, {"land", 2.02}}})},
   };
 }
+/** What it does by itself and what it has learnt, and how it fights. */
 Named<Opt<AnimalClip>> tricks() {
   return {
     {"Nod", clip("Nod", "tricks", 1.5, false, [](APose& p, double t, double, const A& a) {
@@ -508,6 +462,20 @@ Named<Opt<AnimalClip>> tricks() {
       p.breathe(u * 2);
       p.blink(blinks(t, 1.3));
     }, {})},
+    {"Kick", clip("Kick out behind", "fight", 1.25, false, [](APose& p, double t, double, const A& a) {
+      carried(p, a);
+      const double w = hold(t, 0, 0.3, 0.32, 0.46), k = hold(t, 0.34, 0.46, 0.54, 0.82), land = hold(t, 0.8, 0.92, 0.96, 1.2);
+      p.y += -0.07 * w + 0.1 * k - 0.06 * land;
+      p.z += 0.1 * w + 0.12 * k;
+      p.up += -3 * w - 21 * k;
+      p.spine({.arch = 13 * w - 12 * k});
+      p.neck({.up = -18 * max(w, k), .left = 12 * max(w, k)}).head({.up = 6 * k, .left = 16 * max(w, k)});
+      const double s = hold(t, 0.38, 0.47, 0.5, 0.64);
+      p.leg("H", {.up = 0.42 * hold(t, 0.32, 0.42, 0.62, 0.88), .ahead = 0.12 * w - 0.1 * k, .flat = 1 - k, .free = k, .joints = {lerp(2, -78, s), lerp(-34, 58, s), lerp(30, -52, s), lerp(-60, -20, s)}});
+      p.ears({.back = 56 * max(w, k)});
+      p.tail({.up = 34 * k});
+      p.jaw(4 * k);
+    }, {.marks = {{"hit", 0.48}}})},
     {"Buck", clip("Buck", "tricks", 1.5, false, [](APose& p, double t, double, const A& a) {
       carried(p, a);
       // a leap off all four with the back up and the head down, the heels thrown out over it, and down on stiff forelegs
@@ -522,6 +490,25 @@ Named<Opt<AnimalClip>> tricks() {
       p.ears({.back = 48 * hold(t, 0.1, 0.3, 0.9, 1.3)});
       p.blink(0.3 * k);
     }, {.tempo = false, .marks = {{"kick", 0.64}, {"land", 0.8}}})},
+    {"Rear", clip("Rear", "fight", 2.5, false, [](APose& p, double t, double, const A& a) {
+      carried(p, a, 0.4);
+      const double w = hold(t, 0, 0.32, 0.36, 0.6), k = keys(t, {{0.3, 0}, {0.95, 1.04}, {1.2, 0.98}, {1.45, 1}, {2.05, 0}, {2.5, 0}}), land = hold(t, 1.98, 2.1, 2.16, 2.45), s = hold(t, 0.8, 1, 1.45, 1.7);
+      p.y -= 0.12 * w + 0.09 * land;
+      p.up -= 5 * w;
+      p.hips(12 * w);
+      p.shift("H", {.ahead = 0.14 * w});
+      rear(p, k);
+      // the forelegs beat the air (both have the joints that `rear` gave them in common, so what is said of one goes for the other as well)
+      List<double> beat = p.legs["FL"].joints;
+      beat[1] += 30 * s * wave(t * 1.9), beat[2] += 34 * s * wave(t * 1.9 - 0.15), beat[0] += 10 * s * wave(t * 1.9 + 0.1);
+      beat[1] += 30 * s * wave(t * 1.9 + 0.45), beat[2] += 34 * s * wave(t * 1.9 + 0.3), beat[0] += 10 * s * wave(t * 1.9 + 0.55);
+      p.leg("F", {.joints = beat});
+      p.neck({.up = -8 * w - 16 * k}).head({.up = -14 * k + 8 * s, .tilt = 5 * s * wave(t)});
+      p.jaw(15 * hold(t, 0.7, 0.9, 1.3, 1.6));
+      p.ears({.back = 34 * hold(t, 0.2, 0.5, 1.6, 2.1)});
+      p.tail({.up = 14 * k, .wave = 6, .at = t});
+      p.leg("H", {.tip = 0});
+    }, {.marks = {{"top", 0.95}, {"land", 2.02}}})},
     {"SwishTail", clip("Swish at the flies", "tricks", 3, true, [](APose& p, double t, double u, const A& a) {
       carried(p, a);
       for (const auto& [at, s] : {V2{0, 1}, {0.7, -1}, {1.5, 1.1}}) swish(p, t, at + 0.05, s, 1.15);
@@ -612,6 +599,20 @@ Named<Opt<AnimalClip>> tricks() {
       p.tail({.up = 10 * k});
       p.blink(0.8 * hold(t, 0.8, 1.2, 1.9, 2.2));
     }, {})},
+    {"Pull", clip("Pull a load", "move", "walk", true, [](APose& p, double, double u, const A& a) {
+      carried(p, a);
+      // leaning into the collar: low before, the hind legs pushing from far behind
+      p.y -= 0.07;
+      p.up -= 5;
+      p.z += 0.07;
+      p.neck({.up = -15}).head({.up = -5});
+      go(p, a, "walk", u, {.much = 0.72, .drop = 14});
+      p.shift("*", {.ahead = -0.09});
+      p.spine({.arch = 5});
+      p.neck({.up = 4 * cos(TAU * 2 * (u - 0.31))});
+      p.tail({.wave = 4, .at = u});
+      p.ears({.back = 13});
+    }, {.speed = 0.72})},
   };
 }
 /** Its plan's clips and its own over them, each with the hoofs under it and the hair coming after. */

@@ -1,6 +1,7 @@
 #include "legs.h"
 
 #include "../anim/limits.h"
+#include "../core/turn.h"
 #include "../three/weakmap.h"
 
 namespace fx::world {
@@ -221,6 +222,17 @@ anim::ReachHow reaching(const HandHow& how) {
   return {.turn = how.turn, .pole = how.pole, .wrist = how.wrist, .whole = how.whole, .again = how.again, .pin = how.pin};
 }
 
+/** The shoulder's own bones go with the arm (TURN_BONES), and the figure's `update`, which sees to it, has been. */
+void shoulderToo(const Reacher& f, Hand hand) {
+  const auto& [cap, half, arm] = TURN_BONES[static_cast<int>(hand)];
+  Object3D *c = f.getBone(cap), *h = f.getBone(half);
+  if (c && h) armTurn(f.getBone(arm)->quaternion, hand == Hand::R, c->quaternion, h->quaternion);
+}
+double reached(const Reacher& f, Hand hand, const Vec3& target, double weight, const anim::ReachHow& how) {
+  const double left = anim::reachTo(f, hand, target, weight, how);
+  shoulderToo(f, hand);
+  return left;
+}
 }  // namespace
 
 double handTo(const Reacher& f, Hand hand, const Vec3& target, double weight, const HandHow& how) {
@@ -252,14 +264,14 @@ double handTo(const Reacher& f, Hand hand, const Vec3& target, double weight, co
     const Fitted k = *fitted().find(lower);
     const Quat over = k.reach.clone().invert().multiply(k.ours);
     unfit(lower), unfit(wrist), anim::reachClear(f, hand);
-    anim::reachTo(f, hand, target, weight, reaching(how));
+    reached(f, hand, target, weight, reaching(how));
     HandHow way = how;
     way.turn = lower->getWorldQuaternion().multiply(Quat().slerp(over, weight)).multiply(clip.slerp(bent, weight));
     way.whole = way.again = true;
     anim::reachClear(f, hand);
     return handTo(f, hand, target, weight, way);
   }
-  double left = anim::reachTo(f, hand, target, weight, reaching(how));
+  double left = reached(f, hand, target, weight, reaching(how));
   if (!limiting.on || weight <= 0) return left;
   Quat reachedLower = lower->quaternion, reachedWrist = wrist->quaternion;
   Object3D* grip = f.grips[hand];
@@ -277,7 +289,7 @@ double handTo(const Reacher& f, Hand hand, const Vec3& target, double weight, co
     anim::ReachHow anew = reaching(how);
     anew.turn = wrist->getWorldQuaternion(), anew.again = true;
     lower->quaternion = reachedLower, wrist->quaternion = reachedWrist;
-    left = anim::reachTo(f, hand, target, weight, anew);
+    left = reached(f, hand, target, weight, anew);
     reachedLower = lower->quaternion, reachedWrist = wrist->quaternion;
   }
   fitted()[lower] = {reachedLower, lower->quaternion};
@@ -288,12 +300,14 @@ double handTo(const Reacher& f, Hand hand, const Vec3& target, double weight, co
 void handClear(const Reacher& f, Hand hand) {
   unfit(f.getBone(sided(hand, LeftLowerArm))), unfit(f.getBone(sided(hand, LeftHand)));
   anim::reachClear(f, hand);
+  shoulderToo(f, hand);
 }
 
 void handEnd(const Reacher& f, Hand hand) {
   Object3D *lower = f.getBone(sided(hand, LeftLowerArm)), *wrist = f.getBone(sided(hand, LeftHand));
   for (Object3D* bone : {lower, wrist}) unfit(bone), fitted().erase(bone);
   anim::reachEnd(f, hand);
+  shoulderToo(f, hand);
   // (and what `armWithin` made of it)
   for (Object3D* bone : {lower, wrist}) forget(bone);
 }

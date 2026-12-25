@@ -12,8 +12,8 @@
 //
 // - What there is to draw of a person is in `Person::levels`: meshes packed for the graphics card and pictures as plain pixels.
 //   `flexoid_view.h` (native/vulkan) draws them; a game with a renderer of its own finds here what each number means.
-// - The library starts no threads. `make` takes seconds: call it on a thread of the game's, as many at once as there are.
-//   What it gives is plain data and belongs to no thread.
+// - The library starts no threads. `make` takes a second or so, longer on a phone: call it on a thread of the game's, as many
+//   at once as there are. What it gives is plain data and belongs to no thread.
 // - Everything is in metres. Up is +Y, a figure looks along +Z, stands on 0, and its left is +X.
 // - The same call gives the same numbers on every system, to the last bit.
 #pragma once
@@ -52,7 +52,7 @@ struct Making {
   std::optional<bool> face;
   /** Whether what the outfit keeps (a sword, a pistol) is an object of its own, so that it can be drawn and put away; true, unless given. */
   std::optional<bool> things;
-  /** Clips that are baked with it, by name. A `Figure` bakes any other when it is first asked for it, which takes 5 to 30 ms. */
+  /** Clips that are baked with it, by name. A `Figure` bakes any other when it is first asked for it, which takes some milliseconds. */
   std::vector<std::string> clips;
   /** The largest side of a picture, in pixels: a level whose own is larger is made with this. */
   std::optional<double> atlas;
@@ -147,8 +147,8 @@ struct Person {
 
 /**
  * All of a person in one call, from its configuration as JSON (`{}` is anybody). The same configuration gives the same person
- * wherever it is asked for, to the last bit. It takes seconds: call it on a thread of its own; as many are made at once as
- * there are threads.
+ * wherever it is asked for, to the last bit. It takes a second or so for the usual three levels: call it on a thread of its
+ * own; as many are made at once as there are threads.
  */
 Answer<Person> make(const std::string& config, const Making& how = {});
 

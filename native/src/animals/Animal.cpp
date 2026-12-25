@@ -253,7 +253,7 @@ void Animal::build(const AnimalConfig& config) {
     Floats& pos = p.geometry->position;
     if (!piece.tags.empty()) piece.pos = pos, piece.shade = p.geometry->color;
     for (float& v : pos) v = float(v * K);
-    p.geometry->boundingSphere = Sphere(Vec3(0, 0.5 * K, 0), 2.5 * K);
+    p.geometry->boundingSphere = Sphere{Vec3(0, 0.5 * K, 0), 2.5 * K};
     SkinnedMesh& mesh = *piece.mesh;
     mesh.name = p.name;
     mesh.castShadow = mesh.receiveShadow = true;
@@ -508,7 +508,7 @@ Sphere Animal::room(const Piece& p) const {
   // (the reach is worked out when it is first asked for: a figure made and never drawn does without)
   const Joint* root = skeleton->bones[0];
   if (p.reach < 0) p.reach = reachOf(*p.mesh, root);
-  return Sphere(Vec3().setFromMatrixPosition(root->matrixWorld).applyMatrix4(p.mesh->bindMatrixInverse), p.reach + p.more);
+  return Sphere{Vec3().setFromMatrixPosition(root->matrixWorld).applyMatrix4(p.mesh->matrixWorld.clone().invert()), p.reach + p.more};
 }
 
 /** Empty of meshes and bones, for what comes next. */

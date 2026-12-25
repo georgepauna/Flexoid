@@ -46,5 +46,6 @@ struct Scene { Str name; Fn<void(Tale&)> play; };
 
 /** A function for each file of scenes, and a line in area_world.cpp. */
 List<Scene> world_worldA();
+List<Scene> world_worldB();
 
 }  // namespace fx::test

@@ -1,4 +1,5 @@
 #include <map>
+#include <tuple>
 
 #include "../../core/prims.h"
 #include "../../hands.h"
@@ -489,12 +490,12 @@ class Barrel {
   TrunkFrame T;
   double L;
   Vec3 o;
-  /** (looked up once for each hundredth of a degree: what lies there is wanted at several heights) */
-  std::map<std::pair<double, double>, Onto> seen;
+  /** (looked up once for each hundredth of a degree: what lies there is wanted at several heights; -0.00 is not 0.00) */
+  std::map<std::tuple<bool, double, bool, double>, Onto> seen;
  public:
   explicit Barrel(const Kit& k) : k(k), T(trunk(k)), L(k.b("length")), o(v3(T(0, 0, 0))) {}
   Vec3 operator()(double a, double v, double off) {
-    const std::pair key{toFixed(a, 2), toFixed(v, 4)};
+    const std::tuple key{a < 0, toFixed(a, 2), v < 0, toFixed(v, 4)};
     auto q = seen.find(key);
     if (q == seen.end()) {
       const double r = (a * PI) / 180;

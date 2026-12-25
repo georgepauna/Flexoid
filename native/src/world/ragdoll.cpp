@@ -64,7 +64,6 @@ constexpr double TIP = 13, TIP_FOR = 2, FLAT_ENOUGH = 0.6;
 constexpr double TOPPLE = 4, TOPPLE_FOR = 1.5;
 constexpr int LOWER[][3] = {{SH[0], EL[0], WR[0]}, {SH[1], EL[1], WR[1]}, {HJ[0], KN[0], AN[0]}, {HJ[1], KN[1], AN[1]}};
 
-const List<int> TRUNK = {HIPS, CHEST, NECK, HEAD, SH[0], SH[1], HJ[0], HJ[1]};
 constexpr double DEG = 180 / PI;
 constexpr Vec3 AX{1, 0, 0};
 
@@ -543,7 +542,7 @@ void Ragdoll::settle() {
     else joints[i].setFromMatrixPosition(o->matrixWorld);
     from[i] = P[i].at;
   }
-  drawn(TRUNK, 1, HIPS);
+  drawn({HIPS, CHEST, NECK, HEAD, SH[0], SH[1], HJ[0], HJ[1]}, 1, HIPS);
   for (int k : {0, 1}) {
     drawn({CHEST, NECK, SH[0], SH[1], EL[k], WR[k]}, 4, SH[k]);
     // (the toes go with the ankle here: what the foot itself has to say comes after)

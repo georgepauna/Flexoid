@@ -8,8 +8,8 @@ using tentacled::Pace;
 namespace {
 
 using A = ClipContext;
-/** An arm by the way it goes, and how much of a round, or how many seconds, later than the first it is. */
-struct Turn2 { double way, later; };
+/** One of several arms: the way it goes, and how much of a round, or how many seconds, it is later than the first. */
+struct Late { double way, later; };
 
 void play(const TentFn& fn, APose& p, double t, double u, const A& a) {
   Moment m(tentacled::skelOf(p.skel), p);
@@ -405,7 +405,7 @@ const TentStyle& HANGING() {
       // a thread with something on it is drawn up to the middle, and the frills pass it on
       {"Eat", [](APose& p, double t, double u, const A&, Moment& m) {
         m.ease(u, 0.6);
-        for (const auto& [w, d] : {Turn2{30, 0}, Turn2{-60, 0.5}}) m.near(w).curl(-230 * hold(mod(u + d, 1), 0.1, 0.4, 0.55, 0.85), 0.05, 0.9);
+        for (const auto& [w, d] : {Late{30, 0}, Late{-60, 0.5}}) m.near(w).curl(-230 * hold(mod(u + d, 1), 0.1, 0.4, 0.55, 0.85), 0.05, 0.9);
         m.each([&](Arm& a) { a.curl(-40 * hold(u, 0.25, 0.45, 0.7, 0.9)).wave({.at = u * 6 + a.h, .up = 9, .side = 5, .turns = 1.4, .from = 0.2}); }, "lip");
         p.blink(max(0.2, blinks(t, 1.4)));
       }},
@@ -704,7 +704,7 @@ const Clips& TENTACLED() {
       mouth.y -= m.skel.high * 0.32;
       mouth.z += 0.06;
       // two arms by turns: out over the ground for a morsel, and in under itself to where the beak is
-      for (const auto& [w, d] : {Turn2{22, 0}, Turn2{-22, 0.5}}) {
+      for (const auto& [w, d] : {Late{22, 0}, Late{-22, 0.5}}) {
         Arm& a = m.near(w);
         const Vec3& r = a.info.stand;
         const double v = mod(u * 2 + d, 1), k = keys(v, {{0, 0}, {0.24, 0}, {0.55, 1}, {0.7, 1}, {1, 0}});
@@ -732,7 +732,7 @@ const Clips& TENTACLED() {
       p.roll += 7 * wave(u);
       sack(p, 4 * wave(u * 2 + 0.2), 9 * wave(u - 0.1));
       // four of them wave over its head by turns
-      for (const auto& [w, d] : {Turn2{50, 0}, Turn2{-50, 0.5}, Turn2{80, 0.28}, Turn2{-80, 0.78}}) {
+      for (const auto& [w, d] : {Late{50, 0}, Late{-50, 0.5}, Late{80, 0.28}, Late{-80, 0.78}}) {
         Arm& a = m.near(w);
         a.to(1, fresh(m, a).flat(62, 0).bend(22 * wave(u + d)).curl(70 + 60 * wave(u * 2 + d), 0.4).wave({.at = u * 2 + d, .up = 10, .side = 16, .turns = 0.8}));
       }
@@ -774,7 +774,7 @@ const Clips& TENTACLED() {
       m.z += keys(t, {{0, 0}, {0.4, -0.04}, {0.72, 0.09}, {0.9, 0.08}, {1.5, 0}});
       p.up += 13 * back - 9 * out;
       sack(p, -9 * back + 16 * out);
-      for (const auto& [w, late] : {Turn2{22, 0}, Turn2{-22, 0.05}, Turn2{60, 0.1}}) {
+      for (const auto& [w, late] : {Late{22, 0}, Late{-22, 0.05}, Late{60, 0.1}}) {
         Arm& a = m.near(w);
         const double v = t - late, k = hold(v, 0, 0.3, 1, 1.4), o = keys(v, {{0.46, 0}, {0.62, 1}, {0.84, 0.95}, {1.2, 0}});
         a.to(k, fresh(m, a).flat(lerp(78, 8, o), 0).lift([&](double f) { return lerp(-40 * f, 10 * f, o); }).curl(lerp(170, -30, o), lerp(0.2, 0.6, o)));

@@ -54,6 +54,8 @@ struct Disc { V3 at{}; V2 r{}; double tilt = 0, wide = 1; };
 struct Notes { V3 head{}; double hs = 1; V3 sh{}, hip{}; double knee = 0, hock = 0; V3 body{}, eye{}; List<PenLine> pen; Mouth mouth; Disc disc; List<Tusk> tusks; };
 inline void notes(const Traits& t, Notes n) { keep("swine", t, std::move(n)); }
 const Notes& recall(const Traits& t);
+/** Its tusks, known only when they are drawn. */
+void tusked(const Traits& t, List<Tusk> tusks);
 /** The mouth and the nostrils drawn where they are to a pixel: what the mesh knows of them is one cell coarse, and its edge is the teeth of a saw. */
 void openings(Spot& p, const Notes& n);
 

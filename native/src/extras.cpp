@@ -237,7 +237,8 @@ Str extrasOf(const Object3D& object) {
   if (u.handling) f.raw("handling", jsonOf(*u.handling));
   f.may("stowed", u.stowed);
   if (u.moves) f.raw("moves", jsonOf(*u.moves));
-  f.may("channel", u.channel).may("noInk", u.noInk);
+  f.may("channel", u.channel);
+  if (!u.noInk.empty()) u.noInk == "clear" ? f.must("noInk", "clear") : f.must("noInk", true);
   return f.empty() ? Str() : f.text();
 }
 

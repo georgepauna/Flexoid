@@ -1,18 +1,30 @@
 // Scenes of what a body does against a world: planted feet, stairs, ladders, ledges, loads, boxes, others in the way, blows,
 // aim, cloth and the view of who plays. (native/src/test/world_worldA.cpp is the same for the C++.)
 import { Euler, Matrix4, Object3D, Quaternion, Vector3 } from 'three';
+import type { FlexoidConfig } from '../../src/config';
 import type { BoneName } from '../../src/core/bones';
 import type { Flexoid } from '../../src/Flexoid';
-import type { ClipName } from '../../src/anim/clips';
+import { CLIP_INFO, type ClipName } from '../../src/anim/clips';
 import { GAIT } from '../../src/anim/going';
 import { elbowOf } from '../../src/anim/reach';
 import { Locomotion } from '../../src/locomotion';
+import { makeProp } from '../../src/props';
+import { GUN_IDS } from '../../src/props/gundata';
+import { Aimer } from '../../src/world/aim';
+import { Balancer } from '../../src/world/balance';
 import { Carrier } from '../../src/world/carry';
 import { LadderClimb, LedgeClimb } from '../../src/world/climb';
 import { alongStairs, carryWay, FLAT, ledgeWay, onRung, onTread, rungHeight, rungNear, stairsGround, stairsSlope } from '../../src/world/contact';
-import type { Carryable, Ladder, Ledge, Stairs, Terrain } from '../../src/world/contact';
+import type { Carryable, Contact, Hit, Ladder, Ledge, Room, Stairs, Terrain } from '../../src/world/contact';
+import { Cloth } from '../../src/world/cloth';
+import { FirstPerson, workGun } from '../../src/world/firstperson';
 import { armWithin, clampHip, clipsOwn, forget, handClear, handEnd, handTo, leanTrunk, leg, legWithin, madeOf, shiftBone, stepEnd, stepped, stepTo, stillOurs, turnBone, turnChest, turnHead } from '../../src/world/legs';
+import { Cast, type Performer } from '../../src/world/perform';
 import { Planter } from '../../src/world/plant';
+import { Ragdoll, type Solid } from '../../src/world/ragdoll';
+import { type Met, meeting, Rooms, steer } from '../../src/world/room';
+import { clearView, closeUp, type Framing, overShoulder, twoShot } from '../../src/world/shots';
+import { boxIn, type Mounted, solidWorld } from '../../src/world/solids';
 import { BODIES, type Body, DT, figure, type Scene, type Tale } from './world';
 
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
@@ -339,6 +351,356 @@ function loads(): Scene[] {
   }));
 }
 
+// ---- what is solid -------------------------------------------------------------------------------------------------------------
+function solid(): Scene[] {
+  return [
+    ['solid boxes', (t) => {
+      const out = (): Hit => ({ t: 0, depth: 0, normal: new Vector3(), by: null });
+      const solids: Solid[] = [{ at: v(0, 0, 0), size: v(1, 0.8, 0.6), yaw: 0.4 }, { at: v(0.2, 0.1, 0.1), radius: 0.4, height: 1.2 }, { at: v(-0.3, -0.5, 0), size: v(0.2, 2, 0.9) }];
+      for (const [which, s] of solids.entries()) for (let i = 0; i < 6; i++) for (let j = 0; j < 5; j++) for (let k = 0; k < 6; k++) {
+        const hit = out(), into = boxIn({ at: v(-0.9 + i * 0.35, -0.1 + j * 0.31, -0.8 + k * 0.33), size: v(0.3, 0.2, 0.5), turn: about(v(0.3, 0.8, 0.2).normalize(), i * 0.5 + k * 0.2) }, s, hit);
+        t.say(`${which}`, into ? hit.depth : null, into ? hit.normal : null), t.step();
+      }
+    }],
+    ['solid world', (t) => {
+      const cupboard = new Object3D(), chair = new Object3D(), bag = new Object3D(), scene = new Object3D();
+      cupboard.position.set(1, 0, 2);
+      face(cupboard, 0.5);
+      chair.position.set(-1, 0, 1);
+      chair.scale.x = -1;
+      scene.add(cupboard, chair, bag);
+      const world: (Solid | Mounted)[] = [{ on: cupboard, at: [0, 1, 0.1], size: [0.9, 0.05, 0.5] }, { on: cupboard, size: [0.05, 2, 0.5] }, { on: chair, at: [0.2, 0, 0], size: [0.5, 0.45, 0.5] }, { on: bag, size: [0.2, 0.2, 0.2] }];
+      world.push({ at: v(0, 0, 3), size: v(3, 0.75, 0.8) }, { at: v(2, 0, 0), radius: 0.3, height: 1.5 });
+      const terrain = solidWorld(world, { ground: (x) => 0.1 * x }), out: Hit = { t: 0, depth: 0, normal: new Vector3(), by: null };
+      for (let i = 0; i < 120; i++) {
+        // the cupboard is turned, the chair is pushed, the bag is carried by, and a post is put there later
+        face(cupboard, 0.5 + i * 0.01);
+        chair.position.x += 0.02;
+        bag.position.set(-1 + i * 0.03, 0.5 + 0.3 * Math.sin(i / 15), 1.5);
+        if (i === 80) world.push({ at: v(0.4, 0, 1.4), radius: 0.1, height: 2 });
+        if (i === 100) world.splice(1, 1);
+        for (const skip of [[], [bag], [bag, chair]]) for (const s of terrain.solids!(skip)) t.say('solid', s.at, 'size' in s ? s.size : [s.radius, s.height], 'size' in s ? (s.yaw ?? 0) : 0);
+        const box = { at: bag.position.clone(), size: v(0.2, 0.2, 0.2), turn: about(v(0.6, 0.8, 0), i * 0.05) };
+        const which = (by: unknown) => terrain.solids!().indexOf(by as Solid);
+        for (const to of [v(2.5, 0.6, 2.5), v(-1, 0.3, 0.5), v(0, 0.2, 3), box.at.clone().add(v(0, 0.01, 0))]) {
+          const hit = terrain.sweep!(box, to, [bag], out);
+          t.say('sweep', hit?.t, hit?.depth, hit?.normal, hit && which(hit.by));
+        }
+        const hit = terrain.overlap!(box, i % 2 ? [bag] : [], out);
+        t.say('in', hit?.depth, hit?.normal, hit && which(hit.by), terrain.ground(1.5, 0));
+        t.step();
+      }
+    }],
+  ];
+}
+
+// ---- others in the way -----------------------------------------------------------------------------------------------------------
+const room = (x: number, z: number, vx = 0, vz = 0, mass = 70): Room => ({ at: v(x, 0, z), radius: 0.28, height: 1.75, going: v(vx, 0, vz), mass });
+function told(t: Tale, m: Met, all: readonly Met[]): void {
+  t.say('met', m.push, m.shove, m.slow, m.pivot, m.turn, m.lean);
+  for (const e of m.events) t.say(e.kind, all.indexOf(e.with), e.speed, e.at, e.normal), t.touches([e.contact]);
+}
+/** Bodies that go as they mean to, as a game would run them: move, resolve, push. */
+function crowd(t: Tale, rooms: Room[], seconds: number, set?: (mets: Met[], all: Rooms) => void, each?: (i: number, mets: Met[], all: Rooms) => void): void {
+  const all = new Rooms(), mets = rooms.map((r) => all.add(r)), want = rooms.map((r) => r.going.clone()), shove = rooms.map(() => new Vector3());
+  set?.(mets, all);
+  for (let i = 0; i < seconds * 60; i++) {
+    each?.(i, mets, all);
+    mets.forEach((m, k) => m.room.at.addScaledVector(want[k], m.slow * DT).addScaledVector(shove[k].multiplyScalar(Math.exp(-DT / 0.15)), DT));
+    all.update(DT);
+    mets.forEach((m, k) => (m.room.at.add(m.push), shove[k].add(m.shove), told(t, m, mets), t.say('at', m.room.at)));
+    t.step();
+  }
+}
+function rooms(): Scene[] {
+  return [
+    ['met in passing', (t) => {
+      for (let i = 0; i < 24; i++) for (const [z, vx, vz, theirs, up, ahead] of [[-0.6, 0, 1.4, 0, 0], [-1.5, 0.3, 4.5, -1.4, 0], [-0.5, 0, 0, 0, 0], [0.6, 0, -1.4, 0, 0], [-0.6, 0, 1.4, 0, 3], [-1.2, -0.2, 1.4, -1, 0.5, 1.6]]) {
+        const other = room(i * 0.05 - 0.2, 0, 0, theirs, 90);
+        other.at.y = up;
+        const p = meeting(room(0, z, vx, vz), other, ahead);
+        t.say(p.kind, p.t, p.miss, p.overlap, p.closing, p.normal, p.side, p.touching), t.step();
+      }
+    }],
+    ...[1.4, 4.5, 7].flatMap((speed) => [0, 0.03, 0.15, 0.3, 0.45, 0.55, 0.7].map((off): Scene => [`met at ${speed}, ${off} aside`, (t) => {
+      for (const [ma, mb] of [[70, 70], [45, 110], [110, 45]]) for (const theirs of [0, -1.4, -speed, speed * 0.4]) crowd(t, [room(0, -2, 0, speed, ma), room(off, 0, 0, theirs, mb)], 2.5);
+    }])),
+    ['met by one who stands his ground, faces, lies, goes', (t) => {
+      crowd(t, [room(0, -1.5, 0, 1.4), room(0.25, 0, 0, -1.4)], 2, (m) => (m[1].planted = true));
+      crowd(t, [room(0, -2, 0, 4.5, 90), room(0, 0, 0, 0, 60)], 1, (m) => (m[1].yaw = Math.PI));
+      crowd(t, [room(2, 0, -4.5, 0), room(0, 0)], 1, (m) => (m[1].yaw = 0));
+      crowd(t, [room(0, -1.5, 0, 1.4), room(0, 0)], 2, (m) => (m[1].away = true));
+      crowd(t, [room(0, -1.5, 0, 1.4), room(0, 0)], 3, undefined, (i, m, all) => i === 90 && all.remove(m[1]));
+      crowd(t, [room(0, -2, 0, 1.4), room(0, 0)], 2, (_m, all) => (all.ahead = 1.5));
+    }],
+    ['met in a row, in a heap, three from three sides', (t) => {
+      crowd(t, [room(0, 0), room(0.56, 0), room(1.1195, 0)], 1);
+      crowd(t, [room(0, 0), room(0.3, 0), room(0.6, 0.05)], 1);
+      crowd(t, [room(0, 0), room(0, 0), room(0, 0)], 1);
+      crowd(t, [room(0, -2, 0, 1.4), room(0, 0), room(0, 0.56)], 3);
+      crowd(t, [room(0, -2, 0, 4.5, 60), room(0.2, 0, 0, -1.4, 80), room(-0.3, 1, 0.3, -1, 70)], 2);
+    }],
+    ...[1, 0.5, 0.3, 0].map((care): Scene => [`steers with a care of ${care}`, (t) => {
+      for (const others of [[room(0, 0)], [room(0, 0), room(-0.6, 0.4, 0.3, -0.5)], [room(0.3, 0, 0, -1.4)]]) {
+        const me = room(0.05, -3), all = new Rooms(), mm = all.add(me), mets = [mm, ...others.map((o) => all.add(o))];
+        mets[1].planted = true;
+        for (let i = 0; i < 300 && me.at.z < 2; i++) {
+          steer(me, others, v(-me.at.x * 0.5, 0, 1.4), care, 1.6, me.going);
+          me.at.addScaledVector(me.going, mm.slow * DT);
+          for (const o of others) o.at.addScaledVector(o.going, DT);
+          all.update(DT);
+          for (const m of mets) m.room.at.add(m.push), told(t, m, mets);
+          t.say('at', me.at, me.going), t.step();
+        }
+      }
+    }]),
+  ];
+}
+
+// ---- kept on its feet ------------------------------------------------------------------------------------------------------------
+function balance(): Scene[] {
+  const blow = (bone: BoneName, speed: number, mass = Infinity, dir = v(0, 0, -1)): Contact => ({ bone, at: new Vector3(), blow: { dir, speed, mass } });
+  const upset = (t: Tale, b: Balancer, c: Contact, braced?: number, facing?: number) => {
+    const u = b.hit(c, braced, facing);
+    t.say(u ? `${u.kind} ${'clip' in u ? u.clip : '-'}` : 'nothing', u && 'mirror' in u ? !!u.mirror : null, u && 'dir' in u ? u.dir : null, u && 'velocity' in u ? u.velocity : null, u && 'out' in u ? u.out : null);
+  };
+  const held = (t: Tale, b: Balancer) => {
+    const { carry, stepped: step } = b.update(DT), { back, aside } = b.tilt(0.4);
+    t.say(b.state, carry, step, back, aside, b.push, b.off, b.out, b.canRise), t.step();
+  };
+  return [
+    ['struck', (t) => {
+      for (const height of [1.2, 1.75, 1.95]) for (const bone of ['Chest', 'Head', 'Hips', 'LeftHand', 'RightLowerLeg', 'LeftFoot', 'Spine', 'RightUpperArm'] as BoneName[]) for (const speed of [0.1, 0.4, 1.1, 1.4, 1.8, 2.4, 4, 5]) for (const mass of [Infinity, 5, 70]) {
+        const b = new Balancer({ height, mass: speed === 2.4 ? 100 : undefined }), i = Math.round(speed * 10);
+        upset(t, b, blow(bone, speed, mass, v(Math.sin(i), 0.1, Math.cos(i)).normalize()), [undefined, 0, 1][i % 3], i % 2 ? 0.6 : undefined);
+        t.say(b.state, b.push, b.off, b.out, b.limits.stand, b.limits.step, b.mass);
+        // (one that is down already takes no more)
+        upset(t, b, blow('Chest', 1));
+        t.step();
+      }
+      upset(t, new Balancer({ height: 1.75 }), { bone: 'Chest', at: new Vector3() });
+      for (const [x, z] of [[0, -1], [0, 1], [1, 0], [-1, 0], [0.7, 0.7]]) upset(t, new Balancer({ height: 1.75 }), blow('Chest', 1.8, Infinity, v(x, 0, z)), 0.5, 0);
+    }],
+    ['struck and caught again', (t) => {
+      for (const [height, speed] of [[1.75, 0.5], [1.75, 1.8], [1.2, 1.2], [1.95, 2.1], [1.75, 5]]) {
+        const b = new Balancer({ height });
+        upset(t, b, blow('Chest', speed, Infinity, v(0.6, 0, -0.8)));
+        for (let i = 0; i < 150; i++) held(t, b), i === 60 && upset(t, b, blow('Head', speed * 0.8), 0.2, 1);
+      }
+    }],
+    ['in a wind and a gale', (t) => { for (const wind of [2, 6, 14]) { const b = new Balancer({ height: 1.75 }); for (let i = 0; i < 180; i++) i < 120 && b.shove(v(wind, 0, 1), DT), held(t, b); } }],
+    ['lands', (t) => {
+      for (let drop = 0.1; drop < 5; drop += 0.23) for (const speed of [0, 1.5, 3.5, 6]) for (const height of [1.2, 1.75]) { const b = new Balancer({ height }); t.say(b.land(drop, speed), Balancer.impact(drop), b.out), t.say(b.state, b.push), t.step(); }
+      const b = new Balancer({ height: 1.75 });
+      b.land(4, 0);
+      b.down();
+      for (let i = 0; i < 300; i++) held(t, b);
+      b.rise();
+      held(t, b);
+      b.up();
+      held(t, b);
+    }],
+  ];
+}
+
+// ---- aim -------------------------------------------------------------------------------------------------------------------------
+function aims(): Scene[] {
+  return each('aims over', (t, body) => {
+    for (const left of [false, true]) {
+      const f = figure(body, { leftHanded: left }), hand = left ? 'L' : 'R', gun = makeProp('carbine', { mirror: left }), aim = new Aimer(f, hand);
+      face(f.object, 0.8);
+      f.armed('carbine').hold(gun, hand, { fingers: false });
+      for (const gait of ['Idle', 'WalkBack', 'StrafeLeft', 'Run'] as ClipName[]) {
+        f.play(gait, { fade: 0 });
+        f.gesture('AimGun', { fade: 0 });
+        for (const [yaw, pitch, lean, weight] of [[0, 0, 0, 1], [0, 20, 0, 0.4], [0, -40, 0, 1], [45, 0, 0, 1], [0, 0, 20, 0.7], [-30, 10, -20, 1], [0, 85, 0, 1], [0, 0, 0, 0]]) for (let i = 0; i < 6; i++) {
+          f.update(i === 4 ? 0 : 1 / 15);
+          Object.assign(aim, { yaw, pitch, lean, weight });
+          aim.update();
+          t.say('short', aim.short);
+          t.step(f);
+        }
+        aim.release();
+        t.hold(f);
+      }
+    }
+  });
+}
+
+// ---- cloth -----------------------------------------------------------------------------------------------------------------------
+function cloths(): Scene[] {
+  const worn = (t: Tale, f: Flexoid, cloth: Cloth, steps: number, each?: (i: number) => void) => {
+    for (let i = 0; i < steps; i++) f.update(DT), each?.(i), cloth.update(DT), t.say('cape', ...cloth.points), t.step(f);
+  };
+  const ROBE: FlexoidConfig['parts'] = { top: 'robe', cape: 'classic' };
+  return [
+    ...each('cape and robe', (t, body) => {
+      const f = figure(body, { parts: ROBE }), cloth = new Cloth(f), at = f.object.position;
+      t.say('has', cloth.has.cape, cloth.has.hem, cloth.has.hang);
+      f.play('Idle', { fade: 0 });
+      worn(t, f, cloth, 60);
+      worn(t, f, cloth, 60, () => (at.z += 3.5 * DT));
+      worn(t, f, cloth, 40);
+      cloth.wind.set(3, 0, -4);
+      worn(t, f, cloth, 60, () => face(f.object, 0.01 * at.z));
+      cloth.wind.set(0, 0, 0);
+      at.set(0, 0, 0);
+      for (const clip of ['Run', 'Crouch', 'Kick', 'Sit', 'Walk'] as ClipName[]) f.play(clip, { fade: 0.1 }), cloth.going.set(0, 0, CLIP_INFO[clip].speed ?? 0), worn(t, f, cloth, 50);
+      cloth.on = false;
+      worn(t, f, cloth, 10);
+      cloth.on = true;
+      cloth.reset();
+      worn(t, f, cloth, 20, (i) => i === 10 && at.set(5, 0, 5));
+      // two frames that are longer than any, one that is none
+      f.update(0.3), cloth.update(0.3), f.update(0), cloth.update(0);
+      worn(t, f, cloth, 10);
+    }),
+    ...each('cape on uneven ground, taken off', (t, body) => {
+      const f = figure(body, { parts: { ...ROBE, bottom: 'longskirt' } }), cloth = new Cloth(f, { ground: (_x, z) => (z < -0.2 ? 0.4 : 0) });
+      f.play('Kneel', { fade: 0 });
+      worn(t, f, cloth, 60);
+      f.play('Sleep', { fade: 0 });
+      worn(t, f, cloth, 60);
+      f.setPart('cape', null);
+      f.play('Walk', { fade: 0 });
+      worn(t, f, cloth, 20);
+      t.say('has', cloth.has.cape, cloth.has.hem, cloth.has.hang);
+      f.setPart('top', 'tee');
+      cloth.refresh();
+      t.say('has', cloth.has.cape, cloth.has.hem, cloth.has.hang);
+      worn(t, f, cloth, 20);
+    }),
+    ...each('amulet, ponytail and lantern', (t, body) => {
+      const f = figure(body, { parts: { neck: 'amulet', hair: 'ponytail', hip: 'lantern', top: 'tee', bottom: 'jeans' } }), cloth = new Cloth(f), at = f.object.position;
+      t.say('has', cloth.has.cape, cloth.has.hem, cloth.has.hang);
+      f.play('Idle', { fade: 0 });
+      worn(t, f, cloth, 60);
+      worn(t, f, cloth, 60, () => (at.z += 4 * DT));
+      worn(t, f, cloth, 60);
+      f.play('Jump', { fade: 0 });
+      worn(t, f, cloth, 60, (i) => face(f.object, i * 0.05));
+      at.x += 3;
+      worn(t, f, cloth, 20);
+    }),
+    ...each('cape on one who falls', (t, body) => {
+      const f = figure(body, { parts: ROBE }), cloth = new Cloth(f), doll = new Ragdoll(f);
+      f.play('Idle', { fade: 0 });
+      worn(t, f, cloth, 15, () => doll.update(DT));
+      doll.start({ blow: { bone: 'Chest', dir: v(0, 0, 1), speed: 3 } });
+      worn(t, f, cloth, 150, () => doll.update(DT));
+    }),
+  ];
+}
+
+// ---- the view of who plays -------------------------------------------------------------------------------------------------------
+const VIEWS = (Object.keys(CLIP_INFO) as ClipName[]).filter((n) => CLIP_INFO[n].group === 'View');
+function views(): Scene[] {
+  /** Arms before a camera that stands somewhere and looks somewhere. */
+  const before = (body: Body, more: FlexoidConfig = {}) => {
+    const f = figure(body, more), view = new FirstPerson(f), camera = new Object3D();
+    camera.position.set(1, 1.6, -2);
+    face(camera, 0.7);
+    camera.add(view.object);
+    camera.updateMatrixWorld(true);
+    return { f, view, camera };
+  };
+  const parts = (t: Tale, o: Object3D) => o.traverse((part) => part !== o && !part.name.includes('_') && t.thing(part.name, part));
+  const plays = (t: Tale, f: Flexoid, view: FirstPerson, clip: ClipName, gun: Object3D, by = 0.05) => {
+    for (let at = 0; at < CLIP_INFO[clip].duration; at += by) view.update(at ? by : 0), t.say('time', view.time, view.object.position, view.object.quaternion), t.thing('gun', gun), parts(t, gun), t.step(f);
+    t.hold(f);
+  };
+  return [
+    ...GUN_IDS.flatMap((id) => each(`view with ${id}`, (t, body) => {
+      const { f, view } = before(body), gun = makeProp(id);
+      t.say('had', view.take(gun) ? 1 : 0);
+      for (const clip of ['ViewRaise', 'ViewIdle', 'ViewAim', 'ViewFireAim', 'ViewRackAim', 'ViewUnaim', 'ViewFire', 'ViewReload'] as ClipName[]) view.play(clip), plays(t, f, view, clip, gun);
+      view.empty = true;
+      view.play('ViewReloadEmpty', { fade: 0 });
+      plays(t, f, view, 'ViewReloadEmpty', gun, 1 / 30);
+      const next = makeProp('sidearm');
+      t.say('had', view.take(next) === gun ? 1 : 0, view.empty);
+      view.play('ViewIdle');
+      plays(t, f, view, 'ViewIdle', next, 0.2);
+      view.take(null);
+      view.update(DT);
+      t.hold(f);
+      view.dispose();
+      t.say('left', f.object.parent ? 1 : 0, gun.parent ? 1 : 0, next.parent ? 1 : 0);
+    })),
+    ['view in every clip', (t) => {
+      for (const left of [false, true]) {
+        const { f, view } = before('usual', { leftHanded: left }), gun = makeProp('carbine', { mirror: left });
+        view.take(gun);
+        for (const clip of [...VIEWS, 'Crouch', 'AimGun'] as ClipName[]) view.play(clip), plays(t, f, view, clip, gun, 0.1);
+      }
+    }],
+    ['view with things that leave the hand', (t) => {
+      for (const left of [false, true]) for (const [clip, thing] of [['ViewThrow', 'fraggrenade'], ['ViewInject', 'injector'], ['ViewPlant', 'breachcharge'], ['ViewThrow', 'smokegrenade']] as const) {
+        const { f, view } = before('usual', { leftHanded: left }), it = makeProp(thing, { mirror: left }), gun = makeProp('carbine', { mirror: left });
+        view.take(gun);
+        view.onLeave = (_o, m, name) => t.say(`left ${name}`, m.elements);
+        view.play(clip, { fade: 0, thing: it });
+        for (let i = 0; i < CLIP_INFO[clip].duration * 60 + 10; i++) view.update(DT), t.thing('gun', gun), t.thing('thing', it), parts(t, it), t.step(f);
+        // and broken off with the thing in the hand
+        const other = makeProp(thing, { mirror: left });
+        view.play(clip, { thing: other });
+        for (let i = 0; i < 40; i++) view.update(DT), t.thing('thing', other), t.step(f);
+        view.play('ViewIdle', { fade: 0 });
+        view.update(0);
+        t.thing('gun', gun), t.thing('thing', other), t.say('held', other.parent ? 1 : 0);
+        t.hold(f);
+      }
+    }],
+    ['view of guns that work by themselves', (t) => {
+      const grip = new Object3D();
+      grip.position.set(0.1, 0.2, 0.3);
+      face(grip, 0.5);
+      for (const id of GUN_IDS) for (const mirror of [false, true]) {
+        const gun = makeProp(id, { mirror });
+        gun.position.set(0.3, 0, 0.1);
+        for (const clip of ['ViewFire', 'ViewReload', 'ViewReloadEmpty', 'ViewIdle'] as ClipName[]) for (let at = 0; at < CLIP_INFO[clip].duration; at += 0.07) for (const o of [undefined, { empty: true }]) {
+          workGun(gun, CLIP_INFO[clip].works, at, at > 0.5 ? grip : null, o);
+          parts(t, gun), t.step();
+        }
+      }
+      const { view } = before('usual'), box = new Object3D();
+      try { view.take(box), t.say('taken'); } catch { t.say('no gun'); }
+    }],
+  ];
+}
+
+// ---- shots -----------------------------------------------------------------------------------------------------------------------
+function shots(): Scene[] {
+  const framed = (t: Tale, name: string, s: Framing) => t.say(`${name} ${s.side ?? '-'}`, s.from, s.at, s.fov, s.yaw, ...(s.held ?? []));
+  const all = (t: Tale, cast: Cast, a: Performer, b: Performer) => {
+    for (const who of [a, b]) for (const size of ['face', 'bust', 'waist', 'full'] as const) for (const [side, up, fov] of [[25, 0, 24], [-40, 15, 35]]) framed(t, size, closeUp(who, { size, side, up, fov }));
+    for (const [of, on] of [[a, b], [b, a]]) framed(t, 'over', overShoulder(of, on)), framed(t, 'over', overShoulder(of, on, { side: 'L', size: 'face', back: 0.8 })), framed(t, 'over', overShoulder(of, on, { side: 'R', size: 'waist' }));
+    framed(t, 'both', twoShot(a, b)), framed(t, 'both', twoShot(b, a, { side: -1, fov: 40, aspect: 1, room: 0.2 }));
+    for (const from of [v(0.05, 1.2, 0.02), v(1.5, 0.5, 1.4), v(0.3, 1.5, 1.6), v(3, 1, 3)]) framed(t, 'clear', clearView(cast, { from, at: b.eyes(), fov: 30 })), framed(t, 'clear', clearView(cast, { from: from.clone(), at: a.eyes(), fov: 30 }, 0.4));
+  };
+  return each('shots of two', (t, body) => {
+    const cast = new Cast({ solids: [{ at: v(1.6, 0, 1.4), size: v(0.8, 1, 0.5), yaw: 0.3 }, { at: v(-1, 0, 0.5), radius: 0.3, height: 2 }] }), f = figure(body), g = figure('usual'), ann = cast.add(f), ben = cast.add(g);
+    ann.place(0, 0, 0);
+    ben.place(0.3, 1.6, Math.PI);
+    const run = (steps: number, each?: () => void) => { for (let i = 0; i < steps; i++) cast.update(DT), each?.(), t.step(f, g); };
+    run(20);
+    all(t, cast, ann, ben);
+    const close = closeUp(ann), both = twoShot(ann, ben), past = overShoulder(ben, ann), over = overShoulder(ann, ben, { side: 'R' });
+    const again = () => {
+      framed(t, 'close', closeUp(ann, {}, close)), framed(t, 'both', twoShot(ann, ben, {}, both)), framed(t, 'past', overShoulder(ben, ann, {}, past)), framed(t, 'over', overShoulder(ann, ben, {}, over));
+      framed(t, 'clear', clearView(cast, { from: close.from.clone(), at: close.at.clone(), fov: close.fov }));
+    };
+    ann.gesture('ShakeHead');
+    run(60, again);
+    ann.watch(v(3, 1.5, 0.2));
+    run(60, again);
+    ann.watch(null);
+    ann.goTo(-2, -1.5, { straight: true });
+    run(150, again);
+    all(t, cast, ann, ben);
+  });
+}
+
 export default function scenes(): Scene[] {
-  return [...sums(), ...limbs(), ...feet(), ...climbs(), ...loads()];
+  return [...sums(), ...limbs(), ...feet(), ...climbs(), ...loads(), ...solid(), ...rooms(), ...balance(), ...aims(), ...cloths(), ...views(), ...shots()];
 }

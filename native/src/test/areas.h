@@ -28,6 +28,8 @@ List<Job> area_props();
 List<Job> area_animals();
 List<Job> area_deep();
 List<Job> area_world();
+List<Job> area_export();
+List<Job> area_motion();
 
 /** One line: what it is of, then each array's name and hash. */
 Str line(const Str& name, const List<std::pair<Str, Str>>& of);
