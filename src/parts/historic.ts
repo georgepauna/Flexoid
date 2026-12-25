@@ -2607,9 +2607,9 @@ registerPart({
         lathe(c.m(liquids[i]), liquid, m, hips, { cols: 12 });
       };
       if (i) return flask();
-      // held by its belly, its mouth up past the thumb, and slipped down out of its loop
-      const n = p.clone().setY(0).normalize(), fwd = new Vector3().crossVectors(Y, n);
-      c.keep('hipL', { bone: 'LeftHipGear', at: p.clone().add(new Vector3(0, -0.008, 0)), y: Y, z: fwd.multiplyScalar(fwd.z > 0 ? 1 : -1), pull: [0, -0.035, 0] }, flask);
+      // held by its belly, its mouth up past the thumb, and pulled out of its loop sideways: down, a straight arm has no way left to go
+      const n = p.clone().setY(0).normalize(), fwd = new Vector3().crossVectors(Y, n), z = fwd.multiplyScalar(fwd.z > 0 ? 1 : -1), off = new Vector3().crossVectors(Y, z).dot(n) > 0 ? 1 : -1;
+      c.keep('hipL', { bone: 'LeftHipGear', at: p.clone().add(new Vector3(0, -0.008, 0)), y: Y, z, pull: [0.03 * off, 0.015, 0] }, flask);
     });
   },
 });

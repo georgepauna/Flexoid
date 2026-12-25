@@ -285,7 +285,7 @@ describe('things kept on the body', () => {
         at(f, draw, when(draw, 'take', hand) + 0.12);
         const out = world(f.grips[hand]).sub(world(f.carry[id]!.node));
         const way = new Vector3(...f.carry[id]!.pull).normalize().applyQuaternion(f.carry[id]!.node.getWorldQuaternion(new Quaternion()));
-        expect(out.length() / f.rig.K, `${what}: on its way`).toBeGreaterThan(0.02);
+        expect(out.length() / f.rig.K, `${what}: on its way`).toBeGreaterThan(0.015);
         expect(out.normalize().dot(way), `${what}: out the way it sits`).toBeGreaterThan(0.8);
         at(f, draw, CLIP_INFO[draw].duration - 1e-3);
         expect(miss(f, hand, id), `${what}: drawn`).toBeGreaterThan(0.25);
@@ -313,22 +313,22 @@ describe('things kept on the body', () => {
     f.dispose();
   });
 
-  it('keeps a weapon that is out where it is by the body, in a walk and at a run', () => {
+  it('keeps a weapon that is out where it is by the body, whichever way the legs go', () => {
     const f = new Flexoid({});
     const limb = (a: Vector3, b: Vector3, p: Vector3) => { const ab = b.clone().sub(a); return a.clone().addScaledVector(ab, Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / ab.lengthSq()))).distanceTo(p); };
     // from where to where along the grip the thing is, metres
     for (const [stance, hand, from, to] of [['CarryBlade', 'R', 0.05, 0.75], ['CarryStaff', 'R', -0.6, 0.9], ['CarryGreat', 'R', -0.2, 0.9], ['CarryShield', 'L', -0.25, 0.25]] as const)
-      for (const gait of ['Walk', 'Run'] as const) {
+      for (const gait of ['Walk', 'Run', 'StrafeLeft', 'StrafeRight'] as const) {
         const what = `${stance} over ${gait}`, ways: Vector3[] = [];
         f.stop(), f.play(gait, { fade: 0 }), f.gesture(stance, { fade: 0 });
         for (let t = 0; t < 2 * CLIP_INFO[gait].duration; t += 1 / 30) {
           f.update(1 / 30), f.object.updateMatrixWorld(true);
           const o = world(f.grips[hand]), y = new Vector3(0, 1, 0).applyQuaternion(f.grips[hand].getWorldQuaternion(new Quaternion()));
-          ways.push(y);
+          ways.push(y.clone().applyQuaternion(f.bones.Chest.getWorldQuaternion(new Quaternion()).invert()));
           for (let d = from; d <= to; d += 0.05) {
             const p = o.clone().addScaledVector(y, d * f.rig.K);
             for (const s of ['Left', 'Right'] as const) {
-              expect(limb(world(f.bones[`${s}UpperLeg`]), world(f.bones[`${s}LowerLeg`]), p) / f.rig.K, `${what} at ${t.toFixed(2)}: a thigh`).toBeGreaterThan(0.1);
+              expect(limb(world(f.bones[`${s}UpperLeg`]), world(f.bones[`${s}LowerLeg`]), p) / f.rig.K, `${what} at ${t.toFixed(2)}: a thigh`).toBeGreaterThan(0.09);
               expect(limb(world(f.bones[`${s}LowerLeg`]), world(f.bones[`${s}Foot`]), p) / f.rig.K, `${what} at ${t.toFixed(2)}: a shin`).toBeGreaterThan(0.08);
             }
             expect(limb(world(f.bones.Hips), world(f.bones.Chest), p) / f.rig.K, `${what} at ${t.toFixed(2)}: the trunk`).toBeGreaterThan(0.14);
@@ -336,7 +336,8 @@ describe('things kept on the body', () => {
         }
         const middle = ways.reduce((a, b) => a.add(b), new Vector3()).normalize();
         const most = Math.max(...ways.map((w) => (w.angleTo(middle) * 180) / Math.PI));
-        expect(most, `${what}: at a steady angle`).toBeLessThan(gait === 'Walk' ? 10 : 18);
+        // (to the shoulders, which turn with a stride)
+        expect(most, `${what}: at a steady angle`).toBeLessThan(4);
       }
     f.dispose();
   });

@@ -78,12 +78,12 @@ namespace {
 constexpr Struck LOW_BLADE{.fist = {-0.31, -0.37, 0.11}, .blade = {-0.2, -0.3, 0.93}, .edge = {0, -0.95, -0.3}, .elbow = {-0.45, -0.3, -1}};
 /** A shield on its arm: the forearm level and out from the ribs, the board to that side and a little ahead. */
 constexpr Struck ON_ARM{.fist = {0.38, -0.19, 0.2}, .blade = {0.04, 1, 0.02}, .edge = {0.9, -0.04, 0.44}, .elbow = {0.3, -1, -0.5}};
-/** A staff upright at the side, its foot off the ground by a hand or two. */
-constexpr Struck UPRIGHT{.fist = {-0.34, -0.19, 0.31}, .blade = {-0.03, 1, 0.05}, .edge = {-0.3, -0.05, 0.95}, .elbow = {-0.45, -1, -0.45}};
+/** A staff upright at the side, its foot off the ground by a hand or two and out ahead, clear of a leg that goes sideways. */
+constexpr Struck UPRIGHT{.fist = {-0.38, -0.17, 0.34}, .blade = {0.13, 1, -0.1}, .edge = {-0.65, -0.05, 0.75}, .elbow = {-0.6, -1, -0.4}};
 /** A two-handed weapon over the shoulder of the hand that leads, both fists on the haft before the breast. */
-constexpr Struck SHOULDERED{.fist = {-0.1, -0.06, 0.29}, .blade = {-0.35, 0.8, -0.5}, .edge = {-0.1, 0.5, 0.86}, .elbow = {-0.8, -1, -0.2}};
+constexpr Struck SHOULDERED{.fist = {-0.11, 0.04, 0.33}, .blade = {-0.32, 0.72, -0.62}, .edge = {-0.1, 0.62, 0.78}, .elbow = {-0.8, -1, -0.2}};
 /** A crossbow across the body, both hands on it, its nose down and ahead and to the other side: clear of the knees, and level in one move. */
-constexpr Struck LOW_BOW{.fist = {-0.17, -0.16, 0.17}, .blade = {0.12, 0.95, 0.3}, .edge = {0.42, -0.3, 0.86}, .elbow = {-0.9, -0.8, -0.3}};
+constexpr Struck LOW_BOW{.fist = {-0.18, -0.1, 0.2}, .blade = {0.12, 0.95, 0.2}, .edge = {0.5, -0.14, 0.85}, .elbow = {-0.9, -0.8, -0.3}};
 
 /** Carried so by somebody who waits: `lean` is the side the thing draws the trunk off (+ to the left), `bent` the elbow of an arm that has nothing to do. */
 template <class At> PoseFn carries(const At& at, double lean, double bent = 30) {

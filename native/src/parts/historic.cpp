@@ -2626,9 +2626,10 @@ void onTheHip() {
           flask();
           continue;
         }
-        // held by its belly, its mouth up past the thumb, and slipped down out of its loop
-        const Vec3 away = p.clone().setY(0).normalize(), fwd = Vec3().crossVectors(Y, away);
-        c.keep("hipL", {.bone = LeftHipGear, .at = p.clone().add(Vec3(0, -0.008, 0)), .y = Y, .z = fwd.clone().multiplyScalar(fwd.z > 0 ? 1 : -1), .pull = {0, -0.035, 0}}, [&](const Mat4&) { flask(); });
+        // held by its belly, its mouth up past the thumb, and pulled out of its loop sideways: down, a straight arm has no way left to go
+        const Vec3 away = p.clone().setY(0).normalize(), fwd = Vec3().crossVectors(Y, away), z = fwd.clone().multiplyScalar(fwd.z > 0 ? 1 : -1);
+        const double off = Vec3().crossVectors(Y, z).dot(away) > 0 ? 1 : -1;
+        c.keep("hipL", {.bone = LeftHipGear, .at = p.clone().add(Vec3(0, -0.008, 0)), .y = Y, .z = z, .pull = {0.03 * off, 0.015, 0}}, [&](const Mat4&) { flask(); });
       }
     },
   });
