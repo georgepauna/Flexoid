@@ -7,6 +7,8 @@
 
 namespace fx::world {
 
+using anim::sided;
+
 // ---- what is solid -------------------------------------------------------------------------------------------------
 
 /** A solid as it stands on the floor: a box seen from above, half as wide and half as deep as `hx`, `hz`. A post is the square round it. */

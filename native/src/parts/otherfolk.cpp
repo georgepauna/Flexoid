@@ -89,7 +89,7 @@ void bring() {
         // rings of growth, closer together towards the root
         for (const double f : {0.14, 0.24, 0.35, 0.47, 0.6}) {
           const double g = f * last;
-          if ((broken && floor(g) + 1 >= end + 1) || (c.ragged() && f == 0.35)) continue;
+          if ((broken && floor(g) >= end) || (c.ragged() && f == 0.35)) continue;
           const Spot ring = spotOn(all, g);
           const double q = r(f) * 1.13;
           ball(c.m("ridge"), facing(ring.p, ring.way, {q, q, 0.0052 * hs}), hd, {.rows = 4, .cols = 12});

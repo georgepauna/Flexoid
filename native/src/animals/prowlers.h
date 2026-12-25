@@ -206,6 +206,11 @@ struct LashLook { double wide = 0, thick = 0, off = 0.002; bool trunk = false; O
 List<RingPoint> lash(Kit& k, std::string_view channel, const Pts& way, const LashLook& o);
 /** A frame to make a thing in: at a place, +Y out of it (`n`), +Z the way `ahead` says. */
 Mat4 frameAt(const Pt& p, const Pt& n, const Pt& ahead = {0, 0, 1});
+/** A frame moved in its own directions, and a place in it. */
+inline Mat4 moved(const Mat4& m, double x, double y, double z) { return m.clone().multiply(Mat4().makeTranslation(x, y, z)); }
+inline Vec3 in(const Mat4& m, double x, double y, double z) { return Vec3(x, y, z).applyMatrix4(m); }
+/** A profile for `turned` so many times as big. */
+inline List<V2> sized(const List<V2>& prof, double by) { return mapped(prof, [&](const V2& e) { return V2{e[0] * by, e[1] * by}; }); }
 /** A ball with corners: a pouch, a bag, a cushion. `square` 0 is a ball. */
 void pad(Kit& k, std::string_view channel, const Mat4& m, const V3& r, const SkinAt& skin, double square = 0.6, const Fn<void(Vec3& p)>& warp = {});
 /** A turned thing in a frame: `prof` its [half width, height] from below upward. */

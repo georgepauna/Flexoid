@@ -527,7 +527,10 @@ void bringSlashed() {
       strokes(c, "ink", t, B + 0.0014, {{top - 0.04, top * 0.3, FRONT, FRONT}, {top - 0.04, top * 0.3, BACK, BACK}}, {.width = 0.0018, .taper = false});
       band(c, "band", t, top - 0.034, top + 0.002, B, 0.0036);
     },
-    .covers = [](Ctx& c) { return all(seatCover(c, c.t.torso.m("belt", 0.035)), legCover(footOfHose(c) - 0.012 / c.t.legL.length)); },
+    .covers = [](Ctx& c) {
+      const double end = footOfHose(c) - 0.012 / c.t.legL.length;
+      return List<Cover>{seatCover(c, c.t.torso.m("belt", 0.035)), {"legL", 0, end}, {"legR", 0, end}};
+    },
   });
 }
 

@@ -316,9 +316,6 @@ OwnClips clips() {
 }
 
 // ---- what it wears ---------------------------------------------------------------------------------------------------------------------------------
-Mat4 moved(const Mat4& m, double x, double y, double z) { return m.clone().multiply(Mat4().makeTranslation(x, y, z)); }
-Vec3 in(const Mat4& m, double x, double y, double z) { return Vec3(x, y, z).applyMatrix4(m); }
-
 void jersey(Kit& k) {
   const double g = k.need("girth").r, t = g * 0.055;
   const V3 n1 = k.j("Neck1");
@@ -379,9 +376,8 @@ void cap(Kit& k) {
   const HatPlace c = crown(k);
   const double r = c.r;
   const Mat4 m = c.at(0, 0.02, 0.1);
-  const auto sized = [&](const List<V2>& prof) { return mapped(prof, [&](const V2& e) { return V2{e[0] * r, e[1] * r}; }); };
   // the crown bulges out over the band and lies forward on the peak
-  turned(k, "tweed", m, sized({{0.74, -0.26}, {0.78, -0.12}, {0.98, 0.06}, {1.0, 0.2}, {0.84, 0.36}, {0.5, 0.45}, {0.18, 0.475}, {0.001, 0.48}}), c.skin, 32, [](Vec3& p, double a) {
+  turned(k, "tweed", m, sized({{0.74, -0.26}, {0.78, -0.12}, {0.98, 0.06}, {1.0, 0.2}, {0.84, 0.36}, {0.5, 0.45}, {0.18, 0.475}, {0.001, 0.48}}, r), c.skin, 32, [](Vec3& p, double a) {
     const double f = 1 + 0.045 * abs(cos(a * 4));
     p.x *= f;
     p.z *= f * 1.04;

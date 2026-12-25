@@ -259,8 +259,8 @@ HatPlace hatOn(const Kit& k, double c, const HatOptions& o = {});
 List<Vec3> hoop(const HatPlace& P, double r, const Of<double(double q)>& y, int n = 36, double wide = 1);
 /** A band under the chin, from both sides of a hat (`from` the left one's end) over the cheeks to the throat, with a slider or a buckle. */
 void chinStrap(Kit& k, std::string_view channel, const Vec3& from, double r, std::string_view slider = "");
-/** A tied bow without ends: two wings of pleated cloth and a knot, standing out along `n`, `size` from the knot to an end. `level` is the way along it. */
-void tie(Kit& k, std::string_view channel, std::string_view knot, const Vec3& at, const Vec3& n, double size, const Skin& skin, const Vec3& level = X);
+/** A tied bow without ends: two wings of pleated cloth and a knot, standing out along `n`, `size` from the knot to an end. `level` is the way along it. (`tie` in TypeScript: here a call of that name, with a skin in it, is `std::tie`, and draws nothing.) */
+void tiedBow(Kit& k, std::string_view channel, std::string_view knot, const Vec3& at, const Vec3& n, double size, const Skin& skin, const Vec3& level = X);
 struct StrawHat { double c = 0.95, brim = 2.4, high = 1, soft = 0.2, up = -0.25, tilt = -6, roll = 5, ahead = 0; };
 /** A straw hat with rows of plait in its brim: `brim` and `high` in the head's half widths, `soft` how much the brim hangs and waves. Its ribbon goes to `band`. Gives the hat's own place. */
 HatPlace strawHat(Kit& k, const StrawHat& o);

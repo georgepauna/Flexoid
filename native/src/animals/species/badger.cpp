@@ -429,10 +429,6 @@ OwnClips clips() {
 }
 
 // ---- what it wears ---------------------------------------------------------------------------------------------------------------------------------
-/** A profile that many times as big. */
-List<V2> sized(const List<V2>& prof, double by) { return mapped(prof, [&](const V2& e) { return V2{e[0] * by, e[1] * by}; }); }
-Mat4 moved(const Mat4& m, double x, double y, double z) { return m.clone().multiply(Mat4().makeTranslation(x, y, z)); }
-
 void miner(Kit& k) {
   const HatPlace c = crown(k);
   const double r = c.r;

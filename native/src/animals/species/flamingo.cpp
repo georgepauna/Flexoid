@@ -831,7 +831,7 @@ void bowtie(Kit& k) {
   const Vec3 f = std::max_element(out.begin(), out.end(), [&](const RingPoint& m, const RingPoint& q) { return m.n.dot(z) < q.n.dot(z); })->p;
   const Skin s = k.skinAt(f);
   const double size = max(a.r * 1.7, k.need("hat").r * 0.85);
-  tie(k, "bow", "knot", f, z, size, s);
+  tiedBow(k, "bow", "knot", f, z, size, s);
   k.bead("stud", f.clone().addScaledVector(z, size * 0.28), size * 0.05, s, {.rows = 5, .cols = 8});
   flat(k, {f, f.clone().add({size * 0.5, 0, 0}), f.clone().add({-size * 0.5, 0, 0})}, size * 0.4);
 }

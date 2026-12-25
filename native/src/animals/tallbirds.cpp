@@ -532,7 +532,7 @@ void chinStrap(Kit& k, std::string_view channel, const Vec3& from, double r, std
   });
   if (!slider.empty()) k.bead(slider, low.clone().add({0, -r * 1.4, 0}), {r * 1.7, r * 1.2, r * 1.7}, h, {.rows = 6, .cols = 9});
 }
-void tie(Kit& k, std::string_view channel, std::string_view knot, const Vec3& at, const Vec3& n, double size, const Skin& skin, const Vec3& level) {
+void tiedBow(Kit& k, std::string_view channel, std::string_view knot, const Vec3& at, const Vec3& n, double size, const Skin& skin, const Vec3& level) {
   const Vec3 z = n.clone().normalize(), x = level.clone().addScaledVector(z, -level.dot(z)).normalize(), y = Vec3().crossVectors(z, x);
   for (const int s : {1, -1}) {
     const Mat4 m = Mat4().makeBasis(x.clone().multiplyScalar(size * 0.52 * s), y.clone().multiplyScalar(size * 0.5), z.clone().multiplyScalar(size * 0.2 * s)).setPosition(at.clone().addScaledVector(x, s * size * 0.56).addScaledVector(z, size * 0.1));

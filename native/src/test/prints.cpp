@@ -48,6 +48,7 @@ const std::pair<const char*, Area> AREAS[] = {
   {"props", area_props},
   {"animals", area_animals},
   {"deep", area_deep},
+  {"world", area_world},
 };
 
 int run(const Str& area, int share, int shares, const Str& match) {

@@ -267,6 +267,8 @@ class Line {
   struct Pin { int j = 0; double x = 0, z = 0; } pin;
   struct { Fn<V3(double s)> at, up; double from = 0; } course;
   struct Plan { Doubles x, z; };
+  /** The number of the joint nearest to `s`. */
+  int jointAt(double s) const;
   Plan plan(const Doubles* flat = nullptr) const;
   Doubles heights(const Doubles& x, const Doubles& z) const;
 };

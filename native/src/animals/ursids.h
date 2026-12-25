@@ -1,5 +1,6 @@
 #pragma once
 #include "kit.h"
+#include "paint.h"
 #include "pose.h"
 #include "types.h"
 

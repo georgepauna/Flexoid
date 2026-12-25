@@ -207,7 +207,10 @@ List<WearDef> necks() {
     {
       .id = "scarf", .label = "Woollen scarf", .about = "Knitted too long on purpose: twice round, and an end down each side.", .slot = "neck",
       .channels = {{"knit", {.kind = "knit", .color = "#c8643a"}}, {"stripe", {.kind = "knit", .color = "#f0e2c0"}}, {"fringe", {.kind = "knit", .color = "#3f7486"}}},
-      .not_ = {"bear", "bee", "deer", "duck", "eagle", "fox", "frog", "giraffe", "hedgehog", "mouse", "pig", "pigeon", "seal", "sheep", "sloth", "snail", "snake", "songbird", "spider", "starfish", "whale", "ant", "antelope", "badger", "bat", "butterfly", "camel", "centipede", "crocodile", "crow", "dragon", "dragonfly", "goat", "griffin", "lizard", "owl", "panda", "parrot", "penguin", "raccoon", "squirrel", "wolf"},
+      .not_ = {
+        "bear", "bee", "deer", "duck", "eagle", "fox", "frog", "giraffe", "hedgehog", "mouse", "pig", "pigeon", "seal", "sheep", "sloth", "snail", "snake", "songbird", "spider", "starfish", "whale",
+        "ant", "antelope", "badger", "bat", "butterfly", "camel", "centipede", "crocodile", "crow", "dragon", "dragonfly", "goat", "griffin", "lizard", "owl", "panda", "parrot", "penguin", "raccoon", "squirrel", "wolf",
+      },
       .build = scarf,
     },
     {

@@ -74,7 +74,7 @@ void tuft(Ctx& c, const Tuft& o) {
     N.push_back(normal);
     h.push_back(o.h * hs * tuftW(f));
   }
-  if (guide({.C = C, .N = N, .w = o.w * hs, .h = h, .tuft = 0.3, .cut = 0.5, .skin = [&] { return hd; }})) return;
+  if (guide({.C = C, .N = N, .w = o.w * hs, .h = h, .tuft = 0.3, .cut = 0.5, .skin = [hd = hd] { return hd; }})) return;
   strand(c.m("main"), C, N, [&](double f) { return o.w * hs * tuftW(f); }, [&](double f) { return o.h * hs * tuftW(f); }, hd);
 }
 
@@ -195,8 +195,9 @@ void bring() {
           }
           pts.push_back(Vec3(0, y, z));
         }
-        const auto skinAt = [&](const Vec3& p) {
-          const double hd = smoothstep(d.neckY - 0.01, chin + 0.01, p.y);
+        // (by value: the hair is combed when all of it is drawn, and asks for it then)
+        const auto skinAt = [chin, neckY = d.neckY](const Vec3& p) {
+          const double hd = smoothstep(neckY - 0.01, chin + 0.01, p.y);
           Skin s{};
           s[Head] = float(0.35 + 0.65 * hd);
           s[Chest] = float(0.65 * (1 - hd));
