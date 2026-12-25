@@ -313,11 +313,9 @@ void settle(APose& p, const ClipContext& a, double thick, double wide) {
         f.ahead = (to.z - ball.z) / a.L;
       }
       const Quat stand = Quat().setFromAxisAngle(Y, f.toe * g * DEG).multiply(Quat().setFromAxisAngle(X, f.tip * DEG));
-      if (free > 0) {
-        const Vec3 loose = wrist;
-        const Quat held = hand;
-        wrist.lerpVectors(to, loose, free), hand.slerpQuaternions(stand, held, free);
-      } else wrist.copy(to), hand.copy(stand);
+      // (into itself, so that it comes out as it stands)
+      if (free > 0) wrist.lerpVectors(to, wrist, free), hand.slerpQuaternions(stand, hand, free);
+      else wrist.copy(to), hand.copy(stand);
     }
     if (!wet) {
       const auto own = [&](const Str& bone) { const Quat* t = p.turns.get(bone); return t ? *t : Quat(); };

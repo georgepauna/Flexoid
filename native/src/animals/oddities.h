@@ -16,6 +16,12 @@ namespace fx::animals::oddities {
 inline constexpr Vec3 UP{0, 1, 0}, AHEAD{0, 0, 1};
 /** Places round a middle, their distances times `s`: `const auto h = placed({0, y, z}, hs); h(0, 0.05, 0.1)`. */
 inline Kit::Local placed(const V3& at, double s) { return {at, s}; }
+/** Half widths times `s`: `const Sized S{hs}; S(0.04, 0.05)`. */
+struct Sized {
+  double s = 1;
+  Radius operator()(double x, double y) const { return {x * s, y * s}; }
+  Radius operator()(double x, double y, double z) const { return {x * s, y * s, z * s}; }
+};
 /** Joints with forelegs and hind legs of their own length each, and arms that hang further out. */
 QuadJoints limbs(const QuadJoints& q, double fore, double hind);
 

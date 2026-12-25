@@ -85,6 +85,7 @@ props/learn
 props/gadget
 props/oddments
 props/pastimes
+animals/wear
 animals/wardrobe/hats
 animals/wardrobe/faces
 animals/wardrobe/necks

@@ -2270,8 +2270,1421 @@ void onTheShoulders() {
     },
   });
 }
+
+// ---- hip -------------------------------------------------------------------------------
+
+/** Bottle outlines, as [radius, height] from the bottom up to the lip; the last entry is where the cork sits. */
+const List<List<V2>> FLASKS = [] {
+  List<List<V2>> all{
+    {{0, -0.026}, {0.017, -0.024}, {0.025, -0.01}, {0.024, 0.005}, {0.013, 0.019}, {0.0085, 0.025}, {0.0085, 0.039}, {0.011, 0.041}, {0.011, 0.044}},
+    {{0, -0.027}, {0.022, -0.027}, {0.0245, -0.021}, {0.0095, 0.019}, {0.008, 0.038}, {0.0105, 0.04}, {0.0105, 0.043}},
+    {{0, -0.03}, {0.0115, -0.028}, {0.0135, -0.02}, {0.0135, 0.028}, {0.015, 0.03}, {0.015, 0.033}},
+  };
+  for (List<V2>& flask : all) for (auto& [r, y] : flask) r *= 1.22, y *= 1.22;
+  return all;
+}();
+
+void onTheHip() {
+  registerPart({
+    .id = "scabbard",
+    .slot = "hip",
+    .filed = filed("ancient medieval-steam"),
+    .label = "Sword & scabbard",
+    .keeps = {{"hipL", "sword"}},
+    .channels = {
+      {"strap", {.label = "Belt & hangers", .color = "#3b2b1f", .kind = "leather"}},
+      {"scabbard", {.label = "Scabbard", .color = "#5a2e22", .kind = "leather"}},
+      {"metal", {.label = "Fittings & hilt", .color = "#b5ad98", .kind = "metal"}},
+      {"grip", {.label = "Grip", .color = "#241c18", .kind = "leather"}},
+    },
+    .build = [](Ctx& c) {
+      const BeltAt at = hipHang(c, "strap", 0, 0.04);
+      const double s = clamp(c.d.hipY / 0.93, 0.78, 1.25);
+      // forward of the left hip, where the other hand reaches the hilt and the arm on this side hangs clear of it, and raked back so the point clears the heel
+      const Pt top = hung(c, at, 20 * DEG, -0.06, 0.024);
+      const Vec3 dir = Vec3(0.1, -0.84, -0.53).normalize(), out = Vec3(1, 0.05, 0.1).normalize();
+      // all of it on the bone a hand tilts it by, as the sword's carry point is: it hangs with the hips, and a scabbard that swung with the thigh would leave its sword behind
+      const Skin& sk = c.rigid(LeftHipGear);
+      const Sheathed h = sheathed(c, "scabbard", "metal", "grip", {.top = top.p, .dir = dir, .out = out, .len = 0.6 * s, .w = 0.026, .grip = 0.1, .guard = 0.075, .skin = sk, .empty = c.torn(), .noChape = c.ragged(), .keep = "hipL", .bone = LeftHipGear});
+      // two hangers from the belt, one to the mouth and one to the band
+      const Pt a = hanger(c, "strap", at, 40 * DEG);
+      const Pt b = hanger(c, "strap", at, -14 * DEG);
+      const Skin& hips = c.rigid(Hips);
+      const auto half = [&](const Vec3&, double f) { return f < 0.5 ? hips : sk; };
+      dropStrap(c, "strap", a.p, h.mouth, out, half);
+      if (!c.torn()) dropStrap(c, "strap", b.p, h.band, out, half);
+      // the back hanger has snapped
+      else dropStrap(c, "strap", b.p, b.p.clone().add(Vec3(0.004, -0.07, -0.01)), b.n, hips);
+    },
+  });
+
+  registerPart({
+    .id = "dagger",
+    .slot = "hip",
+    .filed = filed("ancient medieval-sail"),
+    .label = "Dagger",
+    .keeps = {{"hipR", "dagger"}},
+    .channels = {
+      {"strap", {.label = "Belt & frog", .color = "#3b2b1f", .kind = "leather"}},
+      {"sheath", {.label = "Sheath", .color = "#4a3524", .kind = "leather"}},
+      {"metal", {.label = "Fittings & hilt", .color = "#b08d45", .kind = "metal"}},
+      {"grip", {.label = "Grip", .color = "#1f1a17", .kind = "leather"}},
+    },
+    .build = [](Ctx& c) {
+      constexpr double right = PI;
+      const BeltAt at = hipHang(c, "strap", right, 0.02);
+      // on the right hip, handle forward
+      constexpr double th = right - 52 * DEG;
+      const Pt top = hung(c, at, th, -0.03, 0.016);
+      const Vec3 dir = Vec3(-0.08, -0.9, -0.42).normalize(), out = top.n.clone().setY(0).normalize();
+      const Skin& sk = c.rigid(Hips);
+      const Sheathed h = sheathed(c, "sheath", "metal", "grip", {.top = top.p, .dir = dir, .out = out, .len = 0.23, .w = 0.019, .grip = 0.075, .guard = 0.04, .skin = sk, .empty = c.torn(), .noChape = c.ragged(), .keep = "hipR"});
+      const Pt a = hanger(c, "strap", at, th + 0.02, 0.012);
+      dropStrap(c, "strap", a.p, h.mouth, out, sk, 0.011);
+      // a frog round the sheath
+      sweep(c.m("strap"), {h.band.clone().addScaledVector(h.wide, -0.017), h.band.clone().addScaledVector(out, 0.003), h.band.clone().addScaledVector(h.wide, 0.017)}, Girth(0.009, 0.002), sk, {.cols = 4, .up = dir});
+    },
+  });
+
+  registerPart({
+    .id = "pouches",
+    .slot = "hip",
+    .filed = filed("prehistoric medieval-steam wasteland"),
+    .label = "Purse & satchel",
+    .keeps = {{"pouchR", ITEM}},
+    .channels = {
+      {"strap", {.label = "Belt & loops", .color = "#3b2b1f", .kind = "leather"}},
+      {"pouch", {.label = "Satchel", .color = "#6b5335", .kind = "leather"}},
+      {"flap", {.label = "Flap", .color = "#4a3524", .kind = "leather"}},
+      {"purse", {.label = "Coin purse", .color = "#7a2f2a"}},
+      {"metal", {.label = "Clasp & coins", .color = "#c9b37a", .kind = "metal"}},
+      {"cord", {.label = "Drawstring", .color = "#d9c7a0"}},
+    },
+    .build = [](Ctx& c) {
+      constexpr double right = PI;
+      const BeltAt at = hipHang(c, "strap", right, 0.025);
+      // a satchel behind the right hip
+      constexpr double ts = right + 22 * DEG;
+      for (const double da : {-0.11, 0.11}) hanger(c, "strap", at, ts + da, 0.008);
+      const Pt a = hung(c, at, ts, -0.062, 0.002);
+      pouch(c, "pouch", "flap", "metal", a, Y, 0.092, 0.096, 0.036, hipSkin(c, a.p));
+      beltPouch(c, a, 0.096, 0.036);
+      // and a purse on its drawstring in front of it: gone, when a cutpurse has been by
+      constexpr double tp = right - 58 * DEG;
+      const Pt hook = hanger(c, "strap", at, tp, 0.006);
+      const Skin& hips = c.rigid(RightBelt);
+      const auto cord = belted(c, RightBelt, hook.p.y);
+      const Pt p = hung(c, at, tp, -0.105, 0.022);
+      const Vec3 neck = p.p.clone().add(Vec3(0, 0.03, 0));
+      for (const double s : {1, -1}) {
+        const Vec3 from = hook.p.clone().add(Vec3(0, 0.006, 0)).addScaledVector(hook.n, 0.002);
+        const Vec3 to = c.torn() ? from.clone().add(Vec3(s * 0.006, -0.03 - 0.012 * s, 0.004)) : neck.clone().add(Vec3(s * 0.006, 0, 0));
+        sweep(c.m("cord"), {from, from.clone().lerp(to, 0.5).addScaledVector(hook.n, 0.003 * s), to}, 0.0018, cord, {.cols = 4, .caps = true});
+      }
+      if (c.torn()) return;
+      ball(c.m("purse"), Mat4().makeScale(0.03, 0.034, 0.027).setPosition(p.p), hips, {
+        .rows = 7,
+        .cols = 12,
+        .warp = [](Vec3& q) {
+          // drawn in at the neck, heavy at the bottom
+          const double k = smoothstep(0.2, 1, q.y);
+          q.x *= 1 - 0.62 * k + 0.05 * cos(atan2(q.z, q.x) * 6) * k;
+          q.z *= 1 - 0.62 * k;
+          if (q.y < 0) q.y *= 0.9;
+        },
+      });
+      // the gathered top above the drawstring
+      lathe(c.m("purse"), {{0.0105, 0}, {0.017, 0.012}, {0.014, 0.013}, {0.007, 0.002}}, Mat4().makeTranslation(neck), hips, {.cols = 10});
+      lathe(c.m("cord"), {{0.011, -0.003}, {0.0135, -0.001}, {0.011, 0.002}}, Mat4().makeTranslation(neck), hips, {.cols = 10});
+      if (!c.ragged()) {
+        // one coin has worked its way out
+        const Vec3 q = p.p.clone().add(Vec3(-0.012, -0.03, 0.004)).addScaledVector(p.n, 0.012);
+        ball(c.m("metal"), facing(q, p.n, {0.0085, 0.0085, 0.0016}), hips, {.rows = 3, .cols = 10});
+      }
+    },
+  });
+
+  registerPart({
+    .id = "sporran",
+    .slot = "hip",
+    .filed = filed("medieval-machine europe"),
+    .label = "Sporran",
+    .about = "A pouch worn in front below the belt, where a kilt has no pocket: stiff leather under a rounded flap with a stud, hung on two short straps, three tassels down its face (one gone from a ragged one, all from a torn). With the kilt, or over any skirt or tunic that lacks a pocket.",
+    .walks = {"guard", "traveller", "townsfolk", "gentry", "performer"},
+    .keeps = {{"pouchR", ITEM}},
+    .channels = {
+      {"strap", {.label = "Belt & straps", .color = "#3b2b1f", .kind = "leather"}},
+      {"pouch", {.label = "Pouch", .color = "#5a4230", .kind = "leather"}},
+      {"flap", {.label = "Flap", .color = "#3f2c20", .kind = "leather"}},
+      {"metal", {.label = "Stud & tassel caps", .color = "#c2c6cc", .kind = "metal"}},
+      {"tassel", {.label = "Tassels", .color = "#d8d2c4", .kind = "fur"}},
+    },
+    .build = [](Ctx& c) {
+      const BeltAt at = hipHang(c, "strap", FRONT, 0.03);
+      for (const double da : {-0.14, 0.14}) hanger(c, "strap", at, FRONT + da, 0.007);
+      const Pt a = hung(c, at, FRONT, -0.105, 0.004);
+      // it hangs in front of the body, and lies in the lap of who sits
+      const Skin& sk = c.rigid(BeltFront);
+      pouch(c, "pouch", "flap", "metal", a, Y, 0.12, 0.11, 0.04, sk);
+      // on the middle of the body, and the right hand's to go to
+      beltPouch(c, a, 0.11, 0.04, {.side = Side::R});
+      if (c.torn()) return;
+      for (int s = -1; s <= (c.ragged() ? 0 : 1); s++) {
+        const Vec3 p = a.p.clone().add(Vec3(s * 0.03, -0.026 - (s ? 0 : 0.008), 0)).addScaledVector(a.n, 0.043);
+        ball(c.m("metal"), Mat4().makeScale(0.0075, 0.0075, 0.0075).setPosition(p.x, p.y + 0.02, p.z), sk, {.rows = 4, .cols = 8});
+        ball(c.m("tassel"), Mat4().makeScale(0.0085, 0.022, 0.0085).setPosition(p), sk, {.rows = 5, .cols = 8});
+      }
+    },
+  });
+
+  registerPart({
+    .id = "potions",
+    .slot = "hip",
+    .filed = filed("medieval renaissance fantasy"),
+    .label = "Potion flasks",
+    .channels = {
+      {"strap", {.label = "Belt & loops", .color = "#3b2b1f", .kind = "leather"}},
+      {"glass", {.label = "Glass", .color = "#d6e6e2", .kind = "glass", .opacity = 0.38}},
+      {"red", {.label = "First potion", .color = "#e0352b", .kind = "glow"}},
+      {"green", {.label = "Second potion", .color = "#58c24a", .kind = "glow"}},
+      {"blue", {.label = "Third potion", .color = "#4a8fe8", .kind = "glow"}},
+      {"cork", {.label = "Corks", .color = "#b08a5a", .kind = "plastic"}},
+    },
+    .build = [](Ctx& c) {
+      const BeltAt at = hipHang(c, "strap", 50 * DEG, 0.03);
+      const Skin& hips = c.rigid(LeftBelt);
+      constexpr const char* liquids[] = {"red", "green", "blue"};
+      constexpr double full[] = {0.52, 0.62, 0.7};
+      for (int i = 0; i < 3; i++) {
+        const double th = (26 + 24 * i) * DEG;
+        const List<V2>& prof = FLASKS[i];
+        const int n = static_cast<int>(prof.size());
+        const V2 lip = prof[n - 1];
+        const Pt hook = hanger(c, "strap", at, th, 0.006);
+        const Vec3 p = hung(c, at, th, -0.03 - lip[1] - 0.012, 0.03).p;
+        const Mat4 m = Mat4().makeTranslation(p);
+        const double neckY = prof[n - 3][1] + 0.004, neckR = prof[n - 3][0];
+        // the loop round the neck of the flask, and its strap up to the belt
+        lathe(c.m("strap"), {{neckR + 0.0008, neckY}, {neckR + 0.0038, neckY}, {neckR + 0.0038, neckY + 0.008}, {neckR + 0.0008, neckY + 0.008}}, m, hips, {.cols = 10});
+        const Vec3 out = hook.n.clone().setY(0).normalize();
+        dropStrap(c, "strap", hook.p, p.clone().add(Vec3(0, neckY + 0.004, 0)).addScaledVector(out, -neckR - 0.002), out, belted(c, LeftBelt, hook.p.y), 0.005);
+        // a torn set has lost its last flask: only the loop is left
+        if (c.torn() && i == 2) continue;
+        List<V2> glass = prof;
+        glass.push_back({0, lip[1]});
+        lathe(c.m("glass"), glass, m, hips, {.cols = 14});
+        lathe(c.m("cork"), {{lip[0] * 0.8, lip[1] - 0.004}, {lip[0] * 0.92, lip[1] + 0.009}, {0, lip[1] + 0.0095}}, m, hips, {.cols = 8});
+        if (c.ragged() && i == 1) continue;
+        // the potion: the same outline, a little smaller, up to the shoulder of the bottle
+        const double fill = lerp(prof[0][1], lip[1], full[i]);
+        List<V2> liquid;
+        for (int j = 0; j < n; j++) {
+          const auto [r, y] = prof[j];
+          if (y >= fill) {
+            const auto [r0, y0] = prof[j - 1];
+            liquid.push_back({lerp(r0, r, (fill - y0) / (y - y0)) * 0.84, fill});
+            break;
+          }
+          liquid.push_back({r * 0.84, j == 0 ? y + 0.002 : y});
+        }
+        liquid.push_back({0, fill});
+        lathe(c.m(liquids[i]), liquid, m, hips, {.cols = 12});
+      }
+    },
+  });
+
+  registerPart({
+    .id = "lantern",
+    .slot = "hip",
+    .filed = filed("ancient medieval-steam wasteland"),
+    .label = "Lantern",
+    .channels = {
+      {"strap", {.label = "Belt & loop", .color = "#3b2b1f", .kind = "leather"}},
+      {"metal", {.label = "Frame", .color = "#4f4a42", .kind = "metal"}},
+      {"glass", {.label = "Panes", .color = "#f0dea0", .kind = "glass", .opacity = 0.4}},
+      {"glow", {.label = "Flame", .color = "#ffc24a", .kind = "glow"}},
+    },
+    .build = [](Ctx& c) {
+      constexpr double right = PI;
+      const BeltAt at = hipHang(c, "strap", right, 0.02);
+      // (before the hip, where the hand swings past it)
+      constexpr double th = right - 42 * DEG;
+      const Pt hook = hanger(c, "strap", at, th, 0.007);
+      const Skin& hips = c.rigid(RightBelt);
+      constexpr double R = 0.033, H = 0.084;
+      const Vec3 p = hung(c, at, th, -0.062 - H, R + 0.014).p;
+      const Mat4 m = Mat4().makeTranslation(p).multiply(Mat4().makeRotationY(atan2(hook.n.x, hook.n.z) + PI / 4));
+      // a square frame: base, four posts and a peaked roof with a vent
+      lathe(c.m("metal"), {{0, 0}, {R * 1.12, 0}, {R * 1.12, 0.006}, {R * 0.9, 0.009}, {0, 0.009}}, m, hips, {.cols = 4});
+      lathe(c.m("metal"), {{R * 0.9, H - 0.004}, {R * 1.16, H - 0.003}, {R * 1.12, H + 0.003}, {R * 0.42, H + 0.022}, {R * 0.42, H + 0.03}, {R * 0.55, H + 0.032}, {0, H + 0.036}}, m, hips, {.cols = 4, .warp = c.ragged() ? Warp([](Vec3& q) { q.y += 0.28 * q.x; }) : Warp()});
+      for (int i = 0; i < 4; i++) {
+        const double a = (i / 4.0) * TAU, x = cos(a) * R * 0.98, z = sin(a) * R * 0.98;
+        sweep(c.m("metal"), {Vec3(x, 0.006, z).applyMatrix4(m), Vec3(x, H - 0.002, z).applyMatrix4(m)}, 0.0028, hips, {.cols = 4});
+      }
+      if (!c.torn()) {
+        lathe(c.m("glass"), {{R * 0.9, 0.008}, {R * 0.9, H - 0.003}}, m, hips, {.cols = 4});
+        // a candle stub and its flame
+        lathe(c.m("metal"), {{0.006, 0.009}, {0.006, 0.02}, {0, 0.02}}, m, hips, {.cols = 6});
+        ball(c.m("glow"), Mat4().makeScale(0.0095, 0.018, 0.0095).setPosition(p.x, p.y + 0.04, p.z), hips, {.rows = 6, .cols = 8, .warp = [](Vec3& q) { if (q.y > 0) q.x *= 1 - 0.6 * q.y, q.z *= 1 - 0.6 * q.y; }});
+      }
+      // a ring on the roof, hooked to the belt loop
+      const Vec3 ringC = Vec3(0, H + 0.046, 0).applyMatrix4(m), across = Vec3().crossVectors(Y, hook.n).normalize();
+      List<Vec3> ring;
+      for (int i = 0; i < 10; i++) ring.push_back(ringC.clone().addScaledVector(across, cos((i / 10.0) * TAU) * 0.011).add(Vec3(0, sin((i / 10.0) * TAU) * 0.011, 0)));
+      sweep(c.m("metal"), ring, 0.0022, hips, {.closed = true, .cols = 4});
+      sweep(c.m("metal"), {hook.p.clone().addScaledVector(hook.n, 0.002), hook.p.clone().lerp(ringC, 0.6).addScaledVector(hook.n, 0.004), ringC.clone().add(Vec3(0, 0.01, 0))}, 0.0024, belted(c, RightBelt, hook.p.y), {.cols = 4, .caps = true});
+    },
+  });
+
+  registerPart({
+    .id = "horn",
+    .slot = "hip",
+    .filed = filed("prehistoric ancient | medieval norse"),
+    .label = "Drinking horn",
+    .channels = {
+      {"strap", {.label = "Belt & loops", .color = "#3b2b1f", .kind = "leather"}},
+      {"horn", {.label = "Horn", .color = "#d8cdb4", .kind = "plastic"}},
+      {"metal", {.label = "Rim, band & tip", .color = "#b08d45", .kind = "metal"}},
+      {"cord", {.label = "Cord", .color = "#2e2219", .kind = "leather"}},
+      {"ink", INK},
+    },
+    .build = [](Ctx& c) {
+      constexpr double right = PI;
+      const BeltAt at = hipHang(c, "strap", right, 0.025);
+      const Skin& hips = c.rigid(RightBelt);
+      constexpr double th = right - 26 * DEG;
+      // slung at the right hip, mouth up and forward, the point curling down behind
+      const Pt mouth = hung(c, at, th, -0.05, 0.036);
+      const Vec3 out = mouth.n.clone().setY(0).normalize();
+      const double end = c.torn() ? 0.74 : 1;
+      const auto r = [](double f) { return 0.028 * pow(max(0, 1 - f), 0.85) + 0.0045; };
+      const auto axis = [&](double f) { return overSkirts(c, mouth.p.clone().add(Vec3(0, -0.2 * sin(f * 1.35) + 0.02 * f, 0.02 - 0.05 * f - 0.17 * f * f)).addScaledVector(out, 0.012 * f), r(f) + 0.003); };
+      List<Vec3> pts;
+      constexpr int N = 12;
+      for (int i = 0; i <= N; i++) pts.push_back(axis((double(i) / N) * end));
+      sweep(c.m("horn"), pts, [&](double f) { return r(f * end); }, hips, {.cols = 10, .caps = true});
+      const auto cuff = [&](double f0, double f1, double grow) { sweep(c.m("metal"), {axis(f0), axis((f0 + f1) / 2), axis(f1)}, [&](double f) { return r(lerp(f0, f1, f)) + grow; }, hips, {.cols = 10, .caps = true}); };
+      cuff(-0.01, 0.07, 0.0022);
+      cuff(0.46, 0.53, 0.002);
+      if (!c.torn()) cuff(0.9, 1.02, 0.0016);
+      // the hollow of the mouth
+      const Vec3 d0 = axis(0).sub(axis(0.05)).normalize();
+      ball(c.m("ink"), facing(axis(-0.012), d0, {r(0) * 0.86, r(0) * 0.86, 0.002}), hips, {.rows = 3, .cols = 10});
+      // hung from the belt by a cord at the rim and one at the band
+      const Pt h1 = hanger(c, "strap", at, th - 0.16, 0.006);
+      const Pt h2 = hanger(c, "strap", at, th + 0.3, 0.006);
+      for (const auto& [h, f] : {std::pair(h1.p, 0.03), std::pair(h2.p, 0.5)}) {
+        const Vec3 to = axis(f).add(Vec3(0, r(f) + 0.002, 0));
+        sweep(c.m("cord"), {h, h.clone().lerp(to, 0.5).addScaledVector(out, 0.004), to}, 0.0022, belted(c, RightBelt, h.y), {.cols = 4});
+      }
+      if (c.ragged()) {
+        // cracked along its length
+        const auto side = [&](double f) { return axis(f).addScaledVector(out, r(f) + 0.0006); };
+        sweep(c.m("ink"), {side(0.12), side(0.22).add(Vec3(0, 0.004, 0)), side(0.34), side(0.42).add(Vec3(0, -0.004, 0))}, 0.0011, hips, {.cols = 3});
+      }
+    },
+  });
+}
+
+// ---- back ------------------------------------------------------------------------------
+
+const ChannelDef BACK_STRAP{.label = "Strap", .color = "#3d2716", .kind = "leather"}, BACK_BUCKLE{.label = "Buckle", .color = "#b08d57", .kind = "metal"};
+constexpr Vec3 BACKN(0, 0, -1);
+
+/** Points of a slung frame, where they are on the body. */
+List<Vec3> along(const Mat4& M, const List<V3>& pts) {
+  List<Vec3> out;
+  for (const V3& p : pts) out.push_back(Vec3(p).applyMatrix4(M));
+  return out;
+}
+
+void onTheBack() {
+  registerPart({
+    .id = "bedroll",
+    .slot = "back",
+    .filed = filed("prehistoric ancient medieval-machine"),
+    .label = "Bedroll & tin cup",
+    .channels = {{"main", {.label = "Blanket", .color = "#6f7d4f"}}, {"stripe", {.label = "Stripes", .color = "#c9b37a"}}, {"strap", BACK_STRAP}, {"buckle", BACK_BUCKLE}, {"cup", {.label = "Cup", .color = "#9aa3a8", .kind = "metal"}}, {"ink", INK}},
+    .build = [](Ctx& c) {
+      const Skin& chest = c.rigid(Chest);
+      baldric(c, "strap", "buckle", 0.017);
+      const double k = backScale(c);
+      constexpr double R = 0.062;
+      const double L = 0.2 * k;
+      // rolled tight and carried across the shoulder blades; a worn-out one sags at one end
+      const Mat4 M = xf({0, c.d.chestY + 0.035, -(back::stand(c) + R * 0.86)}, {0, 0, 90 * DEG + (c.torn() ? 0.16 : 0.04)});
+      const Mat4 squash = M.clone().multiply(xf({0, 0, 0}, {0, 0, 0}, {1, 1, 0.9}));
+      const auto lump = [=](Vec3& p, double a) {
+        // not a machined cylinder: lumpy, and pinched under the straps
+        const double n = 1 + 0.035 * noise1(p.y * 31 + a * 2.2) - 0.07 * exp(-pow((abs(p.y) - L * 0.55) / 0.014, 2));
+        p.x *= n;
+        p.z *= n;
+      };
+      lathe(c.m("main"), {{0, -L}, {R * 0.55, -L}, {R * 0.93, -L + 0.008}, {R, -L + 0.03}, {R, -L * 0.5}, {R, 0}, {R, L * 0.5}, {R, L - 0.03}, {R * 0.93, L - 0.008}, {R * 0.55, L}, {0, L}}, squash, chest, {.cols = 18, .warp = lump});
+      // woven stripes near each end, and the spiral of the roll on the end faces
+      for (const double s : {1, -1}) {
+        for (const double y : {0.74, 0.86}) lathe(c.m("stripe"), {{R + 0.0006, s * L * y - 0.006}, {R + 0.0022, s * L * y - 0.004}, {R + 0.0022, s * L * y + 0.004}, {R + 0.0006, s * L * y + 0.006}}, squash, chest, {.cols = 18, .warp = lump});
+        List<Vec3> sp;
+        for (int i = 0; i <= 26; i++) {
+          const double a = (i / 26.0) * TAU * 2.4, r = R * (0.12 + 0.68 * (i / 26.0));
+          sp.push_back(Vec3(cos(a) * r, s * (L + 0.0012), sin(a) * r * 0.9).applyMatrix4(M));
+        }
+        sweep(c.m("ink"), sp, 0.0013, chest, {.cols = 3});
+      }
+      // two straps with buckles hold it shut
+      for (const double s : {1, -1}) {
+        if (c.torn() && s > 0) continue;
+        const double y = s * L * 0.55;
+        lathe(c.m("strap"), {{R * 0.93, y - 0.012}, {R * 0.955, y - 0.01}, {R * 0.955, y + 0.01}, {R * 0.93, y + 0.012}}, squash, chest, {.cols = 18});
+        const Vec3 b = Vec3(0, y, -R * 0.9 * 0.955).applyMatrix4(M);
+        boots::buckle(c.m("buckle"), b, BACKN, Vec3(0, 1, 0), 0.012, 0.014, chest, 0.0022);
+      }
+      if (c.ragged()) return;
+      // a tin cup swings from the lower strap
+      const Vec3 hook = Vec3(R * 0.5, -L * 0.55, -R * 0.75).applyMatrix4(M), cup = hook.clone().add(Vec3(0, -0.105, -0.012));
+      const Mat4 cm = Mat4().makeTranslation(cup).multiply(Mat4().makeRotationZ(0.14));
+      const Skin cupSkin = mixSkin({{Chest, 0.75}, {Spine, 0.25}});
+      lathe(c.m("cup"), {{0, 0}, {0.027, 0}, {0.03, 0.004}, {0.031, 0.058}, {0.033, 0.06}, {0.0305, 0.062}, {0.0285, 0.056}, {0.0275, 0.008}, {0, 0.008}}, cm, cupSkin, {.cols = 12});
+      sweep(c.m("cup"), along(cm, {{0.031, 0.05, 0}, {0.046, 0.046, 0}, {0.05, 0.03, 0}, {0.044, 0.015, 0}, {0.031, 0.012, 0}}), Girth(0.005, 0.0018), cupSkin, {.cols = 4, .up = Vec3(0, 0, 1)});
+      sweep(c.m("strap"), {hook, hook.clone().lerp(cup, 0.5).add(Vec3(0.012, 0.02, -0.004)), Vec3(0.048, 0.04, 0).applyMatrix4(cm)}, 0.0026, cupSkin, {.cols = 4});
+    },
+  });
+
+  registerPart({
+    .id = "bow",
+    .slot = "back",
+    .filed = filed("prehistoric ancient medieval renaissance"),
+    .label = "Longbow",
+    .channels = {
+      {"main", {.label = "Stave", .color = "#8a5a2c", .kind = "plastic"}},
+      {"grip", {.label = "Grip", .color = "#2e2219", .kind = "leather"}},
+      {"tips", {.label = "Nocks", .color = "#e2d6b8", .kind = "plastic"}},
+      {"string", {.label = "String", .color = "#e8e2d2"}},
+      {"strap", BACK_STRAP},
+      {"buckle", BACK_BUCKLE},
+    },
+    .build = [](Ctx& c) {
+      const Skin& chest = c.rigid(Chest);
+      baldric(c, "strap", "buckle");
+      const double k = clamp(c.d.shoulderY / 1.45, 0.8, 1.2), H = 0.62 * k;
+      const Mat4 M = slung(c, 0.022, -0.02, -32 * DEG, -0.01);
+      // a D-shaped stave: belly towards the string, thickest at the grip
+      const auto bend = [&](double y) { return 0.13 * k * (1 - pow(y / H, 2)); };
+      const auto stave = [&](std::initializer_list<double> ys) {
+        List<Vec3> pts;
+        for (const double y : ys) pts.push_back(Vec3(bend(y), y, 0).applyMatrix4(M));
+        return pts;
+      };
+      List<Vec3> pts;
+      constexpr int n = 20;
+      for (int i = 0; i <= n; i++) {
+        const double y = lerp(-H, H, double(i) / n);
+        pts.push_back(Vec3(bend(y), y, 0).applyMatrix4(M));
+      }
+      sweep(c.m("main"), pts, [](double f) { return 0.0095 + 0.0085 * pow(1 - abs(2 * f - 1), 0.7); }, chest, {.cols = 8, .caps = true});
+      sweep(c.m("grip"), stave({-0.06, -0.02, 0.02, 0.06}), 0.0205, chest, {.cols = 8});
+      for (const double s : {1, -1}) {
+        List<Vec3> tip;
+        for (const double f : {0.93, 0.97, 1.015}) tip.push_back(Vec3(bend(s * H * f) - 0.004 * (f - 0.93) * 10, s * H * f, 0).applyMatrix4(M));
+        sweep(c.m("tips"), tip, [](double f) { return 0.0085 - 0.003 * f; }, chest, {.cols = 6, .caps = true});
+        // a binding where the limb leaves the grip
+        sweep(c.m("grip"), stave({s * H * 0.3, s * H * 0.33}), 0.0135, chest, {.cols = 6});
+      }
+      const V2 a{bend(H * 0.97), H * 0.97}, b{bend(-H * 0.97), -H * 0.97};
+      if (!c.torn()) sweep(c.m("string"), along(M, {{a[0], a[1], 0}, {0, 0, 0}, {b[0], b[1], 0}}), 0.0017, chest, {.cols = 4});
+      else {
+        // snapped: an end curls off each nock
+        sweep(c.m("string"), along(M, {{a[0], a[1], 0}, {-0.03, a[1] - 0.1, -0.008}, {0.02, a[1] - 0.2, -0.014}, {-0.01, a[1] - 0.27, -0.006}}), 0.0017, chest, {.cols = 4, .caps = true});
+        sweep(c.m("string"), along(M, {{b[0], b[1], 0}, {-0.02, b[1] - 0.05, -0.01}, {0.012, b[1] - 0.1, -0.012}}), 0.0017, chest, {.cols = 4, .caps = true});
+      }
+    },
+  });
+
+  registerPart({
+    .id = "staff",
+    .slot = "back",
+    .filed = filed("prehistoric ancient medieval renaissance fantasy"),
+    .label = "Crystal staff",
+    .channels = {
+      {"main", {.label = "Wood", .color = "#5a4030", .kind = "plastic"}},
+      {"wrap", {.label = "Bindings", .color = "#8a2f2a"}},
+      {"metal", {.label = "Claws & ferrule", .color = "#b08d45", .kind = "metal"}},
+      {"crystal", {.label = "Crystal", .color = "#62e0ff", .kind = "glow"}},
+      {"strap", BACK_STRAP},
+      {"buckle", BACK_BUCKLE},
+    },
+    .build = [](Ctx& c) {
+      const Skin& chest = c.rigid(Chest);
+      baldric(c, "strap", "buckle");
+      const double k = clamp(c.d.shoulderY / 1.45, 0.8, 1.2), lo = -0.78 * k, hi = 0.52 * k;
+      const Mat4 M = slung(c, 0.03, 0.02, 30 * DEG, 0);
+      // a gnarled shaft, crooked like the branch it was
+      const auto wob = [](double y) { return 0.012 * sin(y * 9) + 0.006 * sin(y * 23 + 1); };
+      const auto P = [&](double x, double y, double z = 0) { return Vec3(wob(y) + x, y, z).applyMatrix4(M); };
+      List<Vec3> pts;
+      constexpr int n = 22;
+      for (int i = 0; i <= n; i++) pts.push_back(P(0, lerp(lo, hi, double(i) / n)));
+      sweep(c.m("main"), pts, [](double f) { return 0.0125 + 0.006 * f + 0.002 * sin(f * 40); }, chest, {.cols = 8, .caps = true});
+      sweep(c.m("metal"), {P(0, lo - 0.012), P(0, lo + 0.05)}, [](double f) { return 0.012 + 0.004 * f; }, chest, {.cols = 8, .caps = true});
+      for (const double y : {-0.12, -0.02, 0.3}) sweep(c.m("wrap"), {P(0, y * k - 0.02), P(0, y * k + 0.02)}, 0.0195, chest, {.cols = 8});
+      // the head: three claws grown round a crystal
+      const double top = hi + 0.01, cy = top + 0.07;
+      for (int i = 0; i < 3; i++) {
+        if (c.ragged() && i == 1) continue;
+        const double a = (i / 3.0) * TAU + 0.5, cx = cos(a), cz = sin(a) * 0.8;
+        sweep(c.m("metal"), {P(cx * 0.01, top - 0.03, cz * 0.01), P(cx * 0.045, top + 0.02, cz * 0.045), P(cx * 0.055, cy, cz * 0.055), P(cx * 0.032, cy + 0.058, cz * 0.032)}, [](double f) { return 0.0085 * (1 - 0.72 * f); }, chest, {.cols = 6, .caps = true});
+      }
+      sweep(c.m("metal"), {P(0, top - 0.04), P(0, top - 0.005)}, 0.021, chest, {.cols = 8, .caps = true});
+      if (c.torn()) return;
+      // an eight-sided crystal, long and pointed
+      lathe(c.m("crystal"), {{0, -0.055}, {0.022, -0.02}, {0.029, 0.01}, {0.02, 0.05}, {0, 0.085}}, M.clone().multiply(xf({wob(cy), cy, 0}, {0, 0.3, 0.1})), chest, {.cols = 6});
+    },
+  });
+
+  registerPart({
+    .id = "lute",
+    .slot = "back",
+    .filed = filed("ancient medieval renaissance"),
+    .label = "Lute",
+    .channels = {
+      {"main", {.label = "Bowl", .color = "#7a4a26", .kind = "plastic"}},
+      {"top", {.label = "Soundboard", .color = "#e0c48a", .kind = "plastic"}},
+      {"neck", {.label = "Neck & pegs", .color = "#2e2219", .kind = "plastic"}},
+      {"string", {.label = "Strings", .color = "#efe9d6", .kind = "metal"}},
+      {"strap", {.label = "Strap", .color = "#8a2f2a"}},
+      {"buckle", BACK_BUCKLE},
+      {"ink", INK},
+    },
+    .build = [](Ctx& c) {
+      const Skin& chest = c.rigid(Chest);
+      baldric(c, "strap", "buckle", 0.018);
+      const double k = backScale(c);
+      // carried face out, neck up over the left shoulder
+      const Mat4 M = slung(c, 0.075, -0.07, -34 * DEG, -0.02).multiply(xf({0, 0, 0}, {0, 0, 0}, k));
+      const Vec3 aside = Vec3(1, 0, 0).transformDirection(M);
+      // the bowl: a half pear, ribbed
+      ball(c.m("main"), M.clone().multiply(xf({0, 0, 0}, {0, 0, 0}, {0.135, 0.19, 0.085})), chest, {
+        .rows = 10,
+        .cols = 18,
+        .warp = [](Vec3& q) {
+          // narrow towards the neck, and cut flat where the soundboard goes
+          const double up = smoothstep(-0.2, 1, q.y);
+          q.x *= 1 - 0.62 * up;
+          q.z *= 1 - 0.45 * up;
+          if (q.z < 0) q.z *= 0.06;
+          q.y = q.y > 0 ? q.y * 1.25 : q.y;
+        },
+      });
+      for (int i = 1; i < 6; i++) {
+        // staves of the bowl, inked
+        const double a = (i / 6.0) * PI;
+        List<Vec3> pts;
+        for (int j = 0; j <= 8; j++) {
+          const double v = lerp(-0.9, 0.95, j / 8.0), r = sqrt(max(0, 1 - v * v)), up = smoothstep(-0.2, 1, v);
+          pts.push_back(Vec3(cos(a) * r * 0.135 * (1 - 0.62 * up), (v > 0 ? v * 1.25 : v) * 0.19, (sin(a) * r * 0.085 * (1 - 0.45 * up)) + 0.0012).applyMatrix4(M));
+        }
+        sweep(c.m("ink"), pts, 0.0011, chest, {.cols = 3});
+      }
+      // soundboard with its rose, and the bridge
+      ball(c.m("top"), M.clone().multiply(xf({0, 0, -0.004}, {0, 0, 0}, {0.132, 0.187, 0.004})), chest, {
+        .rows = 8,
+        .cols = 18,
+        .warp = [](Vec3& q) {
+          const double up = smoothstep(-0.2, 1, q.y);
+          q.x *= 1 - 0.62 * up;
+          q.y = q.y > 0 ? q.y * 1.25 : q.y;
+        },
+      });
+      ball(c.m("ink"), M.clone().multiply(xf({0, 0.035, -0.0075}, {0, 0, 0}, {0.034, 0.034, 0.0016})), chest, {.rows = 3, .cols = 12});
+      box(c.m("neck"), M.clone().multiply(xf({0, -0.105, -0.011})), {0.085, 0.012, 0.008}, chest);
+      // neck, and the pegbox cranked back
+      sweep(c.m("neck"), along(M, {{0, 0.2, -0.004}, {0, 0.33, -0.004}, {0, 0.45, -0.004}}), Girth(0.021, 0.0095), chest, {.cols = 6, .up = aside});
+      sweep(c.m("neck"), along(M, {{0, 0.445, -0.004}, {0, 0.5, 0.03}, {0, 0.545, 0.072}}), [](double f) { return Girth(0.021 - 0.006 * f, 0.009); }, chest, {.cols = 6, .caps = true, .up = aside});
+      for (int i = 0; i < 3; i++) {
+        const double f = 0.25 + 0.27 * i, y = lerp(0.455, 0.54, f), z = lerp(0.004, 0.068, f);
+        sweep(c.m("neck"), along(M, {{-0.04, y, z}, {0.04, y, z}}), 0.0042, chest, {.cols = 5, .caps = true});
+      }
+      // four courses of strings: a hard-used lute has lost some, and one curls loose
+      for (int i = 0; i < 4; i++) {
+        const double x = lerp(-0.027, 0.027, i / 3.0);
+        if (c.torn() && i == 1) {
+          sweep(c.m("string"), along(M, {{x, -0.105, -0.017}, {x - 0.02, -0.03, -0.045}, {x + 0.015, 0.02, -0.06}, {x + 0.03, -0.01, -0.05}}), 0.0011, chest, {.cols = 3, .caps = true});
+          continue;
+        }
+        if (c.ragged() && i == 2) continue;
+        sweep(c.m("string"), along(M, {{x, -0.105, -0.017}, {x * 0.5, 0.445, -0.0145}}), 0.0011, chest, {.cols = 3});
+      }
+    },
+  });
+
+  registerPart({
+    .id = "axe",
+    .slot = "back",
+    .filed = filed("medieval europe norse"),
+    .label = "Battle axe",
+    .channels = {
+      {"main", {.label = "Haft", .color = "#5a4030", .kind = "plastic"}},
+      {"blade", {.label = "Head", .color = "#6f757c", .kind = "metal"}},
+      {"edge", {.label = "Edge", .color = "#cfd4d8", .kind = "metal"}},
+      {"wrap", {.label = "Grip wrap", .color = "#2e2219", .kind = "leather"}},
+      {"strap", BACK_STRAP},
+      {"buckle", BACK_BUCKLE},
+      {"ink", INK},
+    },
+    .build = [](Ctx& c) {
+      const Skin& chest = c.rigid(Chest);
+      baldric(c, "strap", "buckle");
+      const double k = clamp(c.d.shoulderY / 1.45, 0.82, 1.2);
+      const Mat4 M = slung(c, 0.026, 0.0, 34 * DEG, 0.01);
+      const Vec3 aside = Vec3(1, 0, 0).transformDirection(M);
+      const double lo = -0.6 * k, hi = 0.44 * k;
+      sweep(c.m("main"), along(M, {{0, lo, 0}, {0.004, (lo + hi) / 2, 0}, {0, hi + 0.05, 0}}), [](double f) { return Girth(0.017 - 0.002 * f, 0.0135); }, chest, {.cols = 8, .caps = true, .up = aside});
+      for (const auto& [y0, y1] : {V2{lo + 0.05, lo + 0.22}, V2{-0.06, 0.04}}) sweep(c.m("wrap"), along(M, {{0.002, y0, 0}, {0.003, y1, 0}}), Girth(0.0195, 0.016), chest, {.cols = 8, .up = aside});
+      ball(c.m("blade"), M.clone().multiply(xf({0, lo - 0.008, 0}, {0, 0, 0}, {0.021, 0.018, 0.018})), chest, {.rows = 5, .cols = 8});
+      // the head: a socket, a bearded blade to one side and a spike to the other
+      sweep(c.m("blade"), along(M, {{0, hi - 0.075, 0}, {0, hi + 0.035, 0}}), Girth(0.024, 0.02), chest, {.cols = 8, .caps = true, .up = aside});
+      const double B = 0.2 * k;
+      // the outline of the blade in the plane of the back; u: socket to edge, v: bottom to top of the blade at that reach
+      const auto profile = [&](double u, double v) {
+        const double flare = pow(u, 1.5), top = hi + 0.02 + 0.085 * flare, bot = hi - 0.055 - 0.16 * flare * (1 - 0.25 * u);
+        // the cutting edge is a curve, not a straight line
+        const double y = lerp(bot, top, v), bulge = 0.03 * sin(PI * v) * u;
+        return Vec3(0.018 + B * u + bulge, y, 0);
+      };
+      const auto all = [&] { return chest; };
+      for (const double s : {1, -1}) {
+        const Vec3 way = Vec3(0, 0, s).transformDirection(M);
+        sheet(c.m("blade"), 8, 6, [&](double u, double v, Vec3& out) {
+          const Vec3 q = profile(min(u, 0.88), v);
+          out.set(q.x, q.y, s * 0.0085 * (1 - min(u, 0.88) * 0.85)).applyMatrix4(M);
+        }, all, way);
+        sheet(c.m("edge"), 8, 2, [&](double u, double v, Vec3& out) {
+          const Vec3 q = profile(lerp(0.88, 1, u), v);
+          out.set(q.x, q.y, s * 0.0085 * (1 - 0.88 * 0.85) * (1 - u)).applyMatrix4(M);
+        }, all, way);
+      }
+      // close the top and bottom of the blade
+      for (const double v : {0, 1}) {
+        List<Vec3> rim;
+        for (const double u : {0.0, 0.3, 0.6, 0.88}) rim.push_back(profile(u, v).applyMatrix4(M));
+        sweep(c.m("blade"), rim, [](double f) { return 0.0088 * (1 - f * 0.75) + 0.001; }, chest, {.cols = 5, .caps = true});
+      }
+      sweep(c.m("blade"), along(M, {{-0.018, hi - 0.02, 0}, {-0.06, hi - 0.012, 0}, {-0.1, hi + 0.005, 0}}), [](double f) { return Girth(0.02 * (1 - 0.85 * f), 0.008 * (1 - 0.6 * f)); }, chest, {.cols = 6, .caps = true, .up = Vec3(0, 1, 0).transformDirection(M)});
+      if (c.ragged()) {
+        // notched and scored by use
+        for (const auto& [v, len] : {V2{0.3, 0.05}, V2{0.62, 0.035}, V2{0.8, 0.06}}) {
+          const Vec3 a = profile(1, v), b = profile(1 - len / B, v + 0.03);
+          for (const double s : {1, -1}) sweep(c.m("ink"), {a.clone().setZ(s * 0.002).applyMatrix4(M), b.clone().setZ(s * 0.004).applyMatrix4(M)}, [](double f) { return 0.0022 * (1 - f) + 0.0005; }, chest, {.cols = 3, .caps = true});
+        }
+      }
+    },
+  });
+}
+
+// ---- neck ------------------------------------------------------------------------------
+
+/** A point on the chest, lying on whatever top is worn. */
+Pt chestAt(Ctx& c, double t, double theta, double gap) {
+  Pt at;
+  c.t.torso.surf(t, theta, at.p, at.n);
+  const double loose = gap >= topLayer(c) || !c.has("top", "open") ? topEase(c)(theta, t) : 0;
+  at.p.addScaledVector(at.n, gap + loose);
+  return at;
+}
+
+void roundTheNeck() {
+  registerPart({
+    .id = "amulet",
+    .slot = "neck",
+    .filed = filed("prehistoric ancient medieval-machine"),
+    .label = "Amulet",
+    .channels = {
+      {"cord", {.label = "Cord", .color = "#2e2219", .kind = "leather"}},
+      {"main", {.label = "Setting", .color = "#c9a44a", .kind = "metal"}},
+      {"gem", {.label = "Stone", .color = "#7af0c0", .kind = "glow"}},
+      {"beads", {.label = "Beads", .color = "#b8452f", .kind = "plastic"}},
+      {"ink", INK},
+    },
+    .build = [](Ctx& c) {
+      const Loop l = loop(c, {.low = c.d.shoulderY - 0.075, .r = 0.0036, .heavy = 12});
+      const Vec3 low = l.pts[l.low];
+      const Drop h = drop(c, low, 0.075, 0.005);
+      drawLoop(c, "cord", l, 0.0026, 5);
+      const Skin s = hangs(c, low);
+      const Vec3& n = h.n;
+      const Vec3 cen = low.clone().addScaledVector(h.down, 0.037);
+      const Mat4 M = facing(cen, n);
+      const auto P = [&](double x, double y, double z = 0) { return Vec3(x, y, z).applyMatrix4(M); };
+      // a heavy disc with a raised rim, a bail, and three points like a setting sun
+      ball(c.m("main"), facing(cen, n, {0.027, 0.027, 0.0055}), s, {.rows = 4, .cols = 14});
+      List<Vec3> rim;
+      for (int i = 0; i < 14; i++) rim.push_back(P(cos((i / 14.0) * TAU) * 0.026, sin((i / 14.0) * TAU) * 0.026, 0.003));
+      sweep(c.m("main"), rim, 0.0042, s, {.closed = true, .cols = 5});
+      sweep(c.m("main"), {P(0, 0.026, 0), P(0, 0.036, 0.001)}, 0.0046, s, {.cols = 5, .caps = true});
+      for (const double a : {-0.6, 0.0, 0.6}) sweep(c.m("main"), {P(sin(a) * 0.027, -cos(a) * 0.027, 0.001), P(sin(a) * 0.045, -cos(a) * 0.045, 0)}, [](double f) { return 0.005 * (1 - 0.8 * f); }, s, {.cols = 4, .caps = true});
+      // the stone is gone from a torn one: an empty socket
+      if (c.torn()) ball(c.m("ink"), facing(P(0, 0, 0.0045), n, {0.014, 0.014, 0.0016}), s, {.rows = 3, .cols = 10});
+      else ball(c.m("gem"), facing(P(0, 0, 0.004), n, {0.0155, 0.0155, 0.0095}), s, {.rows = 4, .cols = 6});
+      if (c.ragged()) return;
+      // beads threaded on the cord either side
+      for (const int side : {1, -1}) {
+        for (int i = 0; i < 2; i++) {
+          const Vec3& b = l.pts[l.low + side * (4 + 2 * i)];
+          ball(c.m("beads"), Mat4().makeScale(0.0062, 0.0062, 0.0062).setPosition(b), hangs(c, b), {.rows = 4, .cols = 6});
+        }
+      }
+    },
+  });
+
+  registerPart({
+    .id = "chain",
+    .slot = "neck",
+    .filed = filed("ancient medieval-sail"),
+    .label = "Chain of office",
+    .channels = {
+      {"main", {.label = "Links", .color = "#c9a44a", .kind = "metal"}},
+      {"plate", {.label = "Seal", .color = "#dcc06a", .kind = "metal"}},
+      {"gem", {.label = "Enamel", .color = "#8a2030", .kind = "plastic"}},
+      {"ink", INK},
+    },
+    .build = [](Ctx& c) {
+      // worn wide and low: pinned on the shoulders over whatever collar there is, and in a bow down to the breastbone and between the shoulder blades
+      const Loop l = loop(c, {.low = c.d.shoulderY - 0.085, .r = 0.0045, .heavy = 10, .n = 48, .pin = 0.6 * c.d.shX});
+      const int N = static_cast<int>(l.pts.size());
+      const auto skinOf = [&](const Vec3& p) { return hangs(c, p); };
+      // the fine chain the plaques are linked by, which shows where one is lost
+      sweep(c.m("main"), l.pts, 0.0021, skinOf, {.closed = true, .cols = 4});
+      // links laid at even steps along it, starting either side of the seal
+      List<double> len{0};
+      for (int i = 1; i <= N; i++) len.push_back(len[i - 1] + l.pts[i % N].distanceTo(l.pts[i - 1]));
+      const double around = len[N];
+      struct Place { Pt q; Vec3 tan; };
+      const auto at = [&](double d) {
+        const double dd = mod(mod(d, around) + around, around);
+        int i = 0;
+        while (len[i + 1] < dd) i++;
+        const int j = (i + 1) % N;
+        const double f = (dd - len[i]) / max(1e-6, len[i + 1] - len[i]);
+        return Place{{l.pts[i].clone().lerp(l.pts[j], f), l.out[i].clone().lerp(l.out[j], f).normalize()}, l.pts[j].clone().sub(l.pts[i]).normalize()};
+      };
+      // (the front, where the seal hangs)
+      const double d0 = len[l.low];
+      const int count = 2 * toInt(round(around / 0.044));
+      const double step = around / count;
+      for (int k = 0; k < count; k++) {
+        const Place link = at(d0 + (k + 0.5) * step);
+        const Pt& q = link.q;
+        const Skin s = skinOf(q.p);
+        if (k % 2) ball(c.m("main"), facing(q.p.clone().addScaledVector(q.n, 0.002), q.n, {0.0074, 0.0074, 0.0052}), s, {.rows = 3, .cols = 6});
+        else if (!(c.torn() && k % 10 == 4) && !(c.ragged() && k % 14 == 8)) slab(c.m("main"), q, link.tan, 0.0205, 0.0245, 0.0052, s, {.square = 0.84, .rows = 3, .cols = 6});
+      }
+      // the seal: a heavy disc with bosses round its rim, an enamelled field and a star on it
+      const Pt low = at(d0).q;
+      const Skin s = skinOf(low.p);
+      const Drop h = drop(c, low.p, 0.08, 0.006);
+      const Vec3& n = h.n;
+      const Vec3 cen = low.p.clone().addScaledVector(h.down, 0.044);
+      const Mat4 M = facing(cen, n);
+      const auto P = [&](double x, double y, double z = 0) { return Vec3(x, y, z).applyMatrix4(M); };
+      sweep(c.m("plate"), {low.p.clone().addScaledVector(low.n, 0.002), P(0, 0.032, 0.001)}, 0.0038, s, {.cols = 5, .caps = true});
+      ball(c.m("plate"), facing(cen, n, {0.036, 0.036, 0.0062}), s, {.rows = 4, .cols = 16});
+      for (int i = 0; i < 8; i++) {
+        if (c.ragged() && (i == 2 || i == 5)) continue;
+        const double a = ((i + 0.5) / 8) * TAU;
+        ball(c.m("plate"), facing(P(cos(a) * 0.033, sin(a) * 0.033, 0.0038), n, {0.0066, 0.0066, 0.0046}), s, {.rows = 3, .cols = 6});
+      }
+      if (c.torn()) {
+        // the enamel has gone from its bed
+        ball(c.m("ink"), facing(P(0, 0, 0.0052), n, {0.024, 0.024, 0.0014}), s, {.rows = 3, .cols = 12});
+        return;
+      }
+      ball(c.m("gem"), facing(P(0, 0, 0.005), n, {0.025, 0.025, 0.0038}), s, {.rows = 3, .cols = 12});
+      for (const double a : {0.0, 0.5}) ball(c.m("plate"), facing(P(0, 0, 0.0078), n).multiply(xf({0, 0, 0}, {0, 0, a * PI}, {0.0195, 0.0054, 0.0028})), s, {.rows = 3, .cols = 6, .warp = [](Vec3& q) { q.y *= 1 - 0.85 * abs(q.x); }});
+    },
+  });
+
+  registerPart({
+    .id = "jabot",
+    .slot = "neck",
+    .filed = filed("sail europe"),
+    .label = "Lace jabot",
+    .channels = {
+      {"main", {.label = "Lace", .color = "#f2ecdc"}},
+      {"band", {.label = "Neck band", .color = "#e3dac4"}},
+      {"pin", {.label = "Pin", .color = "#c9a44a", .kind = "metal"}},
+      {"gem", {.label = "Stone", .color = "#b02a3a", .kind = "plastic"}},
+      {"ink", INK},
+    },
+    .build = [](Ctx& c) {
+      const Tube& t = c.t.torso;
+      const double L = t.length;
+      const bool lowneck = c.has("top", "lowneck"), torn = c.torn();
+      const double g = max(frontLayer(c), topLayer(c) * (lowneck ? 0 : 1)) + 0.003;
+      // a band wound twice round the neck
+      band(c, "band", "torso", t.m("neckBase", 0.004), t.m("neckBase", 0.036), (lowneck || !c.wears("top") ? 0.002 : topLayer(c)) + 0.002, 0.004);
+      // tiers of gathered lace falling down the chest, each over the one below
+      const int tiers = torn ? 1 : c.ragged() ? 2 : 3;
+      for (int i = tiers - 1; i >= 0; i--) {
+        const double top = t.m("neckBase", 0.012 - 0.043 * i), len = (0.062 + 0.006 * i) / L, w = 0.3 - 0.035 * i;
+        const auto frill = [=](double th) { return 0.5 + 0.5 * cos((th - FRONT) * (30 - 3 * i) + i * 1.3); };
+        c.loft("main", "torso", {
+          .from = [=](double th) { return top - len * (1 - 0.3 * pow(abs(th - FRONT) / w, 2) + 0.05 * frill(th) + (torn ? 0.2 * noise1(th * 23) : 0)); },
+          .to = top,
+          .cols = 28,
+          .steps = 5,
+          .theta = V2{FRONT - w, FRONT + w},
+          .offset = [=](double k, double th) { return g + 0.004 + 0.0065 * (2 - i) * 0.5 + (0.004 + 0.011 * (1 - k)) * frill(th) * (1 - 0.6 * k) + 0.004 * (1 - k); },
+          .lipStart = 0.002,
+        });
+        // the gathers, inked
+        for (const double dth : {-0.62, -0.3, 0.0, 0.3, 0.62}) {
+          const double th = FRONT + dth * w;
+          strokes(c, "ink", t, g + 0.0115 + 0.0033 * (2 - i), {{top - len * 0.25, top - len * 0.8, th, th + dth * 0.03}}, {.width = 0.0011});
+        }
+      }
+      if (torn) return;
+      const Pt at = chestAt(c, t.m("neckBase", 0.004), FRONT, g + 0.017);
+      const Skin s = skinAt(t, t.m("neckBase"));
+      ball(c.m("pin"), facing(at.p, at.n, {0.0125, 0.0155, 0.005}), s, {.rows = 4, .cols = 10});
+      ball(c.m("gem"), facing(at.p.clone().addScaledVector(at.n, 0.003), at.n, {0.0075, 0.0098, 0.0052}), s, {.rows = 4, .cols = 6});
+    },
+  });
+
+  registerPart({
+    .id = "gorget",
+    .slot = "neck",
+    .filed = filed("renaissance sail europe"),
+    .label = "Gorget",
+    .channels = {
+      {"main", {.label = "Plate", .color = "#8d9299", .kind = "metal"}},
+      {"trim", {.label = "Rolled edges", .color = "#b08d45", .kind = "metal"}},
+      {"rivets", {.label = "Rivets", .color = "#d6d2c4", .kind = "metal"}},
+      {"ink", INK},
+    },
+    .build = [](Ctx& c) {
+      const Tube* t = &c.t.torso;
+      const double L = t->length, g = topGap(c) + 0.007;
+      const ShoulderClear clear = shoulderClear(c, g);
+      // a plate collar: low over the breastbone and the nape, high under the chin
+      const auto lower = [=](double th) { return t->m("neckBase", -0.036 - 0.04 * pow(abs(sin(th)), 2.4)); };
+      const double upper = t->m("neckMid", 0.012);
+      const auto off = [=, ragged = c.ragged()](double k, double th) { return lerp(g, 0.011, smoothstep(0.15, 0.75, k)) + 0.004 * pow(max(0, sin(th)), 8) * (1 - k) + (ragged ? -0.004 * exp(-pow(angDiff(th, FRONT + 0.5) / 0.14, 2) - pow((k - 0.35) / 0.2, 2)) : 0); };
+      c.loft("main", "torso", {.from = lower, .to = upper, .cols = 30, .steps = 9, .offset = off, .warp = [=](Vec3& p) { clear(p); }});
+      // rolled edges top and bottom, and a lame line between collar and yoke
+      piping(c, "trim", *t, [&](double f) { return V2{upper, f * TAU}; }, 0.0115, 0.0048, 30, 6);
+      if (!c.torn()) piping(c, "trim", *t, [&](double f) { return V2{lower(f * TAU) + 0.002 / L, f * TAU}; }, g + 0.001, 0.0048, 36, 6);
+      piping(c, "ink", *t, [&](double f) { return V2{lerp(lower(f * TAU), upper, 0.52), f * TAU}; }, lerp(g, 0.011, 0.5) + 0.0036, 0.0012, 30, 3);
+      const int n = c.torn() ? 5 : 8;
+      for (int i = 0; i < n; i++) {
+        const double th = FRONT + ((i + 0.5) / 8 - 0.5) * TAU, tt = lerp(lower(th), upper, 0.22);
+        Vec3 p, normal;
+        t->surf(tt, th, p, normal);
+        p.addScaledVector(normal, off(0.22, th) + 0.0015);
+        clear(p);
+        stud(c.m("rivets"), p, normal, 0.0048, skinAt(*t, tt), 0.003);
+      }
+      // a cut across the plate
+      if (c.torn()) strokes(c, "ink", *t, g + 0.004, {{lerp(lower(FRONT - 0.5), upper, 0.15), lerp(lower(FRONT - 0.3), upper, 0.6), FRONT - 0.62, FRONT - 0.2}}, {.width = 0.0019});
+    },
+  });
+
+  registerPart({
+    .id = "torc",
+    .slot = "neck",
+    .filed = filed("ancient | medieval norse"),
+    .label = "Torc",
+    .channels = {
+      {"main", {.label = "Twisted ring", .color = "#c9a44a", .kind = "metal"}},
+      {"ends", {.label = "Terminals", .color = "#e0c060", .kind = "metal"}},
+      {"gem", {.label = "Inlay", .color = "#2a6a8a", .kind = "plastic"}},
+    },
+    .build = [](Ctx& c) {
+      const Tube& t = c.t.torso;
+      constexpr double r = 0.0068;
+      const bool lowneck = c.has("top", "lowneck"), bare = !c.wears("top") || lowneck || c.has("top", "open");
+      const double gB = (bare ? 0.002 : topLayer(c)) + r, gF = (c.wears("top") && !lowneck ? frontLayer(c) : 0.002) + r;
+      // a heavy ring of twisted rods, open at the throat; it rests on the collar bones
+      constexpr double open = 0.3;
+      constexpr int n = 28;
+      const double lost = c.torn() ? 0.1 : 0;
+      List<Vec3> pts;
+      List<Skin> skins;
+      for (int i = 0; i <= n; i++) {
+        const double th = FRONT + lerp(open, TAU - open - lost * TAU, double(i) / n);
+        const double front = pow(max(0, cos(th - FRONT)), 2);
+        const double tt = t.m("neckBase", 0.006 - 0.02 * front);
+        pts.push_back(chestAt(c, tt, th, lerp(gB, gF, smoothstep(0.1, 0.6, front))).p);
+        skins.push_back(skinAt(t, tt));
+      }
+      sweep(c.m("main"), pts, [&](double f) { return r * (1 + 0.16 * sin(f * 150)); }, [&](const Vec3&, double f) { return skins[toInt(round(f * n))]; }, {.cols = 7});
+      for (const int i : {0, n}) {
+        // the terminals; a ragged one has lost the second
+        if (c.ragged() && i == n) continue;
+        const Vec3 dir = pts[i].clone().sub(pts[i == 0 ? 1 : n - 1]).normalize();
+        const Vec3 p = pts[i].clone().addScaledVector(dir, 0.008);
+        ball(c.m("ends"), facing(p, dir, {0.0125, 0.0125, 0.0115}), skins[i], {.rows = 5, .cols = 8});
+        ball(c.m("gem"), facing(p.clone().addScaledVector(dir, 0.0085), dir, {0.0066, 0.0066, 0.0045}), skins[i], {.rows = 3, .cols = 6});
+        sweep(c.m("ends"), {pts[i].clone().addScaledVector(dir, -0.012), pts[i].clone().addScaledVector(dir, -0.004)}, r * 1.3, skins[i], {.cols = 7});
+      }
+    },
+  });
+}
+
+// ---- cape and belts --------------------------------------------------------------------
+
+void overTheShoulders() {
+  registerPart({
+    .id = "furcloak",
+    .slot = "cape",
+    .filed = filed("prehistoric | medieval renaissance norse steppe"),
+    .label = "Fur-collared cloak",
+    .channels = {
+      {"main", {.label = "Wool", .color = "#3d4a3a"}},
+      {"lining", {.label = "Lining", .color = "#2a2622"}},
+      {"fur", {.label = "Fur collar", .color = "#6b5a48", .kind = "fur"}},
+      {"clasp", {.label = "Clasps & chain", .color = "#b5ad98", .kind = "metal"}},
+      {"ink", INK},
+    },
+    .build = [](Ctx& c) {
+      const Tube& t = c.t.torso;
+      const double L = t.length;
+      Fn<double(double)> hem;
+      if (c.torn()) hem = [](double a) { return 0.72 + 0.2 * noise1(a * 7 + 3) + 0.1 * noise1(a * 23); };
+      else if (c.ragged()) hem = [](double a) { return 0.95 + 0.05 * noise1(a * 19); };
+      const Cloak k = cloak(c, "main", "lining", {.hemY = c.d.ankleY + c.d.legL * 0.32, .hemW = 0.36, .folds = 3, .foldDepth = 0.03, .lean = 0.085, .hemFn = hem, .ink = "ink"});
+      // a shaggy pelt lies round the shoulders, deepest at the back
+      const auto pile = [](double th, double kk) { return 0.027 + 0.01 * noise1(th * 9 + kk * 5) + 0.006 * noise1(th * 31); };
+      c.loft("fur", "torso", {
+        .from = [=, edge = k.edge](double th) { return edge(th) - (0.022 + 0.02 * max(0, -sin(th))) / L; },
+        .to = t.m("neckBase", 0.022),
+        .cols = 30,
+        .steps = 7,
+        .warp = [=, yoke = k.yoke](Vec3& p, double kk, double th, double tt) { p = yoke(tt, th, pile(th, kk) * pow(max(0, sin(PI * kk)), 0.45) - 0.004); },
+      });
+      // tufts along its lower edge
+      for (int i = 0; i < 22; i++) {
+        if (c.torn() && i % 4 == 1) continue;
+        const double th = (i / 22.0) * TAU + 0.1, tt = k.edge(th) - (0.014 + 0.02 * max(0, -sin(th))) / L;
+        const Vec3 a = k.yoke(tt, th, 0.014), b = k.yoke(tt - 0.03 / L, th + 0.05, 0.004);
+        sweep(c.m("fur"), {a, a.clone().lerp(b, 0.6), b}, [](double f) { return 0.012 * (1 - 0.8 * f); }, skinAt(t, tt), {.cols = 5, .caps = true});
+      }
+      // two round clasps on the chest and a chain between them
+      const Skin& chest = c.rigid(Chest);
+      List<Vec3> ends;
+      for (const double s : {1, -1}) {
+        const double th = FRONT + s * 0.5, tt = k.edge(th) + 0.004 / L;
+        const Vec3 p = k.yoke(tt, th, 0.03);
+        Vec3 on, n;
+        t.surf(tt, th, on, n);
+        ball(c.m("clasp"), facing(p, n, {0.019, 0.019, 0.007}), chest, {.rows = 4, .cols = 10});
+        ends.push_back(p.clone().addScaledVector(n, 0.004));
+      }
+      if (c.torn()) return;
+      const Vec3 mid = ends[0].clone().lerp(ends[1], 0.5).add(Vec3(0, -0.022, 0.012)), sag(0, -0.006, 0);
+      sweep(c.m("clasp"), {ends[0], ends[0].clone().lerp(mid, 0.6).add(sag), mid, ends[1].clone().lerp(mid, 0.6).add(sag), ends[1]}, [](double f) { return 0.0036 + 0.001 * sin(f * 60); }, chest, {.cols = 5});
+    },
+  });
+
+  registerPart({
+    .id = "shawl",
+    .slot = "cape",
+    .filed = filed("ancient medieval-modern wasteland"),
+    .label = "Shawl",
+    .frame = "feminine",
+    .channels = {{"main", {.label = "Wool", .color = "#8a4a3c", .kind = "knit"}}, {"trim", {.label = "Border & fringe", .color = "#d9c9a3", .kind = "knit"}}, {"ink", INK}},
+    .build = [](Ctx& c) {
+      const Tube& t = c.t.torso;
+      const double L = t.length;
+      const bool ragged = c.ragged(), torn = c.torn();
+      // a square folded cornerwise: round the shoulders, a point down the back, the ends knotted on the breast
+      const auto cut = [=](double a) { return 1 - 0.8 * pow(abs(a), 1.15) - (torn ? 0.16 * smoothstep(0.1, 0.6, a) : 0) - (ragged ? 0.03 * noise1(a * 9 + 2) : 0); };
+      const Cloak k = cloak(c, "main", "main", {.hemY = c.d.hipY + 0.1, .hemW = 0.21, .folds = 2, .foldDepth = 0.01, .lean = 0.03, .hemFn = cut, .cols = 22, .ink = "ink", .noYoke = true});
+      const auto skinOf = [byHeight = capeSkin(c)](const Vec3& p) { return byHeight(p.y); };
+      // a woven border inside the two edges, and the fringe hanging from them
+      sheet(c.m("trim"), 2, c.n(32), [&](double u, double v, Vec3& out) { out = k.point(u * 1.9 - 0.95, lerp(0.8, 0.9, v), -0.0014); }, skinOf, Vec3(0, 0, -1));
+      const int N = ragged ? 11 : 17;
+      for (int i = 0; i < N; i++) {
+        const double a = lerp(-0.92, 0.92, double(i) / (N - 1));
+        if (torn && a > 0.1 && a < 0.6) continue;
+        const Vec3 p0 = k.point(a, 0.985, -0.001);
+        const double len = 0.03 + 0.008 * noise1(i * 3.7);
+        sweep(c.m("trim"), {p0, p0.clone().add(Vec3(0.002 * sin(i * 2.3), -len * 0.55, -0.002)), p0.clone().add(Vec3(0.004 * sin(i * 2.3), -len, 0))}, [](double f) { return 0.0032 * (1 - 0.5 * f); }, skinOf, {.cols = 4, .caps = true});
+      }
+      // it lies round the neck and over the point of each shoulder, a little way down the arm
+      const Drape dr = drape(c, k.gap + 0.0015, max(k.gap, armGapH(c) + 0.004) + 0.001, 0.1);
+      const auto reach = [=](double phi) { return 0.13 + 0.075 * smoothstep(0.45, 0.95, abs(cos(phi))) + 0.025 * near(phi, BACK, 1.2) - 0.02 * near(phi, FRONT, 0.7) + (ragged ? 0.014 * noise1(phi * 9) : 0); };
+      drapeSheet(c, "main", dr, [](double) { return 0.0; }, reach, [](double phi, double v) { return 0.0022 * sin(v * 9 + 1.5 * cos(phi * 2)) * v; }, {.rows = 11, .cols = 72});
+      // the two ends come down over the collarbones to a knot, and hang a hand's length below it
+      const double tK = t.m("chest", 0.075), gap = k.gap + 0.002;
+      for (const double sgn : {1, -1}) strip(c, "main", [=](double f) { return FRONT + sgn * lerp(0.62, 0.05, pow(f, 0.8)); }, k.edge(FRONT + sgn * 0.62) + 0.01 / L, tK, gap, [](double f) { return lerp(0.1, 0.05, f); }, 0.006);
+      Vec3 p, n;
+      t.surf(tK, FRONT, p, n);
+      ball(c.m("main"), xf({p.x + n.x * (gap + 0.012), p.y + n.y * (gap + 0.012), p.z + n.z * (gap + 0.012)}, {0, 0, 0}, {0.024, 0.018, 0.014}), c.rigid(Chest), {.rows = 6, .cols = 10});
+      const double hang = torn ? 0.06 : 0.115;
+      for (const double sgn : {1, -1}) {
+        const double t1 = tK - (hang * (sgn > 0 ? 1 : 0.86)) / L;
+        const Fallen l = hangStrip(c, "main", [=](double f) { return FRONT + sgn * (0.035 + 0.075 * f); }, tK - 0.004 / L, t1, gap + 0.005, [](double f) { return 0.036 + 0.026 * f; }, 0.005);
+        fringe(c, "trim", l, (tK - t1) * L, ragged ? 2 : 5, 0.031, 0.026);
+      }
+    },
+  });
+}
+
+void roundTheWaist() {
+  registerPart({
+    .id = "sash",
+    .slot = "belt",
+    .filed = filed("ancient medieval-steam"),
+    .label = "Sash",
+    .channels = {{"main", {.label = "Cloth", .color = "#a8322a"}}, {"trim", {.label = "Fringe", .color = "#e0b84a"}}, {"ink", INK}},
+    .build = [](Ctx& c) {
+      const BeltAt at = belt(c, "main", {.y = c.d.hipY + 0.088, .width = 0.092, .thick = 0.0065, .extra = 0.002});
+      // the folds of a long cloth wound twice round: the first and the second end where the other covers them
+      struct Fold { double dy; int from, to; };
+      for (const Fold& fold : {Fold{0.022, 0, 30}, Fold{-0.004, 6, 41}, Fold{-0.026, 0, 41}}) {
+        const auto lie = [&](int i) {
+          const double th = (i / 40.0) * TAU;
+          return at(th, 0.0006, fold.dy + 0.007 * sin(th * 2 + fold.dy * 90)).p;
+        };
+        List<Vec3> pts;
+        for (int i = fold.from; i < fold.to; i++) pts.push_back(lie(i));
+        sweep(c.m("ink"), pts, 0.0011, hipSkin(c, lie(0)), {.cols = 3});
+      }
+      // knotted on the left hip, the two ends hanging down the thigh
+      constexpr double th = 28 * DEG;
+      const Pt k = at(th, 0.006, 0);
+      const Skin& hips = c.rigid(Hips);
+      ball(c.m("main"), facing(k.p, k.n, {0.03, 0.034, 0.02}), hips, {.rows = 6, .cols = 10, .warp = [](Vec3& q) { q.x *= 1 + 0.25 * sin(q.y * 4); }});
+      sweep(c.m("ink"), {at(th - 0.1, 0.022, 0.016).p, at(th, 0.027, -0.002).p, at(th + 0.1, 0.022, -0.018).p}, 0.0012, hips, {.cols = 3});
+      const auto sk = belted(c, LeftBelt, k.p.y - 0.02, 0.05);
+      const bool skirted = c.has("top", "skirted");
+      for (const bool second : {false, true}) {
+        if (c.torn() && second) continue;
+        const double len = (second ? 0.2 : 0.27) * (c.ragged() && !second ? 0.8 : 1), dth = second ? 0.13 : -0.1;
+        const Pt top = at(th + dth * 0.3, 0.008, -0.022);
+        const Vec3 out = top.n.clone().setY(0).normalize(), side = Vec3().crossVectors(Y, out).normalize();
+        const auto P = [&](double f) { return overSkirts(c, top.p.clone().add(Vec3(0, -len * f, 0)).addScaledVector(side, (second ? -1 : 1) * 0.03 * f).addScaledVector(out, 0.012 * sin(f * 2.4) + (skirted ? 0.015 * f : 0)), 0.006 + 0.006 * f); };
+        sweep(c.m("main"), {P(0), P(0.25), P(0.5), P(0.75), P(1)}, [](double f) { return Girth(0.024 + 0.012 * f, 0.004); }, sk, {.cols = 6, .up = side});
+        const auto crease = [&](double f) { return P(f).addScaledVector(out, 0.0045); };
+        sweep(c.m("ink"), {crease(0.1), crease(0.4), crease(0.8)}, 0.001, sk, {.cols = 3});
+        if (c.ragged()) continue;
+        // a fringed end
+        for (int j = 0; j < 6; j++) {
+          const Vec3 e = P(1).addScaledVector(side, lerp(-0.03, 0.03, j / 5.0));
+          sweep(c.m("trim"), {e, e.clone().add(Vec3(0.002 * cos(j * 2), -0.03, 0))}, 0.0028, sk, {.cols = 4, .caps = true});
+        }
+      }
+    },
+  });
+
+  registerPart({
+    .id = "swordbelt",
+    .slot = "belt",
+    .filed = filed("ancient medieval-steam"),
+    .label = "Ring belt",
+    .channels = {
+      {"main", {.label = "Belt", .color = "#4a3020", .kind = "leather"}},
+      {"edge", {.label = "Tooled edges", .color = "#2e1f15", .kind = "leather"}},
+      {"metal", {.label = "Ring & studs", .color = "#b5ad98", .kind = "metal"}},
+      {"ink", INK},
+    },
+    .build = [](Ctx& c) {
+      constexpr double W = 0.058;
+      const BeltAt at = belt(c, "main", {.y = c.d.hipY + 0.074, .width = W, .thick = 0.0055});
+      const Skin& hips = c.rigid(Hips);
+      // tooled borders
+      for (const double dy : {W / 2 - 0.006, -W / 2 + 0.006}) {
+        List<Vec3> pts;
+        for (int i = 0; i < 40; i++) pts.push_back(at((i / 40.0) * TAU, 0.0002, dy).p);
+        sweep(c.m("edge"), pts, 0.003, [&](const Vec3& p) { return hipSkin(c, p); }, {.closed = true, .cols = 4});
+      }
+      // a big ring for a buckle: the belt end is passed through, knotted round itself and left to hang
+      const Pt f = at(FRONT, 0.004, 0);
+      const Mat4 M = facing(f.p, f.n);
+      const auto P = [&](double x, double y, double z) { return Vec3(x, y, z).applyMatrix4(M); };
+      List<Vec3> ring;
+      for (int i = 0; i < 16; i++) ring.push_back(P(cos((i / 16.0) * TAU) * 0.036, sin((i / 16.0) * TAU) * 0.036, 0.002));
+      sweep(c.m("metal"), ring, 0.0062, hips, {.closed = true, .cols = 6});
+      sweep(c.m("main"), {P(0.05, 0, 0.002), P(0.03, 0.004, 0.009), P(0.008, 0.01, 0.012), P(-0.006, 0, 0.014)}, Girth(0.019, 0.0032), hips, {.cols = 5, .up = Vec3(0, 1, 0)});
+      const double len = c.torn() ? 0.07 : 0.2, lean = c.has("top", "skirted") ? 0.02 : 0.006;
+      const auto sk = belted(c, BeltFront, f.p.y - 0.01, 0.04);
+      sweep(c.m("main"), {P(-0.006, 0.012, 0.013), P(-0.01, -0.03, 0.016), overSkirts(c, P(-0.006, -len * 0.5, 0.012 + lean * 0.5), 0.005), overSkirts(c, P(0, -len, 0.008 + lean), 0.005)}, [](double u) { return Girth(0.019 * (1 - 0.25 * smoothstep(0.85, 1, u)), 0.0032); }, sk, {.cols = 5, .caps = true, .up = Vec3(1, 0, 0).transformDirection(M)});
+      if (!c.torn()) ball(c.m("metal"), facing(overSkirts(c, P(0, -len + 0.012, 0.012 + lean), 0.009), f.n, {0.012, 0.016, 0.004}), sk, {.rows = 4, .cols = 8});
+      // studs round the rest
+      constexpr int n = 12;
+      for (int i = 0; i < n; i++) {
+        if (c.ragged() && (i == 3 || i == 8 || i == 9)) continue;
+        const Pt p = at(FRONT + 0.5 + ((i + 0.5) / n) * (TAU - 1), 0.0005, 0);
+        stud(c.m("metal"), p.p, p.n, 0.0062, hipSkin(c, p.p), 0.004);
+      }
+    },
+  });
+}
+
+// ---- harness, arms and legs ------------------------------------------------------------
+
+void strappedOn() {
+  registerPart({
+    .id = "baldric",
+    .slot = "harness",
+    .filed = filed("ancient renaissance sail"),
+    .label = "Baldric",
+    .channels = {
+      {"main", {.label = "Strap", .color = "#5a2e22", .kind = "leather"}},
+      {"edge", {.label = "Edges", .color = "#2e1f15", .kind = "leather"}},
+      {"metal", {.label = "Buckle & studs", .color = "#c9a44a", .kind = "metal"}},
+      {"ink", INK},
+    },
+    .build = [](Ctx& c) {
+      const double gap = topGap(c) + (c.has("cape") ? 0.016 : 0.004);
+      constexpr double HW = 0.034;
+      // right shoulder to left hip and round the back
+      constexpr double th0 = 172 * DEG;
+      const double yHi = c.d.shoulderY + 0.046, yLo = c.d.hipY + 0.11, yc = (yHi + yLo) / 2, A = (yHi - yLo) / 2;
+      const auto at = [&](double th, double off = 0) { return onTorso(c, th, yc + A * cos(th - th0), gap + off); };
+      List<Pt> pts;
+      constexpr int n = 44;
+      for (int i = 0; i < n; i++) pts.push_back(at((double(i) / n) * TAU));
+      const auto sk = torsoSkin(c);
+      ribbon(c.m("main"), pts, HW, 0.0042, sk, true);
+      // darker edges, a keeper and a big buckle on the chest
+      for (const double s : {1, -1}) {
+        List<Vec3> e;
+        for (int i = 0; i < n; i++) {
+          const Pt &a = pts[i], &b = pts[(i + 1) % n];
+          const Vec3 tan = b.p.clone().sub(a.p).normalize(), side = Vec3().crossVectors(a.n, tan).normalize();
+          e.push_back(a.p.clone().addScaledVector(side, s * (HW - 0.004)).addScaledVector(a.n, 0.0036));
+        }
+        sweep(c.m("edge"), e, 0.0034, sk, {.closed = true, .cols = 4});
+      }
+      const auto dirAt = [&](double th) { return at(th + 0.03).p.clone().sub(at(th - 0.03).p).normalize(); };
+      constexpr double bTh = FRONT + 0.2;
+      const Pt b = at(bTh, 0.004);
+      const Vec3 run = dirAt(bTh), side = Vec3().crossVectors(b.n, run).normalize();
+      const Mat4 M = Mat4().makeBasis(side, run, b.n).setPosition(b.p);
+      const auto P = [&](double x, double y, double z = 0) { return Vec3(x, y, z).applyMatrix4(M); };
+      constexpr double w = HW + 0.008;
+      sweep(c.m("metal"), {P(-w, -0.026, 0.002), P(w, -0.026, 0.002), P(w, 0.026, 0.002), P(-w, 0.026, 0.002)}, 0.0052, sk, {.closed = true, .cols = 5});
+      sweep(c.m("metal"), {P(0, -0.026, 0.004), P(0, 0.03, 0.007)}, 0.0034, sk, {.cols = 4, .caps = true});
+      sweep(c.m("edge"), {P(-w + 0.003, 0.05, 0.003), P(w - 0.003, 0.05, 0.003)}, Girth(0.008, 0.003), sk, {.cols = 4, .up = run});
+      // studs down the chest, and a pointed strap end
+      for (int i = 0; i < 5; i++) {
+        if (c.ragged() && (i == 1 || i == 3)) continue;
+        const Pt p = at(bTh - 0.32 - i * 0.2, 0.0042);
+        if (p.p.z > 0) stud(c.m("metal"), p.p, p.n, 0.0062, sk(p.p), 0.004);
+      }
+      if (!c.torn()) return;
+      // slashed halfway through, front and back
+      for (const double th : {FRONT - 0.5, FRONT + 3.3}) {
+        const Pt p = at(th, 0.0046);
+        const Vec3 t2 = dirAt(th), s2 = Vec3().crossVectors(p.n, t2).normalize();
+        sweep(c.m("ink"), {p.p.clone().addScaledVector(s2, HW), p.p.clone().addScaledVector(s2, HW * 0.2).addScaledVector(t2, 0.012), p.p.clone().addScaledVector(s2, -HW * 0.3).addScaledVector(t2, 0.006)}, [](double f) { return 0.0024 * (1 - 0.7 * f); }, sk, {.cols = 3, .caps = true});
+      }
+    },
+  });
+
+  registerPart({
+    .id = "vambraces",
+    .slot = "arms",
+    .filed = filed("ancient | medieval renaissance europe"),
+    .label = "Vambraces",
+    .channels = {
+      {"main", {.label = "Plate", .color = "#8d9299", .kind = "metal"}},
+      {"trim", {.label = "Edges", .color = "#b08d45", .kind = "metal"}},
+      {"strap", {.label = "Straps", .color = "#33261c", .kind = "leather"}},
+      {"rivets", {.label = "Rivets", .color = "#d6d2c4", .kind = "metal"}},
+      {"ink", INK},
+    },
+    .build = [](Ctx& c) {
+      const Tube& arm = c.t.armL;
+      const double AL = arm.length, g = armGapH(c, true), gUp = armGapH(c, false);
+      constexpr double BACKSIDE = 180 * DEG, mid = 135 * DEG, W = 1.75;
+      const double t0 = arm.m("elbow", 0.05), t1 = arm.m("wrist", -0.014);
+      // a gutter-shaped plate over the outside of the forearm, flared at the elbow end
+      const auto off = [=](double k, double th) {
+        const double x = angDiff(th, 90 * DEG + (BACKSIDE - 90 * DEG) * 0.5) / W;
+        return g + 0.005 + 0.006 * pow(max(0, 1 - x * x), 0.4) + 0.006 * smoothstep(0.2, 0, k) + 0.002 * smoothstep(0.85, 1, k);
+      };
+      c.sides([&](Side side, double sgn, auto) {
+        const Tube& tube = c.tube("arm", side);
+        c.loft("main", tube, {.from = t0, .to = t1, .rows = 22, .cols = 14, .theta = V2{mid - W, mid + W}, .offset = off, .lipStart = 0.005, .lipEnd = 0.004});
+        for (const double f : {0, 1}) piping(c, "trim", tube, [&](double u) { return V2{lerp(t0, t1, f), mid + lerp(-W, W, u)}; }, off(f, mid) - 0.002 + (f ? 0 : 0.001), 0.0042, 12, 5);
+        // a ridge along it, and two straps round the inside
+        strokes(c, "ink", tube, off(0.5, mid) + 0.0012, {{lerp(t0, t1, 0.1), lerp(t0, t1, 0.9), mid, mid}}, {.width = 0.0014, .taper = false});
+        for (const double f : {0.25, 0.75}) {
+          if (c.ragged() && f > 0.5 && sgn < 0) continue;
+          const double t = lerp(t0, t1, f), hw = 0.009 / AL;
+          c.loft("strap", tube, {.from = t - hw, .to = t + hw, .cols = 10, .steps = 3, .theta = V2{mid + W - 0.1, mid + TAU - W + 0.1}, .offset = [=](double k) { return g - 0.004 + 0.0026 * sin(PI * k); }});
+          rivets(c, "rivets", tube, t, {mid - W + 0.25, mid + W - 0.25}, off(f, mid - W + 0.25) + 0.001, 0.0042);
+        }
+        // a torn pair has lost the left elbow
+        if (c.torn() && sgn > 0) return;
+        // the elbow cop: a domed cap with a fan to guard the joint
+        const double te = arm.m("elbow", -0.004);
+        const Pt e = on(tube, te, BACKSIDE, max(g, gUp) + 0.004);
+        const Skin sk = skinAt(tube, arm.m("elbow", 0.03));
+        const Vec3 axis = on(tube, te + 0.03 / AL, BACKSIDE, 0).p.clone().sub(on(tube, te - 0.03 / AL, BACKSIDE, 0).p).normalize();
+        const Mat4 M = Mat4().makeBasis(Vec3().crossVectors(axis, e.n).normalize(), axis, e.n).setPosition(e.p);
+        ball(c.m("main"), M.clone().multiply(xf({0, 0, -0.012}, {0, 0, 0}, {0.043, 0.046, 0.03})), sk, {.rows = 6, .cols = 12, .warp = [](Vec3& q) { if (q.z < -0.2) q.z = -0.2; }});
+        ball(c.m("trim"), M.clone().multiply(xf({0, 0, 0.014}, {0, 0, 0}, {0.012, 0.012, 0.008})), sk, {.rows = 4, .cols = 8});
+        List<Vec3> rim;
+        for (int i = 0; i < 14; i++) rim.push_back(Vec3(cos((i / 14.0) * TAU) * 0.043, sin((i / 14.0) * TAU) * 0.046, -0.017).applyMatrix4(M));
+        sweep(c.m("trim"), rim, 0.0036, sk, {.closed = true, .cols = 4});
+      });
+    },
+  });
+
+  registerPart({
+    .id = "greaves",
+    .slot = "legs",
+    .filed = filed("ancient | medieval renaissance europe | medieval-sail eastasia"),
+    .label = "Greaves",
+    .channels = {
+      {"main", {.label = "Plate", .color = "#8d9299", .kind = "metal"}},
+      {"trim", {.label = "Edges", .color = "#b08d45", .kind = "metal"}},
+      {"strap", {.label = "Straps", .color = "#33261c", .kind = "leather"}},
+      {"rivets", {.label = "Rivets", .color = "#d6d2c4", .kind = "metal"}},
+      {"ink", INK},
+    },
+    .build = [](Ctx& c) {
+      const Tube& leg = c.t.legL;
+      const double LL = leg.length;
+      const PartDef* boots = c.wears("boots");
+      const bool tall = boots && (boots->id == "buckled" || boots->id == "wrapped");
+      const double g = shinGap(c) + (tall ? 0.004 : 0), knee = max(g, legGap(c, false));
+      constexpr double W = 1.5;
+      const double t0 = leg.m("knee", 0.07), t1 = leg.m("ankle", -0.05);
+      // shaped to the shin: a keel down the front, swelling over the calf, flared at the ankle
+      const auto off = [=](double k, double th) {
+        const double x = angDiff(th, FRONT) / W;
+        return g + 0.0045 + 0.0075 * pow(max(0, 1 - x * x), 0.35) + 0.004 * max(0, 1 - abs(x) * 5) + 0.004 * smoothstep(0.1, 0, k) + 0.004 * smoothstep(0.86, 1, k);
+      };
+      c.sides([&](Side side, double sgn, auto) {
+        const Tube& tube = c.tube("leg", side);
+        c.loft("main", tube, {.from = t0, .to = t1, .rows = 26, .cols = 14, .theta = V2{FRONT - W, FRONT + W}, .offset = off, .lipStart = 0.006, .lipEnd = 0.005});
+        for (const double f : {0, 1}) piping(c, "trim", tube, [&](double u) { return V2{lerp(t0, t1, f), FRONT + lerp(-W, W, u)}; }, off(f, FRONT + W) - 0.001, 0.0046, 12, 5);
+        for (const double f : {0.22, 0.76}) {
+          if (c.ragged() && f > 0.5 && sgn > 0) continue;
+          const double t = lerp(t0, t1, f);
+          strap(c, "strap", tube, t - 0.011 / LL, t + 0.011 / LL, g, 0.0034);
+          rivets(c, "rivets", tube, t, {FRONT - W + 0.3, FRONT + W - 0.3}, off(f, FRONT - W + 0.3) + 0.001, 0.0046);
+        }
+        if (c.ragged()) strokes(c, "ink", tube, off(0.45, FRONT - 0.3) + 0.001, {{lerp(t0, t1, 0.35), lerp(t0, t1, 0.5), FRONT - 0.5 * sgn, FRONT - 0.2 * sgn}, {lerp(t0, t1, 0.44), lerp(t0, t1, 0.56), FRONT - 0.1 * sgn, FRONT - 0.32 * sgn}}, {.width = 0.0016});
+        // a torn pair has lost the right knee
+        if (c.torn() && sgn < 0) return;
+        // the knee cop, with a wing on the outside
+        const double tk = leg.m("knee", 0);
+        const Pt e = on(tube, tk, FRONT, knee + 0.004);
+        const Skin sk = skinAt(tube, leg.m("knee", 0.03));
+        const Mat4 M = facing(e.p, e.n);
+        ball(c.m("main"), M.clone().multiply(xf({0, 0.004, -0.02}, {0, 0, 0}, {0.052, 0.06, 0.04})), sk, {.rows = 6, .cols = 12, .warp = [](Vec3& q) { if (q.z < -0.1) q.z = -0.1; }});
+        List<Vec3> trim;
+        for (const auto& [x, z] : {V2{-0.9, 0.03}, V2{-0.5, 0.008}, V2{0, 0}, V2{0.5, 0.008}, V2{0.9, 0.03}}) trim.push_back(Vec3(x * 0.052, 0.004, 0.02 - z).applyMatrix4(M));
+        sweep(c.m("trim"), trim, 0.004, sk, {.cols = 4, .caps = true});
+        ball(c.m("main"), M.clone().multiply(xf({sgn * 0.052, 0.004, -0.03}, {0, sgn * 1.1, 0}, {0.03, 0.036, 0.006})), sk, {.rows = 4, .cols = 10});
+        const double hw = 0.009 / LL;
+        c.loft("strap", tube, {.from = tk - hw, .to = tk + hw, .cols = 12, .steps = 3, .theta = V2{FRONT + 1.2, FRONT + TAU - 1.2}, .offset = [=](double k) { return knee + 0.002 + 0.0026 * sin(PI * k); }});
+      });
+    },
+  });
+}
+
+// ---- presets ---------------------------------------------------------------------------
+
+/** A part in colours of its own. */
+PartChoice dyed(const char* id, Named<Str> colors) { return PartSelection{.id = id, .colors = std::move(colors)}; }
+
+void bring() {
+  onTheBody();
+  onTheLegs();
+  onTheFeet();
+  onTheHead();
+  onTheFace();
+  onTheShoulders();
+  onTheHip();
+  onTheBack();
+  roundTheNeck();
+  overTheShoulders();
+  roundTheWaist();
+  strappedOn();
+}
+
 }  // namespace
+
+/** Original characters dressed from this file, mixed with the base catalogue. */
+const Named<FlexoidConfig>& HISTORIC_PRESETS() {
+  static const Named<FlexoidConfig> all{
+    // knows forty songs, thirty of them about the same girl, and is owed supper in every inn on the road
+    {"Minstrel", {
+      .build = "slight",
+      .features = "long",
+      .body = {{"height", 1.76}, {"shoulders", 0.95}, {"waist", 0.92}, {"legs", 1.03}},
+      .colors = {{"skin", "#e8c3a2"}, {"hair", "#3a2416"}, {"eyes", "#3f6a8a"}},
+      .face = {.mouth = "smile", .brows = "thin", .lines = "none"},
+      .parts = {
+        {"hair", "long"},
+        {"hat", dyed("feathered", {{"main", "#7a2a3a"}, {"feather", "#e6d9b0"}})},
+        {"top", dyed("doublet", {{"main", "#7a2a3a"}, {"slash", "#d9b24a"}})},
+        {"bottom", dyed("hose", {{"left", "#d9b24a"}, {"right", "#7a2a3a"}})},
+        {"boots", "lowshoes"},
+        {"back", "lute"},
+      },
+    }},
+    // a forester who lives in what he made himself
+    {"Woodsman", {
+      .features = "square",
+      .body = {{"height", 1.8}, {"shoulders", 1.04}, {"chest", 1.0}, {"waist", 0.94}, {"arms", 1.05}, {"legs", 1.02}, {"jaw", 1.02}, {"noseSize", 1.1}},
+      .colors = {{"skin", "#d39c75"}, {"hair", "#7a4a26"}, {"eyes", "#4f7a4a"}},
+      .face = {.mouth = "neutral", .brows = "thick", .eyes = "narrow", .stubble = "light", .lines = "light"},
+      .parts = {
+        {"hair", "short"},
+        {"beard", "chops"},
+        {"hat", dyed("feathered", {{"main", "#4a5f33"}, {"feather", "#c9772a"}})},
+        {"top", dyed("peasant", {{"main", "#d6cbb0"}, {"jerkin", "#5a4a2c"}, {"cord", "#8a7448"}})},
+        {"bottom", dyed("hose", {{"left", "#5a4a32"}, {"right", "#3f5a3a"}, {"lace", "#d6cbb0"}})},
+        {"boots", dyed("wrapped", {{"main", "#8a7a5c"}, {"cord", "#3a2a1c"}})},
+        {"gloves", dyed("fingerless", {{"main", "#4a3524"}})},
+        {"back", dyed("bow", {{"main", "#9a6a34"}})},
+        {"belt", dyed("swordbelt", {{"main", "#3f2c1e"}, {"metal", "#a8905e"}})},
+        {"hip", dyed("pouches", {{"purse", "#4f5f3a"}})},
+        {"neck", dyed("torc", {{"main", "#8a6a3a"}, {"ends", "#b08d45"}, {"gem", "#3f6a3a"}})},
+        {"arms", "wraps"},
+      },
+      .condition = "worn",
+    }},
+    // a town's hired spear, in the town's colours
+    {"Footman", {
+      .features = "round",
+      .body = {{"height", 1.88}, {"shoulders", 1.16}, {"chest", 1.14}, {"waist", 1.04}, {"belly", 0.2}, {"arms", 1.18}, {"legs", 1.12}, {"jaw", 1.14}, {"hands", 1.08}},
+      .colors = {{"skin", "#e8b592"}, {"hair", "#3a2618"}, {"eyes", "#3d6b8c"}},
+      .face = {.mouth = "frown", .brows = "angry", .eyes = "narrow", .stubble = "heavy", .lines = "heavy"},
+      .parts = {
+        {"hair", "buzz"},
+        {"beard", "moustache"},
+        {"hat", "kettle"},
+        {"top", dyed("hauberk", {{"tabard", "#2f4a7a"}, {"stripe", "#e6e1d2"}})},
+        {"bottom", dyed("breeches", {{"main", "#4a4038"}, {"stocking", "#2f4a7a"}})},
+        {"boots", dyed("buckled", {{"main", "#2b2320"}, {"cuff", "#4a3524"}})},
+        {"gloves", PartSelection{.id = "gauntlets"}},
+        {"neck", "gorget"},
+        {"shoulders", "pauldrons"},
+        {"arms", "vambraces"},
+        {"legs", "greaves"},
+        {"belt", "swordbelt"},
+        {"hip", dyed("scabbard", {{"scabbard", "#2f3a52"}})},
+        {"back", PartSelection{.id = "shield"}},
+      },
+      .condition = "worn",
+    }},
+    // a blade for hire with expensive tastes
+    {"Duelist", {
+      .features = "heart",
+      .body = {{"height", 1.76}, {"bust", 0.36}, {"waist", 0.84}, {"hips", 1.02}, {"shoulders", 0.94}, {"arms", 0.98}, {"legs", 1.06}, {"legLength", 1.05}, {"jaw", 0.86}, {"eyeSize", 1.08}, {"noseSize", 0.85}},
+      .colors = {{"skin", "#eec1a0"}, {"hair", "#16110e"}, {"eyes", "#5a4a8a"}, {"mouth", "#a8424a"}},
+      .face = {.mouth = "smile", .brows = "thin", .eyes = "tall", .lines = "none", .lashes = "full"},
+      .parts = {
+        {"hair", "ponytail"},
+        {"hat", dyed("tricorn", {{"main", "#231f2b"}, {"trim", "#c9a94e"}, {"cockade", "#2f6a8a"}, {"feather", "#f2ecdc"}})},
+        {"mask", dyed("domino", {{"main", "#231f2b"}, {"ribbon", "#2f6a8a"}, {"gem", "#7ac0e0"}})},
+        {"top", dyed("doublet", {{"main", "#2f5a7a"}, {"slash", "#f2ecdc"}, {"trim", "#1b2531"}, {"buttons", "#c9a94e"}})},
+        {"bottom", dyed("breeches", {{"main", "#2b2a33"}, {"stocking", "#f2ecdc"}, {"buckle", "#c9a94e"}})},
+        {"boots", dyed("tall", {{"main", "#2b2320"}})},
+        {"gloves", dyed("long", {{"main", "#e6dcc4"}})},
+        {"neck", "jabot"},
+        {"harness", dyed("baldric", {{"main", "#6a2a2a"}})},
+        {"hip", dyed("scabbard", {{"scabbard", "#2b2a33"}, {"metal", "#c9a94e"}, {"grip", "#6a2a2a"}})},
+        {"cape", dyed("capelet", {{"main", "#6a2a2a"}, {"lining", "#c9a94e"}})},
+      },
+    }},
+    // a raider from the cold coast: everything he owns has been in a fight
+    {"Reaver", {
+      .features = "lean",
+      .body = {{"height", 2.0}, {"shoulders", 1.32}, {"chest", 1.3}, {"waist", 1.12}, {"belly", 0.1}, {"arms", 1.5}, {"legs", 1.26}, {"jaw", 1.24}, {"hands", 1.16}, {"headSize", 0.96}, {"noseSize", 1.2}},
+      .colors = {{"skin", "#c98f68"}, {"hair", "#b83a2a"}, {"eyes", "#7a8a5a"}},
+      .face = {.mouth = "frown", .brows = "angry", .eyes = "narrow", .stubble = "heavy", .lines = "heavy"},
+      .parts = {
+        {"hair", "long"},
+        {"beard", "full"},
+        {"bottom", dyed("loincloth", {{"main", "#6a3f2a"}, {"trim", "#b08d45"}})},
+        {"boots", dyed("wrapped", {{"main", "#6b5a48"}, {"cord", "#2e2219"}})},
+        {"shoulders", dyed("mantle", {{"fur", "#4a4038"}})},
+        {"neck", PartSelection{.id = "torc", .condition = "worn"}},
+        {"back", PartSelection{.id = "axe", .condition = "ragged"}},
+        {"belt", PartSelection{.id = "heavy"}},
+        {"hip", "horn"},
+        {"arms", "wraps"},
+        {"legs", dyed("greaves", {{"main", "#5d6166"}, {"trim", "#4a3524"}})},
+        {"wear", "battered"},
+      },
+      .condition = "torn",
+    }},
+    // nobody asks what is under the mask, or in the flasks
+    {"PlagueDoctor", {
+      .features = "long",
+      .body = {{"height", 1.82}, {"shoulders", 0.9}, {"chest", 0.9}, {"waist", 0.86}, {"arms", 0.9}, {"legs", 0.94}, {"legLength", 1.05}, {"neckLength", 1.1}},
+      .colors = {{"skin", "#f6d7c0"}, {"hair", "#9a9a9a"}, {"eyes", "#4a3222"}},
+      .face = {.mouth = "neutral", .brows = "worried", .eyes = "sleepy", .lines = "heavy"},
+      .parts = {
+        {"hair", "short"},
+        {"hat", dyed("cowboy", {{"main", "#1e1b1a"}, {"band", "#3b2f27"}})},
+        {"mask", "plague"},
+        {"top", dyed("coat", {{"main", "#231f1e"}, {"shirt", "#4a4038"}, {"trim", "#3b2f27"}})},
+        {"bottom", dyed("breeches", {{"main", "#1e1b1a"}, {"stocking", "#3b3532"}, {"band", "#3b2f27"}})},
+        {"boots", dyed("buckled", {{"main", "#1b1614"}, {"cuff", "#2b2320"}, {"buckle", "#8a7a5c"}})},
+        {"gloves", dyed("long", {{"main", "#3b2f27"}})},
+        {"neck", dyed("amulet", {{"gem", "#b6f04a"}})},
+        {"belt", dyed("swordbelt", {{"main", "#3b2f27"}, {"metal", "#8a7a5c"}})},
+        {"hip", PartSelection{.id = "potions", .colors = {{"red", "#b6f04a"}, {"green", "#e0a22b"}, {"blue", "#c04ae0"}}, .condition = "worn"}},
+        {"back", dyed("staff", {{"crystal", "#b6f04a"}, {"wrap", "#3b2f27"}})},
+      },
+      .condition = "ragged",
+    }},
+    // buys in one town, sells in the next, and haggles in both
+    {"Caravaneer", {
+      .features = "hawk",
+      .body = {{"height", 1.68}, {"shoulders", 1.05}, {"chest", 1.16}, {"waist", 1.42}, {"hips", 1.24}, {"belly", 0.8}, {"arms", 1.24}, {"legs", 1.24}, {"jaw", 1.1}},
+      .colors = {{"skin", "#96603f"}, {"hair", "#16110e"}, {"eyes", "#4a3222"}},
+      .face = {.mouth = "smile", .brows = "thick", .eyes = "round", .stubble = "light", .lines = "light"},
+      .parts = {
+        {"beard", "goatee"},
+        {"hat", dyed("turban", {{"main", "#e6dcc0"}, {"cap", "#2f6a6a"}, {"jewel", "#c0392b"}})},
+        {"mask", dyed("veil", {{"main", "#2f6a6a"}, {"trim", "#c9a94e"}})},
+        {"top", dyed("kimono", {{"main", "#c9772a"}, {"trim", "#7a3a1c"}, {"sash", "#2f6a6a"}, {"under", "#f2ecdc"}})},
+        {"bottom", dyed("breeches", {{"main", "#e6dcc0"}, {"stocking", "#e6dcc0"}, {"band", "#7a3a1c"}})},
+        {"boots", PartSelection{.id = "sandals"}},
+        {"neck", dyed("amulet", {{"gem", "#ffb84a"}, {"beads", "#2f6a6a"}})},
+        {"belt", dyed("sash", {{"main", "#2f6a6a"}, {"trim", "#c9a94e"}})},
+        {"hip", dyed("lantern", {{"metal", "#8a6a3a"}})},
+        {"back", dyed("bedroll", {{"main", "#8a2f3a"}, {"stripe", "#e6dcc0"}})},
+        {"shoulders", dyed("epaulettes", {{"main", "#c9a94e"}, {"board", "#2f6a6a"}})},
+      },
+    }},
+    // knows every stone of the glen, and whose grandfather stole which cow from whom
+    {"Clansman", {
+      .build = "athletic",
+      .features = "heavy",
+      .body = {{"height", 1.84}, {"shoulders", 1.12}, {"chest", 1.12}, {"arms", 1.1}, {"legs", 1.08}, {"jaw", 1.1}},
+      .colors = {{"skin", "#e8b79a"}, {"hair", "#a8481e"}, {"eyes", "#4a6a7a"}},
+      .face = {.mouth = "neutral", .brows = "thick", .eyes = "narrow", .lines = "light"},
+      .parts = {
+        {"hair", "long"},
+        {"beard", "full"},
+        {"hat", dyed("beret", {{"main", "#22304a"}})},
+        {"top", dyed("tunic", {{"main", "#d9cfb8"}})},
+        {"bottom", dyed("kilt", {{"main", "#2f4a3a"}, {"stripe", "#8a2f2a"}})},
+        {"boots", "lowshoes"},
+        {"belt", "heavy"},
+        {"hip", "sporran"},
+        {"legs", "wraps"},
+        {"back", "shield"},
+      },
+    }},
+  };
+  return all;
+}
+
 }  // namespace fx::parts
 
-namespace fx::parts { const Named<FlexoidConfig>& HISTORIC_PRESETS() { static const Named<FlexoidConfig> all; return all; } }
-namespace fx { void bring_parts_historic() { parts::onTheBody(), parts::onTheLegs(), parts::onTheFeet(), parts::onTheHead(), parts::onTheFace(), parts::onTheShoulders(); } }
+namespace fx {
+void bring_parts_historic() { parts::bring(); }
+}  // namespace fx

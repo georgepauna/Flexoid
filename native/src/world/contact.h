@@ -14,35 +14,36 @@ namespace fx::world {
 using Skip = List<Object3D*>;
 
 /**
- * Which part of a bone touches: the `Heel` or the `Ball` of a foot, the `Grip` of a hand (the middle of the fist) or its `Palm`,
- * the `Tip` of what the bone carries or ends in (a cane, a crutch, a peg). `Joint`: the bone's own joint.
- */
-enum class Part : uint8_t { Joint, Heel, Ball, Grip, Palm, Tip };
-/**
- * What a touch holds the bone to. `Pin`: the point stays where it is and the bone may turn about it (a heel or a
- * ball on the ground, a fist round a rung). `Fix`: no turning either (a foot flat on a tread). `Slide`: free along
- * `along` (a hand running up a rail). `Nothing`: nothing is held, it only pushes.
- */
-enum class Holds : uint8_t { Nothing, Pin, Fix, Slide };
-/**
  * One touch between a body and something else, whichever of the two brought it about. A foot on a tread, a hand on a
  * rung, a crutch on the floor, a bar in the chest and another flexoid's shoulder are all this record with different
  * fields filled: what the body does to the world is a contact that `holds`, what the world does to the body is one
  * with a `blow`, and many are both (a hand pressed on a ledge that is moving).
  */
 struct Contact {
-  /** The bone that touches, and which of it. */
+  /**
+   * Which part of a bone: the `heel` or the `ball` of a foot, the `grip` of a hand (the middle of the fist) or its `palm`,
+   * the `tip` of what the bone carries or ends in (a cane, a crutch, a peg). `joint`: the bone's own joint.
+   */
+  enum class Part : uint8_t { joint, heel, ball, grip, palm, tip };
+  /**
+   * What a touch holds the bone to. `pin`: the point stays where it is and the bone may turn about it (a heel or a
+   * ball on the ground, a fist round a rung). `fix`: no turning either (a foot flat on a tread). `slide`: free along
+   * `along` (a hand running up a rail). `nothing`: nothing is held, it only pushes.
+   */
+  enum class Holds : uint8_t { nothing, pin, fix, slide };
+  /** What a touch does to the body: which way the thing was going, how fast (m/s) and how much of it there is (kg; `INF` for the world itself). */
+  struct Blow { Vec3 dir; double speed = 0, mass = 0; };
+
+  /** The bone that touches, and which part of it. */
   Bone bone = Hips;
-  Part part = Part::Joint;
+  Part part = Part::joint;
   /** Where, in the scene, and which way the surface faces there. */
   Vec3 at;
   Opt<Vec3> normal = {};
-  Holds holds = Holds::Nothing;
+  Holds holds = Holds::nothing;
   Opt<Vec3> along = {};
   /** How much of the hold is in force, 0..1: a hold is eased in and out. */
   double weight = 1;
-  /** What it does to the body: which way the thing was going, how fast (m/s) and how much of it there is (kg; `INF` for the world itself). */
-  struct Blow { Vec3 dir; double speed = 0, mass = 0; };
   Opt<Blow> blow = {};
   /** What is touched, for whoever reads the record: a thing of the game's, another flexoid. */
   void* by = nullptr;
@@ -127,8 +128,7 @@ const Terrain& FLAT();
 // ---- stairs ---------------------------------------------------------------------------------------
 
 /** How far up a flight a point is, along it and across it (metres from the foot of the first riser and from the middle). */
-struct AlongAcross { double along, across; };
-AlongAcross alongStairs(const Stairs& s, double x, double z);
+V2 alongStairs(const Stairs& s, double x, double z);
 /** The height of the tread under a point, or -INF off the flight. Before the first riser it is the floor the flight stands on. */
 double stairsGround(const Stairs& s, double x, double z);
 /** The line the body goes up: through the noses of the treads, so the hips rise steadily while the feet go up in steps. */
@@ -136,10 +136,9 @@ double stairsSlope(const Stairs& s, double x, double z);
 /**
  * Where a foot that would come down at a point should come down instead, to be wholly on a tread: moved along the
  * flight so that `heel` behind the point and `toe` ahead of it are both on one tread (the nearest that will have it).
- * Off the flight the point is given back as it is.
+ * Off the flight the point is given back as it is. (x and z.)
  */
-struct Spot { double x = 0, z = 0; };
-Spot onTread(const Stairs& s, double x, double z, double heel, double toe);
+V2 onTread(const Stairs& s, double x, double z, double heel, double toe);
 
 // ---- ladders --------------------------------------------------------------------------------------
 
@@ -152,33 +151,33 @@ Vec3 onRung(const Ladder& l, double i, double side);
 // ---- ledges ---------------------------------------------------------------------------------------
 
 /** How a ledge of a given height is got onto by a body of a given height. */
-enum class LedgeWay : uint8_t { Step, Vault, Mantle, Hang };
+enum class LedgeWay : uint8_t { step, vault, mantle, hang };
 /** A kerb is stepped onto, a table climbed with a hand and a knee, a wall as high as the chest pulled up onto, and anything up to a jump's reach caught and hung from first. None: out of reach. */
 Opt<LedgeWay> ledgeWay(double height, double body);
 
 // ---- carrying -------------------------------------------------------------------------------------
 
 /** How a thing is carried. */
-enum class CarryWay : uint8_t { Hand, Arms, Hug };
-struct Carried { CarryWay way = CarryWay::Hand; double load = 0; };
+enum class CarryWay : uint8_t { hand, arms, hug };
+struct CarryLoad { CarryWay way = CarryWay::hand; double load = 0; };
 /**
  * By its size and weight against the body's: a small light thing (or one with a handle) in one hand, a box in both
  * arms in front, a thing too wide or deep for that hugged against the chest. `load` is how hard it is on the one who
  * carries, 0..1: a tenth of the body's own weight is nothing, half of it all there is. (Only the thing's size, mass and
  * handle say anything. `bodyMass` left out: 70 kg at 1.75 m, going with the square of the height.)
  */
-Carried carryWay(const Carryable& c, double body, Opt<double> bodyMass = {});
+CarryLoad carryWay(const Carryable& c, double body, Opt<double> bodyMass = {});
 
 // ---- what comes the other way (seams: nothing here acts yet) -------------------------------------
 
 /**
  * How well a body is keeping its feet, for the day blows are answered by more than a clip: each `Contact` with a
- * `blow` adds to `push`; a little is leaned into (`Steady`), more takes a step to catch (`Stepping`), more than a step
- * can catch puts it down (`Falling`, then `Limp` on the ground, a rag doll), and it gets up from however it lies (`Rising`).
+ * `blow` adds to `push`; a little is leaned into (`steady`), more takes a step to catch (`stepping`), more than a step
+ * can catch puts it down (`falling`, then `limp` on the ground, a rag doll), and it gets up from however it lies (`rising`).
  */
 struct Balance {
-  enum class State : uint8_t { Steady, Stepping, Falling, Limp, Rising };
-  State state = State::Steady;
+  enum class State : uint8_t { steady, stepping, falling, limp, rising };
+  State state = State::steady;
   /** The speed the blows have given the weight and not yet been caught, metres a second, level. */
   Vec3 push;
   /** How far the weight is from over the feet, metres, level. */

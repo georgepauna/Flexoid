@@ -222,11 +222,11 @@ double Wool::height(double x, double y, double z) const {
   }
   return v + over(x, y, z, pressed);
 }
-Opt<Wool::On> Wool::on(double x, double y, double z) const {
+Wool::On Wool::on(double x, double y, double z) const {
   const auto* list = at(x, y, z);
   if (!list) return {};
   double best = -1, next = -1;
-  On top{nullptr, 0, 0, 0};
+  On top;
   for (const Clump* q : *list) {
     const auto o = overOf(*q, x, y, z);
     if (o.r2 >= 1 || abs(o.up) > 0.06) continue;
@@ -236,8 +236,7 @@ Opt<Wool::On> Wool::on(double x, double y, double z) const {
       top = {q, sqrt(o.r2), atan2(o.dx * q->b.x + o.dy * q->b.y + o.dz * q->b.z, o.dx * q->a.x + o.dy * q->a.y + o.dz * q->a.z), 0};
     } else if (h > next) next = h;
   }
-  if (!top.q) return {};
-  top.gap = next < 0 ? 1 : (best - next) / top.q->h;
+  if (top) top.gap = next < 0 ? 1 : (best - next) / top.q->h;
   return top;
 }
 
@@ -396,11 +395,11 @@ void dry(Kit& k, double w, double much) {
   });
 }
 
-void mouthful(Kit& k, const HeadFrame& h, double hs, const Along& z) {
+void mouthful(Kit& k, const HeadFrame& h, double hs, const Reach& z) {
   k.cord("tongue", {h(0, -0.0225, z(0.152)), h(0, -0.0195, z(0.18)), h(0, -0.021, z(0.216))}, Girth(0.0055 * hs, 0.0145 * hs), k.on("Jaw"), {.up = along(h, 0, 1, 0)});
   k.teeth({h(0.003, -0.02, z(0.227)), h(0.0115, -0.02, z(0.22))}, 2, 0.0058 * hs, v3(h(0, 1, 0.25)).sub(v3(h(0, 0, 0))), "Jaw");
 }
-void beard(Kit& k, const HeadFrame& h, double hs, const Along& z, double much) {
+void beard(Kit& k, const HeadFrame& h, double hs, const Reach& z, double much) {
   if (much <= 0.05) return;
   const Skin skin = k.on("Jaw");
   for (int i = 0; i < 20; i++) {

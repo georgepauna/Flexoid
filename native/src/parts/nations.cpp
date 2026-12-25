@@ -1420,7 +1420,6 @@ void bringSahel() {
     .hat = HatDef{.line = 0.7, .hair = "hide", .hidesEars = true},
     .build = [](Ctx& c) {
       const double hs = c.d.hs, line = lineOf(c), g = gapOf(c, line - 0.03) + 0.004;
-      const Skin& hd = c.rigid(Head);
       const double BROW = 0.6, TOP = 0.9, CHEEK = 0.42, W = 1.15;
       // the turns round the brow: four rolls, crossing a little higher on one side
       const auto wave = [](double th) { return 0.5 * sin(th - FRONT + 0.6); };

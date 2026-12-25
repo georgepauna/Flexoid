@@ -128,7 +128,7 @@ def main():
     out = [l for l in some if not os.path.exists(obj(l + '.cpp'))]; some = [l for l in some if l not in out]
     if broken: print('(does not compile: %s%s)' % (', '.join(broken), '; left out: ' + ', '.join(out) if out else ''))
     if area == 'deep' and o.leaves is not None:  # what the garments are tried on with (native/test/deep.ts)
-        worn = [l for l in ('parts/hair', 'parts/beards', 'parts/hats', 'parts/tops', 'parts/bottoms', 'parts/boots', 'parts/capes', 'parts/neck', 'parts/back', 'parts/gear') if l not in some and os.path.exists(os.path.join(SRC, l + '.cpp'))]
+        worn = [l for l in ('parts/hair', 'parts/beards', 'parts/hats', 'parts/tops', 'parts/bottoms', 'parts/boots', 'parts/capes', 'parts/neck', 'parts/back', 'parts/gear', 'parts/about') if l not in some and os.path.exists(os.path.join(SRC, l + '.cpp'))]
         if any(l.startswith('parts/') for l in some): many([l + '.cpp' for l in worn], o.jobs, quiet=True); some = [l for l in leaves() if l in some or l in worn and os.path.exists(obj(l + '.cpp'))]
     under = stoodOn(some); many([l + '.cpp' for l in under], o.jobs, quiet=True); under = [l for l in under if os.path.exists(obj(l + '.cpp'))]
     d = os.path.join(OUT, 'as', o.name); os.makedirs(d, exist_ok=True)

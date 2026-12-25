@@ -1146,8 +1146,8 @@ B::BootSpec wellySpec(const Ctx& c) {
 
 /** A low-cut shoe on a made `shoe`: a vamp over the toes, a cup round the heel, and a low quarter joining them each side. The instep is bare. */
 void lowCut(const B::Shoe& sh, const Str& channel) {
-  B::shell(sh, channel, 0, {.from = [&](double th) { return sh.fz(lerp(0.078, 0.126, pow(max(0, sin(th)), 2.2))); }, .to = 1, .rows = 20, .lipStart = 0.003});
-  B::shell(sh, channel, 0, {.from = 0, .to = [&](double th) { return sh.fz(lerp(0.012, -0.034, smoothstep(0.1, 0.9, sin(th)))); }, .rows = 8, .cols = 12, .lipEnd = 0.003});
+  B::shell(sh, channel, 0, {.from = [=](double th) { return sh.fz(lerp(0.078, 0.126, pow(max(0, sin(th)), 2.2))); }, .to = 1, .rows = 20, .lipStart = 0.003});
+  B::shell(sh, channel, 0, {.from = 0, .to = [=](double th) { return sh.fz(lerp(0.012, -0.034, smoothstep(0.1, 0.9, sin(th)))); }, .rows = 8, .cols = 12, .lipEnd = 0.003});
   for (const auto& [a0, a1] : {V2{-45, 14}, V2{166, 225}}) B::shell(sh, channel, 0, {.from = sh.fz(-0.01), .to = sh.fz(0.095), .rows = 10, .cols = 4, .theta = V2{a0 * DEG, a1 * DEG}});
 }
 /** What a `lowCut` shoe hides of the foot: the toes go inside the vamp. */
@@ -1240,7 +1240,7 @@ void bringShoes() {
         B::heelCounter(sh, "cap", 0.006, -0.04, 0.0024);
         // a fat padded collar, quilted in three rolls
         for (int i = 0; i < 3; i++) B::shaftBand(sh, "collar", s.top - 0.011 - 0.013 * i, s.top + 0.004 - 0.013 * i, 0.0006, 0.0062 - 0.001 * i, {.steps = 4});
-        ridge(c, "main", leg, leg.m("ankle", -s.top + 0.04), leg.m("ankle", -0.02), BACK, 0.11, [&](double, double th, double t) { return B::shaftGap(sh, th, t); }, 0.0018, 14);
+        ridge(c, "main", leg, leg.m("ankle", -s.top + 0.04), leg.m("ankle", -0.02), BACK, 0.11, [=](double, double th, double t) { return B::shaftGap(sh, th, t); }, 0.0018, 14);
         B::pullLoop(sh, "collar", BACK, 0.008, 0.018, 0.03);
         for (const double a : {1, -1}) B::seam(sh, "main", [&](double f) { return V2{sh.fz(lerp(0.016, 0.086, f)), (90 - a * lerp(86, 22, f * f)) * DEG}; }, 0.0003, 0.0015, 6);
         for (const double a : {1, -1}) B::seam(sh, "laces", [&](double f) { return V2{sh.fz(lerp(0.02, 0.083, f)), (90 - a * lerp(80, 26, f * f)) * DEG}; }, 0.0006, 0.0009, 6);
@@ -1394,7 +1394,7 @@ void bringShoes() {
         B::toeCap(sh, "cap", 0.124, 0.0024, 22);
         B::heelCounter(sh, "cap", 0.005, -0.04);
         B::shaftBand(sh, "main", s.top - 0.02, s.top + 0.004, 0.001, 0.005, {.steps = 4});
-        ridge(c, "cap", leg, leg.m("ankle", -s.top + 0.03), leg.m("ankle", -0.02), BACK, 0.11, [&](double, double th, double t) { return B::shaftGap(sh, th, t); }, 0.0018, 14);
+        ridge(c, "cap", leg, leg.m("ankle", -s.top + 0.03), leg.m("ankle", -0.02), BACK, 0.11, [=](double, double th, double t) { return B::shaftGap(sh, th, t); }, 0.0018, 14);
         const int n = 4;
         const bool undone = c.torn() && sgn > 0;
         for (int i = 0; i < n - (undone ? 1 : 0); i++) B::buckledStrap(sh, "strap", "buckle", lerp(0.045, s.top - 0.045, double(i) / (n - 1)), 0.027, 0.0016, (i % 2 ? 26 : 14) * DEG);
@@ -1533,7 +1533,7 @@ void bringShoes() {
         B::shaft(sh, "main", 0, {.cols = 14});
         B::toeCap(sh, "main", 0.13, 0.0018, 20);
         // mould seams front and back, a rib round the ankle
-        for (const double a : {FRONT, BACK}) ridge(c, "main", leg, leg.m("ankle", -sp.top + 0.02), leg.m("ankle", a == FRONT ? -0.06 : -0.02), a, 0.07, [&](double, double th, double t) { return B::shaftGap(sh, th, t); }, 0.0016, 16);
+        for (const double a : {FRONT, BACK}) ridge(c, "main", leg, leg.m("ankle", -sp.top + 0.02), leg.m("ankle", a == FRONT ? -0.06 : -0.02), a, 0.07, [=](double, double th, double t) { return B::shaftGap(sh, th, t); }, 0.0016, 16);
         B::shaftBand(sh, "main", 0.03, 0.05, 0.0005, 0.0028, {.steps = 3});
         if (cut) return;
         B::shaftBand(sh, "trim", s.top - 0.036, s.top + 0.004, 0.0006, 0.0036, {.steps = 4});
@@ -2584,12 +2584,1677 @@ double upperArmGap(Ctx& c) { return max(gear::armGap(c), c.has("top", "sleeved")
 
 namespace {
 
+Skin shoulderMix(Side side) { return mixSkin({{B::sideBone(side, "Deltoid"), 0.6}, {B::sideBone(side, "Shoulder"), 0.4}}); }
+
+void bringShoulders() {
+  registerPart({
+    .id = "pads",
+    .slot = "shoulders",
+    .filed = filed("modern"),
+    .label = "Shoulder pads",
+    .channels = {
+      {"main", {.label = "Shells", .color = "#d9d6cd", .kind = "plastic"}},
+      {"pad", {.label = "Padding", .color = "#2b2d31"}},
+      {"strap", {.label = "Straps & laces", .color = "#1b1c1f"}},
+      {"rivet", {.label = "Rivets", .color = "#9c9ea0", .kind = "metal"}},
+    },
+    .build = [](Ctx& c) {
+      const Dims& d = c.d;
+      const Tube& arm = c.t.armL;
+      const Tube& torso = c.t.torso;
+      const double A = upperArmGap(c) + 0.01;
+      const double r = arm.ring(arm.m("shoulder")).r[2];
+      const double R = r + A + 0.012;
+      const Ease ease = topEase(c);
+      const double G0 = topGap(c) + 0.006;
+      // padded yoke over both shoulders, hard plates on the breast and the back
+      c.loft("pad", "torso", {.from = torso.tOf(d.shoulderY - 0.06), .to = torso.tOf(d.shoulderY + 0.042), .cols = 32, .steps = 7, .offset = [=](double k, double th, double t) { return G0 - 0.001 + ease(th, t) + 0.003 * sin(PI * k); }, .lipEnd = 0.005});
+      const double t0 = torso.tOf(d.chestY - 0.035);
+      const double t1 = torso.tOf(d.shoulderY - 0.012);
+      for (const double mid : {FRONT, BACK}) {
+        const double w = mid == FRONT ? 0.8 : 0.9;
+        c.loft("pad", "torso", {.from = t0 - 0.012, .to = t1, .cols = 14, .steps = 8, .theta = V2{mid - w - 0.1, mid + w + 0.1}, .offset = [=](double, double th, double t) { return G0 + ease(th, t); }, .lipStart = 0.005});
+        c.loft("main", "torso", {.from = t0, .to = t1 - 0.004, .cols = 14, .steps = 8, .theta = V2{mid - w, mid + w}, .offset = [=](double k, double th, double t) { return G0 + 0.0045 + ease(th, t) + 0.004 * sin(PI * k); }, .lipStart = 0.006, .lipEnd = 0.006});
+      }
+      // laced down the breastbone (the laces of an old set have gone)
+      const double yA = d.chestY - 0.02;
+      const double yB = d.shoulderY - 0.035;
+      const Skin& chest = c.rigid(Chest);
+      List<Vec3> tongue;
+      for (const double y : spread(yA, yB, 6)) tongue.push_back(onTorso(c, FRONT, y, G0 + 0.008).p);
+      sweep(c.m("pad"), tongue, Girth(0.0045, 0.002), chest, {.cols = 4, .caps = true, .up = X});
+      if (!c.ragged()) {
+        double s = -1;
+        for (const double y : spread(yA + 0.02, yB - 0.015, 4)) {
+          const Vec3 p = onTorso(c, FRONT, y, G0 + 0.0105).p;
+          sweep(c.m("strap"), {p.clone().add(Vec3(-0.016, s * 0.008, 0)), p.clone().add(Vec3(0.016, -s * 0.008, 0))}, 0.0018, chest, {.cols = 4, .caps = true});
+          s = -s;
+        }
+      }
+      for (const double mid : {FRONT, BACK}) for (const double s : {-1, 1}) for (const double y : {yA + 0.005, yB - 0.01}) {
+        const Pt o = onTorso(c, mid + s * 0.62, y, G0 + 0.0105);
+        B::stud(c.m("rivet"), o.p, o.n, 0.0048, chest);
+      }
+      c.sides([&](Side side, double sgn, auto) {
+        const Skin mix = shoulderMix(side);
+        const Tube& tube = c.tube("arm", side);
+        // a torn set has lost the right cup: only its padding is left
+        const bool lost = c.torn() && sgn < 0;
+        const auto dome = [](Vec3& q) { if (q.y < 0) q.y *= 0.3; };
+        const auto at = [&](double k, double drop) { return xf({sgn * (d.shX + 0.014), d.shoulderY + 0.016 - drop, 0}, {0, 0, -sgn * 0.38}, {R * 1.22 * k, R * 0.92 * k, R * 1.3 * k}); };
+        ball(c.m("pad"), at(1, 0.012), mix, {.rows = 8, .cols = 14, .warp = dome});
+        if (!lost) {
+          ball(c.m("main"), at(1.06, 0), mix, {.rows = 8, .cols = 16, .warp = dome});
+          // a ridge over the top of the cup
+          const Mat4 m = at(1.075, 0);
+          List<Vec3> pts;
+          for (const double a : spread(-1.15, 1.15, 9)) pts.push_back(Vec3(0, cos(a), sin(a)).applyMatrix4(m));
+          sweep(c.m("main"), pts, Girth(0.011, 0.004), mix, {.cols = 6, .caps = true, .up = X});
+        }
+        // a flap down the upper arm, on an elastic strap
+        const double f0 = arm.m("shoulder", 0.05);
+        const double f1 = arm.m("shoulder", 0.135);
+        const V2 arc{-8 * DEG, 188 * DEG};
+        c.loft("pad", tube, {.from = f0, .to = f1 + 0.012, .cols = 12, .steps = 4, .theta = V2{arc[0] - 0.12, arc[1] + 0.12}, .offset = A, .lipEnd = 0.005});
+        c.loft("main", tube, {.from = f0, .to = f1, .cols = 12, .steps = 4, .theta = arc, .offset = [=](double k) { return A + 0.004 + 0.005 * sin(PI * k); }, .lipStart = 0.006, .lipEnd = 0.006});
+        gear::strap(c, "strap", tube, arm.m("shoulder", 0.1), arm.m("shoulder", 0.12), A - 0.0035, 0.003);
+        rivets(c, "rivet", tube, arm.m("shoulder", 0.11), {20 * DEG, 160 * DEG}, A + 0.0092, 0.0045);
+      });
+    },
+  });
+
+  registerPart({
+    .id = "tire",
+    .slot = "shoulders",
+    .filed = filed("modern"),
+    .label = "Tyre pauldron",
+    .channels = {
+      {"main", {.label = "Tyre", .color = "#27282b", .kind = "rubber"}},
+      {"tread", {.label = "Tread", .color = "#1a1b1d", .kind = "rubber"}},
+      {"strap", {.label = "Belts", .color = "#5c4129", .kind = "leather"}},
+      {"metal", {.label = "Buckles & bolts", .color = "#a8a493", .kind = "metal"}},
+    },
+    .build = [](Ctx& c) {
+      const Dims& d = c.d;
+      const Tube& arm = c.t.armL;
+      const Skin mix = shoulderMix(Side::L);
+      const double A = upperArmGap(c);
+      const double r = arm.ring(arm.m("shoulder")).r[2];
+      const double Rr = r + A + 0.046;
+      // a length of tyre arched over the left shoulder, tread outward, sloping down the arm
+      const double tilt = 0.5;
+      const Vec3 C(d.shX + 0.012, d.shoulderY - 0.03, 0);
+      const Vec3 L(cos(tilt), -sin(tilt), 0);
+      const Vec3 U(sin(tilt), cos(tilt), 0);
+      const auto radial = [&](double phi) { return U.clone().multiplyScalar(cos(phi)).addScaledVector(Z, sin(phi)); };
+      const auto at = [&](double phi, double x, double dr) { return C.clone().addScaledVector(L, x).addScaledVector(radial(phi), Rr + dr); };
+      const double front = 76 * DEG;
+      // a torn one has been cut short behind
+      const double back = (c.torn() ? 48 : 76) * DEG;
+      const double w = 0.06;
+      const double wall = 0.042;
+      const List<V2> sect{{-w + 0.012, -wall}, {-w, -0.014}, {-w + 0.012, 0}, {w - 0.012, 0}, {w, -0.014}, {w - 0.012, -wall}, {w - 0.022, -wall}, {w - 0.014, -0.014}, {-w + 0.014, -0.014}, {-w + 0.022, -wall}};
+      const int rows = 16, cols = int(sect.size());
+      Vec3 hint;
+      sheet(
+        c.m("main"), rows, cols,
+        [&](double u, double v, Vec3& out) {
+          const int j = int(round(u * cols)) % cols;
+          const int i = int(round(v * rows));
+          // the two end rows close the cut faces
+          const bool end = i == 0 || i == rows;
+          const double phi = lerp(front, -back, clamp((i - 1) / double(rows - 2), 0, 1));
+          const auto [x, dr] = sect[j];
+          out = at(phi, x * (end ? 0.5 : 1), end ? -wall * 0.3 : dr);
+          hint = L.clone().multiplyScalar(x * 2).addScaledVector(radial(phi), dr + wall * 0.45);
+        },
+        [&](const Vec3&, double, double) { return mix; }, [&](const Vec3&) { return hint; }, true);
+      // chevron tread blocks, some of them long gone
+      const int n = int(round((front + back) / (12.5 * DEG)));
+      for (int i = 0; i < n; i++) {
+        const double phi = lerp(front - 0.09, -back + 0.09, double(i) / (n - 1));
+        const Vec3 rad = radial(phi);
+        const Vec3 tan = U.clone().multiplyScalar(-sin(phi)).addScaledVector(Z, cos(phi));
+        for (const double s : {1, -1}) {
+          if (c.rand(i * 2 + (s > 0 ? 0 : 1)) < (c.torn() ? 0.4 : c.ragged() ? 0.22 : 0)) continue;
+          const Mat4 m = Mat4().makeBasis(L, rad, tan).multiply(Mat4().makeRotationY(s * 0.42)).setPosition(at(phi, s * 0.026, 0.0026));
+          box(c.m("tread"), m, {0.046, 0.009, 0.016}, mix);
+        }
+      }
+      for (const double s : {1, -1}) {
+        List<Vec3> bead;
+        for (const double phi : spread(front, -back, 14)) bead.push_back(at(phi, s * (w - 0.016), -wall + 0.002));
+        sweep(c.m("tread"), bead, 0.0052, mix, {.cols = 5, .caps = true});
+      }
+      // one belt across the chest and under the right arm, one round the upper arm
+      const SlingAt sl = sling(c, {.hi = d.shoulderY + 0.02, .lo = d.chestY - 0.03, .top = 8 * DEG});
+      slingStrap(c, "strap", sl, 0.016);
+      const Pt b = sl(FRONT + 8 * DEG, 0.004);
+      B::buckle(c.m("metal"), b.p, b.n, sl(FRONT + 4 * DEG).p.sub(sl(FRONT + 12 * DEG).p).normalize(), 0.012, 0.02, c.rigid(Chest), 0.002);
+      const double ta = arm.m("shoulder", 0.105);
+      gear::strap(c, "strap", arm, ta - 0.014, ta + 0.014, A, 0.004);
+      const Pt bb = gear::on(arm, ta, 60 * DEG, A + 0.0055);
+      B::buckle(c.m("metal"), bb.p, bb.n, Z, 0.01, 0.016, skinAt(arm, ta), 0.0018);
+      // bolted to the belts through the side wall
+      for (const double phi : {42 * DEG, -32 * DEG}) {
+        const Vec3 p = at(phi, w - 0.004, -wall * 0.6);
+        B::stud(c.m("metal"), p, L, 0.0058, mix);
+        const Pt q = gear::on(arm, ta, phi > 0 ? 25 * DEG : 150 * DEG, A + 0.003);
+        sweep(c.m("strap"), {p.clone().addScaledVector(L, -0.002), p.clone().lerp(q.p, 0.5).addScaledVector(L, 0.006), q.p}, Girth(0.002, 0.009), [&](const Vec3&, double f) { return f < 0.5 ? mix : skinAt(arm, ta); }, {.cols = 6, .caps = true, .up = L});
+      }
+    },
+  });
+}
+
+// ---- hip --------------------------------------------------------------------------
+
+/** What goes round the hips: the belt if one is worn, else the waistband. */
+struct Hip {
+  bool belted = false;
+  Fn<Pt(double theta, double lift, double dy)> place;
+  /** A point on it. */
+  Pt at(double theta, double lift = 0, double dy = 0) const { return place(theta, lift, dy); }
+};
+Hip hipLine(Ctx& c) {
+  const bool belted = c.has("belt");
+  const double y = c.d.hipY + 0.07;
+  const double extra = belted ? 0.0068 : 0.0012;
+  return {.belted = belted, .place = [=, torso = &c.t.torso, gap = waistGap(c)](double th, double lift, double dy) {
+    const double t = torso->tOf(y + dy);
+    return gear::on(*torso, t, th, gap(th, t) + extra + lift);
+  }};
+}
+/** What it hangs from: a loop round the belt, or a spring clip hooked over the waistband. */
+void hanger(Ctx& c, const Str& channel, const Hip& h, double th, double w, const Skin& sk) {
+  plate(c.m(channel), h.at(th, 0, h.belted ? 0 : 0.006), Y, w, h.belted ? 0.056 : 0.034, 0.003, sk);
+}
+/** Local axes at a point on the hip: x across, y up, z out. (`hipSkin` there is one set of weights for a whole thing hung at the hip, so it stays stiff.) */
+struct Local {
+  Mat4 m;
+  Vec3 P(double x, double y, double z) const { return Vec3(x, y, z).applyMatrix4(m); }
+  Vec3 dir(double x, double y, double z) const { return Vec3(x, y, z).transformDirection(m); }
+};
+Local local(const Pt& a, double lift = 0) { return {frame(a, Y, lift)}; }
+/**
+ * Which way a thing that hangs at the hip faces as a carry point has it (`z`): forward along the hip. The hand of
+ * that side then lies on its outer face with the thumb to the front, as an arm that hangs brings it, and the thing
+ * tips forward into the hand as it comes away.
+ */
+Vec3 ahead(const Local& L) {
+  Vec3 x = L.dir(1, 0, 0);
+  if (!(x.z > 0)) x.negate();
+  return x;
+}
+/** Which side of `up` and the way it faces (`z`) is away from the body at a point: 1 or -1. */
+double away(const Vec3& up, const Vec3& z, const Pt& a) { return Vec3().crossVectors(up, z).dot(a.n) > 0 ? 1 : -1; }
+
+struct LoopChannels { Str loop, stud, ring, wrench; };
+/**
+ * A wrench hung by its jaw in a steel ring on a leather frog at `th` on the right hip: the library's wrench (`props/`),
+ * kept at `hipR`, each piece in the channel `ch` names. Behind the hip (222°) is where a swinging arm passes clear of it.
+ */
+void wrenchLoop(Ctx& c, const Hip& h, double th, const LoopChannels& ch) {
+  // the loop stays on the belt; the wrench is on the bone what hangs at this hip swings on
+  const Skin held = hipSkin(c, h.at(th).p);
+  hanger(c, ch.loop, h, th, 0.04, held);
+  const Skin& sk = c.rigid(RightHipGear);
+  const Pt a = h.at(th, 0.003, -0.04);
+  const Local L = local(a);
+  const double out = 0.03;
+  // a leather frog with a steel ring standing out of it, open to the outside: the wrench hangs in it by its jaw,
+  // edge on to the hip, and comes out sideways
+  slab(c.m(ch.loop), {L.P(0, 0.004, 0.003), a.n}, Y, 0.044, 0.056, 0.006, held, {.square = 0.85});
+  for (const double x : {-0.014, 0.014}) B::stud(c.m(ch.stud), L.P(x, 0.02, 0.0085), a.n, 0.004, held);
+  List<Vec3> ring;
+  for (int i = 0; i <= 10; i++) ring.push_back(L.P(cos((0.31 + (i / 10.0) * 0.88) * TAU) * 0.012, -0.008, out + sin((0.31 + (i / 10.0) * 0.88) * TAU) * 0.017));
+  sweep(c.m(ch.ring), ring, 0.0026, held, {.cols = 5, .caps = true});
+  // the library's wrench, as a fist has it, the palm on its outer edge, so that it is in the hand as `Repair`
+  // turns it; taken close under its head (`choke` up the shaft from where a prop is held), which is as low as a short arm gets
+  const double choke = 0.055;
+  // it hangs plumb, but for what the hip under it pushes it out: the slope of the hip at the belt, carried down the
+  // whole length of a wrench, had it stand off like a tail and into the hand that swings by
+  const Vec3 top = L.P(0, -0.008, out), side = Vec3(a.n.x, 0, a.n.z).normalize();
+  double lean = 0;
+  for (const double dy : {-0.07, -0.1, -0.13}) {
+    Vec3 q = h.at(th, 0, dy).p;
+    if (!(top.y - q.y > 0.02)) continue;
+    // (from here on `q` is the way there from the ring, and so is the height it is measured by: that is how far it leans)
+    const double push = q.sub(top).dot(side) + 0.012;
+    lean = max(lean, atan2(push, top.y - q.y));
+  }
+  const Vec3 up = Vec3(0, cos(lean), 0).addScaledVector(side, -sin(lean));
+  Vec3 z = ahead(L);
+  z.addScaledVector(up, -z.dot(up)).normalize();
+  c.keep("hipR", {.bone = RightHipGear, .at = top.clone().addScaledVector(up, choke - 0.147), .y = up, .z = z, .pull = {0.045 * away(up, z, a), 0.012, 0}}, [&](const Mat4& m) {
+    props::drawProp("wrench", m.clone().multiply(Mat4().makeTranslation(0, -choke, 0)), sk, [&](const Str&) -> Sink& { return c.m(ch.wrench); }, {.hand = c.d.handLen / (0.172 * 1.27)});
+  });
+}
+
+void bringHips() {
+  registerPart({
+    .id = "holster",
+    .slot = "hip",
+    .filed = filed("modern"),
+    .label = "Hip holster",
+    .keeps = {{"hipR", "pistol"}},
+    .channels = {
+      {"main", {.label = "Holster", .color = "#2c2723", .kind = "leather"}},
+      {"gun", {.label = "Pistol", .color = "#565a61", .kind = "metal"}},
+      {"grip", {.label = "Grip", .color = "#6e4a2c", .kind = "plastic"}},
+      {"snap", {.label = "Snap & rivets", .color = "#b5ad98", .kind = "metal"}},
+    },
+    .build = [](Ctx& c) {
+      const Hip h = hipLine(c);
+      const double th = 176 * DEG;
+      // all of it on the hips, as the pistol's carry point is
+      const Skin& sk = c.rigid(Hips);
+      hanger(c, "main", h, th, 0.052, sk);
+      const Pt a = h.at(th, 0.005, -0.05);
+      const Local L = local(a);
+      // which way is forward along the hip
+      const double f = L.dir(1, 0, 0).z > 0 ? 1 : -1;
+      // butt canted forward, muzzle to the rear: `at` is a point so far forward, up the holster and out from the hip
+      const Vec3 up = L.dir(f * 0.24, 1, 0);
+      const Vec3 fwd = L.dir(f, -0.24, 0);
+      const auto at = [&](double u, double v, double w) { return a.p.clone().addScaledVector(fwd, u).addScaledVector(up, v).addScaledVector(a.n, w); };
+      // the pistol stands in it muzzle down, the end of the slide and the grip clear of the mouth for the hand; lost, once things have got that bad
+      Fn<void(const Mat4&)> gun;
+      if (!c.torn()) gun = [&](const Mat4& M) {
+        pistol(c, "gun", "grip", M, sk);
+        // retention strap over the back of the slide
+        if (c.ragged() || !c.alone.empty()) return;
+        sweep(c.m("main"), {at(0.0145, 0.045, 0.0315), at(0.0145, 0.113, 0.0305), at(0.0145, 0.131, 0.0135), at(0.0145, 0.116, -0.001)}, Girth(0.008, 0.002), sk, {.cols = 6, .caps = true, .up = fwd});
+        B::stud(c.m("snap"), at(0.0145, 0.056, 0.0325), a.n, 0.0048, sk);
+      };
+      const Mat4 M = c.keep("hipR", {.bone = Hips, .at = at(-0.0475, 0.085, 0.0135), .y = fwd, .z = up.clone().negate(), .pull = {0, 0, -0.13}}, gun);
+      holster(c.m("main"), M, sk);
+      for (const double v : {0.02, -0.05}) B::stud(c.m("snap"), at(-0.024 - 0.1 * v, v, 0.0295), a.n, 0.0042, sk);
+    },
+  });
+
+  registerPart({
+    .id = "radio",
+    .slot = "hip",
+    .filed = filed("modern scifi wasteland"),
+    .label = "Handheld radio",
+    .keeps = {{"hipL", "radio"}},
+    .channels = {
+      {"main", {.label = "Body", .color = "#474d55", .kind = "plastic"}},
+      {"trim", {.label = "Speaker & keys", .color = "#14151a", .kind = "plastic"}},
+      {"band", {.label = "Band", .color = "#f0a020", .kind = "plastic"}},
+      {"antenna", {.label = "Antenna & knobs", .color = "#1a1a1c", .kind = "rubber"}},
+      {"light", {.label = "Lamp", .color = "#ff5a3c", .kind = "glow"}},
+      {"clip", {.label = "Clip", .color = "#8b8e91", .kind = "metal"}},
+    },
+    .build = [](Ctx& c) {
+      const Hip h = hipLine(c);
+      const double th = 322 * DEG;
+      // the clip stays on the belt; the radio is on the bone what hangs at this hip swings on
+      hanger(c, "clip", h, th, 0.022, hipSkin(c, h.at(th).p));
+      const Skin& sk = c.rigid(LeftHipGear);
+      const Pt a = h.at(th, 0.003, -0.016);
+      const Local L = local(a);
+      // a chunky one, to be made out at the belt across a street: a brick of a body, a dark speaker, a band of colour and a thick aerial
+      const double W = 0.064, T = 0.124, D = 0.036;
+      // slid up off its clip by the hand of this side, the palm on its face; taken by its lower half, so that the speaker and the aerial stand out of the fist
+      c.keep("hipL", {.bone = LeftHipGear, .at = L.P(0, -0.034, D * 0.5), .y = L.dir(0, 1, 0), .z = ahead(L), .pull = {0, 0.05, 0}}, [&](const Mat4&) {
+        const auto lying = [&](double x, double y, double z) { return Pt{L.P(x, y, z), a.n}; };
+        slab(c.m("main"), lying(0, 0, D * 0.5), Y, W, T, D * 0.58, sk, {.square = 0.86, .rows = 6});
+        const double face = D * 0.5 + D * 0.58 * 0.86;
+        // the speaker: a dark plate with three ribs of the body's colour; under it a band right round, a row of keys, and the lamp
+        box(c.m("trim"), frame(lying(0, 0.027, face - 0.0005), Y), {0.05, 0.046, 0.003}, sk);
+        for (const double y : {0.04, 0.027, 0.014}) box(c.m("main"), frame(lying(0, y, face + 0.001), Y), {0.04, 0.005, 0.003}, sk);
+        slab(c.m("band"), lying(0, -0.008, D * 0.5), Y, W + 0.004, 0.014, D * 0.58 + 0.002, sk, {.square = 0.86});
+        for (const double x : {-0.016, 0.0, 0.016}) box(c.m("trim"), frame(lying(x, -0.034, face), Y), {0.011, 0.011, 0.003}, sk);
+        ball(c.m("light"), xf(L.P(0.021, 0.054, face - 0.001).toArray(), {0, 0, 0}, 0.005), sk, {.rows = 3, .cols = 6});
+        // push-to-talk on the side
+        box(c.m("trim"), frame(lying(-W / 2 - 0.0005, 0.014, D * 0.5), Y), {0.006, 0.036, 0.014}, sk);
+        // a thick aerial with a knob on its end, and the channel knob beside it; a torn one has snapped off short
+        const Vec3 a0 = L.P(-0.017, T / 2 - 0.002, D * 0.5);
+        const double len = c.torn() ? 0.025 : 0.11;
+        const Vec3 upv = L.dir(-0.06, 1, 0.1);
+        sweep(c.m("antenna"), {a0, a0.clone().addScaledVector(upv, len * 0.5), a0.clone().addScaledVector(upv, len)}, [](double f) { return 0.0078 - 0.0026 * f; }, sk, {.cols = 6, .caps = true});
+        if (!c.torn()) ball(c.m("antenna"), xf(a0.clone().addScaledVector(upv, len).toArray(), {0, 0, 0}, 0.0075), sk, {.rows = 4, .cols = 8});
+        lathe(c.m("antenna"), {{1, 0}, {1, 0.8}, {0.8, 1}, {0, 1}}, stand(L.P(0.017, T / 2 - 0.002, D * 0.5), Y, {0.009, 0.015, 0.009}), sk, {.cols = 8});
+        // taped up where the case has split
+        if (c.ragged()) slab(c.m("clip"), lying(0, -0.042, D * 0.5), Y, W + 0.004, 0.018, D * 0.6, sk, {.square = 0.88});
+      });
+    },
+  });
+
+  registerPart({
+    .id = "canteen",
+    .slot = "hip",
+    .filed = filed("steam-modern wasteland"),
+    .label = "Canteen",
+    .keeps = {{"hipR", "canteen"}},
+    .channels = {
+      {"main", {.label = "Cover", .color = "#6d7350"}},
+      {"flask", {.label = "Flask", .color = "#9da09b", .kind = "metal"}},
+      {"cap", {.label = "Cap", .color = "#1f201d", .kind = "plastic"}},
+      {"strap", {.label = "Straps", .color = "#4b5037"}},
+    },
+    .build = [](Ctx& c) {
+      const Hip h = hipLine(c);
+      const double th = 214 * DEG;
+      // its loop and the webbing behind it stay on the belt; the canteen is on the bone what hangs at this hip swings on
+      const Skin held = hipSkin(c, h.at(th).p);
+      hanger(c, "strap", h, th, 0.03, held);
+      const Skin& sk = c.rigid(RightHipGear);
+      const Pt a = h.at(th, 0.004, -0.085);
+      const Local L = local(a);
+      const double Dp = 0.027;
+      // lifted out of its strap by the hand of this side, the palm on its face
+      c.keep("hipR", {.bone = RightHipGear, .at = L.P(0, 0.004, Dp), .y = L.dir(0, 1, 0), .z = ahead(L), .pull = {0, 0.06, 0}}, [&](const Mat4&) {
+        const Mat4 body = L.m.clone().multiply(xf({0, 0, Dp}, {0, 0, 0}, {0.05, 0.062, Dp}));
+        const auto shape = [&](Vec3& q) {
+          // flat-bottomed, with shoulders; a torn one has taken a dent
+          if (q.y < 0) q.y = -pow(-q.y, 1.5) * 0.92;
+          q.x *= 1 + 0.12 * max(0, -q.y);
+          if (c.torn()) q.z -= 0.45 * max(0, q.z) * exp(-(pow(q.x - 0.3, 2) + pow(q.y + 0.2, 2)) / 0.12);
+        };
+        // the cover leaves the shoulders of the flask bare
+        ball(c.m("flask"), body, sk, {.rows = 10, .cols = 14, .warp = shape});
+        ball(c.m("main"), body.clone().multiply(xf({0, -0.05, 0}, {0, 0, 0}, {1.06, 1, 1.08})), sk, {
+          .rows = 10,
+          .cols = 14,
+          .warp = [&](Vec3& q) {
+            shape(q);
+            // cut level below the shoulders (lower where the cover has worn away)
+            const double cut = c.ragged() ? 0.18 + 0.2 * sin(q.x * 9) : 0.5;
+            if (q.y > cut) q.y = cut;
+          },
+        });
+        // neck, cap and its keeper chain
+        lathe(c.m("flask"), {{1.5, 0}, {1, 0.4}, {1, 1}, {0, 1}}, stand(L.P(0, 0.056, Dp), Y, {0.011, 0.018, 0.011}), sk, {.cols = 10});
+        lathe(c.m("cap"), {{1.2, 0}, {1.25, 0.2}, {1.25, 0.8}, {1.05, 1}, {0, 1}}, stand(L.P(0, 0.07, Dp), Y, {0.012, 0.014, 0.012}), sk, {.cols = 10});
+        sweep(c.m("flask"), {L.P(0.012, 0.078, Dp), L.P(0.03, 0.064, Dp + 0.004), L.P(0.026, 0.046, Dp + 0.016)}, 0.0014, sk, {.cols = 4});
+      });
+      // webbing: up to the belt, and across the front on a snap; with the canteen out it is snapped shut on itself
+      sweep(c.m("strap"), {h.at(th, 0.003, -0.01).p, L.P(0, 0.045, 0.004), L.P(0, 0.02, -0.004)}, Girth(0.002, 0.014), held, {.cols = 6, .caps = true, .up = L.dir(1, 0, 0)});
+      const double girth = c.home("hipR") ? Dp * 1.95 : 0.007;
+      const Skin& worn = c.home("hipR") ? sk : held;
+      sweep(c.m("strap"), {L.P(-0.05, 0.012, min(Dp * 0.6, girth)), L.P(-0.03, 0.014, girth), L.P(0.03, 0.014, girth), L.P(0.05, 0.012, min(Dp * 0.6, girth))}, Girth(0.011, 0.002), worn, {.cols = 6, .caps = true, .up = Y});
+      B::stud(c.m("flask"), L.P(0, 0.014, girth + Dp * 0.11), a.n, 0.0048, worn);
+    },
+  });
+
+  registerPart({
+    .id = "tools",
+    .slot = "hip",
+    .filed = filed("modern scifi wasteland"),
+    .label = "Tool pouch, hammer & wrench",
+    .keeps = {{"hipR", "wrench"}},
+    .channels = {
+      {"main", {.label = "Leather", .color = "#6c4b2c", .kind = "leather"}},
+      {"handle", {.label = "Wood", .color = "#b98b4e", .kind = "plastic"}},
+      {"steel", {.label = "Steel", .color = "#8f9296", .kind = "metal"}},
+      {"grip", {.label = "Handles", .color = "#c8402e", .kind = "plastic"}},
+      {"rivet", {.label = "Rivets", .color = "#c9b27a", .kind = "metal"}},
+    },
+    .build = [](Ctx& c) {
+      const Hip h = hipLine(c);
+      // an open pouch on the right hip with handles standing out of it
+      {
+        const double th = 122 * DEG;
+        const Skin sk = hipSkin(c, h.at(th).p);
+        hanger(c, "main", h, th, 0.07, sk);
+        const Pt a = h.at(th, 0.003, -0.062);
+        const Local L = local(a);
+        slab(c.m("main"), {L.P(0, 0, 0.012), a.n}, Y, 0.09, 0.1, 0.022, sk, {.square = 0.82, .taper = 0.12, .rows = 6});
+        slab(c.m("main"), {L.P(0, -0.016, 0.03), a.n}, Y, 0.07, 0.062, 0.012, sk, {.square = 0.82, .taper = 0.1});
+        for (const auto& [x, y] : {V2{-0.038, 0.04}, V2{0.038, 0.04}, V2{-0.03, 0.01}, V2{0.03, 0.01}}) B::stud(c.m("rivet"), L.P(x, y, x * x < 0.001 ? 0.042 : 0.031), a.n, 0.004, sk);
+        // screwdriver, pliers, a pencil (fewer as times get harder)
+        const double zt = 0.014;
+        lathe(c.m("grip"), {{0.7, 0}, {1, 0.15}, {0.85, 0.5}, {1, 0.85}, {0.6, 1}, {0, 1}}, stand(L.P(-0.024, 0.05, zt), L.dir(-0.08, 1, 0), {0.0085, 0.046, 0.0085}), sk, {.cols = 8});
+        if (!c.ragged()) {
+          for (const double s : {1, -1}) sweep(c.m("grip"), {L.P(0.012 + s * 0.004, 0.045, zt), L.P(0.012 + s * 0.007, 0.075, zt), L.P(0.012 + s * 0.012, 0.1, zt)}, 0.0042, sk, {.cols = 5, .caps = true});
+          sweep(c.m("steel"), {L.P(0.012, 0.044, zt), L.P(0.012, 0.056, zt)}, 0.0055, sk, {.cols = 5, .caps = true});
+        }
+        if (!c.torn()) sweep(c.m("handle"), {L.P(0.034, 0.04, zt + 0.006), L.P(0.036, 0.085, zt + 0.006)}, [](double f) { return f > 0.86 ? 0.0012 : 0.0032; }, sk, {.cols = 5, .caps = true});
+      }
+      // a hammer hung in a steel loop behind it (a torn rig has lost the hammer)
+      {
+        const double th = 197 * DEG;
+        const Skin sk = hipSkin(c, h.at(th).p);
+        hanger(c, "main", h, th, 0.04, sk);
+        const Pt a = h.at(th, 0.003, -0.04);
+        const Local L = local(a);
+        slab(c.m("main"), {L.P(0, 0.005, 0.003), a.n}, Y, 0.044, 0.05, 0.006, sk, {.square = 0.85});
+        List<Vec3> ring;
+        for (int i = 0; i < 10; i++) ring.push_back(L.P(cos((i / 10.0) * TAU) * 0.021, -0.018, 0.02 + sin((i / 10.0) * TAU) * 0.017));
+        sweep(c.m("steel"), ring, 0.0026, sk, {.closed = true, .cols = 5});
+        if (!c.torn()) {
+          // it hangs plumb from the ring: the slope of the hip under the belt, carried down its handle, had it stand off sideways
+          const Vec3 side = Vec3(a.n.x, 0, a.n.z).normalize();
+          const Local ham = local({L.P(0, 0, 0.02), side});
+          sweep(c.m("handle"), {ham.P(0, 0.004, 0), ham.P(0.004, -0.1, 0), ham.P(0.01, -0.22, -0.004)}, [](double f) { return Girth(0.009 + 0.003 * f, 0.0075 + 0.002 * f); }, sk, {.cols = 8, .caps = true, .up = ham.dir(1, 0, 0)});
+          box(c.m("steel"), frame({ham.P(0, 0.02, 0), side}, Y), {0.03, 0.03, 0.028}, sk);
+          box(c.m("steel"), frame({ham.P(0.034, 0.02, 0), side}, Y), {0.04, 0.024, 0.024}, sk);
+          // the claw
+          sweep(c.m("steel"), {ham.P(-0.012, 0.022, 0), ham.P(-0.034, 0.02, 0), ham.P(-0.05, 0.008, 0)}, [](double f) { return Girth(0.011 - 0.006 * f, 0.009 - 0.005 * f); }, sk, {.cols = 6, .caps = true, .up = ham.dir(0, 0, 1)});
+        }
+      }
+      // and a wrench in a ring further back, which `BeltTake` lifts off for `Repair`
+      wrenchLoop(c, h, 234 * DEG, {.loop = "main", .stud = "rivet", .ring = "steel", .wrench = "steel"});
+    },
+  });
+
+  registerPart({
+    .id = "flashlight",
+    .slot = "hip",
+    .filed = filed("modern scifi wasteland"),
+    .label = "Flashlight",
+    .keeps = {{"hipL", "flashlight"}},
+    .channels = {
+      {"main", {.label = "Barrel", .color = "#23252b", .kind = "metal"}},
+      {"grip", {.label = "Grip & switch", .color = "#3b3e46", .kind = "rubber"}},
+      {"lens", {.label = "Lens", .color = "#ffe9a8", .kind = "glow"}},
+      {"holder", {.label = "Holder", .color = "#2c2723", .kind = "leather"}},
+      {"ring", {.label = "Ring", .color = "#a9aba8", .kind = "metal"}},
+    },
+    .build = [](Ctx& c) {
+      const Hip h = hipLine(c);
+      const double th = 338 * DEG;
+      // the holder stays on the belt; the torch is on the bone what hangs at this hip swings on
+      const Skin held = hipSkin(c, h.at(th).p);
+      hanger(c, "holder", h, th, 0.034, held);
+      const Skin& sk = c.rigid(LeftHipGear);
+      const Pt a = h.at(th, 0.003, -0.036);
+      const Local L = local(a);
+      const double out = 0.024;
+      // a leather tab with a spring ring, open to the outside: the torch hangs in it by its head and is pulled out sideways
+      slab(c.m("holder"), {L.P(0, 0.006, 0.003), a.n}, Y, 0.036, 0.05, 0.006, held, {.square = 0.85});
+      List<Vec3> ring;
+      for (int i = 0; i <= 10; i++) ring.push_back(L.P(cos((0.36 + (i / 10.0) * 0.78) * TAU) * 0.0185, -0.012, out + sin((0.36 + (i / 10.0) * 0.78) * TAU) * 0.0185));
+      sweep(c.m("ring"), ring, 0.0026, held, {.cols = 5, .caps = true});
+      const Vec3 axis = L.dir(0.05, 1, 0);
+      const Vec3 top = L.P(0, 0.04, out);
+      // taken by its grip, under the ring, the palm on it from outside; out of the ring away from the hip, and a little up
+      const Vec3 z = ahead(L);
+      c.keep("hipL", {.bone = LeftHipGear, .at = top.clone().addScaledVector(axis, -0.148), .y = axis, .z = z, .pull = {0.045 * away(axis, z, a), 0.012, 0}}, [&](const Mat4&) {
+        const auto m = [&](double len, double r, double y) { return stand(top.clone().addScaledVector(axis, y), axis, {r, len, r}); };
+        lathe(c.m("main"), {{0, 0}, {0.92, 0}, {1, 0.08}, {1, 1}}, m(0.2, 0.0135, -0.24), sk, {.cols = 10});
+        lathe(c.m("grip"), {{1.08, 0}, {1.1, 0.1}, {1.1, 0.9}, {1.08, 1}}, m(0.085, 0.0135, -0.19), sk, {.cols = 10});
+        lathe(c.m("main"), {{0.62, 0}, {0.7, 0.2}, {1, 0.6}, {1, 0.95}, {0.9, 1}, {0.84, 1}}, m(0.05, 0.0225, -0.05), sk, {.cols = 12});
+        // a torn one has a dead lamp behind broken glass
+        ball(c.m(c.torn() ? "grip" : "lens"), m(0.004, 0.0195, -0.004), sk, {.rows = 3, .cols = 12});
+        ball(c.m("grip"), stand(top.clone().addScaledVector(axis, -0.075).addScaledVector(L.dir(0, 0, 1), 0.0135), L.dir(0, 0, 1), {0.005, 0.003, 0.007}), sk, {.rows = 3, .cols = 6});
+        // taped where the barrel has split
+        if (c.ragged()) lathe(c.m("ring"), {{1.12, 0}, {1.14, 0.5}, {1.12, 1}}, m(0.022, 0.0135, -0.225), sk, {.cols = 10});
+      });
+    },
+  });
+
+  registerPart({
+    .id = "fannypack",
+    .slot = "hip",
+    .filed = filed("modern wasteland"),
+    .label = "Belt bag",
+    .keeps = {{"pouchL", ITEM}},
+    .channels = {
+      {"main", {.label = "Bag", .color = "#2c6f6a"}},
+      {"trim", {.label = "Pocket", .color = "#e0a13a"}},
+      {"strap", {.label = "Strap", .color = "#1f2022"}},
+      {"zip", {.label = "Zips & buckle", .color = "#c9c9c1", .kind = "metal"}},
+    },
+    .build = [](Ctx& c) {
+      const Dims& d = c.d;
+      const double mid = FRONT - 0.42;
+      const BeltAt at = belt(c, "strap", {.y = d.hipY + 0.088, .width = 0.027, .drop = 0.036, .dropAt = mid, .thick = 0.0036, .extra = c.has("belt") ? 0.0075 : 0.0012});
+      const Pt a = at(mid, 0, -0.016);
+      const Skin sk = hipSkin(c, a.p);
+      const Local L = local(a);
+      const double Dp = 0.026;
+      const double front = Dp * (0.55 + 1 / 0.72);
+      // the bag wraps a little way round the hip
+      const auto bend = [&](double x) { return Dp * 0.42 * pow(x / 0.086, 2); };
+      ball(c.m("main"), L.m.clone().multiply(xf({0, 0, Dp * 0.55}, {0, 0, 0}, {0.086, 0.046, Dp})), sk, {.rows = 8, .cols = 16, .warp = [](Vec3& q) {
+        q.multiplyScalar(1 / max(abs(q.x) * 0.9, abs(q.y), 0.72, hyp(q.x, q.y) * 0.86));
+        q.z -= 0.42 * q.x * q.x;
+        if (q.y < 0) q.x *= 1 - 0.1 * q.y * q.y;
+      }});
+      // a front pocket (ripped off a torn one)
+      if (!c.torn()) ball(c.m("trim"), L.m.clone().multiply(xf({0, -0.01, front - 0.004}, {0, 0, 0}, {0.05, 0.024, 0.011})), sk, {.rows = 6, .cols = 12, .warp = [](Vec3& q) {
+        q.multiplyScalar(1 / max(abs(q.x), abs(q.y), 0.75));
+        q.z -= 0.18 * q.x * q.x;
+      }});
+      // zips: one along the top of the bag, one on the pocket
+      const auto zipAt = [&](double x) { return L.P(x, 0.027, front - bend(x) + 0.0008); };
+      beltPouch(c, Pt{L.P(0, 0, 0), a.n}, 0.09, Dp * 2, {.deep = 0.01});
+      List<Vec3> zip;
+      for (const double x : spread(-0.056, 0.056, 9)) zip.push_back(zipAt(x));
+      sweep(c.m("zip"), zip, 0.0022, sk, {.cols = 4, .caps = true});
+      const Vec3 pull = zipAt(c.ragged() ? -0.02 : 0.05);
+      box(c.m("zip"), frame({pull.clone().addScaledVector(L.dir(0, -0.97, 0.243), 0.00825), a.n}, Y), {0.006, 0.016, 0.003}, sk);
+      if (!c.torn()) {
+        List<Vec3> second;
+        for (const double x : spread(-0.036, 0.036, 5)) second.push_back(L.P(x, 0.002, front + 0.0105 - 1.6 * x * x));
+        sweep(c.m("zip"), second, 0.0018, sk, {.cols = 4, .caps = true});
+      }
+      // side-release buckle where the strap meets the bag
+      const Pt bk = at(mid + 0.62, 0.002);
+      plate(c.m("zip"), bk, Y, 0.03, 0.03, 0.005, hipSkin(c, bk.p));
+      const Pt adj = at(mid - 0.62, 0.002);
+      plate(c.m("zip"), adj, Y, 0.012, 0.032, 0.004, hipSkin(c, adj.p));
+    },
+  });
+
+  registerPart({
+    .id = "keys",
+    .slot = "hip",
+    .filed = filed("modern scifi wasteland"),
+    .label = "Keys on a chain",
+    .keeps = {{"hipL", "keys"}},
+    .channels = {
+      {"metal", {.label = "Clip & ring", .color = "#b9bcc0", .kind = "metal"}},
+      {"keys", {.label = "Keys", .color = "#c9a44a", .kind = "metal"}},
+      {"fob", {.label = "Fob", .color = "#c8402e", .kind = "plastic"}},
+      {"chain", {.label = "Chain", .color = "#8d9094", .kind = "metal"}},
+      {"tab", {.label = "Belt loop", .color = "#3b2b1f", .kind = "leather"}},
+    },
+    .build = [](Ctx& c) {
+      const Hip h = hipLine(c);
+      const double th = 24 * DEG;
+      // the loop, its snap hook and the chain stay on the belt; the bunch is on the bone what hangs at this hip swings on
+      const Skin held = hipSkin(c, h.at(th).p);
+      hanger(c, "tab", h, th, 0.018, held);
+      const Skin& sk = c.rigid(LeftHipGear);
+      const Pt a = h.at(th, 0.004, -0.03);
+      const Local L = local(a);
+      List<Vec3> hook;
+      for (int i = 0; i < 10; i++) hook.push_back(L.P(cos((i / 10.0) * TAU) * 0.0095, 0.006 + sin((i / 10.0) * TAU) * 0.024, 0.004));
+      sweep(c.m("metal"), hook, 0.0022, held, {.closed = true, .cols = 5});
+      // the bunch is the library's ring of keys (`props/`) with a fob on it, flat to the hip: taken by the ring in the
+      // fist, the palm on it from outside, and off the hook upward and away from the hip
+      const Vec3 up = L.dir(0, 1, 0), z = ahead(L);
+      const double off = away(up, z, a);
+      c.keep("hipL", {.bone = LeftHipGear, .at = L.P(0, -0.016, 0.009), .y = up, .z = z, .pull = {0.03 * off, 0.03, 0}}, [&](const Mat4& m) {
+        const Mat4 flat = m.clone().multiply(Mat4().makeRotationY(off * 90 * DEG));
+        props::drawProp("keys", flat, sk, [&](const Str& ch) -> Sink& { return c.m(ch == "ring" ? "metal" : "keys"); }, {.worn = c.ragged() ? 2 : 1});
+        const Vec3 dir = Vec3(sin(0.9), -cos(0.9), 0).transformDirection(flat), n = Vec3(0, 0, 1).transformDirection(flat);
+        const Vec3 from = Vec3(sin(0.9) * 0.017, -0.017 - cos(0.9) * 0.017, 0.006).applyMatrix4(flat);
+        slab(c.m("fob"), {from.clone().addScaledVector(dir, 0.02), n}, dir, 0.017, 0.032, 0.005, sk, {.square = 0.8});
+      });
+      // a chain swagged back from the hook to the hip pocket; a torn one has broken and hangs
+      List<Vec3> pts;
+      List<Skin> sks;
+      const int n = 12;
+      for (int i = 0; i <= n; i++) {
+        const double f = double(i) / n;
+        const Vec3 q = c.torn() ? L.P(-0.012 + 0.004 * sin(f * 5), 0.012 - 0.12 * f, 0.004) : h.at(th - f * 100 * DEG, 0.005, -0.02 - 0.085 * sin(PI * f) + 0.012 * f).p;
+        pts.push_back(q);
+        sks.push_back(c.torn() ? held : hipSkin(c, q));
+      }
+      sweep(c.m("chain"), pts, 0.0024, [&](const Vec3&, double f) { return sks[int(round(f * n))]; }, {.cols = 5, .caps = true});
+    },
+  });
+
+  registerPart({
+    .id = "wrench",
+    .slot = "hip",
+    .filed = filed("modern scifi wasteland"),
+    .label = "Wrench in a belt loop",
+    .keeps = {{"hipR", "wrench"}},
+    .channels = {
+      {"main", {.label = "Wrench", .color = "#9aa3ad", .kind = "metal"}},
+      {"loop", {.label = "Loop", .color = "#6c4b2c", .kind = "leather"}},
+      {"ring", {.label = "Ring & rivets", .color = "#c9b27a", .kind = "metal"}},
+    },
+    .build = [](Ctx& c) { wrenchLoop(c, hipLine(c), 222 * DEG, {.loop = "loop", .stud = "ring", .ring = "ring", .wrench = "main"}); },
+  });
+}
+
+// ---- back -------------------------------------------------------------------------
+
+double spow(double x, double p) { return sign(x) * pow(abs(x), p); }
+/** A ball pushed out into a block, by a power for each of its three ways. */
+void square(Vec3& q, double x, double y, double z) { q.set(spow(q.x, x), spow(q.y, y), spow(q.z, z)); }
+
+void bringBacks() {
+  registerPart({
+    .id = "rifle",
+    .slot = "back",
+    .filed = filed("modern"),
+    .label = "Slung rifle",
+    .channels = {
+      {"main", {.label = "Receiver & barrel", .color = "#2f3134", .kind = "metal"}},
+      {"furniture", {.label = "Stock & handguard", .color = "#5a5f47", .kind = "plastic"}},
+      {"mag", {.label = "Magazine & butt pad", .color = "#1c1d1f", .kind = "rubber"}},
+      {"strap", {.label = "Sling", .color = "#3b3d33"}},
+      {"metal", {.label = "Sling buckle", .color = "#8f9296", .kind = "metal"}},
+    },
+    .build = [](Ctx& c) {
+      baldric(c, "strap", "metal", 0.013);
+      const Skin& chest = c.rigid(Chest);
+      // muzzle up over the right shoulder; local +x is the top of the weapon
+      const Mat4 M = slung(c, 0.03, 0.03, 34 * DEG, 0);
+      const auto part = [&](const Str& ch, double x, double y, const V3& size, double rot = 0) { box(c.m(ch), M.clone().multiply(xf({x, y, 0}, {0, 0, rot})), size, chest); };
+      part("furniture", -0.014, -0.33, {0.052, 0.2, 0.026}, 0.07);
+      part("mag", -0.024, -0.436, {0.074, 0.02, 0.03}, 0.07);
+      part("main", 0, -0.13, {0.052, 0.22, 0.032});
+      part("main", 0.034, -0.1, {0.014, 0.16, 0.02});
+      part("main", 0.05, -0.165, {0.022, 0.02, 0.012});
+      part("furniture", 0.002, 0.1, {0.044, 0.24, 0.036});
+      cyl(c.m("main"), M.clone().multiply(xf({0.004, 0.31, 0})), 0.008, 0.008, 0.2, chest, 8);
+      cyl(c.m("main"), M.clone().multiply(xf({0.004, 0.405, 0})), 0.012, 0.012, 0.05, chest, 8);
+      part("main", 0.03, 0.275, {0.034, 0.012, 0.012});
+      part("furniture", -0.052, -0.2, {0.07, 0.03, 0.024}, 0.36);
+      // a torn one has lost its magazine; a ragged one is held together with tape
+      if (!c.torn()) part("mag", -0.066, -0.06, {0.1, 0.04, 0.022}, -0.2);
+      if (c.ragged()) {
+        part("strap", 0.002, 0.03, {0.05, 0.03, 0.04});
+        part("strap", -0.014, -0.28, {0.058, 0.03, 0.03}, 0.07);
+      }
+    },
+  });
+
+  registerPart({
+    .id = "messenger",
+    .slot = "back",
+    .filed = filed("modern scifi wasteland"),
+    .label = "Messenger bag",
+    .keeps = {{"sideL", ITEM}},
+    .channels = {
+      {"main", {.label = "Bag", .color = "#3b4b5c"}},
+      {"flap", {.label = "Flap", .color = "#2b3846"}},
+      {"strap", {.label = "Strap", .color = "#1f2022"}},
+      {"trim", {.label = "Reflective stripe", .color = "#d9e14a"}},
+      {"metal", {.label = "Buckles", .color = "#9da0a4", .kind = "metal"}},
+    },
+    .build = [](Ctx& c) {
+      baldric(c, "strap", "metal", 0.019);
+      const Dims& d = c.d;
+      const Tube& torso = c.t.torso;
+      const double gap = topGap(c) + (c.has("cape") ? 0.03 : 0.006);
+      // rides on the left hip, round towards the back
+      const Pt a = onTorso(c, 322 * DEG, d.spineY - 0.03, gap);
+      const Skin sk = torsoSkin(c)(a.p);
+      const Local L = local(a);
+      const double hw = 0.145;
+      const double hh = 0.1;
+      const double dp = 0.04;
+      const auto shape = [](Vec3& q) {
+        square(q, 0.5, 0.55, 0.7);
+        q.z -= 0.3 * q.x * q.x;
+      };
+      ball(c.m("main"), L.m.clone().multiply(xf({0, 0, dp}, {0, 0, 0}, {hw, hh, dp})), sk, {.rows = 10, .cols = 18, .warp = shape});
+      // the flap comes over the top and most of the way down the front
+      ball(c.m("flap"), L.m.clone().multiply(xf({0, 0.024, dp + 0.004}, {0, 0, 0}, {hw * 1.03, hh * 0.82, dp * 1.05})), sk, {.rows = 8, .cols = 18, .warp = shape});
+      // the flap does not lift, so the bag has an open pocket on the end that is nearest the front, and that is where a hand goes: over its mouth, the fingers hooked in
+      const double fore = L.P(hw, 0, 0).z > L.P(-hw, 0, 0).z ? 1 : -1;
+      // the pocket's frame: x across it, y up out of its mouth, z out from the end of the bag
+      const Mat4 E = L.m.clone().multiply(xf({fore * (hw + 0.004), 0, dp * 0.8}, {0, fore * 90 * DEG, 0}));
+      pocket(c.m("flap"), E, {0, -0.02, 0.008}, {0.031, 0.05, 0.016}, sk, {.taper = 0.1, .k = 0.84, .rows = 6, .cols = 10});
+      mouth(c.m("flap"), E.clone().multiply(xf({0, 0.042, 0.008})), 0.034, 0.0175, sk);
+      const Vec3 rim = Vec3(0, 0.042, 0.008).applyMatrix4(E);
+      Vec3 skin, n;
+      torso.surf(torso.tOf(rim.y), atan2(rim.z, rim.x), skin, n);
+      keepAt(c, {.L = "sideL", .R = "sideR"}, Hips, Mouth(rim, n), {.deep = -0.03, .tilt = 6, .down = Vec3(0, -0.5, 0.6), .over = 1});
+      const auto face = [&](double x, double y, double lift) { return L.P(x, y, dp + 0.004 + dp * 1.05 * (1 - 0.3 * pow(x / (hw * 1.03), 2)) + lift); };
+      if (!c.torn()) {
+        List<Vec3> stripe;
+        for (const double x : spread(-hw * 0.8, hw * 0.8, 9)) stripe.push_back(face(x, -0.012, 0.0008));
+        sweep(c.m("trim"), stripe, Girth(0.008, 0.0014), sk, {.cols = 6, .caps = true, .up = Y});
+      }
+      for (const double s : {1, -1}) {
+        // a ragged bag has lost a buckle and gained a patch
+        if (c.ragged() && s > 0) {
+          box(c.m("strap"), frame({face(0.07, 0.03, 0.0005), a.n}, Y).multiply(xf({0, 0, 0}, {0, 0, 0.2})), {0.05, 0.04, 0.002}, sk);
+          continue;
+        }
+        sweep(c.m("strap"), {face(s * 0.085, 0.04, 0.0006), face(s * 0.085, -0.03, 0.0006), L.P(s * 0.085, -0.075, dp * 1.75)}, Girth(0.011, 0.0016), sk, {.cols = 6, .caps = true, .up = L.dir(1, 0, 0)});
+        B::buckle(c.m("metal"), face(s * 0.085, -0.045, 0.003), a.n, Y, 0.012, 0.014, sk, 0.0018);
+      }
+    },
+  });
+
+  registerPart({
+    .id = "scrip",
+    .slot = "back",
+    .filed = filed("ancient medieval-sail wasteland"),
+    .label = "Scrip",
+    .about = "A small soft bag of leather on a strap across the body, at the left hip: a flap over it shut with a wooden toggle, a badge pinned to the flap. A pilgrim's, a shepherd's, a pedlar's, a messenger's on foot.",
+    .walks = {"traveller", "labourer", "learned", "rogue"},
+    .channels = {
+      {"main", {.label = "Bag", .color = "#7a5a3a", .kind = "leather"}},
+      {"flap", {.label = "Flap", .color = "#5a3e26", .kind = "leather"}},
+      {"strap", {.label = "Strap", .color = "#4a3524", .kind = "leather"}},
+      {"trim", {.label = "Toggle, badge & buckle", .color = "#c9b78a", .kind = "metal"}},
+    },
+    .build = [](Ctx& c) {
+      baldric(c, "strap", "trim", 0.012);
+      const double gap = topGap(c) + (c.has("cape") ? 0.03 : 0.006);
+      const Pt a = onTorso(c, 322 * DEG, c.d.spineY - 0.03, gap);
+      const Skin sk = torsoSkin(c)(a.p);
+      const Local L = local(a);
+      const double hw = 0.1, hh = 0.09, dp = 0.032;
+      // a pouch: gathered at the top, full and round at the bottom
+      ball(c.m("main"), L.m.clone().multiply(xf({0, 0, dp}, {0, 0, 0}, {hw, hh, dp})), sk, {.rows = 10, .cols = 16, .warp = [](Vec3& q) {
+        square(q, 0.7, 0.75, 0.8);
+        q.x *= 1 - 0.22 * max(0, q.y);
+        q.z *= 1 + 0.25 * max(0, -q.y);
+      }});
+      // the flap, over the top and down the front to a rounded point (a torn one has lost its lower half)
+      const double fh = c.torn() ? 0.34 : 0.62;
+      ball(c.m("flap"), L.m.clone().multiply(xf({0, hh * (1 - fh) + 0.004, dp + 0.004}, {0, 0, 0}, {hw * 0.96, hh * fh, dp * 1.08})), sk, {.rows = 8, .cols = 16, .warp = [](Vec3& q) {
+        square(q, 0.7, 0.8, 0.8);
+        q.x *= 1 - 0.3 * pow(max(0, -q.y), 2);
+      }});
+      const auto face = [&](double x, double y, double lift) { return L.P(x, y, dp * 2.12 + lift); };
+      if (c.torn()) return;
+      // the toggle through its loop at the point of the flap, and the badge above it (lost from a ragged one)
+      ball(c.m("trim"), frame({face(0, -0.012, 0.001), a.n}, Y).multiply(xf({0, 0, 0}, {0, 0, 0}, {0.022, 0.007, 0.007})), sk, {.rows = 4, .cols = 8});
+      sweep(c.m("strap"), {face(0, -0.03, -0.008), face(0, -0.012, 0.006), face(0, 0.004, -0.002)}, 0.0022, sk, {.cols = 4, .caps = true});
+      if (!c.ragged()) lathe(c.m("trim"), {{0, 0}, {1, 0}, {0.9, 0.6}, {0.5, 1}, {0, 1.1}}, stand(face(0.035, 0.045, -0.001), a.n, {0.015, 0.005, 0.015}), sk, {.cols = 10});
+    },
+  });
+
+  registerPart({
+    .id = "skateboard",
+    .slot = "back",
+    .filed = filed("modern"),
+    .label = "Skateboard",
+    .channels = {
+      {"main", {.label = "Deck", .color = "#b9743a", .kind = "plastic"}},
+      {"grip", {.label = "Grip tape", .color = "#1b1b1d", .kind = "felt"}},
+      {"art", {.label = "Deck stripes", .color = "#e04f3a", .kind = "plastic"}},
+      {"wheel", {.label = "Wheels", .color = "#ece6d2", .kind = "rubber"}},
+      {"metal", {.label = "Trucks", .color = "#a3a6aa", .kind = "metal"}},
+      {"strap", {.label = "Strap", .color = "#2a2b2e"}},
+    },
+    .build = [](Ctx& c) {
+      baldric(c, "strap", "metal", 0.014);
+      const Skin& chest = c.rigid(Chest);
+      // wheels outward, nose up past the right shoulder
+      const Mat4 M = slung(c, 0.02, 0.04, 16 * DEG, 0);
+      const auto deck = [](Vec3& q) {
+        square(q, 0.45, 0.72, 0.3);
+        const double e = max(0, abs(q.y) - 0.7) / 0.3;
+        q.z -= 3.4 * e * e;
+      };
+      ball(c.m("main"), M.clone().multiply(xf({0, 0, 0}, {0, 0, 0}, {0.1, 0.39, 0.007})), chest, {.rows = 14, .cols = 14, .warp = deck});
+      ball(c.m("grip"), M.clone().multiply(xf({0, 0, 0.0045}, {0, 0, 0}, {0.097, 0.385, 0.005})), chest, {.rows = 14, .cols = 12, .warp = deck});
+      if (!c.ragged()) for (const double y : {-0.05, 0.05}) box(c.m("art"), M.clone().multiply(xf({0, y, -0.0078}, {0, 0, 0.5})), {0.15, 0.03, 0.002}, chest);
+      for (const double y : {-0.24, 0.24}) {
+        box(c.m("metal"), M.clone().multiply(xf({0, y, -0.019})), {0.05, 0.05, 0.026}, chest);
+        cyl(c.m("metal"), M.clone().multiply(xf({0, y, -0.034}, {0, 0, PI / 2})), 0.006, 0.006, 0.19, chest, 6);
+        for (const double s : {1, -1}) {
+          // a torn board has thrown a wheel
+          if (c.torn() && s > 0 && y > 0) continue;
+          cyl(c.m("wheel"), M.clone().multiply(xf({s * 0.092, y, -0.034}, {0, 0, PI / 2})), 0.027, 0.027, 0.03, chest, 12);
+        }
+      }
+    },
+  });
+
+  registerPart({
+    .id = "duffel",
+    .slot = "back",
+    .filed = filed("modern scifi wasteland"),
+    .label = "Duffel bag",
+    .channels = {
+      {"main", {.label = "Canvas", .color = "#6f7f8c"}},
+      {"ends", {.label = "End panels", .color = "#4c5a66"}},
+      {"strap", {.label = "Webbing", .color = "#23241f"}},
+      {"metal", {.label = "Zip & buckle", .color = "#a3a6aa", .kind = "metal"}},
+    },
+    .build = [](Ctx& c) {
+      baldric(c, "strap", "metal", 0.018);
+      const Skin& chest = c.rigid(Chest);
+      // across the small of the back, a little askew
+      const double R = 0.1;
+      const Mat4 M = slung(c, R * 0.8, -0.075, 74 * DEG, 0);
+      const double slump = c.ragged() ? 2 : 1;
+      const Warp sag = [=](Vec3& p, double, int) {
+        // soft: flat against the back, slumped in the middle
+        if (p.z > 0) p.z *= 0.72;
+        p.x *= 1 - 0.1 * (1 - p.y * p.y) * slump;
+      };
+      const Mat4 body = M.clone().multiply(xf({0, 0, 0}, {0, 0, 0}, {R, 0.27, R}));
+      lathe(c.m("main"), {{0.86, -1}, {1, -0.93}, {1.02, 0}, {1, 0.93}, {0.86, 1}}, body, chest, {.cols = 16, .warp = sag});
+      for (const double s : {1, -1}) lathe(c.m("ends"), {{0, s * 1.02}, {0.5, s * 1.03}, {0.87, s * 1.0}}, body, chest, {.cols = 16, .warp = sag});
+      for (const double y : {-0.42, 0.42}) lathe(c.m("strap"), {{1.035, y - 0.07}, {1.045, y}, {1.035, y + 0.07}}, body, chest, {.cols = 16, .warp = sag});
+      // the zip along the top, and two grab handles that meet over it
+      List<Vec3> zip;
+      for (const double y : spread(-0.8, 0.8, 7)) zip.push_back(Vec3(-1.0 * (1 - 0.1 * (1 - y * y) * slump), y, -0.25).applyMatrix4(body));
+      sweep(c.m("metal"), zip, 0.003, chest, {.cols = 4, .caps = true});
+      if (!c.torn())
+        for (const double s : {1, -1}) {
+          List<Vec3> pts;
+          for (const auto& [y, up, in] : {V3{-0.42, 0, 0}, V3{-0.2, 0.34, 0.6}, V3{0, 0.46, 1}, V3{0.2, 0.34, 0.6}, V3{0.42, 0, 0}}) pts.push_back(Vec3(-0.9 - up, y, -0.2 + s * 0.14 * (1 - in) - 0.3).applyMatrix4(body));
+          sweep(c.m("strap"), pts, Girth(0.009, 0.0025), chest, {.cols = 6, .caps = true, .up = Z});
+        }
+    },
+  });
+
+  registerPart({
+    .id = "guitar",
+    .slot = "back",
+    .filed = filed("modern"),
+    .label = "Guitar case",
+    .channels = {
+      {"main", {.label = "Case", .color = "#26282c"}},
+      {"pocket", {.label = "Pocket", .color = "#33363b"}},
+      {"zip", {.label = "Zips & buckle", .color = "#b3b6ba", .kind = "metal"}},
+      {"strap", {.label = "Straps & handle", .color = "#17181a"}},
+    },
+    .build = [](Ctx& c) {
+      baldric(c, "strap", "zip", 0.018);
+      const Skin& chest = c.rigid(Chest);
+      // a soft case: body low on the back, neck up past the right ear
+      const Mat4 M = slung(c, 0.05, -0.06, 20 * DEG, 0);
+      const auto pear = [&](Vec3& q) {
+        square(q, 0.72, 0.75, 0.42);
+        q.x *= (q.y < 0 ? 1 : 1 - 0.2 * q.y) - 0.17 * exp(-pow((q.y - 0.22) / 0.22, 2));
+        if (c.torn()) q.z *= 1 - 0.3 * exp(-(pow(q.x + 0.3, 2) + pow(q.y + 0.3, 2)) / 0.1);
+      };
+      const Mat4 body = M.clone().multiply(xf({0, -0.1, 0}, {0, 0, 0}, {0.19, 0.25, 0.05}));
+      ball(c.m("main"), body, chest, {.rows = 12, .cols = 18, .warp = pear});
+      const auto boxy = [](Vec3& q) { square(q, 0.5, 0.6, 0.5); };
+      ball(c.m("main"), M.clone().multiply(xf({0, 0.33, 0}, {0, 0, 0}, {0.05, 0.27, 0.032})), chest, {.rows = 8, .cols = 10, .warp = boxy});
+      ball(c.m("main"), M.clone().multiply(xf({0, 0.6, 0}, {0, 0, 0}, {0.066, 0.075, 0.03})), chest, {.rows = 6, .cols = 10, .warp = boxy});
+      // music pocket on the outside, its zip, and the zip that runs round the body
+      ball(c.m("pocket"), M.clone().multiply(xf({0, -0.17, -0.047}, {0, 0, 0}, {0.13, 0.12, 0.014})), chest, {.rows = 6, .cols = 12, .warp = boxy});
+      List<Vec3> zip;
+      for (const double x : spread(-0.1, 0.1, 5)) zip.push_back(Vec3(x, -0.085, -0.0615).applyMatrix4(M));
+      sweep(c.m("zip"), zip, 0.0026, chest, {.cols = 4, .caps = true});
+      List<Vec3> rim;
+      for (int i = 0; i < 28; i++) {
+        Vec3 q = Vec3(cos((i / 28.0) * TAU), sin((i / 28.0) * TAU), -0.38).normalize();
+        pear(q);
+        rim.push_back(q.multiplyScalar(1.015).applyMatrix4(body));
+      }
+      if (!c.ragged()) sweep(c.m("zip"), rim, 0.0026, chest, {.closed = true, .cols = 4});
+      // carry handle on the side
+      List<Vec3> handle;
+      for (const auto& [x, y] : {V2{-0.185, -0.02}, V2{-0.225, 0.03}, V2{-0.225, 0.11}, V2{-0.17, 0.16}}) handle.push_back(Vec3(x, y, 0).applyMatrix4(M));
+      sweep(c.m("strap"), handle, Girth(0.009, 0.004), chest, {.cols = 6, .caps = true, .up = Z});
+    },
+  });
+}
+
+// ---- neck -------------------------------------------------------------------------
+
+void bringNecks() {
+  registerPart({
+    .id = "dogtags",
+    .slot = "neck",
+    .filed = filed("modern"),
+    .label = "Dog tags",
+    .channels = {
+      {"main", {.label = "Chain", .color = "#a9acb0", .kind = "metal"}},
+      {"tag", {.label = "Tags", .color = "#c3c6c9", .kind = "metal"}},
+      {"rim", {.label = "Silencers", .color = "#1c1c1e", .kind = "rubber"}},
+    },
+    .build = [](Ctx& c) {
+      const Loop l = loop(c, {.low = c.d.shoulderY - 0.115, .r = 0.0026, .heavy = 6, .n = 36});
+      const Vec3 p0 = l.pts[l.low];
+      const Drop h = drop(c, p0, 0.05, 0.004);
+      const Skin s = hangs(c, p0);
+      drawLoop(c, "main", l, 0.0017, 5);
+      // two blank tags, one a little behind the other (one, on a torn set)
+      for (int i = c.torn() ? 1 : 0; i < 2; i++) {
+        const Vec3 up = h.down.clone().negate().add(Vec3(i ? 0.16 : -0.2, 0, 0)).normalize();
+        const Vec3 p = p0.clone().addScaledVector(up, -0.02).addScaledVector(h.n, 0.0002 + i * 0.0022);
+        if (!c.ragged()) slab(c.m("rim"), {p, h.n}, up, 0.0245, 0.039, 0.0018, s, {.square = 0.72, .rows = 4, .cols = 10});
+        slab(c.m("tag"), {p.clone().addScaledVector(h.n, 0.0006), h.n}, up, 0.021, 0.0355, 0.002, s, {.square = 0.72, .rows = 4, .cols = 10});
+      }
+    },
+  });
+
+  registerPart({
+    .id = "lanyard",
+    .slot = "neck",
+    .filed = filed("modern scifi"),
+    .label = "Lanyard & pass",
+    .channels = {
+      {"main", {.label = "Ribbon", .color = "#2f5fa8"}},
+      {"card", {.label = "Card", .color = "#f2f0e8", .kind = "plastic"}},
+      {"photo", {.label = "Photo & stripe", .color = "#8fa3b5", .kind = "plastic"}},
+      {"clip", {.label = "Clip", .color = "#a9acb0", .kind = "metal"}},
+      {"ink", INK},
+    },
+    .build = [](Ctx& c) {
+      const Tube& torso = c.t.torso;
+      const Loop l = loop(c, {.low = torso.sOf(torso.m("chest", -0.02)), .r = 0.0018, .heavy = 14, .n = 40});
+      const Vec3 p0 = l.pts[l.low];
+      const Drop h = drop(c, p0, 0.105, 0.003);
+      const Skin s = hangs(c, p0);
+      List<Pt> band;
+      for (size_t i = 0; i < l.pts.size(); i++) band.push_back({l.pts[i], l.out[i]});
+      ribbon(c.m("main"), band, 0.0062, 0.0016, [&](const Vec3& p) { return hangs(c, p); }, true);
+      const Local L = local({p0, h.n});
+      box(c.m("clip"), frame({L.P(0, -0.008, 0.002), h.n}, Y), {0.009, 0.02, 0.004}, s);
+      // a torn lanyard has lost its pass
+      if (c.torn()) return;
+      const double lean = c.ragged() ? 0.16 : 0.04;
+      const Mat4 m = frame({L.P(lean * 0.05, -0.062, 0.0026), h.n}, Y).multiply(xf({0, 0, 0}, {0, 0, lean}));
+      box(c.m("card"), m, {0.056, 0.086, 0.0024}, s);
+      const auto print = [&](double x, double y, const V3& size, const Str& ch) { box(c.m(ch), m.clone().multiply(xf({x, y, 0.0016})), size, s); };
+      print(0, 0.034, {0.056, 0.014, 0.001}, "photo");
+      if (!c.ragged()) print(-0.012, 0.004, {0.024, 0.03, 0.001}, "photo");
+      for (const double y : {-0.02, -0.028, -0.036}) print(0.002, y, {0.04, 0.0022, 0.001}, "ink");
+    },
+  });
+
+  registerPart({
+    .id = "shemagh",
+    .slot = "neck",
+    .filed = filed("modern"),
+    .label = "Desert scarf",
+    .tags = {"wound"},
+    .channels = {
+      {"main", {.label = "Cloth", .color = "#b8ac8a"}},
+      {"check", {.label = "Pattern & tassels", .color = "#3b362d"}},
+    },
+    .build = [](Ctx& c) {
+      const Tube& t = c.t.torso;
+      const double TL = t.length;
+      const Ease ease = topEase(c);
+      const double g = topLayer(c) + 0.004;
+      const double n0 = t.m("neckBase", -0.035);
+      const double n1 = t.m("neckMid", 0.045);
+      // wound round the neck in fat folds
+      const auto wrap = [=](double k, double th) { return g * (1 - k) + 0.006 + 0.02 * sin(PI * min(1, k * 1.1)) + 0.0045 * sin(k * 11 + th * 2); };
+      c.loft("main", "torso", {.from = n0, .to = n1, .cols = 30, .steps = 9, .offset = wrap, .lipEnd = 0.007});
+      for (const double f : {0.3, 0.52, 0.74}) c.loft("check", "torso", {.from = lerp(n0, n1, f) - 0.003 / TL, .to = lerp(n0, n1, f) + 0.003 / TL, .cols = 30, .steps = 1, .offset = [=](double, double th) { return wrap(f, th) + 0.0012; }});
+      // one corner hangs down the chest (shorter and ragged-edged on a torn one)
+      const double W = 0.62;
+      const double lo = t.m("shoulder", c.torn() ? -0.1 : -0.17);
+      const Line edge = [=, torn = c.torn()](double th) { return lerp(n0, lo, pow(near(th, FRONT, W), 1.15)) + (torn ? (0.012 / TL) * sin(th * 31) * near(th, FRONT, W) : 0); };
+      const Ease fall = [=, front = frontLayer(c)](double th, double tt) { return front + 0.006 + ease(th, tt) + 0.004 * sin(th * 13) * smoothstep(n0, lo, tt); };
+      c.loft("main", "torso", {.from = edge, .to = n0 + 0.02 / TL, .cols = 18, .steps = 8, .theta = V2{FRONT - W, FRONT + W}, .offset = along(fall), .lipStart = 0.004});
+      for (const auto& [d0, d1] : {V2{0.014, 0.022}, V2{0.03, 0.034}, V2{0.042, 0.046}}) {
+        const double from = d0 / TL, to = d1 / TL;
+        c.loft("check", "torso", {.from = [=](double th) { return min(n0, edge(th) + from); }, .to = [=](double th) { return min(n0, edge(th) + to); }, .cols = 18, .steps = 1, .theta = V2{FRONT - W * 0.9, FRONT + W * 0.9}, .offset = along(fall, 0.0012)});
+      }
+      // tassels along the edge
+      const List<double> ends = spread(FRONT - W * 0.8, FRONT + W * 0.8, 9);
+      for (int i = 0; i < int(ends.size()); i++) {
+        if (c.ragged() && c.rand(i) < 0.45) continue;
+        const double th = ends[i], tt = edge(th);
+        const Vec3 p = gear::on(t, tt, th, fall(th, tt)).p;
+        sweep(c.m("check"), {p, p.clone().add(Vec3(0, -0.012, 0.001)), p.clone().add(Vec3(0, -0.024, 0))}, 0.0018, skinAt(t, tt), {.cols = 4, .caps = true});
+      }
+    },
+  });
+
+  registerPart({
+    .id = "gaiter",
+    .slot = "neck",
+    .filed = filed("modern scifi wasteland"),
+    .label = "Neck gaiter",
+    .tags = {"wound"},
+    .channels = {
+      {"main", {.label = "Cloth", .color = "#8a8f6a"}},
+      {"trim", {.label = "Hem", .color = "#4a4f3c"}},
+      {"ink", INK},
+    },
+    .build = [](Ctx& c) {
+      const double TL = c.t.torso.length;
+      const double g = topLayer(c) + 0.003;
+      // a tube of cloth pulled down off the face: it stands at the nape and slumps in fat rolls onto the chest
+      const auto front = [](double th) { return near(th, FRONT, 1.9); };
+      const Line n0 = [=, t = &c.t.torso](double th) { return t->m("neckBase", lerp(-0.02, -0.05, front(th))); };
+      const Line top = [=, t = &c.t.torso, torn = c.torn()](double th) { return t->m("neckMid", lerp(0.04, 0.014, front(th)) + (torn ? 0.004 * sin(th * 23) : 0)); };
+      const auto turns = [=](double th) { return 2.5 + front(th); };
+      const auto roll = [=](double k, double th) {
+        const double f = front(th);
+        const double r = pow(abs(sin(PI * (k * turns(th) + 0.1 * sin(th * 3)))), 0.7);
+        return g * (1 - smoothstep(0, 0.45, k)) + 0.005 + (0.012 + 0.012 * f) * sin(PI * min(1, k * 1.06)) * (0.5 + 0.5 * r);
+      };
+      c.loft("main", "torso", {.from = n0, .to = top, .cols = 30, .steps = 14, .offset = roll, .lipStart = 0.005, .lipEnd = 0.006});
+      // a stitched hem at the upper edge (it frays off a ragged one)
+      if (!c.ragged()) c.loft("trim", "torso", {.from = [=](double th) { return top(th) - 0.006 / TL; }, .to = [=](double th) { return top(th) + 0.0005 / TL; }, .cols = 30, .steps = 1, .offset = [=](double, double th) { return roll(0.97, th) + 0.0014; }});
+      // drawn into the valleys between the rolls
+      for (const double m : {1, 2, 3}) {
+        const double span = m == 3 ? 0.95 : 2.5;
+        const Path valley = [&](double f) {
+          const double th = FRONT + lerp(-span, span, f) + (m == 2 ? 0.5 : 0);
+          const double k = clamp((m - 0.1 * sin(th * 3)) / turns(th), 0.05, 0.93);
+          return V2{lerp(n0(th), top(th), k), th};
+        };
+        piping(c, "ink", "torso", valley, [&](double th, double tt) { return roll(clamp((tt - n0(th)) / (top(th) - n0(th)), 0, 1), th) + 0.0012; }, 0.0014, 22, 3);
+      }
+    },
+  });
+}
+
+// ---- glasses ----------------------------------------------------------------------
+
+void bringGlasses() {
+  registerPart({
+    .id = "nightvision",
+    .slot = "glasses",
+    .filed = filed("modern scifi wasteland"),
+    .label = "Night-vision goggles",
+    .about = "Two short tubes before the eyes on a housing between them, each with a ring to focus it and a lens that glows green, held to the face by a padded cup and a strap round the head: a patrol after dark, a raid, a watcher on a roof. A torn pair has one dead tube.",
+    .walks = {"guard", "rogue"},
+    .channels = {
+      {"main", {.label = "Tubes & housing", .color = "#2e332c", .kind = "plastic"}},
+      {"ring", {.label = "Focus rings", .color = "#1a1c1a", .kind = "rubber"}},
+      {"lens", {.label = "Lenses", .color = "#7dff9a", .kind = "glow"}},
+      {"pad", {.label = "Eye cups", .color = "#141414", .kind = "rubber"}},
+      {"strap", {.label = "Strap", .color = "#3a4030", .kind = "cloth"}},
+    },
+    .build = [](Ctx& c) {
+      const G::Fit f = G::fit(c, {.wrap = 2, .tilt = 0, .out = 0.004});
+      const double hs = f.hs;
+      const Tube& head = c.t.head;
+      const Skin& hd = c.rigid(Head);
+      const double R = 0.72 * f.W;
+      const auto tube = [&](const Str& channel, double sgn, List<V2> prof) {
+        for (V2& p : prof) p = {p[0] * R, p[1] * hs};
+        lathe(c.m(channel), prof, f.M(sgn), hd, {.cols = 14});
+      };
+      for (const double sgn : {1, -1}) {
+        tube("pad", sgn, {{0.8, -0.012}, {1.12, -0.011}, {1.16, -0.006}, {1.0, 0.004}, {0.8, 0.004}});
+        tube("main", sgn, {{0.86, 0.002}, {0.86, 0.04}, {0.98, 0.043}, {0.98, 0.07}, {0.8, 0.072}});
+        tube("ring", sgn, {{0.99, 0.046}, {1.06, 0.048}, {1.06, 0.064}, {0.99, 0.066}});
+        tube(c.torn() && sgn < 0 ? "ring" : "lens", sgn, {{0, 0.0705}, {0.8, 0.0705}, {0.8, 0.0725}, {0, 0.0735}});
+      }
+      // the housing between the tubes, with a knob on top
+      const Vec3 a = f.P(1, -f.W * 0.9, 0, 0.03 * hs), b = f.P(-1, -f.W * 0.9, 0, 0.03 * hs), mid = a.clone().lerp(b, 0.5);
+      box(c.m("main"), Mat4().lookAt(Vec3(), f.N(1).clone().add(f.N(-1)).normalize(), Y).setPosition(mid), {a.distanceTo(b) + 0.012 * hs, 0.03 * hs, 0.04 * hs}, hd);
+      cyl(c.m("ring"), Mat4().makeTranslation(mid.x, mid.y + 0.02 * hs, mid.z), 0.007 * hs, 0.007 * hs, 0.012 * hs, hd, 8);
+      // the strap: from the cups over the ears and round the back of the head, over any hair
+      const double te = head.m("eyes"), a0 = 50, ear = G::earTopT(c);
+      const auto centre = anim::curve({{a0, te + 0.012}, {86, max(te + 0.04, ear + 0.05)}, {130, ear + 0.07}, {180, ear + 0.06}});
+      const double half = 0.04;
+      const Ease off = [&c](double th, double t) { return max(hairOffsetAt(c, t, th), 0) + 0.0018; };
+      c.loft("strap", "head", {.from = [=](double th) { return centre(fromFront(th)) - half; }, .to = [=](double th) { return centre(fromFront(th)) + half; }, .cols = 40, .steps = 3, .theta = V2{FRONT + a0 * DEG, FRONT + (360 - a0) * DEG}, .offset = [=](double k, double th, double t) { return off(th, t) + 0.0012 * sqrt(max(0, sin(PI * k))); }});
+      for (const double sgn : {1, -1}) {
+        const double th = FRONT - sgn * a0 * DEG, t = centre(a0);
+        Vec3 p, n;
+        head.surf(t, th, p, n);
+        const Vec3 s = p.clone().addScaledVector(n, off(th, t) + 0.0006);
+        const Vec3 cup = f.P(sgn, f.W * 0.86, 0, -0.004 * hs);
+        sweep(c.m("strap"), {cup, cup.clone().lerp(s, 0.5), s, s.clone().add(Vec3(0, 0, -0.004 * hs))}, Girth(half * 0.25 * hs, 0.0012 * hs), hd, {.cols = 6, .up = Y});
+      }
+    },
+  });
+
+  registerPart({
+    .id = "safety",
+    .slot = "glasses",
+    .filed = filed("modern scifi wasteland"),
+    .label = "Safety glasses",
+    .channels = {
+      {"main", {.label = "Frame", .color = "#e9b31d", .kind = "plastic"}},
+      {"lens", {.label = "Lenses & shields", .color = "#d6eef0", .kind = "glass", .opacity = 0.24}},
+      {"hinge", G::HINGE},
+    },
+    .build = [](Ctx& c) {
+      const Shape shape = G::superellipse(1.1, 0.86, 3.0);
+      const G::Fit f = G::acetateFrame(c, shape, {.depth = 0.0016, .width = 0.0015});
+      const double hs = f.hs;
+      const Skin& hd = c.rigid(Head);
+      for (const double sgn : {1, -1}) {
+        // clear shields down the sides (a torn pair has lost one)
+        if (c.torn() && sgn > 0) continue;
+        const Vec3 a = G::rimAt(f, sgn, shape, 0.001 * hs, 0);
+        sweep(c.m("lens"), {a, a.clone().add(Vec3(sgn * 0.004 * hs, 0, -0.012 * hs)), a.clone().add(Vec3(sgn * 0.007 * hs, 0, -0.027 * hs))}, [&](double fr) { return Girth(0.0135 * hs * (1 - 0.35 * fr), 0.0007 * hs); }, hd, {.cols = 6, .caps = true, .up = Y});
+      }
+      // scratched across one lens
+      if (c.ragged()) {
+        const double e = 0.0016 * hs;
+        sweep(c.m("main"), {f.P(-1, -0.5 * f.W, 0.45 * f.W, e), f.P(-1, -0.1 * f.W, 0.1 * f.W, e), f.P(-1, 0.1 * f.W, 0.05 * f.W, e), f.P(-1, 0.5 * f.W, -0.4 * f.W, e)}, 0.0005 * hs, hd, {.cols = 4});
+      }
+    },
+  });
+}
+
+// ---- gloves -----------------------------------------------------------------------
+
+/** A torn pair of gloves is one glove: the left hand is bare. */
+template <class F> void gloved(Ctx& c, F&& fn) {
+  c.sides([&](Side side, double sgn, auto) {
+    if (!(c.torn() && sgn > 0)) fn(side, sgn);
+  });
+}
+List<Cover> glovedCovers(Ctx& c, double len) {
+  List<Cover> l = GL::gloveCovers(c, len);
+  if (c.torn()) std::erase_if(l, [](const Cover& v) { return !v.tube.ends_with("R"); });
+  return l;
+}
+
+void bringGloves() {
+  registerPart({
+    .id = "work",
+    .slot = "gloves",
+    .filed = filed("steam-modern scifi wasteland"),
+    .label = "Work gloves",
+    .channels = {
+      {"main", {.label = "Leather", .color = "#c9a25a", .kind = "leather"}},
+      {"palm", {.label = "Palm patch", .color = "#a67c3d", .kind = "leather"}},
+      {"cuff", {.label = "Cuff", .color = "#d8cdb0"}},
+      {"trim", {.label = "Cuff band", .color = "#b8402e"}},
+      {"ink", INK},
+    },
+    .build = [](Ctx& c) {
+      const double len = c.ragged() ? 0.045 : 0.064;
+      gloved(c, [&](Side side, double sgn) {
+        const Tube& arm = c.tube("arm", side);
+        GL::hand(c, "main", side, sgn, GL::PALM + 0.0008, GL::GROW + 0.0006);
+        GL::fingerSeams(c, "ink", sgn, GL::GROW + 0.0006);
+        c.loft("palm", c.tube("hand", side), {.from = 0.14, .to = 0.74, .cols = 8, .steps = 5, .theta = V2{GL::PALMSIDE - 1.05, GL::PALMSIDE + 1.05}, .offset = GL::PALM + 0.0022});
+        // a stiff gauntlet cuff, flared
+        const double sg = max(GL::sleeveGap(c), LAYER.under) + 0.002;
+        GL::cuff(c, "cuff", side, len, [=](double k) { return sg + 0.007 * (1 - k); }, 0.004, GL::PALM + 0.0012);
+        if (!c.ragged()) band(c, "trim", arm, arm.m("wrist", -len - 0.002), arm.m("wrist", -len + 0.012), sg + 0.0064, 0.002);
+      });
+    },
+    .covers = [](Ctx& c) { return glovedCovers(c, c.ragged() ? 0.045 : 0.064); },
+  });
+
+  registerPart({
+    .id = "tactical",
+    .slot = "gloves",
+    .filed = filed("modern"),
+    .label = "Tactical gloves",
+    .channels = {
+      {"main", {.label = "Fabric", .color = "#2b2d2f"}},
+      {"guard", {.label = "Knuckle guard", .color = "#151617", .kind = "plastic"}},
+      {"strap", {.label = "Wrist strap", .color = "#3a3c34"}},
+      {"buckle", {.label = "Buckle", .color = "#8f9296", .kind = "metal"}},
+      {"ink", INK},
+    },
+    .build = [](Ctx& c) {
+      gloved(c, [&](Side side, double sgn) {
+        const Tube& h = c.tube("hand", side);
+        const double hsc = GL::handScale(c);
+        GL::hand(c, "main", side, sgn);
+        GL::fingerSeams(c, "ink", sgn);
+        GL::cuff(c, "main", side, 0.04, max(GL::sleeveGap(c), LAYER.under) + 0.0015, 0.004);
+        GL::wristStrap(c, "strap", "buckle", side, 0.016, 0.016, max(GL::sleeveGap(c), LAYER.under) + 0.002);
+        // a moulded guard over the knuckles (cracked off the right hand of a ragged pair)
+        if (c.ragged() && sgn < 0) return;
+        const Pt at = gear::on(h, h.m("knuckles", -0.008 * hsc), GL::BACK, GL::PALM + 0.0016);
+        slab(c.m("guard"), at, h.axis, 0.066 * hsc, 0.024 * hsc, 0.007 * hsc, c.rigid(GL::sideBone(side, "Hand")), {.square = 0.7, .rows = 5, .cols = 12});
+      });
+    },
+    .covers = [](Ctx& c) { return glovedCovers(c, 0.04); },
+  });
+
+  registerPart({
+    .id = "latex",
+    .slot = "gloves",
+    .filed = filed("modern scifi"),
+    .label = "Exam gloves",
+    .channels = {
+      {"main", {.label = "Glove", .color = "#4a86d6", .kind = "rubber"}},
+      {"cuff", {.label = "Rolled cuff", .color = "#3d74c0", .kind = "rubber"}},
+    },
+    .build = [](Ctx& c) {
+      gloved(c, [&](Side side, double sgn) {
+        const Tube& arm = c.tube("arm", side);
+        GL::hand(c, "main", side, sgn, GL::PALM - 0.0012, GL::GROW - 0.001);
+        const double sg = max(GL::sleeveGap(c), LAYER.under) - 0.001;
+        const double len = c.ragged() ? 0.03 : 0.055;
+        GL::cuff(c, "main", side, len, sg, 0.002, GL::PALM - 0.0012);
+        band(c, "cuff", arm, arm.m("wrist", -len - 0.003), arm.m("wrist", -len + 0.004), sg, 0.0022);
+      });
+    },
+    .covers = [](Ctx& c) { return glovedCovers(c, c.ragged() ? 0.03 : 0.055); },
+  });
+
+  registerPart({
+    .id = "scrapcuirass",
+    .slot = "top",
+    .filed = filed("scifi wasteland"),
+    .label = "Scrap plate cuirass",
+    .about = "Armour beaten out of what was lying about: a breastplate cut from a boiler, a painted panel off a road machine bolted over the belly, a back of two overlapping sheets and a single plate on the left shoulder, all of it riveted to a hide jerkin and held shut with straps down the right side. A raider, a caravan guard, a settlement's only soldier.",
+    .walks = {"guard", "rogue", "labourer"},
+    .tags = {"armor"},
+    .channels = {{"main", {.label = "Plates", .color = "#948a7c", .kind = "metal"}}, {"sign", {.label = "Painted panel", .color = "#c9a02a", .kind = "metal"}}, {"paint", {.label = "Stripe", .color = "#1f1d1b", .kind = "plastic"}}, {"under", {.label = "Jerkin", .color = "#3a2c22", .kind = "leather"}}, {"strap", {.label = "Straps", .color = "#2e241a", .kind = "leather"}}, {"rivet", {.label = "Bolts & buckles", .color = "#b9b4a8", .kind = "metal"}}, {"ink", INK}},
+    .build = [](Ctx& c) {
+      c.whole();
+      const Tube& t = c.t.torso;
+      const double L = t.length, O = LAYER.top + 0.004, P = O + 0.004;
+      bodice(c, "under", t.m("hips", 0.03), strapLine(c, 0.13, 0.07, 0.035), O);
+      const auto sheetOf = [&](const Str& ch, double t0, double t1, double a0, double a1, double lift = 0) {
+        patch(c, ch, "torso", t0, t1, a0, a1, P + lift, 0.006, 8);
+        for (const double tt : {t0 + 0.016 / L, t1 - 0.016 / L}) rivets(c, "rivet", "torso", tt, {a0 + 0.09, a1 - 0.09}, P + lift + 0.0045, 0.0062);
+      };
+      // the breastplate, a little skewed, and the painted panel over the belly with what is left of its stripe
+      const double cb = t.m("chest", -0.11), ct = t.m("chest", 0.09);
+      sheetOf("main", cb, ct, FRONT - 1.0, FRONT + 0.92);
+      strokes(c, "ink", "torso", P + 0.0045, {{cb + 0.03 / L, ct - 0.02 / L, FRONT + 0.05, FRONT - 0.04}}, {.width = 0.0015, .taper = false});
+      const double sb = t.m("waist", -0.075), st = t.m("waist", 0.07);
+      sheetOf("sign", sb, st, FRONT - 0.5, FRONT + 0.62, 0.004);
+      if (!c.torn()) band(c, "paint", "torso", lerp(sb, st, 0.36), lerp(sb, st, c.ragged() ? 0.52 : 0.64), P + 0.0085, 0.0012, {.cols = 8, .theta = V2{FRONT - 0.44, FRONT + 0.56}});
+      // the back: two sheets, the upper lapping the lower
+      sheetOf("main", t.m("waist", -0.07), t.m("chest", -0.04), BACK - 0.72, BACK + 0.72);
+      sheetOf("main", t.m("chest", -0.07), t.m("chest", 0.09), BACK - 0.8, BACK + 0.66, 0.003);
+      // shut down the right side with straps, the left laced with wire
+      for (const double f : {0.2, 0.5, 0.8}) {
+        const double y = lerp(t.m("waist", -0.05), t.m("chest", 0.0), f);
+        band(c, "strap", "torso", y - 0.009 / L, y + 0.009 / L, P + 0.002, 0.0026, {.cols = 8, .theta = V2{PI - 0.5, PI + 0.5}});
+        rivets(c, "rivet", "torso", y, {PI - 0.12}, P + 0.006, 0.0062);
+        strokes(c, "ink", "torso", O + 0.0008, {{y - 0.02 / L, y + 0.02 / L, -0.2, 0.2}, {y + 0.02 / L, y - 0.02 / L, -0.2, 0.2}}, {.width = 0.0013, .taper = false, .n = 5});
+      }
+      // one plate on the left shoulder, hung from the neck edge by a strap
+      const Tube& arm = c.tube("arm", Side::L);
+      const Tube& a = c.t.armL;
+      patch(c, "main", arm, a.m("shoulder", -0.035), a.m("shoulder", 0.085), 20 * DEG, 160 * DEG, LAYER.top + 0.008, 0.006, 8);
+      rivets(c, "rivet", arm, a.m("shoulder", 0.0), {50 * DEG, 130 * DEG}, LAYER.top + 0.0135, 0.005);
+      strokes(c, "ink", arm, LAYER.top + 0.0128, {{a.m("shoulder", 0.045), a.m("shoulder", 0.045), 30 * DEG, 150 * DEG}}, {.width = 0.0015, .taper = false, .n = 8});
+    },
+    .covers = [](Ctx& c) { return List<Cover>{torsoCover(c, c.t.torso.m("hips", 0.03), c.t.torso.m("chest", 0.06))}; },
+  });
+}
+
+}  // namespace
+
+// ---- harness ----------------------------------------------------------------------
+
+List<Pt> modern::overShoulder(Ctx& c, double sgn, const List<V2>& keys, double gap) {
+  List<Pt> pts;
+  for (const auto& [th, dy] : back::smooth(keys, 4)) pts.push_back(onTorso(c, sgn > 0 ? th * DEG : PI - th * DEG, c.d.shoulderY + dy, gap));
+  return pts;
+}
+
+namespace {
+
+using modern::overShoulder;
+
+void bringHarness() {
+  registerPart({
+    .id = "platecarrier",
+    .slot = "harness",
+    .filed = filed("modern"),
+    .label = "Plate carrier",
+    .channels = {
+      {"main", {.label = "Carrier", .color = "#5b634a"}},
+      {"pouch", {.label = "Pouches", .color = "#4c533e"}},
+      {"strap", {.label = "Cummerbund & webbing", .color = "#3a3f31"}},
+      {"patch", {.label = "Loop panel", .color = "#444a39", .kind = "felt"}},
+      {"buckle", {.label = "Buckles", .color = "#1c1d1a", .kind = "plastic"}},
+    },
+    .build = [](Ctx& c) {
+      const Dims& d = c.d;
+      const Tube& t = c.t.torso;
+      const double TL = t.length;
+      const Ease ease = topEase(c);
+      const double G0 = topGap(c) + (c.has("cape") ? 0.016 : 0.004);
+      const double t0 = t.tOf(d.chestY - 0.165);
+      const double t1 = t.tOf(d.shoulderY - 0.045);
+      const auto off = [=](double k, double th, double tt) { return G0 + 0.009 + ease(th, tt) + 0.003 * sin(PI * k); };
+      // cummerbund round the ribs, plate bags front and back
+      c.loft("strap", "torso", {.from = t.tOf(d.chestY - 0.15), .to = t.tOf(d.chestY - 0.045), .cols = 36, .steps = 4, .offset = [=](double k, double th, double tt) { return G0 + 0.003 + ease(th, tt) + 0.0025 * sin(PI * k); }});
+      c.loft("main", "torso", {.from = t0, .to = t1, .cols = 16, .steps = 10, .theta = V2{FRONT - 0.76, FRONT + 0.76}, .offset = off, .lipStart = 0.008, .lipEnd = 0.008});
+      c.loft("main", "torso", {.from = t0, .to = t1 + 0.012 / TL, .cols = 16, .steps = 10, .theta = V2{BACK - 0.82, BACK + 0.82}, .offset = off, .lipStart = 0.008, .lipEnd = 0.008});
+      for (const double mid : {FRONT, BACK}) for (const double s : {1, -1}) c.loft("main", "torso", {.from = t0, .to = t1, .cols = 2, .steps = 6, .theta = V2{mid + s * 0.76 - 0.05, mid + s * 0.76 + 0.05}, .offset = [=](double k, double th, double tt) { return off(k, th, tt) - 0.004; }});
+      // padded straps over the shoulders
+      const List<V2> keys{{-70, -0.05}, {-60, -0.022}, {-46, 0.01}, {-22, 0.05}, {22, 0.052}, {50, 0.008}, {60, -0.022}, {64, -0.05}};
+      for (const double sgn : {1, -1}) ribbon(c.m("main"), overShoulder(c, sgn, keys, G0 + 0.004), 0.021, 0.006, torsoSkin(c));
+      // webbing rows on the back, a drag handle at the top
+      rings(c, "strap", "torso", {lerp(t0, t1, 0.2), lerp(t0, t1, 0.36), lerp(t0, t1, 0.52)}, [&](double th, double tt) { return off(0.5, th, tt) + 0.0012; }, 0.0045, BACK - 0.7, BACK + 0.7);
+      const Fn<Skin(const Vec3&)> sk = torsoSkin(c);
+      const double hy = d.shoulderY - 0.06;
+      const auto hp = [&](double th, double lift) { return onTorso(c, th, hy, G0 + 0.013 + lift).p; };
+      sweep(c.m("strap"), {hp(BACK - 0.2, 0), hp(BACK - 0.1, 0.012), hp(BACK + 0.1, 0.012), hp(BACK + 0.2, 0)}, Girth(0.01, 0.003), c.rigid(Chest), {.cols = 6, .caps = true, .up = Y});
+      // three magazine pouches across the belly (a torn carrier has lost one), a blank loop panel on the chest
+      for (const double i : {-1, 0, 1}) {
+        if (c.torn() && i == 1) continue;
+        const Pt a = onTorso(c, FRONT + i * 0.36, d.chestY - 0.105, G0 + 0.0125);
+        pouch(c, "pouch", "pouch", "buckle", a, Y, 0.046, 0.085, 0.026, sk(a.p));
+      }
+      if (!c.ragged()) c.loft("patch", "torso", {.from = t.tOf(d.chestY + 0.035), .to = t.tOf(d.chestY + 0.085), .cols = 8, .steps = 3, .theta = V2{FRONT - 0.36, FRONT + 0.36}, .offset = [=](double, double th, double tt) { return off(0.5, th, tt) + 0.0016; }});
+      // side-release buckles where the cummerbund meets the front
+      for (const double s : {1, -1}) {
+        const Pt a = onTorso(c, FRONT + s * 0.9, d.chestY - 0.1, G0 + 0.0065);
+        plate(c.m("buckle"), a, Y, 0.03, 0.04, 0.005, sk(a.p));
+      }
+    },
+  });
+
+  registerPart({
+    .id = "flakvest",
+    .slot = "harness",
+    .filed = filed("modern wasteland"),
+    .label = "Flak vest",
+    .about = "A thick padded vest against splinters, worn over the jacket: quilted in bands, shut down the front under a flap with press studs, a deep pocket at each side of the belly and broad padded straps over the shoulders. A soldier of the middle of the last century, a press photographer, a bomb squad.",
+    .walks = {"guard", "traveller", "rogue"},
+    .channels = {{"main", {.label = "Vest", .color = "#4f573d"}}, {"pouch", {.label = "Pockets & flap", .color = "#454c36"}}, {"stud", {.label = "Press studs", .color = "#2a2c25", .kind = "metal"}}, {"ink", INK}},
+    .build = [](Ctx& c) {
+      const Dims& d = c.d;
+      const Tube& t = c.t.torso;
+      const double TL = t.length;
+      const Ease ease = topEase(c);
+      const double G0 = topGap(c) + (c.has("cape") ? 0.016 : 0.004);
+      const double t0 = t.tOf(d.chestY - 0.215), tm = t.tOf(d.chestY - 0.04), t1 = t.tOf(d.shoulderY - 0.045);
+      const Ease flat = [=](double th, double tt) { return G0 + 0.01 + ease(th, tt); };
+      // all round from the waist to under the arms, then a panel up the chest and one up the back
+      c.loft("main", "torso", {.from = t0, .to = tm, .cols = 40, .steps = 8, .offset = [=](double k, double th, double tt) { return G0 + 0.01 + ease(th, tt) + 0.003 * sin(PI * min(1, k * 2) * 0.5); }, .lipStart = 0.009});
+      const Off panel = [=](double, double th, double tt) { return G0 + 0.013 + ease(th, tt); };
+      c.loft("main", "torso", {.from = tm - 0.01 / TL, .to = t1, .cols = 16, .steps = 8, .theta = V2{FRONT - 0.8, FRONT + 0.8}, .offset = panel, .lipEnd = 0.009});
+      c.loft("main", "torso", {.from = tm - 0.01 / TL, .to = t1 + 0.012 / TL, .cols = 16, .steps = 8, .theta = V2{BACK - 0.86, BACK + 0.86}, .offset = panel, .lipEnd = 0.009});
+      const List<V2> keys{{-70, -0.05}, {-60, -0.022}, {-46, 0.01}, {-22, 0.05}, {22, 0.052}, {50, 0.008}, {60, -0.022}, {64, -0.05}};
+      for (const double sgn : {1, -1}) ribbon(c.m("main"), overShoulder(c, sgn, keys, G0 + 0.006), 0.034, 0.008, torsoSkin(c));
+      // the quilting, in bands round the body (not across the flap)
+      rings(c, "ink", "torso", {lerp(t0, tm, 0.16), lerp(t0, tm, 0.38), lerp(t0, tm, 0.6), lerp(t0, tm, 0.82)}, over(flat, 0.0034), 0.0016, FRONT + 0.2, FRONT + TAU - 0.2);
+      rings(c, "ink", "torso", {lerp(tm, t1, 0.3), lerp(tm, t1, 0.62)}, over(flat, 0.0036), 0.0016, BACK - 0.8, BACK + 0.8);
+      // the flap down the front, a little to the wearer's left, and its studs (two of them gone from a ragged vest)
+      ridge(c, "pouch", "torso", t0 + 0.006 / TL, t1 - 0.02 / TL, FRONT + 0.05, 0.11, along(flat, 0.0035), 0.003, 30);
+      for (const double f : c.ragged() ? List<double>{0.08, 0.52, 0.94} : List<double>{0.08, 0.3, 0.52, 0.74, 0.94}) rivets(c, "stud", "torso", lerp(t0, t1 - 0.02 / TL, f), {FRONT + 0.11}, over(flat, 0.0062), 0.0085);
+      // a pocket at each side of the belly, under a flap (one torn off a torn vest)
+      const double p0 = lerp(t0, tm, 0.1), p1 = lerp(t0, tm, 0.62);
+      for (const double s : {1, -1}) {
+        if (c.torn() && s < 0) continue;
+        const double a = FRONT + s * 0.52 + 0.05;
+        patch(c, "pouch", "torso", p0, p1, a - 0.26, a + 0.26, along(flat, 0.003), 0.006, 6);
+        patch(c, "pouch", "torso", p1 - 0.004 / TL, p1 + 0.03 / TL, a - 0.28, a + 0.28, along(flat, 0.0075), 0.003, 3);
+        rivets(c, "stud", "torso", p1 + 0.006 / TL, {a}, over(flat, 0.0115), 0.008);
+      }
+    },
+  });
+
+  registerPart({
+    .id = "tabard",
+    .slot = "harness",
+    .filed = filed("modern"),
+    .label = "Cleaner's tabard",
+    .about = "A sleeveless overall of two panels, front and back, hung from the shoulders and tied at each side of the waist, bound round every edge, with one wide pocket across the belly split in two. Cleaners, dinner ladies, shop staff, care workers, volunteers at a stall.",
+    .walks = {"labourer", "townsfolk"},
+    .channels = {{"main", {.label = "Cloth", .color = "#4a7fa8"}}, {"trim", {.label = "Binding & ties", .color = "#e6e9ec"}}, {"pocket", {.label = "Pocket", .color = "#447599"}}, {"ink", INK}},
+    .build = [](Ctx& c) {
+      const Dims& d = c.d;
+      const Tube& t = c.t.torso;
+      const double TL = t.length;
+      const Ease ease = topEase(c);
+      const double G0 = topGap(c) + (c.has("cape") ? 0.016 : 0.004);
+      // over trousers the panels hang on to the top of the thigh; over a skirt, a dress or coat tails they stop at the hips
+      const bool tails = c.skirts().empty() && !c.has("top", "skirted");
+      const double t0 = tails ? t.m("belt", 0.03) : t.tOf(d.hipY + 0.03), tw = t.tOf(d.chestY - 0.17), t1 = t.tOf(d.shoulderY - 0.05);
+      const Ease flat = [=](double th, double tt) { return G0 + 0.006 + ease(th, tt); };
+      const double HALF = 0.84;
+      // the two panels, scooped at the neck (deeper in front), each bound down its edges, along the hem and round the scoop
+      for (const auto& scoop : {V2{FRONT, 0.075}, V2{BACK, 0.035}}) {
+        const double mid = scoop[0], deep = scoop[1];
+        const Line top = [=](double th) { return t1 - (deep / TL) * near(th, mid, 0.6); };
+        c.loft("main", "torso", {.from = t0, .to = top, .rows = 28, .cols = 18, .theta = V2{mid - HALF, mid + HALF}, .offset = along(flat), .lipStart = 0.004, .lipEnd = 0.004});
+        for (const double s : {1, -1}) ridge(c, "trim", "torso", t0, t1, mid + s * (HALF - 0.03), 0.035, along(flat, 0.0012), 0.002, 30);
+        if (tails) {
+          SkirtOpts panel{.top = t.sOf(t0) + 0.004, .hem = d.hipY - (c.ragged() ? 0.11 : 0.14), .offset = flat(mid, t0) + 0.001, .flare = 0.03, .theta = V2{mid - HALF, mid + HALF}, .rows = 10, .cols = 18, .lip = 0.004, .clear = 0.03};
+          if (c.torn()) panel.hemFn = [](double th) { return 0.03 * sin(th * 9); };
+          skirt(c, "main", panel);
+          for (const double s : {1, -1}) skirt(c, "trim", panel.with({.theta = V2{mid + s * (HALF - 0.03) - 0.035, mid + s * (HALF - 0.03) + 0.035}, .cols = 2, .extra = 0.0014, .lip = 0}));
+          if (!c.ragged()) skirt(c, "trim", panel.with({.rows = 60, .range = V2{0.9, 1}, .extra = 0.0016, .lip = 0}));
+        } else rings(c, "trim", "torso", {t0 + 0.007 / TL}, over(flat, 0.0016), 0.0055, mid - HALF, mid + HALF);
+        List<Pt> pts;
+        for (int i = 0; i <= 24; i++) {
+          const double th = mid - 0.7 + (1.4 * i) / 24;
+          pts.push_back(gear::on(t, top(th) - 0.006 / TL, th, flat(th, top(th)) + 0.0016));
+        }
+        ribbon(c.m("trim"), pts, 0.0065, 0.002, torsoSkin(c));
+      }
+      const List<V2> keys{{-70, -0.055}, {-60, -0.022}, {-46, 0.01}, {-22, 0.05}, {22, 0.052}, {50, 0.008}, {60, -0.022}, {64, -0.055}};
+      for (const double sgn : {1, -1}) ribbon(c.m("main"), overShoulder(c, sgn, keys, G0 + 0.004), 0.03, 0.004, torsoSkin(c));
+      // a tie at each side of the waist, in a small knot (a torn tabard flaps loose on one side)
+      for (const double s : {1, -1}) {
+        if (c.torn() && s < 0) continue;
+        const double side = FRONT + s * PI / 2;
+        c.loft("trim", "torso", {.from = tw - 0.009 / TL, .to = tw + 0.009 / TL, .cols = 10, .steps = 3, .theta = V2{side - (PI / 2 - HALF) - 0.06, side + (PI / 2 - HALF) + 0.06}, .offset = [=](double k, double th, double tt) { return G0 + 0.003 + ease(th, tt) + 0.0016 * sin(PI * k); }});
+        const Pt kn = gear::on(t, tw, side, G0 + 0.006 + ease(side, tw));
+        ball(c.m("trim"), facing(kn.p, kn.n, {0.009, 0.011, 0.006}), torsoSkin(c), {.rows = 5, .cols = 8});
+      }
+      // the pocket across the belly, stitched down the middle
+      const double p0 = lerp(t0, tw, tails ? 0.06 : 0.22), p1 = lerp(t0, tw, 0.92);
+      patch(c, "pocket", "torso", p0, p1, FRONT - 0.52, FRONT + 0.52, along(flat, 0.002), 0.004, 6);
+      rings(c, "trim", "torso", {p1 - 0.004 / TL}, over(flat, 0.0062), 0.0045, FRONT - 0.52, FRONT + 0.52);
+      if (!c.ragged()) strokes(c, "ink", "torso", over(flat, 0.0066), {{p0 + 0.006 / TL, p1 - 0.012 / TL, FRONT, FRONT}}, {.width = 0.0014, .taper = false, .n = 8});
+    },
+  });
+
+  registerPart({
+    .id = "suspenders",
+    .slot = "harness",
+    .filed = filed("steam-modern wasteland"),
+    .label = "Braces",
+    .channels = {
+      {"main", {.label = "Elastic", .color = "#8c2f2a"}},
+      {"stripe", {.label = "Stripe", .color = "#e0d0a6"}},
+      {"metal", {.label = "Clips & slides", .color = "#b5b0a0", .kind = "metal"}},
+    },
+    .build = [](Ctx& c) {
+      const Dims& d = c.d;
+      const double gap = topGap(c) + 0.003;
+      const double yW = d.hipY + 0.092 - d.shoulderY;
+      const List<V2> keys{{-86, yW}, {-85, -0.27}, {-78, -0.11}, {-64, -0.045}, {-50, 0.004}, {-24, 0.046}, {22, 0.05}, {52, 0.004}, {60, -0.09}, {63, -0.24}, {64, yW}};
+      const Fn<Skin(const Vec3&)> skin = torsoSkin(c);
+      for (const double sgn : {1, -1}) {
+        // a torn pair holds on by one strap
+        if (c.torn() && sgn < 0) continue;
+        const List<Pt> pts = overShoulder(c, sgn, keys, gap);
+        const auto above = [](const Pt& q, double lift) { return Pt{q.p.clone().addScaledVector(q.n, lift), q.n}; };
+        ribbon(c.m("main"), pts, 0.0135, 0.003, skin);
+        List<Pt> stripe;
+        for (const Pt& q : pts) stripe.push_back(above(q, 0.0024));
+        ribbon(c.m("stripe"), stripe, 0.0035, 0.0012, skin);
+        for (const Pt& q : {pts.front(), pts.back()}) slab(c.m("metal"), above(q, 0.003), Y, 0.022, 0.03, 0.005, skin(q.p), {.square = 0.85});
+        if (!c.ragged()) {
+          const Pt& q = pts[int(round(double(pts.size()) * 0.8))];
+          slab(c.m("metal"), above(q, 0.003), Y, 0.032, 0.012, 0.004, skin(q.p), {.square = 0.85});
+        }
+      }
+    },
+  });
+}
+
+// ---- belts ------------------------------------------------------------------------
+
+void bringBelts() {
+  registerPart({
+    .id = "toolbelt",
+    .slot = "belt",
+    .filed = filed("modern scifi wasteland"),
+    .label = "Tool belt",
+    .keeps = {{"pouchL", ITEM}, {"pouchR", ITEM}},
+    .channels = {
+      {"main", {.label = "Belt", .color = "#7a5630", .kind = "leather"}},
+      {"pouch", {.label = "Pouches", .color = "#93693a", .kind = "leather"}},
+      {"metal", {.label = "Buckle & rivets", .color = "#c9b27a", .kind = "metal"}},
+      {"tape", {.label = "Tape measure & handles", .color = "#e3b81f", .kind = "plastic"}},
+    },
+    .build = [](Ctx& c) {
+      const BeltAt at = belt(c, "main", {.y = c.d.hipY + 0.07, .width = 0.056, .thick = 0.005});
+      plateBuckle(c, "metal", at(FRONT), 0.05, 0.05);
+      for (const double deg : {30, 150}) {
+        const double th = deg * DEG;
+        const Skin sk = hipSkin(c, at(th).p);
+        const Pt a = at(th, 0, -0.066);
+        const Local L = local(a);
+        // a deep nail bag with a smaller pocket on its face
+        plate(c.m("main"), at(th, 0.001, -0.02), Y, 0.1, 0.06, 0.004, sk);
+        slab(c.m("pouch"), {L.P(0, 0, 0.016), a.n}, Y, 0.118, 0.125, 0.03, sk, {.square = 0.8, .taper = 0.14, .rows = 6});
+        beltPouch(c, Pt{L.P(0, 0, 0.016), a.n}, 0.125, 0.03, {.deep = 0.03});
+        if (!(c.torn() && deg > 90)) slab(c.m("pouch"), {L.P(0, -0.022, 0.042), a.n}, Y, 0.09, 0.072, 0.014, sk, {.square = 0.8, .taper = 0.1});
+        for (const double x : {-0.045, 0.045}) B::stud(c.m("metal"), L.P(x, 0.048, 0.04), a.n, 0.0045, sk);
+        // handles standing out of the left bag
+        if (deg < 90 && !c.ragged()) for (const double x : {-0.025, 0.012}) sweep(c.m("tape"), {L.P(x, 0.05, 0.018), L.P(x * 1.2, 0.105, 0.018)}, 0.0075, sk, {.cols = 6, .caps = true});
+      }
+      // a tape measure clipped on behind the right hip
+      const Pt tm = at(204 * DEG, 0.013, -0.006);
+      const Skin sk = hipSkin(c, tm.p);
+      box(c.m("tape"), frame(tm, Y), {0.052, 0.052, 0.026}, sk);
+      box(c.m("metal"), frame(tm, Y).multiply(xf({0.03, -0.018, 0})), {0.012, 0.012, 0.02}, sk);
+      // a steel hammer loop behind the left
+      const Pt hl = at(338 * DEG, 0, -0.03);
+      const Local L = local(hl);
+      List<Vec3> ring;
+      for (int i = 0; i < 10; i++) ring.push_back(L.P(cos((i / 10.0) * TAU) * 0.021, -0.012, 0.018 + sin((i / 10.0) * TAU) * 0.017));
+      sweep(c.m("metal"), ring, 0.0026, hipSkin(c, hl.p), {.closed = true, .cols = 5});
+      plate(c.m("main"), at(338 * DEG, 0.001, -0.016), Y, 0.04, 0.05, 0.004, hipSkin(c, hl.p));
+    },
+  });
+
+  registerPart({
+    .id = "dress",
+    .slot = "belt",
+    .filed = filed("modern"),
+    .label = "Dress belt",
+    .channels = {
+      {"main", {.label = "Leather", .color = "#211b17", .kind = "leather"}},
+      {"buckle", {.label = "Buckle", .color = "#cfc9b6", .kind = "metal"}},
+    },
+    .build = [](Ctx& c) {
+      const BeltAt at = belt(c, "main", {.y = c.d.hipY + 0.076, .width = 0.03, .thick = 0.0032});
+      const Pt b = at(FRONT, 0.0012);
+      const Vec3 across = at(FRONT - 0.05).p.sub(at(FRONT + 0.05).p).normalize();
+      B::buckle(c.m("buckle"), b.p, b.n, across, 0.015, 0.019, hipSkin(c, b.p), 0.0022);
+      // the keeper loop, and the tongue of the belt past it
+      if (!c.ragged()) {
+        const Pt k = at(FRONT - 0.26, 0.0006);
+        plate(c.m("main"), k, Y, 0.008, 0.035, 0.002, hipSkin(c, k.p));
+      }
+    },
+  });
+}
+
+// ---- arms -------------------------------------------------------------------------
+
+/** How far out a thing strapped round the wrist has to sit. */
+double wristGap(Ctx& c) { return max(armGap(c, true), c.has("top", "sleeves") || c.has("top", "thicksleeves") ? topLayer(c) + 0.003 : 0); }
+
+void bringArms() {
+  registerPart({
+    .id = "watch",
+    .slot = "arms",
+    .filed = filed("modern scifi wasteland"),
+    .label = "Wristwatch",
+    .channels = {
+      {"strap", {.label = "Strap", .color = "#3b2b1f", .kind = "leather"}},
+      {"case", {.label = "Case", .color = "#b9bcc0", .kind = "metal"}},
+      {"dial", {.label = "Dial", .color = "#f1eee4", .kind = "plastic"}},
+      {"hands", {.label = "Hands", .color = "#1b1b1d", .kind = "metal"}},
+      {"glass", {.label = "Crystal", .color = "#cfe6ee", .kind = "glass", .opacity = 0.3}},
+    },
+    .build = [](Ctx& c) {
+      const Tube& arm = c.t.armL;
+      const double g = wristGap(c);
+      const double t = arm.m("wrist", -0.024);
+      gear::strap(c, "strap", arm, arm.m("wrist", -0.0335), arm.m("wrist", -0.0145), g, 0.0026);
+      const Pt a = gear::on(arm, t, 90 * DEG, g + 0.0018);
+      const Skin sk = skinAt(arm, t);
+      const double R = 0.0175;
+      const auto m = [&](double h) { return stand(a.p, a.n, {R, h, R}, arm.axis); };
+      const Mat4 box0 = m(0.0085);
+      lathe(c.m("case"), {{1.0, 0}, {1.08, 0.2}, {1.08, 0.75}, {0.92, 1}, {0.84, 1}, {0.84, 0.7}}, box0, sk, {.cols = 16});
+      lathe(c.m("dial"), {{0.84, 0.72}, {0, 0.72}}, box0, sk, {.cols = 16});
+      // hands (a ragged watch has stopped and lost one), crown, lugs
+      const auto hand = [&](double ang, double len) { box(c.m("hands"), m(1).multiply(xf({0, 0.0066, 0}, {0, ang, 0})).multiply(xf({0, 0, len / 2})), {0.0013 / R, 0.0006, len}, sk); };
+      hand(0.9, 0.62);
+      if (!c.ragged()) hand(-1.9, 0.44);
+      B::stud(c.m("case"), a.p.clone().addScaledVector(arm.axis, R * 1.12).addScaledVector(a.n, 0.004), arm.axis, 0.003, sk, 0.003);
+      // the crystal: smashed out of a torn one
+      if (!c.torn()) lathe(c.m("glass"), {{0.84, 0.86}, {0.6, 0.98}, {0, 1.04}}, box0, sk, {.cols = 16});
+      else sweep(c.m("hands"), {Vec3(-0.7, 0.75, -0.3).applyMatrix4(box0), Vec3(-0.1, 0.75, 0.1).applyMatrix4(box0), Vec3(0.2, 0.75, -0.1).applyMatrix4(box0), Vec3(0.7, 0.75, 0.4).applyMatrix4(box0)}, 0.0005, sk, {.cols = 4});
+    },
+  });
+
+  registerPart({
+    .id = "smartband",
+    .slot = "arms",
+    .filed = filed("modern"),
+    .label = "Fitness band",
+    .channels = {
+      {"main", {.label = "Band", .color = "#1e2024", .kind = "rubber"}},
+      {"body", {.label = "Body", .color = "#2b2e34", .kind = "plastic"}},
+      {"screen", {.label = "Display", .color = "#6fe3c1", .kind = "glow"}},
+    },
+    .build = [](Ctx& c) {
+      const Tube& arm = c.t.armL;
+      const double g = wristGap(c);
+      const double t = arm.m("wrist", -0.024);
+      gear::strap(c, "main", arm, arm.m("wrist", -0.032), arm.m("wrist", -0.016), g, 0.0024);
+      const Pt a = gear::on(arm, t, 90 * DEG, g + 0.0016);
+      const Skin sk = skinAt(arm, t);
+      slab(c.m("body"), a, arm.axis, 0.04, 0.021, 0.006, sk, {.square = 0.74, .rows = 5, .cols = 12});
+      // a dead screen on a torn one, a cracked corner on a ragged one
+      slab(c.m(c.torn() ? "main" : "screen"), {a.p.clone().addScaledVector(a.n, 0.0046), a.n}, arm.axis, c.ragged() ? 0.02 : 0.028, 0.012, 0.0016, sk, {.square = 0.85, .rows = 3, .cols = 8});
+    },
+  });
+
+  registerPart({
+    .id = "elbowpads",
+    .slot = "arms",
+    .filed = filed("modern"),
+    .label = "Elbow pads",
+    .channels = PAD_CHANNELS,
+    .build = [](Ctx& c) {
+      const Tube& arm = c.t.armL;
+      const double g = max(upperArmGap(c), wristGap(c)) + 0.002;
+      c.sides([&](Side side, double sgn, auto) {
+        // only one left on a torn set
+        if (c.torn() && sgn > 0) return;
+        jointPad(c, "main", c.ragged() && sgn < 0 ? "main" : "cap", "strap", c.tube("arm", side), arm.m("elbow", 0.004), 180 * DEG, g, 0.088, 0.125, 0.024);
+      });
+    },
+  });
+}
+
+// ---- legs -------------------------------------------------------------------------
+
+void bringLegs() {
+  registerPart({
+    .id = "kneebraces",
+    .slot = "legs",
+    .filed = filed("modern"),
+    .label = "Knee braces",
+    .channels = {
+      {"strap", {.label = "Cuffs", .color = "#27292c"}},
+      {"frame", {.label = "Side bars", .color = "#8e9195", .kind = "metal"}},
+      {"hinge", {.label = "Hinges", .color = "#3b3e43", .kind = "plastic"}},
+      {"pad", {.label = "Knee pad", .color = "#31343a", .kind = "rubber"}},
+    },
+    .build = [](Ctx& c) {
+      const Tube& L0 = c.t.legL;
+      const double g = max(legGap(c), legGap(c, true)) + 0.002;
+      c.sides([&](Side side, double sgn, auto) {
+        // a torn set is one brace
+        if (c.torn() && sgn < 0) return;
+        const Tube& leg = c.tube("leg", side);
+        gear::strap(c, "strap", leg, L0.m("knee", -0.125), L0.m("knee", -0.075), g, 0.0042);
+        if (!(c.ragged() && sgn > 0)) gear::strap(c, "strap", leg, L0.m("knee", 0.07), L0.m("knee", 0.115), g, 0.0042);
+        // a bar down each side, hinged at the knee
+        for (const double th : {outer(sgn), outer(sgn) + PI}) {
+          List<Vec3> pts;
+          List<Skin> skins;
+          for (const double tt : spread(L0.m("knee", -0.115), L0.m("knee", 0.105), 9)) {
+            pts.push_back(gear::on(leg, tt, th, g + 0.0062).p);
+            skins.push_back(skinAt(leg, tt));
+          }
+          sweep(c.m("frame"), pts, Girth(0.0026, 0.0085), [&](const Vec3&, double f) { return skins[int(round(f * 8))]; }, {.cols = 6, .caps = true, .up = gear::on(leg, L0.m("knee"), th, 0).n});
+          const Pt h = gear::on(leg, L0.m("knee", 0.004), th, g + 0.0075);
+          lathe(c.m("hinge"), {{1, 0}, {1, 0.7}, {0.8, 1}, {0, 1}}, stand(h.p, h.n, {0.021, 0.009, 0.021}, Y), skinAt(leg, L0.m("knee")), {.cols = 12});
+          B::stud(c.m("frame"), h.p.clone().addScaledVector(h.n, 0.009), h.n, 0.0055, skinAt(leg, L0.m("knee")));
+        }
+        // an open pad round the kneecap
+        const Pt k = gear::on(leg, L0.m("knee", 0.004), 90 * DEG, g);
+        slab(c.m("pad"), k, leg.axis, 0.074, 0.084, 0.012, skinAt(leg, L0.m("knee")), {.square = 0.6, .rows = 6, .cols = 12});
+      });
+    },
+  });
+}
+
 void bring() {
   bringTops();
   bringBottoms();
   bringShoes();
   bringHats();
   bringMasks();
+  bringShoulders();
+  bringHips();
+  bringBacks();
+  bringNecks();
+  bringGlasses();
+  bringGloves();
+  bringHarness();
+  bringBelts();
+  bringArms();
+  bringLegs();
 }
 
 }  // namespace

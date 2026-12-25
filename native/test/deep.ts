@@ -93,13 +93,16 @@ const files = (f: Filed): string => [f, ...(f.also ?? [])].map((a) => `${list(a.
 const channels = (all: PartDef['channels']) => Object.entries(all).map(([k, c]) => `channel ${k}: ${c.label}, ${c.color} ${c.kind ?? 'cloth'} ${num(c.opacity ?? 1)} ${yes(c.ink !== false)}`);
 /** All a garment says of itself in words and numbers, a line each. */
 const garment = (p: PartDef): string[] => [
-  p.label, `about ${p.about ?? ''}`, `filed ${files(p)}`, `themes ${list(p.themes)}`, `walks ${list(p.walks)}`, `frame ${p.frame ?? ''}`, `tags ${(p.tags ?? []).join()}`,
+  p.label, `filed ${files(p)}`, `themes ${list(p.themes)}`, `tags ${(p.tags ?? []).filter((t) => t !== 'weapon').join()}`,
   ...Object.entries(p.keeps ?? {}).map(([k, holds]) => `keeps ${k}: ${holds}`),
   ...Object.entries(p.variants ?? {}).map(([k, v]) => `variant ${k}: ${v.label}, ${list(v.tags)} from ${num(v.from)}`),
   ...Object.entries(p.shape ?? {}).map(([k, s]) => `slider ${k}: ${s.label}, ${num(s.min)} to ${num(s.max)}, ${num(s.base)}: ${s.about}`),
   ...channels(p.channels),
   p.hat ? `hat ${num(p.hat.line)} ${p.hat.hair ?? 'tuck'} ${yes(p.hat.hidesEars)} ${num(p.hat.low)} ${p.hat.band ? p.hat.band.map(num).join() : '-'}` : 'no hat',
 ];
+
+/** And what of it src/parts/about.ts may have filled in: it can only be compared once that is there. */
+const table = (p: PartDef): string[] => [p.about ?? '', `walks ${list(p.walks)}`, `frame ${p.frame ?? ''}`, ...(p.tags?.includes('weapon') ? ['weapon'] : [])];
 
 type Job = [name: string, make: (of: Hashes) => void];
 function garments(): Job[] {
@@ -177,7 +180,8 @@ function props(): Job[] {
 
 // ---- running -----------------------------------------------------------------------------------------------------------------
 const OUT = 'native/build-port/node', args = process.argv.slice(2), after = (flag: string) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined);
-const jobs = (): Job[] => [...garments(), ...props()];
+const abouts = (): Job[] => SLOTS.flatMap((slot) => listParts(slot).map((p): Job => [`${slot} ${p.id} about`, (of) => { of.push(['words', hash(...table(p))]); }]));
+const jobs = (): Job[] => [...garments(), ...props(), ...abouts()];
 /** Some of the lines, each after the number of its job, as scripts/dev/fingerprints.ts writes them. */
 function make(nth: number, shares: number, only: Set<number> | null, match: RegExp | null): void {
   jobs().forEach(([name, job], i) => {

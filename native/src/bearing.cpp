@@ -2,8 +2,11 @@
 
 #include "anim/limits.h"
 #include "three/scene.h"
+#include "world/legs.h"
 
 namespace fx {
+
+using world::turnBone;
 
 const Named<Posture>& BEARINGS() {
   static const Named<Posture> all = {
@@ -204,13 +207,6 @@ namespace {
 
 constexpr std::array<std::string_view, 8> TRUNK = {"Spine", "Chest", "Neck", "Head", "LeftShoulder", "RightShoulder", "LeftUpperArm", "RightUpperArm"};
 
-/** Turns a bone in the scene's frame, whatever its parents are doing. */
-void turnBone(Joint* bone, const Quat& by) {
-  const Quat world = bone->getWorldQuaternion().premultiply(by);
-  bone->quaternion = bone->parent->getWorldQuaternion().invert().multiply(world);
-  bone->updateWorldMatrix(false, true);
-}
-
 /** Two bones that make one joint, both turned here: brought back into what the joint does. */
 void held(Joint* a, Joint* b, bool (*hold)(Quat& a, Quat& b)) {
   Quat qa = a->quaternion, qb = b->quaternion;
@@ -293,7 +289,8 @@ void Bearing::update(double dt, const Expression* face, bool now) {
 }
 
 void Bearing::back(int i) {
-  // (in TypeScript what `world/legs` laid on the bone comes off first, by its `clipsOwn`; that file is not written here yet)
+  // what the world laid on the bone comes off first
+  world::clipsOwn(bones[i]);
   const Opt<Kept>& k = mine[i];
   if (k && bones[i]->quaternion.equals(k->ours)) bones[i]->quaternion = k->clip;
 }

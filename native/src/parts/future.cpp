@@ -1078,5 +1078,970 @@ void bringUniforms() {
   });
 }
 
+/** A lock of long fur: from `p` along `dir` for `len`, standing off along `out` and turning in again at its tip. */
+void furLock(Ctx& c, const Str& channel, const Vec3& p, const Vec3& dir, const Vec3& out, double len, double r, const Skin& skin) {
+  const List<Vec3> spine{p.clone().addScaledVector(dir, -len * 0.3), p.clone().addScaledVector(dir, len * 0.25).addScaledVector(out, r * 0.55), p.clone().addScaledVector(dir, len * 0.7).addScaledVector(out, r * 0.5), p.clone().addScaledVector(dir, len)};
+  sweep(c.m(channel), spine, [=](double f) { const double w = r * (1 - 0.92 * pow(f, 1.7)); return V2{w, w * 0.62}; }, skin, {.cols = 5, .caps = true, .up = Vec3().crossVectors(dir, out).normalize()});
+}
+
+void bringRobesAndPlates() {
+  registerPart({
+    .id = "housegown",
+    .slot = "top",
+    .filed = filed("scifi"),
+    .label = "Great-collared gown",
+    .about = "A close gown to the floor with a deep narrow neck, long sleeves, a girdle of plate with a lit stone, and a great ribbed collar that stands up and out behind the head like a fan: the heir of a great house, a regent, a guest nobody dares to seat low.",
+    .walks = {"gentry", "performer"},
+    .frame = "feminine",
+    .tags = {"outer", "skirted", "sleeves", "lowneck"},
+    .channels = {{"main", {.label = "Gown", .color = "#5a1f2a"}}, {"trim", {.label = "Collar & edging", .color = "#d9c48a"}}, {"plate", {.label = "Girdle", .color = "#b89a52", .kind = "metal"}}, {"glow", GLOW("Stone", "#7fe0ff")}, {"ink", INK}},
+    .build = [](Ctx& c) {
+      const Tube& t = c.t.torso;
+      const Tube& arm = c.t.armL;
+      const double L = t.length, O = LAYER.outer - 0.005, waist = t.m("waist", -0.03);
+      const Fit fit = [=] { return O; };
+      const Line neck = vneck(c, 0.12, 0.42);
+      underBriefs(c, "main");
+      bodice(c, "main", waist, neck, O);
+      collarTrim(c, "trim", neck, O + 0.0006, 0.012);
+      bustLines(c, "ink", fit, {.under = false});
+      SkirtOpts shape = ownThigh({.top = t.sOf(waist), .hem = c.torn() ? 0.2 : 0.04, .offset = O, .flare = 0.16, .pleats = 6, .pleatDepth = 0.02, .rows = 16, .cols = 48, .bloom = 0.004, .clear = 0.034, .seat = 0.09});
+      if (c.ragged()) shape.hemFn = [](double th) { return 0.04 * abs(sin(th * 2.5)); };
+      skirt(c, "main", shape);
+      skirtLines(c, "ink", shape, pleatLines(shape), {0.15, 0.94});
+      if (!c.ragged()) skirt(c, "trim", shape.with({.range = V2{0.955, 1}, .extra = 0.0016, .lip = 0.002}));
+      // the great collar: it stands behind the head and spreads past the shoulders, ribbed like a fan (broken short when torn)
+      const double H = c.torn() ? 0.08 : 0.23, SPAN = 0.75;
+      const Line foot = [=](double th) { return neck(th) - 0.012 / L; }, top = [H, t = &t](double th) { return t->m("neckBase", 0.02 + H * pow(near(th, BACK, 2.1), 0.6)); };
+      const auto out = [=](double k, double th) { return O + 0.003 + (0.03 + 0.13 * near(th, BACK, 2.3)) * k * k; };
+      c.loft("trim", "torso", {.from = foot, .to = top, .cols = 36, .steps = 8, .theta = V2{FRONT + SPAN, FRONT + TAU - SPAN}, .offset = out, .lipEnd = 0.005});
+      const Fit rib = [=](double th, double tt) { return out(clamp((tt - foot(th)) / (top(th) - foot(th)), 0, 1), th) + 0.0012; };
+      for (int i = -3; i <= 3; i++) {
+        const double a = BACK + i * 0.38;
+        strokes(c, "ink", "torso", rib, {{foot(a) + 0.03 / L, top(a) - 0.012 / L, a, a}}, {.width = 0.0016, .taper = false, .n = 8});
+      }
+      band(c, "plate", "torso", t.m("waist", -0.05), t.m("waist", -0.012), O + 0.004, 0.003);
+      rivets(c, "glow", "torso", t.m("waist", -0.031), {FRONT}, O + 0.009, c.torn() ? 0.006 : 0.012);
+      const Fit sl = fitted(c, O - 0.003, {.tight = 0.005, .slack = 0.006});
+      fittedSleeves(c, "main", arm.m("wrist", -0.006), sl, {.lip = 0.005, .ink = "ink", .neck = neck});
+    },
+    .covers = [](Ctx& c) { return all(torsoCover(c, c.t.torso.m("waist", -0.03), c.t.torso.m("chest", 0)), underBriefsCovers(c), armCover(c.t.armL.m("wrist", -0.006))); },
+  });
+
+  registerPart({
+    .id = "cultrobe",
+    .slot = "top",
+    .filed = filed("scifi wasteland"),
+    .label = "Scrap-cult robe",
+    .about = "A long rough robe with wide sleeves and a frayed hem, a stripe of paint daubed down its front, a rope round the waist, and plates of scrap metal riveted on over the breast and one arm: a preacher of the wastes, a keeper of dead machines, the one who rings the bell at the reactor.",
+    .walks = {"learned", "rogue", "traveller"},
+    .tags = {"outer", "skirted", "thicksleeves"},
+    .channels = {{"main", {.label = "Robe", .color = "#6a2f24"}}, {"paint", {.label = "Painted stripe", .color = "#d9cfae"}}, {"rope", {.label = "Rope", .color = "#a08a5a"}}, {"plate", {.label = "Scrap plates", .color = "#7d7f80", .kind = "metal"}}, {"ink", INK}},
+    .build = [](Ctx& c) {
+      const Tube& t = c.t.torso;
+      const Tube& arm = c.t.armL;
+      const double AL = arm.length, O = LAYER.outer - 0.004, waist = t.m("waist", -0.03);
+      const Line neck = vneck(c, 0.06, 0.6);
+      underBriefs(c, "main");
+      bodice(c, "main", waist, neck, O);
+      collarTrim(c, "main", neck, O + 0.0008, 0.02);
+      const auto fray = [deep = c.torn() ? 0.07 : 0.035](double th) { return deep * abs(sin(th * 3.5)) + 0.012 * abs(sin(th * 11)); };
+      const SkirtOpts shape = ownThigh({.top = t.sOf(waist), .hem = 0.12, .offset = O, .flare = 0.2, .pleats = 5, .pleatDepth = 0.022, .hemFn = fray, .rows = 16, .cols = 48, .bloom = 0.004, .clear = 0.034, .seat = 0.09});
+      skirt(c, "main", shape);
+      skirtLines(c, "ink", shape, pleatLines(shape), {0.15, 0.9});
+      const double SW = TAU / 48;
+      // the stripe: daubed on down the front, and worn away with the robe
+      if (!c.torn()) {
+        bodice(c, "paint", waist, neck, O + 0.0012, V2{FRONT - 0.1, FRONT + 0.1}, 16, 4);
+        skirt(c, "paint", shape.with({.theta = V2{FRONT - SW, FRONT + SW}, .cols = 2, .range = V2{0, c.ragged() ? 0.55 : 0.85}, .extra = 0.0016, .lip = 0}));
+      }
+      band(c, "rope", "torso", t.m("waist", -0.04), t.m("waist", -0.015), O + 0.005, 0.006);
+      skirt(c, "rope", shape.with({.pleats = 0, .theta = V2{0.3, 0.3 + 2 * SW}, .cols = 2, .range = V2{0, 0.34}, .extra = 0.006, .lip = 0.003}));
+      // the scrap: a plate over the breast, held by four rivets
+      c.loft("plate", "torso", {.from = t.m("chest", -0.07), .to = t.m("chest", 0.035), .cols = 8, .steps = 3, .theta = V2{FRONT - 0.42, FRONT + 0.42}, .offset = O + 0.005, .lipStart = 0.004, .lipEnd = 0.004});
+      for (const double y : {-0.055, 0.02}) rivets(c, "ink", "torso", t.m("chest", y), {FRONT - 0.36, FRONT + 0.36}, O + 0.0095, 0.004);
+      // sleeves that widen to the wrist
+      const double end = arm.m("wrist", -0.01), el = arm.m("elbow");
+      const Fit bell = [=](double th, double tt) {
+        const double k = smoothstep(el - 0.06 / AL, end, tt);
+        return O - 0.002 + 0.01 * k + 0.03 * pow(k, 1.6) * pow(near(th, 270 * DEG, 1.5), 1.3);
+      };
+      fittedSleeves(c, "main", end, bell, {.lip = 0.008, .ink = "ink", .neck = neck});
+      if (!c.torn()) band(c, "plate", c.tube("arm", Side::L), el - 0.2 / AL, el - 0.09 / AL, 0, 0, {.steps = 2, .offset = [=](double, double th, double tt) { return bell(th, tt) + 0.004; }});
+    },
+    .covers = [](Ctx& c) { return all(torsoCover(c, c.t.torso.m("waist", -0.03), c.t.torso.m("chest", 0.03)), underBriefsCovers(c), armCover(c.t.armL.m("wrist", -0.01))); },
+  });
+
+  registerPart({
+    .id = "armhoodie",
+    .slot = "top",
+    .filed = filed("scifi wasteland"),
+    .label = "Armoured hoodie",
+    .about = "A heavy hooded top with plates strapped on over it: two across the chest on a webbing band, a row of three down the spine, a cap on each shoulder and a guard along each forearm, all scuffed. A ganger, a courier through a bad district, a guard nobody is paying enough.",
+    .walks = {"rogue", "guard", "traveller", "labourer"},
+    .tags = {"outer", "ease", "thicksleeves"},
+    .channels = {{"main", {.label = "Fleece", .color = "#3a3f38", .kind = "knit"}}, {"trim", {.label = "Ribbing & cords", .color = "#2a2e29", .kind = "knit"}}, {"plate", {.label = "Plates", .color = "#8a8f94", .kind = "metal"}}, {"strap", {.label = "Webbing", .color = "#1d1f1c", .kind = "cloth"}}, {"ink", INK}},
+    .build = [](Ctx& c) {
+      const Tube& t = c.t.torso;
+      const Tube& arm = c.t.armL;
+      const double L = t.length, AL = arm.length, O = LAYER.outer, hem = t.m("hips", 0.0), hemTop = t.m("hips", 0.045);
+      const Line neck = neckline(c, 0.01);
+      const Ease ease = torsoEase(c);
+      const Fit fit = [=](double th, double tt) { return O + ease(th, tt) - 0.007 * (1 - smoothstep(hem, hemTop, tt)) + 0.0035 * sin(PI * smoothstep(hemTop, hemTop + 0.07 / L, tt)); };
+      const auto onCloth = [=](double, double th, double tt) { return fit(th, tt); };
+      bodice(c, "main", hem, neck, onCloth);
+      band(c, "trim", "torso", hem - 0.002, hemTop, O - 0.009, 0.005);
+      bodyLines(c, "ink", fit, hemTop);
+      for (const double s : {1, -1}) strokes(c, "ink", "torso", [&](double th, double tt) { return fit(th, tt) + 0.001; }, {{t.m("hips", 0.06), t.m("waist", 0.0), FRONT + s * 0.62, FRONT + s * 0.36}}, {.width = 0.002, .taper = false});
+      // the webbing the chest plates sit on: a band round the ribs, a strap over each shoulder
+      const double c0 = t.m("chest", -0.105), c1 = t.m("chest", 0.05), web = t.m("chest", -0.04);
+      band(c, "strap", "torso", web - 0.016 / L, web + 0.016 / L, 0, 0, {.offset = [=](double k, double th, double tt) { return fit(th, tt) + 0.0008 + 0.002 * roll(k); }});
+      for (const double s : {1, -1}) ridge(c, "strap", "torso", c1 - 0.01 / L, t.m("collar", -0.035), FRONT + s * 0.52, 0.07, onCloth, 0.0024, 12);
+      for (const double s : {1, -1}) ridge(c, "strap", "torso", web, t.m("collar", -0.035), BACK + s * 0.5, 0.07, onCloth, 0.0024, 16);
+      // two plates on the chest (a torn one has lost its left), bolted at the corners, and three down the spine
+      const auto plates = [&](double s) {
+        const double a0 = FRONT + s * 0.07, a1 = FRONT + s * 0.98;
+        patch(c, "plate", "torso", c0, c1, min(a0, a1), max(a0, a1), [=](double, double th, double tt) { return fit(th, tt) + 0.0026; }, 0.006, 6);
+        for (const double tt : {c0 + 0.014 / L, c1 - 0.014 / L}) rivets(c, "strap", "torso", tt, {FRONT + s * 0.16, FRONT + s * 0.88}, [&](double th, double t2) { return fit(th, t2) + 0.0085; }, 0.0045);
+        strokes(c, "ink", "torso", [&](double th, double tt) { return fit(th, tt) + 0.0092; }, {{lerp(c0, c1, 0.3), lerp(c0, c1, 0.62), FRONT + s * 0.36, FRONT + s * 0.66}}, {.width = 0.0016, .n = 6});
+      };
+      plates(-1);
+      if (!c.torn()) plates(1);
+      for (int i = 0; i < 3; i++) {
+        const double low = t.m("waist", -0.01), high = t.m("chest", 0.05), y0 = lerp(low, high, double(i) / 3), y1 = y0 + (high - low) / 3 - 0.012 / L;
+        patch(c, "plate", "torso", y0, y1, BACK - 0.34, BACK + 0.34, [=](double, double th, double tt) { return fit(th, tt) + 0.0022; }, 0.0055, 5);
+        strokes(c, "ink", "torso", [&](double th, double tt) { return fit(th, tt) + 0.008; }, {{(y0 + y1) / 2, (y0 + y1) / 2, BACK - 0.12, BACK + 0.12}}, {.width = 0.0014, .taper = false, .n = 5});
+      }
+      const double wrist = arm.m("wrist", -0.01);
+      const Fit sl = fitted(c, O - 0.003, {.tight = 0.0035, .slack = 0.006, .folds = 0.004});
+      fittedSleeves(c, "main", wrist, sl, {.ink = "ink", .neck = neck});
+      c.sides([&](Side side, double sgn, auto) {
+        const Tube& tube = c.tube("arm", side);
+        const auto onSleeve = [sl](double, double th, double tt) { return sl(th, tt) + 0.002; };
+        const auto strap = [sl](double k, double th, double tt) { return sl(th, tt) + 0.0006 + 0.0016 * roll(k); };
+        band(c, "trim", tube, wrist - 0.035 / AL, wrist + 0.002 / AL, sl(0, wrist) - 0.001, 0.004);
+        // a cap on the shoulder and a guard along the forearm, each on two straps
+        patch(c, "plate", tube, arm.m("shoulder", 0.02), arm.m("shoulder", 0.115), 90 * DEG - 0.85, 90 * DEG + 0.85, onSleeve, 0.0065, 6);
+        band(c, "strap", tube, arm.m("shoulder", 0.085), arm.m("shoulder", 0.105), 0, 0, {.steps = 3, .offset = strap});
+        if (c.torn() && sgn < 0) return;
+        const double f0 = arm.m("elbow", 0.045), f1 = wrist - 0.05 / AL;
+        patch(c, "plate", tube, f0, f1, 90 * DEG - 0.7, 90 * DEG + 0.7, onSleeve, 0.0055, 8);
+        for (const double k : {0.2, 0.8}) band(c, "strap", tube, lerp(f0, f1, k) - 0.009 / AL, lerp(f0, f1, k) + 0.009 / AL, 0, 0, {.steps = 3, .offset = strap});
+        strokes(c, "ink", tube, [&](double th, double tt) { return sl(th, tt) + 0.0078; }, {{lerp(f0, f1, 0.35), lerp(f0, f1, 0.65), 90 * DEG, 90 * DEG}}, {.width = 0.0014, .taper = false, .n = 6});
+      });
+      // the hood, down: a fat roll round the back of the neck, and the two cords
+      const auto hth = [](double f) { return FRONT + 0.45 + (TAU - 0.9) * f; };
+      c.loft("main", "torso", {.from = [=](double th) { return neck(th) - (0.02 + 0.1 * pow(near(th, BACK, 1.1), 1.4)) / L; }, .to = [=](double th) { return neck(th) + 0.018 / L; }, .cols = 36, .steps = 6, .theta = V2{hth(0), hth(1)}, .offset = [=](double k, double th) { return O + 0.004 + (0.012 + 0.016 * near(th, BACK, 1.3)) * roll(k); }});
+      for (const double s : {1, -1}) strokes(c, "trim", "torso", O + 0.004, {{neck(FRONT + s * 0.3) - 0.005 / L, neck(FRONT + s * 0.3) - (0.09 - 0.012 * s) / L, FRONT + s * 0.2, FRONT + s * 0.16}}, {.width = 0.0022, .taper = false});
+    },
+    .covers = [](Ctx& c) { return all(torsoCover(c, c.t.torso.m("hips", 0.01), c.t.torso.m("collar", -0.03)), armCover(c.t.armL.m("wrist", -0.01))); },
+  });
+
+  registerPart({
+    .id = "techfurs",
+    .slot = "top",
+    .filed = filed("scifi"),
+    .label = "Furs over a heated suit",
+    .about = "A sleeveless coat of long grey fur, the locks in rows over one another, a darker mantle of it over the shoulders, belted over a dark suit that is wired for warmth: lit lines run down the arms, a heater sits on the breast with a hose over the shoulder. For the ice worlds, where cloth cracks and a dead battery is a death.",
+    .walks = {"traveller", "guard", "labourer", "rogue"},
+    .tags = {"outer", "skirted", "longsleeve", "bulky"},
+    .channels = {{"main", {.label = "Fur", .color = "#968c7e", .kind = "fur"}}, {"dark", {.label = "Under-fur & mantle", .color = "#5c544b", .kind = "fur"}}, {"under", UNDER("Heated suit")}, {"trim", {.label = "Belt & hose", .color = "#2c2a28", .kind = "rubber"}}, {"metal", {.label = "Heater & buckle", .color = "#8e969f", .kind = "metal"}}, {"glow", GLOW("Heating lines", "#ff8a3a")}, {"ink", INK}},
+    .build = [](Ctx& c) {
+      const Tube& t = c.t.torso;
+      const Tube& arm = c.t.armL;
+      const double L = t.length, AL = arm.length, U = LAYER.top, O = LAYER.outer, waist = t.m("waist", -0.03);
+      const Ease ease = torsoEase(c);
+      const Line high = [t = &t](double th) { return t->m("neckBase", 0.03 - 0.008 * near(th, FRONT, 0.3)); };
+      underBriefs(c, "under");
+      // the suit under it: seen at the throat and along the arms
+      bodice(c, "under", t.m("chest", -0.02), high, U);
+      const double end = arm.m("wrist", 0.006);
+      const Fit sl = fitted(c, U, {.tight = 0.003, .slack = 0.004});
+      fittedSleeves(c, "under", end, sl, {.lip = 0.004, .ink = "ink", .neck = high});
+      // the fur: a coat without sleeves, and over it locks in rows, each hanging over the next
+      const double wild = c.torn() ? 1.5 : c.ragged() ? 1.25 : 1;
+      const StrapLine line = strapLine(c, 0.06, 0.03, 0.01, 1.0, 0.09);
+      bodice(c, "dark", waist, line, O);
+      // (each row a sheet with a torn lower edge, a point to every other line of it)
+      const int C = 56, R = 4, n = c.n(C);
+      const auto teeth = [=](double seed) {
+        return [=](double th) {
+          const double j = mod(round((th / TAU) * n), n);
+          return (mod(j, 2) ? 1 : 0.18 + 0.4 * noise1(j * 1.7 + seed)) * (0.75 + 0.5 * noise1(j * 0.31 + seed * 2)) * wild;
+        };
+      };
+      const double y0 = t.m("waist", 0.045), y1 = t.m("chest", 0.05);
+      for (int i = R - 1; i >= 0; i--) {
+        const double at = lerp(y0, y1, double(i) / (R - 1));
+        const auto edge = teeth(i * 3 + 1);
+        const Line top = [=](double th) { return max(at + 0.012 / L, min(at + 0.085 / L, line(th) - 0.006 / L)); };
+        c.loft("main", "torso", {.from = [=](double th) { return at - (0.052 * edge(th)) / L; }, .to = top, .cols = C, .steps = 4, .offset = [=](double k, double th, double tt) { return O + 0.002 + ease(th, tt) + 0.0125 * pow(sin(PI * (0.16 + 0.8 * k)), 0.7) + 0.001 * i; }, .lipStart = 0, .tear = false});
+      }
+      const SkirtOpts shape = hipLength({.top = t.sOf(waist), .hem = c.d.hipY - 0.24, .offset = O, .flare = 0.13, .pleats = 0, .cols = C, .bloom = 0.006});
+      const V2 rows[] = {{0.66, 1}, {0.34, 0.76}, {0.02, 0.46}};
+      skirt(c, "dark", shape);
+      for (int i = 0; i < 3; i++) {
+        const double f0 = rows[i][0], f1 = rows[i][1];
+        skirt(c, "main", shape.with({.hem = lerp(shape.top, shape.hem, f1), .hemFn = [edge = teeth(i * 5 + 11)](double th) { return 0.06 * edge(th); }, .range = V2{f0 / f1, 1}, .extra = 0.008 + 0.0045 * i, .lip = 0.004}));
+      }
+      // a mantle of it over the shoulders, darker, thick at the neck, its edge in locks
+      const Drape dr = drape(c, O + 0.008, U + 0.014, 0.098);
+      const auto low = [](double phi) { return 0.135 + 0.02 * near(phi, BACK, 1.2) + 0.016 * noise1(phi * 9); };
+      const auto pile = [](double phi, double v) { return (0.012 + 0.012 * noise1(phi * 9 + v * 6)) * pow(max(0, sin(PI * min(1, 0.12 + v * 0.8))), 0.5); };
+      drapeSheet(c, "dark", dr, [] { return 0.018; }, low, pile, {.rows = 8, .cols = 72, .lip = 0.01});
+      struct LockRow { double row, s0; int m; };
+      for (const auto& [row, s0, m] : List<LockRow>{{0, 0.0, 34}, {1, 0.055, 28}}) for (int j = 0; j < m; j++) {
+        const double phi = ((j + row / 2) / m) * TAU, s1 = low(phi) - s0 - 0.006;
+        const Vec3 q = dr.at(phi, s1, 0.011 + 0.006 * row), e = dr.at(phi + 0.05 * (noise1(j * 3.3) - 0.5), s1 + 0.02, 0.011);
+        furLock(c, "dark", q, e.clone().sub(q).normalize(), dr.normal(phi, s1), (0.052 + 0.02 * noise1(j * 1.9)) * wild, 0.017, dr.skin(q));
+      }
+      // the belt
+      band(c, "trim", "torso", t.m("waist", -0.05), t.m("waist", 0.0), O + 0.014, 0.006);
+      patch(c, "metal", "torso", t.m("waist", -0.056), t.m("waist", 0.006), FRONT - 0.2, FRONT + 0.2, [=] { return O + 0.02; }, 0.005, 4);
+      // the heater on the wearer's left breast and its hose over the shoulder
+      const double h0 = t.m("chest", -0.085), h1 = t.m("chest", -0.005);
+      patch(c, "metal", "torso", h0, h1, FRONT + 0.22, FRONT + 0.78, [=] { return O + 0.021; }, 0.009, 5);
+      if (!c.torn()) for (const double f : {0.28, 0.5, 0.72}) strokes(c, "glow", "torso", O + 0.0305, {{lerp(h0, h1, f), lerp(h0, h1, f), FRONT + 0.32, FRONT + 0.68}}, {.width = 0.0085, .taper = false, .n = 5});
+      if (!c.ragged()) piping(c, "trim", "torso", [&](double f) { return V2{lerp(h1 - 0.004 / L, t.m("collar", -0.006), sin(PI * 0.5 * f)), lerp(FRONT + 0.6, FRONT + 1.0, f)}; }, [&](double, double tt) { return O + 0.026 + 0.008 * smoothstep(h1, t.m("collar", -0.03), tt); }, 0.0095, 12, 7);
+      // the lines down the arms
+      c.sides([&](Side side, double, auto) {
+        const Tube& tube = c.tube("arm", side);
+        const double el = arm.m("elbow");
+        if (!c.torn()) strokes(c, "glow", tube, [&](double th, double tt) { return sl(th, tt) + 0.0012; }, {{arm.m("shoulder", 0.05), el - 0.03 / AL, 90 * DEG, 90 * DEG}, {el + 0.03 / AL, end - 0.05 / AL, 90 * DEG, 90 * DEG}}, {.width = 0.0058, .taper = false, .n = 12});
+        band(c, "trim", tube, el - 0.02 / AL, el + 0.02 / AL, sl(0, el) + 0.001, 0.003);
+        // a cuff of fur
+        c.loft("dark", tube, {.from = end - 0.055 / AL, .to = end - 0.004 / AL, .cols = 20, .steps = 5, .offset = [sl, end](double k, double th) { return sl(th, end) + 0.003 + (0.013 + 0.007 * noise1(th * 6)) * roll(k); }});
+      });
+    },
+    .covers = [](Ctx& c) { return all(torsoCover(c, c.t.torso.m("waist", -0.03), c.t.torso.m("collar", -0.02)), underBriefsCovers(c), armCover(c.t.armL.m("wrist", 0.006))); },
+  });
+
+  registerPart({
+    .id = "patchcoat",
+    .slot = "top",
+    .filed = filed("scifi | wasteland"),
+    .label = "Merchant's patched coat",
+    .about = "A long coat that has been to more worlds than its wearer admits, mended at each with whatever was for sale: big squares of other cloth in big stitches, a deep collar turned down, pockets on pockets, and a row of trade tokens on a cord across the breast. A pedlar, a barterer, a finder of spare parts.",
+    .walks = {"townsfolk", "traveller", "rogue", "learned", "performer"},
+    .tags = {"outer", "skirted", "thicksleeves"},
+    .channels = {{"main", {.label = "Coat", .color = "#7a5a3f"}}, {"patch", {.label = "Patches, first cloth", .color = "#a5452f"}}, {"patch2", {.label = "Patches, second cloth", .color = "#2f6a6f"}}, {"patch3", {.label = "Patches, third cloth", .color = "#c99a3a"}}, {"trim", {.label = "Collar & cuffs", .color = "#3d2c22"}}, {"metal", {.label = "Tokens & buttons", .color = "#b9a878", .kind = "metal"}}, {"ink", inked("Stitches & seams")}},
+    .build = [](Ctx& c) {
+      const Tube& t = c.t.torso;
+      const Tube& arm = c.t.armL;
+      const double L = t.length, AL = arm.length, O = LAYER.outer;
+      const Line neck = vneck(c, 0.11, 0.62);
+      const LongCoat coat = longCoat(c, {.length = 0.5, .flare = 0.13, .neck = neck, .O = O});
+      const Fit &fit = coat.fit, &sl = coat.sl;
+      const SkirtOpts& shape = coat.shape;
+      const double waist = coat.waist;
+      // it shuts down the front, left over right
+      ridge(c, "main", "torso", waist, neck(FRONT) - 0.006 / L, FRONT - 0.07, 0.05, [fit](double, double th, double tt) { return fit(th, tt); }, 0.003, 30);
+      skirt(c, "main", shape.with({.theta = V2{FRONT - 0.12, FRONT - 0.02}, .cols = 2, .range = V2{0, 0.985}, .extra = 0.003, .lip = 0}));
+      // the collar, turned down: wide on the shoulders, two points in front
+      c.loft("trim", "torso", {.from = [=](double th) { return neck(th) - (0.035 + 0.03 * near(th, FRONT, 0.9) + 0.012 * near(th, BACK, 1.2)) / L; }, .to = [=](double th) { return neck(th) + 0.006 / L; }, .cols = 44, .steps = 5, .theta = V2{FRONT + 0.1, FRONT + TAU - 0.1}, .offset = [=](double k) { return O + 0.003 + 0.007 * sin(PI * min(1, 0.25 + 0.7 * k)); }, .lipStart = 0.004});
+      // the patches: on the body, on the skirts, on the sleeves; stitches across their edges
+      const auto onBody = [&](const Str& ch, double y, double h, double a, double w) {
+        const double t0 = t.m("chest", y - h / 2), t1 = t.m("chest", y + h / 2), d = 0.008 / L, e = 0.045;
+        patch(c, ch, "torso", t0, t1, a - w / 2, a + w / 2, fit, 0.0026, 5);
+        List<Stroke> st;
+        for (int i = 0; i < 4; i++) {
+          const double f = (i + 0.5) / 4, x = a + (f - 0.5) * w, q = lerp(t0, t1, f);
+          st.push_back({t0 - d, t0 + d, x, x}), st.push_back({t1 - d, t1 + d, x, x});
+          st.push_back({q, q, a - w / 2 - e, a - w / 2 + e}), st.push_back({q, q, a + w / 2 - e, a + w / 2 + e});
+        }
+        strokes(c, "ink", "torso", [&](double th, double tt) { return fit(th, tt) + 0.0034; }, st, {.width = 0.0022, .taper = false, .n = 3});
+      };
+      onBody("patch", -0.045, 0.085, FRONT + 0.55, 0.5);
+      onBody("patch2", 0.01, 0.12, BACK - 0.35, 0.62);
+      onBody("patch3", -0.075, 0.07, BACK + 0.5, 0.42);
+      // on the skirts they lie on the cloth as it was drawn, a little raised, their edges turned under
+      const Sewn cloth = overCloth(c);
+      const double H = shape.top - shape.hem;
+      const auto spot = [&](double a, double f, double lift) { return cloth(a, shape.top - f * H, lift); };
+      const auto square = [&](const Str& ch, double a, double w, double f0, double f1, double lift) {
+        const auto inner = [](double k, double m) { return clamp((k * (m + 2) - 1) / m, 0, 1); };
+        const int rows = static_cast<int>(max(3, round((f1 - f0) * H * 40))), cols = 7;
+        const auto at = [&](double u, double v, double raised) { return spot(a + w * (inner(u, cols) - 0.5), lerp(f0, f1, inner(v, rows)), raised); };
+        sheet(c.m(ch), rows + 2, cols + 2, [&](double u, double v, Vec3& out) { out = at(u, v, u < 0.001 || u > 0.999 || v < 0.001 || v > 0.999 ? 0 : lift).p; }, [&](const Vec3&, double u, double v) { return at(u, v, 0).s; }, [](const Vec3& p) { return p.clone().setY(0); });
+      };
+      const auto onSkirt = [&](const Str& ch, double a, double w, double f0, double f1) {
+        square(ch, a, w, f0, f1, 0.004);
+        const auto stitch = [&](double x, double f, double dx, double df) {
+          List<Stitch> q;
+          for (const double k : {-1, 0, 1}) q.push_back(spot(a + x * w + k * dx, f + k * df, 0.0052 - 0.002 * abs(k)));
+          sweep(c.m("ink"), {q[0].p, q[1].p, q[2].p}, 0.0023, q[1].s, {.cols = 4, .caps = true});
+        };
+        for (const double x : {-0.34, 0.0, 0.34}) for (const double f : {f0, f1}) stitch(x, f, 0, 0.009 / H);
+        for (const double f : {0.22, 0.5, 0.78}) for (const double x : {-0.5, 0.5}) stitch(x, lerp(f0, f1, f), 0.045, 0);
+      };
+      onSkirt("patch2", FRONT - 0.72, 0.5, 0.44, 0.72);
+      onSkirt("patch3", FRONT + 0.62, 0.42, 0.66, 0.9);
+      onSkirt("patch", BACK + 0.25, 0.6, 0.5, 0.82);
+      if (!c.ragged()) onSkirt("patch", FRONT + 1.75, 0.45, 0.3, 0.52);
+      // two flapped pockets, and the buttons
+      for (const double s : {1, -1}) square("trim", FRONT + s * 0.7, 0.46, 0.09, 0.2, 0.007);
+      rivets(c, "metal", "torso", waist + 0.04 / L, {FRONT + 0.01}, O + 0.0035, 0.0095);
+      if (!c.ragged()) rivets(c, "metal", "torso", neck(FRONT) - 0.035 / L, {FRONT + 0.01}, O + 0.0035, 0.0095);
+      // the tokens on their cord, from collar to waist on the wearer's right
+      const auto cord = [&](double f) { return V2{lerp(t.m("chest", 0.045), t.m("chest", -0.06), f) - (0.02 / L) * sin(PI * f), FRONT - 0.72 + 0.6 * f}; };
+      piping(c, "trim", "torso", cord, O + 0.0035, 0.0032, 14, 5);
+      if (!c.torn()) for (const double f : {0.14, 0.32, 0.5, 0.68, 0.86}) {
+        const auto [q, a] = cord(f);
+        rivets(c, "metal", "torso", q - 0.012 / L, {a}, O + 0.0045, 0.0105 + 0.003 * noise1(f * 40));
+      }
+      bodyLines(c, "ink", fit, waist + 0.02 / L, {.front = 0});
+      c.sides([&](Side side, double sgn, auto) {
+        const Tube& tube = c.tube("arm", side);
+        const double w = arm.m("wrist", -0.012), el = arm.m("elbow");
+        band(c, "trim", tube, w - 0.075 / AL, w + 0.002 / AL, sl(0, w) + 0.0008, 0.0035);
+        // (the sleeve's gap is asked for here by how far up the patch it is and the angle, not by the angle and the place on the arm: so it is in `src/`)
+        patch(c, sgn > 0 ? "patch3" : "patch2", tube, el - 0.05 / AL, el + 0.045 / AL, 270 * DEG - 0.75, 270 * DEG + 0.75, [sl](double k, double th) { return sl(k, th); }, 0.0026, 5);
+        List<Stroke> st;
+        for (const double x : {-0.5, 0.0, 0.5}) for (const double y : {-0.05, 0.045}) st.push_back({el + (y - 0.008) / AL, el + (y + 0.008) / AL, 270 * DEG + x, 270 * DEG + x});
+        strokes(c, "ink", tube, [&](double th, double tt) { return sl(th, tt) + 0.0034; }, st, {.width = 0.0022, .taper = false, .n = 3});
+      });
+    },
+    .covers = coatCovers,
+  });
+
+  registerPart({
+    .id = "trooperplates",
+    .slot = "top",
+    .filed = filed("scifi"),
+    .label = "Line trooper's plates",
+    .about = "The same armour ten thousand times: smooth plates pressed in one mould for breast, belly, back, shoulders and forearms, clipped to a black under-suit, with a bar of stripes on the breast that a machine can read and nothing that a friend could know you by.",
+    .walks = {"guard"},
+    .tags = {"armor", "longsleeve"},
+    .channels = {{"main", {.label = "Plates", .color = "#8f967c", .kind = "plastic"}}, {"accent", {.label = "Unit mark", .color = "#d9862f", .kind = "plastic"}}, {"under", UNDER()}, {"ink", INK}},
+    .build = [](Ctx& c) {
+      c.whole();
+      const Tube& t = c.t.torso;
+      const Tube& arm = c.t.armL;
+      const double L = t.length, AL = arm.length, U = LAYER.top, O = LAYER.top + 0.006, hem = t.m("hips", 0.015);
+      const Line neck = [nk = t.m("neckMid", 0.02)] { return nk; };
+      c.loft("under", "torso", {.from = hem, .to = neck, .rows = 32, .offset = U, .lipStart = 0.006, .lipEnd = 0.005});
+      for (const double y : {0.0, 0.014, 0.028}) strokes(c, "ink", "torso", U + 0.0006, {{t.m("neckBase", y), t.m("neckBase", y), 0, TAU}}, {.width = 0.0016, .taper = false, .n = 36});
+      // breast and back: a shell with a swelling and a step along its lower edge
+      const double p0 = t.m("waist", 0.045), p1 = t.m("chest", 0.1);
+      const auto swell = [](double k) { return 0.006 * pow(max(0, sin(PI * min(1, 0.12 + k * 0.88))), 0.6); };
+      for (const double mid : {FRONT, BACK}) {
+        const double W = 1.28;
+        const auto edge = [=](double th) { return abs(th - mid) / W; };
+        c.loft("main", "torso", {.from = [=](double th) { return p0 + (0.028 * pow(edge(th), 3)) / L; }, .to = [=](double th) { return p1 - (0.06 * pow(edge(th), 2.2)) / L; }, .rows = 14, .cols = 26, .theta = V2{mid - W, mid + W}, .offset = [=](double k, double th) { return O + swell(k) + (mid == FRONT ? 0.004 * near(th, FRONT + 0.45, 0.5) + 0.004 * near(th, FRONT - 0.45, 0.5) : 0.003 * near(th, BACK, 0.4)) * sin(PI * k); }, .lipStart = 0.006, .lipEnd = 0.006});
+        strokes(c, "ink", "torso", O + 0.0066, {{p0 + 0.022 / L, p0 + 0.022 / L, mid - 1.05, mid + 1.05}}, {.width = 0.0022, .taper = false, .n = 20});
+      }
+      // the belly: three lames, narrower downwards; the small of the back likewise
+      for (const double mid : {FRONT, BACK}) for (int i = 0; i < 3; i++) {
+        const double hi = t.m("waist", 0.034), lo = hem + 0.012 / L, a = lerp(hi, lo, double(i + 1) / 3), b = lerp(hi, lo, double(i) / 3) - 0.004 / L, W = 0.92 - 0.12 * i;
+        c.loft("main", "torso", {.from = a, .to = b, .cols = 18, .steps = 4, .theta = V2{mid - W, mid + W}, .offset = [=](double k) { return O - 0.0015 + 0.0025 * sin(PI * k); }, .lipStart = 0.004, .lipEnd = 0.004});
+      }
+      // the mark: bars of different widths on the wearer's left breast
+      if (!c.torn()) for (const auto& [x, w] : List<V2>{{0.36, 0.01}, {0.44, 0.005}, {0.5, 0.013}, {0.6, 0.005}, {0.67, 0.008}}) patch(c, "accent", "torso", t.m("chest", 0.008), t.m("chest", 0.05), FRONT + x - w * 3.4, FRONT + x + w * 3.4, [=] { return O + 0.0092; }, 0.0018, 4);
+      patch(c, "accent", "torso", t.m("chest", 0.02), t.m("chest", 0.042), BACK - 0.55, BACK + 0.55, [=] { return O + 0.0078; }, 0.002, 4);
+      // clips at the sides between breast and back
+      for (const double s : {1, -1}) for (const double y : {0.075, 0.115}) patch(c, "ink", "torso", t.m("waist", y), t.m("waist", y + 0.018), FRONT + s * (PI / 2) - 0.26, FRONT + s * (PI / 2) + 0.26, [=] { return O + 0.0025; }, 0.003, 3);
+      const double end = arm.m("wrist", 0.008);
+      const Fit sl = fitted(c, U, {.tight = 0.003, .slack = 0.003});
+      fittedSleeves(c, "under", end, sl, {.lip = 0.004, .ink = "ink", .neck = neck});
+      c.sides([&](Side side, double sgn, auto) {
+        const Tube& tube = c.tube("arm", side);
+        const double el = arm.m("elbow"), a0 = arm.m("shoulder", -0.03), a1 = arm.m("bicep", -0.005);
+        // a cap over the shoulder, a band under it, a cup on the elbow, a tube on the forearm
+        c.loft("main", tube, {.from = a0, .to = a1, .rows = 10, .cols = 16, .theta = V2{-20 * DEG, 200 * DEG}, .offset = [=](double k) { return O + 0.003 + 0.014 * sin(PI * min(1, 0.1 + k * 1.05)); }, .lipStart = 0.005, .lipEnd = 0.006});
+        if (sgn > 0) c.loft("accent", tube, {.from = lerp(a0, a1, 0.68), .to = lerp(a0, a1, 0.84), .cols = 14, .steps = 3, .theta = V2{10 * DEG, 170 * DEG}, .offset = [=](double k) { return O + 0.0048 + 0.014 * sin(PI * (0.1 + lerp(0.68, 0.84, k) * 1.05)); }, .lipStart = 0.002, .lipEnd = 0.002});
+        c.loft("main", tube, {.from = a1 + 0.012 / AL, .to = el - 0.05 / AL, .rows = 5, .cols = 18, .offset = [=](double k, double th) { return sl(th, el) + 0.005 + 0.002 * sin(PI * k); }, .lipStart = 0.004, .lipEnd = 0.004});
+        c.loft("main", tube, {.from = el - 0.032 / AL, .to = el + 0.03 / AL, .rows = 6, .cols = 10, .theta = V2{270 * DEG - 1.05, 270 * DEG + 1.05}, .offset = [=](double k, double th) { return sl(th, el) + 0.004 + 0.008 * sin(PI * k) * near(th, 270 * DEG, 1.2); }, .lipStart = 0.004, .lipEnd = 0.004});
+        c.loft("main", tube, {.from = el + 0.045 / AL, .to = end - 0.018 / AL, .rows = 8, .cols = 18, .offset = [=](double k, double th) { return sl(th, end) + 0.006 + 0.005 * near(th, 90 * DEG, 1.3) * sin(PI * min(1, 0.2 + 0.8 * k)); }, .lipStart = 0.005, .lipEnd = 0.005});
+        strokes(c, "ink", tube, [&](double th) { return sl(th, end) + 0.0118; }, {{el + 0.06 / AL, end - 0.03 / AL, 90 * DEG, 90 * DEG}}, {.width = 0.002, .taper = false, .n = 8});
+      });
+    },
+    .covers = [](Ctx& c) { return all(torsoCover(c, c.t.torso.m("hips", 0.015), c.t.torso.m("collar", -0.02)), armCover(c.t.armL.m("wrist", 0.008))); },
+  });
+
+  registerPart({
+    .id = "troopergreaves",
+    .slot = "bottom",
+    .filed = filed("scifi"),
+    .label = "Line trooper's leg plates",
+    .about = "The lower half of the same mould: a black under-suit to the ankle, a plate over the hips, one round each thigh, a cup on the knee and a closed shell round the shin.",
+    .walks = {"guard"},
+    .tags = {"armor"},
+    .channels = {{"main", {.label = "Plates", .color = "#8f967c", .kind = "plastic"}}, {"accent", {.label = "Unit mark", .color = "#d9862f", .kind = "plastic"}}, {"under", UNDER()}, {"ink", INK}},
+    .build = [](Ctx& c) {
+      c.whole();
+      const Tube& t = c.t.torso;
+      const Tube& leg = c.t.legL;
+      const double LL = leg.length, B = LAYER.bottom, end = leg.m("ankle", -0.02), knee = leg.m("knee");
+      seat(c, "under", B + 0.001, 0.03);
+      trouserLegs(c, "under", end, [=] { return B + 0.002; }, 0.005, finer(leg, knee, 26, 0.14));
+      band(c, "under", "torso", t.m("belt", -0.022), t.m("belt", 0.028), B + 0.006, 0.005);
+      for (const double a : {0.45, -0.45, 1.3, -1.3, PI - 0.5, PI + 0.5}) patch(c, "main", "torso", t.m("belt", -0.02), t.m("belt", 0.026), FRONT + a - 0.16, FRONT + a + 0.16, [=] { return B + 0.011; }, 0.007, 4);
+      c.sides([&](Side side, double sgn, auto) {
+        const Tube& tube = c.tube("leg", side);
+        const double out = sgn > 0 ? 0 : PI;
+        const auto plateOn = [&](double a, double b, const Fn<double(double k, double th)>& off, const Opt<V2>& theta = {}) { c.loft("main", tube, {.from = a, .to = b, .rows = 10, .cols = theta ? 14 : 24, .theta = theta, .offset = [off, B](double k, double th) { return B + off(k, th); }, .lipStart = 0.005, .lipEnd = 0.005}); };
+        const double h0 = leg.m("hip", 0.13), h1 = knee - 0.085 / LL;
+        plateOn(h0, h1, [](double k, double th) { return 0.008 + 0.005 * sin(PI * k) + 0.003 * near(th, FRONT, 1); });
+        strokes(c, "ink", tube, B + 0.0145, {{h0 + 0.02 / LL, h1 - 0.02 / LL, out, out}}, {.width = 0.0022, .taper = false, .n = 12});
+        if (sgn > 0 && !c.torn()) c.loft("accent", tube, {.from = lerp(h0, h1, 0.2), .to = lerp(h0, h1, 0.31), .cols = 10, .steps = 3, .theta = V2{FRONT - 0.6, FRONT + 0.6}, .offset = [=](double k, double th) { return B + 0.0097 + 0.005 * sin(PI * lerp(0.2, 0.31, k)) + 0.003 * near(th, FRONT, 1); }, .lipStart = 0.002, .lipEnd = 0.002});
+        // the knee: a cup, with ribs of rubber behind it
+        for (const double d : {-0.024, -0.008, 0.008, 0.024}) strokes(c, "ink", tube, B + 0.0028, {{knee + d / LL, knee + d / LL, 0, TAU}}, {.width = 0.0016, .taper = false, .n = 20});
+        plateOn(knee - 0.05 / LL, knee + 0.042 / LL, [](double k, double th) { return 0.006 + 0.013 * sin(PI * k) * near(th, FRONT, 1.25); }, V2{FRONT - 1.0, FRONT + 1.0});
+        const double s0 = knee + 0.062 / LL, s1 = leg.m("ankle", -0.055);
+        plateOn(s0, s1, [](double k, double th) { return 0.0085 + 0.004 * sin(PI * k) + 0.006 * near(th, FRONT, 0.55) * (1 - 0.5 * k); });
+        strokes(c, "ink", tube, B + 0.0135, {{s0 + 0.015 / LL, s1 - 0.015 / LL, BACK, BACK}}, {.width = 0.0022, .taper = false, .n = 12});
+      });
+    },
+    .covers = [](Ctx& c) { return all(seatCover(c, c.t.torso.m("belt", 0.03)), legCover(c.t.legL.m("ankle", -0.02))); },
+  });
+
+  registerPart({
+    .id = "trooperhelmet",
+    .slot = "hat",
+    .filed = filed("scifi"),
+    .label = "Line trooper's helmet",
+    .about = "A smooth closed helmet with one broad dark window from ear to ear, a breather under it with a grille of five slots, a low keel over the crown and a round com on each ear. They all look alike from outside, and from inside too.",
+    .walks = {"guard"},
+    .channels = {{"main", {.label = "Shell", .color = "#8f967c", .kind = "plastic"}}, {"visor", {.label = "Window", .color = "#15191f", .kind = "glass"}}, {"accent", {.label = "Unit mark", .color = "#d9862f", .kind = "plastic"}}, {"trim", {.label = "Breather & coms", .color = "#3a3f47", .kind = "rubber"}}, {"ink", INK}},
+    .hat = HatDef{.line = 0.7, .hair = "hide", .hidesEars = true},
+    .build = [](Ctx& c) {
+      c.whole();
+      const double hs = c.d.hs, line = lineOf(c), g = gapOf(c, line - 0.03) + 0.011 * hs;
+      // round all over, a little drawn out at the chin
+      const Fit off = [=](double th, double tt) { return g + 0.012 * hs * pow(near(th, FRONT, 1.1), 1.4) + 0.012 * hs * pow(near(th, FRONT, 0.6), 2) * (1 - smoothstep(0.24, 0.42, tt)) + 0.008 * hs * near(th, BACK, 0.9) * (1 - smoothstep(0.1, 0.5, tt)) - 0.012 * hs * pow(near(th, FRONT, 1.1), 1.4) * smoothstep(0.7, 0.98, tt); };
+      dome(c, "main", 0.0, [=](double, double th, double tt) { return off(th, tt); }, {}, 40, 24);
+      piping(c, "trim", "head", [](double f) { return V2{0.004, f * TAU}; }, [&](double th) { return off(th, 0); }, 0.0062 * hs, 40, 5);
+      // the window: deep in the middle, narrow at the ends, in a raised frame
+      const double W = 1.36;
+      const Line half = [=](double th) { return 0.078 * pow(max(0, 1 - pow(abs(th - FRONT) / W, 3)), 0.5) + 0.004; }, mid = [=](double th) { return 0.485 + 0.03 * pow(abs(th - FRONT) / W, 2); };
+      c.loft("visor", "head", {.from = [=](double th) { return mid(th) - half(th); }, .to = [=](double th) { return mid(th) + half(th); }, .cols = 34, .steps = 6, .theta = V2{FRONT - W, FRONT + W}, .offset = [=](double k, double th, double tt) { return off(th, tt) + (0.0015 + 0.004 * sin(PI * k)) * hs; }, .tear = false});
+      for (const double s : {1, -1}) piping(c, "main", "head", [&](double f) { const double th = FRONT + lerp(-W, W, f); return V2{mid(th) + s * (half(th) + 0.006), th}; }, [&](double th, double tt) { return off(th, tt) + 0.001 * hs; }, 0.0046 * hs, 34, 5);
+      // the breather and its slots
+      c.loft("trim", "head", {.from = 0.09, .to = 0.3, .cols = 14, .steps = 6, .theta = V2{FRONT - 0.5, FRONT + 0.5}, .offset = [=](double k, double th, double tt) { return off(th, tt) + (0.002 + 0.007 * sin(PI * k) * near(th, FRONT, 0.6)) * hs; }, .lipStart = 0.004, .lipEnd = 0.004, .tear = false});
+      List<Stroke> slots;
+      for (const double x : {-0.24, -0.12, 0.0, 0.12, 0.24}) slots.push_back({0.15, 0.24, FRONT + x, FRONT + x});
+      strokes(c, "ink", "head", [&](double th, double tt) { return off(th, tt) + 0.0092 * hs; }, slots, {.width = 0.0058 * hs, .taper = false, .n = 5});
+      // the keel and the mark on it
+      const auto keel = [=](double, double th, double tt) { return off(th, tt) + 0.0065 * hs; };
+      c.loft("main", "head", {.from = 0.66, .to = 0.88, .rows = 8, .cols = 4, .theta = V2{FRONT - 0.17, FRONT + 0.17}, .offset = keel});
+      c.loft("main", "head", {.from = 0.42, .to = 0.88, .rows = 10, .cols = 4, .theta = V2{BACK - 0.17, BACK + 0.17}, .offset = keel});
+      if (!c.torn()) for (const double x : {0.0, 0.035}) c.loft("accent", "head", {.from = 0.69 + x, .to = 0.712 + x, .cols = 4, .steps = 2, .theta = V2{FRONT - 0.15, FRONT + 0.15}, .offset = [=](double, double th, double tt) { return off(th, tt) + 0.0078 * hs; }});
+      // the coms
+      for (const double s : {1, -1}) {
+        const Pt p = onHead(c, 0.47, s > 0 ? 0 : PI, (off(0, 0.5) + 0.001) / hs);
+        lathe(c.m("trim"), {{0.03, -0.004}, {0.031, 0.006}, {0.026, 0.011}, {0.016, 0.011}, {0.013, 0.007}, {0, 0.007}}, stand(p.p, p.n, {hs, hs, hs}), c.rigid(Head), {.cols = 16});
+      }
+    },
+  });
+
+  registerPart({
+    .id = "machinerobe",
+    .slot = "top",
+    .filed = filed("scifi"),
+    .label = "Robe of the machine's priest",
+    .about = "A heavy red robe to the ankle with a cowl down on the shoulders and wide sleeves, a stole down the front worked with the lines of a circuit, a lit port over the breastbone and thick cables out of it, round the ribs and over the shoulders, into the back: one who tends the old engines, prays to them, and is on the way to being one.",
+    .walks = {"learned", "performer", "gentry", "labourer"},
+    .tags = {"skirted", "longsleeve", "outer"},
+    .channels = {{"main", {.label = "Robe", .color = "#8f2a24"}}, {"lining", {.label = "Stole & hems", .color = "#2b2422"}}, {"trace", {.label = "Circuit lines", .color = "#c9a44e", .kind = "metal"}}, {"cable", {.label = "Cables", .color = "#33383f", .kind = "rubber"}}, {"metal", {.label = "Port & clamps", .color = "#8e969f", .kind = "metal"}}, {"glow", GLOW("Port light", "#ff5a3a")}, {"ink", INK}},
+    .build = [](Ctx& c) {
+      const Tube& t = c.t.torso;
+      const Tube& arm = c.t.armL;
+      const double L = t.length, AL = arm.length, O = LAYER.outer, waist = t.m("waist", -0.02);
+      const Line high = [t = &t](double th) { return t->m("neckBase", 0.006 - 0.012 * near(th, FRONT, 0.5)); };
+      const Fit fit = [=] { return O; };
+      underBriefs(c, "lining");
+      bodice(c, "main", waist, high, O);
+      SkirtOpts shape = ownThigh({.top = t.sOf(waist), .hem = c.torn() ? 0.3 : 0.085, .offset = O, .flare = 0.3, .pleats = 8, .pleatDepth = 0.026, .cols = 64, .bloom = 0.004, .clear = 0.035, .seat = 0.08});
+      if (c.ragged()) shape.hemFn = [](double th) { return -0.035 * abs(sin(th * 5.5)); };
+      skirt(c, "main", shape);
+      if (!c.ragged()) skirt(c, "lining", shape.with({.range = V2{0.945, 1}, .extra = 0.0025, .lip = 0}));
+      List<double> folds;
+      for (const double a : pleatLines(shape)) if (near(a, FRONT, 0.4) == 0) folds.push_back(a);
+      skirtLines(c, "ink", shape, folds, {0.12, 0.93});
+      // the stole: two bands from the collar to the knee; circuits on it: runs with a bend and a pad at the end
+      const double w = 0.15, x = 0.2, q = 0.028;
+      for (const double s : {1, -1}) {
+        const double a = FRONT + s * x;
+        c.loft("lining", "torso", {.from = waist, .to = [=](double th) { return high(th) - 0.004 / L; }, .rows = 12, .cols = 4, .theta = V2{a - w / 2, a + w / 2}, .offset = [=] { return O + 0.003; }, .lipStart = 0});
+        skirt(c, "lining", shape.with({.theta = V2{a - w / 2, a + w / 2}, .cols = 4, .range = V2{0, c.torn() && s < 0 ? 0.36 : 0.62}, .extra = 0.004, .lip = 0.003}));
+        const SkirtOpts raised = shape.with({.extra = 0.0074});
+        skirtLines(c, "trace", raised, {a - q}, {0.02, 0.32});
+        skirtLines(c, "trace", raised, {a + q}, {0.02, 0.2});
+        skirtLines(c, "trace", raised, {a + q}, {0.32, 0.55});
+        for (const auto& [f, b0, b1] : List<V3>{{0.32, a - q, a + q}, {0.2, a + q, a + 2 * q}, {0.57, a - 1.6 * q, a + 1.6 * q}, {0.12, a - 2 * q, a - q}, {0.43, a - 1.8 * q, a + q}}) skirt(c, "trace", shape.with({.theta = V2{b0, b1}, .cols = 2, .range = V2{f - 0.005, f + 0.005}, .extra = 0.0088, .lip = 0}));
+      }
+      band(c, "lining", "torso", t.m("waist", -0.034), t.m("waist", 0.018), O + 0.0036, 0.005);
+      for (const double a : {0.55, 1.15, 1.75, 2.35}) for (const double s : {1, -1}) patch(c, "metal", "torso", t.m("waist", -0.03), t.m("waist", 0.014), FRONT + s * a - 0.07, FRONT + s * a + 0.07, [=] { return O + 0.008; }, 0.004, 3);
+      // the port over the breastbone: a ring, a light behind three bars
+      const double tp = t.m("chest", 0.005);
+      const Skin& chest = c.rigid(Chest);
+      Vec3 p, n;
+      t.surf(tp, FRONT, p, n);
+      p.addScaledVector(n, O + 0.003 + torsoEase(c)(FRONT, tp));
+      const Mat4 m = stand(p, n, {1, 1, 1});
+      lathe(c.m("metal"), {{0.043, -0.012}, {0.043, 0.01}, {0.037, 0.016}, {0.03, 0.016}, {0.028, 0.009}}, m, chest, {.cols = 20});
+      lathe(c.m(c.torn() ? "cable" : "glow"), {{0.029, 0.007}, {0.02, 0.012}, {0, 0.013}}, m, chest, {.cols = 16});
+      // the cables: from the port over both shoulders and round the ribs, clamped where they turn
+      const double R = 0.0095;
+      const auto cable = [&](const Path& path, int k = 26) { piping(c, "cable", "torso", path, [&](double th) { return O + R * 0.85 + 0.003 * near(th, FRONT, 0.6); }, R, k, 7); };
+      for (const double s : {1, -1}) {
+        if (!(c.torn() && s > 0)) cable([&](double f) { return V2{lerp(tp + 0.012 / L, t.m("collar", -0.002), sin((PI / 2) * min(1, f * 1.5))) - (0.09 / L) * smoothstep(0.7, 1, f), FRONT + s * lerp(0.26, PI - 0.32, smoothstep(0, 1, f))}; });
+        cable([&](double f) { return V2{lerp(tp - 0.012 / L, t.m("waist", 0.05), smoothstep(0, 0.45, f)) + (0.05 / L) * smoothstep(0.6, 1, f), FRONT + s * lerp(0.26, PI - 0.24, f)}; });
+        if (!c.ragged()) cable([&](double f) { return V2{lerp(tp - 0.022 / L, t.m("waist", 0.03), f), FRONT + s * lerp(0.2, 0.42, sin(PI * 0.5 * f))}; }, 12);
+        for (const double a : {0.95, 1.9}) patch(c, "metal", "torso", t.m("waist", 0.035), t.m("waist", 0.07), FRONT + s * a - 0.06, FRONT + s * a + 0.06, [=] { return O + 0.0155; }, 0.005, 4);
+      }
+      // the plate in the back that they all run into
+      patch(c, "metal", "torso", t.m("chest", -0.09), t.m("chest", 0.03), BACK - 0.36, BACK + 0.36, [=] { return O + 0.01; }, 0.011, 6);
+      for (const double y : {-0.06, -0.035, -0.01}) strokes(c, c.torn() ? "ink" : "glow", "torso", O + 0.0222, {{t.m("chest", y), t.m("chest", y), BACK - 0.2, BACK + 0.2}}, {.width = 0.007, .taper = false, .n = 6});
+      // the cowl, down
+      c.loft("main", "torso", {.from = [=](double th) { return high(th) - (0.03 + 0.05 * pow(near(th, BACK, 1.2), 1.4)) / L; }, .to = [=](double th) { return high(th) + 0.024 / L; }, .cols = 38, .steps = 7, .theta = V2{FRONT + 0.42, FRONT + TAU - 0.42}, .offset = [=](double k, double th) { return O + 0.004 + (0.014 + 0.016 * near(th, BACK, 1.3)) * roll(k); }, .tear = false});
+      bustLines(c, "ink", fit);
+      const double end = arm.m("wrist", -0.004), el = arm.m("elbow");
+      const Fit sl = fitted(c, O - 0.003, {.tight = 0.004, .slack = 0.009, .folds = 0.005});
+      const Fit wide = [=](double th, double tt) { return sl(th, tt) + 0.026 * pow(smoothstep(el, end, tt), 1.2) * (0.45 + 0.55 * near(th, 270 * DEG, 1.6)); };
+      fittedSleeves(c, "main", end, wide, {.ink = "ink", .neck = high});
+      c.sides([&](Side side, double, auto) { c.loft("lining", c.tube("arm", side), {.from = end - 0.03 / AL, .to = end + 0.001 / AL, .cols = 22, .steps = 3, .offset = [wide](double, double th, double tt) { return wide(th, tt) + 0.0022; }, .lipStart = 0.002, .lipEnd = 0.006}); });
+    },
+    .covers = coatCovers,
+  });
+}
+
+/** A part in colours of its own. */
+PartChoice dyed(const char* id, Named<Str> colors) { return PartSelection{.id = id, .colors = std::move(colors)}; }
+
 }  // namespace
+
+const Named<FlexoidConfig>& FUTURE_PRESETS() {
+  static const Named<FlexoidConfig> all{
+    // shot the furs, wired the suit, and has never once been asked in for tea
+    {"Icewarden", {
+      .age = "adult",
+      .build = "heavy",
+      .features = "broad",
+      .body = {{"height", 1.82}},
+      .colors = {{"skin", "#d9a583"}, {"hair", "#6e5a48"}, {"eyes", "#7fa0b5"}},
+      .face = {.mouth = "neutral", .brows = "thick", .eyes = "narrow", .lines = "light"},
+      .parts = {{"hair", "long"}, {"beard", "full"}, {"glasses", "goggles"}, {"top", "techfurs"}, {"bottom", "techpants"}, {"boots", "fur"}, {"gloves", "gauntlets"}},
+      .condition = "worn",
+    }},
+    // has one of everything, and knows somebody who has two
+    {"Farpedlar", {
+      .age = "elder",
+      .build = "average",
+      .features = "long",
+      .colors = {{"skin", "#9a6a48"}, {"hair", "#a49c90"}, {"eyes", "#3a5a4a"}},
+      .face = {.mouth = "smile", .brows = "thick", .lines = "heavy"},
+      .parts = {
+        {"hair", "halfup"},
+        {"beard", "goatee"},
+        {"top", "patchcoat"},
+        {"bottom", dyed("techpants", {{"main", "#4a4438"}, {"panel", "#5e5646"}})},
+        {"boots", "combat"},
+        {"hip", "pouches"},
+        {"glasses", "round"},
+      },
+      .condition = "worn",
+    }},
+    // number four of the third file of the ninth company, and very glad to be asked
+    {"Linetrooper", {
+      .age = "adult",
+      .build = "athletic",
+      .features = "even",
+      .body = {{"height", 1.83}},
+      .colors = {{"skin", "#b9825a"}, {"hair", "#1c1512"}, {"eyes", "#3a2a1c"}},
+      .parts = {
+        {"hair", "buzz"},
+        {"hat", "trooperhelmet"},
+        {"top", "trooperplates"},
+        {"bottom", "troopergreaves"},
+        {"boots", dyed("sabatons", {{"main", "#8f967c"}})},
+        {"gloves", dyed("eva", {{"main", "#23272e"}, {"patch", "#8f967c"}})},
+      },
+    }},
+    // the engine is four hundred years old and has asked for nobody else
+    {"Enginepriest", {
+      .age = "adult",
+      .build = "slight",
+      .features = "fine",
+      .body = {{"height", 1.8}},
+      .colors = {{"skin", "#c9a58c"}, {"hair", "#2a2420"}, {"eyes", "#e0683a"}},
+      .face = {.mouth = "neutral", .brows = "thin", .lines = "light"},
+      .parts = {{"hair", "balding"}, {"mask", "rebreather"}, {"top", "machinerobe"}, {"bottom", "briefs"}, {"boots", "combat"}, {"gloves", "cyberhand"}},
+    }},
+    // moves cargo the size of a house with two fingers, and is not allowed to do it to houses
+    {"Highrigger", {
+      .age = "adult",
+      .build = "athletic",
+      .frame = "feminine",
+      .features = "heart",
+      .body = {{"height", 1.7}},
+      .colors = {{"skin", "#7a4a30"}, {"hair", "#1a1310"}, {"eyes", "#3a2418"}},
+      .face = {.mouth = "smile", .brows = "soft", .lashes = "full"},
+      .parts = {{"hair", "puffs"}, {"top", "flightsuit"}, {"bottom", "techpants"}, {"boots", "combat"}, {"harness", "gravharness"}, {"gloves", "fingerless"}},
+      .condition = "worn",
+    }},
+    // carries parcels through four turfs and pays a toll in none
+    {"Ganger", {
+      .build = "athletic",
+      .features = "square",
+      .colors = {{"skin", "#8a5a3c"}, {"hair", "#16110e"}, {"eyes", "#3a2618"}},
+      .face = {.mouth = "neutral", .brows = "thick", .stubble = "light"},
+      .parts = {{"hair", "buzz"}, {"mask", "bandit"}, {"top", "armhoodie"}, {"bottom", "cargo"}, {"boots", "combat"}, {"gloves", "fingerless"}, {"hip", "pouches"}},
+      .condition = "worn",
+    }},
+    // was taught to count in ships
+    {"Heiress", {
+      .build = "slight",
+      .features = "fine",
+      .body = {{"height", 1.74}, {"bust", 0.4}, {"shoulders", 0.94}, {"waist", 0.88}, {"hips", 0.98}, {"arms", 1.0}, {"legs", 1.03}},
+      .colors = {{"skin", "#c99a76"}, {"hair", "#17131a"}, {"eyes", "#5a7a8a"}},
+      .face = {.mouth = "neutral", .brows = "thin", .lines = "none", .lashes = "full"},
+      .parts = {{"hair", "bun"}, {"ears", "drop"}, {"top", "housegown"}, {"bottom", "briefs"}, {"boots", "heels"}, {"neck", "choker"}},
+    }},
+    // rings the bell at the reactor, and has never asked what answers
+    {"Bellringer", {
+      .age = "elder",
+      .features = "lean",
+      .body = {{"height", 1.8}, {"shoulders", 0.96}, {"waist", 0.94}, {"arms", 1.02}, {"legs", 1.0}},
+      .colors = {{"skin", "#b08a6a"}, {"hair", "#8a8780"}, {"eyes", "#3a3a30"}},
+      .face = {.mouth = "frown", .brows = "thick", .lines = "heavy"},
+      .parts = {{"hair", "balding"}, {"beard", "full"}, {"top", "cultrobe"}, {"bottom", "briefs"}, {"boots", "wrapped"}, {"belt", "chain"}, {"neck", "amulet"}, {"arms", "wraps"}},
+      .condition = "ragged",
+    }},
+    // six weeks out of the academy, and the watch is hers tonight
+    {"Ensign", {
+      .build = "slight",
+      .features = "fine",
+      .body = {{"height", 1.68}, {"bust", 0.35}, {"shoulders", 0.94}, {"waist", 0.88}, {"hips", 0.98}},
+      .colors = {{"skin", "#c99a78"}, {"hair", "#2a1c12"}, {"eyes", "#3a4a5a"}},
+      .face = {.mouth = "neutral", .brows = "thin", .lines = "none", .lashes = "full"},
+      .parts = {
+        {"hair", "bun"},
+        {"top", "ensignjacket"},
+        {"bottom", dyed("slacks", {{"main", "#1f2838"}})},
+        {"boots", "ankle"},
+        {"hip", "datapad"},
+      },
+    }},
+    // forty ships wait on a nod, and the nod has not come yet
+    {"Admiral", {
+      .age = "elder",
+      .build = "average",
+      .features = "hawk",
+      .colors = {{"skin", "#8a5a3c"}, {"hair", "#d9d6cf"}, {"eyes", "#3a2618"}},
+      .face = {.mouth = "frown", .brows = "thick", .lines = "heavy"},
+      .parts = {
+        {"hair", "short"},
+        {"beard", "full"},
+        {"top", "admiralcoat"},
+        {"bottom", dyed("slacks", {{"main", "#1f2838"}})},
+        {"boots", "tall"},
+        {"gloves", "short"},
+      },
+    }},
+    // a year's pay in one seam of ice, if the drill holds
+    {"Rockhound", {
+      .build = "heavy",
+      .features = "broad",
+      .colors = {{"skin", "#d9a982"}, {"hair", "#5a3a22"}, {"eyes", "#3a4a3a"}},
+      .face = {.mouth = "neutral", .brows = "thick", .stubble = "heavy", .lines = "light"},
+      .parts = {
+        {"hair", "short"},
+        {"top", "hardsuit"},
+        {"bottom", dyed("cargo", {{"main", "#3a3a36"}})},
+        {"boots", "workboots"},
+        {"gloves", "work"},
+        {"hat", "hardhat"},
+      },
+      .condition = "worn",
+    }},
+    // has the watch, and has had it for three days
+    {"Officer", {
+      .features = "fine",
+      .body = {{"height", 1.72}, {"bust", 0.34}, {"shoulders", 0.98}, {"waist", 0.9}, {"hips", 1.0}, {"arms", 0.98}, {"legs", 1.04}},
+      .colors = {{"skin", "#8a5a3c"}, {"hair", "#16110e"}, {"eyes", "#3a2a1c"}},
+      .face = {.mouth = "neutral", .brows = "thin", .eyes = "narrow", .lines = "light", .lashes = "full"},
+      .parts = {
+        {"hair", "bun"},
+        {"top", "officertunic"},
+        {"bottom", dyed("slacks", {{"main", "#1d2b3f"}})},
+        {"boots", "magboots"},
+        {"hat", "commset"},
+        {"hip", "datapad"},
+      },
+    }},
+    // first through the airlock, eleven times, and counting
+    {"Marine", {
+      .build = "heroic",
+      .features = "heavy",
+      .body = {{"height", 1.9}, {"shoulders", 1.2}, {"chest", 1.18}, {"waist", 1.04}, {"arms", 1.22}, {"legs", 1.14}},
+      .colors = {{"skin", "#c99a78"}, {"hair", "#2a2420"}, {"eyes", "#4a5a6a"}},
+      .face = {.mouth = "frown", .brows = "thick", .eyes = "narrow", .stubble = "light", .lines = "light"},
+      .parts = {
+        {"hair", "buzz"},
+        {"hat", "marinehelmet"},
+        {"top", "marinearmor"},
+        {"bottom", dyed("techpants", {{"main", "#23272e"}})},
+        {"boots", "sabatons"},
+        {"gloves", "eva"},
+        {"back", "carbine"},
+        {"hip", "grenades"},
+        {"belt", "techbelt"},
+      },
+      .condition = "worn",
+    }},
+    // nobody saw anything, and the cameras agree
+    {"Infiltrator", {
+      .build = "slight",
+      .features = "lean",
+      .body = {{"height", 1.76}, {"shoulders", 0.98}, {"chest", 0.94}, {"waist", 0.86}, {"arms", 0.98}, {"legs", 1.06}},
+      .colors = {{"skin", "#d9ab82"}, {"hair", "#e6e1d2"}, {"eyes", "#7a5cff"}},
+      .face = {.mouth = "neutral", .brows = "thin", .eyes = "narrow", .lines = "none"},
+      .parts = {
+        {"hair", "short"},
+        {"mask", "cybermask"},
+        {"top", "stealthsuit"},
+        {"bottom", dyed("techpants", {{"main", "#1b1d22"}, {"glow", "#7a5cff"}})},
+        {"boots", "runner"},
+        {"gloves", "datagloves"},
+        {"hip", "blaster"},
+      },
+    }},
+    // keeps the peace on deck nine for whoever pays for deck nine
+    {"Enforcer", {
+      .build = "athletic",
+      .features = "broad",
+      .body = {{"height", 1.82}, {"shoulders", 1.12}, {"chest", 1.1}, {"waist", 1.0}, {"arms", 1.12}, {"legs", 1.06}},
+      .colors = {{"skin", "#6a4630"}, {"hair", "#16110e"}, {"eyes", "#3a2a1c"}},
+      .face = {.mouth = "frown", .brows = "thick", .eyes = "narrow", .stubble = "heavy", .lines = "light"},
+      .parts = {{"hair", "buzz"}, {"glasses", "cybervisor"}, {"top", "tacvest"}, {"bottom", "techpants"}, {"boots", "magboots"}, {"gloves", "fingerless"}, {"hip", "blaster"}, {"belt", "techbelt"}, {"arms", "wristcomp"}},
+    }},
+    // owns the building, and the one you can see from it
+    {"Executive", {
+      .build = "slight",
+      .frame = "feminine",
+      .features = "fine",
+      .colors = {{"skin", "#e8c9a8"}, {"hair", "#17151a"}, {"eyes", "#4a6a7a"}},
+      .face = {.mouth = "neutral", .brows = "thin", .lashes = "full"},
+      .parts = {
+        {"hair", "bob"},
+        {"top", "corpsuit"},
+        {"bottom", dyed("slacks", {{"main", "#22252b"}})},
+        {"boots", "ankle"},
+        {"hip", "datapad"},
+      },
+    }},
+    // nine deliveries a night, and never the same way twice
+    {"Streetkid", {
+      .build = "slight",
+      .features = "round",
+      .colors = {{"skin", "#a8714a"}, {"hair", "#1c1512"}, {"eyes", "#3a2618"}},
+      .face = {.mouth = "smile", .brows = "soft"},
+      .parts = {
+        {"hair", "short"},
+        {"hat", dyed("beanie", {{"main", "#3a3d45"}})},
+        {"top", "lighthoodie"},
+        {"bottom", "cargo"},
+        {"boots", "combat"},
+        {"hip", "pouches"},
+      },
+      .condition = "worn",
+    }},
+    // knows a man who knows a man; is usually both of them
+    {"Fixer", {
+      .build = "athletic",
+      .features = "lean",
+      .colors = {{"skin", "#c9966a"}, {"hair", "#d8d4cc"}, {"eyes", "#8a6a2a"}},
+      .face = {.mouth = "smile", .brows = "thin", .eyes = "narrow", .stubble = "light"},
+      .parts = {
+        {"hair", "quiff"},
+        {"glasses", "visor"},
+        {"top", "asymcoat"},
+        {"bottom", dyed("slacks", {{"main", "#1c1a1f"}})},
+        {"boots", "combat"},
+        {"gloves", dyed("short", {{"main", "#17151a"}})},
+      },
+    }},
+    // has not seen a sky in four years, and has not noticed
+    {"Researcher", {
+      .build = "slight",
+      .frame = "feminine",
+      .features = "fine",
+      .colors = {{"skin", "#c9966a"}, {"hair", "#1c1512"}, {"eyes", "#3a2a1c"}},
+      .face = {.mouth = "neutral", .brows = "thin", .lashes = "full"},
+      .parts = {
+        {"hair", "bun"},
+        {"glasses", "round"},
+        {"top", "labtunic"},
+        {"bottom", dyed("leggings", {{"main", "#3a4650"}, {"stripe", "#7fa3b8"}})},
+        {"boots", "ankle"},
+        {"hip", "datapad"},
+      },
+    }},
+    // speaks for nine worlds, and listens for a tenth
+    {"Envoy", {
+      .age = "elder",
+      .build = "average",
+      .features = "long",
+      .colors = {{"skin", "#8a5a3c"}, {"hair", "#c9c4b8"}, {"eyes", "#3a2a1c"}},
+      .face = {.mouth = "neutral", .brows = "thin", .lines = "light"},
+      .parts = {{"hair", "short"}, {"top", "envoyrobe"}, {"bottom", "briefs"}, {"boots", "ankle"}},
+    }},
+    // has a steadier hand under fire than at the mess table
+    {"Corpsman", {
+      .build = "average",
+      .frame = "feminine",
+      .features = "round",
+      .colors = {{"skin", "#8a5a3c"}, {"hair", "#16110e"}, {"eyes", "#3a2618"}},
+      .face = {.mouth = "neutral", .brows = "thin"},
+      .parts = {
+        {"hair", "bun"},
+        {"glasses", "visor"},
+        {"top", "medicarmor"},
+        {"bottom", dyed("techpants", {{"main", "#d9dcd8"}})},
+        {"boots", "magboots"},
+        {"gloves", dyed("latex", {{"main", "#2f9a8c"}})},
+        {"hip", "cells"},
+      },
+    }},
+    // three days ahead of the column, and glad of it
+    {"Pathfinder", {
+      .build = "athletic",
+      .features = "square",
+      .colors = {{"skin", "#d9a57e"}, {"hair", "#6a4a2c"}, {"eyes", "#4a6a5a"}},
+      .face = {.mouth = "neutral", .brows = "thick", .stubble = "light"},
+      .parts = {{"hair", "short"}, {"glasses", "visor"}, {"top", "scoutarmor"}, {"bottom", "cargo"}, {"boots", "combat"}, {"back", "backpack"}, {"hip", "blaster"}},
+      .condition = "worn",
+    }},
+    // checks nine hundred passes a shift, and reads none of them
+    {"Sentinel", {
+      .build = "athletic",
+      .features = "broad",
+      .colors = {{"skin", "#c99a78"}, {"hair", "#2a2420"}, {"eyes", "#4a5a6a"}},
+      .face = {.mouth = "neutral", .brows = "thick", .eyes = "narrow", .lines = "light"},
+      .parts = {
+        {"hair", "buzz"},
+        {"glasses", "cybervisor"},
+        {"top", "securityarmor"},
+        {"bottom", dyed("techpants", {{"main", "#23272e"}})},
+        {"boots", "magboots"},
+        {"gloves", dyed("short", {{"main", "#17151a"}})},
+        {"belt", "techbelt"},
+        {"hip", "blaster"},
+      },
+    }},
+    // was switched on in a warehouse, and has been polite about it ever since
+    {"Android", {
+      .build = "slight",
+      .features = "even",
+      .colors = {{"skin", "#cfd3d8"}, {"hair", "#2a2e35"}, {"eyes", "#45d6ff"}},
+      .face = {.mouth = "neutral", .brows = "thin", .lines = "none"},
+      .parts = {
+        {"hair", "buzz"},
+        {"mask", "faceplate"},
+        {"top", dyed("bodysuit", {{"side", "#e6e8ea"}})},
+        {"bottom", "skinsuit"},
+        {"boots", "magboots"},
+        {"neck", "techcollar"},
+        {"arms", "wristcomp"},
+      },
+    }},
+    // was switched on eleven days ago, and is still deciding what it thinks of rain
+    {"Synthetic", {
+      .build = "slight",
+      .frame = "feminine",
+      .features = "even",
+      .body = {{"height", 1.7}, {"bust", 0.3}, {"shoulders", 0.94}, {"waist", 0.88}, {"hips", 1.0}},
+      .colors = {{"skin", "#cfd3d8"}, {"hair", "#e9edf2"}, {"eyes", "#45d6ff"}, {"mouth", "#9aa3ad"}},
+      .face = {.mouth = "neutral", .brows = "thin", .eyes = "tall", .lines = "none", .lashes = "full"},
+      .parts = {
+        {"hair", "bob"},
+        {"top", dyed("tank", {{"main", "#e6e8ea"}})},
+        {"bottom", dyed("shorts", {{"main", "#3a4048"}})},
+        {"marks", "panels"},
+      },
+    }},
+    // walks deck four from end to end, and knows which doors to knock on twice
+    {"Proctor", {
+      .build = "average",
+      .features = "square",
+      .body = {{"height", 1.78}, {"shoulders", 1.06}, {"chest", 1.04}, {"waist", 1.02}, {"arms", 1.02}, {"legs", 1.02}},
+      .colors = {{"skin", "#a8714a"}, {"hair", "#1c1512"}, {"eyes", "#3a2618"}},
+      .face = {.mouth = "neutral", .brows = "thick", .lines = "light"},
+      .parts = {
+        {"hair", "buzz"},
+        {"hat", "patrolhelm"},
+        {"top", "patroljacket"},
+        {"bottom", dyed("slacks", {{"main", "#1d2738"}})},
+        {"boots", "magboots"},
+        {"gloves", dyed("short", {{"main", "#17191d"}})},
+        {"belt", "techbelt"},
+        {"hip", "blaster"},
+      },
+    }},
+    // has been on both sides of the same war, and was paid late by each
+    {"Mercenary", {
+      .build = "heroic",
+      .features = "heavy",
+      .body = {{"height", 1.86}, {"shoulders", 1.16}, {"chest", 1.14}, {"waist", 1.04}, {"arms", 1.16}, {"legs", 1.08}},
+      .colors = {{"skin", "#c99a78"}, {"hair", "#6a4a2c"}, {"eyes", "#4a6a5a"}},
+      .face = {.mouth = "frown", .brows = "thick", .eyes = "narrow", .stubble = "heavy", .lines = "light"},
+      .parts = {{"hair", "short"}, {"top", "mercrig"}, {"bottom", "cargo"}, {"boots", "combat"}, {"gloves", "fingerless"}, {"back", "carbine"}, {"hip", "grenades"}, {"belt", "techbelt"}},
+      .condition = "worn",
+    }},
+    // brings them back breathing, because the dead ones pay half
+    {"Skiptracer", {
+      .build = "athletic",
+      .frame = "feminine",
+      .features = "hawk",
+      .colors = {{"skin", "#8a5a3c"}, {"hair", "#16110e"}, {"eyes", "#8a6a2a"}},
+      .face = {.mouth = "neutral", .brows = "thin", .eyes = "narrow", .lashes = "full"},
+      .parts = {
+        {"hair", "bun"},
+        {"mask", "cybermask"},
+        {"top", dyed("mercrig", {{"main", "#3a3f47"}, {"plate", "#59664f"}, {"shirt", "#23272e"}, {"accent", "#e0b020"}})},
+        {"bottom", dyed("techpants", {{"main", "#23272e"}})},
+        {"boots", "combat"},
+        {"gloves", "fingerless"},
+        {"hip", "blaster"},
+        {"arms", "wristcomp"},
+      },
+      .condition = "worn",
+    }},
+    // suited up four hours before the burn, and will not sit down in it
+    {"Spacer", {
+      .build = "average",
+      .frame = "feminine",
+      .features = "round",
+      .colors = {{"skin", "#e8c9a8"}, {"hair", "#8a4a2a"}, {"eyes", "#4a6a7a"}},
+      .face = {.mouth = "smile", .brows = "soft", .lashes = "full"},
+      .parts = {
+        {"hair", "bob"},
+        {"top", "pressuresuit"},
+        {"bottom", dyed("eva", {{"main", "#d9772b"}, {"patch", "#e6e8ea"}})},
+        {"boots", dyed("magboots", {{"main", "#3a3f47"}})},
+        {"gloves", dyed("eva", {{"main", "#3a3f47"}, {"patch", "#b9bec6"}})},
+      },
+    }},
+    // took the oath at nineteen, and has kept every word of it but one
+    {"Templar", {
+      .build = "athletic",
+      .features = "long",
+      .colors = {{"skin", "#8a5a3c"}, {"hair", "#16110e"}, {"eyes", "#3a2a1c"}},
+      .face = {.mouth = "neutral", .brows = "thick", .lines = "light"},
+      .parts = {
+        {"hair", "buzz"},
+        {"beard", "full"},
+        {"top", "orderrobe"},
+        {"bottom", dyed("techpants", {{"main", "#23272e"}})},
+        {"boots", "sabatons"},
+        {"gloves", "gauntlets"},
+      },
+    }},
+  };
+  return all;
+}
+
 }  // namespace fx::parts
+
+namespace fx { void bring_parts_future() { parts::bringSuits(), parts::bringUniforms(), parts::bringRobesAndPlates(); } }

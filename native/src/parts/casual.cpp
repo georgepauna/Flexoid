@@ -490,7 +490,7 @@ void bring() {
       collarTrim(c, "trim", neck, O + 0.0005, 0.012);
       // it laps over down the back, a hand to one side of the spine
       const double edge = BACK + 0.14;
-      ridge(c, "main", "torso", waist, neck(edge) - 0.01 / L, edge, 0.05, [=](double, double th, double tt) { return fit(th, tt); }, 0.0024, 30);
+      ridge(c, "main", "torso", waist, neck(edge) - 0.01 / L, edge, 0.05, [fit = fit](double, double th, double tt) { return fit(th, tt); }, 0.0024, 30);
       skirt(c, "main", shape.with({.theta = V2{edge - 0.035, edge + 0.035}, .cols = 2, .range = V2{0, 0.97}, .extra = 0.0026, .lip = 0}));
       // the tapes: round the waist to a bow at the back, and two ends at the nape (the bow gone from a ragged gown)
       const double w0 = waist + 0.012 / L;
@@ -525,7 +525,7 @@ void bring() {
       const auto [fit, shape, waist, sl] = longCoat(c, {.length = 0.31, .flare = 0.07, .neck = neck, .O = O});
       // the storm flap down the front, studded; it goes on down the skirt
       const double edge = FRONT - 0.16, top = neck(FRONT) - 0.008 / L;
-      ridge(c, "trim", "torso", waist, top, edge, 0.05, [=](double, double th, double tt) { return fit(th, tt); }, 0.003, 40);
+      ridge(c, "trim", "torso", waist, top, edge, 0.05, [fit = fit](double, double th, double tt) { return fit(th, tt); }, 0.003, 40);
       skirt(c, "trim", shape.with({.theta = V2{edge - 0.045, edge + 0.045}, .cols = 2, .range = V2{0, 0.97}, .extra = 0.0026, .lip = 0}));
       buttonRow(c, "buttons", waist + 0.02 / L, top - 0.02 / L, 4, edge + 0.07, O + 0.003, 0.005, 5);
       // the hood, down: a fat roll round the back of the neck
@@ -643,7 +643,7 @@ void bring() {
       const auto [fit, shape, waist, sl] = longCoat(c, {.length = c.torn() ? 0.42 : 0.6, .flare = 0.14, .neck = neck, .O = O});
       // lapped to the wearer's right, and the roll of the collar from the nape down to where the fronts cross
       const double edge = FRONT - 0.2;
-      ridge(c, "main", "torso", waist, neck(edge) - 0.01 / L, edge, 0.04, [=](double, double th, double tt) { return fit(th, tt); }, 0.0026, 30);
+      ridge(c, "main", "torso", waist, neck(edge) - 0.01 / L, edge, 0.04, [fit = fit](double, double th, double tt) { return fit(th, tt); }, 0.0026, 30);
       skirt(c, "main", shape.with({.theta = V2{edge - 0.04, edge + 0.04}, .cols = 2, .range = V2{0, 0.98}, .extra = 0.0026, .lip = 0}));
       c.loft("trim", "torso", {.from = [=](double th) { return neck(th) - (0.04 + 0.03 * near(th, FRONT, 1.2)) / L; }, .to = [=](double th) { return neck(th) + 0.004 / L; }, .rows = 4, .cols = 48, .offset = [=](double k) { return O + 0.001 + 0.007 * pow(sin(PI * k), 0.6); }});
       // the cord, its knot and its two ends
@@ -654,8 +654,8 @@ void bring() {
         for (const double s : {0, 1}) piping(c, "cord", t, [&](double f) { return V2{cy - (0.02 + (0.15 - 0.03 * s) * f) / L, FRONT - 0.1 + (s ? 0.12 : -0.06) * sqrt(f)}; }, O + 0.0065, 0.004, 8, 4);
       for (const double s : {1, -1}) {
         const double th = FRONT + s * 0.75, p1 = t.m("belt", 0.0), p0 = t.m("belt", -0.085);
-        patch(c, "main", "torso", p0, p1, th - 0.2, th + 0.2, [=](double, double a, double tt) { return fit(a, tt) + 0.004; }, 0.003, 4);
-        strokes(c, "ink", "torso", [&](double a, double tt) { return fit(a, tt) + 0.0074; }, {{p1 - 0.012 / L, p1 - 0.012 / L, th - 0.19, th + 0.19}}, {.width = 0.0012, .taper = false, .n = 6});
+        patch(c, "main", "torso", p0, p1, th - 0.2, th + 0.2, [fit = fit](double, double a, double tt) { return fit(a, tt) + 0.004; }, 0.003, 4);
+        strokes(c, "ink", "torso", [&fit = fit](double a, double tt) { return fit(a, tt) + 0.0074; }, {{p1 - 0.012 / L, p1 - 0.012 / L, th - 0.19, th + 0.19}}, {.width = 0.0012, .taper = false, .n = 6});
       }
       skirtLines(c, "ink", shape, {BACK, FRONT + 1.5, FRONT - 1.5}, {0.2, 0.95});
       bodyLines(c, "ink", fit, waist + 0.02 / L, {.front = 0.0});

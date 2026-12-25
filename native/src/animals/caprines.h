@@ -95,12 +95,14 @@ class Wool {
 
   /** Curls about `gap` apart on the skin of `f` as it is so far, near the points `seeds` gives. */
   Wool(const Flesh& f, const List<V3>& seeds, const SizeAt& size, Over over);
+  Wool(const Wool&) = delete;
+  Wool& operator=(const Wool&) = delete;
   void press() { pressed = true, index(); }
   /** How high the wool stands over the skin at a place. */
   double height(double x, double y, double z) const;
-  /** The curl a place is on: how far out from its middle (0 to 1), the angle round it, how deep between it and the next (0 on the line between them). */
-  struct On { const Clump* q; double r, a, gap; };
-  Opt<On> on(double x, double y, double z) const;
+  /** The curl a place is on: how far out from its middle (0 to 1), the angle round it, how deep between it and the next (0 on the line between them); false where there is no wool. */
+  struct On { const Clump* q = nullptr; double r = 0, a = 0, gap = 0; explicit operator bool() const { return q; } };
+  On on(double x, double y, double z) const;
 
  private:
   static constexpr double cell = 0.05;

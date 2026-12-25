@@ -138,7 +138,7 @@ async function run(): Promise<number> {
   if (!species.length) throw new Error('which species? npx tsx native/test/animal-clips.ts dog');
   const jobs = Number(o.jobs ?? 2), wardrobe = o.wardrobe ?? 'own', match = o.match ?? '';
   const there = fs.readFileSync('native/src/leaves.txt', 'utf8').split(/\r?\n/).map((l) => l.split('#')[0].trim()).filter(Boolean);
-  const asked = o.leaves ? o.leaves.split(',') : species.map((s) => `animals/species/${s}`), wear = o.wardrobe ? there.filter((l) => l.startsWith('animals/wardrobe/') && fs.existsSync(`native/src/${l}.cpp`)) : [];
+  const asked = o.leaves ? o.leaves.split(',') : species.map((s) => `animals/species/${s}`), wear = o.wardrobe ? there.filter((l) => (l === 'animals/wear' || l.startsWith('animals/wardrobe/')) && fs.existsSync(`native/src/${l}.cpp`)) : [];
   const as = `kinds-${asked.map((l) => path.basename(l)).join('-').slice(0, 40)}${o.wardrobe ? '-dressed' : ''}`, exe = built(there.filter((l) => asked.includes(l) || wear.includes(l)), as, jobs);
   const { file, key } = await bundled(), args = (i: number, many: number, want: string) => [String(i), String(many), wardrobe, want, ...species];
   // Node's lines are the same until its program is another
