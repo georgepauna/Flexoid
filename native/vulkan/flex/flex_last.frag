@@ -129,19 +129,6 @@ vec3 smeared(vec2 uv, vec2 px) {
   return best;
 }
 
-/**
- * How a film and its print lay light out: what is as light as a grey card stays so, shade is let go deep, and white paper in the sun comes near white with something left over it. Each of the three colours by itself runs to white as film does and
- * turns blue to violet on the way; by the strongest of them alone it keeps its colour and never pales: half of each.
- */
-vec3 laidOut(vec3 x) {
-  vec3 t = clamp(x / 0.2, 0.0, 1.0), low = 0.2 * pow(x / 0.2, vec3(1.45)), mid = 0.2 + 1.15 * (x - 0.2), high = 1.0 - 0.52 * exp(-2.2115 * (x - 0.4435));
-  t = t * t * (3.0 - 2.0 * t);
-  return mix(low, mix(mid, high, step(0.4435, x)), t);
-}
-vec3 filmed(vec3 c) {
-  float most = max(max(c.r, c.g), max(c.b, 1e-6)), top = laidOut(vec3(most)).x;
-  return clamp(mix(laidOut(c), mix(c / most * top, vec3(top), 0.6 * clamp((most - 1.0) * 0.25, 0.0, 1.0)), 0.5), 0.0, 1.0);
-}
 vec3 curved(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
 vec3 straightened(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
 
@@ -182,21 +169,11 @@ void main() {
     float drawn = line.a * finish.pen.y;
     if (drawn > 0.0) c = mix(c, mix(finish.ink.rgb, line.rgb * 0.24, finish.pen.z), min(drawn, 1.0) * (1.0 - smoothstep(0.3, 0.85, flexGone(at))));
   }
-  if (CLEANS) {
-    // (what is mixed on a palette the materials have mixed so; the sky and its haze are as strong as that)
-    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-    c = max(vec3(0.0), l + (c - l) * (1.0 + finish.last.w * gone));
-  }
+  if (CLEANS) c = flexVivid(c, finish.last.w * gone);
   if (SPILLS) c += textureLod(spillOf, uv, 0.0).rgb * 0.16 * finish.last.x;
-  vec2 off = uv - 0.5;
-  c = min(max(c * (1.0 - finish.last.y * smoothstep(0.12, 0.62, dot(off, off) * 1.35)), vec3(0.0)), vec3(64.0));
-  if (finish.dim.w > 0.0) {
-    // (by night an eye sees little colour, and what it sees is blue, as this look has its shade, but for what a lamp shines on: that is what is lighter than white is by the light of this night)
-    float l = dot(c, vec3(0.16, 0.66, 0.18)), dim = finish.dim.w * (1.0 - smoothstep(2.5, 10.0, l * finish.open.x));
-    c = mix(c, l * finish.dim.rgb, dim * 0.72) * (1.0 + 0.6 * dim);
-  }
+  c = flexDusk(c, uv, finish.last.y, finish.open.x, finish.dim);
   if (SPILLS) c *= exp2(textureLod(eyeOf, vec2(0.5), 0.0).r);
-  c = flex.tone.y < 0.5 ? filmed(c * flex.tone.x) : flexTone(c);
+  c = flexLaid(c);
   // (a grain finer than the screen's steps, or a clear sky would show them)
   c = curved(c) + (flexSpeck(gl_FragCoord.xy) - 0.5) / 255.0;
   outColor = vec4(CURVES ? c : straightened(max(c, vec3(0.0))), 1.0);

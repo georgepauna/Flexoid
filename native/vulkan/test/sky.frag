@@ -11,8 +11,9 @@ layout(location = 1) out vec4 outInk;
 void main() {
   float up = normalize(inWay).y;
   vec3 c = up >= 0.0 ? mix(sky.low.rgb, sky.top.rgb, pow(up, 0.55)) : mix(sky.low.rgb, sky.ground.rgb, min(1.0, -up * 6.0));
-  // (the colours are the screen's: with a finish to come they are undone, so that they come out as they are)
-  outColor = vec4(FLEX_STRAIGHT ? c : c / max(1.0 - c * 0.7, 0.2) / flex.tone.x, 1.0);
+  // (the colours are the screen's: they are undone, so that they come out about as they are)
+  flexHaze = 1.0;
+  outColor = flexOut(c / max(1.0 - c * 0.7, 0.2) / flex.tone.x, 1.0);
 #ifdef INK
   outInk = vec4(0.5, 0.5, 0.0, 1.0);
 #endif

@@ -2,6 +2,11 @@
 // pictures, what is sent to the card, what is let go once the card is done with it, and pipelines. One `Gpu` serves all three
 // if the game makes it and hands it to each; a library that is given none makes its own.
 #pragma once
+#if defined(FLEX_GPU_H) && FLEX_GPU_H != 0xc305bcbf
+#error "Two libraries of this program carry different copies of the shared files in flex/. Give all of them the same copy."
+#endif
+#ifndef FLEX_GPU_H
+#define FLEX_GPU_H 0xc305bcbf
 #include "flex_host.h"
 #include <functional>
 #include <memory>
@@ -10,7 +15,7 @@
 #include <vector>
 
 namespace flex {
-inline namespace v1 {
+inline namespace v1_c305bcbf {
 
 #define FLEX_CALLS(X) \
   X(GetPhysicalDeviceProperties) X(GetPhysicalDeviceMemoryProperties) X(GetPhysicalDeviceFormatProperties)
@@ -453,5 +458,6 @@ class Store {
   }
 };
 
-}  // namespace v1
+}  // namespace v1_c305bcbf
 }  // namespace flex
+#endif  // FLEX_GPU_H

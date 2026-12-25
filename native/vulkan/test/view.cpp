@@ -1,8 +1,9 @@
 // Draws people without a window, writes the picture and says how long it took: what the renderer is looked at with, on a desk
 // and on a phone. `view out.png [--quality medium] [--size 1600x900] [--who Knight,anyone/7]… [--crowd 60] [--levels 1,2,3] [--level 2]
-// [--clip Walk] [--face smile] [--after 0.6] [--look x,y,z] [--turn 0.4] [--eye x,y,z --at x,y,z] [--fov 30] [--hour 12] [--lamp] [--plain]
+// [--clip Walk] [--face smile] [--after 0.6] [--look x,y,z] [--turn 0.4] [--eye x,y,z --at x,y,z] [--fov 30] [--hour 12] [--lamp] [--plain] [--direct]
 // [--line 1.1] [--outline 2] [--hollows 0.6] [--close 8] [--style cartoon] [--check] [--frames 60] [--card 0]`
-// `--level` draws them at that level, however large they are in the picture.
+// `--level` draws them at that level, however large they are in the picture. `--direct` leaves out the finish and has the look's colours
+// all the same; `--plain` shows light as three.js does.
 #include "../flex/flex_finish.h"
 #include "../flexoid_view.h"
 #include "shaders.h"
@@ -71,7 +72,7 @@ int main(int argc, char** argv) {
   uint32_t W = 1600, H = 900, which = ~0u;
   int frames = 60, crowd = 0, level = -1;
   float hour = 12, fov = 30, after = 0.5f, turn = 0, close = 0;
-  bool lamp = false, validate = false, looked = false, plain = false, looks = false;
+  bool lamp = false, validate = false, looked = false, plain = false, direct = false, looks = false;
   Look look;
   V3 eye, at, to;
   std::vector<std::string> who;
@@ -82,6 +83,7 @@ int main(int argc, char** argv) {
     if (k == "--check") { validate = true; continue; }
     if (k == "--lamp") { lamp = true; continue; }
     if (k == "--plain") { plain = true; continue; }
+    if (k == "--direct") { direct = true; continue; }
     i++;
     if (k == "--quality") quality = v;
     else if (k == "--size") std::sscanf(v, "%ux%u", &W, &H);
@@ -161,7 +163,7 @@ int main(int argc, char** argv) {
   vkGetDeviceQueue(host.device, 0, 0, &queue);
 
   Quality q = qualityOf(levelOf(quality.c_str()));
-  if (plain) q.finish = false;
+  if (plain || direct) q.finish = false;
   {
   Gpu gpu(host);
   Stage stage(gpu, q);
@@ -169,7 +171,7 @@ int main(int argc, char** argv) {
   VkAttachmentDescription a[3]{};
   const VkFormat COLOR = VK_FORMAT_R8G8B8A8_SRGB, DEPTH = VK_FORMAT_D32_SFLOAT;
   // (with a finish the many samples are the finish's, and this pass is only what a game shows)
-  const bool finished = !plain && Finish::wanted(q, look);
+  const bool finished = !plain && !direct && Finish::wanted(q, look);
   const VkSampleCountFlagBits S = (VkSampleCountFlagBits)q.samples;
   a[0].format = a[2].format = COLOR, a[1].format = DEPTH, a[0].samples = a[1].samples = S, a[2].samples = VK_SAMPLE_COUNT_1_BIT;
   for (auto& x : a) x.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR, x.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE, x.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE, x.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE, x.finalLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
@@ -301,6 +303,7 @@ int main(int argc, char** argv) {
     f.sky = skyOf([&](V3 way) { return (way.y >= 0 ? mix(low, top, std::pow(way.y, 0.55f)) : mix(low, under, std::min(1.0f, -way.y * 6))) * sky; });
     f.fog = f.glow = low, f.thick = 0.0009f, f.exposure = a0.exposure + (b0.exposure - a0.exposure) * t;
     if (plain) f.tone = Tone::aces;
+    else f.look = &look;
     const Lamp torch{{at.x + 0.8f, at.y + 0.5f, at.z + 0.9f}, 9, {9, 5.2f, 2.2f}, 0.2f, true};
     if (lamp) f.lamps = &torch, f.lampCount = 1;
 

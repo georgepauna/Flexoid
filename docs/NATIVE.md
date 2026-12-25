@@ -65,7 +65,9 @@ What is hashed is the array the bake made, not what is packed for the card.
 
 ## The renderer
 
-`native/vulkan`: `flexoid_view.h` is what a game includes, and its head shows how. `flex/` is shared with Flexitect and Flexenv, letter for letter Flexitect's: the frame, the shadow maps, the finish, memory and what is sent to the card. The shaders are in `glsl/`; after a change `node native/vulkan/shaders.mjs` makes `flexoid_shaders.h` of them (it wants `glslc`, a game does not).
+`native/vulkan`: `flexoid_view.h` is what a game includes, and its head shows how. `flex/` is shared with Flexitect, Flexenv and Flexvis, letter for letter Flexitect's: the frame, the shadow maps, the finish, memory and what is sent to the card. One source file of a game may include the headers of several of these libraries, each from its own folder: every shared header carries a stamp of the whole folder, copies that are the same are taken in once, and copies that differ stop the compiler. The shaders are in `glsl/`; after a change `node native/vulkan/shaders.mjs` makes `flexoid_shaders.h` of them (it wants `glslc`, a game does not), and `--check` says what is older than its GLSL (`tests/shared.test.ts`).
+
+Without a finish (`Quality::finish` off) a picture has the same colours, if the frame says the look: `frame.look = &look`. Lines, hollows, spilt light and the brush need the whole picture and are the finish's alone.
 
 ```cpp
 flexoid::View people(gpu, stage, target);
