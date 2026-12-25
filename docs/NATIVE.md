@@ -1,6 +1,6 @@
 # Flexoid in C++, drawn with Vulkan
 
-A native library that generates and draws, so that a game needs no JavaScript: what `src/` does, in C++, with a renderer in place of three.js. **What is there** (2026-12-25): the generators and what moves a figure ("How the C++ is made"), an interface for a game ("What a game is given"), and a renderer for people ("The renderer"). **What is not**: animals and props have no interface and are not drawn, nor is the full build; nothing has run on a telephone. Flexitect and Flexenv are to have the same, and what the three share (the qualities, the description of a frame, the maths) is the same file in each. None of them needs another.
+A native library that generates and draws, so that a game needs no JavaScript: what `src/` does, written again in C++ by hand (`native/src`), with a renderer in place of three.js. **What is there** (2026-12-25): everything of `src/` that is no browser's: people, their clothes, clips and faces, things, animals, what acts in a place (`src/world`), game builds and the GLB export ("How the C++ is written"); an interface for a game ("What a game is given"); and a renderer for people ("The renderer"). **What is not**: the interface and the renderer do not have animals, single props, the world or the full build yet: a game that wants those today includes the library's own headers. Flexitect, Flexenv and Flexvis have the same, and what they share (the qualities, the description of a frame, the maths) is the same file in each. None of them needs another.
 
 ## What it has to be
 
@@ -119,7 +119,7 @@ native/build/bin/view out.png --who Knight,anyone/7 --clip Walk --face grin --li
 
 It needs no window. `--check` turns the validation layer on, `--crowd 60` stands so many of them there and has them walk, `--level 2` draws that level however large it is, `--style cartoon`, `--hour 0 --lamp`; the head of `test/view.cpp` has the rest.
 
-**On a phone** (Android 13, Adreno 740, 1920 × 1080, 2026-12-25), milliseconds a frame:
+**On a phone** (Android 13, 1920 × 1080, 2026-12-25), milliseconds a frame; the figures were still posed by the version before this one, which took about seven times as long for it on a PC:
 
 | | `phone` | `low` | `medium` | `high` | `ultra` |
 |---|---|---|---|---|---|
@@ -130,7 +130,7 @@ It needs no window. `--check` turns the validation layer on, `--crowd 60` stands
 | all 60 posed, one thread (whose clock follows the load) | 3.4 | 3.5 | 6.2 | 6.0 | 6.5 |
 | memory of the card used, in MB | 30 | 34 | 87 | 113 | 153 |
 
-From `medium` on most of it is the shared frame (four samples, the finish), which one figure pays as well. Pipelines take 0.4 s once. The same scenes drawn there and on a PC (RTX 4080 Laptop) are 0.3 to 0.5 of 255 apart on average, and there the validation layer has nothing to say; the phone has no such layer, so `--check` stops there.
+From `medium` on most of it is the shared frame (four samples, the finish), which one figure pays as well. Pipelines take 0.4 s once. The same scenes drawn there and on a PC are 0.3 to 0.5 of 255 apart on average, and there the validation layer has nothing to say; the phone has no such layer, so `--check` stops there.
 
 **Held against three.js** (`Knight`, `anyone(7)`, `anyone(12)` at level 1, walking, with a grin): the same shapes, paint, faces and glass. Two things are not the same. `src/ink.ts` draws the outline of a whole figure twice as wide as the lines within it; here a game asks for that (`Look::outline`, 1 unless given). And the light is the shared frame's, not the page's studio.
 
@@ -140,68 +140,71 @@ The five words (`phone`, `low`, `medium`, `high`, `ultra`) and most rows are sha
 
 One row of its own: people drawn at once at the most, 10, 16, 30, 60 and 120 from `phone` to `ultra` (`ViewOptions.people` says otherwise).
 
-## How the C++ is made
+## How the C++ is written
 
-```bash
-npm ci --prefix native
-```
+By hand, for people to read: `native/src/<folder>/<file>.cpp` for `src/<folder>/<file>.ts`, function for function in the same order. **A change to a rule in `src/` is made in both, in one commit**, and `npm run native` is run. `native/src/WRITING.md` says how it is written: names, the same bits, what throws, what is kept between calls. Read it before writing there.
 
 ```bash
 npm run native
 ```
 
-The first is needed once. The second makes `native/gen` from the TypeScript, builds it with CMake (a compiler with C++20 is needed), has Node make every line of the table above from the same sources and holds the C++ to them, all on several processes; `npm run native -- props people` asks for those areas alone, `-- --made` asks what was built last. `NATIVE_BUILD`, `CMAKE_GENERATOR` and `CXX` choose another folder and another compiler.
+builds it with CMake (a compiler with C++20 is needed, nothing else: no Node in a game's build), has Node make every line of the table above and of the one below from the same sources, and holds the C++ to them, on several processes; `npm run native -- props people` asks for those areas alone, `-- --made` asks what was built last. `NATIVE_BUILD`, `CMAKE_GENERATOR` and `CXX` choose another folder and another compiler. While writing, `python native/port.py check parts --match "^top " --leaves parts/tops --as tops` compiles and compares one file in seconds, and `dump` in place of `check` names the first number that differs.
 
 | | |
 |---|---|
-| `native/translate`, `native/js` | the translator, and the C++ of what JavaScript itself does. **Flexitect's files, letter for letter**: what is missing is asked for there, never changed here. The cases every construct is tried on are there too |
-| `native/three` | the part of three.js the generators use, as TypeScript of a few classes: vectors, matrices, turns, colours, geometries as plain containers, a tree of bones, shapes drawn out, clips and the mixer. three.js's own bodies (its notice is in `LICENSE`). `npx tsx scripts/dev/three-check.ts` holds it against the real one, every method on numbers drawn by chance, to the last bit |
-| `native/stand` | what stands in for a file of `src/` that belongs to a browser: `host.ts` (a clock, dice, something done later), the studio's light, the ink's pass, the materials of shadows, the sphere a figure is in. Which for which is `OWN` in `scripts/native.ts` |
-| `native/flexoid.ts`, `native/tight.ts` | what a game is given, and how a mesh is packed for the card; `native/test/door.*` holds it to Node |
+| `native/include/flexoid.h` | all a game sees; `src/flexoid_api.cpp` is behind it, `src/tight.cpp` packs a mesh for the card |
+| `native/src` | the library. `base.h` has numbers and shapes of data, `three/` the vectors, matrices, geometry and mixer of three.js that the generators use (its notice is `native/src/three/LICENSE`) |
+| `native/src/leaves.txt` | what brings parts, things, clips and animals, in the order JavaScript comes to them, which is the order they are listed in; after a new file `npx tsx native/order.ts --write` |
+| `native/js` | JavaScript's own functions (`sin`, `pow`, `hypot`, `round` …) to the last bit. **Shared, letter for letter, with Flexitect**, as is `native/src/kept.h` |
 | `native/vulkan` | the renderer |
-| `native/prints.ts`, `native/prints/` | what the fingerprints are asked through |
-| `native/gen`, `native/build` | made, not kept |
+| `native/test`, `native/src/test` | the two halves of what is compared beyond the fingerprints |
+| `native/build` | made, not kept |
 
-**What `src/` may not do**, or the C++ lacks it. `tests/native.test.ts` reads the sources for it:
+Beyond the fingerprints these are compared, with lines both sides make anew each time:
 
-- no clock, no dice and nothing done later but through `src/host.ts`;
-- no generators (`function*`): a list; no `Proxy`, `DataView`, `TextEncoder`, `normalize`;
-- a list is a list: no field put on one (`Object.assign(rows, { rounds })`), and none with gaps that `forEach` or `map` is to skip: in C++ a gap is there, as `undefined`;
-- a part asks what else is worn by `c.wears(slot)` or `c.has(slot, tag)`, never by `c.worn`, which is a proxy.
+| Area | What | Lines |
+|---|---|---|
+| `three` | what `native/src/three` took over from three.js, every method on numbers drawn by chance | 32 |
+| `definitions` | every field of every part, thing, clip, preset, animal and garment of an animal | 3,206 |
+| `words` | chance in every theme and world, the catalogue and its schemas, letters, configurations a language model got wrong | 215 |
+| `hands` | the hand closed on things, cords, carrying, reaching, packs of things | 254 |
+| `motion` | clips on other bodies, calmed, mirrored, laid over each other; locomotion, bearing, faces over time | 880 |
+| `played` | builds shown again and changed while they walk, other levels, builds made on another thread, each side reading the other's packs | 74 |
+| `world` | scenes: what a figure does in a place (`src/world`), sixty steps a second | 360 |
+| `export` | whole GLB and glTF files, byte for byte | 790 |
+| `deep` | every garment worn, ragged and torn, in every variant, at both ends of its sliders, on other bodies and under others | 8,519 |
 
-What the translator cannot say in C++ it lists with file and line, and the program stops where it is reached.
+Animals have a check of their own, `npx tsx native/test/animal-clips.ts dog` (or `all`): every breed, pattern, choice and garment, every clip of every breed, and an animal that is painted anew.
 
-**What came of it** (2026-12-25): all 3,505 lines of the table above are the same as Node's, and the 682 of what a game is given, with MSVC 14.44, with GCC 13.2 and with the Clang of the Android NDK 29 on an arm64 phone. The library starts in 0.1 s, once a thread, and a stack of 1 MB is enough for it. Everything made anew takes about ten minutes with MSVC on a PC with 24 threads and six with GCC, 80 s of that for the translator; the NDK takes a minute and a half for the C++ alone.
+`tests/native.test.ts` sees without a compiler that no file of `src/` is without its C++, that both register the same things in the same order, and that no id is missing.
 
-For a phone: `cmake -S native -B out -G Ninja -DCMAKE_TOOLCHAIN_FILE=<ndk>/build/cmake/android.toolchain.cmake -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 -DANDROID_STL=c++_static -DCMAKE_BUILD_TYPE=Release`, after `npm run native` has made `native/gen`. The programs in `out/bin` run from a shell on the phone; they are 54 MB each once `llvm-strip` has been over them, nearly all of it the library.
+**What came of it** (2026-12-25): all 3,505 lines of the first table, all 14,330 of the second and the 682 of what a game is given are the same as Node's, with MSVC 14.44, and with GCC 11.4 under Linux; Clang 14 was asked for all of them but `deep`. GCC 13.2 (MinGW) builds it and ends its threads well (`native/src/kept.h` says why that is a question). The address and undefined behaviour sanitizers find nothing in any area but `deep`, where they were not run. The pictures of nine scenes are the same, byte for byte, as those of the version before it, which a program had made from the TypeScript.
 
-One person on one thread of a PC, in seconds (the mean of three presets, in turns, on the fast cores):
+Everything built anew takes eight and a half minutes with MSVC on a PC with 24 cores, two and a half with GCC under Linux and seven with MinGW. The library starts in 0.02 s. `npm run native` takes Node half an hour the first time, nearly all of it for `deep`; what Node made is kept until `src/` changes.
 
-| Level | C++, MSVC | C++, GCC | Node |
+For a phone: `cmake -S native -B out -G Ninja -DCMAKE_TOOLCHAIN_FILE=<ndk>/build/cmake/android.toolchain.cmake -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 -DANDROID_STL=c++_static -DCMAKE_BUILD_TYPE=Release`. It builds with the NDK 29 in four minutes, and the programs in `out/bin` run from a shell on the phone; they are some 57 MB each once `llvm-strip` has been over them, nearly all of it the library. **It has not been run on a phone yet**: what is said of phones here is of the version before it.
+
+How long it takes (`Knight`, one thread of a PC's fast cores, milliseconds, the middle one of five runs in turns: `door speed`, and for Node `native/test/door.ts speed`):
+
+| | C++, MSVC | C++, GCC 13 | Node |
 |---|---|---|---|
-| 0 | 3.1 | 3.4 | 2.7 |
-| 1 | 1.75 | 1.8 | 1.55 |
-| 2 | 1.5 | 1.6 | 1.4 |
-| 3 | 1.3 | 1.4 | 1.2 |
+| a person at level 0 | 644 | 633 | 1,800 |
+| at level 1 | 323 | 310 | 883 |
+| at level 2 | 287 | 271 | 1,106 |
+| at level 3 | 260 | 243 | 979 |
+| one more `Figure` of a build | 0.4 | 0.3 | 1.6 |
+| a clip that was not baked with it | 1.8 | 1.6 | 19 |
+| a hundred that walk, one frame | 1.1 | 0.85 | 6.9 |
 
-**So the C++ is no faster than Node yet, but 8 to 16 % slower with MSVC and 15 to 25 % with GCC.** What it has over Node is that a game needs no Node, and makes as many people at once as there are threads. (Windows puts a program without a window on the slow cores, where all of it takes half as long again: measure with the program held to the fast ones.)
+So the C++ makes a person three to four times as fast as Node, and moves a crowd seven times as fast; and as many people at once as there are threads. (Windows puts a program without a window on the slow cores, where all of it takes half as long again: measure with the program held to the fast ones.)
 
-About a quarter of the time is `Field.cast` in `src/game/hidden.ts`, which looks for what lies under something else.
+A `Figure` is cheap enough to make in the frame it is wanted in, and a clip that was not baked with it to bake there.
 
-And figures of somebody who is made (`Knight`, one thread, milliseconds; the phone's before the hips of a body were kept, `seatRelief`, which took a figure on the PC from 22 to 2.3):
-
-| | C++, MSVC | C++, GCC | Node | C++ on a phone |
-|---|---|---|---|---|
-| one more `Figure` | 2.3 | 3.2 | 1.8 | 14 |
-| a clip that was not baked with it | 15 | 32 | 17 | 8 |
-| a hundred that walk, one frame | 7.7 | 10 | 6.9 | 5.9 |
-| `make` at level 0, 1, 2, 3 | 1,440, 900, 1,060, 1,290 | 1,560, 960, 1,250, 1,430 | 1,820, 860, 1,130, 1,060 | 1,340, 850, 810, 750 |
-
-**A game's own parts.** `registerPart` is open to a game's TypeScript. A native game has its parts translated along with the library.
+**A game's own parts** are written in C++ as the library's are (`native/src/parts/types.h`, `registerPart`), against its own headers.
 
 ## What a game is given
 
-`native/flexoid.ts` is all a C++ game sees of the generators. It is TypeScript like the rest, and the translator makes `flexoid.h` of what it exports: plain structs, functions and classes in the namespace `flexoid`, with what is said of each.
+`native/include/flexoid.h` is all a C++ game sees of the generators, and asks for nothing but C++20: plain structs, functions and classes in the namespace `flexoid`, with what is said of each.
 
 ```cpp
 #include "flexoid.h"
@@ -216,8 +219,8 @@ for (;;) {
 }
 ```
 
-- `make` takes seconds: a thread of its own, as many at once as there are. Each thread has a library to itself, which `flexoid::leave()` lets go. What comes back is plain data, of no thread.
-- `Person.levels` has the meshes packed for the card (`native/tight.ts` says how: 32 bytes a vertex, as above) and the pictures as plain pixels.
+- `make` takes a quarter to two thirds of a second: a thread of its own, as many at once as there are. What comes back is plain data, of no thread. (`flexoid::leave()` is of the version before, where each thread had a library to itself: it does nothing any more.)
+- `Person.levels` has the meshes packed for the card (`native/src/tight.cpp` says how: 32 bytes a vertex, as above) and the pictures as plain pixels.
 - A `Figure` is made from `Person.kept`, a few kilobytes without meshes, on whichever thread it is to live. It plays, gestures, looks, speaks and takes its things in hand. Its `seed` is what its blinks and glances come of, so that a scene goes the same way every time.
 
 `native/test/door.ts` and `door.cpp` put four people and their figures through the same things on both sides (`npm run native -- door`).
@@ -225,11 +228,11 @@ for (;;) {
 ## Not decided
 
 - Something for the feet to stand on at `phone`, which has no shadows.
-- Whether the C++ that is made is committed or made for releases. It is 45 MB from 16 MB of TypeScript.
 - Compressed atlases. A quarter of the memory, but the game would have to compress them itself as it makes them.
 - Skinning once a frame in a compute shader in place of in each pass. It saves work where there are several cascades, and costs memory and a pass before all others. To be measured against the plain way.
 - Where memory comes from: blocks of its own, or asked of the game.
 
 ## Not measured
 
-Any time on a graphics card, any telephone, what the library adds to a game's size (`prints.exe`, which has all of it, is 71 MB).
+What the library adds to a game's size: `prints.exe`, which has all of it and its tests, is 55 MB with MSVC. Animals, single props and the full build in a frame of the renderer, which does not draw them yet.
+

@@ -10,7 +10,7 @@ Flexoid is a procedural, rigged, animated humanoid in TypeScript + three.js. The
 | `docs/INTERACTION.md` | the character in the world: contacts, planted feet, stairs, ladders, ledges, carrying, and what is designed for blows and crowds |
 | `docs/ANIMATION.md` | the pose language, how a body with weight moves, adding a clip, baking, the cape |
 | `docs/DEVELOPMENT.md` | commands, looking at renders, tests, export, the page (`demo/preview/`) and its app |
-| `docs/NATIVE.md` | the library as C++ for games without JavaScript: made from `src/` by a translator, and what may therefore not be written there; what a C++ game is given (`native/flexoid.ts`); the Vulkan renderer (`native/vulkan`) |
+| `docs/NATIVE.md` | the library in C++ for games without JavaScript: written by hand beside `src/`, file for file (`native/src`), and how the two are kept the same; what a C++ game is given (`native/include/flexoid.h`); the Vulkan renderer (`native/vulkan`) |
 | `docs/ANIMALS.md` | animals (`src/animals/`, the door `flexoid/animals`): writing a species, its coat, its clips and what it wears |
 | `docs/STATUS.md` | what exists, known weak spots, ideas not built |
 
@@ -23,7 +23,7 @@ npm run typecheck                          # must stay clean
 npm run test:touched                       # the tests of what has changed since the last commit
 npx vitest run -t "every top"              # one test by name; `npx vitest run tests/wear.test.ts` one file
 npm run export -- Knight out.glb           # GLB from a preset or a saved config
-npm run native                             # the library as C++, held to tests/fingerprints; once before: npm ci --prefix native
+npm run native                             # the library in C++, built and held to what Node makes of src/
 node native/vulkan/shaders.mjs             # after any change to native/vulkan/glsl (needs glslc)
 npm run build:preview                      # the page (demo/preview, /preview.html in dev) in dist-preview/; android/ wraps it
 ```
@@ -46,6 +46,7 @@ npm run build:preview                      # the page (demo/preview, /preview.ht
 - **The page shows a picture of everything there is to choose**, drawn beforehand: after adding or changing a part, a clip, a preset, a face, a thing or an animal run `node scripts/pictures.cjs` (dev server running; `--check` says what lacks one). After a change to the page itself, `node scripts/dev/page-check.cjs` must end in `no faults` (`docs/DEVELOPMENT.md`, "The page").
 - Parts react to each other through **tags**, never through ids (`c.has('top', 'thicksleeves')`). A new garment that should be treated like a jacket only needs the tag.
 - One mesh per colour channel, named `<slot>_<channel>`. Every channel is user-recolourable.
+- **`native/src` is the same library in C++, by hand, file for file**: a change to a rule in `src/` is made in both, in one commit, and `npm run native` is run (`-- parts clips` for those areas alone). Read `native/src/WRITING.md` before writing there; no script turns the one into the other. A new file that registers something goes into `native/src/leaves.txt` (`npx tsx native/order.ts --write`). `native/js`, `native/src/kept.h` and `native/vulkan/flex` are shared with Flexitect: never change them here alone.
 - Code style: compact, a short comment where the *why* is not obvious, no banners. Helpers in part files are exported so the next part can reuse them.
 
 ## Style and originality

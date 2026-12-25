@@ -37,9 +37,9 @@ const AREAS = [
   [/^src\/parts\/(pockets|things)\.ts$|^src\/carry\.ts$|^src\/anim\/(carry|handle|pockets)\.ts$/, ['carry']],
   [/^tests\/wardrobekit\.ts$/, WARDROBE],
   [/^tests\/words\.json$/, ['worlds']],
-  // (what the C++ is held against: no test reads them. What it is made from may not use what only a browser has)
-  [/^tests\/fingerprints\/|^native\/(js|translate|prints|vulkan|test\/.*\.cpp|CMakeLists|package|tsconfig)|^scripts\/(native|dev\/(fingerprints|three-check))\.ts$|^scripts\/dev\/pow\.mjs$/, []],
-  [/^src\/.*\.ts$|^native\/.*\.ts$|^scripts\/dev\/(prints|hash)\.ts$/, ['native']],
+  // (what the C++ makes is held to Node by `npm run native`, no test reads that; what is tested is that nothing of src is missing there)
+  [/^native\/(js|vulkan|include|test|CMakeLists|port)|^native\/src\/(test\/|WRITING)|^scripts\/native\.ts$|^scripts\/dev\/(fingerprints|prints|hash)\.ts$|^scripts\/dev\/pow\.mjs$/, []],
+  [/^src\/.*\.ts$|^native\/(src\/|order\.ts)|^tests\/fingerprints\//, ['native']],
   [/^src\/host\.ts$/, ['play', 'game', 'face', 'catalogue: look']],
   [/^src\/(config|presets|random|catalogue)\.ts$/, [...PRESETS, 'worlds', 'limbs: a limb missing: is in the catalogue']],
   [/^src\/person\.ts$/, ['people: people']],

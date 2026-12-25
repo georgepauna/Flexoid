@@ -3,6 +3,5 @@ dist/
 *.log
 .DS_Store
 dist-preview/
-# the C++ is made (npm run native), not kept
-/native/gen/
+# what npm run native builds
 /native/build*/

@@ -1,5 +1,5 @@
-// The areas of the fingerprints (fingerprints.ts), as jobs that each give a line or more. It runs in Node, and as the C++
-// that native/translate makes of it (native/prints.ts): so there is one text of what is made and how it is written down.
+// The areas of the fingerprints (fingerprints.ts), as jobs that each give a line or more. native/src/test/prints.cpp is the
+// same for the C++: a change to what is made here, or to how it is written down, is made there as well.
 import type { BufferGeometry, SkinnedMesh } from 'three';
 import '../../src/parts/all';
 import '../../src/animals/wear';

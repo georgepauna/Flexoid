@@ -1,11 +1,12 @@
 // Writes what native/test/door.cpp writes, from the TypeScript itself, or says where two such files differ (scripts/native.ts asks for both):
 //   door.mjs > node.txt
 //   door.mjs node.txt cpp.txt
+//   door.mjs speed      how long it takes, as `door speed` says of the C++
 // A mesh, a picture and a pose are told as a mark of their bytes, all else as JSON.
 import '../../src/node';
 import fs from 'node:fs';
-import { anyone, bones, clips, expressions, faceShapes, Figure, make, type Making, type Person, type Pose, preset, presets, themes, worlds } from '../flexoid';
-import type { Piece } from '../tight';
+import { anyone, bones, clips, expressions, faceShapes, Figure, make, type Making, type Person, type Pose, preset, presets, themes, worlds } from './flexoid';
+import type { Piece } from './tight';
 
 const mark = (...all: (ArrayBufferView | undefined)[]): string => {
   let h = 2166136261;
@@ -43,7 +44,23 @@ const plain = (v: unknown): unknown => {
 const said = (f: () => unknown): string => { try { return JSON.stringify(f()) ?? 'done'; } catch (e) { return `refused: ${(e as Error).message}`; } };
 
 const [one, two] = process.argv.slice(2);
-if (two) {
+/** `door.mjs speed`: what `door speed` measures of the C++, of Node. */
+function speed(): void {
+  let t = performance.now(), last!: Person;
+  const since = (): number => performance.now() - t;
+  for (let l = 0; l < 4; l++) t = performance.now(), last = make(preset('Knight')!, { levels: [l], clips: ['Walk'] }), console.log(`level ${l}: ${since().toFixed(0)} ms`);
+  t = performance.now();
+  const crowd = Array.from({ length: 100 }, (_, i) => new Figure(last.kept, i));
+  console.log(`100 figures of one: ${(since() / 100).toFixed(1)} ms each`);
+  t = performance.now(), crowd[0].play('Run');
+  console.log(`a clip that was not baked with it: ${since().toFixed(1)} ms`);
+  crowd.forEach((f, i) => f.play('Walk', { at: i * 0.01 }));
+  t = performance.now();
+  for (let i = 0; i < 60; i++) for (const f of crowd) f.update(1 / 60), f.pose();
+  console.log(`a frame of 100 that walk: ${(since() / 60).toFixed(2)} ms`);
+}
+if (one === 'speed') speed();
+else if (two) {
   const read = (f: string): string[] => fs.readFileSync(f, 'utf8').replaceAll('\r\n', '\n').trimEnd().split('\n').map((l) => { const i = l.indexOf('{'); return i < 0 || !l.endsWith('}') ? l : l.slice(0, i) + JSON.stringify(plain(JSON.parse(l.slice(i)))); }), a = read(one), b = read(two);
   let wrong = 0;
   for (let i = 0; i < Math.max(a.length, b.length); i++) {

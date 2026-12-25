@@ -3,14 +3,31 @@
 #include "../carry.h"
 #include "../config.h"
 
-namespace fx::game {
+namespace fx::anim { struct ClipData; }  // anim/clips.h
 
-struct ClipData;  // game/pack.h, which whoever copies a build includes
+namespace fx::game {
 
 /**
  * A game build that is made: what it is made with and what it holds. How it is made is `bake.h`. (What the TypeScript
  * makes of it for three.js, meshes with materials and textures, has no place here: a renderer takes the arrays.)
  */
+
+/**
+ * A baked clip as plain arrays, to keep with the build of the character it was baked for (`GameData.clips`): its name,
+ * which way round it is, its tracks by the bone and the property each moves (`Hips.position`, `Spine.quaternion`) with
+ * the number of keys each has, the times of all of them one after the other and their values likewise (three numbers
+ * a key for a position, four for a quaternion), and what the clip says of itself (`AnimationClip.userData`: its
+ * marks, a seated clip's contacts).
+ */
+struct ClipData {
+  Str name;
+  bool mirror = false;
+  double duration = 0;
+  List<Str> tracks;
+  List<int> keys;
+  Floats times, values;
+  std::shared_ptr<anim::ClipData> info;
+};
 
 /** Which of the lines that parts draw on their surfaces are kept as geometry: none, a check, laces and stitches, or those and the seams and folds of the ink channel as well. In JSON `false`, `true` and `"ink"`. */
 enum class Lines : uint8_t { None, Own, Ink };

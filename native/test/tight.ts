@@ -1,7 +1,7 @@
-// A mesh of a game build as the Vulkan renderer draws it (docs/NATIVE.md, "What there is to draw"): 32 bytes a vertex where
+// (native/src/tight.cpp, over the TypeScript) A mesh of a game build as the Vulkan renderer draws it (docs/NATIVE.md, "What there is to draw"): 32 bytes a vertex where
 // the arrays have 47, in two runs. The first is all that a shadow wants: where a vertex is and which bones it hangs on. The
 // second is how it looks. What is made is the build's own arrays (`src/game`); here they are only written down smaller.
-import type { GameArrays } from '../src/game/data';
+import type { GameArrays } from '../../src/game/data';
 
 /** What the shapes of a face do to its vertices. */
 export interface Shapes {

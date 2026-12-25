@@ -747,7 +747,7 @@ void unlimited(Notes& to, const Str& who) {
     f.play("Walk", atOnce_()), f.express("ashamed", {.body = 1.5}), step(to, f, 20, at("bearing"));
     f.bearing().on = false;
     Log log;
-    const auto tell = [&](const auto&... more) { (log << ... << more), log << stands(f.object); };
+    const auto tell = [&](const auto&... more) { (void)(log << ... << more), log << stands(f.object); };
     const auto v = [&](double x, double y, double z) { return f.object->localToWorld(Vec3(x, y, z)); };
     for (int i = 0; i < 12; i++) {
       f.update(1.0 / 15), f.object->updateMatrixWorld(true);

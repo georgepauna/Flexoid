@@ -1,7 +1,7 @@
 /**
  * What JavaScript and the browser give that is no arithmetic and no plain data: a clock, dice, something done later,
  * an object that notes what it is asked. Everything the library takes of that kind it takes from here, so that a
- * version of the library that runs without JavaScript has one file to write for itself (`native/stand/host.ts`).
+ * version of the library that runs without JavaScript has one file to write for itself (`native/src/host.cpp`).
  */
 
 /** A seed nobody chose. */

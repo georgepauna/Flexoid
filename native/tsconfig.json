@@ -1,9 +1,0 @@
-{
-  "extends": "../tsconfig.json",
-  "compilerOptions": {
-    "types": [],
-    "paths": { "three": ["./three/index.ts"] }
-  },
-  "include": [],
-  "files": ["prints.ts", "flexoid.ts", "stand/host.ts", "stand/studio.ts", "stand/ink.ts", "stand/lend.ts", "stand/cull.ts", "stand/hash.ts"]
-}

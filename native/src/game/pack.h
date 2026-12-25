@@ -4,23 +4,6 @@
 
 namespace fx::game {
 
-/**
- * A baked clip as plain arrays, to keep with the build of the character it was baked for (`GameData.clips`): its name,
- * which way round it is, its tracks by the bone and the property each moves (`Hips.position`, `Spine.quaternion`) with
- * the number of keys each has, the times of all of them one after the other and their values likewise (three numbers
- * a key for a position, four for a quaternion), and what the clip says of itself (`AnimationClip.userData`: its
- * marks, a seated clip's contacts).
- */
-struct ClipData {
-  Str name;
-  bool mirror = false;
-  double duration = 0;
-  List<Str> tracks;
-  List<int> keys;
-  Floats times, values;
-  std::shared_ptr<anim::ClipData> info;
-};
-
 /** A clip as plain arrays; the way round it is, where nobody says, is what the clip says of itself. */
 ClipData clipData(const AnimationClip& clip, Opt<bool> mirror = {});
 

@@ -19,7 +19,7 @@ A current Node (developed on 22). The only runtime dependency is `three` (a peer
 | `node scripts/animals.cjs out.png --species dog` | a sheet of an animal (`--breeds`, `--clips`, `--wear`); the dev server must run |
 | `npx tsx scripts/dev/animal-check.ts dog` | goes through an animal's build, clips and clothes and says what is wrong (`docs/ANIMALS.md`) |
 | `npm run export -- …` | a GLB from the command line (`scripts/export.ts`) |
-| `npm run native` | the generators as C++, built and held to `tests/fingerprints/` (`docs/NATIVE.md`; once before: `npm ci --prefix native`) |
+| `npm run native` | the library in C++ (`native/src`), built and held to what Node makes of `src/` (`docs/NATIVE.md`) |
 
 ## Looking at what you changed
 

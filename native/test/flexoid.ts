@@ -1,22 +1,22 @@
-// What a game in C++ calls. This file is made into C++ with everything it stands on, and what it exports becomes `flexoid.h`
-// (native/translate/api.mjs): an interface is a struct, a function a function, a class a class, and what is said of them here
-// is said there. It holds no rules of its own: what a figure is and how it moves, the library decides.
-import '../src/parts/all';
+// What a game in C++ calls (native/include/flexoid.h, native/src/flexoid_api.cpp), over the TypeScript: Node's half of what
+// door.ts and door.cpp hold against each other. A change there is made here as well. It holds no rules of its own: what a
+// figure is and how it moves, the library decides.
+import '../../src/parts/all';
 import { Matrix4, type Mesh, type Object3D, type SkinnedMesh, Vector3 } from 'three';
-import type { CarryId } from '../src/carry';
-import { CLIP_INFO, type ClipName } from '../src/anim/clips';
-import type { FlexoidConfig } from '../src/config';
-import { BONE_NAMES } from '../src/core/bones';
-import { FACE_NAMES, FACE_SHAPES, type FaceName } from '../src/expression';
-import { Flexoid } from '../src/Flexoid';
-import type { GameArrays, GameData, GameOptions } from '../src/game/data';
-import { packGame, unpackGame } from '../src/game/pack';
-import { THEMES, type Theme } from '../src/parts/types';
-import { WORLD_IDS, type WorldId } from '../src/parts/worlds';
-import { PRESETS } from '../src/presets';
-import { randomConfig } from '../src/random';
-import { reachOf } from '../src/reach';
-import { resolveStyle, surfaceKind } from '../src/style';
+import type { CarryId } from '../../src/carry';
+import { CLIP_INFO, type ClipName } from '../../src/anim/clips';
+import type { FlexoidConfig } from '../../src/config';
+import { BONE_NAMES } from '../../src/core/bones';
+import { FACE_NAMES, FACE_SHAPES, type FaceName } from '../../src/expression';
+import { Flexoid } from '../../src/Flexoid';
+import type { GameArrays, GameData, GameOptions } from '../../src/game/data';
+import { packGame, unpackGame } from '../../src/game/pack';
+import { THEMES, type Theme } from '../../src/parts/types';
+import { WORLD_IDS, type WorldId } from '../../src/parts/worlds';
+import { PRESETS } from '../../src/presets';
+import { randomConfig } from '../../src/random';
+import { reachOf } from '../../src/reach';
+import { resolveStyle, surfaceKind } from '../../src/style';
 import { type Piece, tight } from './tight';
 
 /** How a figure is to be made. What is not said is as the library has it. */
