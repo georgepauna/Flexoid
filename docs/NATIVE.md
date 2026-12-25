@@ -119,6 +119,19 @@ native/build/bin/view out.png --who Knight,anyone/7 --clip Walk --face grin --li
 
 It needs no window. `--check` turns the validation layer on, `--crowd 60` stands so many of them there and has them walk, `--level 2` draws that level however large it is, `--style cartoon`, `--hour 0 --lamp`; the head of `test/view.cpp` has the rest.
 
+**On a phone** (Android 13, Adreno 740, 1920 × 1080, 2026-12-25), milliseconds a frame:
+
+| | `phone` | `low` | `medium` | `high` | `ultra` |
+|---|---|---|---|---|---|
+| one figure, the graphics processor | 0.9 | 1.1 | 4.5 | 4.5 | 4.5 |
+| a crowd of 60, the graphics processor | 1.8 | 3.2 | 7.2 | 9.3 | 9.9 |
+| of them drawn | 10 | 16 | 30 | 60 | 60 |
+| triangles of them, in thousands | 50 | 81 | 151 | 433 | 481 |
+| all 60 posed, one thread (whose clock follows the load) | 3.4 | 3.5 | 6.2 | 6.0 | 6.5 |
+| memory of the card used, in MB | 30 | 34 | 87 | 113 | 153 |
+
+From `medium` on most of it is the shared frame (four samples, the finish), which one figure pays as well. Pipelines take 0.4 s once. The same scenes drawn there and on a PC (RTX 4080 Laptop) are 0.3 to 0.5 of 255 apart on average, and there the validation layer has nothing to say; the phone has no such layer, so `--check` stops there.
+
 **Held against three.js** (`Knight`, `anyone(7)`, `anyone(12)` at level 1, walking, with a grin): the same shapes, paint, faces and glass. Two things are not the same. `src/ink.ts` draws the outline of a whole figure twice as wide as the lines within it; here a game asks for that (`Look::outline`, 1 unless given). And the light is the shared frame's, not the page's studio.
 
 ## The qualities
@@ -158,20 +171,31 @@ The first is needed once. The second makes `native/gen` from the TypeScript, bui
 
 What the translator cannot say in C++ it lists with file and line, and the program stops where it is reached.
 
-**What came of it** (2026-12-25, MSVC 14.44 and GCC 13.2): all 3,505 lines of the table above are the same as Node's, and the 682 of what a game is given. Clang and ARM are not tried here. The library starts in 0.1 s, once a thread, and a stack of 1 MB is enough for it. Everything made anew takes about ten minutes with MSVC on a PC with 24 threads and six with GCC, 80 s of that for the translator.
+**What came of it** (2026-12-25): all 3,505 lines of the table above are the same as Node's, and the 682 of what a game is given, with MSVC 14.44, with GCC 13.2 and with the Clang of the Android NDK 29 on an arm64 phone. The library starts in 0.1 s, once a thread, and a stack of 1 MB is enough for it. Everything made anew takes about ten minutes with MSVC on a PC with 24 threads and six with GCC, 80 s of that for the translator; the NDK takes a minute and a half for the C++ alone.
 
-One person on one thread, in seconds (three of the presets, in turns, nothing else running):
+For a phone: `cmake -S native -B out -G Ninja -DCMAKE_TOOLCHAIN_FILE=<ndk>/build/cmake/android.toolchain.cmake -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 -DANDROID_STL=c++_static -DCMAKE_BUILD_TYPE=Release`, after `npm run native` has made `native/gen`. The programs in `out/bin` run from a shell on the phone; they are 54 MB each once `llvm-strip` has been over them, nearly all of it the library.
+
+One person on one thread of a PC, in seconds (the mean of three presets, in turns, on the fast cores):
 
 | Level | C++, MSVC | C++, GCC | Node |
 |---|---|---|---|
-| 0 | 4.6 | 4.9 | 3.8 |
-| 1 | 2.3 | 2.4 | 2.0 |
-| 2 | 1.9 | 2.0 | 1.6 |
-| 3 | 1.6 | 1.8 | 1.5 |
+| 0 | 3.1 | 3.4 | 2.7 |
+| 1 | 1.75 | 1.8 | 1.55 |
+| 2 | 1.5 | 1.6 | 1.4 |
+| 3 | 1.3 | 1.4 | 1.2 |
 
-**So the C++ is no faster than Node yet, but 7 to 30 % slower.** What it has over Node is that a game needs no Node, and makes as many people at once as there are threads.
+**So the C++ is no faster than Node yet, but 8 to 16 % slower with MSVC and 15 to 25 % with GCC.** What it has over Node is that a game needs no Node, and makes as many people at once as there are threads. (Windows puts a program without a window on the slow cores, where all of it takes half as long again: measure with the program held to the fast ones.)
 
 About a quarter of the time is `Field.cast` in `src/game/hidden.ts`, which looks for what lies under something else.
+
+And figures of somebody who is made (`Knight`, one thread, milliseconds; the phone's before the hips of a body were kept, `seatRelief`, which took a figure on the PC from 22 to 2.3):
+
+| | C++, MSVC | C++, GCC | Node | C++ on a phone |
+|---|---|---|---|---|
+| one more `Figure` | 2.3 | 3.2 | 1.8 | 14 |
+| a clip that was not baked with it | 15 | 32 | 17 | 8 |
+| a hundred that walk, one frame | 7.7 | 10 | 6.9 | 5.9 |
+| `make` at level 0, 1, 2, 3 | 1,440, 900, 1,060, 1,290 | 1,560, 960, 1,250, 1,430 | 1,820, 860, 1,130, 1,060 | 1,340, 850, 810, 750 |
 
 **A game's own parts.** `registerPart` is open to a game's TypeScript. A native game has its parts translated along with the library.
 

@@ -82,26 +82,34 @@ export function hipsSolid(torso: Tube, leg: Tube, cheeks: Cheeks | null): Hips {
  */
 export const SEAT = { join: 0.03, under: 0.006, proud: [0.0025, 0.0005] };
 
+/** How far out the hips are, by height and direction, and where the middle of the torso's rings is at each height: never written to once it is made. */
+interface Seat {
+  table: Float32Array;
+  mid: Float32Array;
+}
+/** Those of the bodies that were asked for last, 13 KB each. */
+const seats = new Map<string, Seat>(), SEATS = 32;
+
 /**
  * What lies over the torso's own surface at the hips, for whatever is worn there: the trunk and the thighs as one
  * form, as the skin has them (`hipsSolid`). A seat drawn on the torso then lies on the hips as they are, out over
  * the top of each thigh and round under the buttocks, and is not a bag that the legs come out of; where the thigh
  * has taken over and the hollow between has run out it goes under, so a trouser leg drawn on the leg crosses it
  * with nothing open between. Worked out once, on first use: how far out the form is from the middle of the torso's
- * rings, by height and direction. The right side is the left's mirror image.
+ * rings, by height and direction. The right side is the left's mirror image. `body` says which body this is: one of
+ * the same has the same table, and it is nine tenths of what the skeleton of another figure of a person takes.
  */
-export function seatRelief(torso: Tube, leg: Tube, cheeks: Cheeks | null): (p: Vector3) => void {
+export function seatRelief(torso: Tube, leg: Tube, cheeks: Cheeks | null, body: string): (p: Vector3) => void {
   const NY = 48, NA = 64;
   // (from where the torso ends between the legs to a little over the heads of the thighs, where the trunk is nothing else)
   const y0 = torso.sOf(0), y1 = leg.ring(0, makeRing()).c.y + 0.01;
   // (how far out, and where the middle of the torso's rings is at each height: they stand forward of its axis low down)
-  let table: Float32Array | null = null;
-  const mid = new Float32Array(NY + 1);
-  const build = (): Float32Array => {
+  let seat: Seat | null = null;
+  const build = (): Seat => {
     const { T, L, wide } = hipsSolid(torso, leg, cheeks);
     const f = (q: Vector3) => smin(T(q), L(q), Math.max(SEAT.join, wide(q)));
     const o = new Vector3(), d = new Vector3(), q = new Vector3(), ring = makeRing();
-    const t = new Float32Array((NY + 1) * (NA + 1));
+    const t = new Float32Array((NY + 1) * (NA + 1)), mid = new Float32Array(NY + 1);
     for (let i = 0; i <= NY; i++) {
       const y = lerp(y0, y1, i / NY);
       o.set(0, y, (mid[i] = torso.ring(torso.tOf(y), ring).c.z));
@@ -114,11 +122,17 @@ export function seatRelief(torso: Tube, leg: Tube, cheeks: Cheeks | null): (p: V
         t[i * (NA + 1) + j] = Math.max(0, r - (a > b ? SEAT.under * (1 - smoothstep(SEAT.proud[1], SEAT.proud[0], proud)) : 0));
       }
     }
-    return t;
+    return { table: t, mid };
   };
   return (p) => {
     if (p.y <= y0 || p.y >= y1) return;
-    table ??= build();
+    if (!seat) {
+      seat = seats.get(body) ?? build();
+      // (the one asked for longest ago goes first)
+      seats.delete(body), seats.set(body, seat);
+      if (seats.size > SEATS) seats.delete(seats.keys().next().value!);
+    }
+    const { table, mid } = seat;
     const u = ((p.y - y0) / (y1 - y0)) * NY, i = Math.min(NY - 1, Math.floor(u)), fu = u - i;
     const z0 = lerp(mid[i], mid[i + 1], fu), dz = p.z - z0, r = hyp(p.x, dz);
     if (r < 1e-6) return;

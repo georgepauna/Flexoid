@@ -292,6 +292,19 @@ describe('people', () => {
     bare.dispose();
   });
 
+  it('gives every body hips of its own, however many bodies come between', () => {
+    // (the last few are kept, `seatRelief`: forty are more than that, so the second time each is worked out again)
+    const hips = (i: number) => {
+      const { tubes: { torso }, dims } = buildRig({ seat: 0.5 + i * 0.025, legs: 1 + (i % 3) * 0.1 });
+      return [-1.2, -0.6, 0, 0.6].flatMap((th) => [-0.06, 0, 0.05].flatMap((y) => torso.pos(torso.tOf(dims.hipY + y), th, new Vector3()).toArray()));
+    };
+    const all = Array.from({ length: 40 }, (_, i) => hips(i));
+    all.forEach((h, i) => expect(hips(i), `body ${i}`).toEqual(h));
+    // and straight after itself, from what is kept
+    expect(hips(39)).toEqual(all[39]);
+    expect(new Set(all.map((h) => h.join())).size).toBe(40);
+  });
+
   it('keeps a body in one piece where its sliders pull apart', () => {
     const at = (body: Partial<typeof DEFAULT_BODY>) => {
       const { tubes: { legL, torso, armL }, dims } = buildRig(body);

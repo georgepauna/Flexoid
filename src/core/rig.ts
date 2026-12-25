@@ -556,7 +556,7 @@ export function buildRig(input?: Partial<BodyParams>, real = 0): Rig {
   );
   // what is worn on the hips lies on the trunk and the thighs as one form, as what is worn on the chest lies on the bust
   const cheeks = makeCheeks(ball, hipY, P.hips, Math.pow(P.hips, 0.6));
-  const hips = seatRelief(torso, legLTube, cheeks);
+  const hips = seatRelief(torso, legLTube, cheeks, `${JSON.stringify(P)} ${real}`);
   // and over the muscle of the back, the arms and the legs, which is as much of the form of what is worn as of the skin
   const back = trunkRelief(dims, P);
   torso.relief = (p) => {
