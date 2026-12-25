@@ -1,0 +1,24 @@
+#include "math.h"
+
+namespace fx {
+
+double hash(double n) {
+  const double s = sin(n * 127.1 + 311.7) * 43758.5453;
+  return s - floor(s);
+}
+
+double noise1(double x) {
+  const double i = floor(x);
+  const double f = x - i;
+  const double u = f * f * (3 - 2 * f);
+  return lerp(hash(i), hash(i + 1), u);
+}
+
+double angDiff(double a, double b) {
+  double d = mod(a - b, TAU);
+  if (d > PI) d -= TAU;
+  if (d < -PI) d += TAU;
+  return d;
+}
+
+}  // namespace fx

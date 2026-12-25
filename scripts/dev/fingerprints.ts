@@ -16,7 +16,8 @@ const args = process.argv.slice(2), area = args.find((a) => a in AREAS), after =
 if (!area) throw new Error(`Which area? ${Object.keys(AREAS).join(', ')}`);
 const t0 = performance.now(), share = after('--share')?.split('/').map(Number), many = Number(after('--jobs') ?? 1), by = after('--by'), into = after('--into') ?? 'tests/fingerprints';
 /** The lines of every `of`-th job from the `nth` on, each after the number of its job. */
-const made = (nth: number, of: number) => AREAS[area]().flatMap((job, i) => (i % of === nth ? job().map((l) => `${i}\t${l}`) : []));
+const only = after('--only')?.split(',').map(Number);
+const made = (nth: number, of: number) => AREAS[area]().flatMap((job, i) => (i % of === nth && (!only || only.includes(i)) ? job().map((l) => `${i}\t${l}`) : []));
 /** The same made in a process of its own. */
 const child = (nth: number) => new Promise<string[]>((done, fail) => {
   const c = spawn(by ?? process.execPath, by ? [area, String(nth), String(many)] : [...process.execArgv, process.argv[1], area, '--share', `${nth}/${many}`], { stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true });
