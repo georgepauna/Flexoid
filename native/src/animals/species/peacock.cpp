@@ -464,7 +464,7 @@ OwnClips calls() {
 }
 const AnimalClip& voice(std::string_view name) { static const OwnClips all = alive(calls()); return *all.at(name); }
 /** What only those with a tail to show do. */
-const std::initializer_list<std::string_view> SHOWN{"FanTail", "Fanned", "TrainShiver", "FoldTail", "TurnShow"};
+constexpr std::string_view SHOWN[]{"FanTail", "Fanned", "TrainShiver", "FoldTail", "TurnShow"};
 OwnClips unshown(const OwnClips& rest) {
   OwnClips all;
   for (const std::string_view n : SHOWN) all[n] = std::nullopt;

@@ -108,8 +108,8 @@ Speech speechOf(const Str& text) {
 const Named<Mix>& EXPRESSIONS() {
   using enum FaceShape;
   struct Share { FaceShape shape; double much; };
-  struct Row { std::string_view name; std::initializer_list<Share> mix; };
-  static constexpr Row rows[] = {
+  struct Row { std::string_view name; List<Share> mix; };
+  static const Row rows[] = {
     {"neutral", {}},
     // ---- at ease ----
     {"calm", {{smile, 0.12}, {blink, 0.06}}},

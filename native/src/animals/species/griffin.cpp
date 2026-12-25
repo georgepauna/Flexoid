@@ -815,7 +815,7 @@ OwnClips own() {
     })},
   };
 }
-const std::initializer_list<std::string_view> MEALS{"Eat", "EatStart", "EatEnd", "Drink", "Sniff"};
+constexpr std::string_view MEALS[]{"Eat", "EatStart", "EatEnd", "Drink", "Sniff"};
 /** With its short neck it lets its breast down between its feet to get the beak to the ground; and its tail is held up while it sits down on it. */
 AnimalClip grazed(const Str& n, const AnimalClip& c) {
   if (includes(MEALS, std::string_view(n))) return upon(c, [](APose& p, double, double, const A& a) {
