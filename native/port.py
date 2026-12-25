@@ -156,7 +156,7 @@ def main():
     if r.returncode: sys.exit('\n'.join([l for l in r.stderr.split('\n') if 'undefined' in l or 'multiple' in l or 'error' in l][:40]) or r.stderr[:4000])
     print('built in %.1f s' % (time.time() - t0)); t0 = time.time()
     env = dict(os.environ)
-    kept, maker = (os.path.join(OUT, 'node', area + '.txt'), area + '.mjs') if area in ('deep', 'world', 'motion', 'hands', 'words', 'definitions', 'three', 'export') else (os.path.join(ROOT, 'native', 'build', 'node', area + '.txt'), 'fingerprints.mjs')  # (native/test/<area>.ts makes its own)
+    kept, maker = (os.path.join(OUT, 'node', area + '.txt'), area + '.mjs') if area in ('deep', 'world', 'motion', 'hands', 'words', 'definitions', 'three', 'export', 'played') else (os.path.join(ROOT, 'native', 'build', 'node', area + '.txt'), 'fingerprints.mjs')  # (native/test/<area>.ts makes its own)
     if o.what == 'dump':
         shutil.rmtree(os.path.join(d, 'cpp'), True), shutil.rmtree(os.path.join(d, 'node'), True)
         env['FLEX_DUMP'] = os.path.join(d, 'cpp'); os.makedirs(env['FLEX_DUMP'])

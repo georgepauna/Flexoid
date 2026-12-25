@@ -221,7 +221,7 @@ template <class A> void fields(A& a, anim::ClipContacts& v) {
   a.must("seat", v.seat), a.may("depth", v.depth), a.may("bounce", v.bounce), a.may("back", v.back), a.must("feet", v.feet), a.must("hands", v.hands), a.may("wheel", v.wheel), a.may("desk", v.desk), a.may("girth", v.girth);
 }
 template <class A> void fields(A& a, FaceKey& v) {
-  a.must("t", v.t), a.must("face", v.face), a.may("amount", v.amount), a.may("look", v.look), a.may("dart", v.dart), a.may("talk", v.talk), a.may("blink", v.blink), a.may("ease", v.ease);
+  a.must("t", v.t), a.must("face", v.face), a.may("look", v.look), a.may("amount", v.amount), a.may("dart", v.dart), a.may("talk", v.talk), a.may("blink", v.blink), a.may("ease", v.ease);
 }
 template <class A> void fields(A& a, FaceTrack& v) { a.must("keys", v.keys), a.may("rounds", v.rounds); }
 template <class A> void fields(A& a, anim::ClipInfo::Borne& v) {
@@ -232,7 +232,7 @@ template <class A> void fields(A& a, ClipCarried& v) { a.must("hand", v.hand), a
 template <class A> void fields(A& a, anim::ClipData& v) {
   a.must("label", v.label), a.must("group", v.group), a.must("duration", v.duration), a.must("loop", v.loop), a.may("holds", v.holds), a.may("speed", v.speed), a.may("heading", v.heading), a.may("turn", v.turn), a.may("ends", v.ends);
   a.may("hands", v.hands), a.may("seat", v.seat), a.may("world", v.world), a.may("whirl", v.whirl), a.may("tossed", v.tossed), a.may("work", v.work), a.may("borne", v.borne), a.may("sized", v.sized), a.may("toEye", v.toEye);
-  a.may("gesture", v.gesture), a.may("marks", v.marks);
+  a.may("gesture", v.gesture), a.may("paced", v.paced), a.may("marks", v.marks);
   // (one name for two things in the TypeScript: where the clip may take a thing from, and where this body does)
   if constexpr (A::reads) {
     const JsonValue* carry = a.from->find("carry");
@@ -240,7 +240,7 @@ template <class A> void fields(A& a, anim::ClipData& v) {
     else a.may("carry", v.carry);
   } else if (v.carried) a.may("carry", v.carried);
   else a.may("carry", v.carry);
-  a.may("from", v.from), a.may("into", v.into), a.may("paced", v.paced), a.may("fine", v.fine), a.may("mirrored", v.mirrored), a.may("armed", v.armed), a.may("works", v.works), a.may("face", v.face), a.may("body", v.body);
+  a.may("from", v.from), a.may("into", v.into), a.may("fine", v.fine), a.may("mirrored", v.mirrored), a.may("armed", v.armed), a.may("works", v.works), a.may("face", v.face), a.may("body", v.body);
   a.may("contacts", v.contacts), a.may("ways", v.ways), a.may("beforeEye", v.beforeEye), a.may("calm", v.calm), a.may("of", v.of), a.may("part", v.part);
 }
 template <class A> void fields(A& a, ClipData& v) {
@@ -266,11 +266,11 @@ template <class A> void fields(A& a, GameStats& v) {
   a.must("triangles", v.triangles), a.must("from", v.from), a.must("hidden", v.hidden), a.must("worst", v.worst), a.must("tile", v.tile), a.may("things", v.things);
 }
 template <class A> void fields(A& a, KeptData& v) {
-  a.must("id", v.id), a.must("bone", v.bone), a.must("holds", v.holds), a.must("pull", v.pull), a.must("thing", v.thing), a.must("inside", v.inside), a.must("slot", v.slot), a.must("filled", v.filled), a.must("at", v.at), a.must("q", v.q);
+  a.must("id", v.id), a.must("bone", v.bone), a.must("at", v.at), a.must("q", v.q), a.must("holds", v.holds), a.must("pull", v.pull), a.must("thing", v.thing), a.may("inside", v.inside), a.must("slot", v.slot), a.must("filled", v.filled);
 }
 template <class A> void fields(A& a, GameThing& v) { a.must("id", v.id), a.must("arrays", v.arrays); }
 template <class A> void fields(A& a, GameOptions& v) {
-  a.may("lod", v.lod), a.may("triangles", v.triangles), a.may("tolerance", v.tolerance), a.may("atlas", v.atlas), a.may("bones", v.bones), a.may("detail", v.detail), a.may("lines", v.lines), a.may("sharp", v.sharp), a.may("face", v.face);
+  a.may("lod", v.lod), a.may("face", v.face), a.may("triangles", v.triangles), a.may("tolerance", v.tolerance), a.may("atlas", v.atlas), a.may("bones", v.bones), a.may("detail", v.detail), a.may("lines", v.lines), a.may("sharp", v.sharp);
   a.may("thing", v.thing), a.may("smallest", v.smallest), a.may("hatch", v.hatch), a.may("oneSurface", v.oneSurface), a.may("channels", v.channels), a.may("only", v.only);
 }
 template <class A> void fields(A& a, GameSource& v) { a.must("config", v.config), a.must("game", v.game), a.must("face", v.face), a.must("out", v.out), a.must("skeleton", v.skeleton); }

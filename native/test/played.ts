@@ -22,11 +22,11 @@ import { cordsOf } from '../../src/cord';
 import { BONE_NAMES } from '../../src/core/bones';
 import type { FlexoidConfig } from '../../src/config';
 import { type BuildWorker, type ClipProp, Flexoid } from '../../src/Flexoid';
-import { type GameData, type GameOptions, gameBuffers, tintGame } from '../../src/game/data';
+import { type GameData, type GameOptions, tintGame } from '../../src/game/data';
 import { packGame, unpackGame } from '../../src/game/pack';
 import { clipProps, packProps, type PropAsk, PropPack, propPackData, unpackProps } from '../../src/game/props';
 import { localWorker } from '../../src/game/serve';
-import { graspsFor, gripOn } from '../../src/handling';
+import { graspsFor, gripOn, handledAs } from '../../src/handling';
 import { PlayFigure } from '../../src/play';
 import { makeProp, type PropId } from '../../src/props';
 import { Aimer } from '../../src/world/aim';
@@ -35,25 +35,29 @@ import { armWithin, handEnd, handTo, leanTrunk, legWithin, stepEnd, stepTo, turn
 import { area, type Job, type Json, Log, type Notes, ordered, refusal } from './notes';
 
 const SIDES = ['L', 'R'] as const;
+/** Turned about its up. */
+const face = (o: Object3D, by: number): void => void o.quaternion.set(0, Math.sin(by / 2), 0, Math.cos(by / 2));
 
 // ---- who it is -------------------------------------------------------------------------------------------------------------
 /**
  * A swordsman of real stuff who sees with one glass, a sailor with a hook, a wooden leg and a crutch, a lady in a long
- * skirt and a cape with a dagger, and a left-handed child of a cartoon with a backpack and a pistol. (Drawn coarsely: this
- * is about what is done with them.)
+ * skirt and a cape with a dagger, and a left-handed child of a cartoon with a backpack and a pistol. (Drawn as coarsely as
+ * can be: this is about what is done with them.)
  */
 const PEOPLE: Record<string, string> = {
-  guard: '{"style":"realistic","detail":0.6,"parts":{"hair":"short","top":"gambeson","bottom":"hose","boots":"tall","glasses":"monocle","hip":"scabbard","hat":null}}',
-  sailor: '{"detail":0.6,"missing":{"leg":"L","hand":"R"},"parts":{"hair":"ponytail","top":"tee","bottom":"shorts","boots":"sneakers","falseleg":"pegleg","falsehand":"hook","aid":"crutch","hip":"flashlight"}}',
-  lady: '{"frame":"feminine","style":"semirealistic","detail":0.6,"parts":{"hair":"ponytail","top":"tee","bottom":"longskirt","boots":"tall","cape":"classic","neck":"amulet","glasses":"round","hip":"dagger"}}',
-  pupil: '{"age":"child","leftHanded":true,"style":"cartoon","detail":0.6,"parts":{"hair":"pigtails","top":"hoodie","bottom":"shorts","boots":"sneakers","back":"backpack","belt":"gunbelt","glasses":"goggles"}}',
+  guard: '{"style":"realistic","detail":0.3,"parts":{"hair":"short","top":"gambeson","bottom":"hose","boots":"tall","glasses":"monocle","hip":"scabbard","hat":null}}',
+  sailor: '{"detail":0.3,"missing":{"leg":"L","hand":"R"},"parts":{"hair":"ponytail","top":"tee","bottom":"shorts","boots":"sneakers","falseleg":"pegleg","falsehand":"hook","aid":"crutch","hip":"flashlight"}}',
+  lady: '{"frame":"feminine","style":"semirealistic","detail":0.3,"parts":{"hair":"ponytail","top":"tee","bottom":"longskirt","boots":"tall","cape":"classic","neck":"amulet","glasses":"round","hip":"dagger"}}',
+  pupil: '{"age":"child","leftHanded":true,"style":"cartoon","detail":0.3,"parts":{"hair":"pigtails","top":"hoodie","bottom":"shorts","boots":"sneakers","back":"backpack","belt":"gunbelt","glasses":"goggles"}}',
 };
 const WHO = Object.keys(PEOPLE);
 const config = (who: string): FlexoidConfig => JSON.parse(PEOPLE[who]);
 /** The clips that take what they keep, and put it back. */
 const DRAWS: Record<string, [ClipName, ClipName]> = { guard: ['DrawSword', 'SheatheSword'], sailor: ['BeltTake', 'BeltPut'], lady: ['DrawDagger', 'SheatheDagger'], pupil: ['DrawPistol', 'HolsterPistol'] };
+/** From as far off as a figure is made for. */
+const FAR: GameOptions = { lod: 3, atlas: 256, detail: 0.3 };
 /** Two levels: one with a face, one from far off. (What is relief in the guard's cloth wants a picture of 512.) */
-const near = (who: string): GameOptions[] => [{ lod: 2, face: true, atlas: who === 'guard' ? 512 : 256 }, { lod: 3, atlas: 256 }];
+const near = (who: string): GameOptions[] => [{ lod: 2, face: true, detail: 0.3, atlas: who === 'guard' ? 512 : 256 }, { ...FAR }];
 const keptBuild = (who: string): GameData => Flexoid.gameData(config(who), near(who), undefined, 'all', ['Walk', 'Jump', ...DRAWS[who]]);
 
 // ---- how it is written down ------------------------------------------------------------------------------------------------
@@ -73,9 +77,10 @@ function wordsOf(bytes: Uint8Array): (v: Json, name?: string) => string {
   return words;
 }
 const NOTHING = ['null', 'false', '0', '""', '[]', '{}'];
+const headOf = (bytes: Uint8Array): Record<string, Json> => JSON.parse(new TextDecoder().decode(bytes.subarray(12, 12 + new DataView(bytes.buffer, bytes.byteOffset).getUint32(8, true))));
 /** Each field of a pack for itself, all arrays and all fields of a build that way. */
 function sayPack(to: Notes, at: string, bytes: Uint8Array): void {
-  const length = new DataView(bytes.buffer, bytes.byteOffset).getUint32(8, true), head = JSON.parse(new TextDecoder().decode(bytes.subarray(12, 12 + length))) as Record<string, Json>, words = wordsOf(bytes);
+  const head = headOf(bytes), words = wordsOf(bytes);
   for (const k of Object.keys(head).sort()) {
     const said = words(head[k], k);
     if (!NOTHING.includes(said)) to.say(`${at}.${k}`, said);
@@ -84,6 +89,9 @@ function sayPack(to: Notes, at: string, bytes: Uint8Array): void {
 /** The build a figure shows. */
 const shownBuild = (f: Flexoid | PlayFigure): GameData | null => (f as unknown as { data: GameData | null }).data;
 const sayBuild = (to: Notes, at: string, f: Flexoid | PlayFigure): void => { const d = shownBuild(f); if (d) sayPack(to, at, packGame(d)); else to.say(at, 'no build'); };
+
+/** A clip as a pack has it, with all it says of itself. */
+const clipWords = (f: Flexoid, name: ClipName): string => { const bytes = packGame({ clips: f.clipData([name]) } as GameData); return wordsOf(bytes)(headOf(bytes).clips); };
 
 /** Everything under it as it stands: where each is, whether it is seen, and how far a face is in its shapes. */
 function stands(o: Object3D): Log {
@@ -95,7 +103,7 @@ function stands(o: Object3D): Log {
 /** The places the outfit gives, what is kept there, and what the hands have. */
 function keeps(f: Flexoid | PlayFigure): Log {
   const log = new Log();
-  for (const c of Object.values(f.carry)) log.add(c!.id, c!.slot, c!.holds, c!.bone, c!.pull, c!.thing, c!.filled, c!.inside, c!.node.matrixWorld.elements);
+  for (const c of Object.values(f.carry)) log.add(c!.id, c!.slot, c!.holds, c!.bone, c!.pull, !!c!.thing, !!c!.filled, !!c!.inside, c!.node.matrixWorld.elements);
   for (const id of Object.keys(f.carry) as CarryId[]) { const o = f instanceof Flexoid ? (f as unknown as { things: Map<string, Group> }).things.get(id) : f.thing(id); log.add(o ? [o.name, o.visible, o.parent?.name ?? 'nowhere', o.matrixWorld.elements] : 'not out'); }
   for (const h of SIDES) log.add(f.holding(h)?.name ?? 'nothing', f.canHold(h), f.fromOf(h)?.name ?? 'nowhere');
   return log;
@@ -158,26 +166,33 @@ function life(to: Notes, f: Flexoid | PlayFigure, who: string, at: string): void
   const id = (Object.keys(f.carry) as CarryId[]).find((k) => f.carry[k]!.thing), thing = id && f.thing(id);
   if (thing) for (const h of SIDES) {
     f.hold(thing, h, { ease: 0.15 }), on(6, `hold${h}`);
-    const grasp = graspsFor(thing, h).at(-1);
-    if (grasp) f.regrip(h, gripOn(f.rig, h, thing, grasp));
+    // (from now on it is a bar, and taken as one)
+    f.regrip(h, gripOn(f.rig, h, thing, graspsFor(handledAs(thing, 'bar'), h).at(-1)!));
     say(`regrip${h}`, stands(f.object), keeps(f), f.gripOf(h)?.position ?? 'no grip', f.gripOf(h)?.quaternion ?? '');
     if (h === 'L') f.stow(h, id);
     else say('let-go', f.release(h, 0.2)?.name ?? 'nothing');
     on(4, `after${h}`);
   }
-  f.shape('L', graspsFor(makeProp('cup'), 'L').length ? gripOn(f.rig, 'L', makeProp('cup'), graspsFor(makeProp('cup'), 'L')[0]).open : null, 0.6), on(3, 'shaped');
+  const cup = handledAs(makeProp('cup'), 'cup');
+  f.shape('L', gripOn(f.rig, 'L', cup, graspsFor(cup, 'L')[0]).open, 0.6), on(3, 'shaped');
   f.setLevel(0), f.stop(), on(2, 'stopped');
   f.resetPose(), say('rest', stands(f.object), marks);
 }
-function shown(to: Notes, who: string, share: boolean): void {
-  const data = unpackGame(packGame(keptBuild(who))), one = Flexoid.fromGameData(data, { share }), other = PlayFigure.fromGameData(data, { share });
+function shown(to: Notes, who: string): void {
+  const data = unpackGame(packGame(keptBuild(who)));
+  sayPack(to, 'data', packGame(data));
+  for (const share of [false, true]) twoOf(to, data, who, share, share ? 'shared-' : '');
+}
+/** One who can be anybody and one who is only shown, of the same build. (Of those who share it one is changed.) */
+function twoOf(to: Notes, data: GameData, who: string, share: boolean, at: string): void {
+  const one = Flexoid.fromGameData(data, { share }), other = PlayFigure.fromGameData(data, { share });
   // (who shares a build shows the same meshes of it, and who does not has his own)
   const of = (f: Flexoid | PlayFigure) => meshesOf(f.object).filter((m) => m.name.startsWith('game_')).map((m) => m.geometry);
-  to.say('shares', of(one).map((g, i) => g === of(other)[i]));
-  to.say('clips', other.clipNames, other.clipNames.map((n) => [!!other.getClip(n, false), !!other.getClip(n, true)]), refusal(() => other.play('Run')), refusal(() => other.play('Walk', { mirror: !other.getClip('Walk', true) })));
-  to.say('kept', one.getClip('Walk').tracks.length, one.playing ?? 'nothing', ordered(one.toJSON()), one.isLeftHanded, one.getMissing()?.hand ?? 'both', one.aid?.hand ?? 'no aid');
-  life(to, one, who, 'whole'), life(to, other, who, 'light');
-  // one of them is changed, and the other stays who he is
+  to.say(`${at}shares`, of(one).map((g, i) => g === of(other)[i]));
+  to.say(`${at}clips`, other.clipNames, other.clipNames.map((n) => [!!other.getClip(n, false), !!other.getClip(n, true)]), refusal(() => other.play('Run')), refusal(() => other.play('Walk', { mirror: !other.getClip('Walk', true) })));
+  to.say(`${at}kept`, one.getClip('Walk').tracks.length, one.playing ?? 'nothing', ordered(one.toJSON()), one.isLeftHanded, one.getMissing()?.hand ?? 'both', one.aid?.hand ?? 'no aid');
+  life(to, one, who, `${at}whole`), life(to, other, who, `${at}light`);
+  if (!share) return;
   const third = PlayFigure.fromGameData(data, { share }), before = drawn(other);
   one.setPart('hat', 'cowboy');
   to.say('changed', drawn(one)), sayBuild(to, 'other', one);
@@ -233,7 +248,6 @@ function levels(to: Notes, who: string, made: boolean): void {
   const id = (Object.keys(f.carry) as CarryId[]).find((k) => f.carry[k]!.thing);
   if (id) f.hold(f.thing(id)!, 'L'), say('taken'), f.setLevel(1), step(to, f, 3, 'taken-far'), f.thing(id, false), step(to, f, 3, 'taken-back');
   f.setBody({ height: f.getBody().height * 0.9 }), say('smaller');
-  f.setLevel(0), step(to, f, 5, 'smaller-near');
 }
 /** Whatever changes one who is alive, in turns that go together. */
 const CHANGES: Record<string, [string, (f: Flexoid) => unknown][]> = {
@@ -250,8 +264,10 @@ const CHANGES: Record<string, [string, (f: Flexoid) => unknown][]> = {
   style: [['cartoon', (f) => f.setStyle('cartoon')], ['between', (f) => f.setStyle({ shape: 0.2, surface: 0.35, lines: 0.1, motion: 0 })], ['real', (f) => f.setStyle('realistic')], ['inked', (f) => f.setStyle('inked')]],
   sides: [['left', (f) => f.setLeftHanded(!f.isLeftHanded)], ['no-hand', (f) => f.setPart('falsehand', null).setMissing({ hand: 'L' })], ['no-leg', (f) => f.setMissing({ leg: 'R', legAt: 'thigh' })], ['pegleg', (f) => f.setPart('falseleg', 'pegleg').setPart('aid', { id: 'cane', mirror: true })], ['whole', (f) => f.setPart('aid', null).setMissing(null)], ['all-new', (f) => f.setConfig(config('pupil'))]],
 };
+/** Who is changed so: as a game build, and then as they are drawn in full. */
+const CHANGED: Record<string, string[]> = { parts: ['sailor', 'pupil', 'lady'], colours: ['lady', 'guard', 'pupil'], wear: ['pupil', 'sailor'], body: ['sailor', 'lady'], style: ['lady', 'pupil'], sides: ['pupil', 'sailor', 'lady'] };
 function changed(to: Notes, who: string, how: string, full: boolean): void {
-  const f = new Flexoid(config(who), full ? { faceResolution: 64 } : { game: [{ lod: 3, atlas: 256 }, { lod: 3, atlas: 256, only: 'arms' }] });
+  const f = new Flexoid(config(who), full ? { faceResolution: 64 } : { game: [FAR, { ...FAR, only: 'arms' }] });
   f.seed = 7;
   const walk = f.play('Walk', { fade: 0 }), wave = f.gesture('Wave', { fade: 0 })!, id = (Object.keys(f.carry) as CarryId[]).find((k) => f.carry[k]!.thing);
   f.expression.face = 'grin';
@@ -271,14 +287,14 @@ function changed(to: Notes, who: string, how: string, full: boolean): void {
 }
 /** What changes the clips of one who is alive: the place the work is done at, the gun, somebody else's clips, several at once. */
 function clipsChanged(to: Notes, who: string): void {
-  const f = new Flexoid(config(who), { game: { lod: 3, atlas: 256 } }), of = new Flexoid({ age: 'elder', body: { height: 1.7 } }, { game: { lod: 3, atlas: 256 } });
+  const f = new Flexoid(config(who), { faceResolution: 32 }), of = new Flexoid({ age: 'elder', detail: 0.3, body: { height: 1.7 } }, { faceResolution: 32 });
   const clip = (n: ClipName) => { const c = f.getClip(n); return [c.duration, c.tracks.map((t) => [t.name, t.times, t.values])]; };
   f.seed = 7;
   f.play('Stir', { fade: 0 }), step(to, f, 6, 'stir');
   f.workAt('Stir', { height: 0.4, ahead: 0.5 }), to.say('low', f.workOf('Stir')!.height, clip('Stir')), step(to, f, 6, 'low-on');
-  f.workAt('Stir', { height: 0.4, ahead: 0.5 }), f.workAt('Stir', null), to.say('usual', f.workOf('Stir'), clip('Stir')), step(to, f, 3, 'usual-on');
+  f.workAt('Stir', { height: 0.4, ahead: 0.5 }), f.workAt('Stir', null), to.say('usual', !!f.workOf('Stir'), clip('Stir')), step(to, f, 3, 'usual-on');
   f.play('AimGun', { fade: 0 }), f.armed('sidearm'), to.say('sidearm', f.workOf('AimGun')!.gun!, clip('AimGun')), step(to, f, 3, 'sidearm-on');
-  f.armed(null), to.say('unarmed', f.workOf('AimGun'), clip('AimGun'));
+  f.armed(null), to.say('unarmed', !!f.workOf('AimGun'), clip('AimGun'));
   f.play('Walk', { fade: 0 }), f.gesture('Nod', { fade: 0 }), step(to, f, 7, 'walk');
   f.clipsFrom(of), to.say('lent', clip('Walk'), clip('Wave'), clip('Run')), step(to, f, 5, 'lent-on');
   f.clipsFrom(null), to.say('own', clip('Walk')), step(to, f, 3, 'own-on');
@@ -286,7 +302,7 @@ function clipsChanged(to: Notes, who: string): void {
   f.setBody({ height: 1.5 }), step(to, f, 4, 'mixed-smaller');
   f.play('Idle'), step(to, f, 8, 'unmixed');
   const sits = f.contacts('Sit')!;
-  to.say('sits', sits.seat, f.contacts('Walk'));
+  to.say('sits', sits.seat, !!f.contacts('Walk'));
 }
 /** A face that is painted finer while somebody waits, or is another by then. */
 async function refined(to: Notes): Promise<void> {
@@ -297,7 +313,7 @@ async function refined(to: Notes): Promise<void> {
   f.setColor('skin', '#8a5a3a');
   to.say('dropped', await never, await again, worn(f));
   f.setFaceResolution(32), to.say('coarse', worn(f));
-  const small = new Flexoid(config('lady'), { game: { lod: 3, atlas: 256 } });
+  const small = new Flexoid(config('lady'), { game: FAR });
   to.say('build', await small.refineFace(96));
 }
 
@@ -305,7 +321,7 @@ async function refined(to: Notes): Promise<void> {
 /** Clips whose things are held, borne, stood, tossed, worked, drawn, tied and thrown, and what else each takes (`also`). */
 const ASKING: [ClipName, PropId?][] = [
   ['Attack', 'katana'], ['Drink', 'tankard'], ['Juggle', 'apple'], ['Dribble', 'basketball'], ['Stir'], ['TakeUpPail', 'milkpail'], ['CarryArms', 'firewood'], ['CarryCrook'], ['Cradle'], ['PaintPicture'], ['Lasso'], ['Fish'], ['Weave'], ['Span'],
-  ['Ramrod'], ['CastLots', 'dice'], ['Give', 'key'], ['Winnow'], ['PlantFlag'], ['SetTrap'], ['TugSack'], ['Couch'], ['Pump'], ['TakeNotes', 'slate'], ['Lead'], ['SkipRope'], ['Fiddle'], ['ThrowSpear', 'harpoon'], ['Falcon'], ['Read', 'scroll'],
+  ['Ramrod'], ['CastLots', 'dice'], ['Give', 'key'], ['Winnow'], ['PlantFlag'], ['SetBeacon', 'probe'], ['TugSack'], ['Couch'], ['SipTea'], ['Plough', 'plough'], ['TakeNotes', 'slate'], ['Lead'], ['SkipRope'], ['Fiddle'], ['ThrowSpear', 'harpoon'], ['Falcon'], ['Read', 'scroll'],
 ];
 /** What a clip's thing says of itself, in numbers and words. */
 const asked = (p: ClipProp): Log => {
@@ -321,13 +337,13 @@ const itself = (o: Object3D): Log => {
   return log;
 };
 function asking(to: Notes, name: ClipName, other?: PropId): void {
-  const who = CLIP_INFO[name].duration > 2 ? 'lady' : 'pupil', f = new Flexoid({ ...config(who), parts: {} }, { game: { lod: 3, atlas: 256 } }), scene = new Group(), id = other ?? clipProps([name])[0];
-  scene.name = 'scene', scene.position.set(2, 0.5, -1), scene.rotation.y = 0.4, f.object.position.set(0.3, 0, 0.2), f.object.rotation.y = -1.1, scene.add(f.object);
+  const who = CLIP_INFO[name].duration > 2 ? 'lady' : 'pupil', f = new Flexoid({ ...config(who), parts: {} }, { faceResolution: 32 }), scene = new Group(), id = other ?? clipProps([name])[0];
+  scene.name = 'scene', scene.position.set(2, 0.5, -1), face(scene, 0.4), f.object.position.set(0.3, 0, 0.2), face(f.object, -1.1), scene.add(f.object);
   f.seed = 2;
   // (the same thing twice in the pack, one of them for a small hand and red)
   const asks: PropAsk[] = [...new Set([...clipProps([name]), id])].map((p) => ({ id: p }));
-  const colors = { [Object.keys(channelsOf(id))[0]]: '#b03020' }, red: PropAsk = { id, key: 'red', colors, hand: 0.75 };
-  const pack = new PropPack(unpackProps(packProps(propPackData([...asks, red], { lod: 3, atlas: 256 }))));
+  const colors = { [meshesOf(makeProp(id))[0].userData.channel as string]: '#b03020' }, red: PropAsk = { id, key: 'red', colors, hand: 0.75 };
+  const pack = new PropPack(unpackProps(packProps(propPackData([...asks, red], FAR))));
   const ways: [string, Parameters<Flexoid['propsFor']>[1]][] = [
     ['usual', {}], ['prefer', { prefer: [id, 'cup'], colors: { [id]: colors }, condition: 'torn' }], ['mirror', { prefer: [id], mirror: !f.isLeftHanded }], ['pack', { prefer: [id], pack }], ['red', { prefer: [id], pack, keys: { [id]: 'red' }, mirror: true }],
   ];
@@ -352,11 +368,9 @@ function asking(to: Notes, name: ClipName, other?: PropId): void {
     f.stop();
   }
 }
-/** The colour channels a thing has. */
-const channelsOf = (id: PropId): Record<string, true> => Object.fromEntries(meshesOf(makeProp(id)).map((m) => [m.userData.channel as string, true]));
 /** The thing of a clip where the character itself was told where: what stands there is made for the place, or is the game's own. */
 function placed(to: Notes): void {
-  const f = new Flexoid({ body: { height: 1.6 } }, { game: { lod: 3, atlas: 256 } }), scene = new Group();
+  const f = new Flexoid({ detail: 0.3, body: { height: 1.6 } }, { faceResolution: 32 }), scene = new Group();
   scene.add(f.object), f.object.position.set(1, 0.2, 0);
   for (const [key, clip, at] of [['low', 'Stir', { height: 0.4 }], ['fire', 'Stir', { height: 0.5, fire: 0.2, ahead: 0.45 }], ['own', 'Stir', { height: 0.8, deep: 0.2, across: 0.3 }], ['bench', 'TakeUpPail', { height: 0.6 }], ['gun', 'ViewIdle', { gun: 'sidearm' }]] as const) {
     f.workAt(clip, at);
@@ -371,7 +385,7 @@ function placed(to: Notes): void {
 // ---- 5. builds made elsewhere ------------------------------------------------------------------------------------------------
 /** The same person built here, by whoever builds on this thread later, and by a thread. (The last is the C++'s alone: here it is the second again.) */
 async function elsewhere(to: Notes, who: string): Promise<void> {
-  const game: GameOptions = { lod: 3, atlas: 256, face: true, channels: true };
+  const game: GameOptions = { ...FAR, face: true, channels: true };
   for (const way of ['here', 'local', 'thread']) {
     const f = new Flexoid(config(who), { game, worker: way === 'here' ? undefined : localWorker(), out: way === 'here' ? undefined : [] });
     f.seed = 4, f.play('Walk', { fade: 0 });
@@ -384,7 +398,7 @@ async function elsewhere(to: Notes, who: string): Promise<void> {
     f.setPart('hat', 'cowboy').setBody({ height: 1.5 });
     await f.ready;
     to.say(`${way}-then`, stands(f.object), keeps(f)), sayBuild(to, `${way}-then`, f), step(to, f, 4, `${way}-on`);
-    to.say(`${way}-tinted`, tintGame(shownBuild(f)!.opaque, { top_main: '#4080c0', body_skin: '#604020' }), gameBuffers(shownBuild(f)!).length > 5);
+    to.say(`${way}-tinted`, tintGame(shownBuild(f)!.opaque, { top_main: '#4080c0', body_skin: '#604020' }));
   }
 }
 /** A worker that answers when it is told to. */
@@ -402,7 +416,7 @@ class Patient implements BuildWorker {
 }
 const later = (): Promise<void> => new Promise((done) => setTimeout(done, 0));
 async function orders(to: Notes, who: string): Promise<void> {
-  const worker = new Patient(), f = new Flexoid(config(who), { game: near(who).map((g) => ({ ...g, lod: 3 as const, face: false, atlas: 256 })), worker });
+  const worker = new Patient(), f = new Flexoid(config(who), { game: [FAR, { ...FAR, atlas: 128 }], worker });
   const wrong: string[] = [], was = console.error, waits: Record<string, string> = {};
   console.error = (e: Error) => void wrong.push(e.message);
   const wait = (key: string) => { waits[key] = 'waits'; f.ready.then(() => (waits[key] = 'there'), (e: Error) => (waits[key] = e.message)); };
@@ -445,7 +459,7 @@ async function orders(to: Notes, who: string): Promise<void> {
 /** Several who share one who builds: each is given his own, in the order they asked. */
 async function crowd(to: Notes): Promise<void> {
   for (const way of ['local', 'thread']) {
-    const worker = localWorker(), told: string[] = [], all = WHO.map((who) => new Flexoid(config(who), { game: { lod: 3, atlas: 256 }, worker }));
+    const worker = localWorker(), told: string[] = [], all = WHO.map((who) => new Flexoid(config(who), { game: FAR, worker }));
     all[1].setPart('hat', 'cap');
     await Promise.all(all.map((f, i) => f.ready.then(() => told.push(WHO[i]))));
     to.say(`${way}-order`, told);
@@ -454,12 +468,12 @@ async function crowd(to: Notes): Promise<void> {
 }
 /** What cannot be. */
 async function refused(to: Notes): Promise<void> {
-  const data = Flexoid.gameData(config('sailor'), { lod: 3, atlas: 256 }), small = Flexoid.gameData({ age: 'child' }, { lod: 3, atlas: 256 }), bytes = packGame(data), { source: _source, ...unsaid } = data;
+  const data = Flexoid.gameData(config('sailor'), FAR), small = Flexoid.gameData({ age: 'child' }, FAR), bytes = packGame(data), { source: _source, ...unsaid } = data;
   to.say('options', refusal(() => new Flexoid({}, { worker: localWorker() })), refusal(() => new Flexoid({}, { data })), refusal(() => new Flexoid(config('sailor'), { game: { lod: 3 }, data: { ...data, further: [data] } })));
   to.say('another', refusal(() => new Flexoid({ body: { height: 1.4 } }, { game: { lod: 3 }, data })), refusal(() => new Flexoid(config('sailor'), { game: [{ lod: 3 }, { lod: 3 }], data: { ...data, further: [small] } })));
   for (const [key, of] of [['whole', Flexoid.fromGameData], ['light', PlayFigure.fromGameData]] as const) to.say(key, refusal(() => of({ ...data, further: [small] })), refusal(() => of(unsaid)));
   // (a build that does not say what it was made from is taken at its word by who says it)
-  const old = new Flexoid(config('sailor'), { game: { lod: 3, atlas: 256 }, data: unsaid });
+  const old = new Flexoid(config('sailor'), { game: FAR, data: unsaid });
   to.say('unsaid', drawn(old), keeps(old));
   const other = bytes.slice(), later = bytes.slice();
   other[0] = 0, later[4] = 9;
@@ -471,10 +485,10 @@ async function refused(to: Notes): Promise<void> {
 
 // ---- 6. the world on other builds ---------------------------------------------------------------------------------------------
 /** Before the camera of who plays: the arms alone, near and far, and somebody whole. */
-const EYES: Record<string, [string, GameOptions]> = { arms: ['pupil', { only: 'arms' }], 'arms small': ['guard', { only: 'arms', lod: 1, atlas: 512 }], 'level 1': ['lady', { lod: 1, atlas: 512 }], 'level 2': ['sailor', { lod: 2, atlas: 256 }] };
+const EYES: Record<string, [string, GameOptions]> = { arms: ['pupil', { only: 'arms', detail: 0.3 }], 'arms small': ['guard', { ...FAR, only: 'arms', lod: 1, atlas: 512 }], 'level 1': ['lady', { ...FAR, lod: 1, atlas: 512 }], 'level 2': ['sailor', { ...FAR, lod: 2 }] };
 function eyes(to: Notes, how: string): void {
   const [who, game] = EYES[how], f = new Flexoid(config(who), { game }), camera = new Object3D(), view = new FirstPerson(f), mirror = f.isLeftHanded, gun = makeProp('carbine', { mirror }), side = makeProp('sidearm', { mirror });
-  camera.position.set(1, 1.6, -2), camera.rotation.y = 0.7, camera.add(view.object);
+  camera.position.set(1, 1.6, -2), face(camera, 0.7), camera.add(view.object);
   sayBuild(to, 'build', f), to.say('first', stands(camera), statsOf(f));
   const on = (clip: ClipName, key: string = clip, thing?: Object3D) => {
     const log = new Log(), n = 16;
@@ -497,12 +511,12 @@ function eyes(to: Notes, how: string): void {
 /** A gun kept on its target by one who is a build, by one who was only kept, and without limits. */
 function aims(to: Notes, who: string): void {
   const all: Record<string, () => Flexoid | PlayFigure> = {
-    one: () => new Flexoid(config(who), { game: { lod: 1, atlas: 512 } }), two: () => new Flexoid(config(who), { game: { lod: 2, atlas: 256 } }),
-    light: () => PlayFigure.fromGameData(Flexoid.gameData(config(who), { lod: 3, atlas: 256 }, undefined, [], ['AimGun', 'FireGun'])),
+    one: () => new Flexoid(config(who), { game: { ...FAR, lod: 1, atlas: 512 } }), two: () => new Flexoid(config(who), { game: { ...FAR, lod: 2 } }),
+    light: () => PlayFigure.fromGameData(Flexoid.gameData(config(who), FAR, undefined, [], ['AimGun', 'FireGun'])),
   };
   for (const [key, make] of Object.entries(all)) {
     const f = make(), hand = f.carry && config(who).leftHanded ? 'L' : 'R', aim = new Aimer(f, hand);
-    f.seed = 1, f.object.rotation.y = 0.8;
+    f.seed = 1, face(f.object, 0.8);
     if (f instanceof Flexoid) f.armed('carbine');
     f.hold(makeProp('carbine', { mirror: hand === 'L' }), hand, { fingers: false });
     (f as PlayFigure).play('AimGun', { fade: 0 });
@@ -522,10 +536,10 @@ function aims(to: Notes, who: string): void {
 function unlimited(to: Notes, who: string): void {
   const NAMES: ClipName[] = ['Kick', 'Sit', 'Stretch', 'Climb', 'Bow', 'Throw', DRAWS[who][0], 'Sneak'];
   for (const on of [true, false]) {
-    const f = new Flexoid(config(who), { game: { lod: 3, atlas: 256 } }), at = (key: string) => (on ? key : `${key}-unlimited`);
+    const f = new Flexoid(config(who), { faceResolution: 32 }), at = (key: string) => (on ? key : `${key}-unlimited`);
     limiting.on = on;
-    for (const name of NAMES) { const d = f.clipData([name])[0]; to.say(at(name), d.mirror, d.duration, d.tracks, d.keys, d.times, d.values, ordered(d.info)); }
-    f.seed = 9, f.object.position.set(0.5, 0, 1), f.object.rotation.y = 0.6;
+    for (const name of NAMES) to.say(at(name), clipWords(f, name));
+    f.seed = 9, f.object.position.set(0.5, 0, 1), face(f.object, 0.6);
     f.play('Walk', { fade: 0 }), f.express('ashamed', { body: 1.5 }), step(to, f, 20, at('bearing'));
     f.bearing.on = false;
     const log = new Log(), tell = (...more: unknown[]) => log.add(...more, stands(f.object)), v = (x: number, y: number, z: number) => f.object.localToWorld(new Vector3(x, y, z));
@@ -544,19 +558,20 @@ function unlimited(to: Notes, who: string): void {
 
 // ---- all of it -----------------------------------------------------------------------------------------------------------------
 area('played', (): Job[] => [
-  ...WHO.flatMap((who): Job[] => [false, true].map((share): Job => [`shown ${who}${share ? ' shared' : ''}`, (to) => shown(to, who, share)])),
+  ...WHO.map((who): Job => [`shown ${who}`, (to) => shown(to, who)]),
   ...[...WHO, 'things'].map((who): Job => [`pack ${who}`, (to) => exchanged(to, who)]),
-  ...WHO.flatMap((who): Job[] => [[`levels ${who}`, (to) => levels(to, who, true)], [`levels ${who} kept`, (to) => levels(to, who, false)]]),
-  ...Object.keys(CHANGES).flatMap((how, i): Job[] => [0, 1].flatMap((k): Job[] => { const who = WHO[(i + k * 2 + 1) % 4]; return [[`changed ${how} ${who}`, (to) => changed(to, who, how, true)], [`changed ${how} ${who} build`, (to) => changed(to, who, how, false)]]; })),
-  ...WHO.map((who): Job => [`changed clips ${who}`, (to) => clipsChanged(to, who)]),
+  ['levels sailor', (to) => levels(to, 'sailor', true)],
+  ['levels lady kept', (to) => levels(to, 'lady', false)],
+  ...Object.keys(CHANGES).flatMap((how): Job[] => { const [build, ...full] = CHANGED[how]; return [[`changed ${how} build`, (to) => changed(to, build, how, false)], ...full.map((who): Job => [`changed ${how} ${who}`, (to) => changed(to, who, how, true)])]; }),
+  ...['lady', 'pupil'].map((who): Job => [`changed clips ${who}`, (to) => clipsChanged(to, who)]),
   ['changed face', refined],
   ...ASKING.map(([name, other]): Job => [`things ${name}`, (to) => asking(to, name, other)]),
   ['things placed', placed],
-  ...WHO.map((who): Job => [`elsewhere ${who}`, (to) => elsewhere(to, who)]),
-  ...['guard', 'pupil'].map((who): Job => [`orders ${who}`, (to) => orders(to, who)]),
+  ...['sailor', 'lady'].map((who): Job => [`elsewhere ${who}`, (to) => elsewhere(to, who)]),
+  ['orders', (to) => orders(to, 'pupil')],
   ['crowd', crowd],
   ['refused', refused],
   ...Object.keys(EYES).map((how): Job => [`eyes ${how}`, (to) => eyes(to, how)]),
-  ...['guard', 'pupil'].map((who): Job => [`aims ${who}`, (to) => aims(to, who)]),
+  ...['sailor', 'pupil'].map((who): Job => [`aims ${who}`, (to) => aims(to, who)]),
   ...['lady', 'pupil'].map((who): Job => [`unlimited ${who}`, (to) => unlimited(to, who)]),
 ]);

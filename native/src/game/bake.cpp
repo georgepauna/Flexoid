@@ -815,7 +815,7 @@ GameData Bake::bake(const List<GamePiece>& pieces) {
       for (int i = -G; i < side + G; i++) {
         const int cj = min(side - 1, max(0, j)), ci = min(side - 1, max(0, i));
         const size_t o = (size_t(sq.y + j) * A + sq.x + i) * 4, q = size_t(cj * side + ci) * 3;
-        if (o < px.size()) for (int c = 0; c < 3; c++) px[o + c] = small[q + c];
+        if (o < px.size()) for (int c = 0; c < 3; c++) px[o + c] = small.empty() ? 0 : small[q + c];
       }
     return sq;
   };

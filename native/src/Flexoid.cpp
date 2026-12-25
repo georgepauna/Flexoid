@@ -81,7 +81,12 @@ Flexoid::Flexoid(const FlexoidConfig& config, const Options& opts, For wanted) :
   else if (opts.data && opts.data->things) for (const auto& t : *opts.data->things) takeOut(t.id);
   given = opts.data;
   if (!opts.game.empty()) {
-    const List<const GameData*> builds = opts.data ? game::levelsOf(*opts.data) : List<const GameData*>();
+    // (one that does not say what it was made from is taken as it is: whoever gives it says so with the configuration)
+    List<const GameData*> builds;
+    if (opts.data) {
+      builds.push_back(opts.data.get());
+      for (const GameData& d : opts.data->further) builds.push_back(&d);
+    }
     if (builds.size() > opts.game.size()) throw Refused("`game` as a list names every level of the character: one set of options at least, and one for each build given");
     for (size_t i = 0; i < opts.game.size(); i++) {
       const GameData* build = i < builds.size() ? builds[i] : nullptr;
