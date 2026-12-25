@@ -226,12 +226,14 @@ void Performer::act(double dt) {
     // (baked again for new proportions, the clip goes on in another action)
     const auto p = part;
     const ActionPtr a = p->action = flexoid.renewed(p->action);
-    if (a->paused || a->time >= a->getClip()->duration - 1e-3) {
+    // (one that is told to wait somewhere, `Flexoid.pause`, is not over, wherever that is)
+    if (!flexoid.staying() && (a->paused || a->time >= a->getClip()->duration - 1e-3)) {
       const anim::ClipInfo& info = anim::CLIP_INFO().at(p->name);
       const Str into = info.into;
       part = nullptr;
       state = State::still;
-      if (!into.empty() && anim::CLIP_INFO().has(into)) clip(into, {{.fade = 0.1}});
+      // (one that ends where it began, a blow out of the guard, changes nothing of how it stood)
+      if (!into.empty() && into != info.from && !info.holds) clip(into, {{.fade = 0.1}});
       else if (!p->hold && !info.holds) rest(0.3);
       finish();
     }

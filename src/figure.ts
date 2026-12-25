@@ -294,7 +294,59 @@ export abstract class Figure<Name extends string = string> {
     }
     next.play();
     this.action = next;
+    this.stays = null;
     return next;
+  }
+
+  /** What plays, where its time is the figure's own to keep. */
+  protected get timed(): AnimationAction | null {
+    return this.action;
+  }
+  /** Where the clip that plays is to stay, and whether it has come there. */
+  protected stays: { at: number; there: boolean } | null = null;
+
+  /**
+   * The clip that plays goes on at another speed from where it is (1 as it was drawn, 0 standing still), without beginning
+   * again: a wind-up fitted to the time a game has for it, and what comes after the blow to another. False where none plays.
+   */
+  pace(speed: number): boolean {
+    if (!(speed >= 0 && speed < Infinity)) throw new Error(`a clip goes at a speed of 0 or more, not ${speed}`);
+    const a = this.timed;
+    if (a) a.timeScale = speed;
+    return !!a;
+  }
+  /**
+   * The clip that plays stays as it is until `resume`: from now on, or from the moment it comes to `at` seconds (a one-shot
+   * that is past it already stays where it is, a loop goes round to it). It comes there to the moment, however long the
+   * steps are, so a mark that lies behind it is not told before it goes on; one that lies right there is told as it
+   * arrives. What is laid over it goes on, and so does a cross-fade. False where none plays.
+   */
+  pause(at?: number): boolean {
+    const a = this.timed;
+    if (!a) return false;
+    const to = at === undefined ? a.time : Math.max(0, Math.min(at, a.getClip().duration));
+    this.stays = { at: a.loop === LoopOnce ? Math.max(to, a.time) : to, there: false };
+    return true;
+  }
+  /** Whether what plays stands where `pause` has it, for `resume` to let it go on. */
+  get staying(): boolean {
+    return !!this.stays?.there;
+  }
+  /** What was paused goes on from where it stays. False where nothing was. */
+  resume(): boolean {
+    const was = this.stays;
+    if (was?.there && this.action) this.action.paused = false;
+    this.stays = null;
+    return !!was;
+  }
+  /** Before the mixer's step: a clip that is to stay somewhere goes no further than there. */
+  protected stay(dt: number): void {
+    const s = this.stays, a = this.action;
+    // (a one-shot that has run out stands still by itself)
+    if (!s || s.there || !a || a.paused) return;
+    const to = a.time + dt * this.mixer.timeScale * a.timeScale, round = s.at < a.time ? a.getClip().duration : 0;
+    if (to < s.at + round) return;
+    (a.time = s.at), (a.paused = true), (s.there = true);
   }
 
   /** Clips on their way in and out, a frame further. */
@@ -385,6 +437,7 @@ export abstract class Figure<Name extends string = string> {
     this.mixer.stopAllAction();
     this.blend.clear();
     this.action = null;
+    this.stays = null;
     this.resetPose();
   }
 

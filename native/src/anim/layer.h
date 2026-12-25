@@ -81,6 +81,8 @@ class Gestures {
 
   /** Lay a clip's arms and head over what plays. A gesture that was playing lets go as this one comes in if the two clash, and stays if they do not. */
   ActionPtr play(const ClipPtr& clip, const GestureOptions& opts = {});
+  /** Those that play go on at another speed from where they are. With a `part`, only the gestures that have something of it. False where there is none. */
+  bool pace(double speed, const GesturePart& part = {});
   /** Let go: the arms and the head go back to what plays under the gesture. `fade` 0 drops it at once. With a `part`, only the gestures that have something of it. */
   void stop(Opt<double> fade = {}, const GesturePart& part = {});
   /** Call every frame before the mixer's own update. */
@@ -95,6 +97,8 @@ class Gestures {
     bool out = false;
     /** Where in the clip it stays until it is let go, seconds. */
     Opt<double> hold{};
+    /** The last moment the clip marks on a bone of its part, seconds: it does not let go before that (the stone leaves a hand that is still the gesture's). */
+    double last = 0;
   };
   List<std::shared_ptr<Layer>> layers;
   void weigh(Layer& l);

@@ -131,7 +131,14 @@ export function themes(): string[] {
   return [...THEMES];
 }
 
-/** A clip of the library's: what it is called, how long it is, and how the figure is to be moved while it plays. */
+/** A moment of a clip, known beforehand. */
+export interface Moment {
+  kind: string;
+  bone: string;
+  /** Seconds into the clip. */
+  at: number;
+}
+/** A clip of the library's: what it is called, how long it is, what happens in it when, what goes before and after it, and how the figure is to be moved while it plays. */
 export interface ClipOf {
   name: string;
   /** What kind of thing is done in it (`on foot`, `talk`), and what it is called for people. */
@@ -144,9 +151,14 @@ export interface ClipOf {
   heading: number;
   /** Degrees to turn the figure over the whole of the clip, to the left. */
   turn: number;
+  marks: Moment[];
+  from: string;
+  into: string;
+  holds: boolean;
+  gesture: string;
 }
 export function clips(): ClipOf[] {
-  return Flexoid.animations.map((name) => { const c = CLIP_INFO[name]; return { name, group: c.group, label: c.label, seconds: c.duration, loop: c.loop, speed: c.speed ?? 0, heading: c.heading ?? 0, turn: c.turn ?? 0 }; });
+  return Flexoid.animations.map((name) => { const c = CLIP_INFO[name]; return { name, group: c.group, label: c.label, seconds: c.duration, loop: c.loop, speed: c.speed ?? 0, heading: c.heading ?? 0, turn: c.turn ?? 0, marks: (c.marks ?? []).map((m) => ({ kind: m.kind, bone: m.bone, at: m.t })), from: c.from ?? '', into: c.into ?? '', holds: !!c.holds, gesture: c.gesture ?? '' }; });
 }
 /** The expressions a face can wear, by name. */
 export function expressions(): string[] {
@@ -190,6 +202,8 @@ export interface Mark {
   /** The bone that does it. */
   bone: string;
   clip: string;
+  /** Where in the clip it lies, in seconds. */
+  at: number;
 }
 /** Where a thing the outfit keeps is now. */
 export interface Placed {
@@ -212,6 +226,11 @@ export interface Pose {
   hips: [number, number, number];
 }
 
+/** Refuses what is no part of the body for a gesture. */
+function partly(part?: string): void {
+  if (part !== undefined && !['L', 'R', 'both', 'head', 'upper'].includes(part)) throw new Error(`a gesture takes "L", "R", "both", "head" or "upper" of the body, not "${part}"`);
+}
+
 const _m = new Matrix4(), _v = new Vector3();
 const rows = (e: ArrayLike<number>, out: Float32Array, o: number): void => { for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) out[o + r * 4 + c] = e[c * 4 + r]; };
 
@@ -225,7 +244,7 @@ export class Figure {
   constructor(kept: Uint8Array, seed: number = 1) {
     this.who = Flexoid.fromGameData(unpackGame(kept));
     this.who.seed = seed;
-    this.who.onMark = (m, clip) => { this.passed.push({ kind: m.kind, bone: m.bone, clip }); };
+    this.who.onMark = (m, clip) => { this.passed.push({ kind: m.kind, bone: m.bone, clip, at: m.t }); };
     let head: Mesh | null = null;
     this.who.object.traverse((o: Object3D) => { const m = o as Mesh; if (m.isMesh && m.morphTargetInfluences && !head) head = m; });
     this.head = head;
@@ -239,11 +258,13 @@ export class Figure {
   /** Lay a clip's arms over what plays: a wave while it walks. */
   gesture(clip: string, how: Gesturing = {}): void {
     if (!Object.hasOwn(CLIP_INFO, clip)) throw new Error(`there is no clip "${clip}"`);
+    partly(how.part);
     this.who.gesture(clip as ClipName, how);
   }
-  /** Let the gesture go. */
-  letGo(): void {
-    this.who.gesture(null);
+  /** Let the gestures go: all of them, or those that have something of a part of the body. */
+  letGo(part?: Gesturing['part']): void {
+    partly(part);
+    this.who.gesture(null, { part });
   }
   /** Everything stops, and it stands as it was made. */
   stop(): void {
@@ -252,6 +273,21 @@ export class Figure {
   /** How many seconds into its clip it is. */
   time(): number {
     return this.who.clipTime;
+  }
+  /** The clip that plays, or the gestures, at another speed from where they are. */
+  pace(speed: number): boolean {
+    return this.who.pace(speed);
+  }
+  paceGesture(speed: number, part?: Gesturing['part']): boolean {
+    partly(part);
+    return this.who.paceGesture(speed, part);
+  }
+  /** The clip stays as it is, from now on or from the moment it comes to `at`, until `resume`. */
+  pause(at?: number): boolean {
+    return this.who.pause(at);
+  }
+  resume(): boolean {
+    return this.who.resume();
   }
   /** Wear an expression whatever plays, so much of it (0 to 1), and with the body too if `body`. */
   express(face: string, amount: number = 1, body: boolean = false): void {

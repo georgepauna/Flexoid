@@ -1027,7 +1027,7 @@ export class Performer {
   }
 
   /**
-   * Play a clip out with the whole body, and go back to the stance when it is done; a clip that ends in another
+   * Play a clip out with the whole body, and go back to the stance when it is done; a clip that ends in another than it began in
    * (`CLIP_INFO[name].into`: a draw into its guard) goes on into that and stays in it until told something else. `hold` stays in the clip's last pose.
    * A clip that loops (`CLIP_INFO[name].loop`: `Wave`, `Talk`, `Write`) is not played out: it becomes the stance
    * (`stand`, the other way round with `mirror`), `null` is given back and `then` is never called. `loop: false` plays it once round as any other clip.
@@ -2054,12 +2054,14 @@ export class Performer {
     } else if (this.state === 'acting' && this.part) {
       // (baked again for new proportions, the clip goes on in another action)
       const p = this.part, a = (p.action = this.flexoid.renewed(p.action));
-      if (a.paused || a.time >= a.getClip().duration - 1e-3) {
-        const into = CLIP_INFO[p.name].into as ClipName | undefined;
+      // (one that is told to wait somewhere, `Flexoid.pause`, is not over, wherever that is)
+      if (!this.flexoid.staying && (a.paused || a.time >= a.getClip().duration - 1e-3)) {
+        const { from, into, holds } = CLIP_INFO[p.name];
         this.part = null;
         this.state = 'still';
-        if (into && CLIP_INFO[into]) this.clip(into, { fade: 0.1 });
-        else if (!p.hold && !CLIP_INFO[p.name].holds) this.rest(0.3);
+        // (one that ends where it began, a blow out of the guard, changes nothing of how it stood)
+        if (into && into !== from && !holds) this.clip(into as ClipName, { fade: 0.1 });
+        else if (!p.hold && !holds) this.rest(0.3);
         this.finish();
       }
     }

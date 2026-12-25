@@ -629,7 +629,7 @@ class Performer : public std::enable_shared_from_this<Performer> {
   Performer& stand(const ClipName& name, const StandOptions& opts = {});
 
   /**
-   * Play a clip out with the whole body, and go back to the stance when it is done; a clip that ends in another
+   * Play a clip out with the whole body, and go back to the stance when it is done; a clip that ends in another than it began in
    * (`ClipInfo::into`: a draw into its guard) goes on into that and stays in it until told something else. `hold` stays in the clip's last pose.
    * A clip that loops (`ClipInfo::loop`: `Wave`, `Talk`, `Write`) is not played out: it becomes the stance
    * (`stand`, the other way round with `mirror`), null is given back and `then` is never called. `loop = false` plays it once round as any other clip.

@@ -252,6 +252,7 @@ ActionPtr Flexoid::mix(const List<MixPart>& parts, double fade) {
   }
   mixed = list;
   action = lead->action;
+  stays.reset();
   if (!current || current->name != lead->name || current->opts.mirror != lead->mirror) {
     current = Current{lead->name, {}};
     current->opts.mirror = lead->mirror;
@@ -289,6 +290,7 @@ ActionPtr Flexoid::gesture(const Str& name, const GestureOptions& opts) {
 void Flexoid::letGo(const GestureOptions& opts) {
   if (layer) layer->stop(opts.fade, opts.part);
 }
+bool Flexoid::paceGesture(double speed, const Str& part) { return layer && layer->pace(speed, part); }
 
 Opt<Str> Flexoid::playing() const { return current ? Opt<Str>(current->name) : std::nullopt; }
 Opt<Str> Flexoid::gesturing() const {
@@ -336,6 +338,7 @@ void Flexoid::update(double dt) {
       a.setEffectiveWeight(w * m.weight);
     }
   }
+  stay(dt);
   mixer.update(dt);
   limber(dt);
   // the face is the gesture's while one is laid over, else the clip's
@@ -368,13 +371,16 @@ bool Flexoid::playsOne(bool toEye) const {
 
 /** Proportions changed: what plays, and a gesture laid over it, is baked again for the new skeleton and goes on from where it was. */
 void Flexoid::rebake() {
-  struct Over { Laid of; double time; ActionPtr was; };
+  struct Over { Laid of; double time, speed; ActionPtr was; };
   List<Over> overs;
-  if (layer) for (const auto& l : layer->all()) for (const Laid& o : laid) if (o.clip == l.clip) overs.push_back({o, l.action->time, l.action});
+  if (layer) for (const auto& l : layer->all()) for (const Laid& o : laid) if (o.clip == l.clip) overs.push_back({o, l.action->time, l.action->timeScale, l.action});
   const Opt<Current> base = current;
   const ActionPtr was = action;
   if (!base && overs.empty()) return;
+  // (at the speed it has come to since it was asked for, and paused where it was)
   const double t = action ? action->time : 0;
+  const Opt<double> speed = timed() ? Opt<double>(timed()->timeScale) : std::nullopt;
+  const Opt<Stays> stood = stays;
   mixed.clear();
   if (layer) layer->stop(0);
   mixer.stopAllAction();
@@ -390,15 +396,17 @@ void Flexoid::rebake() {
   if (base) {
     PlayOptions o = base->opts;
     o.fade = 0;
+    if (speed) o.speed = speed;
     const ActionPtr a = play(base->name, o);
     current->opts = o;
     a->time = min(t, a->getClip()->duration);
+    if (stood) stays = Stays{stood->at, false};
     if (was && was != a) renew(was, a);
   }
   laid.clear();
   for (const Over& over : overs) {
     GestureOptions o = over.of.opts;
-    o.fade = 0;
+    o.fade = 0, o.speed = over.speed;
     const ActionPtr a = gesture(over.of.name, o);
     a->time = over.time;
     if (over.was != a) renew(over.was, a);

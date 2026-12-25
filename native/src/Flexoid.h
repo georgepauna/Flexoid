@@ -345,6 +345,8 @@ class Flexoid : public Figure {
   ActionPtr gesture(const Str& name, const GestureOptions& opts = {});
   /** `gesture(null)` in TypeScript: only `fade` and `part` say anything. */
   void letGo(const GestureOptions& opts = {});
+  /** The gestures that play go on at another speed from where they are, as `pace` has the clip do; with a `part`, those that have something of it. False where there is none. */
+  bool paceGesture(double speed, const Str& part = {});
   /** The clip the whole body plays (a one-shot that has run out is still it, held at its end). */
   Opt<Str> playing() const;
   /** How many seconds into it that clip is (in a loop, into this round of it); 0 where none plays. */
@@ -523,6 +525,8 @@ class Flexoid : public Figure {
   bool stale = false;
   List<Later<bool>> waiting;
   List<Mixed> mixed;
+  /** (the clips of a mix are where whoever mixes them has them) */
+  AnimationAction* timed() const override { return mixed.empty() ? action.get() : nullptr; }
   /** By the action that was, the one that plays on for it. */
   List<std::pair<std::weak_ptr<AnimationAction>, ActionPtr>> renewals;
   /** What is done later asks this whether the character is still there. */

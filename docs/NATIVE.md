@@ -222,6 +222,7 @@ for (;;) {
 - `make` takes a quarter to two thirds of a second: a thread of its own, as many at once as there are. What comes back is plain data, of no thread. (`flexoid::leave()` is of the version before, where each thread had a library to itself: it does nothing any more.)
 - `Person.levels` has the meshes packed for the card (`native/src/tight.cpp` says how: 32 bytes a vertex, as above) and the pictures as plain pixels.
 - A `Figure` is made from `Person.kept`, a few kilobytes without meshes, on whichever thread it is to live. It plays, gestures, looks, speaks and takes its things in hand. Its `seed` is what its blinks and glances come of, so that a scene goes the same way every time.
+- `clips()` says of every clip what a game has to know before it plays: its marks with their times, which clip's pose it begins and ends in, whether it stays in its last one, and what of it is laid over a gait. `Figure::pace` and `pause` fit a clip that plays to the time the game's rules have for it; every `Mark` that comes back from `update` says its own time in the clip, so how late the frame was is known (`tests/timing.test.ts`).
 
 `native/test/door.ts` and `door.cpp` put four people and their figures through the same things on both sides (`npm run native -- door`).
 

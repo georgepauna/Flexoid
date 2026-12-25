@@ -62,6 +62,7 @@ void PlayFigure::update(double dt) {
   const ActionPtr playing = action;
   const double from = playing ? playing->time : 0;
   cross(dt);
+  stay(dt);
   mixer.update(dt);
   limber(dt);
   look(dt, playing.get());

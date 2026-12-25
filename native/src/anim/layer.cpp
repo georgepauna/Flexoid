@@ -157,6 +157,7 @@ Gestures::ActionPtr Gestures::play(const ClipPtr& clip, const GestureOptions& op
     if (a) layer->arms = mixer.clipAction(a);
     if (h) layer->head = mixer.clipAction(h);
     layer->clip = clip, layer->part = part;
+    if (clip->userData) for (const ClipMark& m : clip->userData->marks) if (includes(PARTS().of(part), boneName(m.bone))) layer->last = max(layer->last, m.t);
     // (a clip with nothing of the part in it is played whole, as it always was)
     layer->action = layer->arms ? layer->arms : layer->head ? layer->head : mixer.clipAction(upperBody(clip, part));
     if (!layer->arms && !layer->head) layer->arms = layer->action;
@@ -179,9 +180,25 @@ Gestures::ActionPtr Gestures::play(const ClipPtr& clip, const GestureOptions& op
   return layer->action;
 }
 
+namespace {
+/** Whether a gesture has something of a part of the body; any has, where none is named. */
+bool has(const GesturePart& of, const GesturePart& part) { return part.empty() || of == part || gesturesClash(of, part); }
+}  // namespace
+
+bool Gestures::pace(double speed, const GesturePart& part) {
+  if (!(speed >= 0 && speed < INF)) throw Refused("a gesture goes at a speed of 0 or more, not " + text(speed));
+  bool any = false;
+  for (const auto& l : layers) {
+    if (l->out || !has(l->part, part)) continue;
+    any = true;
+    for (const ActionPtr& h : {l->arms, l->head}) if (h) h->timeScale = speed;
+  }
+  return any;
+}
+
 void Gestures::stop(Opt<double> fade, const GesturePart& part) {
   for (const auto& l : layers) {
-    if (!part.empty() && l->part != part && !gesturesClash(l->part, part)) continue;
+    if (!has(l->part, part)) continue;
     if (fade) l->fade = *fade;
     // (one that is held goes on from where it was held, and lets go as it ends)
     if (l->hold && !l->out && !(fade && *fade == 0)) {
@@ -197,12 +214,12 @@ void Gestures::update(double dt) {
     AnimationAction& a = *l->action;
     // the head keeps time with the arms, wherever a caller has put them
     if (l->head && l->head != l->action) l->head->time = a.time;
-    // (one that is held stays where it is held, until it is let go)
-    if (l->hold && a.time >= *l->hold) {
+    // (one that is held comes to that moment and no further, until it is let go: a mark right behind it would be told twice)
+    if (l->hold && a.time + dt * mixer.timeScale * a.timeScale >= *l->hold) {
       for (const ActionPtr& h : {l->arms, l->head}) if (h) h->time = *l->hold, h->paused = true;
     }
-    // a gesture that ends starts to let go in time to be gone as it does
-    else if (!l->out && a.loop == LoopOnce && a.time >= l->clip->duration - l->fade * abs(a.timeScale)) l->out = true;
+    // a gesture that ends starts to let go in time to be gone as it does, or, played fast, once its last mark is told: it is then gone a little after
+    else if (!l->out && a.loop == LoopOnce && a.time >= max(l->clip->duration - l->fade * abs(a.timeScale), l->last)) l->out = true;
   }
   // one head: the last gesture that has one and is not letting go
   std::shared_ptr<Layer> owner;

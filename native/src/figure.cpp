@@ -143,7 +143,34 @@ ActionPtr Figure::start(const ClipPtr& clip, bool loop, const StartOptions& opts
   }
   next->play();
   action = next;
+  stays.reset();
   return next;
+}
+bool Figure::pace(double speed) {
+  if (!(speed >= 0 && speed < INF)) throw Refused("a clip goes at a speed of 0 or more, not " + text(speed));
+  AnimationAction* a = timed();
+  if (a) a->timeScale = speed;
+  return a;
+}
+bool Figure::pause(const Opt<double>& at) {
+  const AnimationAction* a = timed();
+  if (!a) return false;
+  const double to = at ? max(0, min(*at, a->getClip()->duration)) : a->time;
+  stays = Stays{a->loop == LoopOnce ? max(to, a->time) : to, false};
+  return true;
+}
+bool Figure::resume() {
+  const Opt<Stays> was = std::exchange(stays, {});
+  if (was && was->there && action) action->paused = false;
+  return was.has_value();
+}
+void Figure::stay(double dt) {
+  // (a one-shot that has run out stands still by itself)
+  if (!stays || stays->there || !action || action->paused) return;
+  AnimationAction& a = *action;
+  const double to = a.time + dt * mixer.timeScale * a.timeScale, round = stays->at < a.time ? a.getClip()->duration : 0;
+  if (to < stays->at + round) return;
+  a.time = stays->at, a.paused = true, stays->there = true;
 }
 
 void Figure::cross(double dt) {
@@ -209,6 +236,7 @@ void Figure::stop() {
   mixer.stopAllAction();
   blend.clear();
   action.reset();
+  stays.reset();
   resetPose();
 }
 

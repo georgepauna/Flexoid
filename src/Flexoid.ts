@@ -22,7 +22,7 @@ import { shadeFrom, shadeOcclusion } from './core/occlusion';
 import { skyShade } from './core/sky';
 import { actingHand, ARMED, bakeClip, CLIP_INFO, ClipContacts, ClipInfo, ClipName, hangs, isHanded, itemHand, mouthHand, placesOf, swings, Workplace } from './anim/clips';
 import { type ClipPlace, type ClipToss, type ClipWhirl, type GunWork, whirlAt } from './anim/gait';
-import { gestureBones, GestureOptions, Gestures, halvesOf } from './anim/layer';
+import { gestureBones, GestureOptions, type GesturePart, Gestures, halvesOf } from './anim/layer';
 import { ClipSource, fitClip } from './anim/fit';
 import { Hand, handSize, hangPlumb, HoldOptions } from './hold';
 import { getProp, GunId, makeProp, PropId, propFingers, propSpots } from './props';
@@ -708,10 +708,15 @@ export class Flexoid extends Figure<ClipName> {
     }
     this.mixed = list;
     this.action = lead.action;
+    this.stays = null;
     if (this.current?.name !== lead.name || this.current.opts.mirror !== lead.mirror) this.current = { name: lead.name, opts: { mirror: lead.mirror } };
     return lead.action;
   }
   private mixed: Mixed[] | null = null;
+  /** (the clips of a mix are where whoever mixes them has them) */
+  protected override get timed(): AnimationAction | null {
+    return this.mixed ? null : this.action;
+  }
   /** A mix is over: each of it goes on by itself, with what it had of the body, for whatever comes next to send out. Says whether there was one. */
   private unmix(): boolean {
     const mixed = this.mixed;
@@ -742,6 +747,11 @@ export class Flexoid extends Figure<ClipName> {
     const action = this.layer.play(clip, opts);
     this.renewals.delete(action);
     return action;
+  }
+
+  /** The gestures that play go on at another speed from where they are, as `pace` has the clip do; with a `part`, those that have something of it. False where there is none. */
+  paceGesture(speed: number, part?: GesturePart): boolean {
+    return !!this.layer?.pace(speed, part);
   }
 
   /** The clip the whole body plays (a one-shot that has run out is still it, held at its end). */
@@ -794,6 +804,7 @@ export class Flexoid extends Figure<ClipName> {
         a.setEffectiveWeight(w * m.weight);
       }
     }
+    this.stay(dt);
     this.mixer.update(dt);
     this.limber(dt);
     // the face is the gesture's while one is laid over, else the clip's
@@ -1291,10 +1302,11 @@ export class Flexoid extends Figure<ClipName> {
 
   /** Proportions changed: what plays, and a gesture laid over it, is baked again for the new skeleton and goes on from where it was. */
   private rebake(): void {
-    const overs = (this.layer?.all ?? []).flatMap((l) => ((o) => (o ? [{ ...o, time: l.action.time, was: l.action }] : []))(this.laid.get(l.clip)));
+    const overs = (this.layer?.all ?? []).flatMap((l) => ((o) => (o ? [{ ...o, time: l.action.time, speed: l.action.timeScale, was: l.action }] : []))(this.laid.get(l.clip)));
     const base = this.current, was = this.action;
     if (!base && !overs.length) return;
-    const t = this.action ? this.action.time : 0;
+    // (at the speed it has come to since it was asked for, and paused where it was)
+    const t = this.action ? this.action.time : 0, speed = this.timed?.timeScale, stays = this.stays;
     this.mixed = null;
     this.layer?.stop(0);
     this.mixer.stopAllAction();
@@ -1308,13 +1320,14 @@ export class Flexoid extends Figure<ClipName> {
     }
     this.action = null;
     if (base) {
-      const a = this.play(base.name, { ...base.opts, fade: 0 });
+      const a = this.play(base.name, { ...base.opts, ...(speed !== undefined ? { speed } : {}), fade: 0 });
       a.time = Math.min(t, a.getClip().duration);
+      if (stays) this.stays = { at: stays.at, there: false };
       if (was && was !== a) this.renewals.set(was, a);
     }
     this.laid.clear();
     for (const over of overs) {
-      const a = this.gesture(over.name, { ...over.opts, fade: 0 })!;
+      const a = this.gesture(over.name, { ...over.opts, speed: over.speed, fade: 0 })!;
       a.time = over.time;
       if (over.was !== a) this.renewals.set(over.was, a);
     }

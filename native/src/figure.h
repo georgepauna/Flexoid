@@ -159,6 +159,23 @@ class Figure {
   /** The shoulders' own bones go with the arms, whatever turned those (`TURN_BONES`): `update` does this, and whoever turns an arm after it does it again. */
   void turnShoulders();
 
+  /**
+   * The clip that plays goes on at another speed from where it is (1 as it was drawn, 0 standing still), without beginning
+   * again: a wind-up fitted to the time a game has for it, and what comes after the blow to another. False where none plays.
+   */
+  bool pace(double speed);
+  /**
+   * The clip that plays stays as it is until `resume`: from now on, or from the moment it comes to `at` seconds (a one-shot
+   * that is past it already stays where it is, a loop goes round to it). It comes there to the moment, however long the
+   * steps are, so a mark that lies behind it is not told before it goes on; one that lies right there is told as it
+   * arrives. What is laid over it goes on, and so does a cross-fade. False where none plays.
+   */
+  bool pause(const Opt<double>& at = {});
+  /** Whether what plays stands where `pause` has it, for `resume` to let it go on. */
+  bool staying() const { return stays && stays->there; }
+  /** What was paused goes on from where it stays. False where nothing was. */
+  bool resume();
+
   /** Stop all that plays, and back to the T-pose. */
   virtual void stop();
   /** Back to the T-pose. */
@@ -307,6 +324,13 @@ class Figure {
   virtual void settle(bool newRig) {}
   /** Begin a clip in place of what plays, over `fade` seconds. `apart`: what played was several clips, each of which has said what it has of the body. */
   ActionPtr start(const ClipPtr& clip, bool loop, const StartOptions& opts, bool apart = false);
+  /** What plays, where its time is the figure's own to keep. */
+  virtual AnimationAction* timed() const { return action.get(); }
+  /** Where the clip that plays is to stay, and whether it has come there. */
+  struct Stays { double at = 0; bool there = false; };
+  Opt<Stays> stays;
+  /** Before the mixer's step: a clip that is to stay somewhere goes no further than there. */
+  void stay(double dt);
   /** Clips on their way in and out, a frame further. */
   void cross(double dt);
   /** After the clips: body language over them, then the hands on what they hold. */

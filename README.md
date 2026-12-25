@@ -1270,6 +1270,22 @@ for (const mark of marksPassed(action.getClip(), before, action.time)) play(mark
 
 The page shows each moment as the clip goes through it (*Display*, *Moments of the clips*). `marksPassed` gives the marks after the first time up to and including the second, and follows a loop round: a mark belongs to the step that arrives at it, which is the frame that shows it, also where fixed steps add up a hair short of it or a file has rounded its times. Only a mark at the very start belongs to the step that begins there. Times are seconds into the clip, whatever speed it plays at. The clips without marks are the ones in which nothing lands, arrives or lets go (`Idle`, `Talk`, `Guard`, `Block` …) and the ones with no floor under them (`Swim`, `Tread`, `Fly`, `Fall`, `Hang`, `Crawl`).
 
+### A clip fitted to the game's own timing
+
+In many games the rules say when a blow lands, and the figure shows it. The clip is then fitted to them: its wind-up is played in the time the ability has for one, and what comes after the blow in the time that is left.
+
+```ts
+const { duration, marks } = CLIP_INFO.Attack, blow = marks.find((m) => m.kind === 'strike').t;   // 0.54
+f.play('Attack', { speed: blow / windUp });      // the blow falls `windUp` seconds from now
+f.onMark = (mark) => { if (mark.kind === 'strike') f.pace((duration - blow) / recovery); };
+```
+
+- `f.pace(speed)` has what plays go on at another speed from where it is, without beginning again and without a new cross-fade. `f.paceGesture(speed, part)` does it to a gesture.
+- `f.pause()` keeps what plays as it is until `f.resume()`, `f.pause(0.5)` from the moment it comes to half a second: an arm held back for as long as the rules want. It comes to exactly there however long the frames are, so a mark behind it is told only once the clip goes on. A face goes on blinking, and a gesture laid over the clip goes on.
+- `CLIP_INFO[name].from` and `into` name the clip whose pose it begins in and the one whose pose it ends in, and `holds` says that it stays in its last pose: `Punch`, `Parry` and `Uppercut` begin and end in `Guard`, `DrawSword` ends in it, `GetUp` begins as `Knockdown` ends. Without them it begins and ends standing easy. Two clips that have a pose in common follow each other without a jump.
+
+A performer in a scene (`Cast`) who draws goes on into the guard and stays there; one whose clip ends as it began goes back to the stance they were in.
+
 ### Somewhere to sit
 
 `Sit`, `Drive`, `Ride`, `SitGround` and `SitFloorCross` put the body on something the game brings: a chair, a driving seat, a mount, the floor, `DriveCart` on the box of a cart, `RidePillion` on a mount behind who rides it, `Write` on a chair at a desk and `Row` on the thwart of a boat (the seat 0.41 m up for the usual body, a rowlock 0.72 m to each side and 0.72 m up) and `Milk` on a low stool (0.33 m up), and `Cycle` on the saddle of the `bicycle` in its hands. `SitDown` and `StandUp` are the way onto a chair and off it: the first begins and the second ends standing over the feet, a step ahead of where `Sit` has the body (`performer.sit(seat)` and `rise()` under [Acting in a scene](#acting-in-a-scene) do the walking up to it, the turn and that step). `CLIP_INFO[name].seat` says what each was drawn for, and `f.contacts(name)` where this body touches it, in metres in the character's own space (x to its left, y up, z ahead, from the spot of floor it stands on):
@@ -1328,7 +1344,7 @@ f.gesture(null);                      // until it is told to end
 | `'head'` | the neck and the head | `Nod` `ShakeHead` |
 | `'upper'` | both arms, the neck and the head, and the spine and the chest with them | `DrawSword` `SheatheSword` `DrawDagger` `SheatheDagger` `DrawPistol` `HolsterPistol` `DrawBack` `SheatheBack`, `BeltTake` `BeltPut`, `SlateTake` `SlatePut`, `Spyglass` `ReadGauge` `Swig` `Examine` `Binoculars` `ReadCompass`, `AimGun` `FireGun` `ThrowGun` `RadioGun`, and the fourteen clips into a pocket, a pouch or a bag |
 
-The options are `fade` (seconds to come in and to go out, 0.25), `loop`, `speed`, `part` (`'L'`, `'R'`, `'both'`, `'head'` or `'upper'`, to lay any clip over, or another part of these) and `hold` (seconds into a clip that plays once at which it stays as it is: a salute kept up, a hand held out, until `f.gesture(null)`, from where it plays out). A gesture that does not loop starts to let go a fade before its end and is gone as it ends; `f.gesturing` names the one in place (the newest), `f.gestures` all of them.
+The options are `fade` (seconds to come in and to go out, 0.25), `loop`, `speed`, `part` (`'L'`, `'R'`, `'both'`, `'head'` or `'upper'`, to lay any clip over, or another part of these) and `hold` (seconds into a clip that plays once at which it stays as it is: a salute kept up, a hand held out, until `f.gesture(null)`, from where it plays out). A gesture that does not loop starts to let go a fade before its end and is gone as it ends (or, played fast, a little after: never before the last of its moments); `f.gesturing` names the one in place (the newest), `f.gestures` all of them.
 
 Several go together where each has an arm of its own: a phone in one hand and a wave with the other, a nod or a shake of the head over either. One that wants an arm that is taken sends the gesture that has it away (`gesturesClash(a, b)` says which parts do), and the head goes with the one that came last and back to the one before when that ends. `f.gesture(null, { part: 'R' })` ends only what has the right arm.
 

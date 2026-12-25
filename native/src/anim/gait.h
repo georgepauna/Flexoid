@@ -275,7 +275,7 @@ struct ClipInfo {
    * what kinds of thing. The hand finds the place on each body; the baked clip says which place it was given (`BakedClip.carry`).
    */
   Opt<ClipCarry> carry{};
-  /** The clip it leaves from and the one it ends in, pose for pose: a draw ends where `Guard` begins. Left out (empty): standing easy, as every one-shot starts and ends. */
+  /** The clip whose pose it begins in and the one whose pose it ends in: a draw ends in `Guard`, a parry begins in it too. The pose of a clip is its first, of one that `holds` its last. Which clip may follow which without a jump, then. Left out (empty): standing easy, as every one-shot starts and ends. */
   Str from{}, into{};
   /** A gait whose stride follows the body (`Manner`): the old and the heavy step shorter. `speed` here is that of a grown body in its prime; on a baked clip it is this body's. */
   bool paced = false;

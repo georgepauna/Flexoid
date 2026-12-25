@@ -37,7 +37,9 @@ const AREAS = [
   [/^src\/parts\/(pockets|things)\.ts$|^src\/carry\.ts$|^src\/anim\/(carry|handle|pockets)\.ts$/, ['carry']],
   [/^tests\/wardrobekit\.ts$/, WARDROBE],
   [/^tests\/words\.json$/, ['worlds']],
-  // (what the C++ makes is held to Node by `npm run native`, no test reads that; what is tested is that nothing of src is missing there)
+  // (the twin of a C++ game's door in TypeScript, `native/test/flexoid.ts`, is read by the one test of what a game asks of it)
+  [/^native\/test\/flexoid\.ts$|^src\/anim\/(gait|clips|combat|soldier|downed|view|chores|story)\.ts$|^src\/play\.ts$/, ['timing']],
+  // (what the C++ makes is held to Node by `npm run native`, no other test reads that; what is tested is that nothing of src is missing there)
   [/^native\/(js|vulkan|include|test|CMakeLists|port)|^native\/src\/(test\/|WRITING)|^scripts\/native\.ts$|^scripts\/dev\/(fingerprints|prints|hash)\.ts$|^scripts\/dev\/pow\.mjs$/, []],
   [/^src\/.*\.ts$|^native\/(src\/|order\.ts)|^tests\/fingerprints\//, ['native']],
   [/^src\/host\.ts$/, ['play', 'game', 'face', 'catalogue: look']],
@@ -76,7 +78,7 @@ const AREAS = [
   [/^src\/anim\/face\.ts$/, ['face']],
   [/^src\/anim\/respond\.ts$/, ['animation: what a clip brings about in someone else']],
   [/^src\/anim\/weight\.ts$/, ['animation: a body with weight']],
-  [/^src\/anim\/layer\.ts$/, ['animation: gestures over a gait', 'animation: several gestures at once', 'animation: clips asked for one right after the other']],
+  [/^src\/anim\/layer\.ts$/, ['timing', 'animation: gestures over a gait', 'animation: several gestures at once', 'animation: clips asked for one right after the other']],
   [/^src\/anim\/reach\.ts$/, ['animation: a hand taken to a point', 'limits', 'perform: an arm that reaches as an arm does', 'world']],
   [/^src\/anim\/limits\.ts$/, ['limits', 'perform: an arm that reaches as an arm does']],
   [/^src\/locomotion\.ts$/, ['animation: getting about', 'world', 'perform: a flexoid with nothing under it']],

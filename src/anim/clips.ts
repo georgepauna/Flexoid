@@ -949,6 +949,34 @@ const GESTURES: [ClipName, GesturePart][] = [
   ...over('head', 'Nod', 'ShakeHead'),
 ];
 for (const [name, part] of GESTURES) DEFS[name].gesture = part;
+
+/**
+ * The poses that clips have in common (`ClipInfo.from`, `into`), where the clip does not say it of itself: which begin and end in one (a
+ * blow out of the guard and back to it), which end in it and which begin in it. tests/timing.test.ts holds every one to a few degrees.
+ */
+const JOINS: Partial<Record<ClipName, { both?: ClipName[]; into?: ClipName[]; from?: ClipName[] }>> = {
+  Guard: { both: ['Punch', 'Parry', 'Uppercut'] },
+  ShieldGuard: { both: ['ShieldBlock', 'ShieldBash'] },
+  SpearGuard: { both: ['SpearThrust'] },
+  AimPistol: { both: ['FirePistol', 'ReloadPistol'] },
+  AimRifle: { both: ['Rack', 'Reload'] },
+  AimGun: { both: ['ThrowGun', 'KickDoor'] },
+  AimProne: { into: ['DropProne'], from: ['RiseProne'] },
+  DownAim: { both: ['DownFire'], into: ['DownFall'], from: ['DownRise', 'ReviveTake'] },
+  Knockdown: { from: ['GetUp'] },
+  Sleep: { from: ['Wake'] },
+  CarryShoulder: { into: ['ShoulderSack'], from: ['SetDownSack'] },
+  CarryHung: { into: ['TakeUpPail'], from: ['SetDownPail'] },
+  ViewIdle: { both: ['ViewFire', 'ViewRack', 'ViewReload', 'ViewReloadEmpty', 'ViewMelee', 'ViewThrow'], into: ['ViewRaise', 'ViewUnaim', 'ViewSprintOut', 'ViewShellOut'], from: ['ViewLower', 'ViewAim', 'ViewSprintIn', 'ViewShellIn'] },
+  ViewAim: { both: ['ViewFireAim', 'ViewRackAim'], from: ['ViewUnaim'] },
+  ViewLower: { from: ['ViewRaise'] },
+  ViewShell: { into: ['ViewShellIn'], from: ['ViewShellOut'] },
+  ViewSprint: { into: ['ViewSprintIn'], from: ['ViewSprintOut'] },
+};
+for (const [pose, { both = [], into = [], from = [] }] of Object.entries(JOINS)) {
+  for (const name of [...both, ...into]) DEFS[name].into = pose;
+  for (const name of [...both, ...from]) DEFS[name].from = pose;
+}
 // and what each asks of the face (face.ts), at the clip's own moments
 for (const name of Object.keys(DEFS)) DEFS[name].face = clipFace(name as ClipName, DEFS[name]);
 

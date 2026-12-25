@@ -170,7 +170,16 @@ Answer<std::vector<std::string>> themes();
 
 // ---- what there is to play, and the order of things --------------------------------------------------------------------
 
-/** A clip of the library's: what it is called, how long it is, and how the figure is to be moved while it plays. */
+/** A moment of a clip, known beforehand: a foot that comes down ("step"), a blow that lands ("strike"), what is let fly ("launch"). `Figure::update` gives a `Mark` as it is passed. */
+struct Moment {
+  std::string kind;
+  /** The bone that does it: for a weapon or a tool the hand that holds it. */
+  std::string bone;
+  /** Seconds into the clip. */
+  double at = 0;
+};
+
+/** A clip of the library's: what it is called, how long it is, what happens in it when, what goes before and after it, and how the figure is to be moved while it plays. */
 struct ClipOf {
   std::string name;
   /** What kind of thing is done in it (`Move`, `Talk`), and what it is called for people. */
@@ -183,6 +192,15 @@ struct ClipOf {
   double heading = 0;
   /** Degrees to turn the figure over the whole of the clip, to the left. */
   double turn = 0;
+  /** Its moments, in order, of the clip as it was drawn: played the other way round, what the left does the right does, at the same times. */
+  std::vector<Moment> marks;
+  /** The clip whose pose it begins in and the one whose pose it ends in; empty where that is standing easy. The pose of a clip is its first, of one that `holds` its last: `Parry` begins and ends in `Guard`, `GetUp` begins as `Knockdown` ends. */
+  std::string from;
+  std::string into;
+  /** Whether a clip that does not go round ends in a pose to be held (lying dead) and not back on its feet. */
+  bool holds = false;
+  /** What of the body `Figure::gesture` takes of it by itself ("L", "R", "both", "head", "upper"), for a clip that reads well over a gait; empty for one that is meant for the whole body. */
+  std::string gesture;
 };
 Answer<std::vector<ClipOf>> clips();
 /** The expressions a face can wear, by name. */
@@ -215,7 +233,7 @@ struct Gesturing {
   std::optional<double> speed;
   /** What of the body it takes: an arm ("L", "R"), "both" of them, the "head" alone, or everything above the hips ("upper"). As the clip says, unless given, or both arms and the head. */
   std::optional<std::string> part;
-  /** Seconds into it at which it stays until it is let go. */
+  /** Seconds into it at which it stays until it is let go; then it plays on from there. */
   std::optional<double> hold;
   std::optional<bool> mirror;
 };
@@ -226,6 +244,8 @@ struct Mark {
   /** The bone that does it. */
   std::string bone;
   std::string clip;
+  /** Where in the clip it lies, in seconds: `Figure::time` less this is how long ago it was, at the clip's own speed. */
+  double at = 0;
 };
 
 /** Where a thing the outfit keeps is now. */
@@ -268,12 +288,30 @@ class Figure {
   Answer<double> play(const std::string& clip, const Playing& how = {}) const;
   /** Lay a clip's arms over what plays: a wave while it walks. */
   Answer<bool> gesture(const std::string& clip, const Gesturing& how = {}) const;
-  /** Let the gesture go. */
-  Answer<bool> letGo() const;
+  /** Let the gestures go: all of them, or those that have something of a part of the body (`Gesturing::part`). */
+  Answer<bool> letGo(const std::string& part = "") const;
   /** Everything stops, and it stands as it was made. */
   Answer<bool> stop() const;
   /** How many seconds into its clip it is. */
   Answer<double> time() const;
+
+  /**
+   * The clip that plays goes on at another speed from where it is, with nothing begun again: a blow at `b` seconds of a
+   * clip of `l` falls `w` seconds from now at the speed `b / w`, and what comes after it takes `r` at `(l - b) / r`. 0 has it
+   * stand still. Whether a clip plays.
+   */
+  Answer<bool> pace(double speed) const;
+  /** The same for the gestures: for all of them, or for those that have something of a part of the body. Whether there is one. */
+  Answer<bool> paceGesture(double speed, const std::string& part = "") const;
+  /**
+   * The clip stays as it is until `resume`: from now on, or from the moment it comes to `at` seconds: an arm drawn back that
+   * waits. It comes there to the moment, however long the steps are; a mark that lies behind it is told when it has gone on,
+   * one right there as it arrives. One that is past `at` already stays where it is, and one that goes round comes round to
+   * it. The face, the gestures and a cross-fade go on meanwhile. Whether a clip plays.
+   */
+  Answer<bool> pause(const std::optional<double>& at = {}) const;
+  /** What was paused goes on from there. Whether something was. */
+  Answer<bool> resume() const;
 
   /** Wear an expression whatever plays, so much of it (0 to 1), and with the body too if `body`. */
   Answer<bool> express(const std::string& face, double amount = 1, bool body = false) const;
@@ -317,6 +355,7 @@ std::string json(const Thing& o);
 std::string json(const Level& o);
 std::string json(const Person& o);
 std::string json(const Chance& o);
+std::string json(const Moment& o);
 std::string json(const ClipOf& o);
 std::string json(const Playing& o);
 std::string json(const Gesturing& o);
@@ -330,6 +369,7 @@ bool read(const std::string& text, Thing& o);
 bool read(const std::string& text, Level& o);
 bool read(const std::string& text, Person& o);
 bool read(const std::string& text, Chance& o);
+bool read(const std::string& text, Moment& o);
 bool read(const std::string& text, ClipOf& o);
 bool read(const std::string& text, Playing& o);
 bool read(const std::string& text, Gesturing& o);

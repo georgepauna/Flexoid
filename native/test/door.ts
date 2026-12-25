@@ -97,6 +97,13 @@ else if (two) {
     for (const t of f.pose().things.slice(0, 1)) say(said(() => f.take(t.id))), step(10), say(said(() => f.putBack('R', t.id)));
     say(said(() => f.play('Run', { speed: 1.2, at: 0.1 }))), step(20), say(said(() => f.time()));
     say(said(() => f.take('nowhere'))), say(said(() => f.play('Nothing'))), say(said(() => f.express('nohow')));
+    // a blow whose speed is changed at its mark, one that waits, and gestures that do both
+    say(said(() => f.pace(2))), say(said(() => f.pause())), say(said(() => f.resume())), say(said(() => f.paceGesture(2)));
+    say(said(() => f.play('Attack', { speed: 0.5 }))), step(35), say(said(() => f.pace(2))), step(5), say(said(() => f.time())), step(10);
+    say(said(() => f.play('Smash'))), say(said(() => f.pause(0.9))), step(40), say(said(() => f.time())), say(said(() => f.pace(0.5))), say(said(() => f.resume())), step(10), say(said(() => f.pause())), step(10), say(said(() => f.resume())), step(50);
+    say(said(() => f.play('Run'))), say(said(() => f.pause(0.05))), step(30), say(said(() => f.time())), say(said(() => f.resume())), step(10);
+    say(said(() => f.gesture('Throw', { hold: 0.57, speed: 1.5 }))), step(20), say(said(() => f.letGo('L'))), say(said(() => f.paceGesture(0.5, 'R'))), step(20), say(said(() => f.gesture('Wave'))), say(said(() => f.letGo('L'))), step(10), say(said(() => f.letGo('R'))), step(10);
+    say(said(() => f.pace(-1))), say(said(() => f.paceGesture(-1))), say(said(() => f.paceGesture(1, 'leg' as 'L')));
     f.stop(), step(10);
   }
 }

@@ -38,6 +38,7 @@ static void show(Pose p) {
   std::printf("pose %s %s\n", m.c_str(), json(p).c_str());
 }
 static void said(const Answer<bool>& a) { a ? std::printf("done\n") : std::printf("refused: %s\n", a.why.c_str()); }
+static void whether(const Answer<bool>& a) { a ? std::printf("%s\n", *a ? "true" : "false") : std::printf("refused: %s\n", a.why.c_str()); }
 static void said(const Answer<double>& a) {
   if (!a) { std::printf("refused: %s\n", a.why.c_str()); return; }
   // (a number as JavaScript writes it: the library does so itself)
@@ -134,6 +135,17 @@ int main(int argc, char** argv) {
     if (!now->things.empty()) said(f.take(now->things[0].id)), step(10), said(f.putBack("R", now->things[0].id));
     said(f.play("Run", run)), step(20), said(f.time());
     said(f.take("nowhere")), said(f.play("Nothing")), said(f.express("nohow"));
+    // a blow whose speed is changed at its mark, one that waits, and gestures that do both
+    whether(f.pace(2)), whether(f.pause()), whether(f.resume()), whether(f.paceGesture(2));
+    Playing slow;
+    slow.speed = 0.5;
+    said(f.play("Attack", slow)), step(35), whether(f.pace(2)), step(5), said(f.time()), step(10);
+    said(f.play("Smash")), whether(f.pause(0.9)), step(40), said(f.time()), whether(f.pace(0.5)), whether(f.resume()), step(10), whether(f.pause()), step(10), whether(f.resume()), step(50);
+    said(f.play("Run")), whether(f.pause(0.05)), step(30), said(f.time()), whether(f.resume()), step(10);
+    Gesturing held;
+    held.hold = 0.57, held.speed = 1.5;
+    said(f.gesture("Throw", held)), step(20), said(f.letGo("L")), whether(f.paceGesture(0.5, "R")), step(20), said(f.gesture("Wave")), said(f.letGo("L")), step(10), said(f.letGo("R")), step(10);
+    whether(f.pace(-1)), whether(f.paceGesture(-1)), whether(f.paceGesture(1, "leg"));
     f.stop(), step(10);
   }
 }

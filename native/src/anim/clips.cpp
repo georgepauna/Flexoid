@@ -850,6 +850,31 @@ const std::pair<const char*, List<const char*>> GESTURES[] = {
   {"head", {"Nod", "ShakeHead"}},
 };
 
+/**
+ * The poses that clips have in common (`ClipInfo.from`, `into`), where the clip does not say it of itself: which begin and end in one (a
+ * blow out of the guard and back to it), which end in it and which begin in it. tests/timing.test.ts holds every one to a few degrees.
+ */
+struct Joins { List<const char*> both{}, into{}, from{}; };
+const std::pair<const char*, Joins> JOINS[] = {
+  {"Guard", {.both = {"Punch", "Parry", "Uppercut"}}},
+  {"ShieldGuard", {.both = {"ShieldBlock", "ShieldBash"}}},
+  {"SpearGuard", {.both = {"SpearThrust"}}},
+  {"AimPistol", {.both = {"FirePistol", "ReloadPistol"}}},
+  {"AimRifle", {.both = {"Rack", "Reload"}}},
+  {"AimGun", {.both = {"ThrowGun", "KickDoor"}}},
+  {"AimProne", {.into = {"DropProne"}, .from = {"RiseProne"}}},
+  {"DownAim", {.both = {"DownFire"}, .into = {"DownFall"}, .from = {"DownRise", "ReviveTake"}}},
+  {"Knockdown", {.from = {"GetUp"}}},
+  {"Sleep", {.from = {"Wake"}}},
+  {"CarryShoulder", {.into = {"ShoulderSack"}, .from = {"SetDownSack"}}},
+  {"CarryHung", {.into = {"TakeUpPail"}, .from = {"SetDownPail"}}},
+  {"ViewIdle", {.both = {"ViewFire", "ViewRack", "ViewReload", "ViewReloadEmpty", "ViewMelee", "ViewThrow"}, .into = {"ViewRaise", "ViewUnaim", "ViewSprintOut", "ViewShellOut"}, .from = {"ViewLower", "ViewAim", "ViewSprintIn", "ViewShellIn"}}},
+  {"ViewAim", {.both = {"ViewFireAim", "ViewRackAim"}, .from = {"ViewUnaim"}}},
+  {"ViewLower", {.from = {"ViewRaise"}}},
+  {"ViewShell", {.into = {"ViewShellIn"}, .from = {"ViewShellOut"}}},
+  {"ViewSprint", {.into = {"ViewSprintIn"}, .from = {"ViewSprintOut"}}},
+};
+
 /** Every clip, with what the tables above say of it. */
 Named<ClipDef> filed() {
   Named<ClipDef> all;
@@ -889,6 +914,10 @@ Named<ClipDef> filed() {
   });
   each(SEATS, [](ClipDef& d, const SeatInfo& seat) { d.seat = seat; });
   for (const auto& [part, names] : GESTURES) for (const char* name : names) each(std::array{std::pair{name, part}}, [](ClipDef& d, const char* of) { d.gesture = of; });
+  for (const auto& [pose, j] : JOINS) {
+    for (const auto* names : {&j.both, &j.into}) for (const char* name : *names) of(name).into = pose;
+    for (const auto* names : {&j.both, &j.from}) for (const char* name : *names) of(name).from = pose;
+  }
   // and what each asks of the face (face.h), at the clip's own moments
   for (auto& [name, def] : all) def.face = clipFace(name, def);
   return all;

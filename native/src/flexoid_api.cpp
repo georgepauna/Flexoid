@@ -143,6 +143,10 @@ fx::Hand handOf(const std::string& hand) {
   if (hand != "L" && hand != "R") throw Refused("a hand is \"L\" or \"R\", not \"" + hand + "\"");
   return hand == "L" ? fx::Hand::L : fx::Hand::R;
 }
+/** Refuses what is no part of the body for a gesture. */
+void partly(const std::string& part) {
+  if (!fx::includes(std::array<std::string_view, 5>{"L", "R", "both", "head", "upper"}, part)) throw Refused("a gesture takes \"L\", \"R\", \"both\", \"head\" or \"upper\" of the body, not \"" + part + "\"");
+}
 /** The first three rows of a matrix, one after another, at a place in a list. */
 void rows(const fx::Mat4& m, float* out) {
   for (int r = 0; r < 3; r++) for (int c = 0; c < 4; c++) out[r * 4 + c] = float(m.elements[c * 4 + r]);
@@ -182,7 +186,9 @@ Answer<std::vector<ClipOf>> clips() {
     std::vector<ClipOf> all;
     for (const Str& name : fx::Flexoid::animations()) {
       const fx::anim::ClipInfo& c = fx::anim::CLIP_INFO().at(name);
-      all.push_back({.name = name, .group = c.group, .label = c.label, .seconds = c.duration, .loop = c.loop, .speed = c.speed.value_or(0), .heading = c.heading.value_or(0), .turn = c.turn.value_or(0)});
+      ClipOf& o = all.emplace_back(ClipOf{.name = name, .group = c.group, .label = c.label, .seconds = c.duration, .loop = c.loop, .speed = c.speed.value_or(0), .heading = c.heading.value_or(0), .turn = c.turn.value_or(0)});
+      for (const fx::anim::ClipMark& m : c.marks) o.marks.push_back({m.kind, fx::boneName(m.bone), m.t});
+      o.from = c.from, o.into = c.into, o.holds = c.holds, o.gesture = c.gesture;
     }
     return all;
   });
@@ -216,7 +222,7 @@ Answer<Figure> Figure::make(const std::vector<uint8_t>& kept, double seed) {
     Inside& in = *out.in;
     in.who = fx::Flexoid::fromGameData(std::make_shared<const GameData>(fx::game::unpackGame(kept)));
     in.who->seed = seed;
-    in.who->onMark = [&in](const fx::anim::ClipMark& m, const Str& clip) { in.passed.push_back({m.kind, fx::boneName(m.bone), clip}); };
+    in.who->onMark = [&in](const fx::anim::ClipMark& m, const Str& clip) { in.passed.push_back({m.kind, fx::boneName(m.bone), clip, m.t}); };
     in.who->object->traverse([&in](fx::Object3D* o) {
       if (auto* m = dynamic_cast<fx::Mesh*>(o); m && !m->morphTargetInfluences.empty() && !in.head) in.head = std::static_pointer_cast<fx::Mesh>(m->shared_from_this());
     });
@@ -237,20 +243,40 @@ Answer<bool> Figure::gesture(const std::string& clip, const Gesturing& how) cons
   return asked([&] {
     fx::Flexoid& who = *inside().who;
     known(clip);
-    if (how.part && !fx::includes(std::array<std::string_view, 5>{"L", "R", "both", "head", "upper"}, *how.part)) throw Refused("a gesture takes \"L\", \"R\", \"both\", \"head\" or \"upper\" of the body, not \"" + *how.part + "\"");
+    if (how.part) partly(*how.part);
     fx::GestureOptions o;
     o.fade = how.fade, o.loop = how.loop, o.speed = how.speed, o.part = how.part.value_or(""), o.hold = how.hold, o.mirror = how.mirror;
     who.gesture(clip, o);
   });
 }
-Answer<bool> Figure::letGo() const {
-  return asked([&] { inside().who->letGo(); });
+Answer<bool> Figure::letGo(const std::string& part) const {
+  return asked([&] {
+    if (!part.empty()) partly(part);
+    fx::GestureOptions o;
+    o.part = part;
+    inside().who->letGo(o);
+  });
 }
 Answer<bool> Figure::stop() const {
   return asked([&] { inside().who->stop(); });
 }
 Answer<double> Figure::time() const {
   return asked([&] { return inside().who->clipTime(); });
+}
+Answer<bool> Figure::pace(double speed) const {
+  return asked([&] { return inside().who->pace(speed); });
+}
+Answer<bool> Figure::paceGesture(double speed, const std::string& part) const {
+  return asked([&] {
+    if (!part.empty()) partly(part);
+    return inside().who->paceGesture(speed, part);
+  });
+}
+Answer<bool> Figure::pause(const std::optional<double>& at) const {
+  return asked([&] { return inside().who->pause(at); });
+}
+Answer<bool> Figure::resume() const {
+  return asked([&] { return inside().who->resume(); });
 }
 
 Answer<bool> Figure::express(const std::string& face, double amount, bool body) const {
@@ -343,10 +369,11 @@ template <> constexpr auto FIELDS<Thing> = std::tuple(field("id", &Thing::id), f
 template <> constexpr auto FIELDS<Level> = std::tuple(field("level", &Level::level), field("triangles", &Level::triangles), field("pieces", &Level::pieces), field("things", &Level::things), field("atlas", &Level::atlas), field("side", &Level::side), field("blocks", &Level::blocks), field("made", &Level::made, true), field("glow", &Level::glow, true), field("small", &Level::small), field("relief", &Level::relief, true), field("stuff", &Level::stuff, true));
 template <> constexpr auto FIELDS<Person> = std::tuple(field("config", &Person::config), field("height", &Person::height), field("reach", &Person::reach), field("surface", &Person::surface), field("levels", &Person::levels), field("kept", &Person::kept));
 template <> constexpr auto FIELDS<Chance> = std::tuple(field("world", &Chance::world), field("theme", &Chance::theme));
-template <> constexpr auto FIELDS<ClipOf> = std::tuple(field("name", &ClipOf::name), field("group", &ClipOf::group), field("label", &ClipOf::label), field("seconds", &ClipOf::seconds), field("loop", &ClipOf::loop), field("speed", &ClipOf::speed), field("heading", &ClipOf::heading), field("turn", &ClipOf::turn));
+template <> constexpr auto FIELDS<Moment> = std::tuple(field("kind", &Moment::kind), field("bone", &Moment::bone), field("at", &Moment::at));
+template <> constexpr auto FIELDS<ClipOf> = std::tuple(field("name", &ClipOf::name), field("group", &ClipOf::group), field("label", &ClipOf::label), field("seconds", &ClipOf::seconds), field("loop", &ClipOf::loop), field("speed", &ClipOf::speed), field("heading", &ClipOf::heading), field("turn", &ClipOf::turn), field("marks", &ClipOf::marks), field("from", &ClipOf::from), field("into", &ClipOf::into), field("holds", &ClipOf::holds), field("gesture", &ClipOf::gesture));
 template <> constexpr auto FIELDS<Playing> = std::tuple(field("fade", &Playing::fade), field("loop", &Playing::loop), field("speed", &Playing::speed), field("at", &Playing::at), field("mirror", &Playing::mirror));
 template <> constexpr auto FIELDS<Gesturing> = std::tuple(field("fade", &Gesturing::fade), field("loop", &Gesturing::loop), field("speed", &Gesturing::speed), field("part", &Gesturing::part), field("hold", &Gesturing::hold), field("mirror", &Gesturing::mirror));
-template <> constexpr auto FIELDS<Mark> = std::tuple(field("kind", &Mark::kind), field("bone", &Mark::bone), field("clip", &Mark::clip));
+template <> constexpr auto FIELDS<Mark> = std::tuple(field("kind", &Mark::kind), field("bone", &Mark::bone), field("clip", &Mark::clip), field("at", &Mark::at));
 template <> constexpr auto FIELDS<Placed> = std::tuple(field("id", &Placed::id), field("shown", &Placed::shown), field("at", &Placed::at));
 template <> constexpr auto FIELDS<Pose> = std::tuple(field("bones", &Pose::bones), field("face", &Pose::face), field("things", &Pose::things), field("eye", &Pose::eye), field("hips", &Pose::hips));
 template <class T> concept Told = !std::is_null_pointer_v<std::remove_const_t<decltype(FIELDS<T>)>>;
@@ -420,6 +447,7 @@ std::string json(const Thing& o) { return fx::stringify(o); }
 std::string json(const Level& o) { return fx::stringify(o); }
 std::string json(const Person& o) { return fx::stringify(o); }
 std::string json(const Chance& o) { return fx::stringify(o); }
+std::string json(const Moment& o) { return fx::stringify(o); }
 std::string json(const ClipOf& o) { return fx::stringify(o); }
 std::string json(const Playing& o) { return fx::stringify(o); }
 std::string json(const Gesturing& o) { return fx::stringify(o); }
@@ -433,6 +461,7 @@ bool read(const std::string& text, Thing& o) { return readAs(text, o); }
 bool read(const std::string& text, Level& o) { return readAs(text, o); }
 bool read(const std::string& text, Person& o) { return readAs(text, o); }
 bool read(const std::string& text, Chance& o) { return readAs(text, o); }
+bool read(const std::string& text, Moment& o) { return readAs(text, o); }
 bool read(const std::string& text, ClipOf& o) { return readAs(text, o); }
 bool read(const std::string& text, Playing& o) { return readAs(text, o); }
 bool read(const std::string& text, Gesturing& o) { return readAs(text, o); }

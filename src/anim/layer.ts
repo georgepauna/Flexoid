@@ -1,5 +1,6 @@
 import { AnimationAction, AnimationClip, AnimationMixer, LoopOnce, LoopRepeat } from 'three';
 import { BONE_NAMES, CLOTH_BONES, HANG_BONES, HELPER_BONES, LAP_BONES } from '../core/bones';
+import type { ClipMark } from './gait';
 
 /**
  * Which of a clip is laid over another: one arm or both, each with the neck and the head; the neck and the head alone;
@@ -105,6 +106,9 @@ export function gesturesClash(a: GesturePart, b: GesturePart): boolean {
   return [...ARMS[a]].some((side) => ARMS[b].includes(side));
 }
 
+/** Whether a gesture has something of a part of the body; any has, where none is named. */
+const has = (l: { part: GesturePart }, part?: GesturePart): boolean => !part || l.part === part || gesturesClash(l.part, part);
+
 const FULL = 1e4;
 const ease = (x: number): number => x * x * (3 - 2 * x);
 
@@ -122,6 +126,8 @@ interface Layer {
   out: boolean;
   /** Where in the clip it stays until it is let go, seconds. */
   hold?: number;
+  /** The last moment the clip marks on a bone of its part, seconds: it does not let go before that (the stone leaves a hand that is still the gesture's). */
+  last: number;
 }
 
 /**
@@ -166,7 +172,8 @@ export class Gestures {
       const a = piece(clip, part, 'arms'), h = piece(clip, part, 'head');
       const arms = a ? this.mixer.clipAction(a) : null, head = h ? this.mixer.clipAction(h) : null;
       // (a clip with nothing of the part in it is played whole, as it always was)
-      layer = { clip, action: arms ?? head ?? this.mixer.clipAction(upperBody(clip, part)), arms, head, part, fade: 0, level: 0, nod: 0, out: false };
+      layer = { clip, action: arms ?? head ?? this.mixer.clipAction(upperBody(clip, part)), arms, head, part, fade: 0, level: 0, nod: 0, out: false, last: 0 };
+      for (const m of (clip.userData?.marks as ClipMark[] | undefined) ?? []) if (PARTS[part].has(m.bone)) layer.last = Math.max(layer.last, m.t);
       if (!arms && !head) layer.arms = layer.action;
     }
     this.layers.push(layer);
@@ -186,10 +193,18 @@ export class Gestures {
     return layer.action;
   }
 
+  /** Those that play go on at another speed from where they are. With a `part`, only the gestures that have something of it. False where there is none. */
+  pace(speed: number, part?: GesturePart): boolean {
+    if (!(speed >= 0 && speed < Infinity)) throw new Error(`a gesture goes at a speed of 0 or more, not ${speed}`);
+    const those = this.layers.filter((l) => !l.out && has(l, part));
+    for (const l of those) for (const h of [l.arms, l.head]) h && (h.timeScale = speed);
+    return those.length > 0;
+  }
+
   /** Let go: the arms and the head go back to what plays under the gesture. `fade` 0 drops it at once. With a `part`, only the gestures that have something of it. */
   stop(fade?: number, part?: GesturePart): void {
     for (const l of this.layers) {
-      if (part && l.part !== part && !gesturesClash(l.part, part)) continue;
+      if (!has(l, part)) continue;
       if (fade !== undefined) l.fade = fade;
       // (one that is held goes on from where it was held, and lets go as it ends)
       if (l.hold !== undefined && !l.out && fade !== 0) {
@@ -206,10 +221,10 @@ export class Gestures {
       const a = l.action;
       // the head keeps time with the arms, wherever a caller has put them
       if (l.head && l.head !== a) l.head.time = a.time;
-      // (one that is held stays where it is held, until it is let go)
-      if (l.hold !== undefined && a.time >= l.hold) for (const h of [l.arms, l.head]) h && ((h.time = l.hold), (h.paused = true));
-      // a gesture that ends starts to let go in time to be gone as it does
-      else if (!l.out && a.loop === LoopOnce && a.time >= l.clip.duration - l.fade * Math.abs(a.timeScale)) l.out = true;
+      // (one that is held comes to that moment and no further, until it is let go: a mark right behind it would be told twice)
+      if (l.hold !== undefined && a.time + dt * this.mixer.timeScale * a.timeScale >= l.hold) for (const h of [l.arms, l.head]) h && ((h.time = l.hold), (h.paused = true));
+      // a gesture that ends starts to let go in time to be gone as it does, or, played fast, once its last mark is told: it is then gone a little after
+      else if (!l.out && a.loop === LoopOnce && a.time >= Math.max(l.clip.duration - l.fade * Math.abs(a.timeScale), l.last)) l.out = true;
     }
     // one head: the last gesture that has one and is not letting go
     const heads = this.layers.filter((l) => !l.out && l.head), owner = heads[heads.length - 1];

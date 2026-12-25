@@ -111,6 +111,7 @@ export class PlayFigure extends Figure {
   update(dt: number): void {
     const action = this.action, from = action?.time ?? 0;
     this.cross(dt);
+    this.stay(dt);
     this.mixer.update(dt);
     this.limber(dt);
     this.look(dt, action);
