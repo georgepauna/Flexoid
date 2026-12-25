@@ -389,6 +389,7 @@ Opt<Mat4> Figure::carried(Hand hand) {
 }
 
 void Figure::putAway(Hand hand) {
+  if (!held[hand]) return;
   const std::shared_ptr<Object3D> o = held[hand]->object;
   // (one the scene has taken out of the hand meanwhile stays where the scene put it)
   if (!held[hand]->free && o->parent == grips[hand])

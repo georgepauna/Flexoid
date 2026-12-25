@@ -264,6 +264,14 @@ struct Pose {
   /** How much of each shape of the face there is, 0 to 1, in the order of `faceShapes`; empty where the face does not move. */
   std::vector<float> face;
   std::vector<Placed> things;
+  /**
+   * Where each hand has what it holds, the left one's twelve numbers and then the right one's: three rows of four, from the
+   * space of the thing to the figure's. Of an empty hand, where it would have a handle. A thing for a hand has its origin where
+   * the fist is on it: +Y along the handle, out past the thumb (a blade, the head of an axe); +Z ahead, the way the knuckles
+   * face (the edge that cuts, a barrel); +X to its own left. The palm lies on its right in a right hand and on its left in a
+   * left one, and the fingers close round its front. One mesh serves both hands.
+   */
+  std::vector<float> grips;
   /** Between its eyes. */
   std::array<double, 3> eye{};
   /** Where its hips are: a ball about them as wide as `Person::reach` has all of it in. */
@@ -329,6 +337,14 @@ class Figure {
   /** Take a thing the outfit keeps into a hand ("L" or "R"), and put it back where it is kept. A clip that draws or stows one does that by itself. */
   Answer<bool> take(const std::string& thing, const std::string& hand = "R") const;
   Answer<bool> putBack(const std::string& hand, const std::string& thing) const;
+  /**
+   * Close a hand, whatever the clip does with its fingers, round something of the game's own: a handle that is so many metres
+   * across (its X) and deep (its Z). `Pose::grips` says where that is: what is thicker than a fist is hollow lies against the
+   * palm. What the outfit keeps and the hand had goes back to its place.
+   */
+  Answer<bool> grasp(const std::string& hand, const std::array<double, 2>& thick = {0.03, 0.03}) const;
+  /** The hand lets go of what it has, and is the clip's again. A thing of the outfit's goes back to its place. */
+  Answer<bool> open(const std::string& hand) const;
 
   /** So many seconds further: once a frame. What was passed on the way is given back. */
   Answer<std::vector<Mark>> update(double dt) const;

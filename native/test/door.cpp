@@ -33,8 +33,9 @@ static void show(Person& p) {
 }
 static void show(Pose p) {
   std::string m = mark(p.bones) + " " + mark(p.face) + " ";
-  for (size_t i = 0; i < p.things.size(); i++) m += (i ? " " : "") + mark(p.things[i].at), p.things[i].at.clear();
-  p.bones.clear(), p.face.clear();
+  for (Placed& t : p.things) m += mark(t.at) + " ", t.at.clear();
+  m += mark(p.grips);
+  p.bones.clear(), p.face.clear(), p.grips.clear();
   std::printf("pose %s %s\n", m.c_str(), json(p).c_str());
 }
 static void said(const Answer<bool>& a) { a ? std::printf("done\n") : std::printf("refused: %s\n", a.why.c_str()); }
@@ -146,6 +147,9 @@ int main(int argc, char** argv) {
     held.hold = 0.57, held.speed = 1.5;
     said(f.gesture("Throw", held)), step(20), said(f.letGo("L")), whether(f.paceGesture(0.5, "R")), step(20), said(f.gesture("Wave")), said(f.letGo("L")), step(10), said(f.letGo("R")), step(10);
     whether(f.pace(-1)), whether(f.paceGesture(-1)), whether(f.paceGesture(1, "leg"));
+    // something of the game's own in a hand, and in both
+    said(f.grasp("R")), said(f.play("Attack")), step(20), said(f.grasp("L", {0.05, 0.03})), step(10), said(f.open("R")), step(10), said(f.open("L")), said(f.open("L")), said(f.grasp("R", {0, 1}));
+    if (const auto has = f.pose(); !has->things.empty()) said(f.take(has->things[0].id)), said(f.grasp("R")), step(10), said(f.take(has->things[0].id)), said(f.open("R")), step(10);
     f.stop(), step(10);
   }
 }

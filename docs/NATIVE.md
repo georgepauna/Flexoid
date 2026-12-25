@@ -215,7 +215,7 @@ auto figure = flexoid::Figure::make(knight->kept);
 figure->play("Walk");
 for (;;) {
   for (const flexoid::Mark& m : *figure->update(1 / 60.0)) if (m.kind == "step") …;
-  const auto pose = figure->pose();                              // bones, face, things, eye, hips
+  const auto pose = figure->pose();                              // bones, face, things, grips, eye, hips
 }
 ```
 
@@ -223,6 +223,7 @@ for (;;) {
 - `Person.levels` has the meshes packed for the card (`native/src/tight.cpp` says how: 32 bytes a vertex, as above) and the pictures as plain pixels.
 - A `Figure` is made from `Person.kept`, a few kilobytes without meshes, on whichever thread it is to live. It plays, gestures, looks, speaks and takes its things in hand. Its `seed` is what its blinks and glances come of, so that a scene goes the same way every time.
 - `clips()` says of every clip what a game has to know before it plays: its marks with their times, which clip's pose it begins and ends in, whether it stays in its last one, and what of it is laid over a gait. `Figure::pace` and `pause` fit a clip that plays to the time the game's rules have for it; every `Mark` that comes back from `update` says its own time in the clip, so how late the frame was is known (`tests/timing.test.ts`).
+- **Weapons and tools of the game's own.** `Pose::grips` is where each hand has what it holds, and says how a thing is made for it: its origin in the fist, +Y along the handle out past the thumb, +Z the way the knuckles face, one mesh for both hands. `Figure::grasp("R", {0.03, 0.03})` closes the hand round a handle that thick, whatever the clip does with the fingers, and `open` lets go of it (`tests/inhand.test.ts`). For a weapon that is also worn, dress the figure in a part that keeps one (a scabbard: `hipL`) and draw the game's mesh with `Placed::at` in place of the library's: that is the same space in the scabbard and in the hand, so the clips that draw and stow it do so with the game's.
 
 `native/test/door.ts` and `door.cpp` put four people and their figures through the same things on both sides (`npm run native -- door`).
 

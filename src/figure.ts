@@ -615,9 +615,11 @@ export abstract class Figure<Name extends string = string> {
     return out.compose(h.free.at, h.free.turn, _one).premultiply(node.matrixWorld);
   }
 
-  /** A hand let go of what it has, to have something else: a thing the outfit keeps goes back to its place. */
-  protected putAway(hand: Hand): void {
-    const h = this.held[hand]!, o = h.object;
+  /** A hand lets go of what it has, to have something else or nothing: a thing the outfit keeps goes back to its place. */
+  putAway(hand: Hand): void {
+    const h = this.held[hand];
+    if (!h) return;
+    const o = h.object;
     // (one the scene has taken out of the hand meanwhile stays where the scene put it)
     if (!h.free && o.parent === this.grips[hand]) for (const [id, thing] of this.things) if (thing === o && this.carry[id]) return void this.stow(o, id);
     this.release(hand);

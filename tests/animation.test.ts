@@ -1530,8 +1530,8 @@ describe('things in hands', () => {
     expect(f.getClip('Walk').userData).toMatchObject({ loop: true, speed: CLIP_INFO.Walk.speed, group: 'Move' });
   });
 
-  it('points a held tool where the work is, without moving a bone for it', () => {
-    for (const [bodyName, body] of [['default', BODIES.default], ['chibi', BODIES.chibi]] as const) {
+  for (const [bodyName, body] of [['default', BODIES.default], ['chibi', BODIES.chibi]] as const)
+    it(`points a held tool where the work is, without moving a bone for it: ${bodyName}`, () => {
       const f = new Flexoid({ body });
       // only clips drawn for a tool turn the grip; the rest leave it as the hand holds a thing by itself
       const turned = Flexoid.animations.filter((n) => f.getClip(n).tracks.some((t) => t.name.includes('Grip')));
@@ -1583,8 +1583,7 @@ describe('things in hands', () => {
       expect(f.grips.R.quaternion.angleTo(new Flexoid({ body }).grips.R.quaternion), what('rest')).toBeLessThan(1e-4);
       expect(rest.angleTo(f.grips.R.quaternion), what('was turned')).toBeGreaterThan(0.1);
       f.dispose();
-    }
-  });
+    });
 
   it('leaves a thing where it was let go, and takes it from where it stood: nothing jumps out of a hand or into one', () => {
     const f = new Flexoid({}, { game: { lod: 2 } }), scene = new Scene(), marks = [new Vector3(), new Vector3(0, 0.3, 0), new Vector3(0, 0, 0.3)];

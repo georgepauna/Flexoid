@@ -33,6 +33,7 @@
 #include "story.h"
 #include "trades.h"
 #include "view.h"
+#include "weapons.h"
 #include "weight.h"
 #include "worked.h"
 
@@ -188,12 +189,17 @@ ClipDef sit() {
 
 ClipDef attack() {
   // long wind-up → a lunging swing that carries the whole body → held follow-through → recover
-  const auto raise = curve({{0, -68}, {0.3, 66}, {0.44, 74}, {0.56, -14}, {0.62, -40}, {0.86, -38}, {1.25, -68}});
-  const auto swing = curve({{0, -5}, {0.3, -34}, {0.44, -40}, {0.56, 70}, {0.62, 78}, {0.86, 66}, {1.25, -5}});
-  const auto elbow = curve({{0, 32}, {0.3, 112}, {0.44, 120}, {0.56, 8}, {0.62, 4}, {0.86, 22}, {1.25, 32}});
-  const auto twist = curve({{0, -8}, {0.3, 84}, {0.44, 90}, {0.6, 24}, {1.25, -8}});
-  const auto across = curve({{0, 0}, {0.3, -34}, {0.44, -44}, {0.56, 62}, {0.62, 84}, {0.86, 72}, {1.25, 0}});
-  const auto yaw = curve({{0, 0}, {0.3, -40}, {0.44, -48}, {0.56, 40}, {0.62, 50}, {0.86, 44}, {1.25, 0}});
+  const auto arm = blow({
+      {0.22, {-0.44, 0.2, 0}, {-0.12, 0.8, -0.6}, {0, 0.6, 0.8}, V3{-0.8, -0.7, -0.35}},
+      {0.32, {-0.42, 0.31, -0.14}, {-0.12, 0.45, -0.88}, {0, 0.88, 0.45}},
+      {0.44, {-0.37, 0.35, -0.2}, {-0.16, 0.3, -0.94}, {0, 0.94, 0.3}},
+      {0.5, {-0.26, 0.4, 0.26}, {-0.05, 0.98, -0.1}, {0.1, 0.1, 1}, V3{-0.8, -0.6, -0.2}},
+      {0.56, {0, 0.05, 0.74}, {0.28, 0.58, 0.77}, {0.26, -0.81, 0.52}, V3{-0.6, -0.9, -0.2}},
+      {0.63, {0.2, -0.15, 0.65}, {0.66, 0.16, 0.73}, {0.3, -0.95, -0.05}},
+      {0.78, {0.34, -0.27, 0.42}, {0.84, -0.08, 0.53}, {0.1, -0.95, -0.3}},
+      {0.92, {0.22, -0.28, 0.47}, {0.8, 0, 0.6}, {0.05, -0.98, -0.1}},
+  });
+  const auto yaw = curve({{0, 0}, {0.3, -40}, {0.42, -46}, {0.57, 40}, {0.62, 50}, {0.86, 44}, {1.25, 0}});
   // the body is on its way before the arm is, and still going as the blow lands: it takes a third of a second to throw that much weight a foot forward
   const auto lunge = curve({{0, 0}, {0.28, -0.07}, {0.38, -0.085}, {0.7, 0.17}, {0.9, 0.16}, {1.25, 0}});
   const auto drop = curve({{0, -0.03}, {0.3, -0.07}, {0.4, -0.05}, {0.68, -0.13}, {0.9, -0.12}, {1.25, -0.03}});
@@ -201,13 +207,8 @@ ClipDef attack() {
   // the back foot steps away for the wind-up and stays put while the body is thrown forward off it
   const auto brace = curve({{0, 0}, {0.05, 0}, {0.27, 1}, {0.92, 1}, {1.2, 0}, {1.25, 0}});
   const auto lift = curve({{0, 0}, {0.37, 0}, {0.48, 0.09}, {0.58, 0}, {0.9, 0}, {1.05, 0.05}, {1.2, 0}});
-  // the weapon: cocked back over the shoulder, brought over the top and down across to the left
-  const auto bx = curve({{0, 0.25}, {0.22, -0.1}, {0.3, -0.15}, {0.44, -0.2}, {0.5, 0.15}, {0.56, 0.5}, {0.62, 0.55}, {0.86, 0.5}, {1.25, 0.25}});
-  const auto by = curve({{0, 0}, {0.22, 0.9}, {0.3, 0.8}, {0.44, 0.7}, {0.5, 0.75}, {0.56, -0.05}, {0.62, -0.3}, {0.86, -0.3}, {1.25, 0}});
-  const auto bz = curve({{0, 0.97}, {0.22, -0.3}, {0.3, -0.58}, {0.44, -0.7}, {0.5, 0.6}, {0.56, 0.86}, {0.62, 0.78}, {0.86, 0.8}, {1.25, 0.97}});
   const auto held = curve({{0, 0}, {0.22, 1}, {0.9, 1}, {1.25, 0}});
   return {.label = "Attack", .group = "Fight", .duration = 1.25, .loop = false, .fn = [=](Pose& p, double t) {
-    p.grip(R, swung(V3{bx(t), by(t), bz(t)}, V3{0.96, 0, -0.28}, held(t)));
     const double yw = yaw(t);
     const double lg = lunge(t);
     const double k = clamp(lg / 0.17, 0, 1);
@@ -216,7 +217,9 @@ ClipDef attack() {
     p.hips(0, drop(t), lg, 5 + 0.18 * yw, yw * 0.45, -0.06 * yw);
     p.spine(8 + 0.24 * yw, yw * 0.75, -0.1 * yw);
     p.head(-5 - 0.12 * abs(yw), -yw * 0.95, 0);
-    p.arm(R, {.raise = raise(t), .swing = swing(t), .fwd = across(t), .twist = twist(t), .elbow = elbow(t), .shrug = 8 * back});
+    // the weapon: cocked back over the shoulder, brought over the top and down across to the left
+    p.arm(R, {.raise = -68, .swing = -5, .twist = -8, .elbow = 32, .shrug = 8 * back});
+    strikes(p, R, arm(t), held(t));
     // the off arm guards during the wind-up and is flung back by the swing
     p.arm(L, {.raise = lerp(-58, -34, k), .swing = lerp(34 * back - 6, -62, k), .twist = lerp(10, -20, k), .elbow = lerp(40 + 50 * back, 30, k)});
     p.foot(L, {.x = 0.06, .y = lift(t), .z = step(t), .pitch = -14 * sin(clamp((t - 0.4) / 0.18, 0, 1) * PI), .yaw = 6});
@@ -1441,6 +1444,7 @@ ClipPtr bakeClip(const ClipName& name, const Rig& rig, const BakeOptions& o) {
         eye = eyeAt(frame, rig, side, *lips).sub(hand[side].at);
       }
       Quat q = aimGrip(aim, hand[side].q.clone().multiply(rest[side].quaternion), other, side, eye ? &*eye : nullptr);
+      if (aim.firm) firmly(q, hand[side].q.clone().multiply(rest[side].quaternion));
       const double stowed = clamp(aim.stowed, 0, 1);
       if (stowed > 0 && use && frame.carry) {
         const Threaded lie = threaded(frame.carry->at, frame.carry->q, use->kept.pull, hand[side].at, rig.K);

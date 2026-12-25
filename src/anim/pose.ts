@@ -167,6 +167,12 @@ export interface GripAim {
    * line it still runs through the mouth (`threaded`). A thing that has come clear is let go of it by itself.
    */
   stowed?: number;
+  /**
+   * The fist keeps hold: the thing goes where the hand can bring it, and no further. The hand comes round as quick as in a
+   * blow, and the thing leans out of the line of the fist by `FIRM.lean` at the most and turns about its handle by `FIRM.turn`
+   * (else what the hand cannot do the thing does by itself, through the fingers). For what is swung and thrust.
+   */
+  firm?: boolean;
 }
 
 /**
@@ -440,6 +446,10 @@ const LAY_SHARE = 0.5;
 const LAY_MOST = [140 * DEG, 175 * DEG];
 /** How fast a hand comes round to the thing it has (radians a second). */
 const LAY_RATE = 480 * DEG;
+/** And in a blow, with a fist that keeps hold (`GripAim.firm`): a wrist and a forearm that throw a blade round do that. */
+const LAY_BLOW = 1500 * DEG;
+/** How far a thing leans out of the line of a fist that keeps hold of it, along the palm, and turns in it about its own handle (radians): the fingers are still round it. */
+export const FIRM = { lean: 14 * DEG, turn: 30 * DEG };
 const PLANT_PASSES = 6, PLANT_STEP = 0.04;
 const WRIST = 1.2;
 /** A thumb opposed all the way: degrees its first bone swings under the palm, stands out from it at a span of 1 and turns about itself, and how much less of its own curl that bone then has. */
@@ -528,6 +538,14 @@ export function aimGrip(aim: GripAim, held: Quaternion, other: Vector3, side: 'L
   const yEye = aim.up === 'eye' || aim.up === 'mouth';
   if (eye && aim.face) for (let i = 0; i < 6; i++) q = turned(new Vector3(aim.face[0], yEye ? 0 : aim.face[1], yEye ? aim.face[2] : 0).applyQuaternion(q).negate().add(eye));
   return nat.clone().slerp(q, clamp(aim.mix ?? 1, 0, 1));
+}
+
+/** A thing in a fist that keeps hold of it (`GripAim.firm`): from how the clip would have it (`q`, written over) to as near that as the fingers are still round it. `held`: how the fist has it by itself. */
+export function firmly(q: Quaternion, held: Quaternion): Quaternion {
+  const off = held.clone().invert().multiply(q), up = _y.set(0, 1, 0), way = _v.copy(up).applyQuaternion(off);
+  const lean = new Quaternion().setFromUnitVectors(up, way), about = lean.clone().invert().multiply(off);
+  const less = (a: Quaternion, most: number) => { const by = a.angleTo(_q2.identity()); return by > most ? a.slerp(_q2.identity(), 1 - most / by) : a; };
+  return q.copy(held).multiply(less(lean, FIRM.lean)).multiply(less(about, FIRM.turn));
 }
 
 /** Turns Pose controls into bone rotations for one specific skeleton. */
@@ -1088,7 +1106,7 @@ export class Solver {
           const given = lowerInv.clone().multiply(want).multiply(handInv).multiply(lowerNow);
           if (this.step > 0 && !this.fresh) {
             const from = was ?? new Quaternion(), gap = from.angleTo(given);
-            given.copy(from.slerp(given, Math.min(1, (LAY_RATE * this.step) / Math.max(gap, 1e-6))));
+            given.copy(from.slerp(given, Math.min(1, ((aim.firm ? LAY_BLOW : LAY_RATE) * this.step) / Math.max(gap, 1e-6))));
           }
           // as far as a forearm turns and a wrist bends, and as leaves the thing where it is (an arm at its length cannot
           // bring the wrist round): what is past that is not held at the end of the range, it is left to the fist

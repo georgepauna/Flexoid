@@ -232,7 +232,18 @@ struct GripAim {
    * line it still runs through the mouth (`threaded`). A thing that has come clear is let go of it by itself.
    */
   double stowed = 0;
+  /**
+   * The fist keeps hold: the thing goes where the hand can bring it, and no further. The hand comes round as quick as in a
+   * blow, and the thing leans out of the line of the fist by `FIRM.lean` at the most and turns about its handle by `FIRM.turn`
+   * (else what the hand cannot do the thing does by itself, through the fingers). For what is swung and thrust.
+   */
+  bool firm = false;
 };
+/** How far a thing leans out of the line of a fist that keeps hold of it, along the palm, and turns in it about its own handle (radians): the fingers are still round it. */
+struct Firm { double lean, turn; };
+inline constexpr Firm FIRM{14 * DEG, 30 * DEG};
+/** A thing in a fist that keeps hold of it (`GripAim.firm`): from how the clip would have it (`q`, written over) to as near that as the fingers are still round it. `held`: how the fist has it by itself. */
+Quat& firmly(Quat& q, const Quat& held);
 
 struct Workplace;
 

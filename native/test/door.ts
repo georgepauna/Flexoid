@@ -32,8 +32,8 @@ const ofPerson = (p: Person): string[] => {
   return out;
 };
 const ofPose = (p: Pose): string => {
-  const m = `${mark(p.bones)} ${mark(p.face)} ${p.things.map((t) => mark(t.at)).join(' ')}`;
-  return `${m} ${JSON.stringify({ ...p, bones: [], face: [], things: p.things.map((t) => ({ ...t, at: [] })) })}`;
+  const m = `${mark(p.bones)} ${mark(p.face)} ${[...p.things.map((t) => mark(t.at)), mark(p.grips)].join(' ')}`;
+  return `${m} ${JSON.stringify({ ...p, bones: [], face: [], grips: [], things: p.things.map((t) => ({ ...t, at: [] })) })}`;
 };
 /** Without what is empty or missing, and its names in order: a struct has every field, and tells none from empty no more. */
 const plain = (v: unknown): unknown => {
@@ -104,6 +104,9 @@ else if (two) {
     say(said(() => f.play('Run'))), say(said(() => f.pause(0.05))), step(30), say(said(() => f.time())), say(said(() => f.resume())), step(10);
     say(said(() => f.gesture('Throw', { hold: 0.57, speed: 1.5 }))), step(20), say(said(() => f.letGo('L'))), say(said(() => f.paceGesture(0.5, 'R'))), step(20), say(said(() => f.gesture('Wave'))), say(said(() => f.letGo('L'))), step(10), say(said(() => f.letGo('R'))), step(10);
     say(said(() => f.pace(-1))), say(said(() => f.paceGesture(-1))), say(said(() => f.paceGesture(1, 'leg' as 'L')));
+    // something of the game's own in a hand, and in both
+    say(said(() => f.grasp('R'))), say(said(() => f.play('Attack'))), step(20), say(said(() => f.grasp('L', [0.05, 0.03]))), step(10), say(said(() => f.open('R'))), step(10), say(said(() => f.open('L'))), say(said(() => f.open('L'))), say(said(() => f.grasp('R', [0, 1])));
+    for (const t of f.pose().things.slice(0, 1)) say(said(() => f.take(t.id))), say(said(() => f.grasp('R'))), step(10), say(said(() => f.take(t.id))), say(said(() => f.open('R'))), step(10);
     f.stop(), step(10);
   }
 }

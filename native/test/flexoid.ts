@@ -2,7 +2,7 @@
 // door.ts and door.cpp hold against each other. A change there is made here as well. It holds no rules of its own: what a
 // figure is and how it moves, the library decides.
 import '../../src/parts/all';
-import { Matrix4, type Mesh, type Object3D, type SkinnedMesh, Vector3 } from 'three';
+import { Matrix4, type Mesh, Object3D, type SkinnedMesh, Vector3 } from 'three';
 import type { CarryId } from '../../src/carry';
 import { CLIP_INFO, type ClipName } from '../../src/anim/clips';
 import type { FlexoidConfig } from '../../src/config';
@@ -220,6 +220,8 @@ export interface Pose {
   /** How much of each shape of the face there is, 0 to 1, in the order of `faceShapes`; empty where the face does not move. */
   face: Float32Array;
   things: Placed[];
+  /** Where each hand has what it holds, or would have a handle: the left one's three rows of four, then the right one's. */
+  grips: Float32Array;
   /** Between its eyes. */
   eye: [number, number, number];
   /** Where its hips are: a ball about them as wide as `Person.reach` has all of it in. */
@@ -239,6 +241,8 @@ export class Figure {
   private readonly who: Flexoid;
   private readonly head: Mesh | null;
   private passed: Mark[] = [];
+  /** What stands for the game's own in a hand that is closed on it. */
+  private readonly theirs = { L: new Object3D(), R: new Object3D() };
 
   /** `kept`: what `make` gave with the person. `seed`: what its blinks and glances come of, another for every figure of a scene. */
   constructor(kept: Uint8Array, seed: number = 1) {
@@ -323,6 +327,14 @@ export class Figure {
   putBack(hand: 'L' | 'R', thing: string): void {
     this.who.stow(hand, thing as CarryId);
   }
+  /** Close a hand round something of the game's own, a handle so many metres across and deep, and let go of what it has. */
+  grasp(hand: 'L' | 'R', thick: [number, number] = [0.03, 0.03]): void {
+    if (!(thick[0] > 0 && thick[1] > 0)) throw new Error('a handle is thicker than nothing, across and deep');
+    this.who.hold(this.theirs[hand], hand, { thick });
+  }
+  open(hand: 'L' | 'R'): void {
+    this.who.putAway(hand);
+  }
 
   /** So many seconds further. What was passed on the way is given back. */
   update(dt: number): Mark[] {
@@ -345,9 +357,11 @@ export class Figure {
       rows(o.matrixWorld.elements, at, 0);
       things.push({ id, shown: o.visible, at });
     }
+    const grips = new Float32Array(24);
+    (['L', 'R'] as const).forEach((h, i) => rows((who.holding(h) ?? who.grips[h]).matrixWorld.elements, grips, i * 12));
     who.eyePoint(_v, false);
     const eye: Pose['eye'] = [_v.x, _v.y, _v.z];
     _v.setFromMatrixPosition(who.bones.Hips.matrixWorld);
-    return { bones: all, face, things, eye, hips: [_v.x, _v.y, _v.z] };
+    return { bones: all, face, things, grips, eye, hips: [_v.x, _v.y, _v.z] };
   }
 }

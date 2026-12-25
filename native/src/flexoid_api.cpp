@@ -209,6 +209,8 @@ struct Figure::Inside {
   std::shared_ptr<fx::Mesh> head;
   /** What was passed since the last `update`. */
   std::vector<Mark> passed;
+  /** What stands for the game's own in a hand that is closed on it. */
+  fx::anim::PerHand<std::shared_ptr<fx::Object3D>> theirs{std::make_shared<fx::Object3D>(), std::make_shared<fx::Object3D>()};
 };
 Figure::Inside& Figure::inside() const {
   if (!in) throw Refused("there is no figure here: Figure::make gives one");
@@ -313,6 +315,17 @@ Answer<bool> Figure::take(const std::string& thing, const std::string& hand) con
 Answer<bool> Figure::putBack(const std::string& hand, const std::string& thing) const {
   return asked([&] { inside().who->stow(handOf(hand), thing); });
 }
+Answer<bool> Figure::grasp(const std::string& hand, const std::array<double, 2>& thick) const {
+  return asked([&] {
+    const Inside& in = inside();
+    const fx::Hand h = handOf(hand);
+    if (!(thick[0] > 0 && thick[1] > 0)) throw Refused("a handle is thicker than nothing, across and deep");
+    in.who->hold(in.theirs[h].get(), h, {.thick = fx::FistGirth(thick[0], thick[1])});
+  });
+}
+Answer<bool> Figure::open(const std::string& hand) const {
+  return asked([&] { inside().who->putAway(handOf(hand)); });
+}
 
 Answer<std::vector<Mark>> Figure::update(double dt) const {
   return asked([&] {
@@ -341,6 +354,11 @@ Answer<Pose> Figure::pose() const {
       Placed& p = out.things.emplace_back();
       p.id = id, p.shown = o->visible, p.at.resize(12);
       rows(o->matrixWorld, p.at.data());
+    }
+    out.grips.resize(24);
+    for (const fx::Hand h : {fx::Hand::L, fx::Hand::R}) {
+      const fx::Object3D* has = who.holding(h);
+      rows((has ? has : who.grips[h])->matrixWorld, &out.grips[h == fx::Hand::L ? 0 : 12]);
     }
     out.eye = who.eyePoint(false).toArray();
     out.hips = fx::Vec3().setFromMatrixPosition(who.bones[fx::Hips]->matrixWorld).toArray();
@@ -375,7 +393,7 @@ template <> constexpr auto FIELDS<Playing> = std::tuple(field("fade", &Playing::
 template <> constexpr auto FIELDS<Gesturing> = std::tuple(field("fade", &Gesturing::fade), field("loop", &Gesturing::loop), field("speed", &Gesturing::speed), field("part", &Gesturing::part), field("hold", &Gesturing::hold), field("mirror", &Gesturing::mirror));
 template <> constexpr auto FIELDS<Mark> = std::tuple(field("kind", &Mark::kind), field("bone", &Mark::bone), field("clip", &Mark::clip), field("at", &Mark::at));
 template <> constexpr auto FIELDS<Placed> = std::tuple(field("id", &Placed::id), field("shown", &Placed::shown), field("at", &Placed::at));
-template <> constexpr auto FIELDS<Pose> = std::tuple(field("bones", &Pose::bones), field("face", &Pose::face), field("things", &Pose::things), field("eye", &Pose::eye), field("hips", &Pose::hips));
+template <> constexpr auto FIELDS<Pose> = std::tuple(field("bones", &Pose::bones), field("face", &Pose::face), field("things", &Pose::things), field("grips", &Pose::grips), field("eye", &Pose::eye), field("hips", &Pose::hips));
 template <class T> concept Told = !std::is_null_pointer_v<std::remove_const_t<decltype(FIELDS<T>)>>;
 }  // namespace
 

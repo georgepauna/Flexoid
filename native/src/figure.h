@@ -221,6 +221,8 @@ class Figure {
    * (default 0: at once).
    */
   std::shared_ptr<Object3D> release(Hand hand, double ease = 0);
+  /** A hand lets go of what it has, to have something else or nothing: a thing the outfit keeps goes back to its place. */
+  void putAway(Hand hand);
   /** Where what a hand holds goes back to when it is let go: what it was in in the scene when it was taken, or null. */
   Object3D* fromOf(Hand hand) const;
   /**
@@ -352,8 +354,6 @@ class Figure {
   virtual Opt<Known> known(Object3D* object) { return {}; }
   /** A held thing where its hand has it: at the grip point, or as its grasp says; on its way there, as far as it has got. */
   void lay(Hand hand);
-  /** A hand let go of what it has, to have something else: a thing the outfit keeps goes back to its place. */
-  void putAway(Hand hand);
   void settleHands();
   /** What else hangs on the body and goes by what the bones have just done. */
   virtual void settleWorn() {}

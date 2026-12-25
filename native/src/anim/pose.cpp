@@ -31,6 +31,8 @@ constexpr double LAY_SHARE = 0.5;
 constexpr V2 LAY_MOST{140 * DEG, 175 * DEG};
 /** How fast a hand comes round to the thing it has (radians a second). */
 constexpr double LAY_RATE = 480 * DEG;
+/** And in a blow, with a fist that keeps hold (`GripAim.firm`): a wrist and a forearm that throw a blade round do that. */
+constexpr double LAY_BLOW = 1500 * DEG;
 /** How often a hand that cannot turn far enough to stand its thing on a spot is moved towards where it can (`Reach.plant`), and how far each time (reference metres). */
 constexpr int PLANT_PASSES = 6;
 constexpr double PLANT_STEP = 0.04;
@@ -251,6 +253,16 @@ Quat aimGrip(const GripAim& aim, const Quat& held, const Vec3& other, Hand side,
     q = turned(&to);
   }
   return nat.clone().slerp(q, clamp(aim.mix, 0, 1));
+}
+
+Quat& firmly(Quat& q, const Quat& held) {
+  const Quat off = held.clone().invert().multiply(q);
+  const Quat lean = Quat().setFromUnitVectors(AY, AY.clone().applyQuaternion(off)), about = lean.clone().invert().multiply(off);
+  const auto less = [](Quat a, double most) {
+    const double by = a.angleTo(Quat());
+    return by > most ? a.slerp(Quat(), 1 - most / by) : a;
+  };
+  return q.copy(held).multiply(less(lean, FIRM.lean)).multiply(less(about, FIRM.turn));
 }
 
 Solver::Solver(const Rig& rig, bool posture, Opt<CarryPlace> carry) : rig(rig), carry(std::move(carry)) {
@@ -749,7 +761,7 @@ struct Solver::Arm {
     if (solver.step > 0 && !solver.fresh) {
       Quat from = was ? *was : Quat();
       const double gap = from.angleTo(given);
-      given = from.slerp(given, min(1, (LAY_RATE * solver.step) / max(gap, 1e-6)));
+      given = from.slerp(given, min(1, ((aim.firm ? LAY_BLOW : LAY_RATE) * solver.step) / max(gap, 1e-6)));
     }
     // as far as a forearm turns and a wrist bends, and as leaves the thing where it is (an arm at its length cannot
     // bring the wrist round): what is past that is not held at the end of the range, it is left to the fist
