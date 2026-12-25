@@ -1289,7 +1289,7 @@ describe('levels', () => {
     expect(worn(far.find((m) => m.name === 'game_face'))).toEqual(face);
     // the sword in the hand is the far level's, on its picture
     const blade = sword.children[0] as Mesh;
-    expect(blade.geometry.index!.array).toBe(back.further![1].things![0].arrays.index);
+    expect(blade.geometry.index!.array).toBe(back.further![1].things!.find((t) => t.id === 'hipL')!.arrays.index);
     expect((blade.material as MeshStandardMaterial).map).toBe((far.find((m) => m.name === 'game_opaque')!.material as MeshStandardMaterial).map);
     check(f, 'Footman at its third level');
 

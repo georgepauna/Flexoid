@@ -827,7 +827,7 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   DrawDaggers: [stepL(0.26), reach(0.3), reachL(0.3), take(0.34), takeL(0.34), stepR(0.8)],
   SheatheDaggers: [stepR(0.46), stow(1.15), stowL(1.15), release(1.28), releaseL(1.28), stepL(1.5)],
   DrawAxe: [stepL(0.29), reach(0.32), take(0.36), stepR(0.79)],
-  StowAxe: [stepR(0.88), stow(1.2), release(1.34), stepL(1.6)],
+  StowAxe: [stepR(0.56), stow(1.2), release(1.34), stepL(1.6)],
   DrawShield: [reachL(0.42), takeL(0.46)],
   StowShield: [stowL(1.5), releaseL(1.66)],
   DrawStaff: [reach(0.36), take(0.4)],

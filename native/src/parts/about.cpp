@@ -267,6 +267,7 @@ const List<AboutSlot>& ABOUT() {
       {"powerpack", "LGS", "A finned reactor pack with cables; engineers, heavy-weapon crews."},
       {"antenna", "GLV", "A field radio pack with two aerials and a handset; signallers, survey teams."},
       {"carbine", "GR", "A short energy rifle slung across the back; troopers, guards, bounty hunters."},
+      {"crossbow", "GRV", "A heavy crossbow slung across the back, its bow at the shoulders; hunters, garrison soldiers, bounty hunters."},
     }},
     {"belt", {
       {"utility", "LVGR", "A leather belt with snap pouches; workers, scouts, anyone who carries tools."},
@@ -359,6 +360,9 @@ const List<AboutSlot>& ABOUT() {
       {"cells", "LGS", "A carrier of glowing power cells; technicians, gunners."},
       {"datapad", "STLNG", "A slate computer in a belt sleeve; clerks, inspectors, medics, officers."},
       {"grenades", "GR", "Three pulse grenades on webbing; assault troopers."},
+      {"daggers", "GRV", "A dagger in its sheath on either hip, their hilts forward; knife fighters, assassins, scouts."},
+      {"hatchet", "LGVR", "A hand axe through an iron ring on the belt; foresters, raiders, foot soldiers."},
+      {"mace", "G", "A flanged mace hung head down in a ring at the left hip; men-at-arms, watchmen, guards of a temple."},
     }},
     {"wear", {
       {"patched", ANYONE, "Sewn-on patches over worn places; the poor, the thrifty, hard-working clothes."},
@@ -375,8 +379,8 @@ struct Among { const char* slot; List<const char*> ids; };
 /** Parts that are a weapon or carry one get the `weapon` tag, so a crowd can be picked unarmed. */
 const List<Among>& WEAPONS() {
   static const List<Among> weapons{
-    {"back", {"quiver", "sword", "shield", "bow", "axe", "rifle", "carbine"}},
-    {"hip", {"scabbard", "dagger", "holster", "blaster", "grenades"}},
+    {"back", {"quiver", "sword", "shield", "bow", "axe", "rifle", "carbine", "crossbow"}},
+    {"hip", {"scabbard", "dagger", "holster", "blaster", "grenades", "daggers", "hatchet", "mace"}},
     {"shoulders", {"launcher"}},
     {"belt", {"gunbelt"}},
     {"harness", {"bandolier"}},

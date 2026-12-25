@@ -16,7 +16,6 @@ parts/neck
 parts/back
 parts/gear
 parts/wear
-parts/historic
 props/house
 props/food
 props/desk
@@ -48,6 +47,7 @@ props/learn
 props/gadget
 props/oddments
 props/pastimes
+parts/historic
 parts/modern
 parts/ancient
 parts/casual

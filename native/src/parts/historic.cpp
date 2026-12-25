@@ -2581,13 +2581,13 @@ void onTheHip() {
     },
     .build = [](Ctx& c) {
       const BeltAt at = hipHang(c, "strap", 50 * DEG, 0.03);
-      // on the bone what hangs at this hip swings on, as the one that is taken is; the first of them is the hindmost, which a hand that hangs is nearest to
-      const Skin &belt = c.rigid(Hips), &hips = c.rigid(LeftHipGear);
-      const auto half = [&](const Vec3&, double f) { return f < 0.5 ? belt : hips; };
+      // the first of them is the hindmost, which a hand that hangs is nearest to: that one is taken, and is on the bone a hand finds things on, beside the thigh. The others are before it and lie on the lap of one who sits
+      const Skin& belt = c.rigid(Hips);
       constexpr const char* liquids[] = {"red", "green", "blue"};
       constexpr double full[] = {0.52, 0.62, 0.7};
       for (int i = 0; i < 3; i++) {
         const double th = (26 + 24 * i) * DEG;
+        const Skin& hips = c.rigid(i ? LeftBelt : LeftHipGear);
         const List<V2>& prof = FLASKS[i];
         const int n = static_cast<int>(prof.size());
         const V2 lip = prof[n - 1];
@@ -2598,7 +2598,8 @@ void onTheHip() {
         // the loop round the neck of the flask, and its strap up to the belt
         lathe(c.m("strap"), {{neckR + 0.0008, neckY}, {neckR + 0.0038, neckY}, {neckR + 0.0038, neckY + 0.008}, {neckR + 0.0008, neckY + 0.008}}, m, hips, {.cols = 10});
         const Vec3 out = hook.n.clone().setY(0).normalize();
-        dropStrap(c, "strap", hook.p, p.clone().add(Vec3(0, neckY + 0.004, 0)).addScaledVector(out, -neckR - 0.002), out, half, 0.005);
+        const auto cord = belted(c, LeftBelt, hook.p.y);
+        dropStrap(c, "strap", hook.p, p.clone().add(Vec3(0, neckY + 0.004, 0)).addScaledVector(out, -neckR - 0.002), out, [&](const Vec3& q, double f) { return i ? cord(q) : f < 0.5 ? belt : hips; }, 0.005);
         // a torn set has lost its last flask: only the loop is left
         if (c.torn() && i == 2) continue;
         const auto flask = [&] {

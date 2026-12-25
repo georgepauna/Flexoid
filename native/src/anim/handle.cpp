@@ -574,21 +574,22 @@ const Drawn& pole() {
   return d;
 }
 
-// A crossbow hangs nose down with its butt over the shoulder: taken by the grip from above, lifted and brought over the
-// shoulder with its nose trailing, and round the side of the body into the other hand.
+// A crossbow hangs nose down with its butt over the shoulder: taken by the grip from above, lifted, and brought round on
+// the outside with the arm out and its palm down, the nose going round from the ground to ahead. (Straight over the
+// shoulder the hand would pass so near the joint that the arm turns inside out.)
 const Drawn& crossbow() {
   static const Drawn d = draw({
     .hand = R,
     .ready = stance("CarryCrossbow"),
     .on = 0.44,
     .out = {0.5, 0.7},
-    .via = Draw::Via{.at = {0.36, 0.16, 0.24}, .elbow = {0.9, -0.2, -0.4}, .span = {0.68, 1.02}},
-    .swing = {{0, 0.3, 1}, {-0.1, 0.9, 0.5}},
-    .face = {{-0.2, -1, -0.1}, {-0.35, -0.75, 0.55}},
+    .via = Draw::Via{.at = {0.48, 0.34, 0.24}, .elbow = {0.6, -0.8, 0.2}, .span = {0.6, 1.04}},
+    .swing = {{0, 0.3, 1}, {0.05, 0.4, 0.9}, {-0.1, 0.8, 0.5}},
+    .face = {{-0.25, -1, -0.1}, {-0.95, -0.3, 0.1}, {-0.65, -0.15, 0.75}},
     .body = {0.56, 1.26},
     .into = {1.0, 1.42},
     .clear = 0.7,
-    .free = 0.3,
+    .free = 0.5,
     .elbow = {0.6, 0.9, 0.2},
     .lie = 0.4,
     .turn = -8,
@@ -695,7 +696,7 @@ const Named<ClipDef>& HANDLE() {
       .fn = [](Pose& p, double t) { axe()(p, t, 0, false); }};
     d["StowAxe"] = {.label = "Hang up axe", .group = "Fight", .duration = 1.7, .loop = false,
       .carry = carryAt({"hipR"}, {"axe"}), .from = "Guard",
-      .fn = away(axe(), {{0, 1.15}, {0.5, 0.66}, {0.98, 0.54}, {1.2, 0.36}, {1.34, 0.26}, {1.7, 0}})};
+      .fn = away(axe(), {{0, 1.15}, {0.62, 0.55}, {0.94, 0.535}, {1.2, 0.36}, {1.34, 0.26}, {1.7, 0}})};  // (the foot is down before the hand looks for the ring)
     d["DrawShield"] = {.label = "Take shield from the back", .group = "Fight", .duration = 1.35, .loop = false,
       .carry = carryAt({"backL"}, {"shield"}, L), .into = "CarryShield",
       .fn = [](Pose& p, double t) { shield()(p, t, 0, false); }};

@@ -252,6 +252,7 @@ const ABOUT: Partial<Record<SlotId, Record<string, [Walk[] | null, string]>>> = 
     powerpack: [[L, G, S], 'A finned reactor pack with cables; engineers, heavy-weapon crews.'],
     antenna: [[G, L, V], 'A field radio pack with two aerials and a handset; signallers, survey teams.'],
     carbine: [[G, R], 'A short energy rifle slung across the back; troopers, guards, bounty hunters.'],
+    crossbow: [[G, R, V], 'A heavy crossbow slung across the back, its bow at the shoulders; hunters, garrison soldiers, bounty hunters.'],
   },
   belt: {
     utility: [[L, V, G, R], 'A leather belt with snap pouches; workers, scouts, anyone who carries tools.'],
@@ -344,6 +345,9 @@ const ABOUT: Partial<Record<SlotId, Record<string, [Walk[] | null, string]>>> = 
     cells: [[L, G, S], 'A carrier of glowing power cells; technicians, gunners.'],
     datapad: [[S, T, L, N, G], 'A slate computer in a belt sleeve; clerks, inspectors, medics, officers.'],
     grenades: [[G, R], 'Three pulse grenades on webbing; assault troopers.'],
+    daggers: [[G, R, V], 'A dagger in its sheath on either hip, their hilts forward; knife fighters, assassins, scouts.'],
+    hatchet: [[L, G, V, R], 'A hand axe through an iron ring on the belt; foresters, raiders, foot soldiers.'],
+    mace: [[G], 'A flanged mace hung head down in a ring at the left hip; men-at-arms, watchmen, guards of a temple.'],
   },
   wear: {
     patched: [null, 'Sewn-on patches over worn places; the poor, the thrifty, hard-working clothes.'],
@@ -364,8 +368,8 @@ for (const [slot, ids] of Object.entries(ABOUT) as [SlotId, Record<string, [Walk
 
 /** Parts that are a weapon or carry one get the `weapon` tag, so a crowd can be picked unarmed. */
 const WEAPONS: Partial<Record<SlotId, string[]>> = {
-  back: ['quiver', 'sword', 'shield', 'bow', 'axe', 'rifle', 'carbine'],
-  hip: ['scabbard', 'dagger', 'holster', 'blaster', 'grenades'],
+  back: ['quiver', 'sword', 'shield', 'bow', 'axe', 'rifle', 'carbine', 'crossbow'],
+  hip: ['scabbard', 'dagger', 'holster', 'blaster', 'grenades', 'daggers', 'hatchet', 'mace'],
   shoulders: ['launcher'],
   belt: ['gunbelt'],
   harness: ['bandolier'],
