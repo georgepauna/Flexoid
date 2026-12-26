@@ -183,13 +183,14 @@ export function facets(pieces: GamePiece[], K: number, who: FacetFace | null = n
           count[v]++;
         }
       }
-    const rough = CRUMPLE[stuff] * K;
+    // (further off by more, for the sides are longer; the most for bare skin, which is of another colour: cloth that went in so far would come away from the next at its hem)
+    const rough = CRUMPLE[stuff] * K, tuck = 0.008 * K * (p.key === 'body_skin' ? Math.min(coarse, 2.2) : Math.sqrt(coarse));
     for (let v = 0; v < nv; v++) {
       if (!count[v]) continue;
       const b = breadth[i][v];
       let d = face ? 0 : clamp((0.55 * swell[v]) / count[v] / 4, -0.004 * K, 0.009 * K);
       // (what goes in under another surface goes in steeply: two that part at a glance would cross in shreds)
-      if (covered.layers[i][v] && covered.gap[i][v] < 0.025 * K && !drawn[covered.by[i][v]]) d = Math.min(d, 0) - Math.min(0.008 * K, 0.15 * b);
+      if (covered.layers[i][v] && covered.gap[i][v] < 0.025 * K && !drawn[covered.by[i][v]]) d = Math.min(d, 0) - Math.min(tuck, 0.15 * b);
       else if (rough) d += Math.min(rough, 0.06 * b) * noise(pos[v * 3] / K, pos[v * 3 + 1] / K, pos[v * 3 + 2] / K, 0.05, 7);
       const on = covered.under[i].tri[v * TOUCH];
       // (cloth that hangs on cloth that hangs: the two swing, and no two flat sides of theirs swing quite alike)

@@ -366,12 +366,14 @@ List<Facets> facets(const List<const GamePiece*>& pieces, double K, const FacetF
         }
       }
     const double rough = stuff.crumple * K;
+    // (further off by more, for the sides are longer; the most for bare skin, which is of another colour: cloth that went in so far would come away from the next at its hem)
+    const double tuck = 0.008 * K * (p.key == "body_skin" ? min(coarse, 2.2) : sqrt(coarse));
     for (int v = 0; v < nv; v++) {
       if (count[v] == 0) continue;
       const double b = broad[v];
       double d = face ? 0 : clamp((0.55 * swell[v]) / count[v] / 4, -0.004 * K, 0.009 * K);
       // (what goes in under another surface goes in steeply: two that part at a glance would cross in shreds)
-      if (covered.layers[i][v] && covered.gap[i][v] < 0.025 * K && !drawn[covered.by[i][v]]) d = min(d, 0) - min(0.008 * K, 0.15 * b);
+      if (covered.layers[i][v] && covered.gap[i][v] < 0.025 * K && !drawn[covered.by[i][v]]) d = min(d, 0) - min(tuck, 0.15 * b);
       else if (rough != 0) d += min(rough, 0.06 * b) * noise(pos[v * 3] / K, pos[v * 3 + 1] / K, pos[v * 3 + 2] / K, 0.05, 7);
       // (cloth that hangs on cloth that hangs: the two swing, and no two flat sides of theirs swing quite alike)
       const int on = covered.under[i].tri[size_t(v) * TOUCH];
