@@ -25,11 +25,12 @@ picture was drawn and looked at, and names the renderer: **three.js** is WebGL i
 | `06-old-man.jpg`, `07-heavy-set-woman.jpg` | references 5 and 6, by day | three.js |
 | `08-face.jpg`, `09-face-to-face.jpg` | the two close-ups | three.js |
 | `10-vulkan-day.jpg`, `11-vulkan-night.jpg` | the four people, by the sun, and at midnight by one lamp | Vulkan |
-| `12-vulkan-faces.jpg` | the woman's and the man's face, close | Vulkan |
+| `12-vulkan-faces.jpg` | the woman's face and the man's, close, and the heavy-set woman laughing | Vulkan |
 | `13-vulkan-levels.jpg` | both at levels 0, 1, 2 and 3, all at the size of level 0 | Vulkan |
 | `14-vulkan-moving.jpg` | four moments of a run, three of a stroke with the sword | Vulkan |
 | `15-vulkan-crowd.jpg` | forty of the preset Knight | Vulkan |
-| `16-parts.jpg` | one of the 21 sheets every part was looked at on | three.js |
+| `16-parts.jpg` | one of the 22 sheets every part was looked at on | three.js |
+| `17-faces-that-move.jpg` | rage, laughter, a shout, tears, no expression, a smile | three.js |
 
 In 02 to 09 the reference is on the left and the library on the right.
 
@@ -47,15 +48,16 @@ In 02 to 09 the reference is on the left and the library on the right.
 | Hair and beards as shards, a bun, a braid, loose wisps | done | three.js, Vulkan |
 | Clothes and gear; studs and buckles a few triangles each; seams and stitches left out | done | three.js; Vulkan for the people of the references and the Knight |
 | All 932 parts of the 24 slots | done: dressed on 244 figures, none missing or broken (`scripts/dev/facets.ts`), and all the figures looked at. What another garment covered on its figure was measured and not seen | three.js |
-| Things in the hand | done | three.js, Vulkan: a sword; the others only measured |
+| Things in the hand | done | three.js: ten of the 552 (sword, lantern, book, lute, axe, shield, rifle, basket, broom, flame). Vulkan: a sword. The others were made, none came out empty, and not looked at |
 | Movement: no tone changes, no joint tears | done | three.js: a run, a stroke, sitting, crouching. Vulkan: a run, a stroke. The other clips are the same clips on the same bones and were not looked at in this look |
-| Faces that move, wear levels | done | an expression and torn clothes in three.js; not in Vulkan |
+| Faces that move | done | three.js: five expressions. Vulkan: laughter |
+| Wear levels | done | three.js: ragged and torn clothes. Not in Vulkan |
 | Levels 0 to 3 | done; the change from one to the next was looked at side by side, not in a running game | three.js, Vulkan |
 | Sun with its shadow, lamps at night | done | three.js, Vulkan |
 | A warm fire with a weak cold light against it | done | three.js. In Vulkan only one lamp and the night sky were tried |
-| Glass | done | three.js. The Vulkan pipeline for it is written and was not looked at |
-| Files (GLB) | done, the same from both languages | written: no file was opened in another program |
-| First-person arms | done, the same from both languages | written: not looked at in this look |
+| Glass | done | three.js: visors, a glass bowl, wings. Vulkan: the Fairy's wings |
+| Files (GLB) | done, the same from both languages | three.js: two people out of a file, walking. No file was opened in another program |
+| First-person arms | done, the same from both languages | three.js: the Knight's and the man's. Not in Vulkan |
 | C++ twin | done; its meshes, files and packs are the same as Node's | by comparison: 109 lines of `facets`, 3,160 of `door` |
 | Faint grain on the triangles | left out. Nothing seen so far needed it, and it would bring a picture back | |
 | Animals, dragons and the like | not begun; asked for in this look, they come out in a storybook's soft paint | |
@@ -69,18 +71,19 @@ The same configuration in the default look (`inked`) and in this one, as game bu
 | | | Level 0 | Level 1 | Level 2 | Level 3 |
 |---|---|---|---|---|---|
 | Woman in a robe | inked | 89,105 / 55,793 | 7,965 / 6,042 | 4,974 / 4,140 | 2,482 / 2,417 |
-| | faceted | 9,988 / 10,019 | 6,611 / 6,655 | 3,562 / 3,617 | 2,094 / 2,149 |
+| | faceted | 9,922 / 9,953 | 6,555 / 6,599 | 3,508 / 3,563 | 2,006 / 2,061 |
 | Man in leather | inked | 81,139 / 52,513 | 7,981 / 6,278 | 4,982 / 4,325 | 2,481 / 2,411 |
-| | faceted | 13,063 / 13,097 | LEVEL1MAN | 4,525 / 4,661 | 2,651 / 2,729 |
+| | faceted | 12,969 / 13,003 | 7,389 / 7,469 | 4,435 / 4,571 | 2,567 / 2,644 |
 | Old man | inked | 97,933 / 62,251 | 7,980 / 6,140 | 4,974 / 4,184 | 2,474 / 2,448 |
-| | faceted | 9,667 / 9,694 | 6,322 / 6,346 | 3,221 / 3,253 | 1,872 / 1,908 |
+| | faceted | 9,573 / 9,600 | 6,232 / 6,256 | 3,137 / 3,169 | 1,772 / 1,808 |
 | Heavy-set woman | inked | 91,911 / 58,560 | 7,983 / 6,139 | 4,979 / 4,171 | 2,474 / 2,361 |
-| | faceted | 11,754 / 11,797 | 7,789 / 7,845 | 3,949 / 4,012 | 2,280 / 2,345 |
+| | faceted | 11,708 / 11,751 | 7,739 / 7,795 | 3,901 / 3,964 | 2,228 / 2,293 |
 | Knight (full armour) | inked | 72,044 / 50,175 | 7,991 / 7,491 | 4,994 / 5,273 | 2,500 / 3,124 |
-| | faceted | 21,920 / 21,996 | KNIGHTREST |
+| | faceted | 21,834 / 21,910 | 7,225 / 7,339 | 4,394 / 4,562 | 3,399 / 3,573 |
 
-So level 0 has a tenth to a third of the triangles, and the levels further off have between a third fewer and as many. In the
-crowd (level 3) someone in full armour has more than in today's look: below 3,500 the helmet went.
+So level 0 has a tenth to a third of the triangles, and levels 1 and 2 have 3 to 37 in a hundred fewer. At level 3, the crowd's,
+someone in a robe has fewer, the man in leather a few more, and someone in full armour a third more: with only 2,500 the
+knight's helmet was gone, so this look may have 3,500 there. Levels 1 and 2 have today's budgets, 8,000 and 5,000.
 
 An atlas is 2,048, 1,024, 512 and 256 pixels wide at the four levels of today's look, and 4 pixels in this one.
 
@@ -110,7 +113,7 @@ At `medium` today's look does not get level 0 however near somebody is, for the 
 
 They are the same as at the commit this branch started from. The fingerprints of props, animals, people by chance and parts,
 and the digest of whole figures, have been compared and not one line differs (3,087 lines). The C++ library was compared with Node area by area
-(NATIVESTATE).
+(`npm run native`): every area says the same, but for `deep` (every garment in every state, the longest), which is still running.
 
 ## Known weak spots
 
