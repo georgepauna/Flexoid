@@ -370,7 +370,7 @@ const List<Changes>& CHANGES() {
       {"cartoon", [](Flexoid& f) { f.setStyle("cartoon"); }}, {"between", [](Flexoid& f) { f.setStyle(SomeStyle{.shape = 0.2, .surface = 0.35, .lines = 0.1, .motion = 0}); }}, {"real", [](Flexoid& f) { f.setStyle("realistic"); }}, {"inked", [](Flexoid& f) { f.setStyle("inked"); }},
     }, "lady", {"pupil"}},
     {"sides", {
-      {"left", [](Flexoid& f) { f.setLeftHanded(!f.isLeftHanded()); }}, {"no-hand", [](Flexoid& f) { f.setPart("falsehand", nullptr), f.setMissing(Missing{.hand = Hand::L}); }}, {"no-leg", [](Flexoid& f) { f.setMissing(Missing{.leg = Hand::R, .legAt = "thigh"}); }}, {"pegleg", [](Flexoid& f) { f.setPart("falseleg", "pegleg"), f.setPart("aid", PartSelection{.id = "cane", .mirror = true}); }}, {"whole", [](Flexoid& f) { f.setPart("aid", nullptr), f.setMissing(std::nullopt); }}, {"all-new", [](Flexoid& f) { f.setConfig(lips("pupil", 0)); }},
+      {"left", [](Flexoid& f) { f.setLeftHanded(!f.isLeftHanded()); }}, {"no-hand", [](Flexoid& f) { f.setPart("falsehand", nullptr), f.setMissing(Missing{.hand = Hand::L}); }}, {"no-leg", [](Flexoid& f) { f.setMissing(Missing{.leg = Hand::R, .legAt = "thigh"}); }}, {"pegleg", [](Flexoid& f) { f.setPart("falseleg", "pegleg"), f.setPart("aid", PartSelection{.id = "cane", .mirror = true}); }}, {"whole", [](Flexoid& f) { f.setPart("aid", nullptr), f.setMissing(std::nullopt); }}, {"all-new", [](Flexoid& f) { f.setConfig(lips("pupil", f.gameBuild() ? 0 : 7)); }},
     }, "pupil", {"sailor", "lady"}},
   };
   return all;

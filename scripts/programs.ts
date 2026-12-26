@@ -3,13 +3,14 @@
 // program that a coat is tested with. What a program is said not to need is not taken on trust: it is cut out of it, and
 // throws as soon as anything is asked of it.
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { availableParallelism, cpus, freemem } from 'node:os';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build, type Plugin } from 'esbuild';
 
-export const ROOT = fileURLToPath(new URL('..', import.meta.url));
+/** (as the disk has it: a program has its own place in it, and one started from `d:` is to be the same as one from `D:`) */
+export const ROOT = realpathSync.native(fileURLToPath(new URL('..', import.meta.url)));
 export const at = (p: string): string => resolve(ROOT, p);
 export const sha = (...of: (string | Uint8Array)[]): string => of.reduce((h, x) => h.update(x), createHash('sha256')).digest('hex');
 const rel = (p: string): string => relative(ROOT, p).replaceAll('\\', '/');
