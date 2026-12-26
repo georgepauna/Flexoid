@@ -261,7 +261,7 @@ void fighting(Written& r) {
   r["Crack"] = at(2.6, {struck("Hit"), struck("HitHead", Head), answer("Startled", 1), answer("Scared", 1), evade("Dodge"), duck});
   r["GreatSlash"] = armed(1.7, {duck});
   r["Smash"] = at(1.1, {struck("Knockdown"), struck("Die"), guard("Block"), evade("Dodge")});
-  r.none({"Guard", "Block", "Parry", "Hit", "HitHead", "HitGut", "Die", "Knockdown", "GetUp", "GetUpFront", "Stunned", "Stagger", "Stumble", "StaggerSide", "Duck"});
+  r.none({"Guard", "Block", "Parry", "Hit", "HitHead", "HitGut", "HitBehind", "HitSide", "Rooted", "Dazed", "WoundedStand", "KnockedBack", "PulledIn", "Die", "Knockdown", "GetUp", "GetUpFront", "Stunned", "Stagger", "Stumble", "StaggerSide", "Duck"});
 }
 
 void fromAfar(Written& r) {

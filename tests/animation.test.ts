@@ -87,6 +87,47 @@ describe('animation', () => {
     }
   });
 
+  it('gives way to a blow on the side it comes from, over a run as well, and lands on its feet when it is thrown', () => {
+    const f = new Flexoid({}, { faceResolution: 64 }), head = new Vector3(), was = new Vector3(), hips = new Vector3();
+    const at = (bone: 'Head' | 'Hips' | 'LeftToes' | 'RightToes', to: Vector3) => (f.object.updateMatrixWorld(true), f.bones[bone].getWorldPosition(to).divideScalar(f.rig.K));
+    // [the clip, mirrored, how far the head has to be gone after 0.12 s, to the left and ahead]
+    const ways: [ClipName, boolean, number, number][] = [['Hit', false, 0, -1], ['HitBehind', false, 0, 1], ['HitSide', false, 1, 0], ['HitSide', true, -1, 0]];
+    for (const [name, mirror, left, ahead] of ways) {
+      const info = CLIP_INFO[name];
+      expect([info.gesture, info.marks![0].kind, info.marks![0].t], name).toEqual(['upper', 'struck', 0]);
+      expect(info.duration, name).toBeLessThanOrEqual(0.8);
+      const run = f.play('Run', { fade: 0 });
+      run.time = 0.2, run.timeScale = 0;
+      f.update(0), at('Head', was), at('Hips', hips);
+      const foot = at('LeftToes', new Vector3());
+      f.gesture(name, { mirror, fade: 0 });
+      for (let i = 0; i < 12; i++) f.update(0.01);
+      at('Head', head).sub(was);
+      expect(head.x * left + head.z * ahead, `${name}${mirror ? ' mirrored' : ''}: the head gives way`).toBeGreaterThan(0.06);
+      expect(at('Hips', new Vector3()).distanceTo(hips) + at('LeftToes', new Vector3()).distanceTo(foot), `${name}: the legs run on`).toBeLessThan(0.002);
+      f.gesture(null, { fade: 0 });
+    }
+    // held by the feet: neither goes anywhere, whatever the rest does
+    const rooted = f.play('Rooted', { fade: 0 }), stood = { LeftToes: new Vector3(), RightToes: new Vector3() }, now = new Vector3();
+    for (let i = 0; i <= 34; i++) {
+      rooted.time = Math.min(i / 10, CLIP_INFO.Rooted.duration - 1e-4), f.update(0);
+      for (const toes of ['LeftToes', 'RightToes'] as const) if (!i) at(toes, stood[toes]); else expect(at(toes, now).distanceTo(stood[toes]), `Rooted: ${toes} at ${i / 10} s`).toBeLessThan(0.01);
+    }
+    for (const [name, heading] of [['KnockedBack', 180], ['PulledIn', 0]] as const) {
+      const info = CLIP_INFO[name], land = info.marks!.find((m) => m.kind === 'land')!.t, way = Math.cos((heading * Math.PI) / 180) * info.speed!;
+      expect([info.speed! > 0, info.heading, info.marks![0].kind, info.marks![0].t, land < info.travels!], name).toEqual([true, heading, 'struck', 0, true]);
+      const thrown = f.play(name, { fade: 0 }), low = (t: number) => (thrown.time = t, f.update(0), Math.min(at('LeftToes', now).y, at('RightToes', now).y));
+      expect(low(0.25), `${name}: off the ground`).toBeGreaterThan(0.1);
+      expect(low(land), `${name}: on it again, the heel first`).toBeLessThan(0.075);
+      // (the foot it lands on stays where it came down while the body still travels)
+      const down = at('RightToes', new Vector3()).z + way * land;
+      thrown.time = info.travels!, f.update(0);
+      expect(Math.abs(at('RightToes', now).z + way * info.travels! - down), `${name}: the foot holds the ground`).toBeLessThan(0.03);
+      thrown.time = info.duration - 1e-4, f.update(0);
+      expect(at('Hips', now).y, `${name}: ends standing`).toBeGreaterThan(0.85);
+    }
+  });
+
   it('gets up from where a knockdown leaves the body', () => {
     const f = new Flexoid(PRESETS.Adventurer);
     const pose = (name: 'Knockdown' | 'Die' | 'GetUp', at: 'start' | 'end') => {
@@ -1742,7 +1783,7 @@ describe('the moments of a clip', () => {
     }
     for (const name of ['Attack', 'Punch', 'Kick', 'Slash', 'Stab', 'Smash', 'Uppercut', 'Roundhouse', 'Chop', 'Mine', 'Hammer'] as const) expect(marks(name, 'strike').length, `${name}: one blow`).toBe(1);
     for (const name of ['Throw', 'Cast', 'Shoot', 'FirePistol', 'FireRifle', 'Summon'] as const) expect(marks(name, 'launch').length, `${name}: one shot`).toBe(1);
-    for (const name of ['Hit', 'HitHead', 'HitGut', 'Knockdown', 'Die', 'Parry'] as const) expect(marks(name, 'struck').length, `${name}: the blow it answers`).toBe(1);
+    for (const name of ['Hit', 'HitHead', 'HitGut', 'HitBehind', 'HitSide', 'KnockedBack', 'PulledIn', 'Knockdown', 'Die', 'Parry'] as const) expect(marks(name, 'struck').length, `${name}: the blow it answers`).toBe(1);
     // what a game measured off the motion by hand before the marks were there
     expect(marks('Punch', 'strike')[0].t).toBeCloseTo(0.24, 1);
     expect(marks('Smash', 'strike')[0].t).toBeCloseTo(0.92, 1);
@@ -2165,7 +2206,7 @@ describe('gestures over a gait', () => {
 
   it('names the clips whose arms and head read over a gait, and which of them', () => {
     const named = Flexoid.animations.filter((n) => CLIP_INFO[n].gesture);
-    expect(named.length).toBe(131);
+    expect(named.length).toBe(135);
     for (const n of named) {
       expect(PARTS, n).toContain(CLIP_INFO[n].gesture);
       expect(CLIP_INFO[n].speed, `${n}: a gait is what is under a gesture, not one`).toBeUndefined();

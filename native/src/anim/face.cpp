@@ -458,6 +458,14 @@ void fighting(Named<FaceRows>& f) {
   f["Knockdown"] = {{0, "shock", {.ease = 0.02}}, {0.2, "pain"}, {{"land", -0.05}, "wince", {.ease = 0.03}}, {{"land", 0.3}, "dazed", {.ease = 0.3}}};
   f["GetUp"] = {{0, "dazed"}, {0.4, "pain", {.amount = 0.6}}, {0.9, "effort"}, {1.4, "angry", {.amount = 0.6}}};
   f["GetUpFront"] = {{0, "out", {.amount = 0.6}}, {0.4, "wince", {.amount = 0.6}}, {1, "strain", {.amount = 0.7}}, {1.6, "breath"}};
+  f["HitBehind"] = {{0, "surprise", {.ease = 0.02}}, {0.1, "wince", {.ease = 0.04}}, {0.36, "pain", {.amount = 0.7, .ease = 0.1}}, {0.56, "angry", {.amount = 0.6}}};
+  f["HitSide"] = {{0, "wince", {.ease = 0.02}}, {0.3, "pain", {.amount = 0.7, .ease = 0.1}}, {0.55, "angry", {.amount = 0.6}}};
+  f["Rooted"] = {{0, "worried", {.look = DOWN}}, {0.4, "strain", {.look = DOWN, .ease = 0.1}}, {1.08, "puff", {.look = DOWN}}, {1.5, "effort", {.look = DOWN}}, {1.8, "strain", {.look = DOWN, .ease = 0.1}}, {2.36, "puff", {.look = DOWN}}, {2.8, "fear", {.amount = 0.6, .look = V2{0.4, 0.1}}}};
+  // nobody at home: the eyes on nothing, and once they nearly fall shut
+  f["Dazed"] = {{0, "blank", {.dart = 0}}, {2.4, "numb", {.look = DOWN, .dart = 0, .ease = 0.6}}, {3.9, "blank", {.look = V2{0, 0.2}, .dart = 0, .blink = true, .ease = 0.3}}};
+  f["WoundedStand"] = {{0, "pain", {.amount = 0.7, .look = V2{0, -0.4}}}, {0.7, "tired", {.look = V2{0, 0.2}}}, {2.2, "pain", {.amount = 0.6}}, {2.95, "wince", {.ease = 0.05}}, {3.5, "pain", {.amount = 0.9}}, {4.4, "puff"}};
+  f["KnockedBack"] = {{0, "wince", {.ease = 0.02}}, {0.16, "shock", {.ease = 0.05}}, {{"land", -0.03}, "strain", {.ease = 0.04}}, {0.85, "pain", {.amount = 0.6}}, {1.15, "angry", {.amount = 0.6}}};
+  f["PulledIn"] = {{0, "shock", {.ease = 0.02}}, {0.24, "fear", {.look = DOWN, .ease = 0.08}}, {{"land", -0.03}, "strain", {.ease = 0.04}}, {0.9, "puff"}, {1.15, "wary"}};
   // seeing stars: the eyes go round
   f["Stunned"] = {{0, "dazed", {.look = V2{0.7, 0.4}, .dart = 0}}, {0.5, "dazed", {.look = V2{-0.4, 0.7}, .dart = 0}}, {1, "out", {.amount = 0.5, .look = V2{-0.7, -0.3}, .dart = 0}}, {1.5, "dazed", {.look = V2{0.4, -0.6}, .dart = 0}}};
 }

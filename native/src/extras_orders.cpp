@@ -138,6 +138,7 @@ const Named<Named<Str>>& CLIP_ORDERS() {
     {"DodgeAheadLeft", {{"", "label,group,duration,loop,speed,heading,travels,fine,marks,into,from,face"}, {"face.keys.0", "t,face,ease,amount"}, {"face.keys.2", "t,face,ease,amount"}}},
     {"DodgeAheadRight", {{"", "label,group,duration,loop,speed,heading,travels,fine,marks,into,from,face"}, {"face.keys.0", "t,face,ease,amount"}, {"face.keys.2", "t,face,ease,amount"}}},
     {"DodgeRoll", {{"", "label,group,duration,loop,speed,travels,fine,marks,into,from,face"}, {"face.keys.0", "t,face,look,ease"}}},
+    {"Dazed", {{"face.keys.1", "t,face,dart,look,ease"}, {"face.keys.2", "t,face,dart,blink,look,ease"}}},
     {"SheatheSword", {{"face.keys.1", "t,face,look,amount"}}},
     {"BeltTake", {{"face.keys.2", "t,face,look,amount"}}},
     {"SheatheDagger", {{"face.keys.1", "t,face,look,amount"}}},

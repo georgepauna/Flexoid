@@ -184,7 +184,7 @@ const ROWS: Record<ClipName, Row[]> = {
   Crack: at(2.6, struck('Hit'), struck('HitHead', 'Head'), answer('Startled', 1), answer('Scared', 1), evade('Dodge'), duck),
   GreatSlash: armed(1.7, duck),
   Smash: at(1.1, struck('Knockdown'), struck('Die'), guard('Block'), evade('Dodge')),
-  Guard: [], Block: [], Parry: [], Hit: [], HitHead: [], HitGut: [], Die: [], Knockdown: [], GetUp: [], GetUpFront: [], Stunned: [], Stagger: [], Stumble: [], StaggerSide: [], Duck: [],
+  Guard: [], Block: [], Parry: [], Hit: [], HitHead: [], HitGut: [], HitBehind: [], HitSide: [], Rooted: [], Dazed: [], WoundedStand: [], KnockedBack: [], PulledIn: [], Die: [], Knockdown: [], GetUp: [], GetUpFront: [], Stunned: [], Stagger: [], Stumble: [], StaggerSide: [], Duck: [],
 
   // from a distance
   Cast: shot(4),

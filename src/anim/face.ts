@@ -439,6 +439,14 @@ const ROWS: Record<ClipName, Row[]> = {
   GetUp: [[0, 'dazed'], [0.4, 'pain', { amount: 0.6 }], [0.9, 'effort'], [1.4, 'angry', { amount: 0.6 }]],
   GetUpFront: [[0, 'out', { amount: 0.6 }], [0.4, 'wince', { amount: 0.6 }], [1, 'strain', { amount: 0.7 }], [1.6, 'breath']],
   // seeing stars: the eyes go round
+  HitBehind: [[0, 'surprise', { ease: 0.02 }], [0.1, 'wince', { ease: 0.04 }], [0.36, 'pain', { amount: 0.7, ease: 0.1 }], [0.56, 'angry', { amount: 0.6 }]],
+  HitSide: [[0, 'wince', { ease: 0.02 }], [0.3, 'pain', { amount: 0.7, ease: 0.1 }], [0.55, 'angry', { amount: 0.6 }]],
+  Rooted: [[0, 'worried', { look: DOWN }], [0.4, 'strain', { ease: 0.1, look: DOWN }], [1.08, 'puff', { look: DOWN }], [1.5, 'effort', { look: DOWN }], [1.8, 'strain', { ease: 0.1, look: DOWN }], [2.36, 'puff', { look: DOWN }], [2.8, 'fear', { amount: 0.6, look: [0.4, 0.1] }]],
+  // nobody at home: the eyes on nothing, and once they nearly fall shut
+  Dazed: [[0, 'blank', { dart: 0 }], [2.4, 'numb', { dart: 0, look: DOWN, ease: 0.6 }], [3.9, 'blank', { dart: 0, blink: true, look: [0, 0.2], ease: 0.3 }]],
+  WoundedStand: [[0, 'pain', { amount: 0.7, look: [0, -0.4] }], [0.7, 'tired', { look: [0, 0.2] }], [2.2, 'pain', { amount: 0.6 }], [2.95, 'wince', { ease: 0.05 }], [3.5, 'pain', { amount: 0.9 }], [4.4, 'puff']],
+  KnockedBack: [[0, 'wince', { ease: 0.02 }], [0.16, 'shock', { ease: 0.05 }], [['land', -0.03], 'strain', { ease: 0.04 }], [0.85, 'pain', { amount: 0.6 }], [1.15, 'angry', { amount: 0.6 }]],
+  PulledIn: [[0, 'shock', { ease: 0.02 }], [0.24, 'fear', { ease: 0.08, look: DOWN }], [['land', -0.03], 'strain', { ease: 0.04 }], [0.9, 'puff'], [1.15, 'wary']],
   Stunned: [[0, 'dazed', { look: [0.7, 0.4], dart: 0 }], [0.5, 'dazed', { look: [-0.4, 0.7], dart: 0 }], [1, 'out', { amount: 0.5, look: [-0.7, -0.3], dart: 0 }], [1.5, 'dazed', { look: [0.4, -0.6], dart: 0 }]],
 
   // ---- from a distance ----

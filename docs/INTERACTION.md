@@ -222,7 +222,8 @@ const upset = balance.hit({ bone: 'Chest', at, blow: { dir, speed, mass } }, bra
 
 - **Steps.** A push near the standing limit is a flinch where it landed (`Hit`, `HitHead`, `HitGut`). More, and with
   the body's `facing` given to `hit`, it is steps the way it is thrown: `Stagger` back, `Stumble` forward,
-  `StaggerSide` to its left (`mirror` for its right). Each takes two steps out and two home; with a `Planter` running
+  `StaggerSide` to its left (`mirror` for its right). (The flinches for the back and the side, `HitBehind` and `HitSide`, are
+  for a game that says itself where the blow came from: `Balancer` answers a light push with the three above.) Each takes two steps out and two home; with a `Planter` running
   the feet stay where they come down while `carry` moves the body over them.
 
 What it does not do: the catch steps are clips, the same two out and two home whatever the push; a blow has no height in it but the bone's; the limits are one set of
