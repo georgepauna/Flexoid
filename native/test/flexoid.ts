@@ -74,7 +74,7 @@ export interface Person {
   hand: number;
   body: number;
   /** How it takes the light, by its style: a real surface, soft paint, ink on plain paint, or flat colour with one hard shadow. */
-  surface: 'real' | 'painted' | 'inked' | 'flat';
+  surface: 'real' | 'painted' | 'inked' | 'flat' | 'faceted';
   levels: Level[];
   /** What a `Figure` needs, on whichever thread that is to be; a game may keep it in a file. It has no meshes in it. */
   kept: Uint8Array;

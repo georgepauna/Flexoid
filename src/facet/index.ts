@@ -1,0 +1,315 @@
+import { BufferAttribute, BufferGeometry, Color, DataTexture } from 'three';
+import type { HeadGrid } from '../body/head';
+import { BONE_NAMES, type BoneName } from '../core/bones';
+import { clamp, hyp, lerp, saturate, smoothstep as ss } from '../core/math';
+import type { GamePiece } from '../game/bake';
+import { type CoverMesh, Field, findCovered, lyingOn, settle } from '../game/hidden';
+import { chance, cut } from './cut';
+
+/**
+ * The faceted look: a figure of flat triangles big enough to be seen, each in a tone of its own. It is cut out of the
+ * same pieces every other look is drawn with (`cut`), so whatever the library can make comes out in it; here is how big
+ * a triangle is where, what is too fine to be one, and what colour each gets.
+ */
+export interface Facets {
+  piece: GamePiece;
+  /** Three corners for each triangle, by the vertices of the piece. */
+  tri: number[];
+  /** Where those vertices are now, and three numbers for each triangle: what its material's colour is multiplied by. */
+  pos: Float32Array;
+  tone: Float32Array;
+  /** For each triangle, how much light of its own it gives, as a share of its colour; null where none does. */
+  glow: Float32Array | null;
+}
+/** The face the pieces are of, and the colours it is painted in, which are in no material. */
+export interface FacetFace {
+  grid: HeadGrid;
+  skin: string;
+  eyes: string;
+  mouth: string;
+}
+
+/** What a bone's flesh is, for how big its triangles are. */
+const enum At { body, head, hand, foot }
+const AT = BONE_NAMES.map((n: BoneName) => (n === 'Head' ? At.head : /(Thumb|Index|Middle|Ring|Little|Hand$)/.test(n) ? At.hand : /(Foot|Toes)$/.test(n) ? At.foot : At.body));
+/**
+ * How long an edge wants to be, by what a thing is made of and where it is (body, head, hand, foot), in metres on a
+ * figure of reference size. Edges shorter than this are drawn together, so most of what stays is a quarter longer.
+ */
+const EDGE: Record<string, [number, number, number, number]> = {
+  skin: [0.06, 0.02, 0.0195, 0.03],
+  hair: [0.04, 0.034, 0.03, 0.03],
+  leather: [0.052, 0.034, 0.02, 0.036],
+  metal: [0.045, 0.034, 0.018, 0.034],
+  cloth: [0.064, 0.036, 0.022, 0.036],
+};
+const like = (kind: string): string => (kind === 'skin' || kind === 'eye' ? 'skin' : kind === 'hair' || kind === 'fur' ? 'hair' : kind === 'metal' || kind === 'mail' || kind === 'glass' || kind === 'plastic' || kind === 'glow' ? 'metal' : kind === 'leather' || kind === 'rubber' ? 'leather' : 'cloth');
+/** How far a tone lies off its colour, lighter or darker, and warmer or colder. */
+const TONE: Record<string, [number, number]> = { skin: [0.055, 0.02], hair: [0.13, 0.03], leather: [0.12, 0.035], metal: [0.2, 0.02], cloth: [0.1, 0.035] };
+/** How far a corner stands out of the smooth form or in, for the light to find one triangle and not the next (metres). */
+const CRUMPLE: Record<string, number> = { skin: 0, hair: 0.004, leather: 0.005, metal: 0, cloth: 0.007 };
+
+/** Smooth noise about 0, from -1 to 1, in cells `h` wide. */
+function noise(x: number, y: number, z: number, h: number, n: number): number {
+  const X = Math.floor(x / h), Y = Math.floor(y / h), Z = Math.floor(z / h), fx = x / h - X, fy = y / h - Y, fz = z / h - Z;
+  let sum = 0;
+  for (let i = 0; i < 8; i++) sum += (i & 1 ? fx : 1 - fx) * (i & 2 ? fy : 1 - fy) * (i & 4 ? fz : 1 - fz) * chance(X + (i & 1), Y + ((i >> 1) & 1), Z + (i >> 2), n);
+  return 2 * sum - 1;
+}
+
+/** `coarse`: how much bigger the triangles are than close to. */
+export function facets(pieces: GamePiece[], K: number, who: FacetFace | null = null, coarse = 1): Facets[] {
+  // (nails are smaller than the triangles of a finger)
+  const used = pieces.filter((p) => !p.ink && p.key !== 'body_nail' && p.geometry.index?.count), head = who?.grid ?? null;
+  const arr = (p: GamePiece, name: string) => p.geometry.getAttribute(name).array as ArrayLike<number>;
+  // what is a thing of its own: every grid, with how broad it is across its narrow way
+  let pieceId = 1;
+  const lines = new Set<number>(), kins: string[] = [];
+  const breadth = used.map((p) => new Float32Array(arr(p, 'position').length / 3).fill(1));
+  const meshes: CoverMesh[] = used.map((p, i) => {
+    const pos = arr(p, 'position'), nv = pos.length / 3, piece = new Int32Array(nv).fill(pieceId++), g = p.sink.grids;
+    for (let k = 0; k < g.length; k += 3) {
+      const id = pieceId++, base = g[k], R = g[k + 1], C = g[k + 2];
+      piece.fill(id, base, base + R * C);
+      const across = (n: number, m: number, a: number, b: number): number => {
+        let wide = 0;
+        for (let r = 0; r < n; r++) {
+          let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+          for (let c = 0; c < m; c++) {
+            const v = (base + r * a + c * b) * 3;
+            x0 = Math.min(x0, pos[v]); x1 = Math.max(x1, pos[v]);
+            y0 = Math.min(y0, pos[v + 1]); y1 = Math.max(y1, pos[v + 1]);
+            z0 = Math.min(z0, pos[v + 2]); z1 = Math.max(z1, pos[v + 2]);
+          }
+          wide = Math.max(wide, hyp(x1 - x0, y1 - y0, z1 - z0));
+        }
+        return wide;
+      };
+      const wide = across(R, C, C, 1), long = across(C, R, 1, C), narrow = Math.min(wide, long);
+      breadth[i].fill(narrow, base, base + R * C);
+      // (a line drawn on something, and what is no bigger than a grain of rice)
+      if (wide < 0.007 * K || long < 0.007 * K) lines.add(id);
+    }
+    const loose = new Uint8Array(nv);
+    for (let k = 0; k < p.sink.loose.length; k += 2) loose.fill(1, p.sink.loose[k], p.sink.loose[k + 1]);
+    const slot = p.key.split('_')[0];
+    if (!kins.includes(slot)) kins.push(slot);
+    return { pos, nor: arr(p, 'normal'), idx: p.geometry.index!.array, piece, solid: !p.material.transparent, loose, si: arr(p, 'skinIndex'), sw: arr(p, 'skinWeight'), kin: kins.indexOf(slot) };
+  });
+  const skin = who ? new Color(who.skin).toArray() : [1, 1, 1], lip = who ? new Color(who.mouth).toArray() : skin;
+  const field = new Field(meshes, 0.0225 * K);
+  const fine = lyingOn(field, meshes, lines, 0.006 * K);
+  const covered = findCovered(field, meshes, 0.03 * K, [0.01 * K, 0.035 * K], fine, 0.06 * K);
+
+  const out = used.map((p, i): Facets => {
+    if (p.key === 'body_eye' && who) return eyes(p, who, K);
+    const m = meshes[i], pos = m.pos, nor = m.nor, ix = m.idx, nv = pos.length / 3, kind = p.material.userData.kind as string, stuff = like(kind), edge = EDGE[stuff], hid = covered.hidden[i];
+    const size = new Float32Array(nv), give = new Float32Array(nv), pin = new Uint8Array(nv), seen = new Uint8Array(nv), tall = new Float32Array(nv).fill(1);
+    for (let t = 0; t < ix.length; t += 3) if (!hid[t / 3]) seen[ix[t]] = seen[ix[t + 1]] = seen[ix[t + 2]] = 1;
+    const face = p.key === 'body_head' && head ? head : null;
+    for (let v = 0; v < nv; v++) {
+      let s = 0;
+      for (let k = 0; k < 4; k++) s += m.sw![v * 4 + k] * edge[AT[m.si![v * 4 + k]]];
+      if (m.loose![v]) (tall[v] = 0.5), (s *= 0.95);
+      s *= lerp(0.72, 1.3, (noise(pos[v * 3] / K, pos[v * 3 + 1] / K, pos[v * 3 + 2] / K, 0.09, i) + 1) / 2);
+      const b = breadth[i][v] / K;
+      size[v] = Math.min(s, Math.max(0.012, 1.7 * b)) * coarse * K;
+      give[v] = Math.min(0.09 * size[v], 0.17 * b * K);
+    }
+    const region = new Uint8Array(ix.length / 3);
+    if (face) facePlan(face, K, coarse, ix, size, give, pin, region);
+    if (p.key === 'body_brow' || p.key === 'body_lash') seen.fill(1);
+    // the painted shade, over the surface each corner stands for
+    const col = p.material.vertexColors ? (p.geometry.getAttribute('color')?.array as ArrayLike<number> | undefined) : undefined;
+    const sums = new Float64Array(nv * 2);
+    for (let t = 0; t < ix.length; t += 3) {
+      const a = ix[t] * 3, b = ix[t + 1] * 3, c = ix[t + 2] * 3;
+      const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
+      const area = hyp(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) + 1e-12;
+      for (const v of [a, b, c]) (sums[(v / 3) * 2] += area * (col ? (col[v] + col[v + 1] + col[v + 2]) / 3 : 1)), (sums[(v / 3) * 2 + 1] += area);
+    }
+    const keep = fine.size ? ix.length : 0, idx: number[] = [], reg: number[] = [];
+    for (let t = 0; t < ix.length; t += 3) if (!keep || !fine.has(m.piece[ix[t]])) idx.push(ix[t], ix[t + 1], ix[t + 2]), reg.push(region[t / 3]);
+    const whole = p.key === 'body_brow' || p.key === 'body_lash', done = whole ? { tri: idx, region: reg } : cut({ pos, idx, size, give, pin, region: Int32Array.from(reg), seen, sums, parts: 2, tall });
+
+    // what nobody sees goes; what is left stands out by half of what flat sides cut off a round form
+    const tri: number[] = [], regions: number[] = [];
+    for (let t = 0; t < done.tri.length; t += 3) if (seen[done.tri[t]] || seen[done.tri[t + 1]] || seen[done.tri[t + 2]]) tri.push(done.tri[t], done.tri[t + 1], done.tri[t + 2]), regions.push(done.region[t / 3]);
+    const to = Float32Array.from(pos), swell = new Float64Array(nv), count = new Float64Array(nv);
+    for (let t = 0; t < tri.length; t += 3)
+      for (let k = 0; k < 3; k++) {
+        const v = tri[t + k];
+        for (const w of [tri[t + ((k + 1) % 3)], tri[t + ((k + 2) % 3)]]) {
+          swell[v] += (pos[v * 3] - pos[w * 3]) * nor[v * 3] + (pos[v * 3 + 1] - pos[w * 3 + 1]) * nor[v * 3 + 1] + (pos[v * 3 + 2] - pos[w * 3 + 2]) * nor[v * 3 + 2];
+          count[v]++;
+        }
+      }
+    const rough = CRUMPLE[stuff] * K;
+    for (let v = 0; v < nv; v++) {
+      if (!count[v]) continue;
+      const b = breadth[i][v];
+      let d = face ? 0 : clamp((0.55 * swell[v]) / count[v] / 4, -0.004 * K, 0.009 * K);
+      if (rough) d += Math.min(rough, 0.06 * b) * noise(pos[v * 3] / K, pos[v * 3 + 1] / K, pos[v * 3 + 2] / K, 0.05, 7);
+      for (let q = 0; q < 3; q++) to[v * 3 + q] += nor[v * 3 + q] * d;
+    }
+
+    // one tone to a triangle
+    const [light, warm] = TONE[stuff], tone = new Float32Array(tri.length), map = p.material.map as DataTexture | null, paint = p.sink.uniqueUV && map?.image?.data ? map : null, uv = paint ? arr(p, 'uv') : null;
+    for (let t = 0; t < tri.length; t += 3) {
+      const a = tri[t], b = tri[t + 1], c = tri[t + 2], x = (pos[a * 3] + pos[b * 3] + pos[c * 3]) / K, y = (pos[a * 3 + 1] + pos[b * 3 + 1] + pos[c * 3 + 1]) / K, z = (pos[a * 3 + 2] + pos[b * 3 + 2] + pos[c * 3 + 2]) / K;
+      const l = 1 + light * (2 * chance(x, y, z, i) - 1), w = warm * (2 * chance(x, y, z, i + 0.5) - 1);
+      let shade = 0;
+      for (const v of [a, b, c]) shade += sums[v * 2] / (sums[v * 2 + 1] || 1) / 3;
+      const s = (1 - (1 - shade) * 0.6) * l * ROOM;
+      tone[t] = s * (1 + w), tone[t + 1] = s, tone[t + 2] = s * (1 - 1.3 * w);
+      if (paint) {
+        const got = sample(paint, uv!, a, b, c);
+        const part = regions[t / 3];
+        // (the lips are the skin's own colour, deeper, with some of the mouth's in it; inside the lids and the mouth it is dark)
+        if (part && who) for (let q = 0; q < 3; q++) got[q] = part > 2 ? skin[q] * (part === 4 ? 0.12 : 0.2) + (part === 3 ? 0.2 * got[q] : 0) : lerp(skin[q] * (part === 2 ? 0.42 : 0.56), lip[q], 0.3);
+        for (let q = 0; q < 3; q++) tone[t + q] *= got[q];
+      }
+    }
+    return { piece: p, tri, pos: to, tone, glow: null };
+  });
+
+  // layers that lay millimetres apart are each cut for themselves now: whatever lies on another is lifted clear of it
+  // (an eye lies in its socket, and stays there)
+  const kept = out.map((f, i): CoverMesh => ({ ...meshes[i], pos: f.pos, idx: f.glow ? [] : f.tri }));
+  const lift = settle(kept, field, covered.over, 0.0225 * K, 0.002 * K, 0.02 * K);
+  out.forEach((f, i) => {
+    const n = meshes[i].nor;
+    for (const v of new Set(f.tri)) for (let q = 0; q < 3; q++) f.pos[v * 3 + q] += n[v * 3 + q] * lift[i][v];
+  });
+  return out.filter((f) => f.tri.length);
+}
+/** A tone is a share of the colour, so there has to be room over the usual one for a lighter. */
+export const ROOM = 0.85;
+
+/** The colour of a painted skin over a triangle, as light. */
+function sample(map: DataTexture, uv: ArrayLike<number>, a: number, b: number, c: number): [number, number, number] {
+  const { data, width, height } = map.image as { data: Uint8Array; width: number; height: number }, out: [number, number, number] = [0, 0, 0], N = 6;
+  let ub = uv[b * 2], uc = uv[c * 2], n = 0;
+  const ua = uv[a * 2];
+  // (over the seam at the back of the head)
+  if (ub - ua > 0.5) ub--; else if (ua - ub > 0.5) ub++;
+  if (uc - ua > 0.5) uc--; else if (ua - uc > 0.5) uc++;
+  for (let i = 0; i < N; i++)
+    for (let j = 0; j < N - i; j++) {
+      const p = (i + 1 / 3) / N, q = (j + 1 / 3) / N, r = 1 - p - q, u = ua * r + ub * p + uc * q, v = uv[a * 2 + 1] * r + uv[b * 2 + 1] * p + uv[c * 2 + 1] * q;
+      const x = Math.min(width - 1, Math.floor((u - Math.floor(u)) * width)), y = clamp(Math.floor(v * height), 0, height - 1), o = (y * width + x) * 4;
+      for (let k = 0; k < 3; k++) out[k] += Math.pow(data[o + k] / 255, 2.2);
+      n++;
+    }
+  for (let k = 0; k < 3; k++) out[k] /= n;
+  return out;
+}
+
+/**
+ * An eye: the white as a fan that goes in under the lids, on it the iris round a dark middle. A bright eye gives a
+ * little light of its own, as much as its colour is strong; a dark one none.
+ */
+function eyes(p: GamePiece, who: FacetFace, K: number): Facets {
+  const { eye } = who.grid, from = p.geometry.getAttribute('position').array, pos = Float32Array.from(from), g = p.sink.grids, tri: number[] = [], tone: number[] = [], glow: number[] = [];
+  const iris = new Color(who.eyes).toArray(), white = [0.5, 0.48, 0.45], strong = Math.max(...iris), shine = 1.6 * ss(0.3, 0.9, strong) * saturate((strong - Math.min(...iris)) * 1.6);
+  const add = (a: number, b: number, c: number, col: number[], k: number, lit: number) => {
+    if (a === b || b === c || a === c) return;
+    tri.push(a, b, c);
+    tone.push(col[0] * k, col[1] * k, col[2] * k);
+    glow.push(lit);
+  };
+  const { P, cols, row, frame } = who.grid;
+  eye.discs.forEach((d, n) => {
+    // the ball's grid is drawn before its iris; its corners are put where the lids have theirs (`facePlan`), on the ball and a little further in under them
+    const at = g.findIndex((v, k) => k % 3 === 0 && v === d.at), base = g[at - 3], C = n ? eye.centreR : eye.centreL, R = 0.97 * eye.radius, F = frame.find((f) => Math.sign(P[(row.lidU * cols + f[1]) * 3]) === Math.sign(C.x))!;
+    // (all of it further back than the smooth build's: a lid of a few flat sides comes nearer the ball than a round one)
+    const draw = (v: number, k: number) => { for (let q = 0; q < 3; q++) pos[v * 3 + q] = lerp((q ? (q > 1 ? C.z : C.y) : C.x) * K, pos[v * 3 + q], k); };
+    draw(base, 0.925);
+    for (let v = d.at; v < d.at + d.rows * (d.cols + 1); v++) draw(v, 0.93);
+    const cy = from[base * 3 + 1], ring = [...F.map((j) => row.lidL * cols + j), ...F.slice(1, -1).reverse().map((j) => row.lidU * cols + j)], mid = [0, 0, 0];
+    const sees = F[0] < F[F.length - 1] ? 1 : -1;
+    for (const v of ring) for (let q = 0; q < 3; q++) mid[q] += P[v * 3 + q] / ring.length;
+    ring.forEach((v, k) => {
+      const x = lerp(mid[0], P[v * 3], 1.1) - C.x, y = lerp(mid[1], P[v * 3 + 1], 1.16) - C.y, z = P[v * 3 + 2] - C.z, l = R / hyp(x, y, z);
+      pos.set([(C.x + x * l) * K, (C.y + y * l) * K, (C.z + z * l) * K], (base + 1 + k) * 3);
+    });
+    ring.forEach((_, k) => {
+      const a = base + 1 + k, b = base + 1 + ((k + 1) % ring.length), up = (pos[a * 3 + 1] + pos[b * 3 + 1]) / 2 > cy, tint = (up ? 0.45 : 0.85) * (0.9 + 0.2 * chance(k, n, 3, 1));
+      if (sees > 0) add(base, a, b, white, tint, 0);
+      else add(base, b, a, white, tint, 0);
+    });
+    // the iris: six sides within, twelve without
+    const inner = d.at + d.cols + 1, outer = inner + d.cols + 1;
+    for (let j = 0; j < d.cols; j += 2) {
+      const low = from[(outer + j + 1) * 3 + 1] < cy ? 1.15 : 0.8, k = low * (0.88 + 0.24 * chance(j, n, 5, 2));
+      add(d.at, inner + j, inner + j + 2, iris, 0.035, 0);
+      add(inner + j, outer + j + 1, inner + j + 2, iris, 1.15 * k, shine);
+      add(inner + j, outer + j, outer + j + 1, iris, 0.62 * k, 0.6 * shine);
+      add(inner + j + 2, outer + j + 1, outer + j + 2, iris, 0.72 * k, 0.6 * shine);
+    }
+  });
+  return { piece: p, tri, pos, tone: Float32Array.from(tone), glow: Float32Array.from(glow) };
+}
+
+/** What of the face is how fine, and the lines of it that hold. */
+function facePlan(g: HeadGrid, K: number, coarse: number, ix: ArrayLike<number>, size: Float32Array, give: Float32Array, pin: Uint8Array, region: Uint8Array): void {
+  const { rows, cols, X, Y, row, U } = g, vc = cols + 1, { xc, ye, w } = g.eye, mouthY = Y[row.lineM * cols + (cols >> 1)];
+  for (let i = 0; i < rows; i++)
+    for (let j = 0; j < vc; j++) {
+      const v = g.base + i * vc + j, o = i * cols + (j % cols), a = Math.abs(g.ang[j % cols]), x = Math.abs(X[o]), y = Y[o], front = 1 - ss(70, 110, a);
+      const eye = hyp((x - xc) / 1.25, y - ye), mouth = hyp(x / 1.3, y - mouthY), nose = hyp(x, (y - (Y[row.tip * cols + (cols >> 1)] ?? 0)) / 1.6);
+      const near = Math.min(eye - 0.012, mouth - 0.012, nose - 0.008);
+      const s = lerp(0.03, lerp(0.0085, 0.021, saturate(near / 0.035)), front);
+      size[v] = s * coarse * U * K;
+      give[v] = 0.075 * size[v];
+    }
+  // the lids keep the shape of an eye: a corner of theirs at every column that frames one
+  for (const j of g.frame.flat()) for (const i of [row.lidL, row.lidU]) pin[g.base + i * vc + j] = 1;
+  for (let t = 0; t < region.length; t++) {
+    const at = ix[t * 3] - g.base, i = Math.min(Math.floor(at / vc), Math.floor((ix[t * 3 + 1] - g.base) / vc), Math.floor((ix[t * 3 + 2] - g.base) / vc));
+    const o = i * cols + ((at % vc) % cols);
+    if (Math.abs(g.ang[(at % vc) % cols]) > 90 || Math.abs(X[o]) > g.mouth.w * 1.02) continue;
+    if (i >= row.lipB && i < row.lineL) region[t] = 1;
+    else if (i >= row.lineU && i < row.lipT) region[t] = 2;
+    else if (i >= row.lineL && i < row.lineU) region[t] = 3;
+    else if (i >= row.lidL && i < row.lidU && Math.abs(Math.abs(X[o]) - xc) < w) region[t] = 4;
+  }
+}
+
+/** The mesh of what was cut: every triangle with three corners of its own, for a renderer that lights and colours by corner. */
+export function facetGeometry(f: Facets): BufferGeometry {
+  const from = f.piece.geometry, n = f.tri.length, g = new BufferGeometry(), nor = new Float32Array(n * 3), col = new Uint8Array(n * 3), p = f.pos;
+  const pick = (a: ArrayLike<number>, per: number, out: Float32Array | Uint8Array | Uint16Array) => {
+    for (let i = 0; i < n; i++) for (let k = 0; k < per; k++) out[i * per + k] = a[f.tri[i] * per + k];
+    return out;
+  };
+  for (let t = 0; t < n; t += 3) {
+    const a = f.tri[t] * 3, b = f.tri[t + 1] * 3, c = f.tri[t + 2] * 3;
+    const ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2];
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = hyp(x, y, z) || 1;
+    for (let k = 0; k < 3; k++) {
+      nor.set([x / l, y / l, z / l], (t + k) * 3);
+      for (let q = 0; q < 3; q++) col[(t + k) * 3 + q] = Math.round(clamp(f.tone[t + q], 0, 1) * 255);
+    }
+  }
+  const at = (name: string) => from.getAttribute(name);
+  g.setAttribute('position', new BufferAttribute(pick(p, 3, new Float32Array(n * 3)), 3));
+  g.setAttribute('normal', new BufferAttribute(nor, 3));
+  g.setAttribute('color', new BufferAttribute(col, 3, true));
+  if (f.glow) g.setAttribute('uv', new BufferAttribute(Float32Array.from({ length: n * 2 }, (_, i) => (i & 1 ? 0 : f.glow![Math.floor(i / 6)])), 2));
+  for (const name of ['skinIndex', 'skinWeight']) {
+    const a = at(name), Kind = a.array.constructor as new (n: number) => Float32Array;
+    g.setAttribute(name, new BufferAttribute(pick(a.array, 4, new Kind(n * 4)), 4, a.normalized));
+  }
+  const shapes = from.morphAttributes.position as BufferAttribute[] | undefined;
+  if (shapes) {
+    g.morphAttributes.position = shapes.map((m) => {
+      const b = new BufferAttribute(pick(m.array, 3, new Float32Array(n * 3)), 3);
+      b.name = m.name;
+      return b;
+    });
+    g.morphTargetsRelative = true;
+  }
+  g.setIndex(new BufferAttribute(Uint16Array.from({ length: n }, (_, i) => i), 1));
+  return g;
+}

@@ -14,7 +14,7 @@ import { clothOf, Trunk } from './parts/lie';
 import { uncover } from './parts/tear';
 import { bustSpan, clothUnder, INK } from './parts/util';
 import { grime } from './core/weather';
-import { modelled, photoOf, realOf, resolveStyle, storyOf, Style, styledBody, styleJSON, StyleOption, surfaceKind, toonOf } from './style';
+import { calmOf, modelled, naturalOf, photoOf, resolveStyle, Style, styledBody, styleJSON, StyleOption, surfaceKind, toonOf } from './style';
 import { cordOf, cordsOf } from './cord';
 import { Condition, CONDITIONS, DEFAULT_PALETTE, FlexoidConfig, Palette, PartSelection } from './config';
 import { bareNails, makeMaterial, weathered } from './materials';
@@ -29,6 +29,7 @@ import { getProp, GunId, makeProp, PropId, propFingers, propSpots } from './prop
 import { CarryId, ClipCarried, ClipCarry, HUNG, Kept, KeptData, mirrorBone, mirrorCarry, mirrorKept, mirrorUse, nearHand, SLEEVED } from './carry';
 import { Figure, StartOptions } from './figure';
 import { tossAt, tossed, TossWay, workParts } from './works';
+import { facetGeometry, facets } from './facet';
 import { bakeGameData, GamePiece } from './game/bake';
 import { faceSquare, fits, GameData, GameOptions, gameSettings, levelsOf } from './game/data';
 import { shadowSort } from './game/lend';
@@ -392,7 +393,7 @@ export class Flexoid extends Figure<ClipName> {
   /** How far its clips are taken from the comic's poses to a person's (`calming`). */
   private calmMoved = false;
   private get calm(): number {
-    return Math.round(realOf(this.style.motion) * 100) / 100;
+    return Math.round(calmOf(this.style.motion) * 100) / 100;
   }
   /** The body the skeleton and the skin are made for: the sliders, in the proportions of the style. */
   private figure(): BodyParams {
@@ -826,7 +827,9 @@ export class Flexoid extends Figure<ClipName> {
 
   /** The first use lays the shapes over the head and the eyes; a game build has them from its bake: it is made again with them, unless it was made so. */
   protected override giveFace(): void {
-    if (!this.game) this.layFace();
+    // (faceted, the shapes are laid over the pieces it is cut from)
+    if (!this.game && surfaceKind(this.style.surface) === 'faceted') this.rebuild();
+    else if (!this.game) this.layFace();
     else if (!this.game.face) {
       this.ladder = this.ladder.map((l) => ({ ...l, game: { ...l.game, face: true } }));
       this.rebuild();
@@ -1209,7 +1212,7 @@ export class Flexoid extends Figure<ClipName> {
     } else if (this.headGrid) {
       // a face painted finer since (`refineFace`) is what this gives back, for as long as it is the same face;
       // not to a game build, which is laid out by the size of its face
-      const tex = faceTextures(this.headGrid, this.faceColors(), this.face, this.faceSize, !!this.game);
+      const tex = faceTextures(this.headGrid, this.faceColors(), this.face, surfaceKind(this.style.surface) === 'faceted' ? 256 : this.faceSize, !!this.game);
       m.map = tex.map;
       m.normalMap = tex.normalMap;
       m.normalScale.set(0.5, -0.5);
@@ -1402,7 +1405,7 @@ export class Flexoid extends Figure<ClipName> {
     const set = this.game ? gameSettings(this.game, this.detail) : null;
     c.detail = set ? set.detail : this.detail;
     // a head that is thinned to a budget starts as the full build's: its face is painted along its own rows, and thinning takes the ones it can spare
-    c.headDetail = set && set.triangles > 0 ? Math.max(c.detail, this.detail) : null;
+    c.headDetail = (set && set.triangles > 0) || surfaceKind(this.style.surface) === 'faceted' ? Math.max(c.detail, this.detail) : null;
     const worn: [SlotId, PartDef, PartSelection][] = [];
     for (const slot of SLOTS) {
       const sel = this.parts[slot];
@@ -1436,10 +1439,11 @@ export class Flexoid extends Figure<ClipName> {
       if (!c.hideHair && c.hatLine === null) c.hatLine = this.rig.tubes.head.m('ears', -0.02);
     }
     c.modelled = modelled(this.style);
-    c.natural = realOf(this.style.shape) * (1 - storyOf(this.style.shape));
+    c.natural = naturalOf(this.style.shape);
     c.toon = toonOf(this.style.shape);
     c.flat = surfaceKind(this.style.lines) === 'flat';
     c.combed = photoOf(this.style.surface) > 0 && c.headDetail === null;
+    c.facet = surfaceKind(this.style.surface) === 'faceted';
     c.out = this.out;
     c.stumps = stumpsOf(this.rig, this.missing);
     return { c, worn };
@@ -1486,7 +1490,8 @@ export class Flexoid extends Figure<ClipName> {
     const K = this.rig.K;
 
     const { c, worn } = this.context();
-    const pieces: GamePiece[] | null = this.game ? [] : null;
+    // (a faceted figure is cut out of every piece together, as a game build is baked)
+    const cut = surfaceKind(this.style.surface) === 'faceted', pieces: GamePiece[] | null = this.game || cut ? [] : null;
     const seen = new Set<string>();
     const covers: Cover[] = [];
     c.covered = covers;
@@ -1500,7 +1505,7 @@ export class Flexoid extends Figure<ClipName> {
     const before: [number, number] = [0, 0];
     const fresh = new Set<SlotId>();
     // a game build with a budget for things thins a thing at home by itself: it is drawn apart from its part
-    const apart = !!pieces && gameSettings(this.game!, this.detail).thing > 0;
+    const apart = !!this.game && gameSettings(this.game, this.detail).thing > 0;
     for (const [slot, def, sel] of worn) {
       if (slot === 'hair' && c.hideHair) continue;
       const level = this.wearLevel(slot, sel);
@@ -1619,7 +1624,24 @@ export class Flexoid extends Figure<ClipName> {
     }
     // from here on the torso's surface is that of what is worn on it
     if (this.rig.bust) this.rig.bust.span = c.wears('top') ? bustSpan(c, 'top') : 0;
-    if (pieces) {
+    if (pieces && !this.game) {
+      shadeOcclusion(pieces.map((p) => p.geometry), K);
+      this.setCarry(carried);
+      this.setEyes([before[0] * K, before[1] * K]);
+      if (this.live) this.layFace((prefix) => pieces.filter((p) => p.key.startsWith(prefix)).map((p) => new Mesh(p.geometry, p.material)));
+      const drawn = new Set<string>();
+      for (const f of facets(pieces, K, this.headGrid && { grid: this.headGrid, skin: this.resolveColor('@skin'), eyes: this.resolveColor('@eyes'), mouth: this.resolveColor('@mouth') })) {
+        // (its picture is in the tones now)
+        f.piece.material.map = f.piece.material.normalMap = f.piece.material.roughnessMap = f.piece.material.metalnessMap = null;
+        f.piece.material.vertexColors = true;
+        f.piece.material.userData.glows = !!f.glow;
+        this.place(f.piece.key, facetGeometry(f), f.piece.material);
+        drawn.add(f.piece.key);
+      }
+      for (const p of pieces) (p.geometry.dispose(), drawn.has(p.key) || p.material.dispose());
+      for (const key of [...this.meshes.keys()]) if (!drawn.has(key)) this.drop(key);
+      this.live?.refresh();
+    } else if (pieces) {
       // the same painted pieces as ever, then hidden parts out, thinned, and welded into one mesh
       shadeOcclusion(pieces.map((p) => p.geometry), K);
       // a kept thing that is out is baked beside the figure: its own pieces, in its own frame

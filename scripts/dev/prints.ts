@@ -19,6 +19,9 @@ import { STYLE_NAMES } from '../../src/style';
 import { getTextures } from '../../src/textures';
 import { type Data, hash } from './hash';
 
+/** The styles of the dial. (What is drawn by chance goes by their number, so the faceted look is not one of these: it has prints of its own.) */
+const DRAWN = STYLE_NAMES.filter((n) => n !== 'faceted');
+
 const line = (name: string, of: Record<string, Data | null | undefined>) => `${name} ${Object.entries(of).filter(([, d]) => d != null).map(([k, d]) => `${k}:${hash(d!)}`).join(' ')}`;
 const geometry = (g: BufferGeometry): Data[] => [...Object.entries(g.attributes).sort(([a], [b]) => (a < b ? -1 : 1)).map(([, a]) => a.array as Float32Array), g.index!.array as Uint32Array];
 
@@ -69,14 +72,14 @@ export const AREAS: Record<string, () => (() => string[])[]> = {
   // what no preset asks for: people drawn by chance in every style, and animals of any breed, shape, coat and age of what they wear
   chance: () => [
     ...Array.from({ length: 96 }, (_, i) => () => {
-      const r = rng(9000 + i), style = i % 5 < 4 ? STYLE_NAMES[i % 5] : r(), lod = Math.floor(r() * 4) as 0 | 1 | 2 | 3, own = r() < 0.7, how = { lod, face: r() < 0.8, ...(own ? {} : { atlas: [1024, 512, 256, 256][lod] }) };
+      const r = rng(9000 + i), style = i % 5 < 4 ? DRAWN[i % 5] : r(), lod = Math.floor(r() * 4) as 0 | 1 | 2 | 3, own = r() < 0.7, how = { lod, face: r() < 0.8, ...(own ? {} : { atlas: [1024, 512, 256, 256][lod] }) };
       // (what is refused, as an atlas that is too small, has to be refused by both)
       const things = r() < 0.6 ? 'all' : [];
       try { return person(`somebody ${i} ${lod}`, Flexoid.gameData({ ...randomConfig(5000 + i), style }, how, undefined, things)); } catch (e) { return [line(`somebody ${i} ${lod}`, { refused: (e as Error).message })]; }
     }),
     ...Array.from({ length: 64 }, (_, i) => () => {
       const r = rng(7000 + i), of = <T>(all: T[]): T => all[Math.floor(r() * all.length)], s = of(listSpecies()), things = wearFor(s.id);
-      const config: AnimalConfig = { species: s.id, breed: of(Object.keys(s.breeds)), size: 0.8 + r() * 0.5, seed: i, detail: 0.3 + r() * 0.3, style: of(STYLE_NAMES), worn: Math.floor(r() * 4), wear: {} };
+      const config: AnimalConfig = { species: s.id, breed: of(Object.keys(s.breeds)), size: 0.8 + r() * 0.5, seed: i, detail: 0.3 + r() * 0.3, style: of(DRAWN), worn: Math.floor(r() * 4), wear: {} };
       config.body = Object.fromEntries(Object.entries(s.sliders).filter(() => r() < 0.4).map(([k, d]) => [k, d.min + r() * (d.max - d.min)]));
       if (s.options) config.options = Object.fromEntries(Object.entries(s.options).filter(() => r() < 0.4).map(([k, o]) => [k, of(o.values)]));
       if (s.patterns && r() < 0.5) config.pattern = of(s.patterns);

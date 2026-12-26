@@ -20,7 +20,7 @@ import { graspsFor, Grip, gripOn } from './handling';
 import { closedHand, Fist, fistOn, Girth, girthIn, girthOf, GRIP_NAMES, gripFrame, Hand, HANG_CANT, HandGrip, handSize, HoldOptions, levelBar, Levelled, pinchedHand, plumb, undoLevel } from './hold';
 import type { Missing } from './limbs';
 import type { SlotId } from './parts/types';
-import { realOf, resolveStyle, storyOf, surfaceKind } from './style';
+import { naturalOf, resolveStyle, surfaceKind } from './style';
 
 /** The meshes of a game build, by the names they go under. */
 export const GAME_MESHES = ['game_opaque', 'game_glass', 'game_face'] as const;
@@ -763,7 +763,7 @@ export abstract class Figure<Name extends string = string> {
    * clothes leaves it, and the clip playing, as they are. True if it changed.
    */
   protected fit(body: BodyParams): boolean {
-    const real = realOf(this.style.shape) * (1 - storyOf(this.style.shape)), key = JSON.stringify(body) + real;
+    const real = naturalOf(this.style.shape), key = JSON.stringify(body) + real;
     if (key === this.rigKey) return false;
     this.rigKey = key;
     this.rig = buildRig(body, real);

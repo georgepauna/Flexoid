@@ -211,6 +211,8 @@ export class Ctx {
   modelled = false;
   /** Hair in fine strands instead of chunky locks: a surface that is real (`Style.surface`), in a build that is not thinned. */
   combed = false;
+  /** Drawn in big flat triangles (`Style.surface`, `facet/`): what is made of hairs or of lines elsewhere is a few shards. */
+  facet = false;
   /** How natural its proportions are, 0 to 1 (`Style.shape`). */
   natural = 0;
   /** How far its face and its hair are a cartoon's, 0 to 1: half in a storybook (`toonOf`). */

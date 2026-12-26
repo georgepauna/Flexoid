@@ -4,7 +4,7 @@ import { DEFAULT_FACE, FACE_OPTIONS, FaceOptions } from './body/body';
 import { CONDITION_ABOUT, CONDITIONS, DEFAULT_PALETTE, FlexoidConfig, HAIR_TONE_NAMES, HAIR_TONES, Palette, PartSelection, SKIN_TONE_NAMES, SKIN_TONES } from './config';
 import { CarryId, ITEM } from './carry';
 import { bareNails } from './materials';
-import { STYLE_NAMES, StyleName, STYLES } from './style';
+import { FACETED, STYLE_NAMES, StyleName, STYLES } from './style';
 import { CLASHES, findClashes } from './parts/clash';
 import { getPart, listParts, MatKind, PartDef, shapeOf, SLOT_ABOUT, SLOT_LABELS, SlotId, SLOTS, Theme, THEME_LABELS, THEMES, Walk, WALK_ABOUT, WALK_LABELS, WALKS } from './parts/types';
 import { Among, asked, belongs, Culture, CULTURE_ABOUT, CULTURE_LABELS, CULTURES, culturesIn, Era, ERA_ABOUT, ERA_LABELS, ERAS, erasIn, Genre, GENRE_ABOUT, GENRE_LABELS, GENRES, genresIn, labelOf, WORLD_IDS, WorldId, worldNamed, WORLDS } from './parts/worlds';
@@ -446,7 +446,8 @@ export function validateConfig(input: unknown, theme?: Among): { config: Flexoid
     } else if (typeof s === 'number' || isObj(s)) {
       const range = (v: unknown, path: string): number | undefined => {
         if (typeof v !== 'number' || !isFinite(v)) return void note(path, 'not a number', v);
-        const c = Math.min(1, Math.max(0, v));
+        // (2 is the faceted look, which is no place on the dial)
+        const c = v === FACETED ? v : Math.min(1, Math.max(0, v));
         if (c !== v) note(path, 'outside 0 to 1', v, c);
         return c;
       };

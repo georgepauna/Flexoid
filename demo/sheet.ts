@@ -4,6 +4,7 @@ import { studio } from '../src/studio';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { BearingName, BoneName, CarryId, Cast, CLIP_INFO, ClipProp, cordsOf, HandledKind, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, Hologram, HologramOptions, PaintHold, PaintHoldOptions, handPads, HandShape, PRESETS, InkRenderer, Ragdoll, recolor, Cloth, Locomotion, Planter, PropId, SLEEVED , Workplace } from '../src';
+import { stage, StageName } from './stage';
 import { forest } from './forest';
 import { REVIVE, Aimer, FirstPerson, makeProp, PROP_IDS, propPart, propSpots, PropPack, propPackData, styleScene } from '../src';
 import { clutter, furniture, KINDS, PROPS, SETS } from './props';
@@ -160,8 +161,8 @@ interface Spec {
   photo?: boolean;
   /** Every cell lit and inked as its own style asks (`styleScene`), as the page does. */
   styled?: boolean;
-  /** With `styled`: a place to stand in instead of the plain floor (`forest.ts`). */
-  stage?: 'forest';
+  /** With `styled`: a place to stand in instead of the plain floor (`forest.ts`; `stage.ts`, for the faceted look). */
+  stage?: 'forest' | StageName;
   /** The outline pass's options, or false for none. */
   ink?: InkOptions | false;
   /** Hold the paint in every cell that does not say otherwise. */
@@ -580,6 +581,10 @@ for (const [i, cell] of spec.cells.entries()) {
     rim.position.set(-3, 2.5, -3);
     scene.add(rim);
     styleScene(f.getStyle(), { renderer, scene, key, rim, ink });
+    if (spec.stage === 'fire' || spec.stage === 'field') {
+      ground.visible = false;
+      stage(spec.stage, scene, key, rim, cam);
+    }
     if (spec.stage === 'forest') {
       ground.visible = false;
       const wood = forest(f.getStyle());
