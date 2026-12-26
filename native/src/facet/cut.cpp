@@ -303,8 +303,9 @@ Pieces cut(const Cut& m) {
     }
   }
 
+  const bool evens = !m.even.empty();
   // Two triangles that lie nearly in one plane are parted along whichever way makes the better two.
-  for (int pass = 0; pass < (m.even ? 5 : 3); pass++) {
+  for (int pass = 0; pass < (evens ? 5 : 3); pass++) {
     int turned = 0;
     for (int t = 0; t < nt; t++) {
       if (dead[t]) continue;
@@ -333,10 +334,10 @@ Pieces cut(const Cut& m) {
         break;
       }
     }
-    if (!turned && !m.even) break;
-    if (!m.even || pass == 4) continue;
+    if (!turned && !evens) break;
+    if (!evens || pass == 4) continue;
     for (int v = 0; v < nv; v++) {
-      if (same[v] != v || m.pin[v] || of[v].size() < 3) continue;
+      if (!m.even[v] || same[v] != v || m.pin[v] || of[v].size() < 3) continue;
       w.ring(v, near);
       if (std::any_of(near.begin(), near.end(), [&](int o) { return w.held(v, o); })) continue;
       float* const at = pos.data() + size_t(v) * 3;

@@ -118,7 +118,7 @@ In a frame:
 | glass | blended |
 | flat triangles (`Level::faceted`) | a pipeline of its own, `facet.vert` and `facet.frag`: a triangle is lit once, at its first corner, by the sun, the lamps and all round; a pixel only asks whether the sun gets there, and lays the paint over it (`paint.glsl`: streaks and a crease, from the triangle's own number) |
 
-A faceted person has the number 1 for all of it (no lines, and none against it), an atlas of 4 × 4 white pixels, and corners in the same two streams, 32 bytes; what a triangle is, its first corner says, which is the provoking vertex of Vulkan. The shaders of the look are in a header of their own, `facet_shaders.h`: `shaders.mjs` leaves a header alone whose GLSL is as it was, for another `glslc` makes other code of it, and the looks that exist are to stay as they are.
+A faceted person has the number 1 for all of it (no lines, and none against it), an atlas of 4 × 4 white pixels, and corners in the same two streams, 32 bytes; what a triangle is, its first corner says, which is the provoking vertex of Vulkan. The shaders of the look are in a header of their own, `facet_shaders.h`: None of them has a `discard`, and none is to get one: on the Adreno of a handheld its being in the text at all loses the early depth test (measured elsewhere, in a game's own shader for people: 5 to 6 ms for eight of them against 0.9 without); what has holes wants a small shader of its own. `shaders.mjs` leaves a header alone whose GLSL is as it was, for another `glslc` makes other code of it, and the looks that exist are to stay as they are.
 
 The hologram (`src/hologram.ts`) and `PaintHold` (`src/paint.ts`) are not there.
 

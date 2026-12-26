@@ -93,7 +93,7 @@ describe('the faceted look', () => {
       pos.push(u > 0 ? u : 0, w, u > 0 ? 0 : u), nor.push(...(i > fold ? [0, 0, 1] : i < fold ? [-1, 0, 0] : [-Math.SQRT1_2, 0, Math.SQRT1_2]));
     }
     for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const a = i * (N + 1) + j; idx.push(a, a + N + 1, a + 1, a + 1, a + N + 1, a + N + 2); }
-    const nv = pos.length / 3, of = (even: boolean) => cut({ pos, idx, nor, size: new Float32Array(nv).fill(0.06), give: new Float32Array(nv).fill(0.004), pin: new Uint8Array(nv), region: new Uint8Array(idx.length / 3), seen: new Uint8Array(nv).fill(1), even });
+    const nv = pos.length / 3, of = (even: boolean) => cut({ pos, idx, nor, size: new Float32Array(nv).fill(0.06), give: new Float32Array(nv).fill(0.004), pin: new Uint8Array(nv), region: new Uint8Array(idx.length / 3), seen: new Uint8Array(nv).fill(1), even: even ? new Uint8Array(nv).fill(1) : null });
     const thin = (f: ReturnType<typeof of>) => { let all = 0, slim = 0; for (let t = 0; t < f.tri.length; t += 3) { const [a, b, c] = [0, 1, 2].map((k) => new Vector3().fromArray(f.pos, f.tri[t + k] * 3)), l = [a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)].sort((x, y) => x - y), s = new Triangle(a, b, c).getArea(); all += s; if (l[2] > 2 * l[0]) slim += s; } return slim / all; };
     const as = of(false), even = of(true);
     expect(as.pos).toBe(pos), expect(even.pos).not.toBe(pos);
@@ -122,6 +122,8 @@ describe('the faceted look', () => {
     expect(glsl).toContain(body(plain(PAINT_FRAGMENT), 'floatdry(').split('floatpaint(')[0].slice(0, -1));
     // (the lines that have a number in them which was chosen by eye)
     for (const at of ['smoothstep(', '*0.11', 'max(0.003', 'vSlope.xy)+', '1.6*pixel']) expect(glsl, at).toContain(plain(PAINT_FRAGMENT.split('\n').find((l) => plain(l).includes(at))!).replace(/\bv(?=[A-Z])|v(?=Slope|Brush)/g, 'in').replace(/^.*?=/, ''));
+    // (a `discard` in a shader's text loses the early depth test on some cards, reached or not: nothing here has holes)
+    for (const file of ['paint.glsl', 'facet.frag', 'facet.vert']) expect(plain(readFileSync(`native/vulkan/glsl/${file}`, 'utf8')), file).not.toMatch(/discard|demote|gl_FragDepth/);
     expect(MUCH).toEqual([0, 0.5, 0.75, 1]), expect(PAINT_VERTEX).toContain('painted(');
   });
 
@@ -136,6 +138,19 @@ describe('the faceted look', () => {
       if (m) expect([m.map ?? null, m.normalMap ?? null, m.roughness, m.flatShading], o.name).toEqual([null, null, 1, true]);
     });
     f.dispose();
+  });
+
+  it('leaves what is small as it is, and lets no shirt through the apron over it', () => {
+    const area = (f: Flexoid, n: string) => { const g = (f.object.getObjectByName(n) as SkinnedMesh).geometry, p = g.getAttribute('position').array, i = g.index!.array; let s = 0; for (let t = 0; t < i.length; t += 3) s += new Triangle(...([0, 1, 2].map((k) => new Vector3().fromArray(p, i[t + k] * 3)) as [Vector3, Vector3, Vector3])).getArea(); return s; };
+    // a dog sewn on a skirt, its lead, a buckle, the plaques of a belt: cut, they are nearly as big as they were made
+    const wear: FlexoidConfig = { frame: 'feminine', parts: { top: 'blouse', bottom: 'circleskirt', belt: 'plaquebelt' } }, f = new Flexoid(faceted(wear), small), made = new Flexoid({ ...wear, style: { shape: 2, surface: 1, lines: 1, motion: 0 } }, small);
+    for (const n of ['bottom_dog', 'bottom_lead', 'bottom_buckle', 'belt_stone']) expect(area(f, n) / area(made, n), n).toBeGreaterThan(0.75);
+    f.dispose(), made.dispose();
+    // the strip a shirt is buttoned by comes a hair through the bib as they are made: in front of the bib nothing of it is left
+    const g = new Flexoid(faceted({ frame: 'feminine', build: 'heavy', body: { waist: 1.25, hips: 1.15, belly: 0.06, chest: 1.1 }, parts: { top: 'shirt', bottom: 'briefs', harness: 'smithapron' } }), small), at = (n: string) => { const m = (g.object.getObjectByName(n) as SkinnedMesh).geometry, p = m.getAttribute('position').array, i = m.index!.array; return Array.from({ length: i.length / 3 }, (_, t) => new Triangle(...([0, 1, 2].map((k) => new Vector3().fromArray(p, i[t * 3 + k] * 3)) as [Vector3, Vector3, Vector3]))); };
+    const bib = at('harness_main'), mid = (t: Triangle) => t.getMidpoint(new Vector3());
+    for (const t of at('top_trim')) { const o = mid(t); if (o.z > 0.05 && t.getNormal(new Vector3()).z > 0.5) expect(bib.some((b) => new Ray(new Vector3(o.x, o.y, o.z - 0.03), new Vector3(0, 0, 1)).intersectTriangle(b.a, b.b, b.c, false, new Vector3())?.z! < o.z), `the strip at ${o.y.toFixed(2)}`).toBe(false); }
+    g.dispose();
   });
 
   it('holds back what lamps give, and not the sun: the place for it in three\'s own shader is there', () => {

@@ -34,7 +34,7 @@ export interface Cut {
   /** For a figure further off: how many times bigger the triangles are to be made next, once they are as big as `size` says, and so on. The corners of each step are some of those of the one before. */
   steps?: number[];
   /** Corners inside a flat stretch may be put in the middle of those round them, so that sides come out alike (`Facets.pos`). */
-  even?: boolean;
+  even?: Uint8Array | null;
 }
 export interface Facets {
   /** Triangles that are left, by the corners of the mesh that was given, and the region of each. */
@@ -335,7 +335,7 @@ export function cut(m: Cut): Facets {
     if (!turned && !m.even) break;
     if (!m.even || pass === 4) continue;
     for (let v = 0; v < nv; v++) {
-      if (same[v] !== v || pin[v] || of[v].length < 3) continue;
+      if (!m.even[v] || same[v] !== v || pin[v] || of[v].length < 3) continue;
       ring(v, near);
       if (near.some((w) => held(v, w))) continue;
       const was = [pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]], to = [0, 0, 0], P = pos as Float32Array, had = least(v);

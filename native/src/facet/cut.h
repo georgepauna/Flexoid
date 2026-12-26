@@ -39,7 +39,7 @@ struct Cut {
   /** For a figure further off: how many times bigger the triangles are to be made next, once they are as big as `size` says, and so on. The corners of each step are some of those of the one before. */
   Doubles steps;
   /** Corners inside a flat stretch may be put in the middle of those round them, so that sides come out alike (`Pieces.pos`). */
-  bool even = false;
+  List<uint8_t> even = {};
 };
 struct Pieces {
   /** Triangles that are left, by the corners of the mesh that was given, and the region of each. */

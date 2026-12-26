@@ -64,6 +64,34 @@ constexpr double PLAIN = 1.7;
 /** The parts of a face that are kept apart from its skin: the two lips, the dark of the mouth, the teeth, and what is behind an eye. */
 constexpr int LIP_LOW = 1, LIP_UP = 2, MOUTH = 3, TEETH = 4, EYE = 5;
 
+/** An isle in what is covered, and the highest number of a cover round it. */
+struct Isle { List<int> of; int by = 0; };
+/** The isles in what is covered: corners with nothing over them that hang together, no further across than `most`. */
+List<Isle> isles(const List<uint32_t>& ix, const Floats& p, const List<uint8_t>& below, const List<uint16_t>& clad, double most) {
+  const int n = int(clad.size());
+  List<int> to(n), shore(n), at(n, -1);
+  std::iota(to.begin(), to.end(), 0);
+  const auto root = [&](int v) { while (to[v] != v) v = to[v] = to[to[v]]; return v; };
+  for (size_t t = 0; t < ix.size(); t++) {
+    const int v = ix[t], w = ix[t % 3 < 2 ? t + 1 : t - 2];
+    if (!below[v] && !below[w]) to[root(v)] = root(w);
+    else if (!below[v]) shore[v] = std::max(shore[v], int(clad[w]));
+    else if (!below[w]) shore[w] = std::max(shore[w], int(clad[v]));
+  }
+  List<Isle> found, out;
+  for (int v = 0; v < n; v++) {
+    if (below[v]) continue;
+    int& k = at[root(v)];
+    if (k < 0) k = int(found.size()), found.emplace_back();
+    found[k].of.push_back(v), found[k].by = std::max(found[k].by, shore[v]);
+  }
+  for (Isle& x : found) {
+    V3 lo{INF, INF, INF}, hi{-INF, -INF, -INF};
+    for (const int v : x.of) for (int q = 0; q < 3; q++) lo[q] = min(lo[q], double(p[size_t(v) * 3 + q])), hi[q] = max(hi[q], double(p[size_t(v) * 3 + q]));
+    if (x.by && hyp(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) < most) out.push_back(std::move(x));
+  }
+  return out;
+}
 /** Which corners lie as far as each says from every one that says 0, along the sides. */
 List<uint8_t> inside(const List<uint32_t>& ix, const Floats& p, const Floats& edge) {
   Floats far = edge;
@@ -264,13 +292,16 @@ List<Facets> facets(const List<const GamePiece*>& pieces, double K, const FacetF
   const HeadGrid* const head = who ? who->grid.get() : nullptr;
   const int N = int(used.size());
   List<Dense> dense;
+  List<char> cloth;
   for (const GamePiece* p : used) {
+    const Stuff& stuff = like(p->material->kind);
     const bool whole = opts.thing || std::any_of(std::begin(WHOLE), std::end(WHOLE), [&](const char* k) { return startsWith(p->key, k); });
-    dense.push_back(whole ? Dense{p->geometry, {}} : split(p->geometry, 0.5 * like(p->material->kind).edge[AtBody] * K));
+    cloth.push_back(!whole && !p->material->transparent && (&stuff == &CLOTH || &stuff == &LEATHER));
+    dense.push_back(!cloth.back() ? Dense{p->geometry, {}} : split(p->geometry, 0.5 * stuff.edge[AtBody] * K));
   }
   // what is a thing of its own: every grid, with how broad it is across its narrow way
   int pieceId = 1;
-  game::PieceSet lines;
+  game::PieceSet lines, dots;
   List<Str> kins;
   List<Floats> breadth;
   List<CoverMesh> meshes;
@@ -300,6 +331,7 @@ List<Facets> facets(const List<const GamePiece*>& pieces, double K, const FacetF
       };
       const double wide = across(R, C, C, 1), long_ = across(C, R, 1, C), narrow = min(wide, long_);
       std::fill(broad.begin() + base, broad.begin() + base + R * C, float(narrow));
+      if (max(wide, long_) < 0.03 * K) dots.insert(id);
       // (a line drawn on something, and what is no bigger than a grain of rice; a ring in an ear is thin, and hangs)
       if (!startsWith(p->key, "ears_") && narrow < (coarse > 1 && p->key != "body_brow" ? 0.0105 * coarse : 0.007) * K) lines.insert(id);
     }
@@ -334,12 +366,24 @@ List<Facets> facets(const List<const GamePiece*>& pieces, double K, const FacetF
     return found;
   };
 
-  // whether other cloth that hangs lies close over a corner of cloth that hangs, and goes where that goes: an apron on a skirt
+  // the cloth of another garment that lies close over a corner of cloth that hangs, and goes where that goes: an apron on a skirt. Its mesh and one more, or 0
   const auto overhung = [&](int i, int v) {
     const CoverMesh& m = meshes[i];
-    bool found = false;
+    int found = 0;
     const float *p = m.pos->data() + size_t(v) * 3, *n = m.nor->data() + size_t(v) * 3;
-    field.cast(p[0], p[1], p[2], n[0], n[1], n[2], 0.025 * K, m.piece[v], [&](int, double, bool behind, int tri, double, double) { if (behind && field.free[tri / 4] && field.tri[tri] != i && game::apart(m, v, meshes[field.tri[tri]], field.tri[tri + 1]) < 0.4) found = true; });
+    field.cast(p[0], p[1], p[2], n[0], n[1], n[2], 0.025 * K, m.piece[v], [&](int, double, bool behind, int tri, double, double) {
+      const int c = field.tri[tri];
+      if (!found && behind && field.free[tri / 4] && meshes[c].kin != m.kin && game::apart(m, v, meshes[c], field.tri[tri + 1]) < 0.4) found = c + 1;
+    });
+    return found;
+  };
+  // whether a corner stands out of that cloth, and by less than a finger's breadth
+  const auto pokes = [&](int i, int v, int by) {
+    const CoverMesh& m = meshes[i];
+    const float *p = m.pos->data() + size_t(v) * 3, *n = m.nor->data() + size_t(v) * 3;
+    const auto at = [&](int q) { return p[q] - 0.008 * K * n[q]; };
+    bool found = false;
+    field.cast(at(0), at(1), at(2), n[0], n[1], n[2], 0.01 * K, m.piece[v], [&](int, double, bool behind, int tri, double, double) { if (behind && field.tri[tri] == by - 1) found = true; });
     return found;
   };
 
@@ -362,26 +406,31 @@ List<Facets> facets(const List<const GamePiece*>& pieces, double K, const FacetF
     Floats size(nv), give(nv), slim(nv);
     List<uint8_t> pin(nv), apart(nv), seen(nv);
     for (int t = 0; t < corners; t += 3) if (!hid[t / 3]) seen[ix[t]] = seen[ix[t + 1]] = seen[ix[t + 2]] = 1;
-    // what lies under another surface, close; and a corner that found none over it where nearly all round it did
+    // what lies under another surface, close; and of that, what is under the cloth of another garment, and which. There an isle of corners that found none over them goes with those round it: one or two, or as many as come through that cloth
     List<uint8_t> below(nv);
-    for (int v = 0; v < nv; v++) if (m.loose[v] ? overhung(i, v) : covered.layers[i][v] && covered.gap[i][v] < 0.025 * K && !drawn[covered.by[i][v]]) below[v] = 1;
-    for (int pass = 0; pass < 8; pass++) {
-      List<uint16_t> by(nv), of(nv);
-      for (int t = 0; t < corners; t++) {
-        const int v = ix[t], w = ix[t % 3 < 2 ? t + 1 : t - 2];
-        of[v]++, of[w]++, by[v] += below[w], by[w] += below[v];
-      }
-      for (int v = 0; v < nv; v++) if (by[v] > 0.55 * of[v]) below[v] = 1;
+    List<uint16_t> clad(nv);
+    for (int v = 0; v < nv; v++) {
+      const int by = covered.by[i][v], hangs = m.loose[v] ? overhung(i, v) : 0;
+      const bool close = covered.layers[i][v] && covered.gap[i][v] < 0.025 * K && !drawn[by];
+      if (hangs || close) below[v] = 1;
+      clad[v] = uint16_t(hangs ? hangs : close && !m.loose[v] && meshes[by].kin != m.kin && cloth[by] ? by + 1 : 0);
     }
+    for (const Isle& isle : isles(ix, pos, below, clad, 0.1 * K))
+      if (isle.of.size() < 3 || std::all_of(isle.of.begin(), isle.of.end(), [&](int v) { return pokes(i, v, isle.by); })) for (const int v : isle.of) below[v] = 1, clad[v] = uint16_t(isle.by);
     // (of two that touch, the lower comes through the upper once both are cut: well inside the edge of what covers it, it goes, further in where the two swing, and a button goes whole)
     std::unordered_map<int, std::array<int, 2>> small;
     Floats strip(nv);
     for (int v = 0; v < nv; v++) {
-      if (broad[v] < 0.03 * K) { auto& n = small[m.piece[v]]; n[0] += below[v], n[1]++; }
+      if (dots.count(m.piece[v])) { auto& n = small[m.piece[v]]; n[0] += clad[v] ? 1 : 0, n[1]++; }
       strip[v] = float(below[v] ? (m.loose[v] ? 0.05 : 0.02) * K : 0);
     }
     const List<uint8_t> deep = inside(ix, pos, strip);
-    for (int v = 0; v < nv; v++) { const auto n = small.find(m.piece[v]); if (n != small.end() ? n->second[0] > 0.5 * n->second[1] : deep[v] != 0) seen[v] = 0; }
+    List<uint8_t> gone(nv);
+    for (int v = 0; v < nv; v++) { const auto n = small.find(m.piece[v]); gone[v] = n != small.end() ? n->second[0] > 0.5 * n->second[1] : clad[v] && deep[v]; }
+    // (and with a strip its back, which lies on its own garment)
+    const auto along = [&](int v, int w) { if (gone[v] == 1 && !clad[w] && below[w] && deep[w]) gone[w] = 2; };
+    for (int t = 0; t < corners; t++) { const int v = ix[t], w = ix[t % 3 < 2 ? t + 1 : t - 2]; along(v, w), along(w, v); }
+    for (int v = 0; v < nv; v++) if (gone[v]) seen[v] = 0;
     const HeadGrid* const face = p.key == "body_head" ? head : nullptr;
     for (int v = 0; v < nv; v++) {
       const double x = pos[v * 3] / K, y = pos[v * 3 + 1] / K, z = pos[v * 3 + 2] / K;
@@ -421,7 +470,9 @@ List<Facets> facets(const List<const GamePiece*>& pieces, double K, const FacetF
       if (face && !(region[t / 3] != EYE && side(a) && side(b) && side(c))) continue;
       idx.insert(idx.end(), {a, b, c}), reg.push_back(region[t / 3]);
     }
-    Pieces done = drawn[i] ? Pieces{idx, reg, pos} : cut({.pos = pos, .idx = idx, .nor = nor, .size = size, .give = give, .pin = pin, .region = reg, .seen = seen, .sums = sums, .parts = 2, .hangs = m.loose, .si = geo.skinIndex, .sw = geo.skinWeight, .slim = slim, .apart = apart, .steps = opts.steps, .even = !face && !opts.thing});
+    List<uint8_t> even;
+    if (cloth[i]) { even.resize(nv); for (int v = 0; v < nv; v++) even[v] = broad[v] < 0.08 * K ? 0 : 1; }
+    Pieces done = drawn[i] ? Pieces{idx, reg, pos} : cut({.pos = pos, .idx = idx, .nor = nor, .size = size, .give = give, .pin = pin, .region = reg, .seen = seen, .sums = sums, .parts = 2, .hangs = m.loose, .si = geo.skinIndex, .sw = geo.skinWeight, .slim = slim, .apart = apart, .steps = opts.steps, .even = even});
 
     if (face) {
       const auto over = [&](int v) { const int j = (v - face->base) % vc; return v - j + (face->cols - j); };
@@ -460,7 +511,7 @@ List<Facets> facets(const List<const GamePiece*>& pieces, double K, const FacetF
       const double b = broad[v];
       double d = face ? 0 : clamp((0.55 * swell[v]) / count[v] / 4, -0.004 * K, 0.009 * K);
       // (what goes in under another surface goes in steeply: two that part at a glance would cross in shreds)
-      if (below[v]) d = min(d, 0) - min(tuck, 0.3 * b);
+      if (below[v]) d = min(d, 0) - min(tuck, (clad[v] ? 0.3 : 0.15) * b);
       else if (rough != 0) d += min(rough, 0.06 * b) * noise(pos[v * 3] / K, pos[v * 3 + 1] / K, pos[v * 3 + 2] / K, 0.05, 7);
       // (cloth that hangs on cloth that hangs: the two swing, and no two flat sides of theirs swing quite alike)
       const int on = covered.under[i].tri[size_t(v) * TOUCH];
