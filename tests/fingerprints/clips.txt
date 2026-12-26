@@ -1,4 +1,4 @@
-# clips: made by scripts/dev/fingerprints.ts of src ad7de05c4da5 and changes not committed, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
+# clips: made by scripts/dev/fingerprints.ts of src 0342faea7c0e and changes not committed, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
 usual TPose tracks:b383a444c320 keys:e3a35de58356 times:37002d00fdd6 values:00ff88a2608e
 usual Idle tracks:b383a444c320 keys:dedb5f707e64 times:98eaffe3df66 values:38837b0c76a2
 usual Jump tracks:b383a444c320 keys:4482a7bc9359 times:d0559d51f819 values:b52929fa612f
@@ -369,7 +369,7 @@ usual StaffButt tracks:c9212fdb82b0 keys:391a06301753 times:37027b278c8f values:
 usual StaffDown tracks:c9212fdb82b0 keys:0e6c3c1b107b times:cfce948727cb values:131c4d7fbbb8
 usual CutQuick tracks:c9212fdb82b0 keys:cf27539617d5 times:6465739f9792 values:32df73904099
 usual HewQuick tracks:071142e4562f keys:5fa58d518456 times:e2f2bd7fe276 values:a1128799fad9
-usual StaffQuick tracks:c9212fdb82b0 keys:cf1cefee46a5 times:d0890e19cba4 values:5d5ae1b78380
+usual StaffQuick tracks:c9212fdb82b0 keys:2f7ee3bd826a times:4eb04f63be3a values:9ad3f5b84355
 usual StabQuick tracks:c9212fdb82b0 keys:e31d78bd0f64 times:797aea3bb2bc values:20cc14c41792
 usual PunchQuick tracks:b383a444c320 keys:4ddd383215e6 times:fbc5e80490a7 values:905b10931030
 usual CastQuick tracks:b383a444c320 keys:2f3834fe4038 times:bc174c2b6ef4 values:b2402b10edce
@@ -965,7 +965,7 @@ child StaffButt tracks:c9212fdb82b0 keys:cc1963e5e0c8 times:e39fcd18d6d5 values:
 child StaffDown tracks:c9212fdb82b0 keys:99dbffb13c90 times:37dfca2de59c values:05fbc26ca692
 child CutQuick tracks:c9212fdb82b0 keys:8503bfedf06c times:8f7adfdfac5f values:24b367eefe5c
 child HewQuick tracks:071142e4562f keys:c24cfb93b1f4 times:9cfb33c3761c values:29ccdea211cd
-child StaffQuick tracks:c9212fdb82b0 keys:712d2c1b45cf times:f168e9297204 values:0892102c0e35
+child StaffQuick tracks:c9212fdb82b0 keys:4730fbe9a329 times:2c5bce6ebac9 values:0fd7915a9255
 child StabQuick tracks:c9212fdb82b0 keys:48765b29b5b5 times:2f0503236f83 values:8b23e56fddb8
 child PunchQuick tracks:b383a444c320 keys:f8a462432f76 times:b76e606d86fc values:0bf751bfa725
 child CastQuick tracks:b383a444c320 keys:ee8d476c7a58 times:b9cc11ef3af1 values:85655f1c4e16

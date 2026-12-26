@@ -72,7 +72,7 @@ describe('an aim over whatever plays', () => {
       const f = new Flexoid({}), t = CLIP_INFO[clip].marks?.find((m) => m.kind === 'launch')?.t ?? 0;
       f.play(clip, { fade: 0, at: t }), f.update(0), f.object.updateMatrixWorld(true);
       const line = new Vector3();
-      for (const s of clip === 'Channel' ? (['Left', 'Right'] as const) : (['Right'] as const)) line.add(f.getBone(`${s}Hand`).getWorldPosition(new Vector3()).sub(f.getBone(`${s}UpperArm`).getWorldPosition(new Vector3())).normalize());
+      for (const s of aims[clip] === 'both' ? (['Left', 'Right'] as const) : (['Right'] as const)) line.add(f.getBone(`${s}Hand`).getWorldPosition(new Vector3()).sub(f.getBone(`${s}UpperArm`).getWorldPosition(new Vector3())).normalize());
       expect(line.angleTo(way(yaw, pitch)) / D, clip).toBeLessThan(2);
     }
   });

@@ -45,7 +45,8 @@ describe('a gun held on its target', () => {
           expect(withinLimits(f).filter((s) => s.joint === 'spine' && s.over > 0.5), gait).toEqual([]);
         }
       }
-      expect(alone, `${gait}: there is something to take out`).toBeGreaterThan(3);
+      // (over a walk the trunk is kept square by itself, `ClipInfo.squares`, and a degree is what is left)
+      expect(alone, `${gait}: there is something to take out`).toBeGreaterThan(gait === 'Walk' || gait === 'WalkBack' ? 1 : 3);
     }
     // straight up is not for a waist: it stops, and says so
     Object.assign(aim, { yaw: 0, pitch: 85, lean: 0 });
