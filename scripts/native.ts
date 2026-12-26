@@ -39,7 +39,10 @@ const step = async (name: string, what: string, args: string[]): Promise<void> =
   // (Microsoft's compiler would start one of itself for every core)
   const { code, said, why, seconds } = await run(what, args, { _CL_: `/MP${FEW}` });
   console.log(`${name}: ${code ? 'failed after ' : ''}${seconds.toFixed(1)} s`);
-  if (code) console.error(`${said}${why}`.split('\n').slice(-60).join('\n')), process.exit(1);
+  if (!code) return;
+  // (what went wrong first: many files are compiled at once, and what the others say comes after it)
+  const all = `${said}${why}`.split('\n'), wrong = all.filter((l) => /\b(error|fatal)\b/i.test(l));
+  console.error([...new Set(wrong)].slice(0, 40).concat('---', all.slice(-20)).join('\n')), process.exit(1);
 };
 /** One queue for both sides of every area, what takes longest first (and `played` before all, whose sides wait for each other): no core waits for the last share of an area. */
 const queued = queueOf(after ? Number(after) : undefined);

@@ -37,6 +37,7 @@ List<Job> area_clips() { leftOut("clips"); }
 List<Job> area_configs() { leftOut("configs"); }
 List<Job> area_definitions() { leftOut("definitions"); }
 List<Job> area_export() { leftOut("export"); }
+List<Job> area_facets() { leftOut("facets"); }
 List<Job> area_hands() { leftOut("hands"); }
 List<Job> area_motion() { leftOut("motion"); }
 List<Job> area_played() { leftOut("played"); }
