@@ -24,20 +24,6 @@ void tense(Pose& p, double t, double much = 1) {
   p.q[Head].multiply(rx(2.4 * much * b)).multiply(ry(-1.2 * much * s));
 }
 
-struct Cut {
-  Str label;
-  /** The whole blow. */
-  const ClipDef& of;
-  /** Seconds of the winding up, and where in the whole that is meanwhile. */
-  double ready = 0;
-  Fn<double(double)> at;
-  /** Where in the whole the strike goes on, for how long, and how long the held pose takes to go over into it. */
-  double from = 0;
-  double blend = 0;
-  BlowInfo blow;
-  /** The pose that is held. Its feet are where the whole has them at `from`. */
-  Fn<void(Pose&)> wound;
-};
 /** From one pose to the one that is held, `k`, and the thing in the fists with it: turned the short way from where the one has it to where the other does. (`mixPose` alone lets it hang between the two.) */
 void goesOver(Pose& p, const Fn<void(Pose&)>& to, double k) {
   const PerHand<Opt<GripAim>> had = p.grips;
@@ -52,6 +38,8 @@ void goesOver(Pose& p, const Fn<void(Pose&)>& to, double k) {
     p.grip(side, g);
   }
 }
+
+}  // namespace
 Named<ClipDef> inThree(const Str& name, const Cut& c) {
   const ClipGroup group = c.of.group;
   return {
@@ -70,6 +58,7 @@ Named<ClipDef> inThree(const Str& name, const Cut& c) {
     }, .body = 0}},
   };
 }
+namespace {
 const ClipDef& whole(std::string_view name) { const ClipDef* d = COMBAT().find(name); return d ? *d : STORY().at(name); }
 void show(Pose& p, std::string_view name, double t) { whole(name).fn(p, t, 0); }
 /** From 0 to `to` in `over` seconds, slowing down at the end. */

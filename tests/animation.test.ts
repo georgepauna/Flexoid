@@ -1742,7 +1742,7 @@ describe('things in hands', () => {
 
 describe('the moments of a clip', () => {
   const HZ = 120;
-  const TRACKED = ['LeftFoot', 'RightFoot', 'LeftToes', 'RightToes', 'LeftHand', 'RightHand', 'RightShoulder', 'Hips'] as const;
+  const TRACKED = ['LeftFoot', 'RightFoot', 'LeftToes', 'RightToes', 'LeftHand', 'RightHand', 'RightShoulder', 'Hips', 'Head'] as const;
   type Tracked = (typeof TRACKED)[number];
   const body = new Flexoid({}, { faceResolution: 64 });
   const seen = new Map<ClipName, Record<Tracked, Vector3>[]>();

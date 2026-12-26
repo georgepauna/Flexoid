@@ -1,4 +1,4 @@
-# clips: made by scripts/dev/fingerprints.ts of src a51258947859 and changes not committed, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
+# clips: made by scripts/dev/fingerprints.ts of src 1bf98ce03f7f and changes not committed, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
 usual TPose tracks:b383a444c320 keys:e3a35de58356 times:37002d00fdd6 values:00ff88a2608e
 usual Idle tracks:b383a444c320 keys:dedb5f707e64 times:98eaffe3df66 values:38837b0c76a2
 usual Jump tracks:b383a444c320 keys:4482a7bc9359 times:d0559d51f819 values:b52929fa612f
@@ -423,6 +423,19 @@ usual BindHands tracks:b383a444c320 keys:d75c421cd847 times:1984f1ea5d42 values:
 usual YieldRise tracks:b383a444c320 keys:b7179374efa6 times:c4a7b136a45a values:762c6cd98a03
 usual FleeRun tracks:b383a444c320 keys:4aadd4d439c5 times:29c28f4465ca values:0bb14fc0a15e
 usual FleeCaught tracks:b383a444c320 keys:078396f9f951 times:a97ae873f410 values:d57843413cc8
+usual StarvedIdle tracks:b383a444c320 keys:1ea747f733aa times:6835a589e24a values:4091f5c73640
+usual StarvedWalk tracks:b383a444c320 keys:4721c54e3197 times:2a77dbfede7a values:27c011eab375
+usual StarvedRun tracks:b383a444c320 keys:3e3a4d7ac760 times:804bc1ca1626 values:842fcac87758
+usual StarvedGrab tracks:b383a444c320 keys:b1902a076dec times:43a024d7d3f9 values:32c3daf71c3d
+usual StarvedBite tracks:b383a444c320 keys:8a9cb1040a01 times:e794e1a766fa values:6bbe54f279d9
+usual StarvedBiteReady tracks:b383a444c320 keys:429cc81cf4df times:1fb2aaf248b6 values:ed1b10e9f202
+usual StarvedBiteHold tracks:b383a444c320 keys:ccf4f31d47a7 times:ff72d9665071 values:bf6524d590a6
+usual StarvedBiteStrike tracks:b383a444c320 keys:9c180defe47c times:bd2cf41aa890 values:c72fd15d14e0
+usual StarvedEatDown tracks:b383a444c320 keys:0de5f0c34aed times:194a1474141c values:064c2a7f2474
+usual StarvedEat tracks:b383a444c320 keys:98524c817057 times:43521a41de8b values:d1892055e6b9
+usual StarvedEatUp tracks:b383a444c320 keys:9de4f3c4c2dd times:98c0feb16d26 values:eef3d6972be0
+usual StarvedReturn tracks:b383a444c320 keys:60ec3c3be382 times:b4c2b043efe4 values:3ccb2b1b013f
+usual StarvedDazed tracks:b383a444c320 keys:a7a2710d9df2 times:edfdf9017ac4 values:3907ecdf81e3
 usual SmashReady tracks:c9212fdb82b0 keys:61dd29404bf3 times:9f1e9c7998c1 values:4becc38ade68
 usual SmashHold tracks:c9212fdb82b0 keys:5e6701ceba7f times:3051d9c7767d values:d7081786e9dd
 usual SmashStrike tracks:c9212fdb82b0 keys:092bf54b7eef times:b6de07d3f954 values:cbaf2d06994a
@@ -1064,6 +1077,19 @@ child BindHands tracks:b383a444c320 keys:ba1ab1a48189 times:a048a022d44e values:
 child YieldRise tracks:b383a444c320 keys:8f5791990315 times:3be675d93135 values:d6b3ddd400ba
 child FleeRun tracks:b383a444c320 keys:7aaa6383a050 times:244954fe052a values:050cc8113021
 child FleeCaught tracks:b383a444c320 keys:02f74c3e4e59 times:dcdfb81d0c23 values:0f11b19a3e96
+child StarvedIdle tracks:b383a444c320 keys:662ec19d32d3 times:127e12c3220b values:ee3aa6881259
+child StarvedWalk tracks:b383a444c320 keys:36ed9940dcfb times:b59622714ac0 values:369deeecdf34
+child StarvedRun tracks:b383a444c320 keys:293afc29def8 times:3d035b71062e values:dc10ee4d64f3
+child StarvedGrab tracks:b383a444c320 keys:855ac35f808f times:3216d0308e59 values:d047cc839590
+child StarvedBite tracks:b383a444c320 keys:0ddb96721391 times:4ce1466ed590 values:5b09bd158186
+child StarvedBiteReady tracks:b383a444c320 keys:585ef96fa1a4 times:3b082ef5693a values:48d426029931
+child StarvedBiteHold tracks:b383a444c320 keys:184d064326dd times:3ebc3a33e516 values:09a48097c123
+child StarvedBiteStrike tracks:b383a444c320 keys:696133d78823 times:8588b6a43a0b values:e418c929557f
+child StarvedEatDown tracks:b383a444c320 keys:cfae9fc7c738 times:f8e3168c5cf3 values:1c29c9c6d98a
+child StarvedEat tracks:b383a444c320 keys:1b70115d57f5 times:795e86db0c46 values:50b93fe90dfe
+child StarvedEatUp tracks:b383a444c320 keys:07404ef7f077 times:79a677bdcad2 values:7d838b3a0400
+child StarvedReturn tracks:b383a444c320 keys:092a9a749b19 times:7a6458b47a00 values:c20c8525f6d9
+child StarvedDazed tracks:b383a444c320 keys:78897ddea4ea times:84e32dc68bab values:e1a0668e96bb
 child SmashReady tracks:c9212fdb82b0 keys:6d0dbbd73eb0 times:58747d3fe9f0 values:0e83fbd1b915
 child SmashHold tracks:c9212fdb82b0 keys:c5e84afb4356 times:339d76d84b04 values:62019f8fe20e
 child SmashStrike tracks:c9212fdb82b0 keys:9105694e57f5 times:50153916e3e1 values:4e79898214fb

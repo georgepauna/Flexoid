@@ -19,6 +19,7 @@ import { FACING } from './facing';
 import { blow, strikes, WEAPONS } from './weapons';
 import { DODGES, DODGE_MARKS } from './dodges';
 import { FALLEN, FALLEN_MARKS } from './fallen';
+import { STARVED, STARVED_MARKS } from './starved';
 import { YIELDING, YIELDING_MARKS } from './yielding';
 import { CUT_AT, PARTS, PARTS_MARKS } from './parts';
 import { HURT, HURT_MARKS } from './hurt';
@@ -349,7 +350,7 @@ const BASICS: Record<string, ClipDef> = {
   },
 };
 
-const DEFS: Record<string, ClipDef> = { ...BASICS, ...GAITS, ...AFOOT, ...FACING, ...STORY, ...MOVES, ...SOCIAL, ...CHORES, ...COMBAT, ...WEAPONS, ...STRIKES, ...AHEAD, ...SKIRMISH, ...DODGES, ...HURT, ...FALLEN, ...YIELDING, ...PARTS, ...HANDLE, ...POCKETS, ...VIEW, ...SOLDIER, ...DOWNED, ...ROPED, ...WORKED_CLIPS, ...AFIELD, ...COMPANY_CLIPS, ...HEARTH_CLIPS, ...TRADE_CLIPS, ...RITE_CLIPS, ...ARTS_CLIPS, ...ALOFT_CLIPS, ...GREETING_CLIPS, ...PASTIME_CLIPS };
+const DEFS: Record<string, ClipDef> = { ...BASICS, ...GAITS, ...AFOOT, ...FACING, ...STORY, ...MOVES, ...SOCIAL, ...CHORES, ...COMBAT, ...WEAPONS, ...STRIKES, ...AHEAD, ...SKIRMISH, ...DODGES, ...HURT, ...FALLEN, ...YIELDING, ...STARVED, ...PARTS, ...HANDLE, ...POCKETS, ...VIEW, ...SOLDIER, ...DOWNED, ...ROPED, ...WORKED_CLIPS, ...AFIELD, ...COMPANY_CLIPS, ...HEARTH_CLIPS, ...TRADE_CLIPS, ...RITE_CLIPS, ...ARTS_CLIPS, ...ALOFT_CLIPS, ...GREETING_CLIPS, ...PASTIME_CLIPS };
 
 export type ClipName =
   | 'TPose' | 'Idle' | 'Sit' | 'Crouch' | 'Kneel' | 'KneelBoth' | 'Squat' | 'SitKnees' | 'SitFloorCross' | 'Faint' | 'Hide' | 'Wake' | 'SearchBody' | 'Cuff' | 'Cuffed' | 'Drag' | 'TieBoot' | 'KickBall' | 'Wash' | 'Sleep' | 'Lie' | 'SitGround' | 'Lean' | 'ArmsCrossed' | 'HandsOnHips' | 'Wait' | 'CheckWatch' | 'Stretch' | 'Meditate' | 'Stand' | 'StandEasy' | 'HandsClasped' | 'AtEase' | 'Captive' | 'SitDown' | 'StandUp'
@@ -371,6 +372,7 @@ export type ClipName =
   | 'SmashReady' | 'SmashHold' | 'SmashStrike' | 'GreatSlashReady' | 'GreatSlashHold' | 'GreatSlashStrike' | 'LungeReady' | 'LungeHold' | 'LungeStrike' | 'SpearThrustReady' | 'SpearThrustHold' | 'SpearThrustStrike' | 'ShieldBashReady' | 'ShieldBashHold' | 'ShieldBashStrike' | 'TackleReady' | 'TackleHold' | 'TackleStrike' | 'ThrowReady' | 'ThrowHold' | 'ThrowStrike' | 'ShootReady' | 'ShootHold' | 'ShootStrike'
   | 'CastReady' | 'CastHold' | 'CastRelease' | 'CastHighReady' | 'CastHighHold' | 'CastHighRelease' | 'CastStaffReady' | 'CastStaffHold' | 'CastStaffRelease' | 'CastBroken'
   | 'Yield' | 'YieldHold' | 'YieldHard' | 'YieldAfraid' | 'YieldBound' | 'YieldKept' | 'BindHands' | 'YieldRise' | 'FleeRun' | 'FleeCaught'
+  | 'StarvedIdle' | 'StarvedWalk' | 'StarvedRun' | 'StarvedGrab' | 'StarvedBite' | 'StarvedBiteReady' | 'StarvedBiteHold' | 'StarvedBiteStrike' | 'StarvedEatDown' | 'StarvedEat' | 'StarvedEatUp' | 'StarvedReturn' | 'StarvedDazed'
   | 'Attack' | 'Guard' | 'Punch' | 'Kick' | 'Block' | 'Hit' | 'HitHead' | 'HitGut' | 'HitBehind' | 'HitSide' | 'Rooted' | 'Dazed' | 'WoundedStand' | 'KnockedBack' | 'PulledIn' | 'Die' | 'Slash' | 'CutAcross' | 'CutBack' | 'CutDown' | 'HewAcross' | 'HewBack' | 'HewDown' | 'StaffSweep' | 'StaffButt' | 'StaffDown' | 'BladeParry' | 'Riposte' | 'ReverseStab' | 'BackStab' | 'TwinCut' | 'Stab' | 'Smash' | 'GreatSlash' | 'Parry' | 'Uppercut' | 'Roundhouse' | 'Knockdown' | 'GetUp' | 'GetUpFront' | 'KnockdownFront' | 'KnockdownSide' | 'Fallen' | 'FallenFront' | 'FallenSide' | 'GetUpSide' | 'HelpUpGive' | 'HelpUpTake' | 'HelpUpTakeFront' | 'HelpUpTakeSide' | 'Slain' | 'Stunned' | 'Stumble' | 'StaggerSide' | 'Shove' | 'Stagger' | 'Duck' | 'Tackle' | 'ShieldGuard' | 'ShieldBlock' | 'ShieldBash' | 'Lunge' | 'SpearThrust' | 'SpearGuard' | 'StaffStrike' | 'Crack'
   | 'RaiseShield' | 'BraceShield' | 'AimCrossbow' | 'ShootCrossbow' | 'PlantShield' | 'AimBehind' | 'ShootBehind' | 'TakeUpShield' | 'SlingQuick' | 'Lob' | 'SetSnare'
   | 'CutQuick' | 'HewQuick' | 'StaffQuick' | 'StabQuick' | 'PunchQuick' | 'CastQuick' | 'BurstQuick' | 'ChannelQuick'
@@ -1003,7 +1005,7 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   ReloadPistol: [reachL(0.45), releaseL(0.95)], // a hand to the belt for the magazine, and the magazine home
   Reload: [reachL(0.45), releaseL(0.85)], // a hand to the belt for the magazine, and the magazine home
 };
-for (const [name, marks] of Object.entries({ ...SKIRMISH_MARKS, ...AHEAD_MARKS, ...DODGE_MARKS, ...HURT_MARKS, ...FALLEN_MARKS, ...YIELDING_MARKS, ...PARTS_MARKS, ...VIEW_MARKS, ...SOLDIER_MARKS, ...DOWNED_MARKS, ...WORKED_MARKS, ...AFIELD_MARKS, ...COMPANY_MARKS, ...HEARTH_MARKS, ...TRADE_MARKS, ...RITE_MARKS, ...ARTS_MARKS, ...ALOFT_MARKS, ...GREETING_MARKS, ...PASTIME_MARKS })) DEFS[name].marks = marks;
+for (const [name, marks] of Object.entries({ ...SKIRMISH_MARKS, ...AHEAD_MARKS, ...DODGE_MARKS, ...HURT_MARKS, ...FALLEN_MARKS, ...YIELDING_MARKS, ...STARVED_MARKS, ...PARTS_MARKS, ...VIEW_MARKS, ...SOLDIER_MARKS, ...DOWNED_MARKS, ...WORKED_MARKS, ...AFIELD_MARKS, ...COMPANY_MARKS, ...HEARTH_MARKS, ...TRADE_MARKS, ...RITE_MARKS, ...ARTS_MARKS, ...ALOFT_MARKS, ...GREETING_MARKS, ...PASTIME_MARKS })) DEFS[name].marks = marks;
 for (const [name, marks] of Object.entries(MARKS)) DEFS[name].marks = marks.flat().sort((a, b) => a.t - b.t);
 
 /** What the seated clips sit on. Where that is depends on the body: `bakeClip` works it out for each (`clip.userData.contacts`). */
@@ -1084,6 +1086,10 @@ const JOINS: Partial<Record<ClipName, { both?: ClipName[]; into?: ClipName[]; fr
   FallenSide: { into: ['KnockdownSide'], from: ['GetUpSide', 'HelpUpTakeSide'] },
   YieldHold: { into: ['Yield'], from: ['YieldBound', 'YieldRise'] },
   YieldKept: { into: ['YieldBound'] },
+  StarvedIdle: { both: ['StarvedGrab', 'StarvedBite'], into: ['StarvedEatUp'], from: ['StarvedEatDown'] },
+  StarvedBiteHold: { into: ['StarvedBiteReady'], from: ['StarvedBiteStrike'] },
+  StarvedEat: { into: ['StarvedEatDown'], from: ['StarvedEatUp', 'StarvedReturn'] },
+  StarvedDazed: { into: ['StarvedReturn'] },
   ...Object.fromEntries(['Smash', 'GreatSlash', 'Lunge', 'SpearThrust', 'ShieldBash', 'Tackle', 'Throw', 'Shoot'].map((n) => [`${n}Hold`, { into: [`${n}Ready`], from: [`${n}Strike`] }])),
   CastHold: { into: ['CastReady'], from: ['CastRelease', 'CastBroken'] },
   CastHighHold: { into: ['CastHighReady'], from: ['CastHighRelease'] },

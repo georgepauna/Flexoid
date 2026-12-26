@@ -102,6 +102,7 @@ const Named<BodyLanguage>& BODY_LANGUAGE() {
     {"angry", "looming", 0.8}, {"snarl", "looming"}, {"rage", "looming", 1, Motion::tremble}, {"command", "forward", 0.6}, {"shout", "looming", 0.8},
     // taken aback
     {"oh", "back", 0.3}, {"surprise", "back", 0.7, no, Onset::start}, {"startled", "recoil", 0.8, no, Onset::start}, {"amazed", "open"},
+    {"ravenous", "looming", 0.4},
     {"wonder", "lifted", 0.5}, {"awe", "lifted", 0.9}, {"disbelief", "back", 0.6}, {"stunned", "easy"}, {"shock", "recoil", 0.8, no, Onset::start},
     {"alarm", "tall", 0.6, no, Onset::start}, {"urgent", "forward"}, {"steady", "squared", 0.6, Motion::tremble}, {"fear", "recoil", 0.8, Motion::tremble},
     {"panic", "hunched", 0.8, Motion::tremble}, {"horror", "recoil"}, {"terror", "recoil", 1, Motion::tremble},

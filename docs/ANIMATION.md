@@ -52,7 +52,7 @@ There are no keyframe files. A clip is a function that describes a pose at a tim
 | `src/anim/motion.ts` | and for judging them: `clipMotion` (what a clip does with the weight), `LIMITS`, `HELD_UP`, `weightFaults` |
 | `src/carry.ts`, `src/anim/carry.ts` | the carry points (names, what they say of themselves, their mirror images); where a clip takes its thing from on one body (`clipCarry`, `usualCarry`) |
 
-All sets are merged into one table in `clips.ts` (`DEFS`); 640 clips and the T-pose, in nine groups: `Basics`, `Move`, `Traverse`, `Talk`, `Feel`, `Act`, `Work`, `Fight`, `Ranged`.
+All sets are merged into one table in `clips.ts` (`DEFS`); 653 clips and the T-pose, in nine groups: `Basics`, `Move`, `Traverse`, `Talk`, `Feel`, `Act`, `Work`, `Fight`, `Ranged`.
 
 ## A clip
 
@@ -354,7 +354,7 @@ What makes a face read:
 - **The eyes are half of it.** Give a clip that handles a thing a `look` at the thing, a clip that waits a glance aside now and then, and a stare (`dart: 0`) where someone aims. A look in a row beats `lookAt` from the game, so do not pin the eyes where nothing needs them.
 - **Exaggerate.** This is a comic: `rage`, `shock` and `strain` at full strength in the clips that earn them.
 
-A clip's keys name expressions from `EXPRESSIONS`, any of the 165. Where a key gives no `look`, the expression's own glance applies (`GLANCES`: `thinking` looks up and aside by itself), so say `look` where the clip needs the eyes somewhere. Body language (`src/bearing.ts`) is not a clip's business: it follows only an expression a game holds (`expression.face`), never a clip's keys, since a clip poses its own trunk. A clip is posed as before, and has to look right with any bearing laid over it at up to about 20° of nod and 13° of lean.
+A clip's keys name expressions from `EXPRESSIONS`, any of the 166. Where a key gives no `look`, the expression's own glance applies (`GLANCES`: `thinking` looks up and aside by itself), so say `look` where the clip needs the eyes somewhere. Body language (`src/bearing.ts`) is not a clip's business: it follows only an expression a game holds (`expression.face`), never a clip's keys, since a clip poses its own trunk. A clip is posed as before, and has to look right with any bearing laid over it at up to about 20° of nod and 13° of lean.
 
 `npx tsx scripts/dev/faces.ts out.json MyClip OtherClip` writes a sheet of eight moments of each clip's face, close up and from in front of the head wherever the clip has turned it (`--yaw 30` for three-quarters, `--config` for another person); look at it for every clip written or changed. A cell of your own can ask for the same with `"face": { "act": true }`, or `"act": 3` for the fourth round of a loop.
 

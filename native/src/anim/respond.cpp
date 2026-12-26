@@ -358,6 +358,12 @@ void fromAfar(Written& r) {
   r["YieldBound"] = at(0.56, {join("BindHands", 0)});
   r["BindHands"] = at(0.56, {join("YieldBound", 0)});
   r.none({"YieldKept", "YieldRise", "FleeRun", "FleeCaught"});
+  r.none({"StarvedIdle", "StarvedWalk", "StarvedRun"});
+  r["StarvedGrab"] = at(0.8, {struck("Stagger"), guard("Block"), evade("DodgeBack")});
+  r["StarvedBite"] = at(0.8, {struck("Stagger"), struck("Knockdown"), guard("Block"), evade("Dodge")});
+  r.none({"StarvedBiteReady", "StarvedBiteHold"});
+  r["StarvedBiteStrike"] = at(0.8, {struck("Stagger"), struck("Knockdown"), guard("Block"), evade("Dodge")});
+  r.none({"StarvedEatDown", "StarvedEat", "StarvedEatUp", "StarvedReturn", "StarvedDazed"});
   Row front = join("HelpUpTakeFront", 0);
   front.apart = 0.97;
   r["HelpUpGive"] = at(0.69, {join("HelpUpTake", 0), front, join("HelpUpTakeSide", 0)});
