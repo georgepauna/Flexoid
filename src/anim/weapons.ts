@@ -53,11 +53,11 @@ export function blow(stations: Station[]): (t: number) => Struck {
   const fist = three(stations.map((s) => [s[0], s[1]])), blade = three(stations.map((s) => [s[0], way(s[2])])), edge = three(stations.map((s) => [s[0], way(s[3])])), pole = three(stations.map((s) => [s[0], (elbow = s[4] ?? elbow)]));
   return (t) => ({ fist: fist(t), blade: way(blade(t)), edge: way(edge(t)), elbow: pole(t) });
 }
-/** The arm of a blow, and the weapon in a fist that keeps hold of it. `mix`: how far the arm has gone over to it from how it is posed. */
-export function strikes(p: Pose, side: 'L' | 'R', b: Struck, mix = 1): void {
+/** The arm of a blow, and the weapon in a fist that keeps hold of it. `mix`: how far the arm has gone over to it from how it is posed. `turned`: a dagger that points out of the fist past the little finger; `blade` is still where its point goes. */
+export function strikes(p: Pose, side: 'L' | 'R', b: Struck, mix = 1, turned = false): void {
   const s = side === 'L' ? 1 : -1;
   p.reachOver(side, { at: [s * b.fist[0], b.fist[1], b.fist[2]], space: 'body', point: 'grip', elbow: [s * b.elbow[0], b.elbow[1], b.elbow[2]], mix });
-  p.grip(side, { up: b.blade, fwd: b.edge, mix, firm: true });
+  p.grip(side, { up: turned ? [-b.blade[0], -b.blade[1], -b.blade[2]] : b.blade, fwd: b.edge, mix, firm: true, turned });
 }
 
 // ---- the stances that carry one ------------------------------------------------------------------------------------------------
@@ -67,13 +67,17 @@ export function strikes(p: Pose, side: 'L' | 'R', b: Struck, mix = 1): void {
 // would have a blade through a leg. All the living is in the trunk, the head and the free arm.
 
 /** A one-handed weapon drawn and low: the fist by the hip and off it, the thing out ahead and down, a little to its own side, clear of a knee that comes up. */
-const LOW_BLADE: Struck = { fist: [-0.31, -0.37, 0.11], blade: [-0.2, -0.3, 0.93], edge: [0, -0.95, -0.3], elbow: [-0.45, -0.3, -1] };
+export const LOW_BLADE: Struck = { fist: [-0.31, -0.37, 0.11], blade: [-0.2, -0.3, 0.93], edge: [0, -0.95, -0.3], elbow: [-0.45, -0.3, -1] };
+/** A dagger the other way up in the fist: that before the hip, the blade down from it and back along the thigh. */
+export const LOW_REVERSED: Struck = { fist: [-0.33, -0.22, 0.2], blade: [-0.16, -0.94, -0.3], edge: [0.05, -0.3, 0.95], elbow: [-0.7, -0.8, -0.8] };
 /** A shield on its arm: the forearm level and out from the ribs, the board to that side and a little ahead. */
-const ON_ARM: Struck = { fist: [0.38, -0.19, 0.2], blade: [0.04, 1, 0.02], edge: [0.9, -0.04, 0.44], elbow: [0.3, -1, -0.5] };
+export const ON_ARM: Struck = { fist: [0.38, -0.19, 0.2], blade: [0.04, 1, 0.02], edge: [0.9, -0.04, 0.44], elbow: [0.3, -1, -0.5] };
+/** The same shield up before the breast, its rim under the eyes, the forearm across behind it. */
+const BEFORE_ONE: Struck = { fist: [0, 0, 0.37], blade: [-0.05, 1, -0.1], edge: [0.05, 0.1, 1], elbow: [0.8, -1, -0.2] };
 /** A staff upright at the side, its foot off the ground by a hand or two and out ahead, clear of a leg that goes sideways. */
-const UPRIGHT: Struck = { fist: [-0.38, -0.17, 0.34], blade: [0.13, 1, -0.1], edge: [-0.65, -0.05, 0.75], elbow: [-0.6, -1, -0.4] };
+export const UPRIGHT: Struck = { fist: [-0.38, -0.17, 0.34], blade: [0.13, 1, -0.1], edge: [-0.65, -0.05, 0.75], elbow: [-0.6, -1, -0.4] };
 /** A two-handed weapon over the shoulder of the hand that leads, both fists on the haft before the breast. */
-const SHOULDERED: Struck = { fist: [-0.11, 0.04, 0.33], blade: [-0.32, 0.72, -0.62], edge: [-0.1, 0.62, 0.78], elbow: [-0.8, -1, -0.2] };
+export const SHOULDERED: Struck = { fist: [-0.11, 0.04, 0.33], blade: [-0.32, 0.72, -0.62], edge: [-0.1, 0.62, 0.78], elbow: [-0.8, -1, -0.2] };
 /** How far down the haft from the leading fist the other one is, metres: a fist's breadth. */
 export const SECOND = 0.095;
 /** A crossbow across the body, both hands on it, its nose down and ahead and to the other side: clear of the knees, and level in one move. */
@@ -105,12 +109,26 @@ export const WEAPONS: Record<string, ClipDef> = {
       p.fingers('R', 1);
     }, 1, 26),
   },
+  CarryReversed: {
+    label: 'Carry a dagger, point down', group: 'Fight', duration: 5, loop: true, body: 0,
+    fn: carries((p, a) => {
+      strikes(p, 'R', breathed(LOW_REVERSED, a), 1, true);
+      p.fingers('R', 1);
+    }, 1, 26),
+  },
   CarryShield: {
     label: 'Carry a shield', group: 'Fight', duration: 5, loop: true, body: 0,
     fn: carries((p, a) => {
       strikes(p, 'L', breathed(ON_ARM, a));
       p.fingers('L', 1);
     }, -2, 26),
+  },
+  RaiseShield: {
+    label: 'Hold a shield up', group: 'Fight', duration: 5, loop: true, body: 0,
+    fn: carries((p, a) => {
+      strikes(p, 'L', breathed(BEFORE_ONE, a));
+      p.fingers('L', 1);
+    }, -1, 26),
   },
   CarryStaff: {
     label: 'Carry a staff', group: 'Fight', duration: 5, loop: true, body: 0,

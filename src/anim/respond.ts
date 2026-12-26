@@ -164,9 +164,22 @@ const ROWS: Record<ClipName, Row[]> = {
   // and with something in the hand
   Attack: armed(1.1, duck),
   Slash: armed(1.1, duck),
+  CutAcross: armed(1.2, duck),
+  CutBack: armed(1.2, duck),
+  CutDown: armed(1.3),
+  HewAcross: armed(1.7, duck),
+  BladeParry: [], Riposte: armed(1.3), ReverseStab: armed(1),
+  // (they stand with their back to it)
+  BackStab: at(0.62, struck('Die'), evade('Dodge')),
+  TwinCut: armed(1.05),
+  HewBack: armed(1.7, duck),
+  HewDown: armed(1.6),
+  StaffSweep: armed(1.9, duck),
+  StaffButt: armed(1.3),
+  StaffDown: armed(1.9),
   Stab: armed(1.15), Lunge: armed(1.5), ShieldBash: at(0.8, struck('Stagger'), struck('Knockdown'), guard('Block'), evade('Dodge')),
   SpearThrust: armed(1.9),
-  CarryBlade: [], CarryShield: [], CarryStaff: [], CarryGreat: [], CarryCrossbow: [], ShieldGuard: [], SpearGuard: [], ShieldBlock: [], HoldTorch: [], RaiseLantern: [], Umbrella: [], Strum: [],
+  CarryBlade: [], CarryReversed: [], CarryShield: [], RaiseShield: [], BraceShield: [], PlantShield: [], TakeUpShield: [], SetSnare: [], CarryStaff: [], CarryGreat: [], CarryCrossbow: [], ShieldGuard: [], SpearGuard: [], ShieldBlock: [], HoldTorch: [], RaiseLantern: [], Umbrella: [], Strum: [],
   StaffStrike: armed(1.9, duck),
   Crack: at(2.6, struck('Hit'), struck('HitHead', 'Head'), answer('Startled', 1), answer('Scared', 1), evade('Dodge'), duck),
   GreatSlash: armed(1.7, duck),
@@ -175,7 +188,8 @@ const ROWS: Record<ClipName, Row[]> = {
 
   // from a distance
   Cast: shot(4),
-  ThrowSpear: shot(6), Atlatl: shot(6), Sling: shot(8), BlowDart: shot(7),
+  ThrowSpear: shot(6), Atlatl: shot(6), Sling: shot(8), BlowDart: shot(7), SlingQuick: shot(8), ShootCrossbow: shot(7), ShootBehind: shot(8),
+  Lob: at(4.5, struck('Hit'), answer('Startled', 0.1), evade('Dodge'), duck),
   WandCast: shot(4),
   Shoot: shot(5),
   FirePistol: shot(4),
@@ -192,6 +206,7 @@ const ROWS: Record<ClipName, Row[]> = {
   AimKneel: at(4, answer('HandsUp', 0.4), answer('Scared', 0.4), answer('Halt', 0.5)),
   Rack: at(4, answer('HandsUp', 0.4), answer('Scared', 0.4)),
   Reload: [], ReloadPistol: [], Channel: [],
+  AimCrossbow: at(4, answer('HandsUp', 0.4), answer('Scared', 0.4), answer('Halt', 0.5)), AimBehind: at(6, answer('Halt', 0.5), answer('Duck', 0.3)),
   AimGun: at(4, answer('HandsUp', 0.4), answer('Scared', 0.4), answer('Halt', 0.5)), FireGun: shot(6), BlindFire: at(5, answer('Duck', 0.1), answer('Scared', 0.3)),
   LeanLeft: at(4, answer('HandsUp', 0.5), answer('Duck', 0.3)), LeanRight: at(4, answer('HandsUp', 0.5), answer('Duck', 0.3)), RadioGun: [], KickDoor: at(0.8, struck('HitGut', 'Hips'), struck('Knockdown', 'Hips'), guard('Block'), evade('Dodge')), PlantCharge: [], ThrowGun: at(6, answer('Duck', 1.5), answer('Startled', 1.4)),
   // down but alive: one comes to help, and stands beside (`REVIVE`), not before; the two of a revival start together

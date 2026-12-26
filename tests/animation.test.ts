@@ -299,7 +299,7 @@ describe('animation', () => {
     expect(CLIP_INFO.Sweep.hands).toMatchObject({ R: { grip: 'handle' }, L: { grip: 'support' } });
     expect(CLIP_INFO.TakeNotes).toMatchObject({ gesture: 'both', hands: { L: { grip: 'item' }, R: { grip: 'item' } } });
     // the ones done at a thing with its own size say where it is, in metres whoever does them (what is only the far end of a rope is not one)
-    expect(Flexoid.animations.filter((n) => CLIP_INFO[n].world?.some((w) => !w.end))).toEqual(['Push', 'Stir', 'Slice', 'Hoe', 'Mow', 'Saw', 'Sweep', 'Forge', 'Chainsaw', 'Drill', 'Jackhammer', 'Thresh', 'Lay', 'Snip', 'Pump', 'Milk', 'HangWash', 'Cycle', 'Measure', 'Pitch', 'Wipe', 'Lever', 'PourOut', 'OfferCup', 'Prune', 'ShoulderSack', 'SetDownSack', 'SetDownPail', 'TakeUpPail', 'TugSack', 'Span', 'Ramrod', 'SwapCell', 'SetBeacon', 'Auction', 'MimeWall', 'Fold', 'Shear', 'Iron', 'Spin', 'Stamp', 'PaintPicture', 'GrindQuern', 'WashClothes', 'Dust', 'Churn', 'Plough', 'Bore', 'Plane', 'File', 'Weave', 'ThrowPot', 'Pan', 'SetTrap', 'Pole', 'Steer', 'CastLots', 'Serve', 'Swing', 'Peer', 'ChalkUp', 'BearStretcher', 'PlantFlag', 'PushOff', 'Console', 'ClaspArm', 'FistBump', 'Plunge', 'ListenChest', 'PickLitter']);
+    expect(Flexoid.animations.filter((n) => CLIP_INFO[n].world?.some((w) => !w.end))).toEqual(['Push', 'Stir', 'Slice', 'Hoe', 'Mow', 'Saw', 'Sweep', 'Forge', 'Chainsaw', 'Drill', 'Jackhammer', 'Thresh', 'Lay', 'Snip', 'Pump', 'Milk', 'HangWash', 'Cycle', 'Measure', 'Pitch', 'Wipe', 'Lever', 'PourOut', 'OfferCup', 'Prune', 'ShoulderSack', 'SetDownSack', 'SetDownPail', 'TakeUpPail', 'TugSack', 'PlantShield', 'AimBehind', 'ShootBehind', 'TakeUpShield', 'SetSnare', 'Span', 'Ramrod', 'SwapCell', 'SetBeacon', 'Auction', 'MimeWall', 'Fold', 'Shear', 'Iron', 'Spin', 'Stamp', 'PaintPicture', 'GrindQuern', 'WashClothes', 'Dust', 'Churn', 'Plough', 'Bore', 'Plane', 'File', 'Weave', 'ThrowPot', 'Pan', 'SetTrap', 'Pole', 'Steer', 'CastLots', 'Serve', 'Swing', 'Peer', 'ChalkUp', 'BearStretcher', 'PlantFlag', 'PushOff', 'Console', 'ClaspArm', 'FistBump', 'Plunge', 'ListenChest', 'PickLitter']);
     const place = (name: ClipName, i: number) => new Vector3(...CLIP_INFO[name].world![i].at);
     for (const config of [{ body: { height: 1.52 }, frame: 'feminine' }, { body: { height: 1.98 }, build: 'heavy' }] as FlexoidConfig[]) {
       const f = new Flexoid(config, { faceResolution: 64 });
@@ -671,7 +671,7 @@ describe('things in hands', () => {
     expect(Math.abs(screen.max.z + 0.0096), 'the face the pen is on').toBeLessThan(0.001);
     expect([screen.min.x, screen.max.x, screen.min.y, screen.max.y].map((v) => Math.round(v * 1000))).toEqual([12, 100, -40, 76]);
     expect(makeProp('datapad', { condition: 'torn' }).children.map((m) => m.name)).toEqual(makeProp('datapad').children.map((m) => m.name));
-    expect(clipsOf('prybar').map((c) => c.clip).sort()).toEqual(['Attack', 'CarryBlade', 'Lever']);
+    expect(clipsOf('prybar').map((c) => c.clip).sort()).toEqual(['Attack', 'BladeParry', 'CarryBlade', 'CutAcross', 'CutBack', 'CutDown', 'Lever', 'Riposte']);
     expect(clipsOf('kettle').map((c) => c.clip).sort()).toEqual(['CarryHung', 'Pour', 'PourOut']);
     expect(clipsOf('lantern').map((c) => [c.clip, c.hand])).toEqual([['RaiseLantern', 'R'], ['CarryHung', 'R']]);
     // made for a body: its hands' size, its outfit's wear, and for the hands that play the clip
@@ -976,7 +976,7 @@ describe('things in hands', () => {
 
   it('puts a bottle to the lips, wherever a body has its mouth', () => {
     expect(CLIP_INFO.Swig).toMatchObject({ group: 'Act', loop: false, gesture: 'upper', sized: true, hands: { R: { prop: 'bottle', grip: 'handle', mouth: true } }, marks: [{ t: 0.9, kind: 'reach', bone: 'RightHand' }] });
-    expect(clipsOf('bottle')).toEqual([{ clip: 'Swig', hand: 'R' }]);
+    expect(clipsOf('bottle')).toEqual([{ clip: 'Swig', hand: 'R' }, { clip: 'Lob', hand: 'R' }]);
     // one that is done for has lost its cork
     expect(makeProp('bottle', { condition: 'ragged' }).getObjectByName('bottle_trim')).toBeDefined();
     expect(makeProp('bottle', { condition: 'torn' }).getObjectByName('bottle_trim')).toBeUndefined();
@@ -1785,6 +1785,10 @@ describe('the moments of a clip', () => {
       expect(y(m.t) - low, 'Plunge: the bar is home, the wrist settling on it').toBeLessThan(0.02);
       expect(y(m.t - 0.15) - y(m.t), 'Plunge: and was not before').toBeGreaterThan(0.05);
     }
+    // (and a tall shield is borne down into the ground: it came from well over it, and has not moved any more when it is let go)
+    const into = 0.56, [left] = marks('PlantShield', 'release'), grip = (t: number) => frame('PlantShield', t).LeftHand;
+    expect(grip(into - 0.15).y - grip(into).y, 'PlantShield: it came down').toBeGreaterThan(0.1);
+    expect(grip(into).distanceTo(grip(left.t)), 'PlantShield: and stays').toBeLessThan(0.02);
     // a thrust lands with the arm or the leg all but straight
     for (const name of ['Punch', 'Stab', 'Kick'] as const) {
       const m = marks(name, 'strike')[0];
@@ -2134,7 +2138,7 @@ describe('gestures over a gait', () => {
 
   it('names the clips whose arms and head read over a gait, and which of them', () => {
     const named = Flexoid.animations.filter((n) => CLIP_INFO[n].gesture);
-    expect(named.length).toBe(126);
+    expect(named.length).toBe(131);
     for (const n of named) {
       expect(PARTS, n).toContain(CLIP_INFO[n].gesture);
       expect(CLIP_INFO[n].speed, `${n}: a gait is what is under a gesture, not one`).toBeUndefined();

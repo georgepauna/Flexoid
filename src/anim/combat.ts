@@ -18,7 +18,7 @@ const cos = Math.cos;
 const SIDES = ['L', 'R'] as const;
 
 /** Behind a shield: the guard's stance, the shield before the chest on a bent arm, its bar upright in the lead fist and the forearm along its back, and the weapon low beside it. `up` (0..1) throws the shield up and tips it back, against a blow from above. */
-function shielded(p: Pose, up = 0, go?: { L: V3; R: V3 }): void {
+export function shielded(p: Pose, up = 0, go?: { L: V3; R: V3 }): void {
   const l = go?.L ?? [0, 0, 0], r = go?.R ?? [0, 0, 0];
   // the forearm across the body behind the board, the back of the hand to the front
   p.reach('L', { at: [l[0], l[1] + 0.24 * up, 0.37 + l[2] + 0.02 * up], space: 'body', point: 'grip', along: [-0.1, 1, -0.5 * up], elbow: [0.7, -1 + 0.2 * up, -0.5] });

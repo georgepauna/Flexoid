@@ -14,10 +14,7 @@ namespace fx::anim {
  * weapons that work at a distance: pistol, rifle and two more ways to spell.
  */
 
-namespace {
-
-/** Behind a shield: the guard's stance, the shield before the chest on a bent arm, its bar upright in the lead fist and the forearm along its back, and the weapon low beside it. `up` (0..1) throws the shield up and tips it back, against a blow from above. */
-void shielded(Pose& p, double up = 0, const PerHand<V3>& go = {}) {
+void shielded(Pose& p, double up, const PerHand<V3>& go) {
   const V3& l = go.L;
   const V3& r = go.R;
   // the forearm across the body behind the board, the back of the hand to the front
@@ -26,6 +23,8 @@ void shielded(Pose& p, double up = 0, const PerHand<V3>& go = {}) {
   p.reach(R, {.at = {0.22 + r[0], -0.2 + r[1], 0.04 + r[2]}, .space = "body", .point = "grip", .elbow = {0.5, -1, -0.4}});
   p.grip(R, {.up = {-0.1, 0.4, 1}});
 }
+
+namespace {
 
 /** A point on the curve from a to c that bends towards b. */
 V3 arc(const V3& a, const V3& b, const V3& c, double k) { return mix3(mix3(a, b, k), mix3(b, c, k), k); }

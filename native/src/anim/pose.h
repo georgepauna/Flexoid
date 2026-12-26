@@ -238,6 +238,8 @@ struct GripAim {
    * (else what the hand cannot do the thing does by itself, through the fingers). For what is swung and thrust.
    */
   bool firm = false;
+  /** The thing is the other way up in the fist, its +Y out past the little finger: a dagger to stab down with. `up` and `fwd` are said of the fist, as if it were not. */
+  bool turned = false;
 };
 /** How far a thing leans out of the line of a fist that keeps hold of it, along the palm, and turns in it about its own handle (radians): the fingers are still round it. */
 struct Firm { double lean, turn; };

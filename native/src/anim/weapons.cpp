@@ -60,10 +60,10 @@ Fn<Struck(double)> blow(const List<Station>& stations) {
   return [=](double t) { return Struck{fist(t), way(blade(t)), way(edge(t)), pole(t)}; };
 }
 
-void strikes(Pose& p, Hand side, const Struck& b, double mix) {
+void strikes(Pose& p, Hand side, const Struck& b, double mix, bool turned) {
   const double s = side == L ? 1 : -1;
   p.reachOver(side, {.at = {s * b.fist[0], b.fist[1], b.fist[2]}, .space = "body", .point = "grip", .elbow = V3{s * b.elbow[0], b.elbow[1], b.elbow[2]}, .mix = mix});
-  p.grip(side, {.up = b.blade, .fwd = b.edge, .mix = mix, .firm = true});
+  p.grip(side, {.up = turned ? V3{-b.blade[0], -b.blade[1], -b.blade[2]} : b.blade, .fwd = b.edge, .mix = mix, .firm = true, .turned = turned});
 }
 
 // ---- the stances that carry one ------------------------------------------------------------------------------------------------
@@ -74,14 +74,8 @@ void strikes(Pose& p, Hand side, const Struck& b, double mix) {
 
 namespace {
 
-/** A one-handed weapon drawn and low: the fist by the hip and off it, the thing out ahead and down, a little to its own side, clear of a knee that comes up. */
-constexpr Struck LOW_BLADE{.fist = {-0.31, -0.37, 0.11}, .blade = {-0.2, -0.3, 0.93}, .edge = {0, -0.95, -0.3}, .elbow = {-0.45, -0.3, -1}};
-/** A shield on its arm: the forearm level and out from the ribs, the board to that side and a little ahead. */
-constexpr Struck ON_ARM{.fist = {0.38, -0.19, 0.2}, .blade = {0.04, 1, 0.02}, .edge = {0.9, -0.04, 0.44}, .elbow = {0.3, -1, -0.5}};
-/** A staff upright at the side, its foot off the ground by a hand or two and out ahead, clear of a leg that goes sideways. */
-constexpr Struck UPRIGHT{.fist = {-0.38, -0.17, 0.34}, .blade = {0.13, 1, -0.1}, .edge = {-0.65, -0.05, 0.75}, .elbow = {-0.6, -1, -0.4}};
-/** A two-handed weapon over the shoulder of the hand that leads, both fists on the haft before the breast. */
-constexpr Struck SHOULDERED{.fist = {-0.11, 0.04, 0.33}, .blade = {-0.32, 0.72, -0.62}, .edge = {-0.1, 0.62, 0.78}, .elbow = {-0.8, -1, -0.2}};
+/** A shield up before the breast, its rim under the eyes, the forearm across behind it. */
+constexpr Struck BEFORE_ONE{.fist = {0, 0, 0.37}, .blade = {-0.05, 1, -0.1}, .edge = {0.05, 0.1, 1}, .elbow = {0.8, -1, -0.2}};
 /** A crossbow across the body, both hands on it, its nose down and ahead and to the other side: clear of the knees, and level in one move. */
 constexpr Struck LOW_BOW{.fist = {-0.18, -0.1, 0.2}, .blade = {0.12, 0.95, 0.2}, .edge = {0.5, -0.14, 0.85}, .elbow = {-0.9, -0.8, -0.3}};
 
@@ -105,8 +99,8 @@ Struck breathed(Struck s, double a) {
   return s;
 }
 /** One arm that carries it, its fist closed. */
-auto oneArm(Hand side, const Struck& how) {
-  return [=](Pose& p, double a) { strikes(p, side, breathed(how, a)), p.fingers(side, 1); };
+auto oneArm(Hand side, const Struck& how, bool turned = false) {
+  return [=](Pose& p, double a) { strikes(p, side, breathed(how, a), 1, turned), p.fingers(side, 1); };
 }
 
 }  // namespace
@@ -115,7 +109,9 @@ const Named<ClipDef>& WEAPONS() {
   static const Named<ClipDef> defs = [] {
     Named<ClipDef> d;
     d["CarryBlade"] = {.label = "Carry a weapon low", .group = "Fight", .duration = 5, .loop = true, .fn = carries(oneArm(R, LOW_BLADE), 1, 26), .body = 0};
+    d["CarryReversed"] = {.label = "Carry a dagger, point down", .group = "Fight", .duration = 5, .loop = true, .fn = carries(oneArm(R, LOW_REVERSED, true), 1, 26), .body = 0};
     d["CarryShield"] = {.label = "Carry a shield", .group = "Fight", .duration = 5, .loop = true, .fn = carries(oneArm(L, ON_ARM), -2, 26), .body = 0};
+    d["RaiseShield"] = {.label = "Hold a shield up", .group = "Fight", .duration = 5, .loop = true, .fn = carries(oneArm(L, BEFORE_ONE), -1, 26), .body = 0};
     d["CarryStaff"] = {.label = "Carry a staff", .group = "Fight", .duration = 5, .loop = true, .fn = carries(oneArm(R, UPRIGHT), 1, 28), .body = 0};
     d["CarryGreat"] = {.label = "Carry over the shoulder, in both hands", .group = "Fight", .duration = 5, .loop = true, .sized = true,
       .fn = carries([](Pose& p, double a) {

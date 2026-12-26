@@ -16,6 +16,8 @@ import { pulse, STORY, swung, weigh } from './story';
 import { breath, looks, lookWith, shifts, shiftWith } from './living';
 import { AFOOT } from './afoot';
 import { blow, strikes, WEAPONS } from './weapons';
+import { SKIRMISH, SKIRMISH_MARKS, SKIRMISH_PLACES, SKIRMISHED } from './skirmish';
+import { STRIKES } from './strikes';
 import { MOVES } from './moves';
 import { ROPE_ENDS, ROPE_THROWS, ROPED } from './roped';
 import { SOCIAL } from './social';
@@ -340,7 +342,7 @@ const BASICS: Record<string, ClipDef> = {
   },
 };
 
-const DEFS: Record<string, ClipDef> = { ...BASICS, ...GAITS, ...AFOOT, ...STORY, ...MOVES, ...SOCIAL, ...CHORES, ...COMBAT, ...WEAPONS, ...HANDLE, ...POCKETS, ...VIEW, ...SOLDIER, ...DOWNED, ...ROPED, ...WORKED_CLIPS, ...AFIELD, ...COMPANY_CLIPS, ...HEARTH_CLIPS, ...TRADE_CLIPS, ...RITE_CLIPS, ...ARTS_CLIPS, ...ALOFT_CLIPS, ...GREETING_CLIPS, ...PASTIME_CLIPS };
+const DEFS: Record<string, ClipDef> = { ...BASICS, ...GAITS, ...AFOOT, ...STORY, ...MOVES, ...SOCIAL, ...CHORES, ...COMBAT, ...WEAPONS, ...STRIKES, ...SKIRMISH, ...HANDLE, ...POCKETS, ...VIEW, ...SOLDIER, ...DOWNED, ...ROPED, ...WORKED_CLIPS, ...AFIELD, ...COMPANY_CLIPS, ...HEARTH_CLIPS, ...TRADE_CLIPS, ...RITE_CLIPS, ...ARTS_CLIPS, ...ALOFT_CLIPS, ...GREETING_CLIPS, ...PASTIME_CLIPS };
 
 export type ClipName =
   | 'TPose' | 'Idle' | 'Sit' | 'Crouch' | 'Kneel' | 'KneelBoth' | 'Squat' | 'SitKnees' | 'SitFloorCross' | 'Faint' | 'Hide' | 'Wake' | 'SearchBody' | 'Cuff' | 'Cuffed' | 'Drag' | 'TieBoot' | 'KickBall' | 'Wash' | 'Sleep' | 'Lie' | 'SitGround' | 'Lean' | 'ArmsCrossed' | 'HandsOnHips' | 'Wait' | 'CheckWatch' | 'Stretch' | 'Meditate' | 'Stand' | 'StandEasy' | 'HandsClasped' | 'AtEase' | 'Captive' | 'SitDown' | 'StandUp'
@@ -359,8 +361,9 @@ export type ClipName =
   | 'OpenHand' | 'ClaspArm' | 'SweepBow' | 'TipHat' | 'FistBump' | 'FlickSalute'
   | 'SwapCell' | 'SetBeacon' | 'Dribble' | 'Juggle' | 'Announce' | 'Weigh' | 'FanSelf' | 'Pet' | 'Haggle' | 'Lecture' | 'Deal' | 'Grind' | 'Drum' | 'Fiddle' | 'PlayLute' | 'Smoke' | 'Conduct' | 'PresentArms' | 'ReadMap' | 'Paint' | 'Sow' | 'Haul' | 'Plant' | 'Preach' | 'Weld' | 'Fry' | 'RollDough' | 'Cycle' | 'Curl' | 'Bat' | 'Measure' | 'Pitch' | 'Milk' | 'HangWash' | 'Snip' | 'Pump' | 'Thresh' | 'Lay' | 'Jackhammer' | 'Chainsaw' | 'Drill' | 'Row' | 'Wring' | 'Forge' | 'Sew' | 'ShowPapers' | 'Photograph' | 'Sing' | 'Jeer' | 'PickFruit' | 'Feed' | 'CarryTray' | 'BlowHorn' | 'BlowDart' | 'BlowWhistle' | 'PlayPipe' | 'Greet' | 'Kowtow' | 'Knead' | 'ScrubFloor' | 'WaveFlag' | 'BearStandard' | 'Toast' | 'RollDice' | 'Bless' | 'PickUp' | 'Lift' | 'Interact' | 'Give' | 'Take' | 'Drink' | 'Pour' | 'PourJug' | 'PourOut' | 'OfferCup' | 'Throw' | 'Eat' | 'Read' | 'Type' | 'Catch' | 'Search' | 'Drive' | 'Ride' | 'GlovesOff'
   | 'Chop' | 'Mine' | 'Dig' | 'Hammer' | 'Chisel' | 'Fish' | 'Gather' | 'Water' | 'Spray' | 'StrikeLight' | 'Repair' | 'Stir' | 'Slice' | 'Sweep' | 'Wipe' | 'Write' | 'TakeNotes' | 'Lever' | 'Spyglass' | 'ReadGauge' | 'Swig' | 'Prune' | 'CarryHung' | 'CarryCrook' | 'SetDownPail' | 'TakeUpPail' | 'CarryShoulder' | 'CarryArms' | 'ShoulderSack' | 'SetDownSack' | 'TugSack' | 'HoldTorch' | 'RaiseLantern' | 'Umbrella' | 'Strum' | 'WandCast' | 'Knock' | 'PressButton' | 'Swipe' | 'PullLever' | 'WarmHands' | 'Pray' | 'TellBeads' | 'Shout' | 'Whisper' | 'Count' | 'Curtsy' | 'Whistle' | 'Attention' | 'Sneeze' | 'Cough' | 'Examine' | 'Inject' | 'BowDeep' | 'HandOnHeart' | 'FistSalute' | 'CountFingers' | 'Peek' | 'OpenDoor' | 'Binoculars' | 'ReadCompass' | 'Text' | 'Hoe' | 'Mow' | 'Saw' | 'Paddle' | 'Reap' | 'Lead' | 'Lasso' | 'ThrowHook' | 'Hose' | 'CastNet'
-  | 'Attack' | 'Guard' | 'Punch' | 'Kick' | 'Block' | 'Hit' | 'HitHead' | 'HitGut' | 'Die' | 'Slash' | 'Stab' | 'Smash' | 'GreatSlash' | 'Parry' | 'Uppercut' | 'Roundhouse' | 'Knockdown' | 'GetUp' | 'GetUpFront' | 'Stunned' | 'Stumble' | 'StaggerSide' | 'Shove' | 'Stagger' | 'Duck' | 'Tackle' | 'ShieldGuard' | 'ShieldBlock' | 'ShieldBash' | 'Lunge' | 'SpearThrust' | 'SpearGuard' | 'StaffStrike' | 'Crack'
-  | 'CarryBlade' | 'CarryShield' | 'CarryStaff' | 'CarryGreat' | 'CarryCrossbow'
+  | 'Attack' | 'Guard' | 'Punch' | 'Kick' | 'Block' | 'Hit' | 'HitHead' | 'HitGut' | 'Die' | 'Slash' | 'CutAcross' | 'CutBack' | 'CutDown' | 'HewAcross' | 'HewBack' | 'HewDown' | 'StaffSweep' | 'StaffButt' | 'StaffDown' | 'BladeParry' | 'Riposte' | 'ReverseStab' | 'BackStab' | 'TwinCut' | 'Stab' | 'Smash' | 'GreatSlash' | 'Parry' | 'Uppercut' | 'Roundhouse' | 'Knockdown' | 'GetUp' | 'GetUpFront' | 'Stunned' | 'Stumble' | 'StaggerSide' | 'Shove' | 'Stagger' | 'Duck' | 'Tackle' | 'ShieldGuard' | 'ShieldBlock' | 'ShieldBash' | 'Lunge' | 'SpearThrust' | 'SpearGuard' | 'StaffStrike' | 'Crack'
+  | 'RaiseShield' | 'BraceShield' | 'AimCrossbow' | 'ShootCrossbow' | 'PlantShield' | 'AimBehind' | 'ShootBehind' | 'TakeUpShield' | 'SlingQuick' | 'Lob' | 'SetSnare'
+  | 'CarryBlade' | 'CarryReversed' | 'CarryShield' | 'CarryStaff' | 'CarryGreat' | 'CarryCrossbow'
   | 'Span' | 'Ramrod' | 'Scry' | 'Cast' | 'ThrowSpear' | 'Sling' | 'Shoot' | 'AimPistol' | 'FirePistol' | 'AimRifle' | 'AimKneel' | 'AimProne' | 'FireRifle' | 'FireKneel' | 'FireProne' | 'DropProne' | 'RiseProne' | 'Rack' | 'Reload' | 'ReloadPistol' | 'Channel' | 'Summon'
   | 'AimGun' | 'FireGun' | 'LeanLeft' | 'LeanRight' | 'BlindFire' | 'ThrowGun' | 'RadioGun' | 'KickDoor' | 'PlantCharge'
   | 'DownFall' | 'DownAim' | 'DownFire' | 'DownDrag' | 'DownRise' | 'ReviveGive' | 'ReviveTake'
@@ -392,12 +395,30 @@ const ONE_HANDED: PropId[] = ['sword', 'club', 'hatchet', 'mace', 'truncheon', '
 const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   // (a blow is struck with what the fighter has: the thing drawn from the outfit, or the one the game names with `prefer`; none is made unasked)
   Attack: { R: { ...handle('one-handed weapon: sword, club, hand axe, or what is to hand'), also: ONE_HANDED } },
+  ...Object.fromEntries((['BladeParry', 'Riposte'] as const).map((n) => [n, { R: { ...handle('blade, or a club with something to it'), also: ONE_HANDED } }])),
+  ...Object.fromEntries((['CarryReversed', 'ReverseStab'] as const).map((n) => [n, { R: of('dagger', handle('dagger, the other way up: its blade out of the fist past the little finger'), 'flintknife', 'skinningknife', 'throwknife') }])),
+  BackStab: { R: of('dagger', handle('dagger or short blade, driven in from below'), 'gladius', 'flintknife', 'skinningknife', 'machete') },
+  TwinCut: { R: of('dagger', handle('dagger or short blade'), 'gladius', 'sword', 'sabre', 'hatchet', 'machete', 'cutlass', 'sickle', 'flintknife', 'skinningknife'), L: of('dagger', handle('another one'), 'gladius', 'sword', 'sabre', 'hatchet', 'machete', 'cutlass', 'sickle', 'flintknife', 'skinningknife') },
+  ...Object.fromEntries((['HewAcross', 'HewBack', 'HewDown'] as const).map((n) => [n, { R: of('greatsword', handle('two-handed weapon, the leading fist under its head or cross'), 'greataxe', 'maul', 'sledgehammer', 'splittingmaul', 'broadaxe', 'bat', 'boneclub', 'obsidianclub', 'chainblade'), L: second('the same haft, a fist nearer its end') }])),
+  ...Object.fromEntries((['StaffSweep', 'StaffButt', 'StaffDown'] as const).map((n) => [n, { R: of('staff', handle('staff or pole arm, the rear fist a third of the way up the shaft'), 'wizardstaff', 'halberd', 'spear', 'glaive', 'totemstaff', 'measuringrod', 'trident', 'boathook'), L: second('the same shaft, the lead fist 46 cm nearer the top') }])),
+  ...Object.fromEntries((['CutAcross', 'CutBack', 'CutDown'] as const).map((n) => [n, { R: { ...handle('one-handed weapon'), also: ONE_HANDED } }])),
   Slash: { R: { ...handle('blade'), also: ['sword', 'sabre', 'machete', 'dagger', 'sickle', 'gladius', 'katana', 'rapier', 'cutlass', 'scimitar', 'arcblade', 'billhook', 'ridingcrop', 'falchion', 'khopesh', 'obsidianclub', 'chainblade', 'vibroknife', 'ritualknife', 'kukri', 'swordcane', 'rugbeater'] } },
   Stab: { R: { ...handle('blade, or a short spear'), also: ['gladius', 'sword', 'dagger', 'sabre', 'stabspear', 'spear', 'javelin', 'harpoon', 'trident', 'flintknife', 'skinningknife', 'rapier', 'katana', 'halberd', 'cutlass', 'throwknife', 'arcblade', 'brokenbottle', 'vibroknife', 'ritualknife', 'glaive', 'foil', 'kukri', 'swordcane', 'handdart'] } },
   Crack: { R: of('whip', handle('a whip: its handle in the fist, the thong out past the thumb'), 'chain') },
   SpearThrust: { R: of('spear', handle('spear or staff, the rear fist a third of the way up the shaft'), 'staff', 'trident', 'javelin', 'harpoon', 'wizardstaff', 'halberd', 'goad', 'pike', 'glaive', 'boathook'), L: second('spear or staff, the lead fist 46 cm nearer the point') },
   ShieldGuard: { L: of('shield', handle('shield, by the bar behind its boss: the board before the knuckles'), 'scutum', 'kiteshield', 'riotshield', 'hideshield', 'signshield', 'buckler', 'pavise'), R: { ...handle('one-handed weapon, low beside the shield'), also: ['sword', 'hatchet', 'mace', 'club', 'sabre', 'machete', 'dagger', 'truncheon', 'shockbaton', 'stabspear', 'falchion', 'khopesh', 'warflail', 'morningstar', 'tomahawk'] } },
   ShieldBlock: { L: of('shield', handle('shield, by the bar behind its boss: thrown up and tipped back'), 'scutum', 'kiteshield', 'riotshield', 'hideshield', 'signshield', 'buckler', 'pavise'), R: { ...handle('one-handed weapon, low beside the shield'), also: ['sword', 'hatchet', 'mace', 'club', 'sabre', 'machete', 'dagger', 'truncheon', 'shockbaton', 'stabspear', 'falchion', 'khopesh', 'warflail', 'morningstar', 'tomahawk'] } },
+  RaiseShield: { L: of('shield', handle('shield, by the bar behind its boss: up before the breast, its rim under the eyes'), 'scutum', 'kiteshield', 'riotshield', 'hideshield', 'signshield', 'buckler', 'pavise') },
+  BraceShield: { L: of('shield', handle('shield, by the bar behind its boss: before the breast, a blow driven into it'), 'scutum', 'kiteshield', 'riotshield', 'hideshield', 'signshield', 'buckler', 'pavise'), R: { ...handle('one-handed weapon, low beside the shield'), also: ['sword', 'hatchet', 'mace', 'club', 'sabre', 'machete', 'dagger', 'truncheon', 'shockbaton', 'stabspear', 'falchion', 'khopesh', 'warflail', 'morningstar', 'tomahawk'] } },
+  AimCrossbow: { R: of('crossbow', handle('crossbow, by its grip: its nose straight ahead'), 'harpoongun', 'handcannon', 'matchlock', 'blunderbuss'), L: second('its tiller, from below') },
+  ShootCrossbow: { R: of('crossbow', handle('crossbow, by its grip: its nose straight ahead'), 'harpoongun', 'handcannon', 'matchlock', 'blunderbuss'), L: second('its tiller, from below') },
+  PlantShield: { L: { ...of('pavise', handle('a tall shield, by the grip behind it: rammed into the ground, and let go of once its stay is out')), to: SKIRMISHED.Plant.stands }, R: of('crossbow', handle('crossbow, by its grip: held off to its side, then brought to the rim')) },
+  AimBehind: { L: second('the tiller of the crossbow, from below'), R: of('crossbow', handle('crossbow, by its grip: its tiller on the rim of the shield')) },
+  ShootBehind: { L: second('the tiller of the crossbow, from below'), R: of('crossbow', handle('crossbow, by its grip: its tiller on the rim of the shield')) },
+  TakeUpShield: { L: { ...of('pavise', handle('a tall shield, by the grip behind it: out of the ground and onto its arm')), from: SKIRMISHED.TakeUp.on }, R: of('crossbow', handle('crossbow, by its grip: held off to its side')) },
+  SlingQuick: { R: of('sling', handle('a sling, the ends of its strings in the fist'), 'bola') },
+  Lob: { R: { ...of('potion', handle('bottle or flask, by its neck or round its body: the neck past the thumb'), 'firebottle', 'labflask', 'medbottle', 'bottle'), to: SKIRMISHED.Lob } },
+  SetSnare: { R: { ...of('snare', item('a snare on the flat of the hand: its peg pressed into the ground, its loop upright beside it')), to: SKIRMISHED.Snare }, L: { ...fixed('the loop of the snare, opened'), from: SKIRMISHED.Loop[0], to: SKIRMISHED.Loop[1] } },
   ShieldBash: { L: of('shield', handle('shield, by the bar behind its boss: driven out flat at who stands before it'), 'scutum', 'kiteshield', 'riotshield', 'hideshield', 'signshield', 'buckler'), R: { ...handle('one-handed weapon, low beside the shield'), also: ['sword', 'hatchet', 'mace', 'club', 'sabre', 'machete', 'dagger', 'truncheon', 'shockbaton', 'stabspear', 'falchion', 'khopesh', 'warflail', 'morningstar', 'tomahawk'] } },
   Lunge: { R: { ...handle('thrusting blade, its point at the target'), also: ['rapier', 'sword', 'sabre', 'gladius', 'dagger', 'katana', 'cutlass', 'arcblade', 'foil', 'swordcane'] } },
   HoldTorch: { R: of('torch', handle('a light held up before the shoulder, its flame above the fist: torch, candlestick'), 'candle', 'wizardstaff', 'banner', 'flare', 'beacon', 'sunsymbol', 'sceptre', 'flag', 'ritetorch', 'chamberstick', 'plantflag', 'probe', 'stickmask', 'stoppaddle', 'balloon', 'beesmoker') },
@@ -698,6 +719,7 @@ const WORKPLACES: Partial<Record<ClipName, ClipPlace[]>> = {
   Thresh: [{ thing: 'floor: the sheaves under the beater', at: [-0.05, 0, 1.45] }],
   Lay: [{ thing: 'wall: the top of the course that is laid on', at: [0, 0.9, 0.46] }],
   Snip: [{ thing: 'table: the cloth on it, where the cut begins; it goes 0.2 m on from there, away from the cutter', at: [-0.06, 0.9, 0.28] }],
+  ...SKIRMISH_PLACES,
   ...WORKED_PLACES,
   ...HEARTH_PLACES,
   ...TRADE_PLACES,
@@ -897,6 +919,20 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   Sweep: [mark('strike', 'LeftHand')(0.4, 1.7)], // the broom at its fastest across the floor, where the dust flies
   Attack: [stepR(0.25), strike(0.54), stepL(0.57), steps(1.18)],
   Slash: [strike(0.41), stepL(0.42, 0.86)],
+  CutAcross: [stepL(0.38), strike(0.39)],
+  CutBack: [stepR(0.3), strike(0.31)],
+  CutDown: [stepL(0.3), strike(0.32), stepL(0.83), stepR(1.01)],
+  HewAcross: [stepL(0.49), strike(0.53)],
+  BladeParry: [stepR(0.15), mark('struck', 'RightHand')(0.18)], // their blade on the strong of this one
+  Riposte: [stepL(0.26), strike(0.27), stepL(0.77), stepR(0.93)],
+  ReverseStab: [stepL(0.34), strike(0.38), stepL(0.85)],
+  BackStab: [stepL(0.29), reachL(0.28), strike(0.42), mark('release', 'LeftHand')(0.88), stepL(1.19)],
+  TwinCut: [stepL(0.35), strike(0.37), stepR(0.62), mark('strike', 'LeftHand')(0.64), stepL(1.01), stepR(1.19)], // the one blade, and the other after it
+  HewBack: [stepR(0.39), strike(0.42)],
+  HewDown: [stepL(0.49), strike(0.52), stepL(1.17), stepR(1.35)],
+  StaffSweep: [stepL(0.4), strike(0.43)],
+  StaffButt: [stepR(0.32), strike(0.34)],
+  StaffDown: [stepL(0.35), strike(0.38), stepL(1.01), stepR(1.21)],
   Stab: [strike(0.39), stepR(0.36, 0.86)],
   Lunge: [strike(0.44), stepR(0.5, 1.26)],
   ShieldBash: [mark('strike', 'LeftHand')(0.38), stepL(0.38, 0.86)],
@@ -940,7 +976,7 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   ReloadPistol: [reachL(0.45), releaseL(0.95)], // a hand to the belt for the magazine, and the magazine home
   Reload: [reachL(0.45), releaseL(0.85)], // a hand to the belt for the magazine, and the magazine home
 };
-for (const [name, marks] of Object.entries({ ...VIEW_MARKS, ...SOLDIER_MARKS, ...DOWNED_MARKS, ...WORKED_MARKS, ...AFIELD_MARKS, ...COMPANY_MARKS, ...HEARTH_MARKS, ...TRADE_MARKS, ...RITE_MARKS, ...ARTS_MARKS, ...ALOFT_MARKS, ...GREETING_MARKS, ...PASTIME_MARKS })) DEFS[name].marks = marks;
+for (const [name, marks] of Object.entries({ ...SKIRMISH_MARKS, ...VIEW_MARKS, ...SOLDIER_MARKS, ...DOWNED_MARKS, ...WORKED_MARKS, ...AFIELD_MARKS, ...COMPANY_MARKS, ...HEARTH_MARKS, ...TRADE_MARKS, ...RITE_MARKS, ...ARTS_MARKS, ...ALOFT_MARKS, ...GREETING_MARKS, ...PASTIME_MARKS })) DEFS[name].marks = marks;
 for (const [name, marks] of Object.entries(MARKS)) DEFS[name].marks = marks.flat().sort((a, b) => a.t - b.t);
 
 /** What the seated clips sit on. Where that is depends on the body: `bakeClip` works it out for each (`clip.userData.contacts`). */
@@ -968,13 +1004,14 @@ for (const [name, seat] of Object.entries(SEATS)) DEFS[name].seat = seat;
 // (the rifle, Punch, Cast), which points 30 to 40 degrees aside over a body that faces ahead. The pistol keeps its aim.
 const over = (part: GesturePart, ...names: ClipName[]): [ClipName, GesturePart][] => names.map((n) => [n, part]);
 const GESTURES: [ClipName, GesturePart][] = [
-  ...over('L', 'CheckWatch', 'CarryShield'),
+  ...over('L', 'CheckWatch', 'CarryShield', 'RaiseShield'),
   ...over('both', 'CarryGreat', 'CarryCrossbow', 'OpenHand', 'SweepBow', 'Hack', 'Falcon', 'HoldRegalia', 'PlayTrumpet', 'PlayPanpipes', 'Game', 'Drip', 'Protest', 'Signal', 'FlyKite', 'PlayBagpipes', 'PlayAccordion', 'Dowse', 'BlowLeaves'),
   ...over('R', 'Shake'),
   ...over('R', 'CarryBlade', 'CarryStaff', 'ClaspArm', 'TipHat', 'FistBump', 'FlickSalute', 'CarryBody', 'Lead', 'Wave', 'Point', 'Salute', 'ThumbsUp', 'Beckon', 'Halt', 'HighFive', 'Facepalm', 'LookAround', 'Give', 'Take', 'Drink', 'HoldItem', 'RaiseLantern', 'CarryHung', 'CarryCrook', 'CarryShoulder', 'HoldTorch', 'Umbrella', 'RingBell'),
   // the trunk goes with the arm that draws: the hand is on the hilt whatever the gait under it does with the body
   ...over('upper', 'DrawSword', 'SheatheSword', 'DrawDagger', 'SheatheDagger', 'DrawPistol', 'HolsterPistol', 'DrawBack', 'SheatheBack', 'DrawDaggers', 'SheatheDaggers', 'DrawAxe', 'StowAxe', 'DrawShield', 'StowShield', 'DrawStaff', 'StowStaff', 'DrawCrossbow', 'StowCrossbow', 'BeltTake', 'BeltPut', 'SlateTake', 'SlatePut'),
   // and with the arm that has a glass at the eye or a bottle at the lips: the back and the head go with it, and the thing stays where they have it
+  ...over('upper', 'AimCrossbow', 'ShootCrossbow', 'SlingQuick', 'Lob'),
   ...over('upper', 'AimGun', 'FireGun', 'ThrowGun', 'RadioGun'),
   ...over('upper', 'Spyglass', 'ReadGauge', 'Swig', 'Examine', 'Binoculars', 'ReadCompass'),
   // and with the arm that goes into a pocket or a bag; what was taken out is held up in one hand as the walk goes on
@@ -990,7 +1027,21 @@ for (const [name, part] of GESTURES) DEFS[name].gesture = part;
  */
 const JOINS: Partial<Record<ClipName, { both?: ClipName[]; into?: ClipName[]; from?: ClipName[] }>> = {
   Guard: { both: ['Punch', 'Parry', 'Uppercut'] },
-  ShieldGuard: { both: ['ShieldBlock', 'ShieldBash'] },
+  ShieldGuard: { both: ['ShieldBlock', 'ShieldBash', 'BraceShield'] },
+  AimCrossbow: { both: ['ShootCrossbow'] },
+  AimBehind: { both: ['ShootBehind'], into: ['PlantShield'], from: ['TakeUpShield'] },
+  CarryShield: { from: ['PlantShield'], into: ['TakeUpShield'] },
+  CarryBlade: { from: ['CutAcross', 'BladeParry'], into: ['CutDown', 'Riposte'], both: ['BackStab'] },
+  CarryReversed: { both: ['ReverseStab'] },
+  BladeParry: { from: ['Riposte'] },
+  CutAcross: { from: ['CutBack'] },
+  CutBack: { from: ['CutDown'] },
+  CarryGreat: { from: ['HewAcross'], into: ['HewDown'] },
+  HewAcross: { from: ['HewBack'] },
+  HewBack: { from: ['HewDown'] },
+  CarryStaff: { from: ['StaffSweep'], into: ['StaffDown'] },
+  StaffSweep: { from: ['StaffButt'] },
+  StaffButt: { from: ['StaffDown'] },
   SpearGuard: { both: ['SpearThrust'] },
   AimPistol: { both: ['FirePistol', 'ReloadPistol'] },
   AimRifle: { both: ['Rack', 'Reload'] },
@@ -1279,6 +1330,8 @@ const _m = new Matrix4();
 const _y = new Vector3();
 const _q = new Quaternion();
 const _qe = new Quaternion();
+/** Half round about the edge: a thing the other way up in the fist (`GripAim.turned`). */
+const OVER = new Quaternion(0, 0, 1, 0);
 const _z = new Vector3();
 
 /** A hand's turn and its grip point's place in the character's space, for one solved frame. */
@@ -1530,6 +1583,7 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[]
         const lie = threaded(own.at, own.q, own.pull, at[side], rig.K);
         q.slerp(lie.q, stowed * lie.near);
       }
+      if (aim.turned) q.multiply(OVER);
       grips[side][i] = hq[side].clone().invert().multiply(q);
     }
   }

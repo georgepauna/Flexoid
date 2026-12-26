@@ -22,16 +22,19 @@ const inM = (M: Matrix4, pts: [number, number, number][]) => pts.map((p) => v3(.
 
 // ------------------------------------------------------------------------------------------------ arms
 
+/** The hinge of a pavise's stay: to the left and up from the grip. */
+const STAY = [0.1, 0.15];
+
 reg({
   id: 'pavise',
   label: 'Pavise',
-  about: 'A shield to stand behind while a crossbow is wound: painted boards 1.12 m high and 56 cm across with a ridge down the middle, a grip behind it for the fist and a prop to set it on the ground with. `ShieldGuard`, `ShieldBlock`.',
+  about: 'A shield to stand behind while a crossbow is wound: painted boards 1.12 m high and 56 cm across with a ridge down the middle, a grip behind it for the fist and a stay that swings out (part `stay`) to stand it on the ground with. `PlantShield`, `AimBehind`, `TakeUpShield`; `ShieldGuard`, `ShieldBlock`.',
   kind: 'weapon',
   ...filed('medieval renaissance europe'),
   channels: { main: { label: 'Face', color: '#2f5a8a', kind: 'leather' }, second: { label: 'Ridge & border', color: '#d9c08a', kind: 'plastic' }, wood: { label: 'Boards behind', color: '#9a7646', kind: 'plastic' }, strap: { label: 'Straps', color: '#4a2f22', kind: 'leather' }, metal: { label: 'Rivets', color: '#8d9499', kind: 'metal' } },
   grip: 'handle',
   thick: 0.027,
-  build({ m, sk, hand, worn }) {
+  build({ m, part, sk, hand, worn }) {
     const Y1 = 0.5, Y0 = -0.62, W = 0.28, Z = 0.075 * hand, at = (x: number, y: number, o: number) => v3(x, y, Z + 0.055 * Math.exp(-((x / 0.055) ** 2)) - 0.42 * x * x + o), top = (x: number) => Y1 - 0.12 * Math.max(0, Math.abs(x) / W - 0.45) ** 2;
     // the board, before and behind; the ridge with a keel at the top; a border
     const face = (sink: ReturnType<typeof m>, x0: number, x1: number, y0: number, y1: (x: number) => number, o: number, back = false) => sheet(sink, 14, Math.max(4, Math.round((x1 - x0) * 60)), (u, v, q) => { const x = lerp(back ? x1 : x0, back ? x0 : x1, u); q.copy(at(x, lerp(y0, y1(x), v), o)); }, () => sk, v3(0, 0, back ? -1 : 1));
@@ -39,10 +42,11 @@ reg({
     const rim = [...Array.from({ length: 13 }, (_, i) => { const x = lerp(-W, W, i / 12); return at(x, top(x), 0); }), at(W, 0.1, 0), at(W, -0.3, 0), ...Array.from({ length: 13 }, (_, i) => { const x = lerp(W, -W, i / 12); return at(x, Y0, 0); }), at(-W, -0.3, 0), at(-W, 0.1, 0)]; sweep(m('second'), rim, (): [number, number] => [0.0095, 0.0115], sk, { cols: 6, closed: true });
     // a painted charge that is nobody's: three bands slanting, both ways from the ridge
     for (let i = 0; i < 3; i++) for (const s of [1, -1]) if (!(worn >= 2 && i === 1 && s > 0)) sheet(m('second'), 6, 6, (u, v, q) => { const x = s * lerp(0.045, W - 0.03, s > 0 ? u : 1 - u), y = 0.2 - i * 0.2 + (Math.abs(x) - 0.05) * 0.55; q.copy(at(x, y + lerp(-0.035, 0.035, v), 0.0078)); }, () => sk, v3(0, 0, 1));
-    // the grip and what holds it; the prop, folded up behind
+    // the grip and what holds it; the stay, folded up behind
     rod(m('strap'), sk, 0.0135 * hand, -0.075, 0.075); for (const s of [1, -1]) sweep(m('strap'), [v3(0, s * 0.07, 0), v3(0, s * 0.095, Z * 0.5), v3(0, s * 0.11, Z + 0.03)], (): [number, number] => [0.017, 0.004], sk, { cols: 6, up: v3(0, 0, 1) });
-    sweep(m('wood'), [at(0.1, 0.32, -0.014), at(0.1, -0.5, -0.016)], (): [number, number] => [0.014, 0.009], sk, { cols: 6, caps: true }); for (const y of [0.32, -0.16]) for (const s of [1, -1]) ball(m('metal'), xf(at(s * 0.16, y, 0.008).toArray(), [0, 0, 0], [0.011, 0.011, 0.006]), sk, { rows: 4, cols: 9 });
+    sweep(part('stay')('wood'), [at(STAY[0], STAY[1], -0.016), at(STAY[0], -0.6, -0.016)], (): [number, number] => [0.014, 0.009], sk, { cols: 6, caps: true }); ball(m('metal'), xf(at(STAY[0], STAY[1], -0.014).toArray(), [0, 0, 0], [0.02, 0.013, 0.016]), sk, { rows: 4, cols: 9 }); for (const y of [0.32, -0.16]) for (const s of [1, -1]) ball(m('metal'), xf(at(s * 0.16, y, 0.008).toArray(), [0, 0, 0], [0.011, 0.011, 0.006]), sk, { rows: 4, cols: 9 });
   },
+  moves: { stay: { about: 'the stay behind it, swung out to the ground', at: [STAY[0], STAY[1], 0.059], turn: [22, 0, 0] } },
 });
 
 reg({

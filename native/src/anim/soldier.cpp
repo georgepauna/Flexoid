@@ -47,18 +47,26 @@ void hold(Pose& p, const Frame3& g, const Frame3& l, const Holding& o = {}) {
   view::hand(p, L, l, o.elbowL, 60, o.space);
   p.fingers(R, 0.9, o.off ? 0.2 : 0.46).fingers(L, 0.72);
 }
-void aim(Pose& p, double k = 0, double b = 0) {
-  const GunId id = gunOf(p);
-  const Frame3 g = aimed(id, k, b);
+}  // namespace
+
+namespace soldier {
+void aim(Pose& p, double k, double b, const GunId& id, double sink) {
+  const Frame3 up = aimed(id, k, b), g = sink ? on(up, fr({0, -0.07 * sink, 0.015 * sink}, {0, -0.16 * sink, 1})) : up;
   behind(p, GUNS().at(id).isLong, k, b);
   hold(p, g, on(g, handOn(id, "fore")));
 }
-/** Standing to it: the left foot ahead, the weight on both, the hips square to the target. */
-void ready(Pose& p, double k = 0) {
+void ready(Pose& p, double k) {
   p.hips(0, -0.075, 0.01 - 0.03 * k, 4 - 2 * k, 0, 0);
   p.foot(L, {.x = 0.05, .z = 0.19, .yaw = 4});
   p.foot(R, {.x = -0.07, .z = -0.2, .pitch = 9, .yaw = 30});
 }
+}  // namespace soldier
+
+namespace {
+
+using soldier::ready;
+void aim(Pose& p, double k = 0, double b = 0) { soldier::aim(p, k, b, gunOf(p)); }
+
 /** Low across the body, its muzzle to the ground ahead and to the left: where a gun is while the other hand is busy, from the chest. */
 const Frame3& lowered(bool isLong) {
   static const Frame3 gun = fr({-0.12, -0.13, 0.2}, {0.5, -0.5, 0.75}, {0.25, 1, 0.2}), pistol = fr({-0.13, -0.18, 0.24}, {0.2, -0.75, 0.65}, {0, 0.6, 0.8});

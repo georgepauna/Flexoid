@@ -173,6 +173,8 @@ export interface GripAim {
    * (else what the hand cannot do the thing does by itself, through the fingers). For what is swung and thrust.
    */
   firm?: boolean;
+  /** The thing is the other way up in the fist, its +Y out past the little finger: a dagger to stab down with. `up` and `fwd` are said of the fist, as if it were not. */
+  turned?: boolean;
 }
 
 /**

@@ -237,11 +237,26 @@ void fighting(Written& r) {
   // and with something in the hand
   r["Attack"] = armed(1.1, {duck});
   r["Slash"] = armed(1.1, {duck});
+  r["CutAcross"] = armed(1.2, {duck});
+  r["CutBack"] = armed(1.2, {duck});
+  r["CutDown"] = armed(1.3);
+  r["HewAcross"] = armed(1.7, {duck});
+  r.none({"BladeParry"});
+  r["Riposte"] = armed(1.3);
+  r["ReverseStab"] = armed(1);
+  // (they stand with their back to it)
+  r["BackStab"] = at(0.62, {struck("Die"), evade("Dodge")});
+  r["TwinCut"] = armed(1.05);
+  r["HewBack"] = armed(1.7, {duck});
+  r["HewDown"] = armed(1.6);
+  r["StaffSweep"] = armed(1.9, {duck});
+  r["StaffButt"] = armed(1.3);
+  r["StaffDown"] = armed(1.9);
   r["Stab"] = armed(1.15);
   r["Lunge"] = armed(1.5);
   r["ShieldBash"] = at(0.8, {struck("Stagger"), struck("Knockdown"), guard("Block"), evade("Dodge")});
   r["SpearThrust"] = armed(1.9);
-  r.none({"CarryBlade", "CarryShield", "CarryStaff", "CarryGreat", "CarryCrossbow", "ShieldGuard", "SpearGuard", "ShieldBlock", "HoldTorch", "RaiseLantern", "Umbrella", "Strum"});
+  r.none({"CarryBlade", "CarryReversed", "CarryShield", "RaiseShield", "BraceShield", "PlantShield", "TakeUpShield", "SetSnare", "CarryStaff", "CarryGreat", "CarryCrossbow", "ShieldGuard", "SpearGuard", "ShieldBlock", "HoldTorch", "RaiseLantern", "Umbrella", "Strum"});
   r["StaffStrike"] = armed(1.9, {duck});
   r["Crack"] = at(2.6, {struck("Hit"), struck("HitHead", Head), answer("Startled", 1), answer("Scared", 1), evade("Dodge"), duck});
   r["GreatSlash"] = armed(1.7, {duck});
@@ -256,6 +271,10 @@ void fromAfar(Written& r) {
   r["Atlatl"] = shot(6);
   r["Sling"] = shot(8);
   r["BlowDart"] = shot(7);
+  r["SlingQuick"] = shot(8);
+  r["ShootCrossbow"] = shot(7);
+  r["ShootBehind"] = shot(8);
+  r["Lob"] = at(4.5, {struck("Hit"), answer("Startled", 0.1), evade("Dodge"), duck});
   r["WandCast"] = shot(4);
   r["Shoot"] = shot(5);
   r["FirePistol"] = shot(4);
@@ -272,6 +291,8 @@ void fromAfar(Written& r) {
   r["AimKneel"] = at(4, {answer("HandsUp", 0.4), answer("Scared", 0.4), answer("Halt", 0.5)});
   r["Rack"] = at(4, {answer("HandsUp", 0.4), answer("Scared", 0.4)});
   r.none({"Reload", "ReloadPistol", "Channel"});
+  r["AimCrossbow"] = at(4, {answer("HandsUp", 0.4), answer("Scared", 0.4), answer("Halt", 0.5)});
+  r["AimBehind"] = at(6, {answer("Halt", 0.5), answer("Duck", 0.3)});
   r["AimGun"] = at(4, {answer("HandsUp", 0.4), answer("Scared", 0.4), answer("Halt", 0.5)});
   r["FireGun"] = shot(6);
   r["BlindFire"] = at(5, {answer("Duck", 0.1), answer("Scared", 0.3)});

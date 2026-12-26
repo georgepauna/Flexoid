@@ -34,13 +34,14 @@ function hold(p: Pose, g: Frame3, l: Frame3 | null, o: { pull?: number; curl?: n
   if (l) hand(p, 'L', l, o.elbowL ?? [0.5, -1, 0], 60, o.space);
   p.fingers('R', 0.9, (o.pull ?? 0) < 0 ? 0.2 : 0.46).fingers('L', o.curl ?? 0.72);
 }
-function aim(p: Pose, k = 0, b = 0): void {
-  const id = gunOf(p), g = aimed(id, k, b);
+/** `sink` 0..1: the muzzle let down a little, for a look over it. */
+export function aim(p: Pose, k = 0, b = 0, id = gunOf(p), sink = 0): void {
+  const up = aimed(id, k, b), g = sink ? on(up, fr([0, -0.07 * sink, 0.015 * sink], [0, -0.16 * sink, 1])) : up;
   behind(p, GUNS[id].long, k, b);
   hold(p, g, on(g, handOn(id, 'fore')));
 }
 /** Standing to it: the left foot ahead, the weight on both, the hips square to the target. */
-function ready(p: Pose, k = 0): void {
+export function ready(p: Pose, k = 0): void {
   p.hips(0, -0.075, 0.01 - 0.03 * k, 4 - 2 * k, 0, 0);
   p.foot('L', { x: 0.05, z: 0.19, yaw: 4 });
   p.foot('R', { x: -0.07, z: -0.2, yaw: 30, pitch: 9 });

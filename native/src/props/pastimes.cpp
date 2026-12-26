@@ -35,6 +35,9 @@ void modernGrip(Sink& frame, Sink& grip, const Skin& sk, double hand) {
   cut(grip, sk, {{-0.27, Y + 0.012}, {-0.335, Y + 0.004}, {-0.335, -0.066}, {-0.315, -0.066}, {-0.27, Y - 0.034}}, 0.032, {.m = EDGE});
 }
 
+/** The hinge of a pavise's stay: to the left and up from the grip. */
+constexpr V2 STAY{0.1, 0.15};
+
 /** `x` to a power, its sign kept: what squares a ball. */
 double squared(double x, double p) { return sign(x) * pow(abs(x), p); }
 
@@ -50,7 +53,7 @@ void bring_props_pastimes() {
   reg({
     .id = "pavise",
     .label = "Pavise",
-    .about = "A shield to stand behind while a crossbow is wound: painted boards 1.12 m high and 56 cm across with a ridge down the middle, a grip behind it for the fist and a prop to set it on the ground with. `ShieldGuard`, `ShieldBlock`.",
+    .about = "A shield to stand behind while a crossbow is wound: painted boards 1.12 m high and 56 cm across with a ridge down the middle, a grip behind it for the fist and a stay that swings out (part `stay`) to stand it on the ground with. `PlantShield`, `AimBehind`, `TakeUpShield`; `ShieldGuard`, `ShieldBlock`.",
     .kind = "weapon",
     .filed = filed("medieval renaissance europe"),
     .channels = {{"main", {.label = "Face", .color = "#2f5a8a", .kind = "leather"}}, {"second", {.label = "Ridge & border", .color = "#d9c08a", .kind = "plastic"}}, {"wood", {.label = "Boards behind", .color = "#9a7646", .kind = "plastic"}}, {"strap", {.label = "Straps", .color = "#4a2f22", .kind = "leather"}}, {"metal", {.label = "Rivets", .color = "#8d9499", .kind = "metal"}}},
@@ -82,12 +85,14 @@ void bring_props_pastimes() {
         const double x = s * lerp(0.045, W - 0.03, s > 0 ? u : 1 - u), y = 0.2 - i * 0.2 + (abs(x) - 0.05) * 0.55;
         q = at(x, y + lerp(-0.035, 0.035, v), 0.0078);
       }, stiff, Vec3(0, 0, 1));
-      // the grip and what holds it; the prop, folded up behind
+      // the grip and what holds it; the stay, folded up behind
       rod(d.m("strap"), d.sk, 0.0135 * d.hand, -0.075, 0.075);
       for (int s : {1, -1}) sweep(d.m("strap"), {{0, s * 0.07, 0}, {0, s * 0.095, Z * 0.5}, {0, s * 0.11, Z + 0.03}}, Girth(0.017, 0.004), d.sk, {.cols = 6, .up = Vec3(0, 0, 1)});
-      sweep(d.m("wood"), {at(0.1, 0.32, -0.014), at(0.1, -0.5, -0.016)}, Girth(0.014, 0.009), d.sk, {.cols = 6, .caps = true});
+      sweep(d.part("stay")("wood"), {at(STAY[0], STAY[1], -0.016), at(STAY[0], -0.6, -0.016)}, Girth(0.014, 0.009), d.sk, {.cols = 6, .caps = true});
+      ball(d.m("metal"), xf(at(STAY[0], STAY[1], -0.014).toArray(), {0, 0, 0}, {0.02, 0.013, 0.016}), d.sk, {.rows = 4, .cols = 9});
       for (double y : {0.32, -0.16}) for (int s : {1, -1}) ball(d.m("metal"), xf(at(s * 0.16, y, 0.008).toArray(), {0, 0, 0}, {0.011, 0.011, 0.006}), d.sk, {.rows = 4, .cols = 9});
     },
+    .moves = {{"stay", {.about = "the stay behind it, swung out to the ground", .at = {STAY[0], STAY[1], 0.059}, .turn = V3{22, 0, 0}}}},
   });
 
   reg({
