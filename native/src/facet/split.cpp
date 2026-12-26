@@ -52,7 +52,7 @@ Dense split(const std::shared_ptr<const Geometry>& given, Doubles most) {
     ix = std::move(out);
     if (made.empty()) break;
   }
-  if (from.empty()) return {given, {}};
+  if (from.empty()) return {given, {}, {}, {}};
 
   const auto made = std::make_shared<Geometry>();
   Geometry& to = *made;
@@ -101,7 +101,7 @@ Dense split(const std::shared_ptr<const Geometry>& given, Doubles most) {
   for (const Morph& m : g.morphs) to.morphs.push_back({m.name, spread(m.position, 3), spread(m.normal, 3), spread(m.color, 3)});
   to.index.assign(ix.begin(), ix.end());
   to.wide = nv > 65535;
-  return {made, std::move(from)};
+  return {made, std::move(from), std::move(ends), std::move(share)};
 }
 
 }  // namespace fx::facet

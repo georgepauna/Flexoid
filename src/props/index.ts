@@ -117,9 +117,11 @@ export function propPieces(id: PropId, o: PropOptions = {}): { channel: string; 
   const def = DEFS.get(id);
   if (!def) throw new Error(`no such prop: ${id}`);
   const b = new MeshBuilder();
+  const facet = surfaceKind(o.surface ?? STYLES.inked) === 'faceted';
+  const to = (key: string): Sink => { const s = b.sink(key); s.flat = facet && def.channels[key.slice(key.indexOf('/') + 1)]?.kind === 'metal'; return s; };
   const worn = Math.max(0, CONDITIONS.indexOf(o.condition ?? 'worn'));
   // (a part that moves has pieces of its own: `part/channel`)
-  def.build({ m: (ch) => b.sink(ch), part: (name) => ((def.moves?.[name] && !def.moves[name].shift) || cordParts(def)[name] ? (ch) => b.sink(`${name}/${ch}`) : (ch) => b.sink(ch)), sk: rigid('RightHand'), plain: !!o.plain, hand: clamp(o.hand ?? 1, 0.8, 1.2), body: clamp(o.body ?? o.hand ?? 1, 0.7, 1.25), worn, tall: clamp(o.tall ?? def.tall ?? 0.4, 0.1, 1.5), across: clamp(o.across ?? 0.26, 0.16, 0.5) });
+  def.build({ m: to, part: (name) => ((def.moves?.[name] && !def.moves[name].shift) || cordParts(def)[name] ? (ch) => to(`${name}/${ch}`) : to), sk: rigid('RightHand'), plain: !!o.plain, hand: clamp(o.hand ?? 1, 0.8, 1.2), body: clamp(o.body ?? o.hand ?? 1, 0.7, 1.25), worn, tall: clamp(o.tall ?? def.tall ?? 0.4, 0.1, 1.5), across: clamp(o.across ?? 0.26, 0.16, 0.5) });
   const mats = new Map<string, MeshStandardMaterial>();
   const mat = (key: string) => {
     const ch = key.slice(key.indexOf('/') + 1);

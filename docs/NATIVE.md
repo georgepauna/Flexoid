@@ -116,9 +116,9 @@ In a frame:
 | a real surface | relief and roughness from two pictures the size of the atlas |
 | painted, flat | the ramps of `src/cel.ts`, told by `Person.surface` |
 | glass | blended |
-| flat triangles (`Level::faceted`) | a pipeline of its own, `facet.vert` and `facet.frag`: a triangle is lit once, at its first corner, by the sun, the lamps and all round; a pixel only asks whether the sun gets there, and lays the paint over it (`paint.glsl`: a slope, blots and dabs and a crease, from the triangle's own number) |
+| flat triangles (`Level::faceted`) | a pipeline of its own, `facet.vert` and `facet.frag`: a triangle is lit once, at its first corner, by the sun, the lamps and all round; a pixel only asks whether the sun gets there, and lays the paint over it (`paint.glsl`: a slope, a crease and one place in the picture of nets and dabs, all told by the triangle's own two numbers) |
 
-A faceted person has the number 1 for all of it (no lines, and none against it), an atlas of 4 × 4 white pixels, and corners in the same two streams, 32 bytes; what a triangle is, its first corner says, which is the provoking vertex of Vulkan. The shaders of the look are in a header of their own, `facet_shaders.h`: None of them has a `discard`, and none is to get one: on the Adreno of a handheld its being in the text at all loses the early depth test (measured elsewhere, in a game's own shader for people: 5 to 6 ms for eight of them against 0.9 without); what has holes wants a small shader of its own. `shaders.mjs` leaves a header alone whose GLSL is as it was, for another `glslc` makes other code of it, and the looks that exist are to stay as they are.
+A faceted person has the number 1 for all of it (no lines, and none against it), an atlas of 4 × 4 white pixels that nothing reads (in its place, set 2, is the one picture all of them are painted from: `facetPicture()`, 512 × 256 with its smaller sizes, 0.7 MB, sent with the first of them), and corners in the same two streams, 32 bytes; what a triangle is, its first corner says, which is the provoking vertex of Vulkan. The shaders of the look are in a header of their own, `facet_shaders.h`: None of them has a `discard`, and none is to get one: on the Adreno of a handheld its being in the text at all loses the early depth test (measured elsewhere, in a game's own shader for people: 5 to 6 ms for eight of them against 0.9 without); what has holes wants a small shader of its own. `shaders.mjs` leaves a header alone whose GLSL is as it was, for another `glslc` makes other code of it, and the looks that exist are to stay as they are.
 
 The hologram (`src/hologram.ts`) and `PaintHold` (`src/paint.ts`) are not there.
 
@@ -183,7 +183,7 @@ Beyond the fingerprints these are compared, with lines both sides make anew each
 | `played` | builds shown again and changed while they walk, other levels, builds made on another thread, each side reading the other's packs | 74 |
 | `world` | scenes: what a figure does in a place (`src/world`), sixty steps a second | 360 |
 | `export` | whole GLB and glTF files, byte for byte | 790 |
-| `facets` | the faceted look: game builds of presets and of people drawn by chance, arms alone, full builds, things and their packs, files | 109 |
+| `facets` | the faceted look: game builds of presets and of people drawn by chance, arms alone, full builds, things and their packs, files, the picture they are painted from and the folds | 116 |
 | `deep` | every garment worn, ragged and torn, in every variant, at both ends of its sliders, on other bodies and under others | 8,519 |
 
 Animals have a check of their own, `npx tsx native/test/animal-clips.ts dog` (or `all`): every breed, pattern, choice and garment, every clip of every breed, and an animal that is painted anew.

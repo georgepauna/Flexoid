@@ -99,6 +99,10 @@ static int speed() {
 int main(int argc, char** argv) {
   if (argc > 1 && !std::strcmp(argv[1], "speed")) return speed();
   listed("presets", presets()), listed("worlds", worlds()), listed("themes", themes()), listed("expressions", expressions()), listed("faceShapes", faceShapes()), listed("bones", bones());
+  const auto picture = facetPicture();
+  std::string some;
+  for (size_t i = 0; i < picture->size(); i += 2003) some += (i ? "," : "") + std::to_string(int((*picture)[i]));
+  std::printf("facetPicture %zu %s\n", picture->size(), some.c_str());
   const auto all = clips();
   for (const ClipOf& c : *all) std::printf("clip %s\n", json(c).c_str());
   for (const PropOf& p : *props()) std::printf("prop %s\n", json(p).c_str());

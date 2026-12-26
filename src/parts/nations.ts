@@ -1281,7 +1281,8 @@ registerPart({
     const shape = { top: t.sOf(waist), hem: c.d.hipY - (c.torn ? 0.56 : 0.82), offset: O, flare: c.facet ? 0.13 : 0.085, cols: 52, ...HIP_LENGTH, bloom: 0.012, pleats: c.facet ? 14 : 7, pleatDepth: c.facet ? 0.024 : 0.014 };
     skirt(c, 'main', shape);
     if (!c.ragged) skirt(c, 'trim', { ...shape, range: [0.93, 1], extra: 0.0028 });
-    skirt(c, 'trim', { ...shape, theta: [wrap - 0.045, wrap + 0.045], range: [0, c.ragged ? 1 : 0.93], extra: 0.0026, lip: 0, cols: 2 });
+    // (and there the band ends at the sash: from there to the hem it would be a stripe beside folds that are none)
+    if (!c.facet) skirt(c, 'trim', { ...shape, theta: [wrap - 0.045, wrap + 0.045], range: [0, c.ragged ? 1 : 0.93], extra: 0.0026, lip: 0, cols: 2 });
     skirtLines(c, 'ink', shape, [0, Math.PI, BACK - 0.5, BACK + 0.5, FRONT - 0.5], [0.12, 0.92], 0.007);
     // the sash, and two ribbons that fall from it down the front (one of them lost from a torn robe)
     const s0 = t.m('waist', -0.06), s1 = t.m('waist', 0.03);
@@ -1290,7 +1291,7 @@ registerPart({
     const [at, half, fall] = c.facet ? [0.09, 0.085, 0.74] : [0.06, 0.04, 0.5];
     for (const s of [1, -1]) {
       if (c.torn && s < 0) continue;
-      skirt(c, 'sash', { ...shape, theta: [FRONT + s * at - half, FRONT + s * at + half], range: [0, s > 0 ? fall : 0.42], extra: 0.005, cols: 2 });
+      skirt(c, 'sash', { ...shape, theta: [FRONT + s * at - half, FRONT + s * at + half], range: [0, s > 0 ? fall : 0.42], extra: c.facet ? 0.014 : 0.005, cols: 2 });
     }
     // sleeves that open to a mouth as deep as the forearm is long, hanging below the wrist
     const end = arm.m('wrist', -0.02), b0 = arm.m('shoulder', 0.07);

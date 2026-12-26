@@ -1,7 +1,8 @@
 import { BufferGeometry, ExtrudeGeometry, Group, Matrix3, Matrix4, Mesh, MeshStandardMaterial, Path, PlaneGeometry, Quaternion, Shape, Vector2, Vector3 } from 'three';
 import { Skin } from '../core/bones';
 import { addGeometry, MeshBuilder, rigid, Sink, sweep } from '../core/builder';
-import { clamp, DEG, TAU } from '../core/math';
+import { clamp, DEG, lerp, TAU } from '../core/math';
+import { chance } from '../facet/cut';
 import { ball, box, cyl, lathe, xf, facing } from '../core/prims';
 import { Condition, CONDITIONS } from '../config';
 import { SLUNG } from '../hold';
@@ -264,8 +265,75 @@ export const along = (pos: Vector3, dir: Vector3) => facing(pos, dir).multiply(x
 /** Edge on: the outline's x along the prop's z, its y along y, its thickness along x (a blade). */
 export const EDGE = new Matrix4().makeBasis(new Vector3(0, 0, 1), new Vector3(0, 1, 0), new Vector3(1, 0, 0));
 
+/**
+ * A blade in the faceted look: what is cut from sheet and more than six times as long as broad is ground to an edge there, in a few long
+ * flat sides along it, one bright, one grey and one dark, between two thin light ones. False where a thing is none, and nothing drawn.
+ */
+function ground(sink: Sink, sk: Skin, pts: [number, number][], d: number, m: Matrix4): boolean {
+  const span = (q: number) => Math.max(...pts.map((p) => p[q])) - Math.min(...pts.map((p) => p[q])), up = span(1) >= span(0), P = pts.map(([x, y]) => (up ? [x, y] : [y, x])), n = P.length;
+  const lo = Math.min(...P.map((p) => p[1])), hi = Math.max(...P.map((p) => p[1])), long = hi - lo, broad = Math.abs(P.reduce((s, p, i) => s + p[0] * P[(i + 1) % n][1] - P[(i + 1) % n][0] * p[1], 0)) / 2 / long;
+  if (long < 0.14 || long < 6 * broad || d > 0.013 || n > 24) return false;
+  /** From where to where it goes across, at a height. */
+  const across = (y: number): [number, number] => {
+    let a = Infinity, b = -Infinity;
+    P.forEach((p, i) => {
+      const q = P[(i + 1) % n], h = q[1] - p[1];
+      if (Math.min(p[1], q[1]) > y + 1e-9 || Math.max(p[1], q[1]) < y - 1e-9) return;
+      for (const x of Math.abs(h) < 1e-9 ? [p[0], q[0]] : [p[0] + (q[0] - p[0]) * clamp((y - p[1]) / h, 0, 1)]) (a = Math.min(a, x)), (b = Math.max(b, x));
+    });
+    return [a, b];
+  };
+  // parted where the outline turns, and where a side would be longer than six times its breadth
+  const at = [lo, hi];
+  for (;;) {
+    let most = 0.1 * broad, where = 0, best = 0;
+    for (const [, y] of P) {
+      const k = at.findIndex((v) => v >= y);
+      if (k < 1 || at[k] - y < 1e-6) continue;
+      const [a, b] = [at[k - 1], at[k]], u = (y - a) / (b - a), [A, B, C] = [across(a), across(b), across(y)], off = Math.max(Math.abs(C[0] - lerp(A[0], B[0], u)), Math.abs(C[1] - lerp(A[1], B[1], u)));
+      if (off > most) (most = off), (where = k), (best = y);
+    }
+    if (!where || at.length >= 8) break;
+    at.splice(where, 0, best);
+  }
+  for (let k = at.length - 1; k > 0; k--) {
+    const a = at[k - 1], b = at[k], many = Math.ceil((b - a) / (6 * broad));
+    at.splice(k, 0, ...Array.from({ length: many - 1 }, (_, i) => a + ((b - a) * (i + 1 + 0.3 * (chance(a, b, i, 1) - 0.5))) / many));
+  }
+  // (what is narrow has fewer sides, and what is as narrow as a groove no edge: it lies on a blade, and would sink in where it is thinner)
+  const e = clamp(0.0042 / broad, 0.07, 0.16), kind = broad < 0.017 ? 0 : broad < 0.024 ? 1 : 2;
+  const cross = [[0, 0.5, 1], [0, e, 0.52, 1 - e, 1], [0, e, 0.4, 0.63, 1 - e, 1]][kind], thick = [[1, 1, 1], [0.1, 0.6, 1, 0.6, 0.1], [0.1, 0.6, 1, 0.92, 0.6, 0.1]][kind], light = [[0.8, 0.45], [1.5, 1.1, 0.32, 1.3], [1.5, 1.12, 0.62, 0.3, 1.3]][kind];
+  const place = (k: number, j: number, side: number): Vector3 => {
+    const [a, b] = across(at[k]), w = b - a, x = a + w * (cross[j] + (j > 0 && j < cross.length - 1 && cross.length > 3 ? 0.05 * (chance(k, j, n, 2) - 0.5) : 0)), z = (side * thick[j] * d * Math.min(1, (2 * w) / broad)) / 2;
+    return (up ? new Vector3(x, at[k], z) : new Vector3(at[k], x, z)).applyMatrix4(m);
+  };
+  const add = (p: Vector3, q: Vector3, r: Vector3, out: Vector3, tone: number) => {
+    const s = new Vector3().subVectors(q, p).cross(new Vector3().subVectors(r, p)), l = s.length();
+    if (l < 1e-9) return;
+    const turned = s.dot(out) < 0;
+    s.multiplyScalar((turned ? -1 : 1) / l), sink.planes.push(sink.count, tone);
+    const v = (turned ? [p, r, q] : [p, q, r]).map((c) => sink.vertex(c, s, 0, 0, sk));
+    sink.idx.push(v[0], v[1], v[2]);
+  };
+  const last = cross.length - 1, face = new Vector3(0, 0, 1).transformDirection(m), along = (up ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0)).transformDirection(m);
+  for (const side of [1, -1]) {
+    const out = face.clone().multiplyScalar(side);
+    for (let k = 0; k + 1 < at.length; k++)
+      for (let j = 0; j < last; j++) {
+        const [a, b, c, f] = [place(k, j, side), place(k, j + 1, side), place(k + 1, j + 1, side), place(k + 1, j, side)], tone = light[side > 0 ? j : last - 1 - j], near = (i: number) => tone * (0.88 + 0.24 * chance(k, j, i, 3));
+        if ((k + j) & 1) add(a, b, c, out, near(0)), add(a, c, f, out, near(1));
+        else add(a, b, f, out, near(0)), add(b, c, f, out, near(1));
+      }
+  }
+  for (const k of [0, at.length - 1]) for (let j = 0; j < last; j++) {
+    const [a, b, c, f] = [place(k, j, 1), place(k, j + 1, 1), place(k, j + 1, -1), place(k, j, -1)], out = along.clone().multiplyScalar(k ? 1 : -1);
+    add(a, b, c, out, 0.8), add(a, c, f, out, 0.8);
+  }
+  return true;
+}
 /** A flat piece cut from sheet: an outline (and holes in it), `d` thick, its middle at `z` on the axis it is thick along. */
 export function cut(sink: Sink, sk: Skin, pts: [number, number][], d: number, o: { z?: number; holes?: [number, number][][]; m?: Matrix4 } = {}): void {
+  if (sink.flat && !o.holes && ground(sink, sk, pts, d, (o.m ?? FLAT).clone().multiply(new Matrix4().makeTranslation(0, 0, o.z ?? 0)))) return;
   const shape = new Shape(pts.map(([x, y]) => new Vector2(x, y)));
   for (const h of o.holes ?? []) shape.holes.push(new Path(h.map(([x, y]) => new Vector2(x, y))));
   const m = (o.m ?? FLAT).clone().multiply(new Matrix4().makeTranslation(0, 0, (o.z ?? 0) - d / 2));

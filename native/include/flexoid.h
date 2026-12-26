@@ -132,8 +132,9 @@ struct Level {
   std::vector<uint8_t> stuff;
   /**
    * Whether it is of flat triangles (the style "faceted"). Each says what it is at its first corner alone, and all of it is
-   * that: its normal, its colour as it is drawn, and where a place in the atlas would be how much light of its own it gives,
-   * as a share of its colour (the first of the two). Of its other corners only the place counts; the atlas is white.
+   * that: its normal, its colour as it is drawn, and where a place in the atlas would be what it is painted by: how it is shaped and how
+   * it lies (`facetPicture`; the second of the two is 0 for what has no paint, and the first is how much light of its own that gives then,
+   * as a share of its colour). Of its other corners only the place counts; the atlas is white.
    */
   bool faceted = false;
 };
@@ -231,6 +232,12 @@ Answer<std::vector<ClipOf>> clips();
 Answer<std::vector<std::string>> expressions();
 /** The shapes a face is moved by, in the order `Pose::face` and `Shapes::of` number them. */
 Answer<std::vector<std::string>> faceShapes();
+/**
+ * The one picture that all flat triangles (`Level::faceted`) are painted from: 512 pixels by 256, four bytes each, which are shares
+ * and no colours (read them as they are, not as sRGB). It wants every smaller size of itself, linear between pixels and sizes, and ends at its sides.
+ * How a pixel finds its place in it is in native/vulkan/glsl/paint.glsl; `View` does all of it by itself.
+ */
+Answer<std::vector<uint8_t>> facetPicture();
 /** The bones, in the order a vertex numbers them and `Pose::bones` has them. */
 Answer<std::vector<std::string>> bones();
 

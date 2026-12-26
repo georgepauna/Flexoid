@@ -135,10 +135,10 @@ Cloak cloak(Ctx& c, const Str& main, const Str& lining, const CloakSpec& s) {
   // worn cloaks fray upward from the hem: every column simply hangs shorter, so linings and fold lines follow
   const HemRag* rag = c.tears.hemRag(main, s.cols, 1);
   const double ragK = rag ? min(0.5, (rag->depth * 1.5) / lenFull) : 0;
-  // (in the faceted look folds are of a hand's breadth, as a skirt's are, and the lining hangs further in: each of the two is cut for itself)
-  const double folds = s.folds * (c.facet ? 1.7 : 1), thick = c.facet ? 0.018 : 0.007;
-  /** Where the cloth is, and how light it is painted there (`folds.h`). */
-  const auto lies = [=, &d](double a, double v, double set) -> std::pair<Vec3, double> {
+  // (in the faceted look folds are in the tones, as a skirt's are, and the lining hangs further in: each of the two is cut for itself)
+  const double folds = s.folds, thick = c.facet ? 0.018 : 0.007;
+  const folds::Folds* const hung = c.facet ? &folds::folds(int(2 * folds + 1), false) : nullptr;
+  const auto point = [=, &d](double a, double v, double set) -> Vec3 {
     const Vec3 from = top(a);
     const double len = (from.y - s.hemY) * (s.hemFn ? s.hemFn(a) : 1) * (rag ? 1 - ragK * rag->rag((a + 1) * PI) : 1);
     const double drop = len * v;
@@ -148,7 +148,7 @@ Cloak cloak(Ctx& c, const Str& main, const Str& lining, const CloakSpec& s) {
     const double ph = a * PI * folds + 0.5 * sin(a * 5.3 + 1.1);
     const double fold = s.foldDepth * (0.22 + 0.78 * smoothstep(0.0, 0.7, f));
     // folds break in a hard crease where the cloth turns back towards the body
-    const double wave = lerp(0.5 - 0.5 * cos(ph), abs(sin(ph / 2)), 0.8);
+    const double wave = hung ? 0.2 * folds::stands(folds::foldAt(*hung, ((a + 1) / 2) * hung->n, f)) : lerp(0.5 - 0.5 * cos(ph), abs(sin(ph / 2)), 0.8);
     const double w = lerp(topW, hemW, pow(f, 1.35));
     const double xh = w * (a - (0.05 / folds) * sin(ph) * (0.3 + 0.7 * f));
     const double zh = -(back(y) + gap) - s.lean * drop - fold * wave - 0.012 * f * (1 - a * a) - flare * max(0, d.hipY + 0.12 - y);
@@ -158,21 +158,18 @@ Cloak cloak(Ctx& c, const Str& main, const Str& lining, const CloakSpec& s) {
     const double z = lerp(from.z, zh, k);
     Vec3 p(x, y, min(z, y > d.chestY ? bodyZ(x, y) - 0.0005 : 0) + inset);
     if (drop < 0.3) clear(p, inset != 0 ? -inset : 0);
-    return {p, folds::hollow(smoothstep(0, 0.5, f), inset != 0 ? 1 - wave : wave)};
+    return p;
   };
-  const auto point = [lies](double a, double v, double inset) { return lies(a, v, inset).first; };
   const auto [a0, a1] = s.span;
-  const int cols = c.n(round((rag ? rag->cols : s.cols) * 1.5 * max(0.5, (a1 - a0) / 2)));
+  const int cols = max(c.n(round((rag ? rag->cols : s.cols) * 1.5 * max(0.5, (a1 - a0) / 2))), hung ? toInt(round((hung->n * folds::COLS * (a1 - a0)) / 2)) : 0);
   const int rows = static_cast<int>(max(6, round(lenFull * 21 * c.detail)));
   const auto bySkin = [&](const Vec3& p) { return skinOf(p.y); };
-  const auto hang = [&](const Str& channel, int R, int C, const auto& at, double way) {
+  const auto hang = [&, a0 = a0, a1 = a1](const Str& channel, int R, int C, const auto& at, double way) {
     Sink& sink = c.m(channel);
     const int first = sink.count();
-    Doubles tones;
-    sheet(sink, R, C, [&](double u, double v, Vec3& out) { const auto [p, tone] = at(u, v); out = p, tones.push_back(tone); }, bySkin, Vec3(0, 0, way));
-    if (!c.facet) return;
-    sink.folds.push_back(first), sink.folds.push_back(sink.count());
-    for (size_t i = 0; i < tones.size(); i++) sink.tone(first + int(i), tones[i]);
+    sheet(sink, R, C, [&](double u, double v, Vec3& out) { out = at(u, v); }, bySkin, Vec3(0, 0, way));
+    // (what is light without is dark within)
+    if (hung) sink.hang(first, hung->n, false, [&](int v) { const double i = (v - first) % (C + 1); return V3{((lerp(a0, a1, C > cols ? clamp((i - 1) / cols, 0, 1) : i / cols) + 1) / 2) * hung->n, min(1, double((v - first) / (C + 1)) / (C > cols ? rows : R)), way < 0 ? 1 : -0.7}; });
   };
   // outer face; its border column / row turns in to meet the lining
   hang(main, rows + 1, cols + 2, [&, a0 = a0, a1 = a1](double u, double v) {
@@ -180,9 +177,9 @@ Cloak cloak(Ctx& c, const Str& main, const Str& lining, const CloakSpec& s) {
     const double i = round(v * (rows + 1));
     const bool lip = j == 0 || j == cols + 2 || i == rows + 1;
     const double a = lerp(a0, a1, clamp((j - 1) / cols, 0, 1));
-    return lies(a, min(1, i / rows), lip ? thick : 0);
+    return point(a, min(1, i / rows), lip ? thick : 0);
   }, -1);
-  hang(lining, static_cast<int>(max(4, round(rows * 0.5))), cols, [&, a0 = a0, a1 = a1](double u, double v) { return lies(lerp(a0, a1, u), v, thick); }, 1);
+  hang(lining, static_cast<int>(max(4, round(rows * 0.5))), cols, [&, a0 = a0, a1 = a1](double u, double v) { return point(lerp(a0, a1, u), v, thick); }, 1);
   if (!s.ink.empty()) {
     // a pen stroke down every crease, heavy below the shoulders and tapering to nothing above the hem
     const auto phase = [&](double a) { return a * PI * folds + 0.5 * sin(a * 5.3 + 1.1); };

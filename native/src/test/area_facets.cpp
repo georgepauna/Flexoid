@@ -1,8 +1,10 @@
 // The faceted look: native/test/facets.ts, line for line, which says what is in a line.
 #include "../Flexoid.h"
 #include "../export.h"
+#include "../facet/net.h"
 #include "../game/pack.h"
 #include "../game/props.h"
+#include "../parts/folds.h"
 #include "../presets.h"
 #include "../props/index.h"
 #include "../style.h"
@@ -69,6 +71,14 @@ Str colour(int i) { return std::array{"#aa2211", "#2f6fb0", "#e8e0c0"}[size_t(i 
 
 List<Job> area_facets() {
   List<Job> out;
+  // the one picture of the look, and the folds cloth hangs in
+  out.push_back(job("net", [](Notes& to) { to.say("picture", facet::netPicture()); }));
+  out.push_back(job("folds", [](Notes& to) {
+    using namespace parts::folds;
+    Log log;
+    for (const auto& [n, round] : {std::pair{CLOSE, true}, std::pair{FULL, true}, std::pair{SLEEVE, true}, std::pair{7, false}}) for (int i = 0; i < 40; i++) for (int j = 0; j < 12; j++) log << foldAt(folds(n, round), (double(i) * n) / 40, j / 10.0);
+    to.say("folds", log);
+  }));
   for (int i = 0; i < 7; i++) for (int lod = 0; lod < 4; lod++)
     if (i < 2 || lod == i % 4) out.push_back(job(Str("game ") + WHO[i] + " " + std::to_string(lod), [=](Notes& to) { build(to, *made(WHO[i], {.lod = lod, .face = (lod + i) % 3 > 0})); }));
   out.push_back(job("game arms", [](Notes& to) { build(to, *made("Outlaw", {.only = "arms"})); }));
@@ -110,7 +120,7 @@ List<Job> area_facets() {
     f.release(Hand::R);
   }));
   const auto& ids = props::PROP_IDS();
-  for (size_t i = 0; i < ids.size(); i += 9) out.push_back(job("thing " + ids[i], [id = ids[i]](Notes& to) {
+  for (size_t i = 0; i < ids.size(); i++) if (i % 9 == 0 || ids[i] == "greatsword" || ids[i] == "sabre" || ids[i] == "khopesh" || ids[i] == "plough") out.push_back(job("thing " + ids[i], [id = ids[i]](Notes& to) {
     Log log;
     props::makeProp(id, {.surface = STYLES.faceted})->traverse([&](Object3D* o) {
       log << o->name << o->position;

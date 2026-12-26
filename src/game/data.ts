@@ -183,8 +183,9 @@ export interface GameData {
   K: number;
   /**
    * Of the faceted look: every triangle is of one colour, says so at its first corner and at no other (its normal, what
-   * its colour is, and in `uv` how much light of its own it gives, as a share of that), and corners are shared. A
-   * renderer passes these on `flat`, taken from the first corner. The atlas is white.
+   * its colour is, and in `uv` the two numbers it is painted by: `shaped` and `told` in facet/paint.ts; where the second is 0 it has no paint, and
+   * the first is how much light of its own it gives, as a share of its colour), and corners are shared. A
+   * renderer passes these on `flat`, taken from the first corner. The atlas is white; the one picture all are painted from is `netPicture` (facet/net.ts).
    */
   faceted?: true;
   opaque: GameArrays;
@@ -320,7 +321,7 @@ function geometryOf(a: GameArrays, K: number): BufferGeometry {
 
 /** Of a faceted build. (WebGL has what is `flat` from the last corner of a triangle and not from the first: each is gone round from its second.) */
 function facetMeshes(d: GameData): GameBuild {
-  const all = [d.opaque, d.face, ...(d.things ?? []).map((t) => t.arrays)], glows = all.some((a) => a?.uv?.some((x, i) => i % 2 === 0 && x > 0));
+  const all = [d.opaque, d.face, ...(d.things ?? []).map((t) => t.arrays)], glows = all.some((a) => a?.uv?.some((x, i, uv) => i % 2 === 0 && x > 0 && !uv[i + 1]));
   const geometry = (a: GameArrays) => geometryOf({ ...a, index: a.index.map((_, i) => a.index[i % 3 < 2 ? i + 1 : i - 2]) }, d.K);
   const make = (name: string, more: MeshStandardMaterialParameters = {}) => {
     const m = new MeshStandardMaterial({ name, vertexColors: true, roughness: 1, metalness: 0, side: DoubleSide, ...more });

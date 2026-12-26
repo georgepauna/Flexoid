@@ -9,6 +9,7 @@ import { CONDITIONS, type Condition, type FlexoidConfig } from '../../src/config
 import { cordBones, cordOf } from '../../src/cord';
 import { BONE_NAMES } from '../../src/core/bones';
 import { FACE_NAMES, FACE_SHAPES, type FaceName } from '../../src/expression';
+import { netPicture } from '../../src/facet/net';
 import { type ClipProp, Flexoid } from '../../src/Flexoid';
 import type { GameArrays, GameData, GameOptions } from '../../src/game/data';
 import { packGame, unpackGame } from '../../src/game/pack';
@@ -200,6 +201,10 @@ export function expressions(): string[] {
 /** The shapes a face is moved by, in the order `Pose.face` and `Shapes.of` number them. */
 export function faceShapes(): string[] {
   return [...FACE_SHAPES];
+}
+/** The one picture that all flat triangles are painted from. */
+export function facetPicture(): Uint8Array {
+  return netPicture();
 }
 /** The bones, in the order a vertex numbers them and `Pose.bones` has them. */
 export function bones(): string[] {

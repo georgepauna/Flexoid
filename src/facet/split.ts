@@ -5,9 +5,9 @@ import { chance } from './cut';
 /**
  * A mesh with corners enough to be cut from. `cut` leaves corners that were there and makes none, so cloth drawn in two
  * columns would stay two columns broad: here every edge longer than `most` is parted, not quite in its middle, until none
- * is. `most` may be said by corner; of an edge the less of its two counts. `from` says of each new corner which one before it it was made after, for whatever is known by corner.
+ * is. `most` may be said by corner; of an edge the less of its two counts. `from` says of each new corner which one before it it was made after, for whatever is known by corner; `ends` which two it lies between, and `share` how far from the first of them.
  */
-export function split(g: BufferGeometry, most: number | number[]): { geometry: BufferGeometry; from: number[] } {
+export function split(g: BufferGeometry, most: number | number[]): { geometry: BufferGeometry; from: number[]; ends: number[]; share: number[] } {
   const p = Array.from(g.getAttribute('position').array), old = p.length / 3, ends: number[] = [], share: number[] = [], from: number[] = [], each = typeof most === 'number' ? null : [...most];
   let ix = Array.from(g.index!.array);
   const long = (a: number, b: number): number => hyp(p[a * 3] - p[b * 3], p[a * 3 + 1] - p[b * 3 + 1], p[a * 3 + 2] - p[b * 3 + 2]);
@@ -41,7 +41,7 @@ export function split(g: BufferGeometry, most: number | number[]): { geometry: B
     ix = out;
     if (!made.size) break;
   }
-  if (!from.length) return { geometry: g, from };
+  if (!from.length) return { geometry: g, from, ends, share };
 
   const geometry = new BufferGeometry(), nv = p.length / 3;
   /** What is said of each corner, said of the new ones as well. */
@@ -83,5 +83,5 @@ export function split(g: BufferGeometry, most: number | number[]): { geometry: B
   for (const name of ['position', 'normal', 'color'] as const) if (g.morphAttributes[name]) geometry.morphAttributes[name] = (g.morphAttributes[name] as BufferAttribute[]).map((a) => spread(a));
   geometry.morphTargetsRelative = g.morphTargetsRelative;
   geometry.setIndex(new BufferAttribute(nv > 65535 ? Uint32Array.from(ix) : Uint16Array.from(ix), 1));
-  return { geometry, from };
+  return { geometry, from, ends, share };
 }

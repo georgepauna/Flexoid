@@ -3,7 +3,7 @@ import { BONE_COUNT, BONE_INDEX, Skin } from '../core/bones';
 import { sweep } from '../core/builder';
 import { angDiff, clamp, DEG, hash, lerp, noise1, smoothstep, hyp } from '../core/math';
 import { ball, facing, lathe, sheet, xf } from '../core/prims';
-import { hollow } from './folds';
+import { COLS, foldAt, folds as foldsOf, stands } from './folds';
 import { Ctx, registerPart } from './types';
 import { BACK, FRONT, INK, near, topLayer } from './util';
 import { filed } from './worlds';
@@ -199,9 +199,8 @@ export function cloak(c: Ctx, main: string, lining: string, s: CloakSpec): Cloak
   // worn cloaks fray upward from the hem: every column simply hangs shorter, so linings and fold lines follow
   const rag = c.tears.hemRag(main, s.cols ?? 26, 1);
   const ragK = rag ? Math.min(0.5, (rag.depth * 1.5) / lenFull) : 0;
-  // (in the faceted look folds are of a hand's breadth, as a skirt's are, and the lining hangs further in: each of the two is cut for itself)
-  const folds = s.folds * (c.facet ? 1.7 : 1), thick = c.facet ? 0.018 : 0.007;
-  let tone = 1;
+  // (in the faceted look folds are in the tones, as a skirt's are, and the lining hangs further in: each of the two is cut for itself)
+  const folds = s.folds, thick = c.facet ? 0.018 : 0.007, hung = c.facet ? foldsOf(2 * folds + 1, false) : null;
   const point = (a: number, v: number, set: number, out: Vector3): Vector3 => {
     top(a, _a);
     const len = (_a.y - s.hemY) * (s.hemFn ? s.hemFn(a) : 1) * (rag ? 1 - ragK * rag.rag((a + 1) * Math.PI) : 1);
@@ -212,8 +211,7 @@ export function cloak(c: Ctx, main: string, lining: string, s: CloakSpec): Cloak
     const ph = a * Math.PI * folds + 0.5 * Math.sin(a * 5.3 + 1.1);
     const fold = s.foldDepth * (0.22 + 0.78 * smoothstep(0.0, 0.7, f));
     // folds break in a hard crease where the cloth turns back towards the body
-    const wave = lerp(0.5 - 0.5 * Math.cos(ph), Math.abs(Math.sin(ph / 2)), 0.8);
-    tone = hollow(smoothstep(0, 0.5, f), inset ? 1 - wave : wave);
+    const wave = hung ? 0.2 * stands(foldAt(hung, ((a + 1) / 2) * hung.n, f)) : lerp(0.5 - 0.5 * Math.cos(ph), Math.abs(Math.sin(ph / 2)), 0.8);
     const w = lerp(topW, hemW, Math.pow(f, 1.35));
     const xh = w * (a - (0.05 / folds) * Math.sin(ph) * (0.3 + 0.7 * f));
     const zh = -(back(y) + gap) - s.lean * drop - fold * wave - 0.012 * f * (1 - a * a) - flare * Math.max(0, d.hipY + 0.12 - y);
@@ -226,15 +224,14 @@ export function cloak(c: Ctx, main: string, lining: string, s: CloakSpec): Cloak
     return out;
   };
   const [a0, a1] = s.span ?? [-1, 1];
-  const cols = c.n(Math.round((rag ? rag.cols : (s.cols ?? 26)) * 1.5 * Math.max(0.5, (a1 - a0) / 2)));
+  const cols = Math.max(c.n(Math.round((rag ? rag.cols : (s.cols ?? 26)) * 1.5 * Math.max(0.5, (a1 - a0) / 2))), hung ? Math.round((hung.n * COLS * (a1 - a0)) / 2) : 0);
   const rows = Math.max(6, Math.round(lenFull * 21 * c.detail));
   const bySkin = (p: Vector3) => skinOf(p.y);
   const hang = (channel: string, R: number, C: number, at: (u: number, v: number, out: Vector3) => void, way: number): void => {
-    const sink = c.m(channel), first = sink.count, tones: number[] = [];
-    sheet(sink, R, C, (u, v, out) => { at(u, v, out); tones.push(tone); }, bySkin, new Vector3(0, 0, way));
-    if (!c.facet) return;
-    sink.folds.push(first, sink.count);
-    tones.forEach((k, i) => (sink.tones[first + i] = k));
+    const sink = c.m(channel), first = sink.count;
+    sheet(sink, R, C, at, bySkin, new Vector3(0, 0, way));
+    // (what is light without is dark within)
+    if (hung) sink.hang(first, hung.n, false, (v) => { const i = (v - first) % (C + 1); return [((lerp(a0, a1, C > cols ? clamp((i - 1) / cols, 0, 1) : i / cols) + 1) / 2) * hung.n, Math.min(1, Math.floor((v - first) / (C + 1)) / (C > cols ? rows : R)), way < 0 ? 1 : -0.7]; });
   };
   // outer face; its border column / row turns in to meet the lining
   hang(

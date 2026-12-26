@@ -37,9 +37,10 @@ vec3 unfolded(vec2 e) { e = e * 2.0 - 1.0; vec3 n = vec3(e, 1.0 - abs(e.x) - abs
 void main() {
   One o = ones.of[gl_InstanceIndex];
   vec3 p = o.box.xyz + vec3(inAt.xyz) * o.box.w, n = unfolded(inFacing.xy), c = inTint.rgb;
-  painted(o.laid.y + inFacing.w * 65535.0 * o.laid.w, p, n);
+  vec2 said = o.laid.xy + inFacing.zw * 65535.0 * o.laid.zw;
+  painted(said, p, n);
   // (more of the paint shows on what is dark: `DARK` in src/facet/paint.ts)
-  outBrush.w *= 0.42 / (0.21 + sqrt(dot(max(c, vec3(0.0)), vec3(0.2126, 0.7152, 0.0722))));
+  outBrush.y *= 0.42 / (0.21 + sqrt(dot(max(c, vec3(0.0)), vec3(0.2126, 0.7152, 0.0722))));
   uint first = o.what.y & 0xffffffu, many = o.what.y >> 24, own = uint(gl_VertexIndex) - o.what.z;
   for (uint i = first; i < first + many; i++) {
     Move m = moves.of[i];
@@ -55,6 +56,6 @@ void main() {
   if (dot(n, normalize(flex.eye.xyz - outAt)) < -0.3) n = -n;
   outNormal = n, c = max(c, vec3(0.0));
   outSun = vec4(c * flex.sun.rgb * (max(dot(n, flex.sunTo.xyz), 0.0) / 3.14159265 * flexClouds(outAt)), inTint.a);
-  outRound = c * (flexSky(n) * o.steps.w + flexSecond(n) + (o.laid.x + inFacing.z * 65535.0 * o.laid.z)) + held(c * lampsNear(outAt, n, o.more.x));
+  outRound = c * (flexSky(n) * o.steps.w + flexSecond(n) + (said.y > 0.0 ? 0.0 : said.x)) + held(c * lampsNear(outAt, n, o.more.x));
   gl_Position = flex.clip * vec4(outAt, 1.0);
 }

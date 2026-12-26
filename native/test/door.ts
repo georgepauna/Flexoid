@@ -5,7 +5,7 @@
 // A mesh, a picture and a pose are told as a mark of their bytes, all else as JSON.
 import '../../src/node';
 import fs from 'node:fs';
-import { anyone, bones, clips, expressions, faceShapes, Figure, type Level, make, makeProps, type Making, type Person, type Placed, type Playing, type Pose, preset, presets, type Prop, props, type Props, themes, worlds } from './flexoid';
+import { anyone, bones, clips, expressions, faceShapes, facetPicture, Figure, type Level, make, makeProps, type Making, type Person, type Placed, type Playing, type Pose, preset, presets, type Prop, props, type Props, themes, worlds } from './flexoid';
 import type { Piece } from './tight';
 
 const mark = (...all: (ArrayBufferView | undefined)[]): string => {
@@ -76,6 +76,8 @@ else if (two) {
 } else {
   const say = (s: string): void => void process.stdout.write(`${s}\n`);
   for (const [name, list] of Object.entries({ presets, worlds, themes, expressions, faceShapes, bones })) say(`${name} ${list().join()}`);
+  // (a byte here and there of the picture: area `facets` has all of it)
+  say(`facetPicture ${facetPicture().length} ${facetPicture().filter((_, i) => i % 2003 === 0).join()}`);
   for (const c of clips()) say(`clip ${JSON.stringify(c)}`);
   for (const p of props()) say(`prop ${JSON.stringify(p)}`);
   say(said(() => preset('nobody')));

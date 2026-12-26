@@ -31,7 +31,7 @@ std::shared_ptr<Geometry> geometryOf(const GameArrays& a, double K) {
 
 std::shared_ptr<const GameBuild> gameMeshes(const GameData& d) {
   auto b = std::make_shared<GameBuild>();
-  const auto lit = [](const GameArrays& a) { return a.uv && std::any_of(a.uv->begin(), a.uv->end(), [](float x) { return x > 0; }); };
+  const auto lit = [](const GameArrays& a) { if (a.uv) for (size_t i = 0; i < a.uv->size(); i += 2) if ((*a.uv)[i] > 0 && (*a.uv)[i + 1] == 0) return true; return false; };
   const bool glows = d.faceted && (lit(d.opaque) || (d.face && lit(*d.face)) || (d.things && std::any_of(d.things->begin(), d.things->end(), [&](const GameThing& t) { return lit(t.arrays); })));
   auto material = std::make_shared<Material>();
   material->name = "flexoid_game";

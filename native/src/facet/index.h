@@ -22,6 +22,8 @@ struct Facets {
   Opt<Floats> glow;
   /** How much paint shows on it (`MUCH`). */
   int paint = 0;
+  /** 1 for each that was drawn as it is (`Sink::planes`), if any was. */
+  List<uint8_t> planes;
   /** Which way each triangle faces, as the light is to find it: nearer the smooth form it stands for than its own flat side. */
   Floats faces;
 };

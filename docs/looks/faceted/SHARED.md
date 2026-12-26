@@ -11,7 +11,7 @@ complaints about synchronization (`SYNC-HAZARD-READ-AFTER-WRITE` at a layout tra
 gives the same five, so they come from the base. The pictures are right.
 
 **What another library would want to know that builds this look too:** a flat triangle is told once, at its first corner (the
-provoking vertex in Vulkan): its colour, its normal, its glow, the number of its paint. It is lit there, in the vertex shader, and handed on `flat`. So
+provoking vertex in Vulkan): its colour, its normal, the two numbers of its paint. It is lit there, in the vertex shader, and handed on `flat`. So
 corners can be shared, there is about one to a triangle, and the pixel only asks for the sun's shadow and the air, and lays the
 paint over it.
 
@@ -24,31 +24,44 @@ the painting on the left). Colours are light (linear), and a share is a share of
 with it, by chance too, its red up to so much stronger and its blue 1.3 times as much weaker, or the other way: leather 12 %, cloth 10, hair 7, skin 5, metal 4. That is more than
 the tenth of rule 3, and comes out as the gentle step of the paintings once it is on a dark cloth in a weak light. (Cloth had 0.53 to 1.9 before, and chance was stronger than form.)
 
-**Folds.** Cloth that hangs has them in its shape, 6 to 10 cm broad and up to 4.2 cm deep, deeper the lower and the broader; each rises over three fifths of its breadth and falls over
-the rest. Hollows are painted darker by up to 62 in a hundred and crests lighter by up to 10, growing from the belt down as the depth does: by a light from the front the shape alone does not show. In a fold the edges are 3.4 cm across and count for
-less than half their length along it, so triangles are long the way it runs.
+**Folds** are in the tones alone. The triangles of cloth that hangs are as even as any (half of the surface under 5.4 cm); each is painted by where its middle lies in the folds, up to 40 in a hundred lighter and 56 darker.
+A skirt has room for 13 folds round it or, a wide one, for 18, in each a long one and a short one. A long one begins between 1 and 31 in a hundred of the way from the belt to the ground and ends between 62 and 132 (past
+100 it runs out at the hem); a short one begins at 36 to 70 and ends at 80 to 130, and three in ten are not there. Each is a third as broad where it begins as where it ends, drifts sideways on the way, and is light on one side of its middle and dark on
+the other, one in five the other way round. The cloth stands out by 1.1 cm where it is light, for the outline and the hem. (Folds in the mesh, up to 4 cm deep with triangles long the way they ran, were stripes.)
+
+**A blade** is no field of triangles: it is a few flat sides along its length, each cut across at most every six times its breadth. Across: a light edge (1.5 times the colour), a bright side (1.12), a grey one (0.62), a dark one (0.3), a light edge
+(1.3); a narrow blade without the bright one, and what is as narrow as a groove two sides, 0.8 and 0.45. Give or take 12 in a hundred by chance along it.
 
 **Which way it faces**: its own flat side and 0.6 of the smooth form's normal, added and made one long, and then turned by chance: up to 0.18 along each axis on leather, 0.16 on hair, 0.12 on cloth, 0.1 on metal.
 Twice that much turn was tried and is wrong: by day it helps, and by a low fire one triangle is lit and the next black, like camouflage. The tone does the same work in any light. With the flat side alone
 neighbours in one fold differed by more than the fold does from the next, and the large form of light and shade broke up.
 
-**The paint**, in the pixel's own shader, from a place on the thing as it was modelled (not as it is posed, and never on the screen):
+**The paint**, in the pixel's own shader, from a place on the thing as it was modelled (not as it is posed, and never on the screen). A pixel works out the slope and the crease, and reads the rest from **one place in one small picture**:
 
 | | How much | How |
 |---|---|---|
 | Slope | 44 % from one side to the other, times 0.6 to 1.4 by chance | a straight ramp, in a direction by chance |
-| Blots | up to 17 % either way | smooth noise in cells of 8 by 13 mm (4.8 and 7.7 times a dab's), in another direction by chance |
-| Dabs | up to 25 % either way, mostly a third of that; up to 1.8 times that where the blot is light, a fifth of it where it is dark | smooth noise in cells of 1.7 by 3.8 mm in the same direction, shifted sideways by the blot; on a triangle broader than 7 cm in cells of a fortieth of it. They fade out from where a pixel is 0.6 of a cell, and are gone at 1.3 |
+| Net, on cloth, leather and hair from 3.6 cm on | its small triangles up to 42 % lighter or darker, none on the whole; a line between two of them 40 %, lighter on three in ten, darker on two, none on the rest | in the picture |
+| Blots | up to 17 % either way | in the picture |
+| Dabs | up to 25 % either way, mostly a third of that; more where the blot is light, less where it is dark | in the picture: 25, 33, 40 and 40 to the side of a net; without a net of 1.7 by 3.8 mm, on a triangle broader than 7 cm a fortieth of it |
 | Crease | 70 %, lighter on 40 of a hundred triangles, darker on 22, none on the rest | along the first side, 2.2 mm or 1.6 pixels broad, fading inwards |
 
 All of that times: 1 on cloth, leather and hair, 0.75 on metal, 0.5 on skin, 0 on eyes; and times 0.42 / (0.21 + √light), for the paintings have more of
 it, as a share, where they are dark. Half of it is left on a triangle 20 pixels broad and none under 16.
 
-**The number of a triangle** is 16 bits: how much (2), how big (5, in steps of 17 % from 4 mm) and how its first side lies (9). What is by
-chance comes from the number itself. A mesh that is one triangle to a corner's normal can say it in the same place as its glow.
+**The picture** (`src/facet/net.ts`, `native/src/facet/net.cpp`; drawn by the code in a sixth of a second, once) is 512 × 256 in four channels that are shares and no colours, with all its smaller sizes. Its left half is sixteen nets: a square of 128 pixels
+has the triangle (0, 0), (1, 0), (0, 1) in it, 4 pixels from its sides, and past them what is at them. The four channels are four sizes of triangle (from 3.6, 4.9, 6.4 and 8.5 cm), the four squares four nets of each, with 3 to 14 small triangles in one, every three corners with no fourth in the circle
+through them. Its right half is dabs alone. The pixel asks for one size of the picture, by how much of it a pixel covers, so two sizes are not mixed.
+
+**The two numbers of a triangle** are 16 bits each. The one: how much (2), how big (5, in steps of 17 % from 4 mm) and how its first side lies (9). The other: how long its first side is (5), and where its third corner lies along
+that side (6) and off it (5), each as a share of its size; 0 if it has no net. By the two a corner's shader lays the triangle over its net, corner on corner, to within a thirtieth of its size, and hands the pixel seven numbers `flat`. What is by
+chance comes from the first number. What glows has 0 for the first, and its light in the other.
+
+**`centroid`**: no shader of this look has it on what it hands from a corner to a pixel, nor had it before (said because it cost 9 ms of a frame of 27 elsewhere). In this library only `native/vulkan/glsl/figure.frag`, which draws today's looks, has it,
+on its normal and its tint; this branch does not touch those looks.
 
 What is as big as a building or a field has its dabs broader by itself (a fortieth of the triangle); the 1.7 mm and the 2.2 mm
-above are for people. The two pixels and the 20 pixels hold for all.
+above are for people. The 20 pixels hold for all.
 
 **Lines are what to avoid.** The first try had streaks nine times as long as broad, from side to side of each triangle and twice as strong: near,
 cloth looked like wood grain, and by a lamp like marquetry. Many short dabs that begin and end inside the triangle, and weak ones, look like paint.

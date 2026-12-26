@@ -4,6 +4,7 @@
 #include "../game/hidden.h"
 #include "../three/math.h"
 #include "cut.h"
+#include "../parts/folds.h"
 #include "paint.h"
 #include "split.h"
 
@@ -66,20 +67,37 @@ double broadness(const GamePiece& p) {
   std::sort(size, size + 3);
   return size[1];
 }
-/** How long an edge is across the folds of what hangs. Along them it is twice that. */
-constexpr double FOLD = 0.034;
-/** By corner: which way the folds run there, or the hair, which is down the rows, and nothing where there are none. */
+/** How long an edge is on cloth that hangs: a fold is of a few triangles beside each other. */
+constexpr double FOLD = 0.06;
+/** Of a triangle, how light the folds it hangs in have it, by its middle; nothing for cloth in none. */
+Fn<double(int a, int b, int c)> falling(const GamePiece& p, int count, const Dense& made) {
+  const List<int>& folds = p.sink->folds;
+  const Doubles& among = p.sink->among;
+  if (folds.empty()) return {};
+  Floats at(size_t(count) * 3);
+  List<int> of(count, -1);
+  const size_t old = count - made.share.size();
+  for (size_t i = 0; i < folds.size(); i += 4) for (int v = folds[i]; v < folds[i + 1]; v++) { of[v] = int(i); for (int q = 0; q < 3; q++) at[v * 3 + q] = float(among[v * 3 + q]); }
+  for (size_t i = 0; i < made.share.size(); i++) { const int u = made.ends[i * 2], w = made.ends[i * 2 + 1]; of[old + i] = of[u]; for (int q = 0; q < 3; q++) at[(old + i) * 3 + q] = float(lerp(at[u * 3 + q], at[w * 3 + q], made.share[i])); }
+  return [&folds, at = std::move(at), of = std::move(of)](int a, int b, int c) {
+    if (of[a] < 0 || of[b] != of[a] || of[c] != of[a]) return 1.0;
+    const int n = folds[of[a] + 2];
+    const bool round = folds[of[a] + 3];
+    const double x = at[a * 3];
+    const auto near = [&](int v) { return at[v * 3] - (round ? n * fx::round((at[v * 3] - x) / n) : 0); };
+    const auto mid = [&](int q) { return (double(at[a * 3 + q]) + at[b * 3 + q] + at[c * 3 + q]) / 3; };
+    return parts::folds::shade(parts::folds::foldAt(parts::folds::folds(n, round), (x + near(b) + near(c)) / 3, mid(1)), mid(2));
+  };
+}
+/** By corner of hair: which way it runs there, which is down the rows. */
 Floats running(const GamePiece& p, int count, const List<int>& made) {
-  const List<int> &g = p.sink->grids, &folds = p.sink->folds;
+  if (!startsWith(p.key, "hair")) return {};
+  const List<int>& g = p.sink->grids;
   const Floats& pos = p.geometry->position;
-  const bool hair = startsWith(p.key, "hair");
-  if (folds.empty() && !hair) return {};
   Floats out(size_t(count) * 3);
-  const auto hangs = [&](int v) { for (size_t i = 0; i < folds.size(); i += 2) if (v >= folds[i] && v < folds[i + 1]) return true; return false; };
   for (size_t k = 0; k < g.size(); k += 3) {
     const int base = g[k], R = g[k + 1], C = g[k + 2];
     for (int v = base; v < base + R * C; v++) {
-      if (!hair && !hangs(v)) continue;
       const int r = (v - base) / C, a = (r ? v - C : v) * 3, b = (r < R - 1 ? v + C : v) * 3;
       const double x = double(pos[b]) - pos[a], y = double(pos[b + 1]) - pos[a + 1], z = double(pos[b + 2]) - pos[a + 2], l = hyp(x, y, z);
       if (l > 1e-6) out[v * 3] = float(x / l), out[v * 3 + 1] = float(y / l), out[v * 3 + 2] = float(z / l);
@@ -185,6 +203,7 @@ Floats waysOf(const Facets& f, const Floats& nor, double K, double coarse) {
     V3 n{uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx}, m;
     const double l = either(hyp(n[0], n[1], n[2]), 1);
     for (double& x : n) x /= l;
+    if (!f.planes.empty() && f.planes[t / 3]) { for (int q = 0; q < 3; q++) out[t + q] = float(n[q]); continue; }
     for (int q = 0; q < 3; q++) m[q] = (double(nor[a + q]) + nor[b + q] + nor[c + q]) / 3;
     const double along = n[0] * m[0] + n[1] * m[1] + n[2] * m[2];
     // (where the two faces of a sheet meet, the smooth form goes no one way)
@@ -314,6 +333,8 @@ Facets eyes(const GamePiece& p, const FacetFace& who, double K, bool plain) {
   return f;
 }
 
+/** And from here on what was drawn as it is to be: this and its place in `Sink::planes`. */
+constexpr int PLANE = 8;
 /** What of the face is how fine, and the lines of it that hold. */
 void facePlan(const HeadGrid& g, double K, bool plain, const List<uint32_t>& ix, Floats& size, Floats& give, List<uint8_t>& pin, List<int>& region, List<uint8_t>& apart) {
   const int rows = g.rows, cols = g.cols, vc = cols + 1;
@@ -372,11 +393,12 @@ List<Facets> facets(const List<const GamePiece*>& pieces, double K, const FacetF
     ways.push_back(grids(*p));
     // (a blade is drawn in as few corners as its form needs, and is to be a row of triangles: metal and what is carried are divided first, as cloth is)
     if (!cloth.back() && (whole || !p->geometry->morphs.empty())) {
-      dense.push_back({p->geometry, {}});
+      dense.push_back({p->geometry, {}, {}, {}});
       continue;
     }
     const double most = opts.thing ? carried(broadness(*p) / K) : stuff.edge[AtBody];
     Doubles each(p->geometry->count(), 0.5 * most * K);
+    for (size_t k = 0; k < p->sink->planes.size(); k += 2) std::fill_n(each.begin() + int(p->sink->planes[k]), 3, INFINITY);
     for (const Way& w : ways.back()) std::fill(each.begin() + w.base, each.begin() + w.base + w.n, 0.5 * (cloth.back() ? min(most, sash(w.narrow / K)) : min(min(opts.thing ? carried(w.narrow / K) : 1, most), max(0.026, (2.6 * w.narrow) / K))) * K);
     dense.push_back(split(p->geometry, std::move(each)));
   }
@@ -473,7 +495,8 @@ List<Facets> facets(const List<const GamePiece*>& pieces, double K, const FacetF
     const Stuff& stuff = like(mat.kind);
     const std::array<double, 4>& edge = opts.thing ? THING : startsWith(p.key, "beard") ? BEARD : stuff.edge;
     const List<uint8_t>& hid = covered.hidden[i];
-    Floats size(nv), give(nv), slim(nv), runs = cloth[i] || startsWith(p.key, "hair") ? running(p, nv, dense[i].from) : Floats();
+    Floats size(nv), give(nv), slim(nv), runs = running(p, nv, dense[i].from);
+    const Fn<double(int, int, int)> falls = cloth[i] ? falling(p, nv, dense[i]) : nullptr;
     const double whole = opts.thing ? broadness(p) / K : 0;
     List<uint8_t> pin(nv), apart(nv), seen(nv);
     for (int t = 0; t < corners; t += 3) if (!hid[t / 3]) seen[ix[t]] = seen[ix[t + 1]] = seen[ix[t + 2]] = 1;
@@ -522,14 +545,21 @@ List<Facets> facets(const List<const GamePiece*>& pieces, double K, const FacetF
       s *= lerp(0.8, 1.2, (noise(x, y, z, 0.09, i) + 1) / 2);
       const double b = broad[v] / K;
       if (opts.thing) s *= carried(min(b, whole)) / THING[AtBody];
-      if (!runs.empty() && cloth[i] && (runs[v * 3] != 0 || runs[v * 3 + 1] != 0 || runs[v * 3 + 2] != 0)) s *= FOLD / CLOTH.edge[AtBody];
+      if (falls && m.loose[v]) s *= FOLD / CLOTH.edge[AtBody];
       // (the legs in a skirt are seen when it swings: they are there, and no finer than that asks for)
       if (skirts && !m.loose[v] && !covered.layers[i][v] && under(m, v)) s *= 1.7;
       size[v] = float(min(min(s, max(0.026, 2.6 * b)), cloth[i] ? sash(b) : 1) * K);
       slim[v] = float(clamp((1.4 * b * K) / (size[v] * coarse), 0.03, 0.22));
-      give[v] = float(min((s < 0.03 ? 0.12 : 0.09) * size[v], max(0.0022, 0.17 * b) * K));
+      // (cloth in folds may lie off them by more, or every edge would lie along one)
+      give[v] = float(min((s < 0.03 ? 0.12 : falls && m.loose[v] ? 0.15 : 0.09) * size[v], max(0.0022, 0.17 * b) * K));
     }
-    List<int> region(corners / 3);
+    List<int> region(corners / 3), plane;
+    const Doubles& planes = p.sink->planes;
+    if (!planes.empty()) {
+      plane.resize(nv);
+      for (size_t k = 0; k < planes.size(); k += 2) for (int v = int(planes[k]); v < planes[k] + 3; v++) plane[v] = PLANE + int(k), pin[v] = seen[v] = 1;
+      for (size_t t = 0; t < region.size(); t++) region[t] = plane[ix[t * 3]];
+    }
     if (face) facePlan(*face, K, coarse > PLAIN, ix, size, give, pin, region, apart);
     if (drawn[i]) std::fill(seen.begin(), seen.end(), 1);
     // the painted shade, over the surface each corner stands for
@@ -571,10 +601,11 @@ List<Facets> facets(const List<const GamePiece*>& pieces, double K, const FacetF
     }
 
     // what nobody sees goes; what is left stands out by half of what flat sides cut off a round form
-    Facets f{.piece = &p, .geometry = dense[i].geometry, .pos = std::move(done.pos), .paint = stuff.paint};
+    Facets f{.piece = &p, .geometry = dense[i].geometry, .pos = std::move(done.pos), .paint = plane.empty() ? stuff.paint : 1};
     List<int>& tri = f.tri;
     List<int> regions;
     for (size_t t = 0; t < done.tri.size(); t += 3) if (seen[done.tri[t]] || seen[done.tri[t + 1]] || seen[done.tri[t + 2]]) tri.insert(tri.end(), {done.tri[t], done.tri[t + 1], done.tri[t + 2]}), regions.push_back(done.region[t / 3]);
+    if (!plane.empty()) for (const int r : regions) f.planes.push_back(r >= PLANE);
     Doubles swell(nv), count(nv);
     for (size_t t = 0; t < tri.size(); t += 3)
       for (int k = 0; k < 3; k++) {
@@ -588,7 +619,7 @@ List<Facets> facets(const List<const GamePiece*>& pieces, double K, const FacetF
     // (a thing is stiff and thin, and what lies on it does not move: a millimetre will do. Further off by more, for the sides are longer; the most for bare skin, which is of another colour: cloth that went in so far would come away from the next at its hem)
     const double tuck = (opts.thing ? 0.0015 : 0.008) * K * (p.key == "body_skin" ? min(coarse, 2.2) : sqrt(coarse));
     for (int v = 0; v < nv; v++) {
-      if (count[v] == 0) continue;
+      if (count[v] == 0 || (!plane.empty() && plane[v])) continue;
       const double b = broad[v];
       double d = face ? 0 : clamp((0.55 * swell[v]) / count[v] / 4, -0.004 * K, 0.009 * K);
       // (what goes in under another surface goes in steeply: two that part at a glance would cross in shreds)
@@ -613,9 +644,9 @@ List<Facets> facets(const List<const GamePiece*>& pieces, double K, const FacetF
       const auto mid = [&](int q) { return (double(pos[a * 3 + q]) + pos[b * 3 + q] + pos[c * 3 + q]) / K; };
       const double x = mid(0), y = mid(1), z = mid(2);
       const double u = light * (chance(x, y, z, i) - 0.5), l = (1 + u) / (1 - u), w = warm * (2 * chance(x, y, z, i + 0.5) - 1);
-      double shade = 0;
-      for (const int v : {a, b, c}) shade += sums[v * 2] / either(sums[v * 2 + 1], 1) / 3;
-      const double s = (1 - (1 - shade) * 0.6) * l * ROOM;
+      double dim = 0;
+      for (const int v : {a, b, c}) dim += sums[v * 2] / either(sums[v * 2 + 1], 1) / 3;
+      const double own = regions[t / 3] >= PLANE ? planes[regions[t / 3] - PLANE + 1] : 0, s = own != 0 ? own * ROOM : (1 - (1 - dim) * 0.6) * l * ROOM * (falls ? falls(a, b, c) : 1);
       f.tone[t] = float(s * (1 + w)), f.tone[t + 1] = float(s), f.tone[t + 2] = float(s * (1 - 1.3 * w));
       if (!paint) continue;
       V3 got = sample(*paint, geo.uv, a, b, c);
@@ -699,9 +730,10 @@ Geometry facetGeometry(const Facets& f) {
   g.normal.resize(size_t(n) * 3), g.color8.resize(size_t(n) * 3), g.uv.resize(size_t(n) * 2);
   for (int t = 0; t < n; t += 3) {
     const float* const way = f.faces.data() + t;
-    const float own = float(told(p, f.tri[t], f.tri[t + 1], f.tri[t + 2], way[0], way[1], way[2], f.paint));
+    const double own = told(p, f.tri[t], f.tri[t + 1], f.tri[t + 2], way[0], way[1], way[2], f.paint);
+    const float form = f.glow ? (*f.glow)[t / 3] : float(shaped(p, f.tri[t], f.tri[t + 1], f.tri[t + 2], way[0], way[1], way[2], own));
     for (int k = 0; k < 3; k++) {
-      g.uv[(t + k) * 2] = f.glow ? (*f.glow)[t / 3] : 0, g.uv[(t + k) * 2 + 1] = own;
+      g.uv[(t + k) * 2] = form, g.uv[(t + k) * 2 + 1] = float(own);
       for (int q = 0; q < 3; q++) g.normal[(t + k) * 3 + q] = way[q], g.color8[(t + k) * 3 + q] = static_cast<uint8_t>(round(clamp(f.tone[t + q], 0, 1) * 255));
     }
   }

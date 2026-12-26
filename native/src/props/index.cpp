@@ -73,13 +73,20 @@ List<PropPiece> propPieces(const PropId& id, const PropOptions& o) {
   MeshBuilder b;
   const int worn = std::max(0, conditionLevel(orElse(o.condition, Condition("worn"))));
   const Named<Str> cords = cordParts(&def);
+  const bool facet = surfaceKind(orElse(o.surface, STYLES.inked)) == SurfaceKind::faceted;
+  const ToSink to = [&](const Str& key) -> Sink& {
+    Sink& s = b.sink(key);
+    const ChannelDef* const cd = def.channels.find(key.substr(key.find('/') + 1));
+    s.flat = facet && cd && cd->kind == "metal";
+    return s;
+  };
   // (a part that moves has pieces of its own: `part/channel`)
   def.build({
-    .m = [&](const Str& ch) -> Sink& { return b.sink(ch); },
+    .m = to,
     .part = [&](const Str& name) -> ToSink {
       const PropMove* mv = def.moves.find(name);
-      if ((mv && !mv->shift) || cords.has(name)) return [&b, name](const Str& ch) -> Sink& { return b.sink(name + "/" + ch); };
-      return [&b](const Str& ch) -> Sink& { return b.sink(ch); };
+      if ((mv && !mv->shift) || cords.has(name)) return [&to, name](const Str& ch) -> Sink& { return to(name + "/" + ch); };
+      return to;
     },
     .sk = rigid(Bone::RightHand), .plain = o.plain, .hand = clamp(orElse(o.hand, 1.0), 0.8, 1.2), .body = clamp(orElse(o.body, orElse(o.hand, 1.0)), 0.7, 1.25), .worn = worn,
     .tall = clamp(orElse(o.tall, orElse(def.tall, 0.4)), 0.1, 1.5), .across = clamp(orElse(o.across, 0.26), 0.16, 0.5),

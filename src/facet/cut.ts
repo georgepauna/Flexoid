@@ -29,7 +29,7 @@ export interface Cut {
   sw?: ArrayLike<number>;
   /** By corner: how thin a triangle may be made there, where that is thinner than usual (1 for even sides): what is narrow has room for no other. */
   slim?: Float32Array;
-  /** By corner: which way the folds of the cloth run there, one long, or nothing. Triangles are longer that way, by `STRETCH`. */
+  /** By corner: which way hair runs there, one long, or nothing. Triangles are longer that way, by `STRETCH`. */
   runs?: Float32Array | null;
   /** By corner, 0 to 3: two that lie in one place and have different numbers are not one (the lips of a closed mouth, which opens). */
   apart?: Uint8Array;

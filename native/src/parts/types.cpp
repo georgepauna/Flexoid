@@ -256,8 +256,8 @@ Opt<LoftGrid> Ctx::loft(std::string_view channel, const Tube& tb, const LoftOpts
     const auto at = [off = o.offset](double k, double th, double t) { return off(k, th, t); };
     bool any = false;
     for (int i = 0; i < 12 && !any; i++) { const double th = (i * TAU) / 12; any = at(1, th, edgeAt(o.to, th, 1)) > 0.05; }
-    if (any) hangs = [at](double th, double t) { return at(1, th, t); }, cols = max(cols, folds::SLEEVE().cols);
-    asked.offset = [at](double k, double th, double t) { return folds::sleeve(at(k, th, t), th); };
+    if (any) hangs = [at](double th, double t) { return at(1, th, t); }, cols = max(cols, folds::SLEEVE * folds::COLS);
+    asked.offset = [at](double k, double th, double t) { return folds::sleeve(at(k, th, t), th, k); };
   }
   if (const Bust* bust = torso ? rig.bust.get() : nullptr) {
     // two forms and a hollow to show: what covers a bust is finer than a torso needs otherwise, with a column down the middle
@@ -320,15 +320,10 @@ Opt<LoftGrid> Ctx::loft(std::string_view channel, const Tube& tb, const LoftOpts
       grid = fx::loft(sink, tb, laid(floors, tb, own, skin));
     } else grid = fx::loft(sink, tb, cut);
     if (hangs) {
-      // (from the first row that stands off)
+      // (as much as it stands off; an edge turned in goes with the last row)
       const LoftGrid& at = *grid;
       const int n = int(at.thetas.size());
-      const auto off = [&](int r, int j) { return folds::wide(hangs(at.thetas[j], at.t[size_t(r) * n + j])); };
-      const auto any = [&](int r) { for (int j = 0; j < n; j++) if (off(r, j) != 0) return true; return false; };
-      int from = 0;
-      while (from < at.rows - 1 && !any(from)) from++;
-      sink.folds.push_back(at.base + from * at.vc), sink.folds.push_back(at.base + at.rows * at.vc);
-      for (int r = from; r < at.rows; r++) for (int j = 0; j < at.vc; j++) sink.tone(at.base + r * at.vc + j, folds::hollow(off(r, j % n), folds::foldAt(folds::SLEEVE().crest, at.thetas[j % n])));
+      sink.hang(at.base, folds::SLEEVE, true, [&](int v) { const int r = std::min(at.rows - 1, (v - at.base) / at.vc), j = (v - at.base) % at.vc; const double th = at.thetas[j % n]; return V3{folds::across(folds::SLEEVE, th) + (j < n ? 0 : folds::SLEEVE), double(r) / (at.rows - 1), folds::wide(hangs(th, at.t[size_t(r) * n + j % n]))}; });
     }
     // (a piece shaped by a warp alone has no gap to tell what lies on it by)
     if (part && channel != "ink" && !(o.warp && !o.offset)) {

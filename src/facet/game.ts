@@ -5,7 +5,7 @@ import { armPieces, closeArms } from '../game/arms';
 import type { GameArrays, GameChannel, GameData, GameOptions } from '../game/data';
 import { type FacetFace, type Facets, facets } from './index';
 import { greyed, LEAST } from './light';
-import { told } from './paint';
+import { shaped, told } from './paint';
 
 /**
  * The game build of a faceted figure. A triangle is one colour all over and faces one way, and that is told once: its
@@ -76,8 +76,8 @@ export function bakeFacets(pieces: GamePiece[], K: number, who: FacetFace | null
       };
       const flat = moved.length ? faces(null) : f.faces.subarray(t, t + 3), way = f.faces.subarray(t, t + 3), size = glass ? 4 : 3, color = greyed(f.tone[t] * tint.r, f.tone[t + 1] * tint.g, f.tone[t + 2] * tint.b);
       for (let q = 0; q < 3; q++) (o.nor[a * 3 + q] = way[q]), (o.col[a * size + q] = color[q]);
-      if (f.glow) o.uv[a * 2] = f.glow[t / 3];
-      o.uv[a * 2 + 1] = told(pos, v[k], v[(k + 1) % 3], v[(k + 2) % 3], way[0], way[1], way[2], f.paint);
+      const own = told(pos, v[k], v[(k + 1) % 3], v[(k + 2) % 3], way[0], way[1], way[2], f.paint);
+      (o.uv[a * 2] = f.glow ? f.glow[t / 3] : shaped(pos, v[k], v[(k + 1) % 3], v[(k + 2) % 3], way[0], way[1], way[2], own)), (o.uv[a * 2 + 1] = own);
       if (looks)
         for (let i = 0; i < shapes.length; i++) {
           const m = moved[i], h = hues[i];

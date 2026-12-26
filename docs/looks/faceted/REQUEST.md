@@ -123,3 +123,12 @@ Added the same day, after the pictures at b8280b6, by the same session:
 - **What is not cloth follows the same rule: size, step, paint.** A blade is a row of small triangles, light and dark by turns; hair is many small pointed ones; so are
   boots, belts, buckles and straps. A face by day has triangles of 2 to 3 cm whose steps are gentler than those of cloth.
 - Eyes that glow are amber, and light the lids a little.
+
+Added the same day, after the pictures at 178347f, by the same session. Where it says something else than the list before it, this holds:
+
+- **A fold is not a shape of its own.** In the painting the robe is a field of small triangles, about as long as broad, and the fold is only in their tones: a run of lighter ones
+  beside a run of darker ones. Folds begin below the sash or the shoulder, widen towards the hem, and end; none runs the whole length, and no edge follows a fold for more than three or four
+  triangles. So the triangles of cloth stay even, and the fold goes into the tone.
+- **On clothes a triangle is 2 to 3 in a hundred of the near picture's width**, not 6 to 10. Where the mesh can not carry more corners at that cost, a net lies over the large ones in the pixel's shader, and it is
+  read from a picture (an uneven net drawn once), never worked out for each pixel.
+- **A blade is a few long flat sides along its length**, one bright, one grey, one dark, with a thin light edge; no bands across it.

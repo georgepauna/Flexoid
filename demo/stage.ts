@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { facetLit } from '../src/facet/light';
-import { PAINT_FRAGMENT, PAINT_VERTEX, told } from '../src/facet/paint';
+import { netTexture, PAINT_FRAGMENT, PAINT_VERTEX, shaped, told } from '../src/facet/paint';
 
 /**
  * Places for the faceted look to stand in, of the same big triangles: `fire`, at night, with the light of a fire low on
@@ -30,11 +30,15 @@ function patch(nx: number, ny: number, w: number, h: number, at: (x: number, y: 
   g.computeVertexNormals();
   // (in the paint the figures are painted in: the last corner speaks, as WebGL has it)
   const nor = g.getAttribute('normal').array, uv = new Float32Array((pos.length / 3) * 2);
-  for (let v = 0; v < pos.length / 3; v += 3) for (let k = 0; k < 3; k++) uv[(v + k) * 2 + 1] = told(pos, v + 2, v, v + 1, nor[v * 3], nor[v * 3 + 1], nor[v * 3 + 2], lit ? 3 : 2);
+  for (let v = 0; v < pos.length / 3; v += 3) {
+    const n = [nor[v * 3], nor[v * 3 + 1], nor[v * 3 + 2]] as const, own = told(pos, v + 2, v, v + 1, ...n, lit ? 3 : 2), form = shaped(pos, v + 2, v, v + 1, ...n, own);
+    for (let k = 0; k < 3; k++) (uv[(v + k) * 2] = form), (uv[(v + k) * 2 + 1] = own);
+  }
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   const flat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, depthWrite: false });
   flat.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>${PAINT_VERTEX}`).replace('#include <begin_vertex>', '#include <begin_vertex>\npainted( uv.y, position, normal );');
+    s.uniforms.uNet = { value: netTexture() };
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>${PAINT_VERTEX}`).replace('#include <begin_vertex>', '#include <begin_vertex>\npainted( uv, position, normal );');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>${PAINT_FRAGMENT}`).replace('#include <alphamap_fragment>', 'diffuseColor.rgb *= paint( diffuseColor.rgb );');
   };
   const m = new THREE.Mesh(g, lit ? facetLit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide })) : flat);
@@ -96,7 +100,7 @@ export function stage(name: StageName, scene: THREE.Scene, key: THREE.Directiona
     const coals = new THREE.PointLight('#ff8f3e', 8, 4.5, 2.2);
     coals.position.set(-1.45, 0.4, 0.2);
     coals.castShadow = true;
-    coals.shadow.mapSize.set(1024, 1024);
+    coals.shadow.mapSize.set(2048, 2048);
     coals.shadow.normalBias = 0.01;
     turn.add(coals);
     at(rim, 3.6, 2.4, -0.6);

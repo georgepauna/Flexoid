@@ -25,6 +25,9 @@ function faults(config: FlexoidConfig): Record<string, string> {
     const slot = m.name.split('_')[0], g = m.geometry;
     left[slot] = (left[slot] ?? 0) + g.index!.count / 3;
     for (const name of ['position', 'normal', 'skinWeight']) if (g.getAttribute(name) && !(g.getAttribute(name).array as Float32Array).every(Number.isFinite)) out[slot] = `${m.name}: ${name} is no number`;
+    // (a tone that is no number ends as black in a colour of bytes, and nothing is painted quite black)
+    const c = g.getAttribute('color');
+    for (let v = 0, n = 0; c && v < c.count; v += 3) if (!(c.getX(v) + c.getY(v) + c.getZ(v) > 0)) out[slot] = `${m.name}: ${++n} triangles have no colour`;
   });
   for (const s of Object.keys(config.parts!)) if (!left[s]) out[s] ??= 'nothing is left';
   f.dispose();

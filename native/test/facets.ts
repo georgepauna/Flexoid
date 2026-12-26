@@ -3,6 +3,8 @@
 import type { BufferGeometry, Mesh } from 'three';
 import '../../src/node';
 import { exportGLTF, type ExportOptions } from '../../src/export';
+import { netPicture } from '../../src/facet/net';
+import { CLOSE, foldAt, folds, FULL, SLEEVE } from '../../src/parts/folds';
 import { randomConfig } from '../../src/random';
 import { Flexoid } from '../../src/Flexoid';
 import { type GameArrays, type GameData, type GameOptions, tintGame } from '../../src/game/data';
@@ -52,6 +54,13 @@ function told(glb: Uint8Array): [string, Uint8Array] {
 }
 const FILES: [string, ExportOptions][] = [['plain', { animations: 'none' }], ['light', { animations: 'none', merge: true, quantize: true, bones: 'used' }]];
 area('facets', (): Job[] => [
+  // the one picture of the look, and the folds cloth hangs in
+  ['net', (to) => to.say('picture', netPicture())],
+  ['folds', (to) => {
+    const log = new Log();
+    for (const [n, round] of [[CLOSE, true], [FULL, true], [SLEEVE, true], [7, false]] as const) for (let i = 0; i < 40; i++) for (let j = 0; j < 12; j++) log.add(foldAt(folds(n, round), (i * n) / 40, j / 10));
+    to.say('folds', log);
+  }],
   ...WHO.flatMap((who, i) => ([0, 1, 2, 3] as const).filter((lod) => i < 2 || lod === i % 4).map((lod): Job => [`game ${who} ${lod}`, (to) => build(to, game(who, { lod, face: (lod + i) % 3 > 0 }))])),
   ['game arms', (to) => build(to, game('Outlaw', { only: 'arms' }))],
   ['game few', (to) => build(to, game('Knight', { lod: 1, face: true, triangles: 3000, bones: 'few', thing: 200 }))],
@@ -71,7 +80,7 @@ area('facets', (): Job[] => [
     if (how) f.hold(makeProp('sword', { surface: STYLES.faceted }), 'R');
     for (const [name, options] of FILES) to.say(name, ...told(new Uint8Array((await exportGLTF(f, { ...options, face: !!how })) as ArrayBuffer)));
   }])),
-  ...PROP_IDS.filter((_, i) => i % 9 === 0).map((id): Job => [`thing ${id}`, (to) => {
+  ...PROP_IDS.filter((id, i) => i % 9 === 0 || ['greatsword', 'sabre', 'khopesh', 'plough'].includes(id)).map((id): Job => [`thing ${id}`, (to) => {
     const log = new Log();
     makeProp(id, { surface: STYLES.faceted }).traverse((o) => { log.add(o.name, o.position); if ((o as Mesh).isMesh) geometry(log, (o as Mesh).geometry); });
     to.say('made', log);

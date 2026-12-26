@@ -5,8 +5,10 @@ import { readFileSync } from 'node:fs';
 import { exportGLB, Flexoid, type FlexoidConfig, type GameArrays, type GameData, type GameOptions, makeProp, packGame, PRESETS, PROP_IDS, propPackData, randomConfig, STYLES, unpackGame } from '../src';
 import { chance, cut } from '../src/facet/cut';
 import { facetLit, greyed, ungreyed } from '../src/facet/light';
-import { MUCH, PAINT_FRAGMENT, PAINT_VERTEX, told } from '../src/facet/paint';
+import { CELL, EDGE, HIGH, netPicture, WIDE } from '../src/facet/net';
+import { MUCH, PAINT_FRAGMENT, PAINT_VERTEX, shaped, told } from '../src/facet/paint';
 import { split } from '../src/facet/split';
+import { CLOSE, foldAt, folds, FULL } from '../src/parts/folds';
 
 const faceted = (c: string | FlexoidConfig): FlexoidConfig => ({ ...(typeof c === 'string' ? PRESETS[c] : c), style: 'faceted' });
 const bake = (who: string | FlexoidConfig, how: GameOptions = {}): GameData => Flexoid.gameData(faceted(who), how, undefined, 'all');
@@ -119,17 +121,50 @@ describe('the faceted look', () => {
     f.dispose();
   });
 
+  it('says in a second number how a triangle of cloth is shaped, for a net of smaller ones to lie on it corner on corner', () => {
+    const tri = [[0, 0, 0], [0.07, 0, 0], [0.02, 0.06, 0]], flat = tri.flat(), own = (much: number) => told(flat, 0, 1, 2, 0, 0, 1, much);
+    const form = Math.round(shaped(flat, 0, 1, 2, 0, 0, 1, own(3)) * 65535), size = 0.004 * 1.17 ** (((Math.round(own(3) * 65535) >> 9) & 31) + 0.5);
+    // (as the shader reads it)
+    expect(((form >> 11) * 1.8 * size) / 31).toBeCloseTo(0.07, 2), expect((((form >> 5) & 63) * 2.8 / 63 - 1) * size).toBeCloseTo(0.02, 2), expect(((form & 31) * 1.55 * size) / 31).toBeCloseTo(0.06, 2);
+    // none on skin and metal, none on what is as small as those of a net are, and none on one that stands on edge
+    for (const much of [1, 2]) expect(shaped(flat, 0, 1, 2, 0, 0, 1, own(much))).toBe(0);
+    const less = flat.map((x) => x * 0.4), thin = flat.map((x, i) => (i === 7 ? 0.004 : x));
+    expect(shaped(less, 0, 1, 2, 0, 0, 1, told(less, 0, 1, 2, 0, 0, 1, 3))).toBe(0), expect(shaped(thin, 0, 1, 2, 0, 0, 1, told(thin, 0, 1, 2, 0, 0, 1, 3))).toBe(0);
+    const f = new Flexoid(faceted(LOOK), small), netted = (n: string) => { const uv = (f.object.getObjectByName(n) as SkinnedMesh).geometry.getAttribute('uv').array; let on = 0; for (let v = 0; v < uv.length; v += 6) on += uv[v] > 0 ? 1 : 0; return on / (uv.length / 6); };
+    expect(netted('top_main')).toBeGreaterThan(0.6), expect(netted('body_head')).toBe(0);
+    f.dispose();
+  });
+
+  it('has one small picture for its paint: uneven nets, as light on the whole as none, and dabs', () => {
+    const d = netPicture(), at = (x: number, y: number, k: number) => d[(y * WIDE + x) * 4 + k] / 127.5 - 1;
+    expect(d.length).toBe(WIDE * HIGH * 4);
+    for (let kind = 0; kind < 4; kind++) for (let which = 0; which < 4; which++) {
+      let sum = 0, off = 0, n = 0, steps = 0;
+      for (let j = EDGE; j < CELL - EDGE; j++) for (let i = EDGE; i + j < CELL; i++) {
+        const v = at((which & 1) * CELL + i, (which >> 1) * CELL + j, kind);
+        sum += v, off += v * v, n++, steps += Math.abs(at((which & 1) * CELL + i + 1, (which >> 1) * CELL + j, kind) - v) > 0.15 ? 1 : 0;
+      }
+      expect(Math.abs(sum / n), `net ${kind} ${which}`).toBeLessThan(0.08), expect(Math.sqrt(off / n), `net ${kind} ${which}`).toBeGreaterThan(0.15);
+      expect(steps / n, `net ${kind} ${which}`).toBeGreaterThan(0.01), expect(steps / n, `net ${kind} ${which}`).toBeLessThan(0.2);
+    }
+  });
+
   it('is painted alike by three.js and by Vulkan: the same sums with the same numbers', () => {
-    const plain = (s: string) => s.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '').replace(/\b\d+\.\d+\b/g, (x) => String(Number(x))).replace(/\s+/g, ''), glsl = plain(readFileSync('native/vulkan/glsl/paint.glsl', 'utf8')), body = (s: string, from: string) => s.slice(s.indexOf(from)).split('{').slice(1).join('{');
-    expect(glsl).toContain(body(plain(PAINT_FRAGMENT), 'floatdry(').split('floatpaint(')[0].slice(0, -1));
-    // (the lines that have a number in them which was chosen by eye)
-    for (const at of ['smoothstep(', '*0.025', '*0.45', 'vSlope.xy)+', '1.6*pixel']) expect(glsl, at).toContain(plain(PAINT_FRAGMENT.split('\n').find((l) => plain(l).includes(at))!).replace(/\bv(?=[A-Z])|v(?=Slope|Brush)/g, 'in').replace(/^.*?=/, ''));
+    // (names as three.js has them, numbers as short as they are written, and what is worked out from numbers alone worked out)
+    const plain = (s: string) => s.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '').replace(/\b\d+\.\d+\b/g, (x) => String(Number(x))).replace(/\s+/g, '').replace(/\b(?:in|out|v)(?=(?:On|Along|Across|Brush|Slope|Net|Laid)\b)/g, '').replaceAll('uNet', 'net').replace(/pow\(1\.17/g, 'pow(1.17');
+    const glsl = plain(readFileSync('native/vulkan/glsl/paint.glsl', 'utf8')), corner = plain(PAINT_VERTEX), pixel = plain(PAINT_FRAGMENT), lines = (s: string, from: string) => s.slice(s.indexOf(from)).split(/[;{}]/);
+    const same = (three: string[], but: RegExp) => { const has = new Set(glsl.split(/[;{},]|(?<=\))=|(?<=[a-zA-Z])=/)); return three.flatMap((l) => l.split(/[,]|(?<=\))=|(?<=[a-zA-Z])=/)).filter((l) => l && !but.test(l) && !has.has(l)); };
+    // a pixel's half but for the light of its colour, which Vulkan takes at the corner; a corner's but for the constants of the picture, which are looked at below
+    expect(same(lines(pixel, 'floatpaint('), /^floatpaint|^vec2q$|DARK|sqrt|0\.2126|0\.7152|0\.0722|^much\*?$|0\.42|0\.21/)).toEqual([]);
+    for (const [name, value] of [['1.8/31', 1.8 / 31], ['2.8/63', 2.8 / 63], ['1.55/31', 1.55 / 31]] as const) expect(glsl, `${name}: ${value}`).toContain(name);
+    for (const said of [`*${CELL - 2 * EDGE}`, `*${CELL}+${EDGE}`, 'size<0.049?0:size<0.064?1:size<0.085?2:3', 'max(0.0017,size*0.025)', '*0.44', '*0.7)', 'r.z<0.4?1:r.z<0.62?-1:0', '(0.6+0.8*r.z)', `vec2(${WIDE},${HIGH})`, `${2 * CELL + CELL * 0.8}+${CELL * 0.4}*r.y`, `${CELL * 0.8}+${CELL * 0.4}*r.z`]) expect(glsl, said).toContain(said);
+    for (const said of ['size<0.049?0:size<0.064?1:size<0.085?2:3', 'max(0.0017,size*0.025)', '*0.44', '*0.7)', 'r.z<0.4?1:r.z<0.62?-1:0', '(0.6+0.8*r.z)', `*${CELL - 2 * EDGE}`]) expect(corner, said).toContain(said);
     // (a `discard` in a shader's text loses the early depth test on some cards, reached or not: nothing here has holes)
     for (const file of ['paint.glsl', 'facet.frag', 'facet.vert']) expect(plain(readFileSync(`native/vulkan/glsl/${file}`, 'utf8')), file).not.toMatch(/discard|demote|gl_FragDepth/);
     expect(MUCH).toEqual([0, 0.5, 0.75, 1]), expect(PAINT_VERTEX).toContain('painted(');
   });
 
-  it('draws a person in triangles one sees: 6 to 10 cm on the clothes and less in their folds, 2 to 3 on the face, with no picture, no line and no gloss', () => {
+  it('draws a person in triangles one sees: about 5 cm on the clothes, whether they hang or not, 2 to 3 on the face, with no picture of its own, no line and no gloss', () => {
     const f = new Flexoid(faceted(LOOK), small), mesh = (n: string) => f.object.getObjectByName(n) as SkinnedMesh;
     const of = (n: string) => { const g = mesh(n).geometry, p = g.getAttribute('position').array, i = g.index!.array; return Array.from({ length: i.length / 3 }, (_, t) => [0, 1, 2].map((k) => new Vector3().fromArray(p, i[t * 3 + k] * 3))); };
     expect(usual(of('top_main'))).toBeGreaterThan(0.045), expect(usual(of('top_main'))).toBeLessThan(0.065), expect(usual(of('top_main'), 0.9)).toBeLessThan(0.085);
@@ -144,23 +179,34 @@ describe('the faceted look', () => {
     f.dispose();
   });
 
-  it('hangs cloth in folds: a robe below the belt, and a cape, whose lining stays behind it', () => {
+  it('has its folds in the tones of even triangles: each begins somewhere, widens and ends, and none is as long as the cloth', () => {
+    for (const n of [CLOSE, FULL]) {
+      const f = folds(n), long: number[] = [], columns = Array.from({ length: n * 8 }, (_, i) => Array.from({ length: 41 }, (_, j) => foldAt(f, i / 8, j / 40)));
+      for (const c of columns) { let run = 0, most = 0, way = 0; for (const x of c) (run = Math.abs(x) > 0.25 && Math.sign(x) === way ? run + 1 : Math.abs(x) > 0.25 ? 1 : 0), (way = Math.sign(x)), (most = Math.max(most, run)); long.push(most / 41); }
+      // (a place on the cloth keeps to one side of a fold for a part of the way)
+      expect(Math.max(...long)).toBeLessThan(0.9), expect(long.filter((x) => x > 0.7).length / long.length).toBeLessThan(0.15), expect(long.reduce((a, b) => a + b) / long.length).toBeLessThan(0.5);
+      const some = (j: number) => columns.filter((c) => Math.abs(c[j]) > 0.25).length / columns.length;
+      expect(some(0)).toBe(0), expect(some(20)).toBeGreaterThan(0.45), expect(some(20)).toBeGreaterThan(1.5 * some(6)), expect(foldAt(f, 0.3, 0.5)).toBeCloseTo(foldAt(f, n + 0.3, 0.5), 9);
+    }
     const f = new Flexoid(faceted({ parts: { ...LOOK.parts, cape: 'classic' } }), small), n = new Vector3(), mid = new Vector3();
-    // by its surface: how much of it faces well off the way a smooth skirt would, and how much longer its triangles are down than across
-    const hung = (list: Vector3[][], about: (p: Vector3) => Vector3) => {
-      let off = 0, all = 0, down = 0, across = 0;
-      for (const [a, b, c] of list) {
-        const t = new Triangle(a, b, c), area = t.getArea(), out = about(t.getMidpoint(mid)), ys = [a.y, b.y, c.y], q = [a, b, c].map((p) => p.clone().sub(mid).setY(0));
-        all += area, down += area * (Math.max(...ys) - Math.min(...ys)), across += area * Math.max(q[0].distanceTo(q[1]), q[1].distanceTo(q[2]), q[2].distanceTo(q[0]));
-        if (Math.abs(t.getNormal(n).setY(0).normalize().dot(out)) < 0.9) off += area;
-      }
-      return { off: off / all, long: down / across };
+    // by its surface: how much longer its triangles are down than across, and how light the lighter and the darker third are
+    const hung = (name: string, below: number) => {
+      const g = (f.object.getObjectByName(name) as SkinnedMesh).geometry, c = g.getAttribute('color').array, tones: number[] = [];
+      let down = 0, across = 0;
+      faces(f.object, name).forEach(([a, b, d], t) => {
+        if (Math.max(a.y, b.y, d.y) > below) return;
+        const area = new Triangle(a, b, d).getArea(), ys = [a.y, b.y, d.y], q = [a, b, d].map((p) => p.clone().sub(new Triangle(a, b, d).getMidpoint(mid)).setY(0));
+        down += area * (Math.max(...ys) - Math.min(...ys)), across += area * Math.max(q[0].distanceTo(q[1]), q[1].distanceTo(q[2]), q[2].distanceTo(q[0]));
+        tones.push(c[g.index!.array[t * 3] * 3 + 1]);
+      });
+      tones.sort((x, y) => x - y);
+      return { long: down / across, step: tones[Math.floor(tones.length * 0.85)] / tones[Math.floor(tones.length * 0.15)] };
     };
-    const skirt = hung(faces(f.object, 'top_main').filter((t) => t.every((p) => p.y < 0.75)), (p) => p.clone().setY(0).normalize());
-    const main = faces(f.object, 'cape_main'), cape = hung(main.filter((t) => t.every((p) => p.y < 1)), () => new Vector3(0, 0, -1));
-    // (a smooth robe has 0.39 and 1.6, by its few soft pleats; a cape cut without its folds 0.46 and 1.3)
-    expect(skirt.off).toBeGreaterThan(0.55), expect(skirt.long).toBeGreaterThan(1.75);
-    expect(cape.off).toBeGreaterThan(0.54), expect(cape.long).toBeGreaterThan(2);
+    for (const [name, below] of [['top_main', 0.75], ['cape_main', 1]] as const) {
+      const { long, step } = hung(name, below);
+      expect(long, name).toBeGreaterThan(0.7), expect(long, name).toBeLessThan(1.5), expect(step, name).toBeGreaterThan(1.7);
+    }
+    const main = faces(f.object, 'cape_main');
     let lined = 0;
     for (const [a, b, c] of faces(f.object, 'cape_lining')) {
       const o = new Triangle(a, b, c).getMidpoint(new Vector3());
@@ -172,13 +218,24 @@ describe('the faceted look', () => {
     f.dispose();
   });
 
-  it('makes a blade of a row of small triangles, light and dark by turns', () => {
-    const blade = faces(makeProp('greatsword', { surface: STYLES.faceted }), 'greatsword_blade');
-    expect(blade.length).toBeGreaterThan(150), expect(usual(blade)).toBeGreaterThan(0.03), expect(usual(blade, 0.9)).toBeLessThan(0.055);
+  it('grinds a blade in a few long flat sides, bright, grey and dark, between two thin light ones', () => {
+    for (const id of ['greatsword', 'sabre', 'sword'] as const) {
+      const g = makeProp(id, { surface: STYLES.faceted }), all = faces(g, `${id}_blade`), m = (g.getObjectByName(`${id}_blade`) as Mesh).geometry, c = m.getAttribute('color').array;
+      expect(all.length, id).toBeLessThan(180);
+      // of one side, by how light they are: narrow light ones, and broader ones from bright to dark; and each longer than it is broad
+      const seen = all.map((t, i) => ({ t, n: new Triangle(...(t as [Vector3, Vector3, Vector3])).getNormal(new Vector3()), light: c[m.index!.array[i * 3] * 3 + 1] })), up = new Set(seen.map((x) => Math.round(x.light / 12)));
+      expect(up.size, id).toBeGreaterThan(5);
+      const slim = seen.map((x) => { const y = x.t.map((p) => p.y), e = Math.max(...y) - Math.min(...y), area = new Triangle(...(x.t as [Vector3, Vector3, Vector3])).getArea(); return { e, w: (2 * area) / Math.max(e, 1e-6), area }; });
+      const total = slim.reduce((s, x) => s + x.area, 0);
+      expect(slim.filter((x) => x.e > 3 * x.w).reduce((s, x) => s + x.area, 0) / total, id).toBeGreaterThan(0.75);
+    }
+    // (only what is long, thin and of metal: a quill is none, and today's looks have none)
+    expect((makeProp('greatsword').getObjectByName('greatsword_blade') as Mesh).geometry.index!.count).toBeLessThan(100);
   });
 
   it('leaves out the lines drawn on a garment, whatever their colour, and not the eyes or the slits that are as black', () => {
-    const has = (parts: FlexoidConfig['parts']) => { const f = new Flexoid(faceted({ parts }), small), on = ['top_ink', 'bottom_ink', 'mask_ink', 'hat_ink'].filter((n) => f.object.getObjectByName(n)); f.dispose(); return on; };
+    const has = (parts: FlexoidConfig['parts']) => { const f = new Flexoid(faceted({ parts }), small), on = ['top_ink', 'bottom_ink', 'mask_ink', 'hat_ink'].filter((n) => f.object.getObjectByName(n)); f.object.traverse((o) => { const c = (o as Mesh).isMesh && (o as Mesh).geometry.getAttribute('color'); if (c) for (let v = 0; v < c.count; v += 3) if (!(c.getX(v) + c.getY(v) + c.getZ(v) > 0)) throw new Error(`${o.name}: triangle ${v / 3} has no colour`); }); f.dispose(); return on; };
+    // (its sleeves hang in folds and have their edges turned in: those have a tone as well)
     expect(has({ top: 'pleatedgown', mask: 'jackalmask' })).toEqual(['mask_ink']);
     expect(has({ top: 'shelltop', bottom: 'shellpants', hat: 'greathelm' })).toEqual(['hat_ink']);
   });

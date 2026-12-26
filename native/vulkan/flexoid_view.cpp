@@ -130,7 +130,8 @@ struct View::Inside {
   VkPipelineLayout layout = VK_NULL_HANDLE, shadeLayout = VK_NULL_HANDLE;
   VkPipeline solid[3][3]{}, facetPipe = VK_NULL_HANDLE, glassPipe = VK_NULL_HANDLE, panePipe = VK_NULL_HANDLE, shadePipe = VK_NULL_HANDLE;
   VkSampler strips = VK_NULL_HANDLE, blocks = VK_NULL_HANDLE, plain = VK_NULL_HANDLE;
-  Image nothing;
+  /** `net`: the one picture all flat triangles are painted from (`facetPicture`), there from the first of them on. */
+  Image nothing, net;
   bool blank = false;
 
   /** What is written anew in every frame, for each frame that may be on its way: who is drawn, their bones, their faces. */
@@ -158,7 +159,7 @@ struct View::Inside {
     for (auto& [n, k] : kinds.all) for (LevelOn& l : k.levels) drop(l);
     dropPipes();
     for (Fresh& f : fresh) gpu.dropLater(f.ones), gpu.dropLater(f.bones), gpu.dropLater(f.moves);
-    gpu.dropLater(nothing);
+    gpu.dropLater(nothing), gpu.dropLater(net);
     gpu.later([g = &gpu, layouts = std::array{layout, shadeLayout}, sets = std::array{ownLayout, picturesLayout}, p = ownPool] {
       const VkDevice d = g->host.device;
       for (VkPipelineLayout x : layouts) g->vk.DestroyPipelineLayout(d, x, nullptr);
@@ -214,7 +215,10 @@ struct View::Inside {
     if (l.pool) gpu.later([g = &gpu, p = l.pool] { g->vk.DestroyDescriptorPool(g->host.device, p, nullptr); });
     l.pool = gpu.sets(picturesLayout, picturesBound, 1, &l.set);
     const VkSampler at = from.blocks ? blocks : strips;
-    gpu.bind(l.set, 0, at, l.atlas.view), gpu.bind(l.set, 1, l.known == 2 ? at : plain, l.made ? l.made.view : nothing.view), gpu.bind(l.set, 2, plain, l.glow ? l.glow.view : nothing.view), gpu.bind(l.set, 3, at, l.relief ? l.relief.view : nothing.view);
+    // (what is of flat triangles has the paint where others have their atlas)
+    if (l.known == FACETS) gpu.bind(l.set, 0, plain, net.view);
+    else gpu.bind(l.set, 0, at, l.atlas.view);
+    gpu.bind(l.set, 1, l.known == 2 ? at : plain, l.made ? l.made.view : nothing.view), gpu.bind(l.set, 2, plain, l.glow ? l.glow.view : nothing.view), gpu.bind(l.set, 3, at, l.relief ? l.relief.view : nothing.view);
   }
 
   // ---- people
@@ -327,21 +331,22 @@ struct View::Inside {
     return o;
   }
   /** A picture with every smaller size of it, which the card makes itself; `from` lies in a buffer. */
-  Image picture(VkCommandBuffer cmd, VkBuffer from, VkDeviceSize offset, uint32_t side, bool srgb, bool sizes) {
+  Image picture(VkCommandBuffer cmd, VkBuffer from, VkDeviceSize offset, uint32_t side, bool srgb, bool sizes, uint32_t high = 0) {
+    if (!high) high = side;
     flex::ImageWish w;
-    w.format = srgb ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM, w.width = w.height = side;
+    w.format = srgb ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM, w.width = side, w.height = high;
     if (sizes) while (side >> w.levels) w.levels++;
     w.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | (sizes ? VK_IMAGE_USAGE_TRANSFER_SRC_BIT : 0);
     Image o = gpu.image(w);
     const VkPipelineStageFlags copies = VK_PIPELINE_STAGE_TRANSFER_BIT;
     gpu.turn(cmd, o.image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, 0, copies, VK_ACCESS_TRANSFER_WRITE_BIT);
-    const VkBufferImageCopy c{offset, 0, 0, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {}, {side, side, 1}};
+    const VkBufferImageCopy c{offset, 0, 0, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {}, {side, high, 1}};
     gpu.vk.CmdCopyBufferToImage(cmd, from, o.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &c);
     for (uint32_t l = 1; l < w.levels; l++) {
       gpu.turn(cmd, o.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, copies, VK_ACCESS_TRANSFER_WRITE_BIT, copies, VK_ACCESS_TRANSFER_READ_BIT, VK_IMAGE_ASPECT_COLOR_BIT, l - 1, 1);
       VkImageBlit b{};
-      const int32_t a = (int32_t)std::max(1u, side >> (l - 1)), h = (int32_t)std::max(1u, side >> l);
-      b.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, l - 1, 0, 1}, b.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, l, 0, 1}, b.srcOffsets[1] = {a, a, 1}, b.dstOffsets[1] = {h, h, 1};
+      const auto at = [&](uint32_t n) { return VkOffset3D{(int32_t)std::max(1u, side >> n), (int32_t)std::max(1u, high >> n), 1}; };
+      b.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, l - 1, 0, 1}, b.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, l, 0, 1}, b.srcOffsets[1] = at(l - 1), b.dstOffsets[1] = at(l);
       gpu.vk.CmdBlitImage(cmd, o.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, o.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &b, VK_FILTER_LINEAR);
     }
     const VkPipelineStageFlags reads = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
@@ -385,6 +390,12 @@ struct View::Inside {
     gpu.dropLater(s);
     for (const Image* i : {&o.atlas, &o.made, &o.glow, &o.relief}) o.bytes += i->memory.size;
     o.meshBytes = weight(l) - l.atlas.size() - l.made.size() - l.glow.size() - l.relief.size() - l.stuff.size();
+    if (l.faceted && !net) {
+      const std::vector<uint8_t> all = *facetPicture();
+      Buffer s = gpu.buffer(all.size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT, flex::Where::sent);
+      std::memcpy(s.memory.at, all.data(), all.size());
+      net = picture(cmd, s.buffer, 0, 512, false, true, 256), gpu.dropLater(s);
+    }
     o.state = LevelOn::there, bind(o, l);
     if (n + 1 == k.levels.size()) {
       // (the coarsest stays on the card for good, and need not lie here as well)

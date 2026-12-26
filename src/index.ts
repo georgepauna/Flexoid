@@ -95,6 +95,7 @@ export type { PaintHoldOptions } from './paint';
 export { Hologram, hologramShader } from './hologram';
 export type { HologramOptions } from './hologram';
 export { gameSettings, gameMeshes, gameBuffers, tintGame } from './game/data';
+export { netPicture } from './facet/net';
 export type { GameOptions, GameBuild, GameData, GameArrays, GameChannel, GameMesh } from './game/data';
 export { serveBuilds, localWorker } from './game/serve';
 export { packGame, unpackGame, clipData, clipOf } from './game/pack';

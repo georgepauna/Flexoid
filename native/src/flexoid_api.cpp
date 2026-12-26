@@ -6,6 +6,7 @@
 #include "anim/clips.h"
 #include "cord.h"
 #include "expression.h"
+#include "facet/net.h"
 #include "game/pack.h"
 #include "game/props.h"
 #include "json.h"
@@ -346,6 +347,7 @@ Answer<std::vector<ClipOf>> clips() {
 }
 Answer<std::vector<std::string>> expressions() { return asked([] { return listed(fx::FACE_NAMES()); }); }
 Answer<std::vector<std::string>> faceShapes() { return asked([] { return listed(fx::FACE_SHAPES); }); }
+Answer<std::vector<uint8_t>> facetPicture() { return asked([]() -> std::vector<uint8_t> { const auto& p = fx::facet::netPicture(); return {p.begin(), p.end()}; }); }
 Answer<std::vector<std::string>> bones() {
   return asked([] {
     std::vector<std::string> names;

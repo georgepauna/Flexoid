@@ -46,8 +46,14 @@ class Sink {
   bool combed = false;
   /** Vertex ranges (start, end) of cloth that hangs free of the body and so hides nothing for good: skirts, cloaks. */
   List<int> loose;
-  /** Those that hang in folds down their rows (only in the faceted look): first corner and the one past the last, by turns. */
+  /** Those that hang in folds (only in the faceted look; `Folds` in parts/folds.h): first corner, the one past the last, how many folds there is room for, and 1 where they go all the way round; and by corner where it is among them, across and down, and how much of them shows. */
   List<int> folds;
+  Doubles among;
+  /** Metal of a thing in the faceted look, where what is long and flat is ground as a blade is (`cut` in props/base.h): triangles that stay as they are drawn, each with three corners of its own, as (first corner, how light it is) pairs. */
+  bool flat = false;
+  Doubles planes;
+  /** Says that corners from `first` on hang in `n` folds, and where each is. */
+  void hang(int first, int n, bool round, const Fn<V3(int v)>& at);
   /** Vertex ranges (start, end) that are out of sight at rest and come to light when a face shape moves what is before them (the teeth): a build with a face keeps them. */
   List<int> shown;
   /** Lines as in `forms`, that only a build whose face moves has a use for: the edges of the lips and of the teeth. */

@@ -220,8 +220,9 @@ struct GameData {
   double K = 1;
   /**
    * Of the faceted look: every triangle is of one colour, says so at its first corner and at no other (its normal, what
-   * its colour is, and in `uv` how much light of its own it gives, as a share of that), and corners are shared. A
-   * renderer passes these on `flat`, taken from the first corner. The atlas is white.
+   * its colour is, and in `uv` the two numbers it is painted by: `shaped` and `told` in facet/paint.h; where the second is 0 it has no paint, and
+   * the first is how much light of its own it gives, as a share of its colour), and corners are shared. A
+   * renderer passes these on `flat`, taken from the first corner. The atlas is white; the one picture all are painted from is `netPicture` (facet/net.h).
    */
   bool faceted = false;
   GameArrays opaque;

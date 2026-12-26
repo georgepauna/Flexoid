@@ -15,8 +15,8 @@ struct Sewn {
   Stitch operator()(double theta, double v, double lift = 0) const { return find(theta, v, lift); }
 };
 
-/** The rows and columns a skirt was drawn with, and the folds it hangs in, if any (the faceted look). Whose they are is told by which object it is (`Lines`), so what lies on a skirt is handed that skirt's own. */
-struct SkirtLines { double rows, cols; Opt<V2> theta; const folds::Folds* folds = nullptr; };
+/** The rows and columns a skirt was drawn with, and how many folds it has room for, 0 where it hangs in none (the faceted look has them). Whose they are is told by which object it is (`Lines`), so what lies on a skirt is handed that skirt's own. */
+struct SkirtLines { double rows, cols; Opt<V2> theta; int folds = 0; };
 using Lines = std::shared_ptr<const SkirtLines>;
 
 /** Extra hem length by angle. A trim made of its skirt's options has the very same one, and is known by it. */

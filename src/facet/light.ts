@@ -1,5 +1,5 @@
 import { type Material, type MeshStandardMaterial, ShaderChunk } from 'three';
-import { PAINT_FRAGMENT, PAINT_VERTEX } from './paint';
+import { netTexture, PAINT_FRAGMENT, PAINT_VERTEX } from './paint';
 
 /**
  * Colours lie nearer each other here than as they are chosen, as paint on one canvas does: each has so much of its own
@@ -41,8 +41,8 @@ ${sun}`);
  * How a triangle of the faceted look takes the light: all of it alike. Its normal is one (what the mesh says, see `facing` in
  * index.ts), and here the
  * place a lamp's light is worked out for is one as well, that of one of its corners; only what throws a shadow on it
- * may cross it, and the paint it is painted in (`paint.ts`). What glows says how much in the first number of `uv`, which
- * has no picture to name a place on; the paint's number is the second.
+ * may cross it, and the paint it is painted in (`paint.ts`). The paint's numbers are in `uv`, which
+ * has no picture to name a place on; what has no paint and glows says how much in the first of them.
  * (A few lines put into three's own shader, as in `cel.ts`: a file has the plain material.) `told`: the mesh is that of
  * a game build, whose colours are as they are drawn and stand on one corner of each triangle.
  */
@@ -61,10 +61,11 @@ export function facetLit<T extends MeshStandardMaterial>(m: T, told = false): T 
     const flat = (code: string, chunk: 'color_pars_vertex' | 'color_pars_fragment') => (told ? code.replace(`#include <${chunk}>`, ShaderChunk[chunk].replaceAll('varying', 'flat varying')) : code);
     s.vertexShader = flat(s.vertexShader, 'color_pars_vertex'), s.fragmentShader = flat(s.fragmentShader, 'color_pars_fragment');
     const glow = !!m.userData.glows;
+    s.uniforms.uNet = { value: netTexture() };
     s.vertexShader = s.vertexShader
       .replace('#include <shadowmap_vertex>', SHADOWS)
       .replace('varying vec3 vViewPosition;', `varying vec3 vViewPosition;\nflat varying vec3 vFacet;${glow ? '\nflat varying float vGlow;' : ''}${PAINT_VERTEX}`)
-      .replace('vViewPosition = - mvPosition.xyz;', `vViewPosition = - mvPosition.xyz;\n\tvFacet = mvPosition.xyz;\n\tpainted( uv.y, position, normal );${glow ? '\n\tvGlow = uv.x;' : ''}`);
+      .replace('vViewPosition = - mvPosition.xyz;', `vViewPosition = - mvPosition.xyz;\n\tvFacet = mvPosition.xyz;\n\tpainted( uv, position, normal );${glow ? '\n\tvGlow = uv.y > 0.0 ? 0.0 : uv.x;' : ''}`);
     s.fragmentShader = s.fragmentShader
       .replace('varying vec3 vViewPosition;', `varying vec3 vViewPosition;\nflat varying vec3 vFacet;${glow ? '\nflat varying float vGlow;' : ''}${PAINT_FRAGMENT}`)
       .replace('#include <lights_fragment_begin>', `#define vViewPosition ( - vFacet )\n${LAMPS}\n#undef vViewPosition`);

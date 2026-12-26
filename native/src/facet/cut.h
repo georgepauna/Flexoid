@@ -40,7 +40,7 @@ struct Cut {
   Doubles steps;
   /** Corners inside a flat stretch may be put in the middle of those round them, so that sides come out alike (`Pieces.pos`). */
   List<uint8_t> even = {};
-  /** By corner: which way the folds of the cloth run there, one long, or nothing. Triangles are longer that way, by `STRETCH`. Empty where there are none. */
+  /** By corner: which way hair runs there, one long, or nothing. Triangles are longer that way, by `STRETCH`. Empty where there are none. */
   Floats runs = {};
 };
 struct Pieces {
