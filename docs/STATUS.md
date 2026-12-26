@@ -109,7 +109,9 @@ None of these break a build; they are things a close look will find.
 
 ### Animals
 
-- They are the full build only: no game build, no levels of detail, no worker, and one draw call a material. An animal is 25,000 to 90,000 triangles and takes 0.7 to 2.5 s to build; a slider builds it again.
+- In three.js they are the full build only: no levels of detail, no worker, and one draw call a material. An animal is 25,000 to 90,000 triangles and takes 0.7 to 2.5 s to build; a slider builds it again. The game build (`src/animals/game.ts`) is made for the native renderer.
+- In the game build the wings of some butterflies, and a bee's at level 3, are rough at levels 2 and 3 (500 to 1,000 triangles for all of it, a few pixels wide where those levels are used); a rabbit's nose is flat and dark at level 2, and a hen's comb a plain wedge at level 3.
+- An animal of the native version plays only the clips that were kept with it, and none of them tells its steps: the gaits of animals have no `step` marks.
 - They and the figure do not know of each other: nobody rides, leads or strokes one yet, though the places for it (`rider`, `mouth`, `neck`) are there.
 - Feet of flippers and of the shortest legs slide a little in the fast gaits; a hem or a pannier of a long cloth can be pierced by a folded haunch when the animal lies.
 - What is worn on the back is stiff and is not measured by the ground: a turtle on its back stands its garden in the floor.
@@ -332,7 +334,7 @@ Found while every rule was written again in C++, which does the same on purpose.
 
 Ideas that came up and were left, roughly by how much they would add:
 
-- **The rest of the native version** (`docs/NATIVE.md`): animals, the full build, the hologram and what acts in a place (`src/world`) are written in C++, but `flexoid.h` does not offer them to a game yet, and the renderer draws people and props only.
+- **The rest of the native version** (`docs/NATIVE.md`): the full build, the hologram and what acts in a place (`src/world`) are written in C++, but `flexoid.h` does not offer them to a game yet, and the renderer draws people, props and animals only.
 - **A skirt's front on the hip's one field of weights**, as its back is: where a skirt lies on the hips it would move as the trousers under it do. Tried in `skinOf` (the zone `lies` all round, not only behind) and counted by rays over seven clips, on two bodies: a tunic, a dress, a smock and a hauberk over jeans let 35 to 45% less through (seated and crouched, where the thighs come through the front), plate tassets over cargo trousers half; coats, robes and the long skirts stay as they are, and the doublet's short stiff tabs let twice as much through, so stiff pieces would have to be left out. Not looked at in pictures, and not built.
 - **More things and clothes**: every letter of `docs/WANTED.md`, A to D, is ticked since 2026-12-23. What is left there has no letter: the pieces each of the younger worlds could still use, in its paragraph on worlds. New wishes go into the list by section and letter as before.
 - **The rest of keeping and carrying**: poses that hold a drawn thing through the gaits (a sword low at the side, a pistol at the ready) and the moves between them; things on the belt (a tool in a loop, a lantern), taking from and putting on a table or a rack, and handing from one hand or one person to another; draws for the axe, the bow and the long guns, with carry points for them, and a knife held point down; a built weapon exported as a file of its own.
@@ -343,7 +345,7 @@ Ideas that came up and were left, roughly by how much they would add:
 - **Switching levels of detail**: the four levels are four builds, each a character of its own; nothing holds several on one skeleton and switches by distance, and there is no impostor for the far end.
 - **Arms in `fitClip`**: legs are solved again for the new body, arms keep their rotations, so a hand sent to a spot on the body lands a few centimetres off when shoulders or arm length differ.
 - **Leaner clip files**: a clip in a `.glb` is two thirds bookkeeping (an accessor pair for every track); tracks that share their key times could share one accessor.
-- **More for animals**: a rider on a saddle and a hand on a lead, driven by the figure's clips; a game build with levels of detail; herds and flocks that move as one; a dog that looks at who speaks.
+- **More for animals**: a rider on a saddle and a hand on a lead, driven by the figure's clips; herds and flocks that move as one; a dog that looks at who speaks.
 - **More bodies**: non-human proportions beyond the sliders (digitigrade legs, tails, extra arms); ages between the three (a toddler, a teenager) are sliders only.
 - **Wardrobe for every walk of life**: sci-fi and wasteland clothes for gentry and the learned; children's clothes as designs of their own.
 - **Layered tops**: a shirt and a jacket as two slots instead of one garment that draws both.

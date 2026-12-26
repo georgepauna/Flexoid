@@ -14,6 +14,10 @@
 // `--slope` has the ground go up along +Z, `--steps` by a flight of steps so high and so deep (up or down), and their feet go onto it.
 // `--aim` turns what they send off by degrees to the left and up, or at a point; `--watch` turns their heads to one, `--reach` brings a hand to one.
 // Points are metres from where the middle one of them has got to.
+// `--who animal/sheep/ram` is an animal, by its kind and, if it matters, its breed: it takes `--clip`, or what `--does Eat,Walk` has for it, each
+// of the animals the next, and `--watch`; `--apart 1.6` has all of them stand so many metres from one another.
+// `--who Knight*2,animal/boar*5` is a crowd of two and five that goes on, with nobody left out of the picture; `--meanwhile animal/horse` has one more made
+// on a thread of its own while the frames go by, puts it down before them, and says how long the frames were before that, during it, and as it came.
 #include "../flex/flex_finish.h"
 #include "../flexoid_view.h"
 #include "scorch.h"
@@ -24,6 +28,7 @@
 #include <cstring>
 #include <mutex>
 #include <string>
+#include <atomic>
 #include <thread>
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -129,7 +134,10 @@ int main(int argc, char** argv) {
   bool with = false, lamp = false, validate = false, looked = false, plain = false, direct = false, looks = false;
   Look look;
   V3 eye, at, to;
-  std::vector<std::string> who, prefer, take, lay;
+  std::vector<std::string> who, prefer, take, lay, does;
+  std::vector<size_t> many;
+  std::string meanwhile;
+  float apart = 1.1f;
   std::string gesture;
   double go = -1;
   Land land;
@@ -177,6 +185,9 @@ int main(int argc, char** argv) {
     else if (k == "--prefer") prefer = parts(v), with = true;
     else if (k == "--take") take = parts(v, ',', true);
     else if (k == "--lay") lay = parts(v);
+    else if (k == "--does") does = parts(v);
+    else if (k == "--meanwhile") meanwhile = v;
+    else if (k == "--apart") apart = (float)std::atof(v);
     else if (k == "--gesture") gesture = v;
     else if (k == "--go") go = std::atof(v);
     else if (k == "--slope") land.steep = std::tan((float)std::atof(v) * 3.14159265f / 180);
@@ -189,6 +200,14 @@ int main(int argc, char** argv) {
   }
   if ((!aim.empty() && aim.size() < 2) || (!watch.empty() && watch.size() != 3)) { std::fprintf(stderr, "--aim takes two angles or a point, --watch a point\n"); return 2; }
   if (who.empty()) who = {"Knight"};
+  // (how many of each: then who stands where is mixed, and always the same way)
+  std::vector<size_t> roster;
+  for (std::string& w : who) { const size_t star = w.find('*'); many.push_back(star == w.npos ? 0 : (size_t)std::max(1, std::atoi(w.c_str() + star + 1))); if (star != w.npos) w.resize(star); }
+  if (std::any_of(many.begin(), many.end(), [](size_t n) { return n > 0; })) {
+    for (size_t k = 0; k < who.size(); k++) for (size_t i = 0; i < std::max<size_t>(1, many[k]); i++) roster.push_back(k);
+    for (size_t i = roster.size(); i > 1; i--) std::swap(roster[i - 1], roster[(i * 7919 + 13) % i]);
+    crowd = (int)roster.size();
+  }
 
   // ---- a device, as a game would make it
 #ifdef _WIN32
@@ -319,6 +338,15 @@ int main(int argc, char** argv) {
       for (;;) {
         size_t k;
         { std::lock_guard<std::mutex> l(m); if (next == who.size()) break; k = next++; }
+        if (const auto word = parts(who[k], '/'); word[0] == "animal" && word.size() > 1) {
+          std::string c = "{\"species\":\"" + word[1] + "\"" + (word.size() > 2 ? ",\"breed\":\"" + word[2] + "\"" : "") + (style.empty() ? "" : ",\"style\":\"" + style + "\"") + "}";
+          flexoid::Making how;
+          how.levels = levels;
+          auto p = flexoid::makeAnimal(c, how);
+          if (p) made[k] = {who[k], std::move(*p)};
+          else std::fprintf(stderr, "%s: %s\n", who[k].c_str(), p.why.c_str());
+          continue;
+        }
         std::string c;
         if (who[k][0] == '@') {
           FILE* f = std::fopen(who[k].c_str() + 1, "rb");
@@ -344,6 +372,7 @@ int main(int argc, char** argv) {
     });
     for (auto& t : ts) t.join();
   }
+  if (!roster.empty() && std::any_of(made.begin(), made.end(), [](const auto& p) { return p.second.levels.empty(); })) return 1;
   std::erase_if(made, [](const auto& p) { return p.second.levels.empty(); });
   if (made.empty()) return 1;
   std::printf("%zu people made in %.0f ms\n", made.size(), ms(t0));
@@ -370,14 +399,23 @@ int main(int argc, char** argv) {
   {
     const auto t1 = Clock::now();
     flexoid::ViewOptions options;
+    if (!roster.empty()) options.people = (int)roster.size() + 1;
     if (wears) options.surface = &flexoid::SURFACED, options.surfaceBytes = sizeof(Scorch);
     flexoid::View people(gpu, stage, target, options);
     std::printf("pipelines %.0f ms\n", ms(t1));
-    struct Stands { flexoid::View::One one; flexoid::Figure figure; V3 at; };
+    struct Stands {
+      flexoid::View::One one;
+      flexoid::Figure figure;
+      flexoid::Animal animal;
+      V3 at;
+      flexoid::Pose pose() const { return animal ? *animal.pose() : *figure.pose(); }
+    };
     const bool uneven = land.steep != 0 || land.deep > 0;
     // where somebody stands who has come to `at`, along the ground, and how a game moves them on: as fast as their feet go
     const auto placed = [&](V3 at) { return V3{at.x, uneven ? (float)land.along(at.z) : at.y, at.z}; };
-    const auto step = [&](const flexoid::Figure& f, V3& at) {
+    const auto step = [&](const Stands& x, V3& at) {
+      if (x.animal) { x.animal.update(1 / 60.0); return; }
+      const flexoid::Figure& f = x.figure;
       if (go >= 0) { const float way = (float)(f.going()->speed / 60); at = at + V3{std::sin(turn), 0, std::cos(turn)} * way; }
       if (uneven) { const V3 p = placed(at); f.place({p.x, p.y, p.z}, turn * 180 / 3.14159265); }
       f.update(1 / 60.0);
@@ -386,15 +424,33 @@ int main(int argc, char** argv) {
     std::vector<flexoid::View::Kind> kinds;
     std::vector<std::vector<uint8_t>> kept;
     std::vector<std::vector<V3>> bones;
+    std::vector<std::string> names;
+    size_t animals = 0;
     float high = 0;
-    for (auto& [name, p] : made) high = std::max(high, (float)p.height), kept.push_back(p.kept), bones.push_back(middles(p)), kinds.push_back(people.add(std::move(p)));
+    for (auto& [name, p] : made) names.push_back(name), high = std::max(high, (float)p.height), kept.push_back(p.kept), bones.push_back(middles(p)), kinds.push_back(people.add(std::move(p)));
     const std::vector<uint8_t> bagKept = things.kept;
     const flexoid::View::Kind bag = things.levels.empty() ? 0 : people.add(std::move(things));
     const size_t n = crowd ? (size_t)crowd : kinds.size();
     const int across = crowd ? std::max(1, (int)std::ceil(std::sqrt(n * 1.8))) : (int)n;
     for (size_t i = 0; i < n; i++) {
-      const V3 where{((int)i % across - (across - 1) / 2.0f) * 1.1f, 0, -(float)((int)i / across) * 1.6f};
-      auto f = flexoid::Figure::make(kept[i % kinds.size()], (double)i + 1);
+      const size_t kind = roster.empty() ? i % kinds.size() : roster[i];
+      const V3 where{((int)i % across - (across - 1) / 2.0f) * apart, 0, -(float)((int)i / across) * 1.45f * apart};
+      if (names[kind].starts_with("animal/")) {
+        const auto a = flexoid::Animal::make(kept[kind]);
+        if (!a) { std::fprintf(stderr, "%s\n", a.why.c_str()); return 1; }
+        flexoid::AnimalPlaying how;
+        how.at = crowd ? i * 0.13 : 0;
+        // (in a crowd of several kinds each does what it can of what is asked, and the rest go on with the clip of all)
+        std::string doing = does.empty() ? clip : does[animals++ % does.size()];
+        if (!roster.empty()) if (const auto has = a->clips(); std::none_of(has->begin(), has->end(), [&](const auto& c) { return c.name == doing; })) doing = clip;
+        if (const auto played = a->play(doing, how); !played) { std::fprintf(stderr, "%s\n", played.why.c_str()); return 1; }
+        if (!watch.empty()) { const double x = watch[0] - where.x, z = watch[2] - where.z; a->watch({x * std::cos(turn) - z * std::sin(turn), watch[1], x * std::sin(turn) + z * std::cos(turn)}); }
+        for (int j = 0; j < (int)(after * 60); j++) a->update(1 / 60.0);
+        all.push_back({people.stand(kinds[kind], stood(where, turn)), {}, *a, where});
+        if (wears) people.wear(all.back().one, &scorch, wear, slopes(bones[kind], all.back().pose().bones, [&](V3 p) { return (0.6f - p.z) * 2.5f; }));
+        continue;
+      }
+      auto f = flexoid::Figure::make(kept[kind], (double)i + 1);
       if (!f) { std::fprintf(stderr, "%s\n", f.why.c_str()); return 1; }
       flexoid::Playing how;
       how.at = crowd ? i * 0.13 : 0;
@@ -420,29 +476,30 @@ int main(int argc, char** argv) {
       for (const auto& [hand, p] : reach) if (const auto has = f->reach(hand, own(p.x, p.y, p.z)); !has) { std::fprintf(stderr, "%s\n", has.why.c_str()); return 1; }
       // (as it stands so many seconds on, which is what the picture shows)
       V3 now = where;
-      for (int j = 0; j < (int)(after * 60); j++) step(*f, now);
-      all.push_back({people.stand(kinds[i % kinds.size()], stood(placed(now), turn)), std::move(*f), now});
+      all.push_back({0, *f, {}, now});
+      for (int j = 0; j < (int)(after * 60); j++) step(all.back(), now);
+      all.back().at = now, all.back().one = people.stand(kinds[kind], stood(placed(now), turn));
       if (bag) people.props(all.back().one, bag);
       if (wears && (i || n == 1)) {
-        const flexoid::Pose now = *all.back().figure.pose();
+        const flexoid::Pose now = all.back().pose();
         std::vector<V3> where_;
         for (size_t b = 0; b < now.bones.size() / 12; b++) {
-          const V3 p = bones[i % kinds.size()][std::min(b, bones[i % kinds.size()].size() - 1)];
+          const V3 p = bones[kind][std::min(b, bones[kind].size() - 1)];
           const float* m = &now.bones[b * 12];
           where_.push_back({m[0] * p.x + m[1] * p.y + m[2] * p.z + m[3], m[4] * p.x + m[5] * p.y + m[6] * p.z + m[7], m[8] * p.x + m[9] * p.y + m[10] * p.z + m[11]});
         }
         const V3 from = *std::max_element(where_.begin(), where_.end(), [](const V3& a, const V3& b) { return a.x < b.x; });
-        people.wear(all.back().one, &scorch, wear, slopes(bones[i % kinds.size()], now.bones, [&](V3 p) { return length(p - from) * 2.5f; }));
+        people.wear(all.back().one, &scorch, wear, slopes(bones[kind], now.bones, [&](V3 p) { return length(p - from) * 2.5f; }));
       }
     }
     for (size_t i = 0; i < lay.size(); i++) {
       const auto one = people.stand(bag, lay[i], stood({((float)i - (float)(lay.size() - 1) / 2.0f) * 0.6f, 0.05f, 0.9f}, 1.2f));
       if (wears && wear.props) people.wear(one, &scorch, wear);
     }
-    if (!looked) { const float wide = std::max(across * 1.1f, high * 1.15f * W / H); at = {0, high * 0.52f, 0}, eye = at + V3{0, high * (crowd ? 0.9f : 0.06f), wide / 2 / std::tan(fov * 3.14159265f / 360) / ((float)W / H) + 0.3f}; }
+    if (!looked) { const float wide = std::max(across * apart, high * 1.15f * W / H); at = {0, high * 0.52f, 0}, eye = at + V3{0, high * (crowd ? 0.9f : 0.06f), wide / 2 / std::tan(fov * 3.14159265f / 360) / ((float)W / H) + 0.3f}; }
     // (the camera has come along with the one in the middle)
     const size_t middle = std::min<size_t>((size_t)(across - 1) / 2, all.size() - 1);
-    const V3 came = placed(all[middle].at) - V3{((float)middle - (across - 1) / 2.0f) * 1.1f, 0, 0};
+    const V3 came = placed(all[middle].at) - V3{((float)middle - (across - 1) / 2.0f) * apart, 0, 0};
     if (go >= 0 || uneven) eye = eye + came, at = at + came;
     if (level >= 0) {
       const float metre[4] = {520, 230, 95, 45}, now = H / 2.0f / std::tan(fov * 3.14159265f / 360) / length(eye - at);
@@ -482,6 +539,15 @@ int main(int argc, char** argv) {
     vkCreateQueryPool(host.device, &qp, nullptr, &times);
     int left = frames, count = 0;
     double ready = 0;
+    // (one more, made meanwhile: a third of the frames before it, all it takes, and a third after it has come)
+    std::vector<double> whole[3], busy[3];
+    std::thread maker;
+    std::atomic<int> stage_{meanwhile.empty() ? 3 : 0};
+    flexoid::Person more;
+    Stands comes;
+    double added[3]{};
+    double took = 0;
+    int since = 0;
     for (; left > 0; count++) {
       const uint32_t s = (uint32_t)count % 2;
       vkWaitForFences(host.device, 1, &fences[s], VK_TRUE, ~0ull), vkResetFences(host.device, 1, &fences[s]);
@@ -493,8 +559,27 @@ int main(int argc, char** argv) {
       f.slot = s, f.time = count / 60.0;
       // (one figure alone is held still, so that the picture is the same whatever the card; a crowd goes on, for the time it takes)
       const auto p0 = Clock::now();
-      for (Stands& x : all) if (crowd) step(x.figure, x.at), people.move(x.one, stood(placed(x.at), turn)), people.pose(x.one, *x.figure.pose());
-      else if (!count) people.pose(x.one, *x.figure.pose());
+      if (stage_ == 0 && left < frames && ++since > frames / 3) {
+        stage_ = 1;
+        maker = std::thread([&] {
+          const auto t = Clock::now();
+          const auto word = parts(meanwhile, '/');
+          auto p = word[0] == "animal" ? flexoid::makeAnimal("{\"species\":\"" + word[1] + "\"}") : flexoid::make(*flexoid::preset(meanwhile));
+          if (p) more = std::move(*p);
+          // (the first figure of somebody reads what was kept, which is work for this thread too)
+          if (!more.kept.empty()) { if (word[0] == "animal") comes.animal = *flexoid::Animal::make(more.kept), comes.animal.play("Walk"); else comes.figure = *flexoid::Figure::make(more.kept), comes.figure.play("Walk"); }
+          took = ms(t), stage_ = 2;
+        });
+      } else if (stage_ == 2) {
+        maker.join(), stage_ = 3, since = 0;
+        if (more.levels.empty()) { std::fprintf(stderr, "there is no %s\n", meanwhile.c_str()); return 1; }
+        const auto t = Clock::now();
+        comes.at = {0, 0, 1.6f}, comes.one = people.stand(people.add(std::move(more)), stood(comes.at, turn)), all.push_back(comes);
+        added[0] = ms(t);
+      }
+      const int part = meanwhile.empty() ? -1 : stage_ == 3 ? 2 : stage_ >= 1 ? 1 : 0;
+      for (Stands& x : all) if (crowd) step(x, x.at), people.move(x.one, stood(placed(x.at), turn)), people.pose(x.one, x.pose());
+      else if (!count) people.pose(x.one, x.pose());
       const auto c0t = Clock::now();
       stage.begin(cmd, f), people.prepare(cmd);
       const auto c1t = Clock::now();
@@ -532,12 +617,14 @@ int main(int argc, char** argv) {
         gpu.barrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_HOST_BIT, VK_ACCESS_HOST_READ_BIT);
       }
       vkEndCommandBuffer(cmd);
+      if (part == 2 && since < 3) since++, added[1] = std::max(added[1], ms(c0t, c1t)), added[2] = std::max(added[2], ms(c1t));
+      if (part >= 0 && left < frames) whole[part].push_back(ms(p0)), busy[part].push_back(card.empty() ? 0 : card.back());
       if (left < frames) cpu[0].push_back(ms(p0, c0t)), cpu[1].push_back(ms(c0t, c1t)), cpu[2].push_back(ms(c1t));
       VkSubmitInfo su{VK_STRUCTURE_TYPE_SUBMIT_INFO};
       su.commandBufferCount = 1, su.pCommandBuffers = &cmd;
       check(vkQueueSubmit(queue, 1, &su, fences[s]), "a frame");
       d = people.drawing();
-      if (!d.coming) { if (left == frames) ready = ms(t1); left--; }
+      if (!d.coming) { if (left == frames) ready = ms(t1); if (left == frames || stage_ == 3) left--; }
       else if (ms(t1) > 60000) { std::fprintf(stderr, "it never got ready\n"); return 1; }
     }
     check(vkDeviceWaitIdle(host.device), "waiting");
@@ -545,6 +632,12 @@ int main(int argc, char** argv) {
     std::printf("%s, %s, %ux%u: all there after %.0f ms and %d frames\n", gpu.card.deviceName, quality.c_str(), W, H, ready, count - frames);
     std::printf("card %.3f ms (shadows %.3f), processor %.3f ms to pose, %.3f to look round and %.3f to record\n", mid(card), mid(shades), mid(cpu[0]), mid(cpu[1]), mid(cpu[2]));
     std::printf("%u figures, %u seen (%u at level 0, %u at 1, %u at 2, %u at 3); %u draws of %u triangles, for shadows %u of %u; meshes %.1f MB, pictures %.1f MB, all of it %.1f MB in %.1f\n", d.figures, d.seen, d.at[0], d.at[1], d.at[2], d.at[3], d.draws, d.triangles, d.shadeDraws, d.shadeTriangles, d.meshes / 1048576.0, d.pictures / 1048576.0, gpu.inUse() / 1048576.0, gpu.taken() / 1048576.0);
+    if (!meanwhile.empty()) {
+      const char* when[] = {"before it", "while it was made", "as it came and after"};
+      std::printf("%s, made in %.0f ms on a thread of its own; the processor's part of a frame, the usual one and the longest:", meanwhile.c_str(), took);
+      for (int i = 0; i < 3; i++) std::printf("%s %s %.2f and %.2f ms (card %.2f and %.2f, %zu frames)", i ? ";" : "", when[i], mid(whole[i]), whole[i].empty() ? 0 : *std::max_element(whole[i].begin(), whole[i].end()), mid(busy[i]), busy[i].empty() ? 0 : *std::max_element(busy[i].begin(), busy[i].end()), whole[i].size());
+      std::printf("\nas it came: %.2f ms to put it there, %.2f to look round and send it, %.2f to record\n", added[0], added[1], added[2]);
+    }
     if (d.apart) std::printf("%u of %u props that nobody has are seen\n", d.apartSeen, d.apart);
     png(out.c_str(), back.memory.at, W, H);
   }

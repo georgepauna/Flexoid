@@ -1,13 +1,13 @@
 # Flexoid in C++, drawn with Vulkan
 
-A native library that generates and draws, so that a game needs no JavaScript: what `src/` does, written again in C++ by hand (`native/src`), with a renderer in place of three.js. **What is there** (2026-12-26): everything of `src/` that is no browser's: people, their clothes, clips and faces, things, animals, what acts in a place (`src/world`), game builds and the GLB export ("How the C++ is written"); an interface for a game ("What a game is given"); and a renderer for people and props ("The renderer"). **What is not**: the interface and the renderer do not have animals, the world or the full build yet: a game that wants those today includes the library's own headers. Flexitect, Flexenv and Flexvis have the same, and what they share (the qualities, the description of a frame, the maths) is the same file in each. None of them needs another.
+A native library that generates and draws, so that a game needs no JavaScript: what `src/` does, written again in C++ by hand (`native/src`), with a renderer in place of three.js. **What is there** (2026-12-26): everything of `src/` that is no browser's: people, their clothes, clips and faces, things, animals, what acts in a place (`src/world`), game builds and the GLB export ("How the C++ is written"); an interface for a game ("What a game is given"); and a renderer for people, props and animals ("The renderer"). **What is not**: the interface and the renderer do not have the world or the full build yet: a game that wants those today includes the library's own headers. Flexitect, Flexenv and Flexvis have the same, and what they share (the qualities, the description of a frame, the maths) is the same file in each. None of them needs another.
 
 ## What it has to be
 
 - **C++20 with CMake, in `native/`.** Two targets: the core, which generates and needs nothing, and the renderer, which needs Vulkan 1.1 and no extension. No window and no engine: the game hands over its device and its command buffers.
 - **The TypeScript stays the reference.** The same configuration gives the same arrays, bit for bit (`GameData`, clips, animals, props). Pictures are compared with a tolerance: two graphics cards do not agree on the last bit either.
 - **No threads of its own.** A bake is a function without side effects that the game runs on whichever thread it likes, as the worker is given one now.
-- **Nothing is left out for good.** The first version draws game builds (levels 0 to 3), of people and of props. Animals, what acts in a place (`src/world`), and the full build, 30 to 55 meshes with the skin, eye and hair shaders of `src/flesh.ts`, come after it.
+- **Nothing is left out for good.** The first version draws game builds (levels 0 to 3), of people, props and animals. What acts in a place (`src/world`), and the full build, 30 to 55 meshes with the skin, eye and hair shaders of `src/flesh.ts`, come after it.
 
 ## What the C++ is held against
 
@@ -279,7 +279,20 @@ for (;;) {
 
 - **Props** of the library's (`props()` names all of them): `makeProps` makes the ones a game wants, some milliseconds each, for as many figures as there are; `figure->bring(things->kept)` says that it may have them. Then `take("sword", "R")` puts one into a hand, `play("Drink", {.props = true})` has a clip played with what it was drawn with, from the moment the hand takes it up to when it lets go, and `Pose::props` says where each is, how far it is bent, and where the bones of a rope are. `ClipOf::hands` says what a clip has in which hand and what would do as well (`prefer`). A bow is drawn as its string is pulled, the wheels of a barrow turn, a lid stays where `work` puts it.
 
-`native/test/door.ts` and `door.cpp` put four people and their figures through the same things on both sides (`npm run native -- door`).
+- **Animals.** `makeAnimal(R"({"species": "boar", "breed": "warthog"})")` gives a `Person` like any other, which the renderer draws beside people with the same light, shadows, styles and surface texts; `animals()` says what kinds there are and what may be said of each. What moves is an `Animal`, made from the `Person.kept`:
+
+  ```cpp
+  const auto boar = flexoid::makeAnimal(R"({"species": "boar"})", {.clips = {"Walk", "Run", "Charge", "Gore", "Die", "Dead"}});
+  const auto one = flexoid::Animal::make(boar->kept);
+  one->play("Gore");
+  for (const flexoid::Mark& m : *one->update(1 / 60.0)) if (m.kind == "hit") …;
+  one->watch({1, 1.5, 4});                          // eyes, head and neck
+  people.pose(there, *one->pose());                 // bones, eye, hips, and `places`: mouth, neck, saddle …
+  ```
+
+  It plays what was kept and nothing else, because a clip is baked on the very body it is for: name the clips in `Making::clips`, or leave that empty and have all of them (one to three megabytes). `Animal::clips()` says how long each takes on this animal, how fast it goes, which marks it has and what it goes on `into` by itself. Its bones are its own (`Animal::bones()`), and the four numbers a bone that `View::wear` takes are in their order. A herd is one `makeAnimal`, and an `Animal` and a `stand` for each.
+
+`native/test/door.ts` and `door.cpp` put four people and their figures through the same things on both sides, and nine animals after them (`npm run native -- door`; `door animals` those alone, `door animals all` one of every kind).
 
 ## Not decided
 
@@ -290,5 +303,5 @@ for (;;) {
 
 ## Not measured
 
-What the library adds to a game's size: `prints.exe`, which has all of it and its tests, is 55 MB with MSVC. Animals and the full build in a frame of the renderer, which does not draw them yet.
+What the library adds to a game's size: `prints.exe`, which has all of it and its tests, is 55 MB with MSVC. The full build in a frame of the renderer, which does not draw it yet.
 

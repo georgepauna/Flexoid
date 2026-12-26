@@ -28,8 +28,14 @@ dog.set({ pattern: 'spotted' }); // only painted again; a slider builds it again
 | `wear.ts`, `wardrobe/*.ts` | things any animal can wear |
 | `species/<id>.ts` | one animal: skeleton, flesh, paint, parts, breeds, its own clips and things |
 | `Animal.ts`, `export.ts` | the class; `exportAnimal(animal, { animations })` for a GLB |
+| `game.ts`, `thin.ts` | `animalLevels(config, [1, 2, 3])`: the same animal as one mesh of 8,000, 4,000 and 2,000 triangles (a quarter of that under half a metre) and one picture, for the native renderer |
+| `figure.ts` | `animalData(animal, clips)`: its bones and baked clips as plain data; `AnimalFigure`: an animal that moves made of that, without a body |
 
 `species/dog.ts` is the example to read first.
+
+## The game build
+
+`game.ts` draws an animal half as finely as usual and thins that. The skin loses edges (`thin.ts`: cheapest first, by how far the surface moves, with the lines between two colours held) before its coat is laid out and painted anew for the level; eyes, hooves, horns and locks of hair are grids and lose rows and columns. Wool keeps its outline because locks that are left out hand their length and their colour to those that stay, and the ones that stay are drawn wider. What a new species can do for it: draw hair with `kit`'s own locks, not as single triangles, and give whatever is no grid (a wing) few colours with clean borders. Look at it: a cell of the animals' sheet takes `"lod": 2`.
 
 ## Looking at it
 

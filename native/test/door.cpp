@@ -59,7 +59,7 @@ static void show(Props& p) {
   std::printf("%s\n", json(p).c_str());
 }
 static void show(Pose p) {
-  const std::string things = marked(p.things), props = marked(p.props), m = mark(p.bones) + " " + mark(p.face) + " " + things + " " + props + " " + mark(p.grips);
+  const std::string things = marked(p.things), props = marked(p.props), places = marked(p.places), m = mark(p.bones) + " " + mark(p.face) + " " + things + " " + props + " " + mark(p.grips) + (places.empty() ? "" : " " + places);
   p.bones.clear(), p.face.clear(), p.grips.clear();
   std::printf("pose %s %s\n", m.c_str(), json(p).c_str());
 }
@@ -134,7 +134,56 @@ static int speed() {
   return 0;
 }
 
+// `door animals [all]`: animals alone; else they come after the people.
+static int beasts(bool every) {
+  const auto kinds = animals();
+  for (const AnimalOf& a : *kinds) std::printf("animal %s\n", json(a).c_str());
+  const auto refused = [](const Answer<Person>& a) { std::printf("%s%s\n", a ? "made" : "refused: ", a.why.c_str()); };
+  for (const char* wrong : {"{}", R"({"species":"nobody"})", R"({"species":"sheep","breed":"none"})", R"({"species":"sheep","wear":{"neck":"nothing"}})"}) refused(makeAnimal(wrong));
+  refused(makeAnimal(R"({"species":"sheep"})", {.atlas = 64})), refused(makeAnimal(R"({"species":"sheep"})", {.clips = {"Fly"}}));
+  std::vector<std::pair<std::string, Making>> asked;
+  if (every) for (const AnimalOf& a : *kinds) asked.push_back({"{\"species\":\"" + a.species + "\"}", {}});
+  else {
+    asked.push_back({R"({"species":"sheep"})", {.clips = {"Idle", "Walk", "Run", "Eat", "Hurt", "Die"}}});
+    asked.push_back({R"({"species":"boar","seed":4,"size":1.1})", {.levels = {0, 2}, .clips = {"Walk", "Run", "Scrape", "Charge", "Attack", "Gore", "Hurt", "Die", "Dead"}, .atlas = 512}});
+    asked.push_back({R"({"species":"horse","wear":{"body":"","neck":{"id":"collar","colors":{"strap":"#335577"}}},"body":{"legs":9},"style":"cartoon"})", {.levels = {3}}});
+    asked.push_back({R"({"species":"dog","style":"faceted"})", {.levels = {2}, .clips = {"Walk"}}});
+    for (const char* s : {"crab", "butterfly", "octopus", "snake", "fish", "chicken"}) {
+      Making how{.levels = {1, 3}};
+      const auto& has = std::find_if(kinds->begin(), kinds->end(), [&](const AnimalOf& a) { return a.species == s; })->clips;
+      for (const char* c : {"Idle", "Attack", "Die"}) if (std::find(has.begin(), has.end(), c) != has.end()) how.clips.push_back(c);
+      asked.push_back({std::string("{\"species\":\"") + s + "\"}", how});
+    }
+  }
+  for (const auto& [config, how] : asked) {
+    auto p = makeAnimal(config, how);
+    std::printf("animal %s\n", config.c_str());
+    if (!p) { std::printf("refused: %s\n", p.why.c_str()); continue; }
+    const auto kept = p->kept;
+    show(*p);
+    const auto made = Animal::make(kept);
+    if (!made) { std::printf("refused: %s\n", made.why.c_str()); continue; }
+    const Animal& a = *made;
+    const auto step = [&](int n) {
+      for (int i = 1; i <= n; i++) {
+        const auto m = a.update(1 / 30.0);
+        if (!m->empty()) { std::printf("marks {\"m\":["); for (const Mark& x : *m) std::printf("%s%s", &x == &(*m)[0] ? "" : ",", json(x).c_str()); std::printf("]}\n"); }
+        if (i % 10 == 0) show(*a.pose());
+      }
+    };
+    const auto list = *a.clips();
+    for (const ClipOf& c : list) std::printf("clip %s\n", json(c).c_str());
+    listed("bones", a.bones()), show(*a.pose()), step(1);
+    for (size_t i = 0; i < list.size() && i < 9; i++) said(a.play(list[i].name)), step(list[i].loop ? 20 : 60), std::printf("%s ", a.playing()->c_str()), said(a.time());
+    AnimalPlaying once{.fade = 0, .loop = false, .speed = 1.5, .at = 0.1}, stay{.goOn = false};
+    said(a.play(list[0].name, once)), said(a.watch({2, 0.6, 1})), step(20), said(a.watch({-0.4, 0, 1})), step(20), said(a.watch({0, 1, -3})), step(20), said(a.watchOff()), step(60);
+    said(a.play(list.back().name, stay)), whether(a.pace(0.5)), step(20), whether(a.pace(-1)), said(a.play("Nothing")), said(a.watch({0, NAN, 0})), said(a.stop()), step(10), whether(a.pace(1));
+  }
+  return 0;
+}
+
 int main(int argc, char** argv) {
+  if (argc > 1 && !std::strcmp(argv[1], "animals")) return beasts(argc > 2);
   if (argc > 1 && !std::strcmp(argv[1], "speed")) return speed();
   listed("presets", presets()), listed("worlds", worlds()), listed("themes", themes()), listed("expressions", expressions()), listed("faceShapes", faceShapes()), listed("bones", bones()), listed("gaits", gaits());
   const auto picture = facetPicture();
@@ -275,4 +324,5 @@ int main(int argc, char** argv) {
     left.mirror = other.mirror = true;
     said(g.play("Walk")), on(5), said(g.gesture("Wave", left)), on(10), said(g.play("Throw", other)), on(10);
   }
+  return beasts(false);
 }

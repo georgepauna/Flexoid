@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import '../src/animals/wear';
 import { Animal } from '../src/animals/Animal';
 import { exportAnimal } from '../src/animals/export';
+import { animalLevels } from '../src/animals/game';
 import { getSpecies } from '../src/animals/types';
 import type { AnimalConfig } from '../src/animals/types';
 import { InkRenderer } from '../src/ink';
@@ -56,11 +57,33 @@ const label = (i: number, text: string): void => {
   l.style.cssText = `left:${(i % spec.cols) * spec.w + 6}px;top:${Math.floor(i / spec.cols) * spec.h + 6}px`;
   document.body.appendChild(l);
 };
+/** (`lod` in the config: its game build at that level in place of it) */
+const levelled = (config: AnimalConfig & { lod?: number }): Animal => {
+  if (config.lod === undefined) return new Animal(config);
+  const { lod, ...own } = config, { levels: [l], animal: a } = animalLevels(own, [lod]), o = l.opaque, g = new THREE.BufferGeometry(), map = new THREE.DataTexture(l.atlas, l.side, l.side);
+  Object.assign(map, { colorSpace: THREE.SRGBColorSpace, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, needsUpdate: true });
+  g.setAttribute('position', new THREE.BufferAttribute(o.position, 3)), g.setAttribute('normal', new THREE.BufferAttribute(o.normal, 3)), g.setAttribute('uv', new THREE.BufferAttribute(o.uv!, 2));
+  g.setAttribute('color', new THREE.BufferAttribute(o.color, 3, true)), g.setAttribute('skinIndex', new THREE.BufferAttribute(o.skinIndex, 4)), g.setAttribute('skinWeight', new THREE.BufferAttribute(o.skinWeight, 4, true)), g.setAttribute('inkId', new THREE.BufferAttribute(o.inkId!, 1));
+  g.setIndex(new THREE.BufferAttribute(o.index, 1));
+  const m = new THREE.SkinnedMesh(g, new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.9 }));
+  m.castShadow = m.receiveShadow = true, m.frustumCulled = false;
+  a.meshes.forEach((x) => x.removeFromParent());
+  m.bind(a.skeleton, new THREE.Matrix4());
+  a.object.add(m);
+  if (l.glass) {
+    const c = l.glass, h = new THREE.BufferGeometry();
+    h.setAttribute('position', new THREE.BufferAttribute(c.position, 3)), h.setAttribute('normal', new THREE.BufferAttribute(c.normal, 3)), h.setAttribute('color', new THREE.BufferAttribute(c.color, 4, true)), h.setAttribute('skinIndex', new THREE.BufferAttribute(c.skinIndex, 4)), h.setAttribute('skinWeight', new THREE.BufferAttribute(c.skinWeight, 4, true)), h.setIndex(new THREE.BufferAttribute(c.index, 1));
+    const n = new THREE.SkinnedMesh(h, new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.2 }));
+    n.frustumCulled = false, n.renderOrder = 1, n.bind(a.skeleton, new THREE.Matrix4()), a.object.add(n);
+  }
+  console.info(`${own.species} level ${lod}: ${l.triangles} triangles`);
+  return a;
+};
 const draw = async (i: number, cell: (typeof spec.cells)[number]): Promise<void> => {
   await load(cell.animal.species);
   // (what its kin's file brings: `lion-crown` on a tiger)
   for (const w of Object.values(cell.animal.wear ?? {})) { const kin = (typeof w === 'string' ? w : w.id).split('-')[0]; if (files[`../src/animals/species/${kin}.ts`]) await load(kin); }
-  const key = JSON.stringify(cell.animal), t0 = performance.now(), a = made.get(key) ?? new Animal(cell.animal);
+  const key = JSON.stringify(cell.animal), t0 = performance.now(), a = made.get(key) ?? levelled(cell.animal as any);
   if (!made.has(key)) (made.set(key, a), (log[key] = Math.round(performance.now() - t0)));
   const scene = new THREE.Scene(), key1 = new THREE.DirectionalLight(0xffffff, 1.15), rim = new THREE.DirectionalLight(0xdfe8ff, 0.5);
   scene.background = new THREE.Color(spec.bg ?? '#aab3bd');

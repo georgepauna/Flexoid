@@ -451,6 +451,8 @@ struct Pose {
   std::vector<Placed> things;
   /** The props it has: a mesh of `Props::levels` each, by the same name. */
   std::vector<Placed> props;
+  /** Of an animal: the places on it to hang something on or to bring something to, by name ("mouth", "neck", "saddle"), +Y out of the body and +Z ahead. */
+  std::vector<Placed> places;
   /**
    * Where each hand has what it holds, the left one's twelve numbers and then the right one's: three rows of four, from the
    * space of the thing to the figure's. Of an empty hand, where it would have a handle. A thing for a hand has its origin where
@@ -621,6 +623,118 @@ class Figure {
   Inside& inside() const;
 };
 
+// ---- animals -----------------------------------------------------------------------------------------------------------
+//
+// An animal is made as a person is, from a few words of JSON, and what is made of it is a `Person` as well: `flexoid_view.h`
+// draws the two alike. What moves is an `Animal` in place of a `Figure`:
+//
+//   const auto ram = flexoid::makeAnimal(R"({"species": "sheep", "wear": {"neck": "bell"}})");
+//   const auto one = flexoid::Animal::make(ram->kept);
+//   one->play("Attack");
+//   for (const flexoid::Mark& m : *one->update(1 / 60.0)) if (m.kind == "butt") …;
+//   const auto pose = one->pose();                                 // bones, eye, hips, places
+
+/** What may be set from one number to another: how long a neck is. */
+struct SliderOf {
+  std::string name;
+  std::string label;
+  double min = 0;
+  double max = 0;
+  /** What it is where neither the breed nor the configuration says it. */
+  double usual = 1;
+};
+/** What may be one of several: its ears "up" or "floppy". The first is what it is where nobody says. */
+struct ChoiceOf {
+  std::string name;
+  std::string label;
+  std::vector<std::string> values;
+};
+/** A kind of animal, and all there is to say of one in its configuration: `{"species", "breed", "size", "body": {slider: number}, "options": {choice: value}, "pattern", "colors": {name: "#rrggbb"}, "wear": {slot: id}, "worn": 0 to 3, "seed", "style"}`. */
+struct AnimalOf {
+  std::string species;
+  std::string label;
+  std::string about;
+  /** Where it belongs: "farm", "forest", "water" … */
+  std::string group;
+  /** The first is the usual one. */
+  std::vector<std::string> breeds;
+  std::vector<SliderOf> sliders;
+  std::vector<ChoiceOf> options;
+  std::vector<std::string> patterns;
+  /** The names of its colours. */
+  std::vector<std::string> colors;
+  /** What it can play; a breed may have some of its own besides. */
+  std::vector<std::string> clips;
+};
+Answer<std::vector<AnimalOf>> animals();
+
+/**
+ * All of an animal in one call, from its configuration as JSON. Of `Making` it takes `levels`, `atlas` (256 at the least) and `clips`: those
+ * that are kept with it, and an `Animal` can play no others; where none is named, every one it has, one to three megabytes.
+ * It has 8,000, 4,000 and 2,000 triangles at levels 1, 2 and 3, and a quarter of that where it is less than half a metre high.
+ * Its faces, hands and things are nothing, and `Person::hand` and `Person::body` say nothing of it.
+ */
+Answer<Person> makeAnimal(const std::string& config, const Making& how = {});
+
+/** How an animal plays a clip. */
+struct AnimalPlaying {
+  /** Seconds in which it takes over from what plays: 0.25, unless given. */
+  std::optional<double> fade;
+  /** Whether it goes round; as the clip says, unless given. */
+  std::optional<bool> loop;
+  std::optional<double> speed;
+  /** Seconds into it at which it begins. */
+  std::optional<double> at;
+  /** Whether a clip that ends in another (`ClipOf::into`: it lies down, and lies) goes on into that by itself, where that was kept too; true, unless given. */
+  std::optional<bool> goOn;
+};
+
+/**
+ * An animal that moves. Any number of the same can be made from one `Person::kept`, and they share their clips: the first
+ * takes some milliseconds, the next a fraction of one. As with a `Figure`: it belongs to the thread that makes it, and a copy
+ * is the same animal again.
+ */
+class Animal {
+ public:
+  /** `kept`: what `makeAnimal` gave with it. */
+  static Answer<Animal> make(const std::vector<uint8_t>& kept);
+  Animal() = default;
+  explicit operator bool() const { return in != nullptr; }
+
+  /** What was kept for it to play: name, `group`, `label`, `seconds`, `loop`, `speed` and `heading` for this very animal, `marks` (without a bone) and `into`. The rest says nothing. */
+  Answer<std::vector<ClipOf>> clips() const;
+  /** Its bones by name, in the order of `Pose::bones`. They are other ones for other species. */
+  Answer<std::vector<std::string>> bones() const;
+
+  /** Play a clip in place of the one before; how many seconds it takes. */
+  Answer<double> play(const std::string& clip, const AnimalPlaying& how = {}) const;
+  /** The clip that plays, which may be one that it went on into; empty for none. */
+  Answer<std::string> playing() const;
+  /** How many seconds into its clip it is. */
+  Answer<double> time() const;
+  /** The clip that plays goes on at another speed from where it is; 0 has it stand still. Whether one plays. */
+  Answer<bool> pace(double speed) const;
+  /** Everything stops, and it stands as it was made. */
+  Answer<bool> stop() const;
+
+  /**
+   * Look at a point in its own space, with its eyes, its head and its neck, over whatever plays and until it is told otherwise: a
+   * long neck comes round 100 degrees, one that has none turns its head by 35. What is behind it is let go of.
+   */
+  Answer<bool> watch(const std::array<double, 3>& at) const;
+  Answer<bool> watchOff() const;
+
+  /** So many seconds further: once a frame. The marks of its clip that were passed on the way are given back. */
+  Answer<std::vector<Mark>> update(double dt) const;
+  /** As it stands now: `Pose::bones`, `eye`, `hips` (its first bone) and `places`. */
+  Answer<Pose> pose() const;
+
+ private:
+  struct Inside;
+  std::shared_ptr<Inside> in;
+  Inside& inside() const;
+};
+
 // ---- as JSON -----------------------------------------------------------------------------------------------------------
 
 /**
@@ -652,6 +766,10 @@ std::string json(const Gone& o);
 std::string json(const Mark& o);
 std::string json(const Placed& o);
 std::string json(const Pose& o);
+std::string json(const SliderOf& o);
+std::string json(const ChoiceOf& o);
+std::string json(const AnimalOf& o);
+std::string json(const AnimalPlaying& o);
 bool read(const std::string& text, Making& o);
 bool read(const std::string& text, Shapes& o);
 bool read(const std::string& text, Piece& o);
@@ -674,6 +792,10 @@ bool read(const std::string& text, Gesturing& o);
 bool read(const std::string& text, Mark& o);
 bool read(const std::string& text, Placed& o);
 bool read(const std::string& text, Pose& o);
+bool read(const std::string& text, SliderOf& o);
+bool read(const std::string& text, ChoiceOf& o);
+bool read(const std::string& text, AnimalOf& o);
+bool read(const std::string& text, AnimalPlaying& o);
 
 // ---- the library itself ------------------------------------------------------------------------------------------------
 

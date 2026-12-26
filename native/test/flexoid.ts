@@ -28,6 +28,11 @@ import { PRESETS } from '../../src/presets';
 import { cordParts, getProp, listProps, type PropId, propPart } from '../../src/props';
 import type { PropCord } from '../../src/props/base';
 import { randomConfig } from '../../src/random';
+import { clipTable, coatStyle } from '../../src/animals/Animal';
+import '../../src/animals';
+import { AnimalFigure, animalData, packAnimal, unpackAnimal } from '../../src/animals/figure';
+import { animalLevels } from '../../src/animals/game';
+import { type AnimalConfig, listSpecies } from '../../src/animals/types';
 import { reachOf } from '../../src/reach';
 import { resolveStyle, STYLE_NAMES, type StyleName, surfaceKind } from '../../src/style';
 import { OPEN, type Piece, roped, tight } from './tight';
@@ -457,6 +462,8 @@ export interface Pose {
   things: Placed[];
   /** The props it has: a mesh of `Props.levels` each, by the same name. */
   props: Placed[];
+  /** Of an animal: the places on it to hang something on or to bring something to, by name. */
+  places?: Placed[];
   /** Where each hand has what it holds, or would have a handle: the left one's three rows of four, then the right one's. */
   grips: Float32Array;
   /** Between its eyes. */
@@ -836,5 +843,102 @@ export class Figure {
     const eye: Pose['eye'] = [_v.x, _v.y, _v.z];
     _v.setFromMatrixPosition(who.bones.Hips.matrixWorld);
     return { bones: all, face, things, props, grips, eye, hips: [_v.x, _v.y, _v.z], stands: [on('LeftFoot'), on('RightFoot')] };
+  }
+}
+
+// ---- animals ---------------------------------------------------------------------
+
+/** A kind of animal, and all there is to say of one in its configuration. */
+export interface AnimalOf {
+  species: string;
+  label: string;
+  about: string;
+  group: string;
+  breeds: string[];
+  sliders: { name: string; label: string; min: number; max: number; usual: number }[];
+  options: { name: string; label: string; values: string[] }[];
+  patterns: string[];
+  colors: string[];
+  clips: string[];
+}
+export function animals(): AnimalOf[] {
+  return listSpecies().map((s) => ({
+    species: s.id, label: s.label, about: s.about, group: s.group, breeds: Object.keys(s.breeds),
+    sliders: Object.entries(s.sliders).map(([name, x]) => ({ name, label: x.label, min: x.min, max: x.max, usual: x.def ?? 1 })), options: Object.entries(s.options ?? {}).map(([name, x]) => ({ name, label: x.label, values: x.values })),
+    patterns: s.patterns ?? [], colors: Object.keys(s.colors), clips: Object.keys(clipTable(s)),
+  }));
+}
+
+/** All of an animal in one call, from its configuration as JSON. Of `Making` it takes `levels`, `atlas` (256 at the least) and `clips`. */
+export function makeAnimal(config: string, how: Making = {}): Person {
+  const c = JSON.parse(config) as AnimalConfig;
+  if (typeof c?.species !== 'string') throw new Error('An animal is an object with its species: { "species": "sheep" }');
+  if (how.atlas !== undefined && how.atlas < 256) throw new Error(`the picture of an animal is 256 pixels a side at the least, not ${how.atlas}`);
+  const { levels, animal } = animalLevels(c, optionsOf(how).map((o) => o.lod!), how.atlas ?? 0), data = animalData(animal, how.clips, c);
+  return {
+    config: JSON.stringify(data.config), height: data.height, reach: data.reach, hand: 1, body: 1, surface: surfaceKind(coatStyle(data.config.style).surface),
+    levels: levels.map((l) => ({
+      level: l.lod, triangles: l.triangles, pieces: [tight(l.opaque, 'body', []), ...(l.glass ? [tight(l.glass, 'glass', [])] : [])], things: [],
+      atlas: l.atlas, side: l.side, blocks: true, made: l.made ?? undefined, glow: l.glow ?? undefined, small: l.small, faceted: false,
+    })),
+    kept: packAnimal(data),
+  };
+}
+
+/** How an animal plays a clip. */
+export interface AnimalPlaying { fade?: number; loop?: boolean; speed?: number; at?: number; goOn?: boolean }
+
+/** An animal that moves. */
+export class Animal {
+  private who: AnimalFigure;
+  constructor(kept: Uint8Array) {
+    this.who = new AnimalFigure(unpackAnimal(kept));
+  }
+  /** What was kept for it to play. */
+  clips(): ClipOf[] {
+    return this.who.data.clips.map((c) => ({
+      name: c.name, group: c.kind, label: c.label, seconds: c.duration, loop: c.loop, speed: Math.abs(c.speed), heading: c.speed < 0 ? 180 : 0, travels: c.speed !== 0 ? c.duration : 0, turn: 0,
+      marks: Object.entries(c.marks).map(([kind, at]) => ({ kind, bone: '', at })).sort((a, b) => a.at - b.at), from: '', into: c.into ?? '', holds: false, ends: [0, 0, 0], loopFrom: 0, loopTo: 0,
+      blow: { by: '', at: 0, free: 0, reach: 0, arc: 0 }, with: [], gesture: '', aims: '', hands: [], props: [],
+    })) as unknown as ClipOf[];
+  }
+  bones(): string[] {
+    return [...this.who.data.names];
+  }
+  play(clip: string, how: AnimalPlaying = {}): number {
+    return this.who.play(clip, how).getClip().duration;
+  }
+  playing(): string {
+    return this.who.current ?? '';
+  }
+  time(): number {
+    return this.who.time;
+  }
+  pace(speed: number): boolean {
+    if (!(speed >= 0 && Number.isFinite(speed))) throw new Error('a clip goes on at a speed of 0 or more');
+    return this.who.pace(speed);
+  }
+  stop(): void {
+    this.who.stop();
+  }
+  watch(at: [number, number, number]): void {
+    if (!at.every(Number.isFinite)) throw new Error('a point is three numbers, in metres');
+    this.who.watched = new Vector3(...at);
+  }
+  watchOff(): void {
+    this.who.watched = null;
+  }
+  update(dt: number): Mark[] {
+    return this.who.update(dt).map((m) => ({ kind: m.kind, bone: '', clip: m.clip, at: m.at }));
+  }
+  pose(): Pose {
+    const { who } = this, { skeleton } = who, all = new Float32Array(skeleton.bones.length * 12);
+    who.object.updateMatrixWorld(true);
+    for (let i = 0; i < skeleton.bones.length; i++) rows(_m.multiplyMatrices(skeleton.bones[i].matrixWorld, skeleton.boneInverses[i]).elements, all, i * 12);
+    const places = Object.entries(who.places).map(([id, o]) => { const at = new Float32Array(12); rows(o.matrixWorld.elements, at, 0); return { id, shown: true, at, shapes: new Float32Array(0) }; });
+    who.eye(_v);
+    const eye: Pose['eye'] = [_v.x, _v.y, _v.z];
+    _v.setFromMatrixPosition(skeleton.bones[0].matrixWorld);
+    return { bones: all, face: new Float32Array(0), things: [], props: [], places, grips: new Float32Array(0), eye, hips: [_v.x, _v.y, _v.z], stands: [false, false] };
   }
 }
