@@ -291,7 +291,8 @@ describe('the faceted look', () => {
     };
     for (const x of [-0.008, -0.004, 0.0007, 0.004, 0.008]) expect([depth(x, 1) > 0.02, depth(x, 0) < 0.012], `at ${x}: ${depth(x, 1)}, ${depth(x, 0)}`).toEqual([true, true]);
   });
-  // (a knight takes seconds to build: each is built once for the three tests below, and none of them builds all)
+  // (a knight takes seconds to build: each is built once for the three tests below. The runner may give the third a program
+  // of its own, where it has to build all four itself: hence its longer time)
   const knights: GameData[] = [], knight = (lod: 0 | 1 | 2 | 3): GameData => (knights[lod] ??= bake('Knight', { lod, face: lod < 2 }));
   for (const lods of [[0, 1], [2, 3]] as const) it(`gives a game a build of about one corner to a triangle, at levels ${lods.join(' and ')}`, () => {
     for (const lod of lods) {
@@ -310,7 +311,7 @@ describe('the faceted look', () => {
     expect(again.faceted).toBe(true);
     expect(again.opaque).toEqual(far.opaque);
     expect(packGame(bake('Knight', { lod: 2, face: false }))).toEqual(packGame(far));
-  });
+  }, 240_000);
 
   it('has everything that is worn in it, for people drawn by chance', () => {
     for (const seed of [3, 14, 159]) {
