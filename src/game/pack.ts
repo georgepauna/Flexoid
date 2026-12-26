@@ -33,8 +33,13 @@ export function clipData(clip: AnimationClip, mirror = !!clip.userData?.mirrored
   return { name: clip.name, mirror, duration: clip.duration, tracks: clip.tracks.map((t) => t.name), keys: clip.tracks.map((t) => t.times.length), times: join((t) => t.times), values: join((t) => t.values), info: clip.userData ?? {} };
 }
 
-/** The clip of such arrays: its tracks are views into them, not copies. */
+/** The clips that were made of arrays, for as long as those are there. */
+const made = new WeakMap<ClipData, AnimationClip>();
+
+/** The clip of such arrays: its tracks are views into them, not copies, and it is one and the same however often it is asked for, so that everybody made of one build plays the one clip. */
 export function clipOf(d: ClipData): AnimationClip {
+  const had = made.get(d);
+  if (had) return had;
   let at = 0, to = 0;
   const tracks = d.tracks.map((name, i) => {
     const n = d.keys[i], size = sizeOf(name);
@@ -46,6 +51,7 @@ export function clipOf(d: ClipData): AnimationClip {
   });
   const clip = new AnimationClip(d.name, d.duration, tracks);
   clip.userData = d.info;
+  made.set(d, clip);
   return clip;
 }
 

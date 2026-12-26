@@ -123,7 +123,7 @@ void Flexoid::configure(const FlexoidConfig& config) {
   applyParts(config.parts);
 }
 
-GameData Flexoid::gameData(const FlexoidConfig& config, const List<game::GameOptions>& game, Opt<int> faceResolution, const Out& out, const List<Str>& clips) {
+GameData Flexoid::gameData(const FlexoidConfig& config, const List<game::GameOptions>& game, Opt<int> faceResolution, const Out& out, const List<ClipWish>& clips) {
   // 'all': every thing the outfit keeps as an object of its own, as a game that has them drawn and put away wants them
   Flexoid f(config, {.faceResolution = faceResolution, .game = game.empty() ? List<game::GameOptions>(1) : game, .out = out.all ? List<CarryId>() : out.ids}, out.all ? For::kept : For::data);
   if (out.all) {
@@ -141,7 +141,7 @@ GameData Flexoid::gameData(const FlexoidConfig& config, const List<game::GameOpt
   if (!clips.empty()) data.clips = f.clipData(clips);
   return data;
 }
-GameData Flexoid::gameData(const FlexoidConfig& config, const game::GameOptions& game, Opt<int> faceResolution, const Out& out, const List<Str>& clips) {
+GameData Flexoid::gameData(const FlexoidConfig& config, const game::GameOptions& game, Opt<int> faceResolution, const Out& out, const List<ClipWish>& clips) {
   return gameData(config, List<game::GameOptions>{game}, faceResolution, out, clips);
 }
 

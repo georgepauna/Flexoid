@@ -16,6 +16,8 @@
 #include "tight.h"
 #include "userdata.h"
 
+#include <mutex>
+
 namespace fx {
 /** Has every leaf bring its things, in the order of leaves.txt: written as the library is built (CMakeLists.txt, port.py). */
 void bringAll();
@@ -119,10 +121,18 @@ void known(const std::string& clip) {
   if (!fx::anim::CLIP_INFO().has(clip)) throw Refused("there is no clip \"" + clip + "\"");
 }
 
+/** The clips that are to be baked with a person: each the way round they play it, or both. */
+fx::List<fx::ClipWish> wishesOf(const Making& how) {
+  fx::List<fx::ClipWish> all;
+  for (const std::string& clip : how.clips) if (known(clip); !fx::includes(how.bothWays, clip)) all.push_back(clip);
+  for (const std::string& clip : how.bothWays) known(clip), all.push_back({clip, false}), all.push_back({clip, true});
+  return all;
+}
+
 Person madeOf(const std::string& config, const Making& how) {
-  for (const std::string& clip : how.clips) known(clip);
+  const auto clips = wishesOf(how);
   const fx::List<GameOptions> wanted = optionsOf(how);
-  const auto data = std::make_shared<GameData>(fx::Flexoid::gameData(fx::configOf(config), wanted, {}, how.things.value_or(true) ? fx::Flexoid::ALL_OUT : fx::Flexoid::Out{}, how.clips));
+  const auto data = std::make_shared<GameData>(fx::Flexoid::gameData(fx::configOf(config), wanted, {}, how.things.value_or(true) ? fx::Flexoid::ALL_OUT : fx::Flexoid::Out{}, clips));
   const fx::FlexoidConfig& whole = data->source->config;
   constexpr const char* SURFACES[] = {"real", "painted", "inked", "flat"};
   Person out;
@@ -492,12 +502,44 @@ Figure::Inside& Figure::inside() const {
   return *in;
 }
 
+namespace {
+/** Somebody as they were read from what was kept of them, and the bytes that was read from. */
+struct Read {
+  std::vector<uint8_t> from;
+  GameData data;
+};
+/**
+ * The person of these bytes: read once, for as long as a figure of theirs is there. The next figure is made of the same, and
+ * the clips kept with them are there once for all of them (`fx::game::clipOf`). The bytes are compared, all of them: that is
+ * a twentieth of a millisecond, and nobody is taken for somebody else.
+ */
+std::shared_ptr<const GameData> readOnce(const std::vector<uint8_t>& kept) {
+  static std::mutex lock;
+  static std::vector<std::weak_ptr<const Read>> there;
+  const auto same = [&]() -> std::shared_ptr<const Read> {
+    for (const auto& weak : there) if (auto one = weak.lock(); one && one->from == kept) return one;
+    return nullptr;
+  };
+  {
+    const std::lock_guard held(lock);
+    std::erase_if(there, [](const auto& weak) { return weak.expired(); });
+    if (const auto one = same()) return {one, &one->data};
+  }
+  const auto mine = std::make_shared<const Read>(Read{kept, fx::game::unpackGame(kept)});
+  const std::lock_guard held(lock);
+  // (another thread may have read them meanwhile)
+  if (const auto one = same()) return {one, &one->data};
+  there.push_back(mine);
+  return {mine, &mine->data};
+}
+}  // namespace
+
 Answer<Figure> Figure::make(const std::vector<uint8_t>& kept, double seed) {
   return asked([&] {
     Figure out;
     out.in = std::make_shared<Inside>();
     Inside& in = *out.in;
-    in.who = fx::Flexoid::fromGameData(std::make_shared<const GameData>(fx::game::unpackGame(kept)));
+    in.who = fx::Flexoid::fromGameData(readOnce(kept));
     in.who->seed = seed;
     in.round->add(in.who->object);
     in.who->onMark = [&in](const fx::anim::ClipMark& m, const Str& clip) { in.passed.push_back({m.kind, fx::boneName(m.bone), clip, m.t}); };
@@ -701,7 +743,7 @@ template <class T, class M> constexpr Field<T, M> field(std::string_view name, M
 
 /** The fields of a struct in their order. */
 template <class T> constexpr auto FIELDS = nullptr;
-template <> constexpr auto FIELDS<Making> = std::tuple(field("levels", &Making::levels, true), field("face", &Making::face), field("things", &Making::things), field("clips", &Making::clips, true), field("atlas", &Making::atlas));
+template <> constexpr auto FIELDS<Making> = std::tuple(field("levels", &Making::levels, true), field("face", &Making::face), field("things", &Making::things), field("clips", &Making::clips, true), field("bothWays", &Making::bothWays, true), field("atlas", &Making::atlas));
 template <> constexpr auto FIELDS<Shapes> = std::tuple(field("of", &Shapes::of), field("at", &Shapes::at), field("step", &Shapes::step), field("turns", &Shapes::turns), field("turn", &Shapes::turn), field("turnStep", &Shapes::turnStep), field("tints", &Shapes::tints), field("tint", &Shapes::tint), field("tintStep", &Shapes::tintStep));
 template <> constexpr auto FIELDS<Piece> = std::tuple(field("kind", &Piece::kind), field("vertices", &Piece::vertices), field("min", &Piece::min), field("step", &Piece::step), field("max", &Piece::max), field("at", &Piece::at), field("look", &Piece::look), field("atlasMin", &Piece::atlasMin), field("atlasStep", &Piece::atlasStep), field("index", &Piece::index), field("shapes", &Piece::shapes));
 template <> constexpr auto FIELDS<Thing> = std::tuple(field("id", &Thing::id), field("piece", &Thing::piece));

@@ -28,7 +28,7 @@ void Flexoid::settleWorn() { if (!hung.empty()) leftOut("Flexoid::settleWorn"); 
 List<Object3D*> Flexoid::corded() { leftOut("Flexoid::corded"); }
 Opt<Figure::Known> Flexoid::known(Object3D*) { leftOut("Flexoid::known"); }
 List<Str> Flexoid::animations() { leftOut("Flexoid::animations"); }
-List<game::ClipData> Flexoid::clipData(const List<Str>&) { leftOut("Flexoid::clipData"); }
+List<game::ClipData> Flexoid::clipData(const List<ClipWish>&) { leftOut("Flexoid::clipData"); }
 
 namespace test {
 List<Job> area_animals() { leftOut("animals"); }

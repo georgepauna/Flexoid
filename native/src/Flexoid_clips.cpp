@@ -74,10 +74,10 @@ ClipPtr Flexoid::getClip(const Str& name, Opt<bool> asked) {
   return clip;
 }
 
-List<game::ClipData> Flexoid::clipData(const List<Str>& names) {
+List<game::ClipData> Flexoid::clipData(const List<ClipWish>& names) {
   List<game::ClipData> all;
-  for (const Str& name : names) {
-    const bool mirror = mirrors(name);
+  for (const auto& [name, way] : names) {
+    const bool mirror = way ? *way : mirrors(name);
     all.push_back(game::clipData(*getClip(name, mirror), mirror));
   }
   return all;

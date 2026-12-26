@@ -15,6 +15,17 @@ struct Hash {
   template <class T> Hash& of(const std::vector<T>& a) { const unsigned char* b = (const unsigned char*)a.data(); for (size_t i = 0; i < a.size() * sizeof(T); i++) h = (h ^ b[i]) * 16777619u; return *this; }
 };
 template <class T> static std::string mark(const std::vector<T>& a) { char s[12]; std::snprintf(s, sizeof s, "%08x", Hash().of(a).h); return s; }
+// What is kept, by what is in it: the entries of its text (the first 12 bytes say how long that is) in the order of the alphabet, as the two sides do not write the names of a clip's notes in the same order; then its numbers.
+static std::string kept(const std::vector<uint8_t>& a) {
+  uint32_t n;
+  std::memcpy(&n, a.data() + 8, 4);
+  std::vector<std::string> text(1);
+  for (size_t i = 12; i < 12 + size_t(n); i++) if (std::strchr(",{}[]", a[i])) text.emplace_back(); else text.back() += char(a[i]);
+  std::sort(text.begin(), text.end());
+  std::vector<char> all;
+  for (const std::string& s : text) { if (&s != &text[0]) all.push_back('\n'); all.insert(all.end(), s.begin(), s.end()); }
+  return mark(all) + " " + mark(std::vector<uint8_t>(a.begin() + 12 + n, a.end()));
+}
 static std::string marked(Piece& p) {
   std::string m = p.kind + " " + mark(p.at) + " " + mark(p.look) + " " + mark(p.index);
   if (p.shapes) m += " " + mark(p.shapes->at) + " " + mark(p.shapes->turn) + " " + mark(p.shapes->tint), p.shapes->at.clear(), p.shapes->turn.clear(), p.shapes->tint.clear();
@@ -31,7 +42,7 @@ static void show(std::vector<Level>& levels) {
 }
 static void show(Person& p) {
   show(p.levels);
-  std::printf("kept %s\n", mark(p.kept).c_str());
+  std::printf("kept %s\n", kept(p.kept).c_str());
   p.kept.clear();
   std::printf("%s\n", json(p).c_str());
 }
@@ -42,7 +53,7 @@ static std::string marked(std::vector<Placed>& all) {
 }
 static void show(Props& p) {
   show(p.levels);
-  std::printf("kept %s %s\n", mark(p.kept).c_str(), marked(p.lying).c_str());
+  std::printf("kept %s %s\n", kept(p.kept).c_str(), marked(p.lying).c_str());
   p.kept.clear();
   std::printf("%s\n", json(p).c_str());
 }
@@ -86,6 +97,26 @@ static int speed() {
   t = Clock::now();
   for (int i = 0; i < 100; i++) crowd.push_back(*Figure::make(last.kept, i));
   std::printf("100 figures of one: %.1f ms each\n", since(t) / 100);
+  // somebody with as much as a player has: the first figure of them, the next seven, and a gesture for the left hand
+  Making much;
+  much.levels = {3}, much.bothWays = {"Point", "Throw"};
+  much.clips = {"Idle", "Walk", "Run", "Sprint", "TurnLeft", "TurnRight", "Attack", "Guard", "Slash", "Stab", "Block", "Parry", "Hit", "HitHead", "HitGut", "HitBehind", "HitSide", "KnockedBack", "Knockdown", "Fallen", "GetUp", "Die", "Dodge", "DodgeRoll", "Drink", "PickUp", "Interact", "Cheer", "Jump", "Land", "Climb", "Sneak", "DrawSword", "SheatheSword", "Talk"};
+  const auto player = make(*preset("Knight"), much);
+  if (!player) return std::printf("%s\n", player.why.c_str()), 1;
+  std::vector<Figure> team;
+  t = Clock::now();
+  team.push_back(*Figure::make(player->kept, 0));
+  const double first = since(t);
+  t = Clock::now();
+  for (int i = 1; i < 8; i++) team.push_back(*Figure::make(player->kept, i));
+  std::printf("with %zu clips kept and two both ways round, %.0f KB: the first figure %.2f ms, the next seven %.2f ms each\n", much.clips.size(), player->kept.size() / 1024.0, first, since(t) / 7);
+  Gesturing left;
+  left.mirror = true;
+  for (int i = 6; i < 8; i++) for (const char* which : {"new", "again"}) {
+    t = Clock::now();
+    team[i].gesture("Point", left), team[i].update(1 / 60.0);
+    std::printf("a gesture the other way round, %s: %.2f ms\n", which, since(t));
+  }
   t = Clock::now();
   crowd[0].play("Run");
   std::printf("a clip that was not baked with it: %.1f ms\n", since(t));
@@ -123,7 +154,7 @@ int main(int argc, char** argv) {
   Chance classical;
   classical.world = "classical";
   Making plain, armed, far, still;
-  armed.levels = {0, 2}, armed.clips = {"Walk"}, armed.atlas = 512;
+  armed.levels = {0, 2}, armed.clips = {"Walk"}, armed.bothWays = {"Wave", "Throw"}, armed.atlas = 512;
   far.levels = {3}, far.things = false;
   still.levels = {2}, still.face = false;
   const struct { const char* name; std::string config; Making how; } asked[] = {
@@ -193,5 +224,14 @@ int main(int argc, char** argv) {
     for (const char* place : {"hipL", "hipR", "thighR", "chest"}) said(f.putBack("R", place)), step(10);
     said(f.take("board", "R")), said(f.take("hipL", "L")), step(10), said(f.open("R")), said(f.open("L")), step(10);
     f.stop(), step(10);
+    // and the next one of the same person, who has what the first one read
+    const auto next = Figure::make(kept, 6);
+    if (!next) { std::printf("refused: %s\n", next.why.c_str()); continue; }
+    const Figure& g = *next;
+    const auto on = [&](int n) { for (int i = 0; i < n; i++) g.update(1 / 30.0); show(*g.pose()); };
+    Gesturing left;
+    Playing other;
+    left.mirror = other.mirror = true;
+    said(g.play("Walk")), on(5), said(g.gesture("Wave", left)), on(10), said(g.play("Throw", other)), on(10);
   }
 }

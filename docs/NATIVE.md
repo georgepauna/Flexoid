@@ -225,7 +225,7 @@ How long it takes (`Knight`, one thread, milliseconds, on a PC's fast cores the 
 
 So the C++ makes a person three to four times as fast as Node, and moves a crowd seven times as fast; and as many people at once as there are threads. (Windows puts a program without a window on the slow cores, where all of it takes half as long again: measure with the program held to the fast ones.)
 
-A `Figure` is cheap enough to make in the frame it is wanted in, and a clip that was not baked with it to bake there.
+A `Figure` is cheap enough to make in the frame it is wanted in, and a clip that was not baked with it to bake there on a PC; on a handheld such a bake is ten milliseconds and more, so a game names what it plays (`Making::clips`), and in `Making::bothWays` what it plays with `mirror` or in the left hand: the other way round is a clip of its own. The first figure of a person reads all of that (3.4 ms with 35 clips, 1.2 MB); while it is there, each further one made of the same `kept`, on whichever thread, has what was read and the clips themselves, and takes 0.35 ms.
 
 **A game's own parts** are written in C++ as the library's are (`native/src/parts/types.h`, `registerPart`), against its own headers.
 

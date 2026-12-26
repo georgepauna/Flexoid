@@ -4,6 +4,7 @@
 #include "../config.h"
 
 namespace fx::anim { struct ClipData; }  // anim/clips.h
+namespace fx { struct AnimationClip; }  // three/mixer.h
 
 namespace fx::game {
 
@@ -11,6 +12,14 @@ namespace fx::game {
  * A game build that is made: what it is made with and what it holds. How it is made is `bake.h`. (What the TypeScript
  * makes of it for three.js, meshes with materials and textures, has no place here: a renderer takes the arrays.)
  */
+
+/** The clip that was made of its arrays, for as long as those are there: a copy of the arrays begins without one. */
+struct MadeClip {
+  std::shared_ptr<AnimationClip> clip;
+  MadeClip() = default;
+  MadeClip(const MadeClip&) {}
+  MadeClip& operator=(const MadeClip&) { return clip = nullptr, *this; }
+};
 
 /**
  * A baked clip as plain arrays, to keep with the build of the character it was baked for (`GameData.clips`): its name,
@@ -27,6 +36,7 @@ struct ClipData {
   List<int> keys;
   Floats times, values;
   std::shared_ptr<anim::ClipData> info;
+  mutable MadeClip made;
 };
 
 /** Which of the lines that parts draw on their surfaces are kept as geometry: none, a check, laces and stitches, or those and the seams and folds of the ink channel as well. In JSON `false`, `true` and `"ink"`. */

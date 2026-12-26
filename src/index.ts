@@ -1,6 +1,6 @@
 export { Flexoid } from './Flexoid';
 export type { Figure, StartOptions } from './figure';
-export type { PlayOptions, BuildWorker, ClipProp, MixPart } from './Flexoid';
+export type { PlayOptions, BuildWorker, ClipProp, ClipWish, MixPart } from './Flexoid';
 export type { FlexoidConfig, PartSelection, Palette, Condition } from './config';
 export { DEFAULT_PALETTE, SKIN_TONES, HAIR_TONES, SKIN_TONE_NAMES, HAIR_TONE_NAMES, CONDITIONS, CONDITION_ABOUT } from './config';
 export { BODY_PARAMS, DEFAULT_BODY, resolveBody, sliderRange } from './core/params';

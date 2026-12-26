@@ -80,6 +80,9 @@ interface Mixed {
   rate: number;
 }
 
+/** A clip to be kept with a build (`Flexoid.gameData`): by its name alone the way round the character plays it, or the way that is said. */
+export type ClipWish = ClipName | { clip: ClipName; mirror: boolean };
+
 export interface PlayOptions extends StartOptions {
   /** The clip the other way round, left for right. Default: as the character is (a left-hander's handed clips are). */
   mirror?: boolean;
@@ -270,9 +273,9 @@ export class Flexoid extends Figure<ClipName> {
    *
    * `game` as a list of options makes one build for each: the first is what comes back, with the others on it
    * (`further`), each the very build it would be alone. `clips` keeps the named clips with it as this character
-   * plays them (`GameData.clips`), so that one made from the build has them without baking. `packGame` takes all of it.
+   * plays them (`GameData.clips`), or the way round that is said (`{ clip: 'Point', mirror: true }`), so that one made from the build has them without baking. `packGame` takes all of it.
    */
-  static gameData(config: FlexoidConfig, game: GameOptions | GameOptions[] | boolean = true, faceResolution?: number, out: CarryId[] | 'all' = [], clips: ClipName[] = []): GameData {
+  static gameData(config: FlexoidConfig, game: GameOptions | GameOptions[] | boolean = true, faceResolution?: number, out: CarryId[] | 'all' = [], clips: ClipWish[] = []): GameData {
     const f = new Flexoid(config, { game: game || true, faceResolution, out: out === 'all' ? [] : out });
     // 'all': every thing the outfit keeps as an object of its own, as a game that has them drawn and put away wants them
     if (out === 'all') f.thingsOut();
@@ -293,8 +296,8 @@ export class Flexoid extends Figure<ClipName> {
    * one that carries clips plays those as they were kept.
    *
    * `share: true` is for a crowd of few looks: every character made so of the same `data` (the same object) shows the
-   * same geometry, materials and texture, which are on the card once, however many there are. Skeleton, clips, face
-   * and things are each one's own. The last of them to be disposed of takes the meshes with it, and one that is
+   * same geometry, materials and texture, which are on the card once, however many there are. Skeleton, face and
+   * things are each one's own. (The clips kept with the build are one for all made of it, shared or not.) The last of them to be disposed of takes the meshes with it, and one that is
    * changed (`setPart`, `setColor`) gets a build of its own and leaves the others as they are. What is done to a
    * material or a colour buffer by hand is done to all of them.
    */
@@ -530,10 +533,13 @@ export class Flexoid extends Figure<ClipName> {
    * Clips as this character plays them, as plain arrays: to keep with its game build (`GameData.clips`; `Flexoid.gameData`
    * does it when given the names), so that a character made from the build has them without baking. Worth it for the
    * clips that are a body's own even where clips are shared (`clipsFrom`): one that sits, one that takes a thing from
-   * the body, one done at a table. Each is the way round this character plays it (`mirror`).
+   * the body, one done at a table. Each is the way round this character plays it (`mirror`), unless the wish says which.
    */
-  clipData(names: ClipName[]): ClipData[] {
-    return names.map((name) => ((mirror) => clipData(this.getClip(name, mirror), mirror))(this.mirrors(name)));
+  clipData(names: ClipWish[]): ClipData[] {
+    return names.map((wish) => {
+      const { clip, mirror = this.mirrors(clip) }: { clip: ClipName; mirror?: boolean } = typeof wish === 'string' ? { clip: wish } : wish;
+      return clipData(this.getClip(clip, mirror), mirror);
+    });
   }
   /** A clip that came with the build, while it is still of this body, of where this outfit keeps its things, of its walking aid and of what the work is done at. */
   private ownClip(name: ClipName, mirror: boolean): AnimationClip | null {

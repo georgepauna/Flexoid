@@ -1361,6 +1361,24 @@ describe('levels', () => {
     w.dispose();
   });
 
+  it('keeps a clip the way round that is asked for, and has everybody made of one build play the one clip', () => {
+    const data = Flexoid.gameData(config, { lod: 3 }, undefined, [], ['Wave', { clip: 'Wave', mirror: true }, { clip: 'Throw', mirror: true }]);
+    expect(data.clips!.map((c) => [c.name, c.mirror])).toEqual([['Wave', false], ['Wave', true], ['Throw', true]]);
+    const back = unpackGame(packGame(data)), [a, b] = [Flexoid.fromGameData(back), Flexoid.fromGameData(back)], direct = new Flexoid(config, { game: { lod: 3 } });
+    for (const [name, mirror] of [['Wave', false], ['Wave', true], ['Throw', true]] as const) {
+      expect(b.getClip(name, mirror), name).toBe(a.getClip(name, mirror));
+      expect(a.getClip(name, mirror).tracks.map((t) => [...t.times, ...t.values])).toEqual(direct.getClip(name, mirror).tracks.map((t) => [...t.times, ...t.values]));
+    }
+    // (what was not kept is each one's own)
+    expect(b.getClip('Throw', false)).not.toBe(a.getClip('Throw', false));
+    // one plays it and is gone: the other goes on as if there had been nobody
+    a.gesture('Wave', { mirror: true }), a.update(0.5), a.dispose();
+    b.gesture('Wave', { mirror: true }), direct.gesture('Wave', { mirror: true });
+    for (let i = 0; i < 20; i++) b.update(1 / 30), direct.update(1 / 30);
+    const turned = (f: Flexoid) => Object.values(f.bones).map((o) => o.quaternion.toArray());
+    expect(turned(b)).toEqual(turned(direct));
+  });
+
   it('plays the clips kept with its build as they were kept, for as long as they are its own', () => {
     const data = Flexoid.gameData({ ...config, leftHanded: true }, ladder[1], undefined, 'all', ['Sit', 'Write', 'DrawSword']);
     expect(data.clips!.map((c) => [c.name, c.mirror])).toEqual([['Sit', false], ['Write', true], ['DrawSword', true]]);

@@ -1,5 +1,7 @@
 #include "pack.h"
 
+#include <mutex>
+
 #include "../anim/clips.h"
 #include "../json.h"
 #include "props.h"
@@ -18,6 +20,9 @@ ClipData clipData(const AnimationClip& clip, Opt<bool> mirror) {
 }
 
 std::shared_ptr<AnimationClip> clipOf(const ClipData& d) {
+  static std::mutex lock;
+  const std::lock_guard held(lock);
+  if (d.made.clip) return d.made.clip;
   List<KeyframeTrack> tracks;
   auto times = d.times.begin(), values = d.values.begin();
   for (size_t i = 0; i < d.tracks.size(); i++) {
@@ -29,7 +34,7 @@ std::shared_ptr<AnimationClip> clipOf(const ClipData& d) {
   }
   auto clip = std::make_shared<AnimationClip>(d.name, d.duration, std::move(tracks));
   clip->userData = d.info;
-  return clip;
+  return d.made.clip = clip;
 }
 
 namespace {

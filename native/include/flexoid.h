@@ -54,6 +54,12 @@ struct Making {
   std::optional<bool> things;
   /** Clips that are baked with it, by name. A `Figure` bakes any other when it is first asked for it, which takes some milliseconds. */
   std::vector<std::string> clips;
+  /**
+   * Clips that are baked with it both ways round, by name, whether or not `clips` has them too: those a game plays with
+   * `Playing::mirror` or `Gesturing::mirror`, and those that go over to the other hand by themselves, as `Drink` does for
+   * whoever has the cup in the left one.
+   */
+  std::vector<std::string> bothWays;
   /** The largest side of a picture, in pixels, 32 at the least: a level whose own is larger is made with this. */
   std::optional<double> atlas;
 };
@@ -390,7 +396,8 @@ struct Pose {
 };
 
 /**
- * A figure that moves: its clips, its face, its hands. Any number of the same person can be made from one `Person::kept`.
+ * A figure that moves: its clips, its face, its hands. Any number of the same person can be made from one `Person::kept`:
+ * the first reads it, and while one of them is there, on whichever thread, the next has what was read and costs a fraction of it.
  *
  * It belongs to the thread that makes it and is asked there alone. It is a handle: a copy is the same figure again, and the
  * last one may be let go on any thread.

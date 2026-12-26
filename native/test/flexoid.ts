@@ -9,7 +9,7 @@ import { CONDITIONS, type Condition, type FlexoidConfig } from '../../src/config
 import { cordBones, cordOf } from '../../src/cord';
 import { BONE_NAMES } from '../../src/core/bones';
 import { FACE_NAMES, FACE_SHAPES, type FaceName } from '../../src/expression';
-import { type ClipProp, Flexoid } from '../../src/Flexoid';
+import { type ClipProp, type ClipWish, Flexoid } from '../../src/Flexoid';
 import type { GameArrays, GameData, GameOptions } from '../../src/game/data';
 import { packGame, unpackGame } from '../../src/game/pack';
 import { DRAW, packProps, type PropAsk, propHand, PropPack, propPackData, type PropPackData, unpackProps } from '../../src/game/props';
@@ -34,6 +34,8 @@ export interface Making {
   things?: boolean;
   /** Clips that are baked with it, by name. Any other is baked by the `Figure` when it is first asked for, which takes 5 to 30 ms. */
   clips?: string[];
+  /** Clips that are baked with it both ways round, by name, whether or not `clips` has them too: those a game plays with `mirror`, and those that go over to the other hand by themselves. */
+  bothWays?: string[];
   /** The largest side of a texture, in pixels: a level whose own is larger is made with this. */
   atlas?: number;
 }
@@ -106,9 +108,15 @@ function light(d: GameData): GameData {
   return { ...d, opaque: few(d.opaque), glass: null, face: d.face && few(d.face), atlas: none, made: null, glow: null, relief: undefined, stuff: undefined, things: d.things?.map((t) => ({ id: t.id, arrays: few(t.arrays) })), further: undefined };
 }
 
+/** The clips that are to be baked with a person: each the way round they play it, or both. */
+const clipsOf = ({ clips = [], bothWays = [] }: Making): ClipWish[] => {
+  for (const clip of [...clips, ...bothWays]) if (!(clip in CLIP_INFO)) throw new Error(`there is no clip "${clip}"`);
+  return [...(clips as ClipName[]).filter((c) => !bothWays.includes(c)), ...(bothWays as ClipName[]).flatMap((clip) => [{ clip, mirror: false }, { clip, mirror: true }])];
+};
+
 /** Everything of a figure in one call, from its configuration as JSON (`{}` is anybody). The same configuration gives the same figure wherever it is asked for, to the last bit. It takes seconds: call it on a thread of its own; as many are made at once as there are threads. */
 export function make(config: string, how: Making = {}): Person {
-  const asked = optionsOf(how), data = Flexoid.gameData(JSON.parse(config) as FlexoidConfig, asked, undefined, how.things === false ? [] : 'all', (how.clips ?? []) as ClipName[]);
+  const asked = optionsOf(how), data = Flexoid.gameData(JSON.parse(config) as FlexoidConfig, asked, undefined, how.things === false ? [] : 'all', clipsOf(how));
   const all = [data, ...(data.further ?? [])], whole = data.source!.config;
   // (measured on the first level, which is the finest)
   const shown = Flexoid.fromGameData(data);

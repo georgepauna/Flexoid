@@ -13,6 +13,11 @@ const mark = (...all: (ArrayBufferView | undefined)[]): string => {
   for (const a of all) if (a) for (const b of new Uint8Array(a.buffer, a.byteOffset, a.byteLength)) h = Math.imul(h ^ b, 16777619);
   return (h >>> 0).toString(16).padStart(8, '0');
 };
+/** What is kept, by what is in it: the entries of its text (the first 12 bytes say how long that is) in the order of the alphabet, as the two sides do not write the names of a clip's notes in the same order; then its numbers. */
+const kept = (a: Uint8Array): string => {
+  const n = new DataView(a.buffer, a.byteOffset).getUint32(8, true), text = Buffer.from(a.buffer, a.byteOffset + 12, n).toString('latin1').split(/[,{}[\]]/).sort();
+  return `${mark(Buffer.from(text.join('\n'), 'latin1'))} ${mark(a.subarray(12 + n))}`;
+};
 const none = { at: [], look: [], index: [] } as unknown as Partial<Piece>;
 const ofPiece = (p: Piece): string => {
   const s = p.shapes, m = `${mark(p.at)} ${mark(p.look)} ${mark(p.index)}${s ? ` ${mark(s.at)} ${mark(s.turn)} ${mark(s.tint)}` : ''}`;
@@ -29,10 +34,10 @@ const ofLevels = (levels: Level[]): string[] => {
   }
   return out;
 };
-const ofPerson = (p: Person): string[] => [...ofLevels(p.levels), `kept ${mark(p.kept)}`, JSON.stringify({ ...p, kept: [] })];
+const ofPerson = (p: Person): string[] => [...ofLevels(p.levels), `kept ${kept(p.kept)}`, JSON.stringify({ ...p, kept: [] })];
 const ofPlaced = (all: Placed[]): string => all.map((t) => `${mark(t.at)} ${mark(t.shapes)}`).join(' ');
 const bare = (all: Placed[]): object[] => all.map((t) => ({ ...t, at: [], shapes: [] }));
-const ofProps = (p: Props): string[] => [...ofLevels(p.levels), `kept ${mark(p.kept)} ${ofPlaced(p.lying)}`, JSON.stringify({ ...p, kept: [], lying: bare(p.lying) })];
+const ofProps = (p: Props): string[] => [...ofLevels(p.levels), `kept ${kept(p.kept)} ${ofPlaced(p.lying)}`, JSON.stringify({ ...p, kept: [], lying: bare(p.lying) })];
 const ofPose = (p: Pose): string => {
   const m = `${mark(p.bones)} ${mark(p.face)} ${ofPlaced(p.things)} ${ofPlaced(p.props)} ${mark(p.grips)}`;
   return `${m} ${JSON.stringify({ ...p, bones: [], face: [], grips: [], things: bare(p.things), props: bare(p.props) })}`;
@@ -54,6 +59,15 @@ function speed(): void {
   t = performance.now();
   const crowd = Array.from({ length: 100 }, (_, i) => new Figure(last.kept, i));
   console.log(`100 figures of one: ${(since() / 100).toFixed(1)} ms each`);
+  // somebody with as much as a player has: the first figure of them, the next seven, and a gesture for the left hand
+  const clips = ['Idle', 'Walk', 'Run', 'Sprint', 'TurnLeft', 'TurnRight', 'Attack', 'Guard', 'Slash', 'Stab', 'Block', 'Parry', 'Hit', 'HitHead', 'HitGut', 'HitBehind', 'HitSide', 'KnockedBack', 'Knockdown', 'Fallen', 'GetUp', 'Die', 'Dodge', 'DodgeRoll', 'Drink', 'PickUp', 'Interact', 'Cheer', 'Jump', 'Land', 'Climb', 'Sneak', 'DrawSword', 'SheatheSword', 'Talk'];
+  const player = make(preset('Knight')!, { levels: [3], clips, bothWays: ['Point', 'Throw'] }).kept, team: Figure[] = [];
+  t = performance.now(), team.push(new Figure(player, 0));
+  const first = since();
+  t = performance.now();
+  for (let i = 1; i < 8; i++) team.push(new Figure(player, i));
+  console.log(`with ${clips.length} clips kept and two both ways round, ${(player.length / 1024).toFixed(0)} KB: the first figure ${first.toFixed(2)} ms, the next seven ${(since() / 7).toFixed(2)} ms each`);
+  for (const f of team.slice(6)) for (const again of [false, true]) t = performance.now(), f.gesture('Point', { mirror: true }), f.update(1 / 60), console.log(`a gesture the other way round, ${again ? 'again' : 'new'}: ${since().toFixed(2)} ms`);
   t = performance.now(), crowd[0].play('Run');
   console.log(`a clip that was not baked with it: ${since().toFixed(1)} ms`);
   crowd.forEach((f, i) => f.play('Walk', { at: i * 0.01 }));
@@ -91,7 +105,7 @@ else if (two) {
   // one with armour, one with a gun at the hip and goggles, one by chance, and one far off without a face
   const asked: [string, string, Making][] = [
     ['Knight', preset('Knight'), {}],
-    ['armed', '{"parts":{"belt":"gunbelt","glasses":"goggles","hat":"none"},"body":{"height":1.62}}', { levels: [0, 2], clips: ['Walk'], atlas: 512 }],
+    ['armed', '{"parts":{"belt":"gunbelt","glasses":"goggles","hat":"none"},"body":{"height":1.62}}', { levels: [0, 2], clips: ['Walk'], bothWays: ['Wave', 'Throw'], atlas: 512 }],
     ['anyone', anyone(7, { world: 'classical' }), { levels: [3], things: false }],
     ['still', anyone(12), { levels: [2], face: false }],
   ];
@@ -129,5 +143,8 @@ else if (two) {
     for (const place of ['hipL', 'hipR', 'thighR', 'chest']) say(said(() => f.putBack('R', place))), step(10);
     say(said(() => f.take('board', 'R'))), say(said(() => f.take('hipL', 'L'))), step(10), say(said(() => f.open('R'))), say(said(() => f.open('L'))), step(10);
     f.stop(), step(10);
+    // and the next one of the same person, who has what the first one read
+    const g = new Figure(kept, 6), on = (n: number): void => { for (let i = 0; i < n; i++) g.update(1 / 30); say(`pose ${ofPose(g.pose())}`); };
+    say(said(() => g.play('Walk'))), on(5), say(said(() => g.gesture('Wave', { mirror: true }))), on(10), say(said(() => g.play('Throw', { mirror: true }))), on(10);
   }
 }

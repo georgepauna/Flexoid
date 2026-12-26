@@ -126,6 +126,14 @@ struct FlexoidOptions {
   std::shared_ptr<const game::GameData> data = {};
   bool share = false;
 };
+/** A clip to be kept with a build: by its name alone the way round the character plays it, or the way that is said. */
+struct ClipWish {
+  Str clip;
+  Opt<bool> mirror;
+  ClipWish(Str clip, Opt<bool> mirror = {}) : clip(std::move(clip)), mirror(mirror) {}
+  ClipWish(const char* clip) : clip(clip) {}
+};
+
 /** Which of the things an outfit keeps are to be objects of their own (`Flexoid::gameData`): those at these places, or all. */
 struct FlexoidOut {
   List<CarryId> ids = {};
@@ -171,10 +179,10 @@ class Flexoid : public Figure {
    *
    * `game` as a list of options makes one build for each: the first is what comes back, with the others on it
    * (`further`), each the very build it would be alone. `clips` keeps the named clips with it as this character
-   * plays them (`GameData.clips`), so that one made from the build has them without baking. `packGame` takes all of it.
+   * plays them (`GameData.clips`), or the way round that is said (`{"Point", true}`), so that one made from the build has them without baking. `packGame` takes all of it.
    */
-  static game::GameData gameData(const FlexoidConfig& config, const List<game::GameOptions>& game, Opt<int> faceResolution = {}, const Out& out = {}, const List<Str>& clips = {});
-  static game::GameData gameData(const FlexoidConfig& config, const game::GameOptions& game = {}, Opt<int> faceResolution = {}, const Out& out = {}, const List<Str>& clips = {});
+  static game::GameData gameData(const FlexoidConfig& config, const List<game::GameOptions>& game, Opt<int> faceResolution = {}, const Out& out = {}, const List<ClipWish>& clips = {});
+  static game::GameData gameData(const FlexoidConfig& config, const game::GameOptions& game = {}, Opt<int> faceResolution = {}, const Out& out = {}, const List<ClipWish>& clips = {});
 
   /**
    * A character from a game build that is already made, with nothing built: the build was kept (`packGame` makes
@@ -186,8 +194,8 @@ class Flexoid : public Figure {
    * one that carries clips plays those as they were kept.
    *
    * `share` is for a crowd of few looks: every character made so of the same `data` (the same object) shows the
-   * same geometry and materials, which are there once, however many there are. Skeleton, clips, face
-   * and things are each one's own. The last of them takes the meshes with it, and one that is
+   * same geometry and materials, which are there once, however many there are. Skeleton, face and
+   * things are each one's own. (The clips kept with the build are one for all made of it, shared or not.) The last of them takes the meshes with it, and one that is
    * changed (`setPart`, `setColor`) gets a build of its own and leaves the others as they are.
    */
   static std::unique_ptr<Flexoid> fromGameData(const std::shared_ptr<const game::GameData>& data, const ShownOptions& options = {});
@@ -282,7 +290,7 @@ class Flexoid : public Figure {
    * clips that are a body's own even where clips are shared (`clipsFrom`): one that sits, one that takes a thing from
    * the body, one done at a table. Each is the way round this character plays it (`mirror`).
    */
-  List<game::ClipData> clipData(const List<Str>& names);
+  List<game::ClipData> clipData(const List<ClipWish>& names);
   /**
    * Tell the character what a work clip is done at, where that is not what the clip was drawn at (`Workplace`): the
    * stove under the pot of `Stir` at 0.4 m, where the cook goes down on the haunches (`workAt("Stir", {{.height = 0.4}})`),

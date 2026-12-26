@@ -7,7 +7,7 @@ namespace fx::game {
 /** A clip as plain arrays; the way round it is, where nobody says, is what the clip says of itself. */
 ClipData clipData(const AnimationClip& clip, Opt<bool> mirror = {});
 
-/** The clip of such arrays. */
+/** The clip of such arrays: one and the same however often it is asked for, on whichever thread, so that everybody made of one build plays the one clip. Nothing changes a clip that is made. */
 std::shared_ptr<AnimationClip> clipOf(const ClipData& d);
 
 /**
