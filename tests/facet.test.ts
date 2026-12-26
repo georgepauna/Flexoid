@@ -272,20 +272,25 @@ describe('the faceted look', () => {
     };
     for (const x of [-0.008, -0.004, 0.0007, 0.004, 0.008]) expect([depth(x, 1) > 0.02, depth(x, 0) < 0.012], `at ${x}: ${depth(x, 1)}, ${depth(x, 0)}`).toEqual([true, true]);
   });
-  it('gives a game a build of about one corner to a triangle, each level a part of the one before', () => {
-    const all = ([0, 1, 2, 3] as const).map((lod) => bake('Knight', { lod, face: lod < 2 })), n = all.map((d) => d.stats.triangles);
-    for (const [lod, d] of all.entries()) {
+  // (a knight takes seconds to build: each is built once for the three tests below, and none of them builds all)
+  const knights: GameData[] = [], knight = (lod: 0 | 1 | 2 | 3): GameData => (knights[lod] ??= bake('Knight', { lod, face: lod < 2 }));
+  for (const lods of [[0, 1], [2, 3]] as const) it(`gives a game a build of about one corner to a triangle, at levels ${lods.join(' and ')}`, () => {
+    for (const lod of lods) {
+      const d = knight(lod);
       expect([d.faceted, d.side, d.opaque.inkId]).toEqual([true, 4, null]);
       for (const a of [d.opaque, d.face, d.glass]) if (a) sound(a, `Knight at ${lod}`);
       expect(d.opaque.position.length / 3).toBeLessThan(1.12 * (d.opaque.index.length / 3));
     }
+  });
+  it('gives a game each level as a part of the one before, the same each time and whole when it is unpacked', () => {
+    const n = ([0, 1, 2, 3] as const).map((lod) => knight(lod).stats.triangles), far = knight(2);
     // (no more of them at a level than any other look has, but in the crowd, where fewer would leave this one without a helmet)
     [25000, 8000, 5000, 3500].forEach((most, lod) => expect(n[lod]).toBeLessThanOrEqual(most));
     for (let i = 1; i < 4; i++) expect(n[i] / n[i - 1]).toBeLessThan(0.85);
-    const again = unpackGame(packGame(all[2]));
+    const again = unpackGame(packGame(far));
     expect(again.faceted).toBe(true);
-    expect(again.opaque).toEqual(all[2].opaque);
-    expect(packGame(bake('Knight', { lod: 2, face: false }))).toEqual(packGame(all[2]));
+    expect(again.opaque).toEqual(far.opaque);
+    expect(packGame(bake('Knight', { lod: 2, face: false }))).toEqual(packGame(far));
   });
 
   it('has everything that is worn in it, for people drawn by chance', () => {

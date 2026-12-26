@@ -42,7 +42,7 @@ Seen in three.js: the six sheets, whole and near; capes from behind on a knight,
 quarter to two fifths less than the painting's on the coat and by day. Of pale cloth in a strong light the nets show less than of dark, as all of the paint does.
 
 **Changed with it:** the wrapped robe (`crossrobe`) has no band down its skirt in this look: the one that comes down from the collar ends at the sash, as in the painting. From there to the hem it was one more stripe. The other looks have it as ever.
-The fire of the sheets has a finer shadow map (`demo/stage.ts`): the hand's shadow on the hip had ragged edges.
+The fire of the sheets has a finer shadow map (`demo/stage.ts`): the hand's shadow on the hip was ragged. It is less so and not smooth yet, as the near piece of sheet 02 shows at its upper edge. It is the lamp of the sheets, not the look.
 
 **Found on the way, and mended:** a wide sleeve with its edge turned in had black triangles inside that edge in this round's first state (the pleated gown, the graduation gown). The C++ did not show it; holding the two against each other did. A test holds it
 now, and the check that dresses every part looks for triangles without a colour.
