@@ -46,7 +46,8 @@ LongCoat longCoat(Ctx& c, const LongCoatOpts& o) {
   const double O = o.O;
   const double waist = t.m("waist", -0.03);
   underBriefs(c, "main");
-  bodice(c, "main", waist, o.neck, O);
+  // (flat sides leave a gap between the two that skin is seen in, so the body goes on a little inside the skirt)
+  bodice(c, "main", c.facet ? t.m("waist", -0.06) : waist, o.neck, O);
   const SkirtOpts shape = hipLength({.top = t.sOf(waist), .hem = c.d.hipY - o.length, .offset = O, .flare = o.flare, .pleats = 4, .pleatDepth = 0.012, .cols = 48, .bloom = 0.005});
   skirt(c, "main", shape);
   const Fit sl = fitted(c, O - 0.003, {.tight = 0.003, .slack = 0.007, .folds = 0.004});
