@@ -1,3 +1,21 @@
+# What a game does to get the look
+
+All of it is in `flexoid.h`. A game **sets** the style by name in two places, for people and for what they are given; it **calls** what it calls for today's looks:
+
+```cpp
+std::string config = *flexoid::preset("Knight");                              // or anyone(7), or JSON of its own: neither names a style
+config.insert(1, "\"style\":\"faceted\",");
+const auto knight = flexoid::make(config);                                    // Person::surface is "faceted", Level::faceted true
+const auto things = flexoid::makeProps({{.id = "sword"}}, {.style = "faceted"});   // props do not know who takes them: without it they are inked
+const std::vector<uint8_t> picture = *flexoid::facetPicture();                // the one picture, once for everybody; never for a game that draws with `View`
+```
+
+- **It loads one picture**, `facetPicture()`, and no file: 512 × 256, four bytes a pixel, which are shares and no colours (`R8G8B8A8_UNORM`, not sRGB), with every smaller size of itself, linear between pixels and sizes, ending at its sides. The atlas of a faceted level is 4 × 4 white and need not be loaded.
+- **A game that draws with `View`** (`flexoid_view.h`) is done with the two styles: `View` fetches the picture itself, draws what is faceted with shaders of its own, and draws people of today's looks beside them. **A game with a renderer of its own** draws a level where `Level::faceted` is true with a pipeline
+  of its own, after `native/vulkan/glsl/facet.vert`, `facet.frag` and `paint.glsl`: a triangle is what its first corner says, all over.
+- **A style it does not know is drawn in ink without a word** when it is misspelt in a person's configuration (`makeProps` refuses it), and of two styles in one configuration the last counts. `Person::surface` says what came out.
+- What moves is as ever: `Figure::make(knight->kept)`, `bring(things->kept)`, `take("sword")`, the clips, the face. What the outfit itself keeps (`Level::things`) has the person's style already.
+
 # What the faceted look needs from the shared files
 
 `native/vulkan/flex`, `native/js` and `native/src/kept.h` are shared by the four libraries and are not changed on this
