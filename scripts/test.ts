@@ -132,11 +132,12 @@ async function run(): Promise<void> {
       writeFileSync(`${RUN}/shares/${label}.${nth + 1}of${shares}.test.mjs`, `import * as vitest from 'vitest';
 import { writeFileSync } from 'node:fs';
 globalThis.__vitest = vitest;
-const share = (globalThis.__share = ${JSON.stringify(share)});
-try { await import('../programs/${label}.mjs'); } catch (e) { if (!globalThis.__cut) throw e; share.whole = true; }
+const share = (globalThis.__share = ${JSON.stringify(share)}), say = () => writeFileSync(${JSON.stringify(`${RUN}/said/${label}.${nth}.json`)}, JSON.stringify({ share, reads: [...(globalThis.__read ?? [])] }));
+// (one that is without something before its first test has nothing to run, and nothing after it is run then: it is said here)
+try { await import('../programs/${label}.mjs'); } catch (e) { if (!globalThis.__cut) throw e; share.whole = true, say(); }
 // (what stands in a \`describe\` is counted when that is gone through, after this file; and a file has to have a test)
 vitest.describe('share', () => { if (share.mine <= ${nth}) vitest.it.skip('nothing left for this one', () => {}); });
-vitest.afterAll(() => writeFileSync(${JSON.stringify(`${RUN}/said/${label}.${nth}.json`)}, JSON.stringify({ share, reads: [...(globalThis.__read ?? [])] })));
+vitest.afterAll(say);
 `);
     }
     const expected = (s: TestSpecification) => lasts.get(s.moduleId.split('/').pop()!.replace('.test.mjs', '')) ?? 0, many = Number(jobs ?? (await roomNow())), { startVitest } = await import('vitest/node');
@@ -155,6 +156,8 @@ vitest.afterAll(() => writeFileSync(${JSON.stringify(`${RUN}/said/${label}.${nth
       const said = Array.from({ length: shares }, (_, i) => `${RUN}/said/${label}.${i}.json`).map((f) => (existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')) as { share: Share; reads: string[] }) : null));
       // (a program that broke off, or could not even be loaded, says nothing of its tests; where that was for want of something, all are asked again)
       const broke = of.length !== shares || said.some((s) => !s) || of.some((m) => m.errors().length), whole = !broke && said.every((s) => !s!.share.whole);
+      // (one that broke off outside of its tests has no test to say why)
+      if (broke) for (const why of new Set(of.flatMap((m) => m.errors()).map((e) => `${e.message}\n${(e.stack ?? '').split('\n').filter((l) => /^\s+at |^ - /.test(l)).slice(0, 3).join('\n')}`))) console.log(`\nFAILED ${unit.name}, outside of its tests: ${why}`);
       const results = Object.assign({}, ...said.map((s) => s?.share.said ?? {})) as Share['said'], asked = name || !whole ? Object.keys(results) : [...new Set(said[0]!.share.seen)].filter((t) => (at ? at.includes(t) : !not.includes(t)));
       const ok = asked.filter((t) => results[t] === 'passed'), short = asked.filter((t) => results[t] === 'cut'), wrong = asked.length > ok.length + short.length || of.some((m) => !m.ok());
       passed.seconds = of.reduce((n, m) => n + m.diagnostic().duration / 1000, 0);

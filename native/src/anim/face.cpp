@@ -446,12 +446,12 @@ void fighting(Named<FaceRows>& f) {
   // in three parts: set, held in with the eyes on whom it is meant for, and out
   f["SmashReady"] = wound("angry", "strain"), f["SmashHold"] = held("strain", "rage"), f["SmashStrike"] = letOut("rage", "strain", "puff");
   f["GreatSlashReady"] = wound("stern", "strain"), f["GreatSlashHold"] = held("strain", "angry"), f["GreatSlashStrike"] = letOut("rage", "strain", "puff");
-  f["LungeReady"] = wound("focus", "focus"), f["LungeHold"] = held("focus", "stern"), f["LungeStrike"] = letOut("effort", "focus", "stern");
+  f["LungeReady"] = wound("stern", "focus"), f["LungeHold"] = held("focus", "stern"), f["LungeStrike"] = letOut("effort", "focus", "stern");
   f["SpearThrustReady"] = wound("focus", "stern"), f["SpearThrustHold"] = held("stern", "effort"), f["SpearThrustStrike"] = letOut("effort", "stern", "stern");
   f["ShieldBashReady"] = wound("focus", "angry"), f["ShieldBashHold"] = held("angry", "focus"), f["ShieldBashStrike"] = letOut("effort", "angry", "angry");
   f["TackleReady"] = wound("angry", "rage"), f["TackleHold"] = held("rage", "angry"), f["TackleStrike"] = letOut("effort", "rage", "breath");
-  f["ThrowReady"] = wound("focus", "focus"), f["ThrowHold"] = held("focus", "effort"), f["ThrowStrike"] = letOut("effort", "focus", "curious", "launch");
-  f["ShootReady"] = {{0, "focus"}, {{"reach", 0}, "effort", {.amount = 0.5}}, {0.95, "focus", FIXED}}, f["ShootHold"] = held("focus", "effort"), f["ShootStrike"] = letOut("calm", "focus", "curious", "launch");
+  f["ThrowReady"] = wound("curious", "focus"), f["ThrowHold"] = held("focus", "effort"), f["ThrowStrike"] = letOut("effort", "focus", "curious", "launch");
+  f["ShootReady"] = {{0, "focus"}, {{"reach", 0}, "effort", {.amount = 0.5}}, {0.95, "focus", FIXED}}, f["ShootHold"] = held("focus", "effort"), f["ShootStrike"] = {{0, "focus", FIXED}, {{"launch", 0.03}, "calm", {.ease = 0.06}}, {{"launch", 0.25}, "curious"}};
   f["CastReady"] = wound("focus", "strain"), f["CastHold"] = held("strain", "focus"), f["CastRelease"] = letOut("shout", "strain", "stern", "launch");
   f["CastHighReady"] = wound("focus", "strain"), f["CastHighHold"] = held("strain", "ooh"), f["CastHighRelease"] = letOut("shout", "strain", "proud", "launch");
   f["CastStaffReady"] = wound("stern", "focus"), f["CastStaffHold"] = held("focus", "strain"), f["CastStaffRelease"] = letOut("shout", "focus", "stern", "launch");
