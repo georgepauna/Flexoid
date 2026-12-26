@@ -17,8 +17,8 @@ const HEADERS = [
   ['flexoid_shaders.h', [`${SPV}\nnamespace flexoid {`, '}  // namespace flexoid'], 'glsl', [['figure_vert', 'figure.vert'], ['shade_vert', 'shade.vert'], ['figure_frag', 'figure.frag'], ['figure_ink_frag', 'figure.frag', '-DINK'], ['glass_frag', 'figure.frag', '-DGLASS'], ['glass_ink_frag', 'figure.frag', '-DGLASS', '-DINK']]],
   ['test/shaders.h', [SPV, ''], 'test', [['sky_vert', 'sky.vert'], ['ground_vert', 'ground.vert'], ['sky_frag', 'sky.frag'], ['sky_ink_frag', 'sky.frag', '-DINK'], ['ground_frag', 'ground.frag'], ['ground_ink_frag', 'ground.frag', '-DINK']]],
 ];
-/** The same for figures with a surface text of a game's in them: also their holes, and a line round them. */
-const SURFACED = [['figure_vert', 'figure.vert'], ['shade_vert', 'shade.vert'], ['line_vert', 'figure.vert', '-DLINE'], ['figure_frag', 'figure.frag'], ['figure_ink_frag', 'figure.frag', '-DINK'], ['glass_frag', 'figure.frag', '-DGLASS'], ['glass_ink_frag', 'figure.frag', '-DGLASS', '-DINK'], ['cut_frag', 'cut.frag'], ['line_frag', 'line.frag'], ['line_ink_frag', 'line.frag', '-DINK']];
+/** The same for figures with a surface text of a game's in them: with what is common alone, and with all of it; also the holes by themselves (a `discard` in a shader has a card paint what is hidden too, though it never comes to it), and a line round them. */
+const SURFACED = [['figure_vert', 'figure.vert'], ['shade_vert', 'shade.vert'], ['line_vert', 'figure.vert', '-DLINE'], ['few_frag', 'figure.frag', '-DSURFACE_FEW'], ['few_ink_frag', 'figure.frag', '-DSURFACE_FEW', '-DINK'], ['figure_frag', 'figure.frag'], ['figure_ink_frag', 'figure.frag', '-DINK'], ['glass_frag', 'figure.frag', '-DGLASS', '-DSURFACE_HOLES'], ['glass_ink_frag', 'figure.frag', '-DGLASS', '-DSURFACE_HOLES', '-DINK'], ['cut_frag', 'cut.frag'], ['line_frag', 'line.frag'], ['line_ink_frag', 'line.frag', '-DINK']];
 /** The surface text of the test program, and its header. */
 const TESTED = ['test/scorch.glsl', 'test/scorch.h'];
 const sumWith = (at, text) => sourcesOf(join(at, 'glsl'), [...SURFACED, ['', resolve(text)]]);

@@ -5,7 +5,7 @@ struct Scorch {
   vec4 how;   // seconds since it began; how fine its grain is; how much it eats, 0 to 1; how much is seen through, 0 to 1
   vec4 line;  // the colour of a line round it, and how wide that is, by half the height of the picture
 };
-layout(std430, set = SURFACE_SET, binding = 0) readonly buffer Scorches { Scorch of[]; } scorches;
+layout(std140, set = SURFACE_SET, binding = 0) uniform Scorches { Scorch of[SURFACE_ROOM / 32]; } scorches;
 #ifndef FLEX_FRAGMENT
 vec4 surfaceHull(uint which, vec4 at, vec3 n) {
   vec2 way = (flex.projection * vec4(mat3(flex.view) * n, 0.0)).xy;

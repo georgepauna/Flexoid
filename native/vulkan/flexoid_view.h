@@ -47,7 +47,7 @@ struct Drawing {
 /** A shader's words, and how many bytes they are. */
 struct Code { const uint32_t* words = nullptr; size_t bytes = 0; };
 /** The shaders of figures with a surface text of a game's in them, as `shaders.mjs --surface` writes them. */
-struct SurfaceShaders { Code figure, shade, hull, solid, solidInk, glass, glassInk, cut, line, lineInk; };
+struct SurfaceShaders { Code figure, shade, hull, few, fewInk, solid, solidInk, glass, glassInk, cut, line, lineInk; };
 struct ViewOptions {
   /** The most figures that are drawn in a frame, those that are seen largest; 0 leaves it to the quality (10, 16, 30, 60, 120). */
   int people = 0;
@@ -55,14 +55,16 @@ struct ViewOptions {
   uint32_t sent = 8u << 20;
   /** Bytes of pictures and meshes on the card past which fine levels that nobody has been seen at for a while are let go. They come again when they are wanted. */
   uint64_t held = 384ull << 20;
-  /** For figures that `wear` something, and how many bytes a block of it has (a multiple of 16). Without, nothing is made for them. */
+  /** For figures that `wear` something, and how many bytes a block of it has (a multiple of 16, at most 16384, laid out as std140 says). Without, nothing is made for them. */
   const SurfaceShaders* surface = nullptr;
   uint32_t surfaceBytes = 0;
 };
 
 /** What somebody's surface asks of the renderer. Each costs something, and is said only where it is so. */
 struct Wear {
-  /** It has holes: its shadow is to have them too. */
+  /** It has only what the surface text calls common (`SURFACE_FEW`): it is drawn by the smaller shader, which on a handheld is far quicker. */
+  bool few = false;
+  /** It has holes: its shadow is to have them too. (It is a draw more of each mesh.) */
   bool holes = false;
   /** It is seen through: it is drawn with the glass, over all that is solid, and never shows its own inside. */
   bool through = false;

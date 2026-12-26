@@ -76,7 +76,9 @@ vec3 lampsNear(vec3 at, vec3 n, uint which) {
 void main() {
 #ifdef SURFACE
   surfaceBegin(inWorn.y, inAt, inMade.xyz, inMade.w);
+#ifdef SURFACE_HOLES
   bool hole = surfaceCut();
+#endif
 #endif
   float side = gl_FrontFacing ? 1.0 : -1.0;
   vec3 n = normalize(inNormal) * side, flat_ = n, eye = normalize(flex.eye.xyz - inAt), color = inTint.rgb, own = vec3(0.0);
@@ -96,7 +98,7 @@ void main() {
   }
 #endif
 #ifdef SURFACE
-  Surface made = Surface(color, rough, metal, vec3(0.0));
+  Surface made = Surface(color, rough, metal, vec3(0.0), n);
   surfaceMade(made, flat_);
   color = made.color, rough = max(made.rough, 0.0525), metal = made.metal, own += made.light;
 #endif
@@ -114,7 +116,9 @@ void main() {
 #ifdef SURFACE
   float opaque = 1.0;
   // (only now: what goes by the points beside it needs them)
+#ifdef SURFACE_HOLES
   if (hole) discard;
+#endif
   lit = surfaceOver(lit, n, opaque);
 #endif
 #ifdef GLASS

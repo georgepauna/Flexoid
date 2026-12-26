@@ -17,6 +17,8 @@ layout(location = 5) out vec2 outOpen;
 #ifdef SURFACE
 layout(location = 6) out vec4 outMade;
 layout(location = 7) flat out uvec2 outWorn;
+// (its depth is drawn first where it has holes, and has to be the same again)
+invariant gl_Position;
 #endif
 #ifdef LINE
 #include "surface.glsl"

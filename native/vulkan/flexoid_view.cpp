@@ -1,6 +1,7 @@
 #include "flexoid_view.h"
 #include "flexoid_shaders.h"
 #include <map>
+#include <tuple>
 
 namespace flexoid {
 using flex::Buffer;
@@ -102,12 +103,15 @@ struct OneOn {
   uint32_t worn = NONE, times = NONE, thingTimes = NONE;
   std::vector<uint32_t> propTimes;
 };
-/** How a mesh is drawn: as it is; with what somebody wears; one who is seen through, first how near they are and then over all else; a line round it. */
-enum class As { plain, worn, depth, through, line, glass, wornGlass };
+/** How a mesh is drawn: as it is; with what somebody wears, by the smaller shader or the whole one; what has holes, after how near it is, holes and all; one who is seen through, first how near they are and then over all else; a line round it. */
+enum class As { plain, few, worn, eaten, depth, through, line, glass, wornGlass };
 /** Several instances of one mesh, in one draw. */
-struct Call { const LevelOn* level; const PieceOn* piece; uint32_t first, many; int paint; As as = As::plain; };
+struct Call { const LevelOn* level; const PieceOn* piece; uint32_t first, many; int paint; As as = As::plain; uint32_t room = 0; };
+/** Blocks of what is worn are told as uniforms, which a card reads far quicker than a storage buffer: so many bytes of them at once, which every card allows. */
+constexpr uint32_t ROOM = 16384;
 /** How a figure is drawn; its props are as it is only where that is said. */
-As asOf(const OneOn& o) { return o.block.empty() ? As::plain : o.wear.through ? As::through : As::worn; }
+As asOf(const OneOn& o) { return o.block.empty() ? As::plain : o.wear.through ? As::through : o.wear.holes ? As::eaten : o.wear.few ? As::few : As::worn; }
+bool solidly(As as) { return as == As::few || as == As::worn || as == As::eaten; }
 As propsOf(const OneOn& o, bool alone) { return alone || o.wear.props ? asOf(o) : As::plain; }
 
 /** Things by a number that is never given twice. */
@@ -140,7 +144,7 @@ struct View::Inside {
   VkDescriptorSetLayout wornLayout = VK_NULL_HANDLE;
   VkDescriptorPool wornPool = VK_NULL_HANDLE;
   std::vector<VkDescriptorSet> wornSets;
-  VkPipeline worn[3][3]{}, through[3][3]{}, wornGlass = VK_NULL_HANDLE, depthPipe = VK_NULL_HANDLE, linePipe = VK_NULL_HANDLE, cutPipe = VK_NULL_HANDLE;
+  VkPipeline few[3][3]{}, worn[3][3]{}, eaten[3][3]{}, through[3][3]{}, wornGlass = VK_NULL_HANDLE, depthPipe = VK_NULL_HANDLE, linePipe = VK_NULL_HANDLE, cutPipe = VK_NULL_HANDLE;
   VkImageView pictureView = VK_NULL_HANDLE;
   VkSampler pictureSampler = VK_NULL_HANDLE;
   VkSampler strips = VK_NULL_HANDLE, blocks = VK_NULL_HANDLE, plain = VK_NULL_HANDLE;
@@ -154,6 +158,7 @@ struct View::Inside {
   std::vector<Told3> boneTold;
   std::vector<MoveTold> moveTold;
   std::vector<uint8_t> blockTold;
+  uint32_t wearers = 0;
   std::vector<std::array<float, 4>> timeTold;
   std::vector<Call> calls, panes, shades[4];
 
@@ -165,7 +170,8 @@ struct View::Inside {
     ownLayout = g.layout(bs), picturesLayout = g.layout(picturesBound);
     own.resize(slots), fresh.resize(slots), ownPool = g.sets(ownLayout, bs, slots, own.data());
     if (o.surface) {
-      const std::vector<Gpu::Bound> ws{{0, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT}, {1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, VK_SHADER_STAGE_FRAGMENT_BIT}, {2, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_SHADER_STAGE_VERTEX_BIT}};
+      if (o.surfaceBytes % 16 || o.surfaceBytes > ROOM) throw flex::Refused("a block of what is worn has a multiple of 16 bytes, and at most 16384");
+      const std::vector<Gpu::Bound> ws{{0, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT}, {1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, VK_SHADER_STAGE_FRAGMENT_BIT}, {2, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_SHADER_STAGE_VERTEX_BIT}};
       wornLayout = g.layout(ws), wornSets.resize(slots), wornPool = g.sets(wornLayout, ws, slots, wornSets.data());
       layout = g.pipes({s.layout, ownLayout, picturesLayout, wornLayout}), shadeLayout = g.pipes({s.layout, ownLayout, picturesLayout, wornLayout}, 64, VK_SHADER_STAGE_VERTEX_BIT);
     } else layout = g.pipes({s.layout, ownLayout, picturesLayout}), shadeLayout = g.pipes({s.layout, ownLayout}, 64, VK_SHADER_STAGE_VERTEX_BIT);
@@ -189,7 +195,7 @@ struct View::Inside {
   // ---- pipelines
   void dropPipes() {
     std::vector<VkPipeline> old;
-    for (auto* all : {&solid, &worn, &through}) for (auto& a : *all) for (VkPipeline& p : a) old.push_back(p), p = VK_NULL_HANDLE;
+    for (auto* all : {&solid, &few, &worn, &eaten, &through}) for (auto& a : *all) for (VkPipeline& p : a) old.push_back(p), p = VK_NULL_HANDLE;
     for (VkPipeline* p : {&glassPipe, &shadePipe, &wornGlass, &depthPipe, &linePipe, &cutPipe}) old.push_back(*p), *p = VK_NULL_HANDLE;
     for (Fresh& f : fresh) f.pictured = false;
     gpu.later([g = &gpu, old, samplers = std::array{strips, blocks, plain}] {
@@ -223,11 +229,14 @@ struct View::Inside {
       const auto module = [&](const Code& c) { return modules.emplace_back(gpu.shader(c.words, c.bytes)); };
       const VkShaderModule cut = module(s->cut);
       p.vertex = module(s->shade), p.fragment = cut, cutPipe = p.make(gpu);
-      p = start, p.vertex = module(s->figure), p.fragment = module(target.ink ? s->solidInk : s->solid);
+      p = start, p.vertex = module(s->figure);
+      const VkShaderModule small = module(target.ink ? s->fewInk : s->few), whole = module(target.ink ? s->solidInk : s->solid);
       const auto blended = flex::Pipe::through(gpu, target.ink);
       for (int k = 0; k < 3; k++) for (int c = 0; c < 3; c++) {
-        p.fragmentSays = &info[k][c], p.blends.assign(pictures, flex::Pipe::solid()), p.writes = true, worn[k][c] = p.make(gpu);
-        p.blends = blended, p.writes = false, through[k][c] = p.make(gpu);
+        p.fragmentSays = &info[k][c], p.blends.assign(pictures, flex::Pipe::solid()), p.writes = true;
+        p.fragment = small, few[k][c] = p.make(gpu), p.fragment = whole, worn[k][c] = p.make(gpu);
+        // (over what the holes were left out of already: a shader that throws points away itself has every hidden one painted too)
+        p.nearer = VK_COMPARE_OP_EQUAL, p.writes = false, eaten[k][c] = p.make(gpu), p.blends = blended, through[k][c] = p.make(gpu), p.nearer = start.nearer;
       }
       p.fragmentSays = &info[0][0], p.fragment = module(target.ink ? s->glassInk : s->glass), wornGlass = p.make(gpu);
       p.fragment = cut, p.writes = true, p.blends.assign(pictures, flex::Pipe::solid(0)), depthPipe = p.make(gpu);
@@ -472,7 +481,8 @@ struct View::Inside {
   }
   /** What it wears, and when: how the time goes over what hangs on each of the bones that were told. */
   void tellWorn(OneOn& o, size_t bones) {
-    o.worn = (uint32_t)(blockTold.size() / o.block.size()), blockTold.insert(blockTold.end(), o.block.begin(), o.block.end());
+    const uint32_t many = ROOM / (uint32_t)o.block.size(), at = wearers / many * ROOM + wearers % many * (uint32_t)o.block.size();
+    o.worn = wearers++, blockTold.resize(at + o.block.size()), std::memcpy(&blockTold[at], o.block.data(), o.block.size());
     o.times = o.thingTimes = NONE, o.propTimes.assign(o.has.size(), NONE);
     if (o.when.size() < 4) return;
     size_t next = 0;
@@ -488,7 +498,7 @@ struct View::Inside {
   void tell(const OneOn& o, const PieceOn& p, uint32_t bones, uint32_t times, uint32_t surface, const std::vector<float>* shapes, bool turned) {
     OneTold t{};
     std::memcpy(t.box, p.box, 16), std::memcpy(t.laid, p.laid, 16), std::memcpy(t.steps, p.steps, 12), t.steps[3] = o.open;
-    t.what[0] = bones, t.what[1] = 0, t.what[2] = p.first, t.what[3] = surface, t.more[0] = o.lamps, t.more[1] = turned, t.more[2] = o.worn, t.more[3] = times;
+    t.what[0] = bones, t.what[1] = 0, t.what[2] = p.first, t.what[3] = surface, t.more[0] = o.lamps, t.more[1] = turned, t.more[2] = o.worn == NONE ? 0 : o.worn % (ROOM / (uint32_t)o.block.size()), t.more[3] = times;
     if (shapes && !p.at.empty()) {
       const uint32_t first = (uint32_t)moveTold.size();
       for (size_t i = 0; i < std::min(p.at.size(), shapes->size()); i++) {
@@ -505,13 +515,15 @@ struct View::Inside {
     }
     oneTold.push_back(t);
   }
-  /** Everything of some figures of one kind at one level: a call for each mesh, however many wear it. */
+  /** In which of the rooms its block lies, for as many as go into one. */
+  static uint32_t roomOf(const OneOn& o) { return o.worn == NONE ? 0 : o.worn / (ROOM / (uint32_t)o.block.size()); }
+  /** Everything of some figures of one kind at one level, all drawn alike and their blocks in one room: a call for each mesh, however many wear it. */
   void lay(std::vector<Call>& to, std::vector<Call>* glass, const KindOn& k, const LevelOn& l, const std::vector<OneOn*>& all, bool looks, As as) {
     // (from a start of its own, so far on that none of its numbers comes round to the first: then a coat over a shirt has the higher everywhere)
     const auto start = [&](const OneOn& o) { return o.number % (l.numbers < 128 ? 129 - l.numbers : 1); };
     const auto face = [&](const OneOn& o) { return looks ? &o.pose.face : nullptr; };
     for (OneOn* o : all) o->free = start(*o) + l.numbers;
-    const auto call = [&](std::vector<Call>& into, const PieceOn& p, uint32_t first, As as) { if (oneTold.size() > first) into.push_back({&l, &p, first, (uint32_t)oneTold.size() - first, k.paint, as}); };
+    const auto call = [&](std::vector<Call>& into, const PieceOn& p, uint32_t first, As as) { if (oneTold.size() > first) into.push_back({&l, &p, first, (uint32_t)oneTold.size() - first, k.paint, as, roomOf(*all[0])}); };
     for (const PieceOn& p : l.solid) { const uint32_t f = (uint32_t)oneTold.size(); for (const OneOn* o : all) tell(*o, p, o->bones, o->times, start(*o), face(*o), false); call(to, p, f, as); }
     for (const ThingOn& t : l.things) {
       const uint32_t f = (uint32_t)oneTold.size();
@@ -522,12 +534,12 @@ struct View::Inside {
   }
   /** The props that some have, each at the level that `which` says: a call for each mesh, however many have it. They take the light as whoever has them does. */
   template <class Which> void layProps(std::vector<Call>& to, const std::vector<OneOn*>& who, const Which& which, bool shade) {
-    struct Item { const LevelOn* level; const PieceOn* piece; int paint; As as; std::vector<std::pair<const OneOn*, size_t>> all; };
+    struct Item { const LevelOn* level; const PieceOn* piece; int paint; As as; uint32_t room; std::vector<std::pair<const OneOn*, size_t>> all; };
     std::vector<Item> items;
     for (OneOn* o : who) {
       const int paint = kinds.find(o->kind)->paint;
       As as = propsOf(*o, kinds.find(o->kind)->props);
-      if (shade) as = as != As::plain && o->wear.holes ? As::worn : As::plain;
+      if (shade) as = as != As::plain && o->wear.holes ? As::eaten : As::plain;
       for (size_t i = 0; i < o->has.size(); i++) {
         if (!o->has[i].kind) continue;
         KindOn& k = *kinds.find(o->has[i].kind);
@@ -535,20 +547,25 @@ struct View::Inside {
         const int n = l ? l->named[o->has[i].name] : -1;
         if (n < 0) continue;
         tellBones(*o);
+        const uint32_t room = as == As::plain ? 0 : roomOf(*o);
         const PieceOn* p = &l->things[(size_t)n].piece;
-        auto x = std::find_if(items.begin(), items.end(), [&](const Item& a) { return a.piece == p && a.paint == paint && a.as == as; });
-        if (x == items.end()) items.push_back({l, p, paint, as, {}}), x = items.end() - 1;
+        auto x = std::find_if(items.begin(), items.end(), [&](const Item& a) { return a.piece == p && a.paint == paint && a.as == as && a.room == room; });
+        if (x == items.end()) items.push_back({l, p, paint, as, room, {}}), x = items.end() - 1;
         x->all.push_back({o, i});
       }
     }
     for (const Item& x : items) {
       const uint32_t first = (uint32_t)oneTold.size();
       for (const auto& [o, i] : x.all) tell(*o, *x.piece, o->has[i].bones, o->worn == NONE ? NONE : o->propTimes[i], (o->free + (uint32_t)i) % 128, &o->pose.props[i].shapes, o->has[i].turned);
-      to.push_back({x.level, x.piece, first, (uint32_t)oneTold.size() - first, x.paint, x.as});
+      to.push_back({x.level, x.piece, first, (uint32_t)oneTold.size() - first, x.paint, x.as, x.room});
     }
   }
-  /** A line round what was laid from there on. */
-  static void line(std::vector<Call>& to, size_t from) { for (size_t i = from, n = to.size(); i < n; i++) if (to[i].as == As::worn) { Call c = to[i]; c.as = As::line, to.push_back(c); } }
+  /** What is not seen through: of what has holes how near it is first, and a line round it all. */
+  static void laySolid(std::vector<Call>& to, const std::vector<Call>& mine, bool line) {
+    for (Call c : mine) if (c.as == As::eaten) c.as = As::depth, to.push_back(c);
+    to.insert(to.end(), mine.begin(), mine.end());
+    if (line) for (Call c : mine) if (solidly(c.as)) c.as = As::line, to.push_back(c);
+  }
   /** Somebody who is seen through: how near they are, a line, the figure itself and its glass. All of it goes among the panes, which are drawn from the last to the first. */
   void layThrough(std::vector<Call>& glass, const OneOn& o, std::vector<Call> mine) {
     glass.insert(glass.end(), mine.rbegin(), mine.rend());
@@ -562,7 +579,7 @@ struct View::Inside {
       gpu.turn(cmd, nothing.image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, 0, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT);
       shapes.take(cmd, 2), blank = true;
     }
-    told = {}, calls.clear(), panes.clear(), oneTold.clear(), boneTold.clear(), moveTold.clear(), blockTold.clear(), timeTold.clear();
+    told = {}, calls.clear(), panes.clear(), oneTold.clear(), boneTold.clear(), moveTold.clear(), blockTold.clear(), timeTold.clear(), wearers = 0;
     for (auto& s : shades) s.clear();
 
     // who is seen, and how large
@@ -635,18 +652,12 @@ struct View::Inside {
     for (OneOn* o : seen) o->lamps = lampsOf(*o);
     for (OneOn* o : apartSeen) o->lamps = lampsOf(*o), o->free = o->number % 128;
     for (const Group& g : grouped(seen, [&](OneOn& o, KindOn& k) { return thereOf(k, fit(k, o.level)); })) {
-      std::vector<OneOn*> as[3];
-      for (OneOn* o : g.all) { const As a = asOf(*o); as[a == As::plain ? 0 : a == As::worn ? 1 : 2].push_back(o); }
-      if (!as[0].empty()) lay(calls, &panes, *g.kind, *g.level, as[0], true, As::plain);
-      if (!as[1].empty()) {
-        // (a line is a draw more of each mesh, and is for those who have one)
-        const auto lined = std::stable_partition(as[1].begin(), as[1].end(), [](const OneOn* o) { return !o->wear.line; });
-        const std::vector<OneOn*> with(lined, as[1].end());
-        as[1].erase(lined, as[1].end());
-        if (!as[1].empty()) lay(calls, &panes, *g.kind, *g.level, as[1], true, As::worn);
-        if (const size_t from = calls.size(); !with.empty()) lay(calls, &panes, *g.kind, *g.level, with, true, As::worn), line(calls, from);
-      }
-      for (OneOn* o : as[2]) { std::vector<Call> mine; lay(mine, &panes, *g.kind, *g.level, {o}, true, As::through), layThrough(panes, *o, std::move(mine)); }
+      // (a line is a draw more of each mesh, and is for those who have one)
+      std::map<std::tuple<As, bool, uint32_t>, std::vector<OneOn*>> alike;
+      std::vector<OneOn*> through;
+      for (OneOn* o : g.all) { const As a = asOf(*o); if (a == As::through) through.push_back(o); else alike[{a, a != As::plain && o->wear.line, roomOf(*o)}].push_back(o); }
+      for (const auto& [how, all] : alike) { std::vector<Call> mine; lay(mine, &panes, *g.kind, *g.level, all, true, std::get<0>(how)); laySolid(calls, mine, std::get<1>(how)); }
+      for (OneOn* o : through) { std::vector<Call> mine; lay(mine, &panes, *g.kind, *g.level, {o}, true, As::through), layThrough(panes, *o, std::move(mine)); }
       told.seen += (uint32_t)g.all.size(), told.at[std::clamp(g.level->level, 0, 3)] += (uint32_t)g.all.size();
     }
     const auto near_ = [&](const OneOn& o, const KindOn& k) { return fit(k, o.level); };
@@ -655,13 +666,14 @@ struct View::Inside {
       std::vector<OneOn*> plain;
       for (OneOn* o : *all) {
         const As as = propsOf(*o, all == &apartSeen);
-        if (as == As::plain || (as == As::worn && !o->wear.line)) { plain.push_back(o); continue; }
+        if (as == As::plain || (solidly(as) && !o->wear.line)) { plain.push_back(o); continue; }
         std::vector<Call> mine;
         layProps(mine, {o}, near_, false);
         if (as == As::through) layThrough(panes, *o, std::move(mine));
-        else line(mine, 0), calls.insert(calls.end(), mine.begin(), mine.end());
+        else laySolid(calls, mine, true);
       }
-      layProps(calls, plain, near_, false);
+      std::vector<Call> mine;
+      layProps(mine, plain, near_, false), laySolid(calls, mine, false);
     }
     told.apartSeen = (uint32_t)apartSeen.size();
     // (what is seen through is laid over what is behind it: from far to near)
@@ -671,9 +683,9 @@ struct View::Inside {
       for (OneOn* o : cast) if (stage.shade(m).seen.ball(o->at, o->reach)) in.push_back(o);
       // (the nearest map is so fine that a coarse figure would lie in the shade of itself)
       for (const Group& g : grouped(in, [&](OneOn& o, KindOn& k) { return thereOf(k, m || !o.here ? k.levels.size() - 1 : fit(k, std::max(1, o.level))); })) {
-        std::vector<OneOn*> as[2];
-        for (OneOn* o : g.all) as[!o->block.empty() && o->wear.holes].push_back(o);
-        for (int i = 0; i < 2; i++) if (!as[i].empty()) lay(shades[m], nullptr, *g.kind, *g.level, as[i], false, i ? As::worn : As::plain);
+        std::map<std::pair<bool, uint32_t>, std::vector<OneOn*>> alike;
+        for (OneOn* o : g.all) { const bool holed = !o->block.empty() && o->wear.holes; alike[{holed, holed ? roomOf(*o) : 0}].push_back(o); }
+        for (const auto& [how, all] : alike) lay(shades[m], nullptr, *g.kind, *g.level, all, false, how.first ? As::eaten : As::plain);
       }
       for (OneOn* o : apart) if (stage.shade(m).seen.ball(o->at, o->reach)) in.push_back(o);
       layProps(shades[m], in, [&](const OneOn& o, const KindOn& k) { return m || !o.here ? k.levels.size() - 1 : fit(k, std::max(1, o.level)); }, true);
@@ -701,7 +713,12 @@ struct View::Inside {
     write(now.ones, mine, 0, oneTold.data(), oneTold.size() * sizeof(OneTold)), write(now.bones, mine, 1, boneTold.data(), boneTold.size() * sizeof(Told3)), write(now.moves, mine, 2, moveTold.data(), moveTold.size() * sizeof(MoveTold));
     if (options.surface) {
       const VkDescriptorSet theirs = wornSets[stage.slot()];
-      write(now.blocks, theirs, 0, blockTold.data(), blockTold.size()), write(now.times, theirs, 2, timeTold.data(), timeTold.size() * 16);
+      if (const size_t size = blockTold.size(); !now.blocks || now.blocks.size < size) {
+        gpu.dropLater(now.blocks), now.blocks = gpu.buffer((size / ROOM + 1) * ROOM, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, flex::Where::sent);
+        gpu.bind(theirs, 0, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, now.blocks.buffer, 0, ROOM);
+      }
+      if (!blockTold.empty()) std::memcpy(now.blocks.memory.at, blockTold.data(), blockTold.size());
+      write(now.times, theirs, 2, timeTold.data(), timeTold.size() * 16);
       if (!now.pictured) now.pictured = true, gpu.bind(theirs, 1, pictureView ? pictureSampler : plain, pictureView ? pictureView : nothing.view);
     }
     if (now.shapes != shapes.buffer()) now.shapes = shapes.buffer(), gpu.bind(own[stage.slot()], 3, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, now.shapes);
@@ -709,6 +726,8 @@ struct View::Inside {
 
   VkPipeline pipeOf(const Call& c) const {
     switch (c.as) {
+      case As::few: return few[c.level->known][c.paint];
+      case As::eaten: return eaten[c.level->known][c.paint];
       case As::worn: return worn[c.level->known][c.paint];
       case As::through: return through[c.level->known][c.paint];
       case As::depth: return depthPipe;
@@ -727,9 +746,11 @@ struct View::Inside {
     VkPipeline bound = VK_NULL_HANDLE;
     VkDescriptorSet set = VK_NULL_HANDLE;
     int wide = -1;
+    uint32_t room = NONE;
     for (const Call& c : of) {
       const VkPipeline p = pictures ? pipeOf(c) : c.as == As::plain ? shadePipe : cutPipe;
       if (p != bound) vk.CmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, bound = p);
+      if (c.as != As::plain && c.as != As::glass && c.room != room) { const uint32_t at = (room = c.room) * ROOM; vk.CmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pictures ? layout : shadeLayout, 3, 1, &wornSets[stage.slot()], 1, &at); }
       if (pictures && c.level->set != set) vk.CmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 2, 1, &(set = c.level->set), 0, nullptr);
       if ((int)c.piece->wide != wide) wide = c.piece->wide, vk.CmdBindIndexBuffer(cmd, wide ? longs.buffer() : shorts.buffer(), 0, wide ? VK_INDEX_TYPE_UINT32 : VK_INDEX_TYPE_UINT16);
       vk.CmdDrawIndexed(cmd, c.piece->indices, c.many, c.piece->index, (int32_t)c.piece->first, c.first);
@@ -739,7 +760,6 @@ struct View::Inside {
   void sets(VkCommandBuffer cmd, VkPipelineLayout l) {
     const VkDescriptorSet s[2] = {stage.set(), own[stage.slot()]};
     gpu.vk.CmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, l, 0, 2, s, 0, nullptr);
-    if (options.surface) gpu.vk.CmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, l, 3, 1, &wornSets[stage.slot()], 0, nullptr);
   }
 };
 
