@@ -1,6 +1,5 @@
 import { BufferAttribute, BufferGeometry } from 'three';
-import { hyp } from '../core/math';
-import { chance } from './cut';
+import { chance, hyp } from '../core/math';
 
 /**
  * A mesh with corners enough to be cut from. `cut` leaves corners that were there and makes none, so cloth drawn in two

@@ -4,7 +4,6 @@
 #include <mutex>
 
 #include "../core/math.h"
-#include "../facet/cut.h"
 
 namespace fx::parts::folds {
 
@@ -18,7 +17,7 @@ const Folds& folds(int n, bool round) {
   if (!made) return f;
   f.n = n, f.round = round;
   for (int i = 0; i < n; i++) {
-    const auto c = [&](int k) { return facet::chance(i, n, k, 21); };
+    const auto c = [&](int k) { return chance(i, n, k, 21); };
     const auto add = [&](std::initializer_list<double> six) { f.of.insert(f.of.end(), six); };
     add({i + 0.5 + 0.4 * (c(1) - 0.5), 0.7 * (c(2) - 0.5), 0.01 + 0.3 * c(3), 0.62 + 0.7 * c(4), (c(5) < 0.22 ? -1 : 1) * (0.8 + 0.2 * c(6)), 0.34 + 0.2 * c(7)});
     add({i + 1 + 0.4 * (c(8) - 0.5), 0.5 * (c(9) - 0.5), 0.36 + 0.34 * c(10), 0.8 + 0.5 * c(11), c(12) < 0.3 ? 0 : 0.55 + 0.25 * c(13), 0.2 + 0.14 * c(14)});

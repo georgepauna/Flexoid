@@ -25,6 +25,8 @@ inline double spow(double x, double p) { return p == 1 ? x : x < 0 ? -pow(-x, p)
 
 /** Cheap deterministic hash noise in [0,1). */
 double hash(double n);
+/** A number from 0 to 1 that is always the same for the same place. */
+double chance(double x, double y, double z, double n);
 /** Smooth periodic value noise on a circle / line. */
 double noise1(double x);
 /** Wrap an angle difference into [-PI, PI]. */

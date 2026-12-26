@@ -7,6 +7,11 @@ double hash(double n) {
   return s - floor(s);
 }
 
+double chance(double x, double y, double z, double n) {
+  const double s = sin(x * 127.1 + y * 311.7 + z * 74.7 + n * 53.3) * 43758.5453;
+  return s - floor(s);
+}
+
 double noise1(double x) {
   const double i = floor(x);
   const double f = x - i;

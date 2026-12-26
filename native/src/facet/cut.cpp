@@ -183,11 +183,6 @@ struct Heap {
 
 }  // namespace
 
-double chance(double x, double y, double z, double n) {
-  const double s = sin(x * 127.1 + y * 311.7 + z * 74.7 + n * 53.3) * 43758.5453;
-  return s - floor(s);
-}
-
 Pieces cut(const Cut& m) {
   Work w{.pos = m.pos, .size = m.size, .give = m.give, .slim = m.slim, .sw = m.sw, .runs = m.runs, .si = m.si, .pin = m.pin, .hangs = m.hangs, .N = m.nor};
   Floats& pos = w.pos;

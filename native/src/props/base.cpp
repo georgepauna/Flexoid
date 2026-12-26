@@ -1,6 +1,6 @@
 #include "base.h"
 
-#include "../facet/cut.h"
+#include "../core/math.h"
 #include "../three/shapes.h"
 
 namespace fx::props {
@@ -98,7 +98,7 @@ static bool ground(Sink& sink, const Skin& sk, const Line& pts, double d, const 
     const double a = at[k - 1], b = at[k];
     const int many = toInt(ceil((b - a) / (6 * broad)));
     Doubles more;
-    for (int i = 0; i < many - 1; i++) more.push_back(a + ((b - a) * (i + 1 + 0.3 * (facet::chance(a, b, i, 1) - 0.5))) / many);
+    for (int i = 0; i < many - 1; i++) more.push_back(a + ((b - a) * (i + 1 + 0.3 * (chance(a, b, i, 1) - 0.5))) / many);
     at.insert(at.begin() + k, more.begin(), more.end());
   }
   // (what is narrow has fewer sides, and what is as narrow as a groove no edge: it lies on a blade, and would sink in where it is thinner)
@@ -110,7 +110,7 @@ static bool ground(Sink& sink, const Skin& sk, const Line& pts, double d, const 
   const int last = int(cross.size()) - 1, ends = int(at.size()) - 1;
   const auto place = [&](int k, int j, int side) {
     const auto [a, b] = across(at[k]);
-    const double w = b - a, x = a + w * (cross[j] + (j > 0 && j < last && last > 2 ? 0.05 * (facet::chance(k, j, n, 2) - 0.5) : 0)), z = (side * thick[j] * d * min(1, (2 * w) / broad)) / 2;
+    const double w = b - a, x = a + w * (cross[j] + (j > 0 && j < last && last > 2 ? 0.05 * (chance(k, j, n, 2) - 0.5) : 0)), z = (side * thick[j] * d * min(1, (2 * w) / broad)) / 2;
     return (up ? Vec3(x, at[k], z) : Vec3(at[k], x, z)).applyMatrix4(m);
   };
   const auto add = [&](const Vec3& p, const Vec3& q, const Vec3& r, const Vec3& out, double tone) {
@@ -128,7 +128,7 @@ static bool ground(Sink& sink, const Skin& sk, const Line& pts, double d, const 
       for (int j = 0; j < last; j++) {
         const Vec3 a = place(k, j, side), b = place(k, j + 1, side), c = place(k + 1, j + 1, side), f = place(k + 1, j, side);
         const double tone = light[side > 0 ? j : last - 1 - j];
-        const auto near = [&](int i) { return tone * (0.88 + 0.24 * facet::chance(k, j, i, 3)); };
+        const auto near = [&](int i) { return tone * (0.88 + 0.24 * chance(k, j, i, 3)); };
         if ((k + j) & 1) add(a, b, c, out, near(0)), add(a, c, f, out, near(1));
         else add(a, b, f, out, near(0)), add(b, c, f, out, near(1));
       }

@@ -1,7 +1,6 @@
 #include "net.h"
 
 #include "../core/math.h"
-#include "cut.h"
 
 namespace fx::facet {
 namespace {

@@ -1,10 +1,10 @@
 import { BufferAttribute, BufferGeometry, Color, DataTexture } from 'three';
 import type { HeadGrid } from '../body/head';
 import { BONE_NAMES, type BoneName } from '../core/bones';
-import { clamp, hyp, lerp, saturate, smoothstep as ss } from '../core/math';
+import { chance, clamp, hyp, lerp, saturate, smoothstep as ss } from '../core/math';
 import type { GamePiece } from '../game/bake';
 import { apart as differ, type CoverMesh, Field, findCovered, lyingOn, PAIR, settle, TOUCH } from '../game/hidden';
-import { chance, cut } from './cut';
+import { cut } from './cut';
 import { shaped, told } from './paint';
 import { split } from './split';
 import { foldAt, folds as foldsOf, shade } from '../parts/folds';

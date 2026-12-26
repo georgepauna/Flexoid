@@ -1,8 +1,7 @@
 import { BufferGeometry, ExtrudeGeometry, Group, Matrix3, Matrix4, Mesh, MeshStandardMaterial, Path, PlaneGeometry, Quaternion, Shape, Vector2, Vector3 } from 'three';
 import { Skin } from '../core/bones';
 import { addGeometry, MeshBuilder, rigid, Sink, sweep } from '../core/builder';
-import { clamp, DEG, lerp, TAU } from '../core/math';
-import { chance } from '../facet/cut';
+import { chance, clamp, DEG, lerp, TAU } from '../core/math';
 import { ball, box, cyl, lathe, xf, facing } from '../core/prims';
 import { Condition, CONDITIONS } from '../config';
 import { SLUNG } from '../hold';

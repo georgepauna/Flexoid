@@ -66,12 +66,6 @@ const CRUMB = 0.12;
 /** A triangle goes at least so far with the smooth surface it stands for (a cosine); of a figure further off, by so much less. */
 const FACES = 0.3;
 
-/** A number from 0 to 1 that is always the same for the same place. */
-export const chance = (x: number, y: number, z: number, n: number): number => {
-  const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + n * 53.3) * 43758.5453;
-  return s - Math.floor(s);
-};
-
 export function cut(m: Cut): Facets {
   const { size, give, pin, seen, si, sw, slim, runs } = m, nv = m.pos.length / 3, hangs = m.hangs, parts = m.parts ?? 0, sums = m.sums;
   const N = Float32Array.from(m.nor);

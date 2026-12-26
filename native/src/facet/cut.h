@@ -51,9 +51,6 @@ struct Pieces {
   Floats pos;
 };
 
-/** A number from 0 to 1 that is always the same for the same place. */
-double chance(double x, double y, double z, double n);
-
 Pieces cut(const Cut& m);
 
 }  // namespace fx::facet

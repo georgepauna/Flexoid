@@ -3,7 +3,8 @@ import { BufferAttribute, BufferGeometry, type Mesh, MeshStandardMaterial, Ray, 
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { exportGLB, Flexoid, type FlexoidConfig, type GameArrays, type GameData, type GameOptions, makeProp, packGame, PRESETS, PROP_IDS, propPackData, randomConfig, STYLES, unpackGame } from '../src';
-import { chance, cut } from '../src/facet/cut';
+import { chance } from '../src/core/math';
+import { cut } from '../src/facet/cut';
 import { facetLit, greyed, ungreyed } from '../src/facet/light';
 import { CELL, EDGE, HIGH, netPicture, WIDE } from '../src/facet/net';
 import { MUCH, PAINT_FRAGMENT, PAINT_VERTEX, shaped, told } from '../src/facet/paint';

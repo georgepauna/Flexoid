@@ -1,7 +1,6 @@
 #include "split.h"
 
 #include "../core/math.h"
-#include "cut.h"
 
 namespace fx::facet {
 

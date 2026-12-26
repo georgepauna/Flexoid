@@ -1,5 +1,4 @@
-import { clamp, hyp, smoothstep as ss } from '../core/math';
-import { chance } from './cut';
+import { chance, clamp, hyp, smoothstep as ss } from '../core/math';
 
 /**
  * The one picture of the faceted look, drawn once for all figures. Its left half is sixteen uneven nets: a triangle of cloth is laid

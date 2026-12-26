@@ -27,6 +27,12 @@ export function hash(n: number): number {
   return s - Math.floor(s);
 }
 
+/** A number from 0 to 1 that is always the same for the same place. */
+export const chance = (x: number, y: number, z: number, n: number): number => {
+  const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + n * 53.3) * 43758.5453;
+  return s - Math.floor(s);
+};
+
 /** Smooth periodic value noise on a circle / line. */
 export function noise1(x: number): number {
   const i = Math.floor(x);

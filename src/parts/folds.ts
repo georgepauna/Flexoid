@@ -1,5 +1,4 @@
-import { clamp, smoothstep, TAU } from '../core/math';
-import { chance } from '../facet/cut';
+import { chance, clamp, smoothstep, TAU } from '../core/math';
 
 /**
  * The folds of cloth that hangs, in the faceted look. No picture of them lies on the cloth there, and they are no shape of
