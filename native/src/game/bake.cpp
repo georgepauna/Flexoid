@@ -49,38 +49,6 @@ static double extent(const List<const GamePiece*>& used) {
 }
 /** Triangles left free in a budget for each weld that is made after thinning. */
 constexpr int SEW_ROOM = 6;
-/** For `bones: "few"`: the bone that takes over each bone's vertices, and which hand's ring or little finger a bone is of (1 left, 2 right; 0 neither). */
-struct Few { std::array<Bone, BONE_COUNT> fewer; std::array<uint8_t, BONE_COUNT> mitten; };
-const Few& FEW() {
-  static const Few few = [] {
-    Few f;
-    for (Bone b : BONES()) f.fewer[b] = b, f.mitten[b] = 0;
-    for (const bool left : {true, false}) for (Finger x : FINGERS) for (Phalanx p : PHALANGES) {
-      const bool small = x == Finger::Ring || x == Finger::Little;
-      const Bone b = fingerBone(left, x, p);
-      f.fewer[b] = fingerBone(left, small ? Finger::Middle : x, p == Phalanx::Distal ? Phalanx::Intermediate : p);
-      if (small) f.mitten[b] = left ? 1 : 2;
-    }
-    return f;
-  }();
-  return few;
-}
-/**
- * For `bones: "few"`: where the middle finger of each hand bends, for the ring and the little finger that ride on its
- * bones. Their own joints lie up to 2.4 cm nearer the wrist; carried by the middle finger's bones as they were
- * weighted for their own, they turn about the wrong places and stand off a closed fist as wedges. Weighted again by
- * where they lie along the middle finger (`mitten`), they bend on its lines and close with it, as a mitten's do.
- */
-struct Mitten { Bone hand, prox, mid; V3 at, dir; double len, r; };
-std::array<Mitten, 2> mittens(const Doubles& joints, double K) {
-  const auto of = [&](Bone hand, Bone prox, Bone mid) {
-    const V3 at{joints[prox * 3], joints[prox * 3 + 1], joints[prox * 3 + 2]}, d{joints[mid * 3] - at[0], joints[mid * 3 + 1] - at[1], joints[mid * 3 + 2] - at[2]};
-    const double len = either(hyp(d[0], d[1], d[2]), 1);
-    return Mitten{hand, prox, mid, at, {d[0] / len, d[1] / len, d[2] / len}, len, 0.0088 * K};
-  };
-  return {of(LeftHand, LeftMiddleProximal, LeftMiddleIntermediate), of(RightHand, RightMiddleProximal, RightMiddleIntermediate)};
-}
-
 /** Where one inked tile lives in the atlas: a band across its whole width, so the tile repeats freely along it. */
 struct Strip {
   Str key;
@@ -896,9 +864,6 @@ GameData Bake::bake(const List<GamePiece>& pieces) {
   const bool few = opts.bones == "few";
   Opt<std::array<Mitten, 2>> mitts;
   if (few && !joints.empty()) mitts = mittens(joints, K);
-  const auto& [FEWER, MITTEN] = FEW();
-  std::array<float, BONE_COUNT> weight{};
-  std::array<int, 4> bone{}, share{};
   Welded body, glass, faced;
   for (Welded* o : {&body, &glass, &faced}) o->moved.resize(S), o->turned.resize(S), o->tinted.resize(S);
   // (what the face shapes move is welded by itself: a shape is paid for by every vertex of the mesh it is on;
@@ -981,47 +946,7 @@ GameData Bake::bake(const List<GamePiece>& pieces) {
         }
         for (int q = 0; q < 3; q++) o.col.push_back(step((col ? double((*col)[v * 3 + q]) : 1.0) * tint[q] * grey));
         if (isGlass) o.col.push_back(step(mat.opacity));
-        if (!mine) {
-          // weights go out as bytes that add up to 255 exactly
-          double sum = 0;
-          const int mit = mitts ? max(max(int(MITTEN[si[v * 4]]), int(MITTEN[si[v * 4 + 1]])), max(int(MITTEN[si[v * 4 + 2]]), int(MITTEN[si[v * 4 + 3]]))) : 0;
-          if (mit) {
-            // (of a ring or a little finger: what its own bones had goes to the middle finger's and the hand, by where it lies along the middle finger)
-            const Mitten& m = (*mitts)[mit - 1];
-            const double x = (pos[v * 3] - m.at[0]) * m.dir[0] + (pos[v * 3 + 1] - m.at[1]) * m.dir[1] + (pos[v * 3 + 2] - m.at[2]) * m.dir[2];
-            const double wp = smoothstep(-0.95 * m.r, 0.45 * m.r, x), wi = smoothstep(m.len - 0.7 * m.r, m.len + 0.7 * m.r, x);
-            const Bone to[] = {m.hand, m.prox, m.mid};
-            const double part[] = {1 - wp, wp * (1 - wi), wp * wi};
-            List<int> bones;
-            const auto add = [&](int bone, double w) {
-              if (w <= 0) return;
-              if (weight[bone] == 0) bones.push_back(bone);
-              weight[bone] = float(weight[bone] + w);
-            };
-            for (int b = 0; b < 4; b++) {
-              if (MITTEN[si[v * 4 + b]]) for (int s = 0; s < 3; s++) add(to[s], sw[v * 4 + b] * part[s]);
-              else add(FEWER[si[v * 4 + b]], sw[v * 4 + b]);
-            }
-            // the four that carry most of it
-            std::stable_sort(bones.begin(), bones.end(), [&](int a, int b) { return weight[a] > weight[b]; });
-            for (size_t b = 4; b < bones.size(); b++) weight[bones[b]] = 0;
-            for (size_t b = 0; b < 4; b++) bone[b] = bones[b < bones.size() ? b : 0], sum += b < bones.size() ? weight[bones[b]] : 0;
-          } else for (int b = 0; b < 4; b++) {
-            bone[b] = few ? int(FEWER[si[v * 4 + b]]) : int(si[v * 4 + b]);
-            weight[bone[b]] = float(double(weight[bone[b]]) + sw[v * 4 + b]);
-            sum += sw[v * 4 + b];
-          }
-          int left = 255, most = 0;
-          for (int b = 0; b < 4; b++) {
-            const int w = static_cast<int>(floor(weight[bone[b]] / either(sum, 1) * 255));
-            weight[bone[b]] = 0;
-            share[b] = w;
-            left -= w;
-            if (w > share[most]) most = b;
-          }
-          share[most] += left;
-          for (int b = 0; b < 4; b++) o.si.push_back(static_cast<uint8_t>(share[b] ? bone[b] : 0)), o.sw.push_back(static_cast<uint8_t>(share[b]));
-        }
+        if (!mine) hang(o.si, o.sw, pos, si, sw, v, few, mitts);
         if (isGlass) continue;
         o.ink.push_back(static_cast<uint8_t>(bend ? inkId + 128 : inkId));
         const double u = uv[size_t(v) * 2], w = uv[size_t(v) * 2 + 1];
@@ -1082,6 +1007,74 @@ GameSettings whole(GameSettings s) {
   return s;
 }
 }  // namespace
+
+/** For `bones: "few"`: the bone that takes over each bone's vertices, and which hand's ring or little finger a bone is of (1 left, 2 right; 0 neither). */
+struct Few { std::array<Bone, BONE_COUNT> fewer; std::array<uint8_t, BONE_COUNT> mitten; };
+static const Few& FEW() {
+  static const Few few = [] {
+    Few f;
+    for (Bone b : BONES()) f.fewer[b] = b, f.mitten[b] = 0;
+    for (const bool left : {true, false}) for (Finger x : FINGERS) for (Phalanx p : PHALANGES) {
+      const bool small = x == Finger::Ring || x == Finger::Little;
+      const Bone b = fingerBone(left, x, p);
+      f.fewer[b] = fingerBone(left, small ? Finger::Middle : x, p == Phalanx::Distal ? Phalanx::Intermediate : p);
+      if (small) f.mitten[b] = left ? 1 : 2;
+    }
+    return f;
+  }();
+  return few;
+}
+std::array<Mitten, 2> mittens(const Doubles& joints, double K) {
+  const auto of = [&](Bone hand, Bone prox, Bone mid) {
+    const V3 at{joints[prox * 3], joints[prox * 3 + 1], joints[prox * 3 + 2]}, d{joints[mid * 3] - at[0], joints[mid * 3 + 1] - at[1], joints[mid * 3 + 2] - at[2]};
+    const double len = either(hyp(d[0], d[1], d[2]), 1);
+    return Mitten{hand, prox, mid, at, {d[0] / len, d[1] / len, d[2] / len}, len, 0.0088 * K};
+  };
+  return {of(LeftHand, LeftMiddleProximal, LeftMiddleIntermediate), of(RightHand, RightMiddleProximal, RightMiddleIntermediate)};
+}
+void hang(List<uint8_t>& ats, List<uint8_t>& much, const Floats& pos, const List<uint16_t>& si, const Floats& sw, uint32_t v, bool few, const Opt<std::array<Mitten, 2>>& mitts) {
+  const auto& [FEWER, MITTEN] = FEW();
+  std::array<float, BONE_COUNT> weight{};
+  std::array<int, 4> bone{}, share{};
+  double sum = 0;
+  const int mit = mitts ? max(max(int(MITTEN[si[v * 4]]), int(MITTEN[si[v * 4 + 1]])), max(int(MITTEN[si[v * 4 + 2]]), int(MITTEN[si[v * 4 + 3]]))) : 0;
+  if (mit) {
+    // (of a ring or a little finger: what its own bones had goes to the middle finger's and the hand, by where it lies along the middle finger)
+    const Mitten& m = (*mitts)[mit - 1];
+    const double x = (pos[v * 3] - m.at[0]) * m.dir[0] + (pos[v * 3 + 1] - m.at[1]) * m.dir[1] + (pos[v * 3 + 2] - m.at[2]) * m.dir[2];
+    const double wp = smoothstep(-0.95 * m.r, 0.45 * m.r, x), wi = smoothstep(m.len - 0.7 * m.r, m.len + 0.7 * m.r, x);
+    const Bone to[] = {m.hand, m.prox, m.mid};
+    const double part[] = {1 - wp, wp * (1 - wi), wp * wi};
+    List<int> bones;
+    const auto add = [&](int bone, double w) {
+      if (w <= 0) return;
+      if (weight[bone] == 0) bones.push_back(bone);
+      weight[bone] = float(weight[bone] + w);
+    };
+    for (int b = 0; b < 4; b++) {
+      if (MITTEN[si[v * 4 + b]]) for (int s = 0; s < 3; s++) add(to[s], sw[v * 4 + b] * part[s]);
+      else add(FEWER[si[v * 4 + b]], sw[v * 4 + b]);
+    }
+    // the four that carry most of it
+    std::stable_sort(bones.begin(), bones.end(), [&](int a, int b) { return weight[a] > weight[b]; });
+    for (size_t b = 4; b < bones.size(); b++) weight[bones[b]] = 0;
+    for (size_t b = 0; b < 4; b++) bone[b] = bones[b < bones.size() ? b : 0], sum += b < bones.size() ? weight[bones[b]] : 0;
+  } else for (int b = 0; b < 4; b++) {
+    bone[b] = few ? int(FEWER[si[v * 4 + b]]) : int(si[v * 4 + b]);
+    weight[bone[b]] = float(double(weight[bone[b]]) + sw[v * 4 + b]);
+    sum += sw[v * 4 + b];
+  }
+  int left = 255, most = 0;
+  for (int b = 0; b < 4; b++) {
+    const int w = static_cast<int>(floor(weight[bone[b]] / either(sum, 1) * 255));
+    weight[bone[b]] = 0;
+    share[b] = w;
+    left -= w;
+    if (w > share[most]) most = b;
+  }
+  share[most] += left;
+  for (int b = 0; b < 4; b++) ats.push_back(static_cast<uint8_t>(share[b] ? bone[b] : 0)), much.push_back(static_cast<uint8_t>(share[b]));
+}
 
 Spread spread(const Floats* col, const Floats& nor, const Floats& pos, const List<int>& grids, const List<uint8_t>& kept, const List<uint8_t>& seen, const List<uint8_t>& down) {
   Spread out;

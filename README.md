@@ -1943,7 +1943,7 @@ interface FlexoidConfig {
                                 // jaw, faceWidth, cheeks, chin, eyeSize, eyeSpacing, eyeTilt, noseSize,
                                 // noseWidth, noseBridge, lips, mouthWidth, earSize, earPoint,
                                 // nails (0 cut short .. 1 very long), forearms
-  style?: 'realistic' | 'semirealistic' | 'inked' | 'cartoon' | number | { shape, surface, lines, motion };   // see "Style"
+  style?: 'realistic' | 'semirealistic' | 'inked' | 'cartoon' | 'faceted' | number | { shape, surface, lines, motion };   // see "Style"
   caricature?: boolean;         // the sliders may go further than a person's: see "Caricature"
   colors?: { skin, hair, eyes, brows, mouth, nails };   // nails: painted; left out, unpainted
   face?: { mouth: 'neutral' | 'smile' | 'frown' | 'open';
@@ -2000,6 +2000,18 @@ The dial moves four things, and each can be set by itself (`Style`):
 What cannot be half one thing changes at a point: a surface is real below 0.28, painted up to 0.5, inked up to 0.85 and flat from there (`surfaceKind`), and folds and seams are modelled at 0.4 and below. The painted and the flat look take their light in the shader of a full build or a game build on the page (`src/cel.ts`); a file has the same shapes and colours with plain materials, for an engine's own toon shader. Pass `styleScene` the `InkRenderer` as `ink`: it draws a storybook's and a cartoon's line with a pen of their own and gives yours back for the others. `getBody()` gives the sliders as they were set, whatever the style makes of them. Clothes, clips, faces and wear all work as ever, at every place on the dial, and so do files (`exportGLB`) and [game builds](#for-games-one-mesh-one-texture), which get two more pictures the size of the atlas: relief, and what is rough and what is metal (not at 256 px). Give everyone in a scene the same style, and light it with `styleScene`: a real surface under the comic's flat light looks like plastic. The scene needs an environment (`scene.environment`), or metal has nothing to mirror; for a realistic style `styleScene` puts a photographer's studio there (`studio(renderer)`, if you want it by itself) and softens the lamp's shadows, and gives back what was there when the style is a drawn one again. For a portrait, use a long lens (a camera of 13 to 20 degrees) and fit the lamp's shadow camera to the head.
 
 It is all still made in code, with no photograph or scan in it: up close the skin, the eyes, the brows and the hair stand a camera's look, and a whole face is a very good game character's rather than a photograph's. The light in the skin, the pores, the lens of the eye and the single hairs are done in the shaders of a full build on the page; a file has the same shapes and pictures with plain materials, and a game build has its hair in locks and its brows painted. A full build has about twice as many triangles as the inked one, nearly all of the rest hair. The first realistic characters of a page take a few seconds, while their tiles are made, and each one after that about twice as long as an inked one.
+
+#### Faceted: big flat triangles
+
+`style: 'faceted'` is a fifth look, beside the dial and not on it. A figure is made of triangles big enough to be seen: some 6 to 10 cm long on the body and the clothes, 2 to 3 on the face and the hands. Each is one flat patch of a tone of its own, a little lighter or darker and warmer or colder than its neighbour's, and stays so whatever the figure does. There are no lines, no gloss and no picture on anything: what a thing is made of is told by its colour and by how its triangles lie. The proportions are a person's, with a smaller head and smaller eyes than the comic's, and a face cut into planes; eyes of a strong, light colour (amber, say) glow a little.
+
+```ts
+const f = new Flexoid({ ...PRESETS.Knight, style: 'faceted' });
+styleScene(f.getStyle(), { renderer, scene, key, rim, ink });   // daylight for it; by a fire, one warm lamp and a weak cold one
+f.setStyle({ shape: 0, surface: 2, lines: 2, motion: 0 });      // each part by itself: 2 is the faceted answer
+```
+
+Every body, part, thing, face, clip and wear level comes out in it from the same configuration. It is the cheapest look to draw: a [game build](#for-games-one-mesh-one-texture) has a tenth of the triangles at level 0, about one corner to a triangle and an atlas of 4 × 4 white pixels, and it is lit once a triangle in place of once a pixel. `GameData.faceted` is true for it: each triangle says its colour, its normal and its glow at its first corner (the provoking vertex), which is what a renderer of your own has to know. Files have three corners to a triangle and plain materials, so they look the same anywhere. Animals are not cut into triangles yet and come out in a storybook's paint.
 
 ### Worlds
 

@@ -644,6 +644,7 @@ HeadGrid buildBody(Ctx& c, const FaceOptions& face, const List<Cover>& covers) {
   drawHead(c, grid);
   grid.hairs.reset();
   if (c.combed) faceHairs(c, grid, face);
+  if (c.facet) faceShards(c, grid, face);
   if (!c.hideEars()) for (const double sgn : {1, -1}) drawEar(c, sgn);
   return grid;
 }

@@ -1,4 +1,5 @@
 #include "flexoid_view.h"
+#include "facet_shaders.h"
 #include "flexoid_shaders.h"
 #include <map>
 
@@ -11,6 +12,8 @@ using flex::V3;
 
 namespace {
 constexpr uint32_t NONE = ~0u;
+/** A level of flat triangles (`Level::faceted`), which has shaders of its own. */
+constexpr int FACETS = 3;
 /** Pixels to a metre from which on somebody is drawn at level 0, 1 and 2; and how much further one stays at a level, so that one at the limit does not go to and fro. */
 constexpr float FROM[3] = {400, 160, 60}, STAYS = 0.9f;
 /** Shapes that are on at once at the most (all 165 expressions need eleven). */
@@ -50,6 +53,7 @@ struct PieceOn {
 struct ThingOn { std::string id; PieceOn piece; };
 struct LevelOn {
   enum { away, asked, there } state = away;
+  /** `known`: what a surface is known by beside its colour, as figure.frag counts it (`KNOWN`); or `FACETS`. */
   int level = 0, known = 0;
   uint32_t triangles = 0, numbers = 1;
   std::vector<PieceOn> solid, glass;
@@ -124,7 +128,7 @@ struct View::Inside {
   VkDescriptorPool ownPool = VK_NULL_HANDLE;
   std::vector<VkDescriptorSet> own;
   VkPipelineLayout layout = VK_NULL_HANDLE, shadeLayout = VK_NULL_HANDLE;
-  VkPipeline solid[3][3]{}, glassPipe = VK_NULL_HANDLE, shadePipe = VK_NULL_HANDLE;
+  VkPipeline solid[3][3]{}, facetPipe = VK_NULL_HANDLE, glassPipe = VK_NULL_HANDLE, panePipe = VK_NULL_HANDLE, shadePipe = VK_NULL_HANDLE;
   VkSampler strips = VK_NULL_HANDLE, blocks = VK_NULL_HANDLE, plain = VK_NULL_HANDLE;
   Image nothing;
   bool blank = false;
@@ -165,9 +169,9 @@ struct View::Inside {
 
   // ---- pipelines
   void dropPipes() {
-    std::vector<VkPipeline> old{glassPipe, shadePipe};
+    std::vector<VkPipeline> old{facetPipe, glassPipe, panePipe, shadePipe};
     for (auto& a : solid) for (VkPipeline& p : a) old.push_back(p), p = VK_NULL_HANDLE;
-    glassPipe = shadePipe = VK_NULL_HANDLE;
+    facetPipe = glassPipe = panePipe = shadePipe = VK_NULL_HANDLE;
     gpu.later([g = &gpu, old, samplers = std::array{strips, blocks, plain}] {
       for (VkPipeline p : old) if (p) g->vk.DestroyPipeline(g->host.device, p, nullptr);
       for (VkSampler s : samplers) if (s) g->vk.DestroySampler(g->host.device, s, nullptr);
@@ -183,6 +187,7 @@ struct View::Inside {
     VkSpecializationInfo info[3][3];
     for (int k = 0; k < 3; k++) for (int p = 0; p < 3; p++) says[k][p] = {stage.maps() > 0, target.straight, q.taps, k, p, q.texture > 128}, info[k][p] = {6, in, sizeof(Says), &says[k][p]};
     VkShaderModule corner = gpu.shader(SPV(figure_vert)), shadow = gpu.shader(SPV(shade_vert)), body = target.ink ? gpu.shader(SPV(figure_ink_frag)) : gpu.shader(SPV(figure_frag)), pane = target.ink ? gpu.shader(SPV(glass_ink_frag)) : gpu.shader(SPV(glass_frag));
+    const VkShaderModule facets = gpu.shader(SPV(facet_vert)), flat = target.ink ? gpu.shader(SPV(facet_ink_frag)) : gpu.shader(SPV(facet_frag)), clear = target.ink ? gpu.shader(SPV(pane_ink_frag)) : gpu.shader(SPV(pane_frag));
     flex::Pipe p;
     p.layout = layout, p.pass = target.pass, p.subpass = target.subpass, p.samples = target.samples, p.vertex = corner, p.cull = VK_CULL_MODE_NONE;
     p.runs = {{0, 16, VK_VERTEX_INPUT_RATE_VERTEX}, {1, 16, VK_VERTEX_INPUT_RATE_VERTEX}};
@@ -191,9 +196,11 @@ struct View::Inside {
     p.fragment = body, p.blends.assign(pictures, flex::Pipe::solid());
     for (int k = 0; k < 3; k++) for (int c = 0; c < 3; c++) p.fragmentSays = &info[k][c], solid[k][c] = p.make(gpu);
     p.fragment = pane, p.fragmentSays = &info[0][0], p.writes = false, p.blends = flex::Pipe::through(gpu, target.ink), glassPipe = p.make(gpu);
+    p.vertex = facets, p.fragment = clear, panePipe = p.make(gpu);
+    p.fragment = flat, p.writes = true, p.blends.assign(pictures, flex::Pipe::solid()), facetPipe = p.make(gpu);
     p.layout = shadeLayout, p.pass = stage.shadePass, p.subpass = 0, p.samples = VK_SAMPLE_COUNT_1_BIT, p.vertex = shadow, p.fragment = VK_NULL_HANDLE, p.fragmentSays = nullptr, p.writes = true, p.blends.clear(), p.biased = p.clamps = true;
     p.runs.resize(1), p.inputs.resize(3), shadePipe = p.make(gpu);
-    for (VkShaderModule m : {corner, shadow, body, pane}) gpu.vk.DestroyShaderModule(gpu.host.device, m, nullptr);
+    for (VkShaderModule m : {corner, shadow, body, pane, facets, flat, clear}) gpu.vk.DestroyShaderModule(gpu.host.device, m, nullptr);
     // (an atlas of strips goes round from left to right and ends above and below)
     VkSamplerCreateInfo i{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
     i.magFilter = i.minFilter = VK_FILTER_LINEAR, i.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR, i.addressModeU = VK_SAMPLER_ADDRESS_MODE_REPEAT, i.addressModeV = i.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, i.maxLod = VK_LOD_CLAMP_NONE;
@@ -363,7 +370,7 @@ struct View::Inside {
       if (k.props) o.named[k.names.at(t.id)] = (int)o.things.size();
       o.things.push_back({t.id, send(cmd, t.piece)});
     }
-    o.triangles = (uint32_t)l.triangles, o.known = !l.relief.empty() && !l.stuff.empty() ? 2 : !l.made.empty() ? 1 : 0;
+    o.triangles = (uint32_t)l.triangles, o.known = l.faceted ? FACETS : !l.relief.empty() && !l.stuff.empty() ? 2 : !l.made.empty() ? 1 : 0;
     // (the pictures go by a buffer of their own: the largest are sixteen megabytes, and what the frames share would stay as large)
     const uint32_t side = (uint32_t)l.side, small = (uint32_t)l.small;
     const std::vector<uint8_t>*from[4] = {&l.atlas, o.known == 2 ? &l.stuff : &l.made, &l.glow, &l.relief};
@@ -372,7 +379,7 @@ struct View::Inside {
     Buffer s = gpu.buffer(all, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, flex::Where::sent);
     for (int i = 0; i < 4; i++) if (!from[i]->empty()) std::memcpy(s.memory.at + at[i], from[i]->data(), from[i]->size());
     o.atlas = picture(cmd, s.buffer, at[0], side, true, true);
-    if (o.known) o.made = picture(cmd, s.buffer, at[1], o.known == 2 ? side : small, false, o.known == 2);
+    if (o.known == 1 || o.known == 2) o.made = picture(cmd, s.buffer, at[1], o.known == 2 ? side : small, false, o.known == 2);
     if (!l.glow.empty()) o.glow = picture(cmd, s.buffer, at[2], small, true, false);
     if (o.known == 2) o.relief = picture(cmd, s.buffer, at[3], side, false, true);
     gpu.dropLater(s);
@@ -609,7 +616,7 @@ struct View::Inside {
     if (now.shapes != shapes.buffer()) now.shapes = shapes.buffer(), gpu.bind(own[stage.slot()], 3, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, now.shapes);
   }
 
-  void record(VkCommandBuffer cmd, const std::vector<Call>& of, uint32_t& draws, uint32_t& triangles, VkPipeline one, bool pictures) {
+  void record(VkCommandBuffer cmd, const std::vector<Call>& of, uint32_t& draws, uint32_t& triangles, VkPipeline one, VkPipeline oneFlat, bool pictures) {
     if (of.empty()) return;
     const auto& vk = gpu.vk;
     const VkBuffer runs[2] = {corners.buffer(0), corners.buffer(1)};
@@ -619,7 +626,7 @@ struct View::Inside {
     VkDescriptorSet set = VK_NULL_HANDLE;
     int wide = -1;
     for (const Call& c : of) {
-      const VkPipeline p = one ? one : solid[c.level->known][c.paint];
+      const VkPipeline p = c.level->known == FACETS ? oneFlat : one ? one : solid[c.level->known][c.paint];
       if (p != bound) vk.CmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, bound = p);
       if (pictures && c.level->set != set) vk.CmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 2, 1, &(set = c.level->set), 0, nullptr);
       if ((int)c.piece->wide != wide) wide = c.piece->wide, vk.CmdBindIndexBuffer(cmd, wide ? longs.buffer() : shorts.buffer(), 0, wide ? VK_INDEX_TYPE_UINT32 : VK_INDEX_TYPE_UINT16);
@@ -674,10 +681,10 @@ void View::shade(VkCommandBuffer cmd, int k) {
   if (in->shades[k].empty()) return;
   in->sets(cmd, in->shadeLayout);
   in->gpu.vk.CmdPushConstants(cmd, in->shadeLayout, VK_SHADER_STAGE_VERTEX_BIT, 0, 64, in->stage.shade(k).clip.m), in->gpu.vk.CmdSetDepthBias(cmd, -1.5f, 0, -1.75f);
-  in->record(cmd, in->shades[k], in->told.shadeDraws, in->told.shadeTriangles, in->shadePipe, false);
+  in->record(cmd, in->shades[k], in->told.shadeDraws, in->told.shadeTriangles, in->shadePipe, in->shadePipe, false);
 }
-void View::draw(VkCommandBuffer cmd) { in->sets(cmd, in->layout), in->record(cmd, in->calls, in->told.draws, in->told.triangles, VK_NULL_HANDLE, true); }
-void View::glass(VkCommandBuffer cmd) { if (!in->panes.empty()) in->sets(cmd, in->layout), in->record(cmd, in->panes, in->told.draws, in->told.triangles, in->glassPipe, true); }
+void View::draw(VkCommandBuffer cmd) { in->sets(cmd, in->layout), in->record(cmd, in->calls, in->told.draws, in->told.triangles, VK_NULL_HANDLE, in->facetPipe, true); }
+void View::glass(VkCommandBuffer cmd) { if (!in->panes.empty()) in->sets(cmd, in->layout), in->record(cmd, in->panes, in->told.draws, in->told.triangles, in->glassPipe, in->panePipe, true); }
 const Drawing& View::drawing() const { return in->told; }
 
 }  // namespace flexoid

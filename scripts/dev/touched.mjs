@@ -33,14 +33,15 @@ const AREAS = [
   [/^src\/parts\/(util|floor|tuck)\.ts$/, ['cloth: cloth that hangs from the hips, where the thighs are lifted under it', 'carry: things kept on the body: leaves the front of a coat']],
   [/^src\/parts\/(everyday|casual|sport|century|wayfarer|service|worlds|about|clash|all)\.ts$/, [...PRESETS, 'worlds', 'people: people: has ordinary people', 'people: people: draws the people', 'limbs: a limb missing: is in the catalogue']],
   // (the style's tiles and its dial; what the inked ones look like is asked elsewhere)
-  [/^src\/(style|real|cel|flesh|studio|facet\/\w+|core\/sky|body\/(person|whisker)|anim\/calm)\.ts$/, ['style']],
+  [/^src\/(style|real|cel|flesh|studio|core\/sky|body\/(person|whisker)|anim\/calm)\.ts$/, ['style']],
+  [/^src\/(style|facet\/\w+)\.ts$/, ['facet', 'style: the style of a character: is said by name']],
   [/^src\/parts\/(pockets|things)\.ts$|^src\/carry\.ts$|^src\/anim\/(carry|handle|pockets)\.ts$/, ['carry']],
   [/^tests\/wardrobekit\.ts$/, WARDROBE],
   [/^tests\/words\.json$/, ['worlds']],
   // (the twin of a C++ game's door in TypeScript, `native/test/flexoid.ts`, is read by the one test of what a game asks of it)
   [/^native\/test\/flexoid\.ts$|^src\/anim\/(gait|clips|combat|soldier|downed|view|chores|story)\.ts$|^src\/play\.ts$/, ['timing']],
   [/^native\/test\/flexoid\.ts$|^src\/(hold|figure|carry)\.ts$|^src\/anim\/(weapons|pose|clips|combat)\.ts$/, ['inhand']],
-  [/^native\/vulkan\/(flex|glsl|test|shaders)|^native\/vulkan\/flexoid_shaders/, ['shared']],
+  [/^native\/vulkan\/(flex|glsl|test|shaders)|^native\/vulkan\/(flexoid|facet)_shaders/, ['shared']],
   // (what the C++ makes is held to Node by `npm run native`, no other test reads that; what is tested is that nothing of src is missing there)
   [/^native\/(js|vulkan|include|test|CMakeLists|port)|^native\/src\/(test\/|WRITING)|^scripts\/native\.ts$|^scripts\/dev\/(fingerprints|prints|hash)\.ts$|^scripts\/dev\/pow\.mjs$/, []],
   [/^src\/.*\.ts$|^native\/(src\/|order\.ts)|^tests\/fingerprints\//, ['native']],

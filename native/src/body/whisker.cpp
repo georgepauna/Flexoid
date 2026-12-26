@@ -126,6 +126,81 @@ void faceHairs(Ctx& c, HeadGrid& g, const FaceOptions& face) {
   }
 }
 
+void faceShards(Ctx& c, HeadGrid& g, const FaceOptions& face) {
+  const Anchors& row = g.row;
+  const int cols = g.cols;
+  const double U = g.U, soft = g.soft, xc = g.eye.xc, ye = g.eye.ye, w = g.eye.w;
+  const Skin& hd = c.rigid(Head);
+  const auto X = [&](int v) { return double(g.X[v]); };
+  const auto Y = [&](int v) { return double(g.Y[v]); };
+  const auto ang = [&](int j) { return double(g.ang[j]); };
+  const auto p = [&](int v) { return Vec3().fromArray(g.P, v * 3); };
+  g.hairs = HeadGrid::Hairs{};
+  // a corner: the place of the face at a width and a height, so far off the skin
+  const auto corner = [&](Sink& sink, List<int>& list, double x, double y, double off) {
+    int j = 1;
+    while (j < cols - 2 && !(abs(ang(j)) < 88 && X(row.brow * cols + j + 1) > x)) j++;
+    int i = row.lidU;
+    while (i < row.top && Y((i + 1) * cols + j) < y) i++;
+    const int v = i * cols + j;
+    const double fj = clamp((x - X(v)) / max(1e-6, X(v + 1) - X(v)), 0, 1), fi = clamp((y - Y(v)) / max(1e-6, Y(v + cols) - Y(v)), 0, 1);
+    Vec3 at(0, 0, 0);
+    at.addScaledVector(p(v), (1 - fj) * (1 - fi)).addScaledVector(p(v + 1), fj * (1 - fi)).addScaledVector(p(v + cols), (1 - fj) * fi).addScaledVector(p(v + cols + 1), fj * fi);
+    const Vec3 n = Vec3().crossVectors(p(v + 1).sub(p(v)), p(v + cols).sub(p(v))).normalize();
+    list.push_back(fj > 0.5 ? v + 1 : v);
+    return sink.vertex(at.addScaledVector(n, off * U), n, 0, 0, hd);
+  };
+  // a strip of quads between two rows of corners, facing out on either side of the face
+  const auto strip = [](Sink& sink, const List<int>& lo, const List<int>& hi, double side) {
+    for (size_t k = 0; k + 1 < lo.size(); k++) {
+      const int a = lo[k], b = lo[k + 1], d = hi[k], e = hi[k + 1];
+      const std::array<int, 6> t = k & 1 ? std::array<int, 6>{a, b, d, b, e, d} : std::array<int, 6>{a, b, e, a, e, d};
+      for (int m = 0; m < 6; m += 3) sink.idx.insert(sink.idx.end(), {t[m], side > 0 ? t[m + 1] : t[m + 2], side > 0 ? t[m + 2] : t[m + 1]});
+    }
+  };
+  if (face.brows != "none") {
+    Sink& sink = c.m("brow");
+    const double thick = (face.brows == "thick" ? 1.45 : face.brows == "thin" ? 0.62 : 1) * (1 - 0.2 * soft);
+    const double lift = (face.brows == "thin" ? 0.0022 : 0) + 0.0012 * soft + g.eye.browUp, tilt = face.brows == "angry" ? -1 : face.brows == "worried" ? 1 : 0;
+    for (const double side : {1, -1}) {
+      List<int> lo, hi;
+      for (const auto& [t, wide] : {V2{0, 0.62}, V2{0.16, 1}, V2{0.42, 0.98}, V2{0.66, 0.78}, V2{0.86, 0.46}, V2{1, 0.1}}) {
+        const double x = side * (0.0094 + 0.0405 * t), y = ye + 0.0192 + lift + (0.0048 + 0.0014 * soft) * sin(PI * pow(t, 1.25)) * (1 - 0.35 * t) - 0.0038 * t * t - 0.0032 * ss(0.55, 1, t) * t + tilt * 0.0042 * (0.45 - t);
+        lo.push_back(corner(sink, g.hairs->brow, x, y - 0.0042 * wide * thick, 0.0006));
+        hi.push_back(corner(sink, g.hairs->brow, x, y + 0.0034 * wide * thick, 0.0012));
+      }
+      strip(sink, lo, hi, side);
+    }
+  }
+  // the upper lashes: along the edge of the lid, from near the inner corner to a little past the outer one
+  Sink& sink = c.m("lash");
+  const double full = face.lashes == "full" ? 1.5 : 1;
+  for (const double side : {1, -1}) {
+    List<int> lo, hi;
+    struct Place { int j; double s; };
+    List<Place> mine;
+    for (int j = 0; j < cols; j++) if (ang(j) * side > 0 && abs(ang(j)) < 88) mine.push_back({j, (abs(X(row.lidU * cols + j)) - xc) / w});
+    std::stable_sort(mine.begin(), mine.end(), [](const Place& a, const Place& b) { return a.s < b.s; });
+    for (const auto& [s, high] : {V2{-0.9, 0.15}, V2{-0.5, 0.7}, V2{-0.05, 1}, V2{0.42, 1.1}, V2{0.8, 1.1}, V2{0.99, 0.75}, V2{1.2, 0.12}}) {
+      const double on = min(s, 0.99);
+      size_t i = 0;
+      while (i + 2 < mine.size() && mine[i + 1].s < on) i++;
+      const Place &m = mine[i], &k = mine[i + 1];
+      const double f = clamp((on - m.s) / max(1e-6, k.s - m.s), 0, 1);
+      const int root = row.lidU * cols + (f > 0.5 ? k.j : m.j);
+      const auto put = [&](int up) { return p((row.lidU + up) * cols + m.j).lerp(p((row.lidU + up) * cols + k.j), f); };
+      Vec3 at = put(0);
+      const Vec3 n = put(3).sub(at).setLength(0.0019 * high * full * U);
+      at.x += side * (s - on) * w * U, at.y += 0.35 * (s - on) * w * U, at.z += 0.0007 * U;
+      const Vec3 out = Vec3(0.2 * side, 0.1, 1).normalize();
+      lo.push_back(sink.vertex(at, out, 0, 0, hd));
+      hi.push_back(sink.vertex(at.clone().add(n), out, 0, 0, hd));
+      g.hairs->lash.insert(g.hairs->lash.end(), {root, root});
+    }
+    strip(sink, lo, hi, side);
+  }
+}
+
 void beardHairs(Ctx& c, Sink& sink) {
   const double hs = c.d.hs, chinY = c.d.chinY, hh = c.d.hh;
   // (references to lists that grow as the hairs are drawn)

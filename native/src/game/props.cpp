@@ -2,6 +2,7 @@
 
 #include "../anim/clips.h"
 #include "../cord.h"
+#include "../facet/game.h"
 #include "../userdata.h"
 
 namespace fx::game {
@@ -51,7 +52,7 @@ static Opt<double> tallFor(const PropId& id, double body) {
   return {};
 }
 
-PropPackData propPackData(const List<PropAsk>& asks, const GameOptions& options) {
+PropPackData propPackData(const List<PropAsk>& asks, const GameOptions& options, Opt<double> surface) {
   PropPackData out;
   List<GamePiece> pieces;
   for (PropAsk a : asks) {
@@ -60,7 +61,7 @@ PropPackData propPackData(const List<PropAsk>& asks, const GameOptions& options)
     if (std::any_of(out.props.begin(), out.props.end(), [&](const auto& p) { return p.key == key; })) throw Refused("Two props called \"" + key + "\" in one pack: give one of them a key");
     const PropDef* def = DEFS().get(a.id);
     const Named<Str> cords = cordParts(def);
-    for (props::PropPiece& p : props::propPieces(a.id, {.hand = a.hand, .body = a.body, .colors = a.colors, .condition = a.condition, .plain = orElse(a.plain, a.whole), .tall = a.tall, .across = a.across})) {
+    for (props::PropPiece& p : props::propPieces(a.id, {.hand = a.hand, .body = a.body, .surface = surface, .colors = a.colors, .condition = a.condition, .plain = orElse(a.plain, a.whole), .tall = a.tall, .across = a.across})) {
       // (what is on the string of a bow is there while it is drawn alone: a part that is shown or not)
       const bool nocked = p.part.empty() && def->draws && includes(def->draws->with, p.channel);
       const Str part = nocked ? p.channel : p.part;
@@ -80,7 +81,7 @@ PropPackData propPackData(const List<PropAsk>& asks, const GameOptions& options)
       if (const Opt<FistGirth> g = saidBy(props::makeProp(a.id, {.hand = a.hand, .body = a.body, .tall = a.tall, .across = a.across}).get()).girth) girth = {g->x0, g->x1, g->z0, g->z1};
     out.props.push_back({key, a.id, orElse(a.hand, 1.0), orElse(a.body, orElse(a.hand, 1.0)), a.whole, girth});
   }
-  out.game = bakeGameData(pieces, 1, options);
+  out.game = surface && surfaceKind(*surface) == SurfaceKind::faceted ? facet::bakeFacets(pieces, 1, nullptr, gameSettings(options, 1, true)) : bakeGameData(pieces, 1, options);
   return out;
 }
 

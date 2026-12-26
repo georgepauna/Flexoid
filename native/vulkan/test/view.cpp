@@ -1,9 +1,10 @@
 // Draws people without a window, writes the picture and says how long it took: what the renderer is looked at with, on a desk
-// and on a phone. `view out.png [--quality medium] [--size 1600x900] [--who Knight,anyone/7]… [--crowd 60] [--levels 1,2,3] [--level 2]
+// and on a phone. `view out.png [--quality medium] [--size 1600x900] [--who Knight,anyone/7,@mine.json]… [--crowd 60] [--levels 1,2,3] [--level 2]
 // [--clip Walk] [--props] [--prefer longbow] [--take sword,shield] [--lay cup,whip] [--face smile] [--after 0.6] [--look x,y,z] [--turn 0.4] [--eye x,y,z --at x,y,z] [--fov 30] [--hour 12] [--lamp] [--plain] [--direct]
 // [--line 1.1] [--outline 2] [--hollows 0.6] [--close 8] [--style cartoon] [--check] [--frames 60] [--card 0]`
 // `--props` plays the clip with what it was drawn with, `--prefer` with other props that do as well; `--take` puts one into the right hand
 // and one into the left, `--lay` lays some on the ground before them.
+// `--who @mine.json` draws the configuration in that file.
 // `--level` draws them at that level, however large they are in the picture. `--direct` leaves out the finish and has the look's colours
 // all the same; `--plain` shows light as three.js does.
 #include "../flex/flex_finish.h"
@@ -248,9 +249,18 @@ int main(int argc, char** argv) {
       for (;;) {
         size_t k;
         { std::lock_guard<std::mutex> l(m); if (next == who.size()) break; k = next++; }
-        const auto config = !who[k].compare(0, 7, "anyone/") ? flexoid::anyone(std::atof(who[k].c_str() + 7)) : flexoid::preset(who[k]);
-        if (!config) { std::fprintf(stderr, "%s\n", config.why.c_str()); continue; }
-        std::string c = *config;
+        std::string c;
+        if (who[k][0] == '@') {
+          FILE* f = std::fopen(who[k].c_str() + 1, "rb");
+          if (!f) { std::fprintf(stderr, "%s cannot be read\n", who[k].c_str() + 1); continue; }
+          for (int b; (b = std::fgetc(f)) != EOF;) c += (char)b;
+          std::fclose(f);
+          c.erase(0, c.find('{'));
+        } else {
+          const auto config = !who[k].compare(0, 7, "anyone/") ? flexoid::anyone(std::atof(who[k].c_str() + 7)) : flexoid::preset(who[k]);
+          if (!config) { std::fprintf(stderr, "%s\n", config.why.c_str()); continue; }
+          c = *config;
+        }
         if (!style.empty()) c.insert(1, "\"style\":\"" + style + "\"" + (c == "{}" ? "" : ","));
         flexoid::Making how;
         how.levels = levels, how.clips = {clip};
@@ -276,6 +286,7 @@ int main(int argc, char** argv) {
       const auto t = Clock::now();
       flexoid::Making how;
       how.levels = levels, how.atlas = 1024;
+      if (!style.empty()) how.style = style;
       auto p = flexoid::makeProps(of, how);
       if (!p) { std::fprintf(stderr, "%s\n", p.why.c_str()); return 1; }
       things = std::move(*p);

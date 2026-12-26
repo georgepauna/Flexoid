@@ -43,7 +43,7 @@ export function flame(h: number): THREE.Mesh {
       for (let j = 0; j < N; j++)
         for (const t of [[P(i, j), P(i + 1, j), P(i, j + 1)], [P(i, j + 1), P(i + 1, j), P(i + 1, j + 1)]]) {
           const y = (t[0][1] + t[1][1] + t[2][1]) / 3 / h, q = Math.min(1, y * 1.15 + 0.35 * (rnd(i * 3.1 + j * 7.7 + n * 1.3 + t[1][0] * 90) - 0.4) + (n ? 0.22 : 0));
-          const c = q < 0.4 ? mix('#fff0b8', '#ffb347', Math.max(0, q) / 0.4) : mix('#ffb347', '#e2560f', (q - 0.4) / 0.6);
+          const c = q < 0.4 ? mix('#ffedc4', '#ffc67a', Math.max(0, q) / 0.4) : mix('#ffc67a', '#ec7c33', (q - 0.4) / 0.6);
           for (const p of t) pos.push(...p), col.push(c.r, c.g, c.b);
         }
   });
@@ -65,13 +65,13 @@ export function stage(name: StageName, scene: THREE.Scene, key: THREE.Directiona
   scene.background = new THREE.Color(fire ? '#05070d' : '#9fb9c9');
   // behind it, always square to the camera
   const back = patch(46, 32, 13, 8, (x, y) => [x, y + 2.2, -4.2], (x, y, r) => {
-    if (!fire) return mix('#dfe3d8', '#6d9cc0', (y + 2.2) / 5 + 0.3 * (r - 0.5)).multiplyScalar(0.9 + 0.2 * r);
+    if (!fire) return mix('#e6dfca', '#6d9cc0', (y + 1.6) / 4.6 + 0.3 * (r - 0.5)).multiplyScalar(0.9 + 0.2 * r);
     const glow = Math.exp(-((x + 2.3) ** 2) / 0.8 - ((y + 2) ** 2) / 1.1), cold = Math.exp(-((x - 1) ** 2) / 1.5 - ((y - 0.2) ** 2) / 3);
     return mix('#05070c', '#0c2140', cold).lerp(new THREE.Color('#c0701f'), Math.min(0.9, glow)).multiplyScalar(0.75 + 0.5 * r);
   }, false);
   back.renderOrder = -1;
   turn.add(back);
-  turn.add(patch(44, 44, 9, 9, (x, z, r) => [x, 0.02 * (r - 0.5) - 0.012, z], (_x, _z, r) => mix(fire ? '#2c2825' : '#8d7c5c', fire ? '#463b31' : '#b19d76', r), true));
+  turn.add(patch(44, 44, 9, 9, (x, z, r) => [x, 0.02 * (r - 0.5) - 0.012, z], (_x, _z, r) => mix(fire ? '#2c2825' : '#5f6334', fire ? '#463b31' : '#8c8a4e', r), true));
   const at = (l: THREE.DirectionalLight, x: number, y: number, z: number) => l.position.set(x, y, z).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
   if (fire) {
     at(key, -3.6, 1.5, 1.15);
@@ -94,7 +94,7 @@ export function stage(name: StageName, scene: THREE.Scene, key: THREE.Directiona
     at(rim, 3, 3, -3);
     rim.color.set('#bcd8ff');
     rim.intensity = 0.8;
-    scene.add(new THREE.HemisphereLight('#bcd4ea', '#a08c62', 1.15));
+    scene.add(new THREE.HemisphereLight('#bcd4ea', '#7f8050', 1.15));
     scene.environmentIntensity = 0.18;
   }
 }

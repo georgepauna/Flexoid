@@ -21,7 +21,7 @@ import { cordParts, getProp, listProps, type PropId, propPart } from '../../src/
 import type { PropCord } from '../../src/props/base';
 import { randomConfig } from '../../src/random';
 import { reachOf } from '../../src/reach';
-import { resolveStyle, surfaceKind } from '../../src/style';
+import { resolveStyle, STYLE_NAMES, type StyleName, surfaceKind } from '../../src/style';
 import { OPEN, type Piece, roped, tight } from './tight';
 
 /** How a figure is to be made. What is not said is as the library has it. */
@@ -36,6 +36,8 @@ export interface Making {
   clips?: string[];
   /** The largest side of a texture, in pixels: a level whose own is larger is made with this. */
   atlas?: number;
+  /** Of props: the style of those who take them in their hands, by name; drawn in ink, unless given. */
+  style?: string;
 }
 /** A thing the outfit keeps, by the place it is kept at. */
 export interface Thing {
@@ -62,6 +64,8 @@ export interface Level {
   /** For a style with real surfaces: its relief as normals, and its roughness and metal, laid out as the atlas is. */
   relief?: Uint8Array;
   stuff?: Uint8Array;
+  /** Whether it is of flat triangles that say what they are at their first corner alone. */
+  faceted: boolean;
 }
 /** A figure that is made: what there is to draw of it, and what a `Figure` is made from. */
 export interface Person {
@@ -92,7 +96,7 @@ function levelOf(d: GameData, lod: number, shaped: Shaped = (_, a) => [a, []]): 
   if (d.glass) pieces.push(tight(d.glass, 'glass', FACE_SHAPES));
   return {
     level: lod, triangles: d.stats.triangles + (d.stats.things ?? 0), pieces, things: (d.things ?? []).map((t) => { const [a, names] = shaped(t.id, t.arrays); return { id: t.id, piece: tight(a, 'thing', names) }; }),
-    atlas: d.atlas, side: d.side, blocks: d.sharp, made: d.made ?? undefined, glow: d.glow ?? undefined, small: d.small, relief: d.relief, stuff: d.stuff,
+    atlas: d.atlas, side: d.side, blocks: d.sharp, made: d.made ?? undefined, glow: d.glow ?? undefined, small: d.small, relief: d.relief, stuff: d.stuff, faceted: !!d.faceted,
   };
 }
 /** A build without its pictures, and with one triangle in place of each mesh: what moves a figure asks for no more of it. */
@@ -293,7 +297,7 @@ function placed(object: Object3D, d: PropPackData): Placed[] {
   return out;
 }
 
-/** Props in one call. Of `Making` it takes `levels` and `atlas`. */
+/** Props in one call. Of `Making` it takes `levels`, `atlas` and `style`. */
 export function makeProps(of: Prop[], how: Making = {}): Props {
   if (!of.length) throw new Error('no props are asked for');
   const asks = of.map((o): PropAsk => {
@@ -309,7 +313,9 @@ export function makeProps(of: Prop[], how: Making = {}): Props {
     for (const k of [o.hand, o.body]) if (k !== undefined && !(k > 0)) throw new Error('a prop is made for a hand and a body that have a size');
     return { id: o.id as PropId, key, colors, condition: (o.condition || undefined) as Condition | undefined, hand: o.hand, body: o.body, whole: o.whole };
   });
-  const wanted = optionsOf(how), all = wanted.map((o) => propPackData(asks, o)), first = all[0];
+  if (how.style !== undefined && !(STYLE_NAMES as readonly string[]).includes(how.style)) throw new Error(`there is no style "${how.style}"`);
+  const surface = how.style === undefined ? undefined : resolveStyle(how.style as StyleName).surface;
+  const wanted = optionsOf(how), all = wanted.map((o) => propPackData(asks, o, surface)), first = all[0];
   // (a rope without its mesh has one vertex a bone: where its rings are is what `Cord.rows` tells)
   const laid = (a: GameArrays, def: PropCord): GameArrays => {
     const at = cordBones(def), n = at.length, per = a.color.length / (a.position.length / 3);

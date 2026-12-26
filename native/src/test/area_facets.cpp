@@ -1,0 +1,116 @@
+// The faceted look: native/test/facets.ts, line for line, which says what is in a line.
+#include "../Flexoid.h"
+#include "../export.h"
+#include "../game/pack.h"
+#include "../game/props.h"
+#include "../presets.h"
+#include "../props/index.h"
+#include "../style.h"
+#include "notes.h"
+
+#include <thread>
+
+namespace fx::test {
+
+namespace {
+using game::GameArrays;
+using game::GameData;
+using game::GameOptions;
+
+constexpr const char* WHO[] = {"Knight", "Goth", "Outlaw", "Fairy", "ClanMother", "Samurai", "Survivor"};
+FlexoidConfig styled(const Str& who) {
+  FlexoidConfig c = *PRESETS().find(who);
+  c.style = Str("faceted");
+  return c;
+}
+
+Log arrays(const GameArrays* a) {
+  Log log;
+  if (!a) return log << "none";
+  log << a->position << a->normal << a->uv << a->inkId << a->color << a->skinIndex << a->skinWeight << a->index;
+  for (const auto* by : {&a->shapes, &a->turns, &a->tints}) if (*by) for (const auto& [name, moved] : **by) log << name << moved;
+  if (a->channels) for (const auto& [name, c] : *a->channels) log << name << c.at << c.color << c.grey << c.drawn;
+  return log;
+}
+template <class T> const GameArrays* some(const Opt<T>& a) { return a ? &*a : nullptr; }
+void build(Notes& to, const GameData& d) {
+  to.say("body", arrays(&d.opaque)), to.say("face", arrays(some(d.face))), to.say("glass", arrays(some(d.glass)));
+  if (d.things) for (const game::GameThing& t : *d.things) to.say(t.id, arrays(&t.arrays));
+  to.say("stats", d.stats.triangles, d.stats.from, d.stats.hidden, d.stats.worst, d.stats.tile, d.stats.things);
+  to.say("packed", game::packGame(d));
+}
+std::shared_ptr<const GameData> made(const Str& who, const GameOptions& options) { return gameBuild(styled(who), options, true); }
+void geometry(Log& log, const Geometry& g) {
+  log << "position" << g.position << "normal" << g.normal;
+  if (g.hasColor()) log << "color" << g.color8 << g.color;
+  if (!g.uv.empty()) log << "uv" << g.uv;
+  if (!g.skinIndex.empty()) log << "skinIndex" << g.skinIndex << "skinWeight" << g.skinWeight;
+  log << g.index;
+  for (const Morph& m : g.morphs) log << "position" << m.name << m.position;
+  for (const Morph& m : g.morphs) if (!m.normal.empty()) log << "normal" << m.name << m.normal;
+  for (const Morph& m : g.morphs) if (!m.color.empty()) log << "color" << m.name << m.color;
+}
+void meshes(Notes& to, Flexoid& f) {
+  f.object->traverse([&](Object3D* o) {
+    const auto* m = dynamic_cast<const Mesh*>(o);
+    if (!m) return;
+    Log log;
+    geometry(log, *m->geometry), to.say(m->name, log);
+  });
+}
+Str colour(int i) { return std::array{"#aa2211", "#2f6fb0", "#e8e0c0"}[size_t(i % 3)]; }
+}  // namespace
+
+List<Job> area_facets() {
+  List<Job> out;
+  for (int i = 0; i < 7; i++) for (int lod = 0; lod < 4; lod++)
+    if (i < 2 || lod == i % 4) out.push_back(job(Str("game ") + WHO[i] + " " + std::to_string(lod), [=](Notes& to) { build(to, *made(WHO[i], {.lod = lod, .face = (lod + i) % 3 > 0})); }));
+  out.push_back(job("game arms", [](Notes& to) { build(to, *made("Outlaw", {.only = "arms"})); }));
+  out.push_back(job("game few", [](Notes& to) { build(to, *made("Knight", {.lod = 1, .triangles = 3000, .bones = "few", .face = true, .thing = 200})); }));
+  out.push_back(job("game coloured", [](Notes& to) {
+    const auto d = made("Goth", {.lod = 2, .channels = true});
+    build(to, *d);
+    Named<Str> colors;
+    int i = 0;
+    if (d->opaque.channels) for (const auto& [k, c] : *d->opaque.channels) colors[k] = colour(i++);
+    to.say("tinted", game::tintGame(d->opaque, colors));
+  }));
+  for (int i = 0; i < 24; i++) out.push_back(job("game anyone " + std::to_string(i), [=](Notes& to) {
+    FlexoidConfig c = randomConfig(7000 + i);
+    c.style = Str("faceted");
+    build(to, *gameBuild(c, {.lod = i % 4, .face = i % 3 == 0}, true));
+  }));
+  for (int i = 1; i < 4; i++) out.push_back(job(Str("body ") + WHO[i], [=](Notes& to) {
+    Flexoid f(styled(WHO[i]));
+    meshes(to, f);
+    f.expression().face = "grin", f.update(0.3);
+    meshes(to, f);
+    f.setColor("skin", Str("#566f83")), meshes(to, f);
+  }));
+  for (const char* who : {"Outlaw", "Samurai"}) for (const bool baked : {false, true}) out.push_back(job(Str("file ") + who + (baked ? " game" : ""), [=](Notes& to) {
+    FlexoidOptions o;
+    if (baked) o.game = {{.lod = 1, .face = true}};
+    Flexoid f(styled(who), o);
+    const auto sword = props::makeProp("sword", {.surface = STYLES.faceted});
+    if (baked) f.hold(sword.get(), Hand::R);
+    to.say("plain", exportGLTF(f, {.animations = List<Str>{}, .face = baked}));
+    to.say("light", exportGLTF(f, {.animations = List<Str>{}, .face = baked, .bones = "used", .merge = true, .quantize = true}));
+    f.release(Hand::R);
+  }));
+  const auto& ids = props::PROP_IDS();
+  for (size_t i = 0; i < ids.size(); i += 9) out.push_back(job("thing " + ids[i], [id = ids[i]](Notes& to) {
+    Log log;
+    props::makeProp(id, {.surface = STYLES.faceted})->traverse([&](Object3D* o) {
+      log << o->name << o->position;
+      if (const auto* m = dynamic_cast<const Mesh*>(o)) geometry(log, *m->geometry);
+    });
+    to.say("made", log);
+    for (const int lod : {1, 3}) {
+      const game::PropPackData d = game::propPackData(game::asked({id}), {.lod = lod}, STYLES.faceted);
+      build(to, d.game), to.say("pack " + std::to_string(lod), game::packProps(d));
+    }
+  }));
+  return out;
+}
+
+}  // namespace fx::test

@@ -8,6 +8,7 @@
 #include "core/occlusion.h"
 #include "core/sky.h"
 #include "core/weather.h"
+#include "facet/game.h"
 #include "flesh.h"
 #include "game/bake.h"
 #include "game/lend.h"
@@ -228,7 +229,7 @@ void Flexoid::restyle(const Opt<StyleOption>& next) {
   // what was drawn in another style is no use to this one
   built.clear();
 }
-double Flexoid::calm() const { return round(realOf(style.motion) * 100) / 100; }
+double Flexoid::calm() const { return round(calmOf(style.motion) * 100) / 100; }
 
 void Flexoid::setPart(const Str& slot, const PartChoice& part) {
   applyParts({{slot, part}});
@@ -420,7 +421,7 @@ void Flexoid::paintFace(Material& m, bool eye) {
   } else if (headGrid) {
     // a face painted finer since (`refineFace`) is what this gives back, for as long as it is the same face;
     // not to a game build, which is laid out by the size of its face
-    const body::FaceTextures tex = body::faceTextures(*headGrid, faceColors(), face, faceSize, !!game());
+    const body::FaceTextures tex = body::faceTextures(*headGrid, faceColors(), face, faceted() ? 256 : faceSize, !!game());
     m.map = tex.map;
     m.normalMap = tex.normalMap;
     m.normalScale.set(0.5, -0.5);
@@ -442,11 +443,11 @@ body::FaceColors Flexoid::faceColors() const {
 void Flexoid::setFaceResolution(int px) {
   if (px == faceSize || game()) return;
   faceSize = px;
-  if (Material* m = findMaterial("body_head")) paintFace(*m, false);
+  if (Material* m = findMaterial("body_head"); m && !faceted()) paintFace(*m, false);
 }
 
 Later<bool> Flexoid::refineFace(int px, double budget) {
-  if (!headGrid || game()) return atOnce(false);
+  if (!headGrid || game() || faceted()) return atOnce(false);
   struct Job { body::FaceJob job; body::FaceColors colors; Str key; int ticket; Later<bool> done; };
   const auto j = std::make_shared<Job>(Job{body::faceTexturesSliced(*headGrid, faceColors(), face, px), faceColors(), headGrid->key, ++faceTicket, {}});
   const auto same = [](const body::FaceColors& a, const body::FaceColors& b) { return a.real == b.real && a.hairs == b.hairs && a.toon == b.toon && a.skin == b.skin && a.brows == b.brows && a.mouth == b.mouth; };
@@ -473,7 +474,8 @@ Material* Flexoid::findMaterial(std::string_view name) const {
 }
 
 void Flexoid::refreshColors() {
-  if (game()) return rebuild();
+  // (a faceted face is painted triangle by triangle, as it is cut)
+  if (game() || faceted()) return rebuild();
   for (const auto& [key, mesh] : meshes) recolor(key);
 }
 
@@ -559,7 +561,7 @@ std::unique_ptr<Ctx> Flexoid::context(List<Worn>* worn) {
   const Opt<game::GameSettings> set = gameOptions();
   c.detail = set ? set->detail : detail;
   // a head that is thinned to a budget starts as the full build's: its face is painted along its own rows, and thinning takes the ones it can spare
-  if (set && set->triangles > 0) c.headDetail = max(c.detail, detail);
+  if (set && set->triangles > 0 && !faceted()) c.headDetail = max(c.detail, detail);
   for (const auto slot : SLOTS) {
     const PartSelection* sel = parts.find(slot);
     const PartDef* def = sel ? fx::parts::getPart(slot, sel->id) : nullptr;
@@ -589,10 +591,11 @@ std::unique_ptr<Ctx> Flexoid::context(List<Worn>* worn) {
     if (!c.hideHair() && !c.hatLine()) c.hatLine(rig.tubes.head.m("ears", -0.02));
   }
   c.modelled = modelled(style);
-  c.natural = realOf(style.shape) * (1 - storyOf(style.shape));
+  c.natural = naturalOf(style.shape);
   c.toon = toonOf(style.shape);
   c.flat = surfaceKind(style.lines) == SurfaceKind::flat;
   c.combed = photoOf(style.surface) > 0 && !c.headDetail;
+  c.facet = faceted();
   c.out = out;
   c.stumps = stumpsOf(rig, missing);
   return made;
@@ -637,7 +640,9 @@ void Flexoid::build() {
   Ctx& c = *context;
   const Opt<game::GameSettings> set = gameOptions();
   List<GamePiece> made;
-  List<GamePiece>* const pieces = set ? &made : nullptr;
+  // (a faceted figure is cut out of every piece together, as a game build is baked)
+  const bool cut = faceted();
+  List<GamePiece>* const pieces = set || cut ? &made : nullptr;
   List<Str> seen;
   List<Cover>& covers = c.covered;
   // A part is drawn again only when it changed or something it asked about the outfit did (`Ctx::reads`);
@@ -793,7 +798,39 @@ void Flexoid::build() {
   }
   // from here on the torso's surface is that of what is worn on it
   if (bust) bust->span = c.wears("top") ? bustSpan(c, "top") : 0;
-  if (pieces) {
+  // the face shapes laid over pieces that are to be cut or baked
+  List<std::shared_ptr<Mesh>> faces;
+  const FindMeshes among = [&](std::string_view prefix) {
+    List<Mesh*> all;
+    for (const GamePiece& p : *pieces) {
+      if (!startsWith(p.key, prefix)) continue;
+      faces.push_back(std::make_shared<Mesh>(p.geometry, std::const_pointer_cast<Material>(p.material)));
+      all.push_back(faces.back().get());
+    }
+    return all;
+  };
+  const Opt<facet::FacetFace> who = cut && headGrid ? Opt<facet::FacetFace>({headGrid, resolveColor("@skin"), resolveColor("@eyes"), resolveColor("@mouth")}) : std::nullopt;
+  if (pieces && !set) {
+    List<Geometry*> geometries;
+    List<const GamePiece*> all;
+    for (const GamePiece& p : *pieces) geometries.push_back(p.geometry.get()), all.push_back(&p);
+    shadeOcclusion(geometries, K);
+    setCarry(carried);
+    setEyes({before[0] * K, before[1] * K});
+    if (live) layFace(among);
+    List<Str> drawn;
+    for (const facet::Facets& f : facet::facets(all, K, who ? &*who : nullptr)) {
+      // (its picture is in the tones now)
+      const auto m = std::const_pointer_cast<Material>(f.piece->material);
+      m->map = m->normalMap = m->roughnessMap = m->metalnessMap = nullptr;
+      m->vertexColors = true;
+      m->glows = f.glow.has_value();
+      place(f.piece->key, std::make_shared<Geometry>(facet::facetGeometry(f)), m);
+      drawn.push_back(f.piece->key);
+    }
+    for (const Str& key : [&] { List<Str> all; for (const auto& [key, m] : meshes) all.push_back(key); return all; }()) if (!includes(drawn, key)) drop(key);
+    if (live) live->refresh();
+  } else if (pieces) {
     // the same painted pieces as ever, then hidden parts out, thinned, and welded into one mesh
     List<Geometry*> geometries;
     for (const GamePiece& p : *pieces) geometries.push_back(p.geometry.get());
@@ -807,21 +844,10 @@ void Flexoid::build() {
       for (ThingPiece& t : thingPieces(k.id, k.slot)) pieces->push_back({.key = k.holds + "_" + t.channel, .geometry = std::move(t.geometry), .material = std::move(t.material), .sink = std::move(t.sink), .ink = t.ink, .thing = k.id, .kept = game::KeptIn{k.slot, at}});
     }
     // the face shapes are laid over the pieces, and the bake carries them along
-    if (set->face) {
-      List<std::shared_ptr<Mesh>> faces;
-      layFace([&](std::string_view prefix) {
-        List<Mesh*> all;
-        for (const GamePiece& p : *pieces) {
-          if (!startsWith(p.key, prefix)) continue;
-          faces.push_back(std::make_shared<Mesh>(p.geometry, std::const_pointer_cast<Material>(p.material)));
-          all.push_back(faces.back().get());
-        }
-        return all;
-      });
-    }
+    if (set->face) layFace(among);
     Doubles joints;
     for (const Vec3& j : rig.joints) for (const double x : {j.x, j.y, j.z}) joints.push_back(x * K);
-    const auto data = std::make_shared<GameData>(game::bakeGameData(*pieces, K, *set, joints));
+    const auto data = std::make_shared<GameData>(cut ? facet::bakeFacets(*pieces, K, who ? &*who : nullptr, *set, joints) : game::bakeGameData(*pieces, K, *set, joints));
     data->carry = carried;
     data->beforeEye = V2{round(before[0] * K * 1000) / 1000, round(before[1] * K * 1000) / 1000};
     if (headGrid) {
@@ -1040,7 +1066,9 @@ void Flexoid::skyOver() {
 
 /** The first use lays the shapes over the head and the eyes; a game build has them from its bake: it is made again with them, unless it was made so. */
 void Flexoid::giveFace() {
-  if (!game()) layFace();
+  // (faceted, the shapes are laid over the pieces it is cut from)
+  if (!game() && faceted()) rebuild();
+  else if (!game()) layFace();
   else if (!game()->face || !*game()->face) {
     for (Rung& l : ladder) l.game.face = true;
     rebuild();

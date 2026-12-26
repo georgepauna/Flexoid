@@ -60,7 +60,8 @@ The spec:
 | `recolor` | a seed: the same outfit in another colourway (`recolor(config, seed)`) | – |
 | `anim`, `time` | clip name and the second to freeze it at | T-pose |
 | `style` | the style it is shown in, whatever the config says (`0`, `"realistic"`); light such a sheet with `"tone": "aces", "key": 3.2, "env": 0.45, "ink": false` | the config's |
-| `styled`, `stage` (of the sheet) | `"styled": true` lights and inks every cell as its own style asks (`styleScene`), so that styles can stand side by side; with it `"stage": "forest"` puts them in a wood at dusk (`demo/forest.ts`), lit by the lantern in the hand if there is one | – |
+| `styled`, `stage` (of the sheet) | `"styled": true` lights and inks every cell as its own style asks (`styleScene`), so that styles can stand side by side; with it `"stage": "forest"` puts them in a wood at dusk (`demo/forest.ts`), lit by the lantern in the hand if there is one, and `"fire"` or `"field"` in a place of big triangles, by a fire at night or by day (`demo/stage.ts`), for the faceted look | – |
+| `flame` | `"L"` or `"R"`, on those two stages: a flame over that hand, whose palm is turned up under it | – |
 | `yaw` | degrees around the character: 0 front, 90 the character's left side, 180 back | 20 |
 | `pitch` | degrees the camera looks down from | 8 |
 | `dist` | camera distance **in character heights** (2.0–2.4 whole figure, 0.6–1.0 a close-up) | 2.4 |
@@ -238,6 +239,7 @@ npx tsx scripts/dev/fit.ts top 0.5 usual,fem TPose,Run
 | `what a game asks of a build` | body, face and shadows have materials of their own on one picture; figures made with `share` have one geometry until the last goes; every vertex is of one channel, `tintGame` gives what a bake in that colour does, `oneSurface` one number for two channels; the toe of a slipper at level 2 has no open edge |
 | `the light door` (`tests/play.test.ts`) | what `src/play.ts` imports, and what that imports, leads to no part, prop, bake or clip of the library; a `PlayFigure` and a `Flexoid` of one build have every bone, vertex, shape weight and material the same: as made, posed, with things in the hands and on their way there, with a face on, at another level, through clips kept with the build and the marks they tell, a sword drawn and put away, in every style, with a cane, a slate and a missing hand; a build is shared between the two kinds; one that does not say what it was made from is refused |
 | `the style of a character` (`tests/style.test.ts`) | a style by name, number or part, and what a config repairs; proportions as they were at 0.7 and a person's at 0, with the sliders left alone; real tiles in and the very same build back again; a seam follows its cloth's colour; a game build has relief and stuff beside its atlas, also out of a pack, and an inked one has neither; a file has both; the light of a scene |
+| `the faceted look` (`tests/facet.test.ts`) | a round form cut to triangles of the size asked for, none facing away, a corner that is to stay still there, and a cut for further off made of the corners of the one before; a person's triangles as long as they are to be on clothes and face, with no picture, line or gloss; a game build with one corner to a triangle that says its normal and colour, each level under 0.8 of the one before; people by chance; arms, things, packs and files; a face that moves, tones that do not change while it walks, and the inked build back after |
 | `a caricature` (`tests/people.test.ts`) | sliders past a person's ends are kept with `caricature` and brought back without, in a build, a config and `validateConfig`; the face holds together at both ends of its wide sliders |
 | `worker` | a game build made through `localWorker` is the same character as one built directly, at levels 0 and 1; the bake hands its arrays over and keeps none; the old build and its skeleton stay until the new one is in, changes made together are one build, and changes during a build are one more; a failed build rejects `ready`, the next one works, and an answer for a disposed character is dropped; the face shapes are made there too once `expression` is asked for; a build kept as bytes (`packGame`, from a block that does not lie on four bytes) is the same character with nothing built, its things out, its eyes where the head has them, a draw handing its thing over with no build, and the next change built as always; a build of another body, one given without `game` and bytes that are no build are refused |
 | `levels` | a list of options gives one build for each, each the build it would be alone, in one block; a character from it changes level mid-run with a sword in the hand and a face on, and the pose, the clip, the grip and the face shapes are where they were, the sword the new level's; going back shows the very meshes it had, with no texture let go until the character is disposed of; a level that is not at hand is built, and after a change the others are built again when shown; with a worker the level shown stays until the one asked for arrives, one left before it was sent is not built and one left while it was made is kept; clips kept with a build are played from its arrays and equal a bake, through shared clips and a change of colour, until the body or the carry points change |
@@ -295,6 +297,12 @@ npx tsx scripts/dev/stray.ts top
 ```
 
 measures, for every part alone on three bodies at three wear levels, how far its furthest vertex is from the bare body, and counts non-finite vertices. It catches the buckle that ended up a metre away because a unit vector was used as an offset. Capes, staffs and wide brims are legitimately far out, so read the list with the limit in mind (`npx tsx scripts/dev/stray.ts hat/cap 0.3` for one part and another limit).
+
+```bash
+npx tsx scripts/dev/facets.ts --jobs 3
+```
+
+dresses some 250 figures of the faceted look so that they wear the whole catalogue between them, and names a part of which nothing is left there, or whose mesh is broken; `--sheets dir` writes contact sheets with the same figures.
 
 ```bash
 npx tsx scripts/dev/through.ts parka/cargo Run,Walk,Idle '{"hips":1.3}'

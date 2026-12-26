@@ -7,7 +7,7 @@ import { Pose } from './pose';
 /**
  * The clips are drawn as a comic has them: feet wide, knees bent, the hips thrown out, arms held off the body. A person
  * stands closer and straighter and lets the arms hang. This takes a clip there as it is baked (the `motion` part of a
- * style, `realOf` it is `by`), as far as that costs the clip nothing: its times, its steps and how far it reaches stay,
+ * style, `calmOf` it is `by`), as far as that costs the clip nothing: its times, its steps and how far it reaches stay,
  * and so does what the hands are at (`Pose.written`).
  */
 const GROUPS: Partial<Record<ClipDef['group'], number>> = { Fight: 0.3, Ranged: 0.3, Traverse: 0.4, Work: 0.7 };

@@ -295,6 +295,17 @@ Every part is built at four wear levels. Read `WEAR.md`; the short version:
 
 A part is written once, for the inked look, and the style dial does the rest (`docs/ARCHITECTURE.md`, "The style dial"). Three things make it work: lines go into the `INK` channel (they become seams of the cloth's colour), creases are drawn with `strokes` tapered, as they are by default (they become folds; `taper: false` is a seam), and the channel's `kind` is what the thing is made of (it chooses the weave). The first channel that is not ink is taken for the cloth the seams run in.
 
+## In the faceted style
+
+Nothing has to be done for it: the part is drawn as for a real style and cut down to big triangles (`docs/ARCHITECTURE.md`, "The faceted look"). What helps it there:
+
+- **A channel of its own for what is to be told apart.** Material is told by colour alone, so a strap in the coat's own channel is lost.
+- **7 mm across at the least** for what should be seen: a thinner line, a stitch, a cord goes. A stud or a buckle stays as a few triangles.
+- **Forms, not lines.** A fold that is only drawn with the pen is gone; one that is in the mesh (`pleats`, `bloom`) is a row of planes.
+- `c.facet` is there for a part whose form is wrong in it, as `robe` and the bun have it: change how wide or how deep something is, not what it is.
+
+Look at it on a sheet with `"style": "faceted"`.
+
 ## Checklist
 
 1. `npm run typecheck` is clean.

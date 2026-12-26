@@ -31,6 +31,8 @@ std::shared_ptr<Geometry> geometryOf(const GameArrays& a, double K) {
 
 std::shared_ptr<const GameBuild> gameMeshes(const GameData& d) {
   auto b = std::make_shared<GameBuild>();
+  const auto lit = [](const GameArrays& a) { return a.uv && std::any_of(a.uv->begin(), a.uv->end(), [](float x) { return x > 0; }); };
+  const bool glows = d.faceted && (lit(d.opaque) || (d.face && lit(*d.face)) || (d.things && std::any_of(d.things->begin(), d.things->end(), [&](const GameThing& t) { return lit(t.arrays); })));
   auto material = std::make_shared<Material>();
   material->name = "flexoid_game";
   material->vertexColors = true;
@@ -39,7 +41,8 @@ std::shared_ptr<const GameBuild> gameMeshes(const GameData& d) {
   if (d.made || (d.relief && d.stuff)) material->roughness = material->metalness = 1;
   if (d.glow) material->emissive = Color(1, 1, 1), material->emissiveIntensity = GLOW;
   // (one picture for everything: paint and flat colour are told by how it takes the light)
-  if (d.source) {
+  if (d.faceted) material->shading = Shading::facetTold, material->roughness = 1, material->glows = glows;
+  else if (d.source) {
     const SurfaceKind how = surfaceKind(resolveStyle(d.source->config.style).surface);
     material->shading = how == SurfaceKind::painted ? Shading::painted : how == SurfaceKind::flat ? Shading::flat : Shading::plain;
   }
@@ -51,6 +54,7 @@ std::shared_ptr<const GameBuild> gameMeshes(const GameData& d) {
     glass->depthWrite = false;
     glass->roughness = 0.12;
     glass->metalness = 0.1;
+    if (d.faceted) glass->shading = Shading::facetTold, glass->roughness = 0.4, glass->metalness = 0;
     b->glass = GameMesh{geometryOf(*d.glass, d.K), glass};
   }
   if (d.face) b->face = GameMesh{geometryOf(*d.face, d.K), material};

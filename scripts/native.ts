@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { build as bundle } from 'esbuild';
 
 const at = (p: string): string => fileURLToPath(new URL(`../${p}`, import.meta.url)), build = at(process.env.NATIVE_BUILD ?? 'native/build'), node = `${build}/node`;
-const prints = readdirSync(at('tests/fingerprints')).map((f) => f.replace('.txt', '')), own = ['three', 'definitions', 'words', 'motion', 'hands', 'played', 'world', 'export', 'deep'], known = [...prints, ...own, 'door'];
+const prints = readdirSync(at('tests/fingerprints')).map((f) => f.replace('.txt', '')), own = ['three', 'definitions', 'words', 'motion', 'hands', 'played', 'world', 'export', 'facets', 'deep'], known = [...prints, ...own, 'door'];
 const args = process.argv.slice(2), after = args.includes('--jobs') ? args[args.indexOf('--jobs') + 1] : undefined, areas = args.filter((a) => known.includes(a));
 const wrong = args.filter((a) => a !== '--made' && a !== '--jobs' && a !== after && !known.includes(a));
 if (wrong.length) console.error(`${wrong.join(', ')}: no such area (${known.join(', ')})`), process.exit(1);

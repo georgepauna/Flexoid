@@ -256,7 +256,7 @@ template <class A> void fields(A& a, ClipData& v) {
 
 // a game build
 
-template <class A> void fields(A& a, GameChannel& v) { a.must("at", v.at), a.must("color", v.color), a.must("grey", v.grey); }
+template <class A> void fields(A& a, GameChannel& v) { a.must("at", v.at), a.must("color", v.color), a.must("grey", v.grey), a.may("drawn", v.drawn); }
 template <class A> void fields(A& a, GameArrays& v) {
   a.must("position", v.position), a.must("normal", v.normal), a.null("uv", v.uv), a.null("inkId", v.inkId), a.must("color", v.color), a.must("skinIndex", v.skinIndex), a.must("skinWeight", v.skinWeight);
   a.index("index", v.index, v.wide());
@@ -275,7 +275,7 @@ template <class A> void fields(A& a, GameOptions& v) {
 }
 template <class A> void fields(A& a, GameSource& v) { a.must("config", v.config), a.must("game", v.game), a.must("face", v.face), a.must("out", v.out), a.must("skeleton", v.skeleton); }
 template <class A> void fields(A& a, GameData& v) {
-  a.must("K", v.K), a.must("opaque", v.opaque), a.null("glass", v.glass), a.null("face", v.face), a.may("things", v.things), a.must("atlas", v.atlas), a.must("side", v.side), a.must("sharp", v.sharp);
+  a.must("K", v.K), a.may("faceted", v.faceted), a.must("opaque", v.opaque), a.null("glass", v.glass), a.null("face", v.face), a.may("things", v.things), a.must("atlas", v.atlas), a.must("side", v.side), a.must("sharp", v.sharp);
   a.null("made", v.made), a.null("glow", v.glow), a.must("small", v.small), a.may("relief", v.relief), a.may("stuff", v.stuff), a.must("stats", v.stats), a.may("carry", v.carry), a.may("beforeEye", v.beforeEye), a.may("eye", v.eye), a.may("aid", v.aid);
   a.may("source", v.source), a.may("further", v.further), a.may("clips", v.clips);
 }

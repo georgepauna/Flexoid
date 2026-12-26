@@ -82,7 +82,7 @@ template <class Drawn> Level levelOf(GameData& d, int lod, const Drawn& thing) {
   if (d.things) for (const auto& t : *d.things) out.things.push_back({t.id, thing(t.id, t.arrays)});
   out.atlas = std::move(d.atlas), out.side = d.side, out.blocks = d.sharp;
   out.made = picture(d.made), out.glow = picture(d.glow), out.small = d.small;
-  out.relief = picture(d.relief), out.stuff = picture(d.stuff);
+  out.relief = picture(d.relief), out.stuff = picture(d.stuff), out.faceted = d.faceted;
   return out;
 }
 
@@ -105,7 +105,7 @@ GameArrays few(const GameArrays& a) {
 /** A build without its pictures, and with one triangle in place of each mesh: what moves a figure asks for no more of it. */
 GameData light(const GameData& d) {
   GameData out;
-  out.K = d.K, out.opaque = few(d.opaque), out.side = d.side, out.sharp = d.sharp, out.small = d.small, out.stats = d.stats;
+  out.K = d.K, out.faceted = d.faceted, out.opaque = few(d.opaque), out.side = d.side, out.sharp = d.sharp, out.small = d.small, out.stats = d.stats;
   if (d.face) out.face = few(*d.face);
   out.carry = d.carry, out.eye = d.eye, out.beforeEye = d.beforeEye, out.aid = d.aid, out.source = d.source, out.clips = d.clips;
   if (d.things) {
@@ -124,7 +124,7 @@ Person madeOf(const std::string& config, const Making& how) {
   const fx::List<GameOptions> wanted = optionsOf(how);
   const auto data = std::make_shared<GameData>(fx::Flexoid::gameData(fx::configOf(config), wanted, {}, how.things.value_or(true) ? fx::Flexoid::ALL_OUT : fx::Flexoid::Out{}, how.clips));
   const fx::FlexoidConfig& whole = data->source->config;
-  constexpr const char* SURFACES[] = {"real", "painted", "inked", "flat"};
+  constexpr const char* SURFACES[] = {"real", "painted", "inked", "flat", "faceted"};
   Person out;
   out.config = fx::jsonOf(whole);
   const double* height = whole.body.find("height");
@@ -260,7 +260,12 @@ Props propsMade(const std::vector<Prop>& of, const Making& how) {
   const fx::List<GameOptions> wanted = optionsOf(how);
   Props out;
   std::vector<PropPackData> all;
-  for (const GameOptions& o : wanted) all.push_back(fx::game::propPackData(asks, o));
+  fx::Opt<double> surface;
+  if (how.style) {
+    if (!fx::includes(fx::STYLE_NAMES, *how.style)) throw Refused("there is no style \"" + *how.style + "\"");
+    surface = fx::resolveStyle(*how.style).surface;
+  }
+  for (const GameOptions& o : wanted) all.push_back(fx::game::propPackData(asks, o, surface));
   {
     const PropPackData& first = all[0];
     PropPackData kept{light(first.game), first.props};

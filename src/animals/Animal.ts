@@ -4,7 +4,7 @@ import { clamp, lerp } from '../core/math';
 import { shadeOcclusion } from '../core/occlusion';
 import { FigureSphere } from '../cull';
 import { makeMaterial } from '../materials';
-import { resolveStyle, surfaceKind, toonOf } from '../style';
+import { resolveStyle, type Style, type StyleOption, STYLES, surfaceKind, toonOf } from '../style';
 import { uvRepeat } from '../textures';
 import { CLIP_PLANS } from './clips';
 import { Flesh, FleshMesh } from './flesh';
@@ -57,6 +57,9 @@ export interface AnimalPlay {
   /** Go on into the clip a one-shot ends in (true). */
   goOn?: boolean;
 }
+
+/** An animal is not cut into flat triangles yet: among faceted people it is softly painted, which has the least gloss and no lines. */
+const styleOf = (s?: StyleOption | null): Style => { const own = resolveStyle(s); return surfaceKind(own.surface) === 'faceted' ? { ...own, surface: STYLES.semirealistic } : own; };
 
 /**
  * An animal: made from a small JSON (`AnimalConfig`), one seamless skin on a skeleton of its own, with a painted coat,
@@ -145,11 +148,11 @@ export class Animal {
     for (const [k, s] of Object.entries(def.sliders)) body[k] = clamp(c.body?.[k] ?? breed.body?.[k] ?? s.def ?? 1, Math.min(s.min, breed.body?.[k] ?? s.min), Math.max(s.max, breed.body?.[k] ?? s.max));
     for (const [k, o] of Object.entries(def.options ?? {})) { const v = c.options?.[k] ?? breed.options?.[k] ?? o.values[0]; options[k] = o.values.includes(v) ? v : o.values[0]; }
     const pattern = c.pattern ?? breed.pattern ?? def.patterns?.[0] ?? '';
-    return { def, breed, traits: { body, options, pattern, seed: c.seed ?? 1, toon: toonOf(resolveStyle(c.style).shape) }, colors: { ...def.colors, ...breed.colors, ...c.colors } };
+    return { def, breed, traits: { body, options, pattern, seed: c.seed ?? 1, toon: toonOf(styleOf(c.style).shape) }, colors: { ...def.colors, ...breed.colors, ...c.colors } };
   }
 
   private build(config: AnimalConfig): void {
-    const { def, breed, traits, colors } = this.traits(config), detail = clamp(config.detail ?? 1, 0.2, 2), style = resolveStyle(config.style), K = def.scale * (breed.size ?? 1) * (config.size ?? 1);
+    const { def, breed, traits, colors } = this.traits(config), detail = clamp(config.detail ?? 1, 0.2, 2), style = styleOf(config.style), K = def.scale * (breed.size ?? 1) * (config.size ?? 1);
     this.clear();
     const skel = def.skeleton(traits), flesh = new Flesh(skel), kit = new Kit(skel, flesh, traits, detail);
     def.flesh(kit);
@@ -254,7 +257,7 @@ export class Animal {
 
   /** The coat painted, on the skin and on what has its colours. */
   private paint(): void {
-    const { def, traits, colors, flesh, kit, skin, atlas, config } = this.built, c: Record<string, RGB> = {}, kind = surfaceKind(resolveStyle(config.style).surface), fur = def.fur === undefined ? {} : def.fur;
+    const { def, traits, colors, flesh, kit, skin, atlas, config } = this.built, c: Record<string, RGB> = {}, kind = surfaceKind(styleOf(config.style).surface), fur = def.fur === undefined ? {} : def.fur;
     for (const k in colors) c[k] = rgb(colors[k]);
     const f = { len: 0.055, gap: 0.013, much: 0.34, dark: 0.4, light: 0.2, ...fur };
     const paint: Paint = (p) => {

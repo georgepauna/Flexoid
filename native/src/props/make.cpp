@@ -1,4 +1,5 @@
 #include "../cord.h"
+#include "../facet/index.h"
 #include "../userdata.h"
 #include "index.h"
 
@@ -46,7 +47,19 @@ std::shared_ptr<Group> makeProp(const PropId& id, const PropOptions& o) {
   Named<List<Mesh*>> cords;
   const Named<Str> corded = cordParts(def);
   for (const auto& [name, mv] : def->moves) if (mv.shift) own.bends.push_back(name);
-  for (PropPiece& piece : propPieces(id, o)) {
+  List<PropPiece> pieces = propPieces(id, o);
+  if (surfaceKind(orElse(o.surface, STYLES.inked)) == SurfaceKind::faceted) {
+    List<facet::ThingOf> whole;
+    for (PropPiece& p : pieces) whole.push_back({p.channel, p.part, std::make_shared<Geometry>(std::move(p.geometry)), p.material, p.sink});
+    List<PropPiece> cut;
+    for (auto& [i, geometry] : facet::facetThing(whole)) {
+      PropPiece& p = cut.emplace_back(pieces[i]);
+      p.geometry = std::move(geometry), p.material->vertexColors = true;
+      p.material->map = p.material->normalMap = p.material->roughnessMap = nullptr;
+    }
+    pieces = std::move(cut);
+  }
+  for (PropPiece& piece : pieces) {
     const auto& [channel, part, _g, material, _s] = piece;
     const auto geometry = std::make_shared<Geometry>(std::move(piece.geometry));
     geometry->skinIndex.clear();

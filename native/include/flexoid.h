@@ -56,6 +56,8 @@ struct Making {
   std::vector<std::string> clips;
   /** The largest side of a picture, in pixels, 32 at the least: a level whose own is larger is made with this. */
   std::optional<double> atlas;
+  /** Of props: the style of those who take them in their hands, by name ("faceted"), as a person's configuration has it; drawn in ink, unless given. */
+  std::optional<std::string> style;
 };
 
 /** What the shapes of a face do to its vertices, as whole numbers of 16 bits. */
@@ -128,6 +130,12 @@ struct Level {
   /** For a style with real surfaces, else empty: its relief as normals, and its roughness and metal, laid out as the atlas is. */
   std::vector<uint8_t> relief;
   std::vector<uint8_t> stuff;
+  /**
+   * Whether it is of flat triangles (the style "faceted"). Each says what it is at its first corner alone, and all of it is
+   * that: its normal, its colour as it is drawn, and where a place in the atlas would be how much light of its own it gives,
+   * as a share of its colour (the first of the two). Of its other corners only the place counts; the atlas is white.
+   */
+  bool faceted = false;
 };
 
 /** A person that is made: what there is to draw of it, and what a `Figure` is made from. */
@@ -140,7 +148,7 @@ struct Person {
   /** How large its hand and its body are against those of an adult of 1.75 m: for props that are made for it alone (`Prop`). */
   double hand = 1;
   double body = 1;
-  /** How it takes the light, by its style: "real" surfaces, soft paint ("painted"), ink on plain paint ("inked"), or "flat" colour with one hard shadow. */
+  /** How it takes the light, by its style: "real" surfaces, soft paint ("painted"), ink on plain paint ("inked"), "flat" colour with one hard shadow, or triangles that are flat each by itself ("faceted", `Level::faceted`). */
   std::string surface;
   /** In the order they were asked for. */
   std::vector<Level> levels;
@@ -293,7 +301,7 @@ struct Props {
   /** What `Figure::bring` needs, on whichever thread: some hundred bytes a prop, without meshes and pictures. */
   std::vector<uint8_t> kept;
 };
-/** Props in one call: some milliseconds each. Of `Making` it takes `levels` and `atlas`. */
+/** Props in one call: some milliseconds each. Of `Making` it takes `levels`, `atlas` and `style`. */
 Answer<Props> makeProps(const std::vector<Prop>& of, const Making& how = {});
 
 // ---- a figure that moves -----------------------------------------------------------------------------------------------

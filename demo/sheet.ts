@@ -9,6 +9,19 @@ import { forest } from './forest';
 import { REVIVE, Aimer, FirstPerson, makeProp, PROP_IDS, propPart, propSpots, PropPack, propPackData, styleScene } from '../src';
 import { clutter, furniture, KINDS, PROPS, SETS } from './props';
 
+/** The palm of a hand turned up and its fingers half open, wherever the clip has brought the arm. */
+function palmUp(f: Flexoid, side: 'L' | 'R'): void {
+  const word = side === 'L' ? 'Left' : 'Right', s = side === 'L' ? 1 : -1, hand = f.getBone(`${word}Hand` as BoneName), v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).normalize();
+  const turn = (along: THREE.Vector3, palm: THREE.Vector3) => { const c = along.clone().cross(palm).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(along, c.clone().cross(along).normalize(), c)); };
+  // (at rest the arm goes out to the side, its palm down)
+  const by = turn(v(s * 0.75, 0.5, 0.45), v(-s * 0.35, 1, -0.1)).multiply(turn(v(s, 0, 0), v(0, -1, 0)).invert());
+  const mesh = f.object.getObjectsByProperty('isSkinnedMesh', true)[0] as THREE.SkinnedMesh, at = mesh.skeleton.bones.indexOf(hand as THREE.Bone), q = new THREE.Quaternion(), rest = new THREE.Quaternion();
+  new THREE.Matrix4().copy(mesh.skeleton.boneInverses[at]).invert().decompose(new THREE.Vector3(), rest, new THREE.Vector3());
+  hand.parent!.updateWorldMatrix(true, false), hand.parent!.getWorldQuaternion(q);
+  hand.quaternion.copy(q.invert().multiply(by).multiply(rest));
+  for (const finger of ['Thumb', 'Index', 'Middle', 'Ring', 'Little']) for (const joint of ['Proximal', 'Intermediate', 'Distal']) f.object.traverse((o) => { if (o.name === `${word}${finger}${joint}`) o.quaternion.slerp(new THREE.Quaternion(), 0.72); });
+}
+
 const packs = new Map<number, PropPack>();
 const packOf = (lod: 1 | 2 | 3) => packs.get(lod) ?? packs.set(lod, new PropPack(propPackData([...PROP_IDS], { lod }))).get(lod)!;
 
@@ -31,7 +44,7 @@ interface Cell {
   style?: FlexoidConfig['style'];
   wire?: boolean;
   /** Test props in the hands (see props.ts). */
-  /** On a `stage`: a flame over this hand, and its light. */
+  /** On a `stage`: a flame over this hand, whose palm is turned up under it, and its light. */
   flame?: 'L' | 'R';
   hold?: { L?: string; R?: string; fingers?: boolean | 'pinch' };
   /** A plain thing of a handled kind (`KINDS` in props.ts, `handledAs`) stood before the figure, taken by a hand through a cast, and looked at `after` seconds on (3). */
@@ -588,6 +601,7 @@ for (const [i, cell] of spec.cells.entries()) {
       stage(spec.stage, scene, key, rim, cam);
       if (cell.flame) {
         const hand = f.getBone(cell.flame === 'L' ? 'LeftMiddleProximal' : 'RightMiddleProximal'), fire = flame(0.3 * h / 1.75), lamp = new THREE.PointLight('#ff9a4a', 1.6, 3, 1.6);
+        palmUp(f, cell.flame);
         hand.updateWorldMatrix(true, false);
         fire.position.setFromMatrixPosition(hand.matrixWorld).y += 0.055 * h;
         lamp.position.copy(fire.position).y += 0.1;

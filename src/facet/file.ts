@@ -17,7 +17,8 @@ export function facetForFile(geometry: BufferGeometry, material: Material): { ge
     for (let i = 0; i < n; i++) for (let q = 0; q < k; q++) out[i * k + q] = a.array[at(i, told) * k + q];
     return Object.assign(new BufferAttribute(out, k, a.normalized), { name: a.name });
   };
-  for (const name of ['position', 'normal', 'skinIndex', 'skinWeight']) if (geometry.getAttribute(name)) g.setAttribute(name, own(geometry.getAttribute(name) as BufferAttribute, name === 'normal'));
+  const take = (...names: string[]) => { for (const name of names) if (geometry.getAttribute(name)) g.setAttribute(name, own(geometry.getAttribute(name) as BufferAttribute, name === 'normal')); };
+  take('position', 'normal');
   const color = geometry.getAttribute('color') as BufferAttribute;
   if (how === 'told') g.setAttribute('color', own(color, true));
   else {
@@ -25,6 +26,7 @@ export function facetForFile(geometry: BufferGeometry, material: Material): { ge
     for (let i = 0; i < n; i++) greyed(color.getX(index[i]) * r, color.getY(index[i]) * green, color.getZ(index[i]) * b).forEach((x, q) => (c[i * 3 + q] = Math.round(Math.min(1, Math.max(0, x)) * 65535)));
     g.setAttribute('color', new BufferAttribute(c, 3, true));
   }
+  take('skinIndex', 'skinWeight');
   const { position, normal } = geometry.morphAttributes as { position?: BufferAttribute[]; normal?: BufferAttribute[] };
   if (position) g.morphAttributes.position = position.map((m) => own(m));
   if (normal) g.morphAttributes.normal = normal.map((m) => own(m, true));

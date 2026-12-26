@@ -1,11 +1,12 @@
 #include "data.h"
 
+#include "../facet/light.h"
 #include "../three/math.h"
 #include "pack.h"
 
 namespace fx::game {
 
-GameSettings gameSettings(const GameOptions& o, double detail) {
+GameSettings gameSettings(const GameOptions& o, double detail, bool faceted) {
   const bool arms = o.only == Str("arms");
   GameSettings set;
   const int lod = set.lod = orElse(o.lod, arms ? 0 : 1);
@@ -14,6 +15,7 @@ GameSettings gameSettings(const GameOptions& o, double detail) {
   else if (lod == 3) set.triangles = 2500, set.atlas = 256, set.thing = 120, set.smallest = 0.03;
   // (a third of the picture is arms, but only a tenth of the figure is: half the side holds them as finely, and in one picture)
   if (arms && lod == 0) set.atlas = 1024, set.sharp = false;
+  if (faceted) set.triangles = 0, set.thing = 0, set.atlas = 4, set.lines = Lines::None, set.sharp = false, set.detail = detail;
   const auto over = [](auto& to, const auto& given) { if (given) to = *given; };
   over(set.triangles, o.triangles), over(set.tolerance, o.tolerance), over(set.atlas, o.atlas), over(set.bones, o.bones), over(set.detail, o.detail);
   over(set.lines, o.lines), over(set.sharp, o.sharp), over(set.face, o.face), over(set.thing, o.thing), over(set.smallest, o.smallest), over(set.hatch, o.hatch);
@@ -51,15 +53,18 @@ List<uint16_t> tintGame(const GameArrays& a, const Named<Str>& colors) {
     for (size_t r = 0; r < ch->at.size(); r += 2)
       for (size_t v = ch->at[r] * size, end = v + ch->at[r + 1] * size; v < end; v += size) {
         // the shade is what is over the channel's colour; of a part of the colour that is all but nothing it is read off the others
-        V3 shade;
+        V3 is{a.color[v] / 65535.0, a.color[v + 1] / 65535.0, a.color[v + 2] / 65535.0}, shade, as;
+        if (ch->drawn) is = facet::ungreyed(is[0], is[1], is[2]);
         double sum = 0;
         int said = 0;
         for (int c = 0; c < 3; c++) {
-          shade[c] = had[c] > 0.004 ? a.color[v + c] / 65535.0 / had[c] : -1;
+          shade[c] = had[c] > 0.004 ? is[c] / had[c] : -1;
           if (shade[c] >= 0) sum += shade[c], said++;
         }
         const double mean = said ? sum / said : 1;
-        for (int c = 0; c < 3; c++) out[v + c] = static_cast<uint16_t>(max(0.0, min(65535.0, round((shade[c] < 0 ? mean : shade[c]) * now[c] * ch->grey * 65535))));
+        for (int c = 0; c < 3; c++) as[c] = (shade[c] < 0 ? mean : shade[c]) * now[c] * ch->grey;
+        if (ch->drawn) as = facet::greyed(as[0], as[1], as[2]);
+        for (int c = 0; c < 3; c++) out[v + c] = static_cast<uint16_t>(max(0.0, min(65535.0, round(as[c] * 65535))));
       }
   }
   return out;

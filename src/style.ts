@@ -196,6 +196,8 @@ const FACET: typeof NATURAL = {
   headSize: [1, 0.93, 0.6],
   legLength: [1, 1.03, 1],
   neckLength: [1, 1.08, 1],
+  jaw: [1, 1.04, 0.85],
+  noseSize: [1, 0.86, 0.9],
   eyeSize: [1, 0.78, 0.45],
   hands: [0.86, 0.82, 0.5],
 };

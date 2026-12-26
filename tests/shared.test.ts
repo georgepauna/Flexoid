@@ -25,8 +25,8 @@ describe('the shared files of the renderer', () => {
     // (a copy with other line ends is the same copy)
     expect(after('flex/flex_stage.h', (t) => (t.includes('\r\n') ? t.replaceAll('\r\n', '\n') : t.replaceAll('\n', '\r\n')))).toEqual([]);
     expect(after('flex/flex_host.h', (t) => t.replace('int cascades = 2;', 'int cascades = 3;'))).toHaveLength(6);
-    expect(after('flex/flex_frame.glsl', (t) => `${t}// \n`).filter((s) => s.endsWith('older than its GLSL'))).toEqual(['flex_finish_shaders.h is older than its GLSL', 'flexoid_shaders.h is older than its GLSL', 'test/shaders.h is older than its GLSL']);
-    expect(after('glsl/figures.glsl', (t) => `${t}// \n`)).toEqual(['flexoid_shaders.h is older than its GLSL']);
+    expect(after('flex/flex_frame.glsl', (t) => `${t}// \n`).filter((s) => s.endsWith('older than its GLSL'))).toEqual(['flex_finish_shaders.h is older than its GLSL', 'flexoid_shaders.h is older than its GLSL', 'facet_shaders.h is older than its GLSL', 'test/shaders.h is older than its GLSL']);
+    expect(after('glsl/figures.glsl', (t) => `${t}// \n`)).toEqual(['flexoid_shaders.h is older than its GLSL', 'facet_shaders.h is older than its GLSL']);
     expect(forgotten(dir)).toEqual([]);
   });
 });

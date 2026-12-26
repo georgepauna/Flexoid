@@ -63,7 +63,7 @@ std::shared_ptr<Material> makeMaterial(std::string_view name, std::string_view k
   const bool grain = real > 0, drawn = how == SurfaceKind::painted || how == SurfaceKind::flat;
   // (hatching gives way in steps, so that a crowd shares a few tiles)
   // (a cartoon has no grain, only what is a pattern or a stain)
-  const bool plain = how == SurfaceKind::flat && !wear && kind != "stripe" && kind != "check" && kind != "camo" && kind != "mail";
+  const bool plain = how == SurfaceKind::faceted || (how == SurfaceKind::flat && !wear && kind != "stripe" && kind != "check" && kind != "camo" && kind != "mail");
   const TextureSet* tx = !o.textures || plain ? nullptr : grain ? realTextures(kind, wear) : getTextures(kind, wear, drawn ? (kind == "hair" || kind == "fur" ? 0.6 : 0) : 1 - round(realOf(o.surface) * 4) / 4);
   if (tx) m->map = tx->map;
   if (tx && tx->normalMap) {
@@ -86,6 +86,11 @@ std::shared_ptr<Material> makeMaterial(std::string_view name, std::string_view k
     m->emissiveIntensity = 1.4 * V4{1, 0.85, 0.55, 0.3}[wear];
   }
   if (drawn && kind != "glass" && kind != "glow") m->shading = how == SurfaceKind::flat ? Shading::flat : Shading::painted;
+  // (what a facet is made of is told by its colour and its tone, not by a gleam)
+  if (how == SurfaceKind::faceted) {
+    m->shading = Shading::facet;
+    if (kind != "glass") m->roughness = 1, m->metalness = 0;
+  }
   if (grain && kind == "skin") m->shading = Shading::skin, m->shadowBothSides = true;
   if (grain && kind == "hair") m->shading = Shading::hair, m->alphaToCoverage = true, m->flows = true;
   // painted shading is baked into the vertex colours (see paintShading); smooth, shiny and lit kinds stay clean

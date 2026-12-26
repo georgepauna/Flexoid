@@ -49,6 +49,17 @@ struct GamePiece {
   bool home = false;
 };
 
+/**
+ * For `bones: "few"`: where the middle finger of each hand bends, for the ring and the little finger that ride on its
+ * bones. Their own joints lie up to 2.4 cm nearer the wrist; carried by the middle finger's bones as they were
+ * weighted for their own, they turn about the wrong places and stand off a closed fist as wedges. Weighted again by
+ * where they lie along the middle finger (`mitten`), they bend on its lines and close with it, as a mitten's do.
+ */
+struct Mitten { Bone hand, prox, mid; V3 at, dir; double len, r; };
+std::array<Mitten, 2> mittens(const Doubles& joints, double K);
+/** What a vertex of a piece hangs on, onto the end of `ats` and `much`: weights go out as bytes that add up to 255 exactly. */
+void hang(List<uint8_t>& ats, List<uint8_t>& much, const Floats& pos, const List<uint16_t>& si, const Floats& sw, uint32_t v, bool few, const Opt<std::array<Mitten, 2>>& mitts);
+
 /** Colours and normals of a piece once the rows and columns taken out of it are counted in (`spread`). */
 struct Spread {
   Opt<Floats> col;

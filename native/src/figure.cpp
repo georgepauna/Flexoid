@@ -72,12 +72,12 @@ Figure::~Figure() {
 
 Opt<game::GameSettings> Figure::gameOptions() const {
   if (!game()) return {};
-  return game::gameSettings(*game(), detail);
+  return game::gameSettings(*game(), detail, faceted());
 }
 
 List<game::GameSettings> Figure::levels() const {
   List<game::GameSettings> all;
-  for (const Rung& l : ladder) all.push_back(game::gameSettings(l.game, detail));
+  for (const Rung& l : ladder) all.push_back(game::gameSettings(l.game, detail, faceted()));
   return all;
 }
 
@@ -507,7 +507,7 @@ List<SkinnedMesh*> Figure::getMeshes(std::string_view owner) const {
 }
 
 bool Figure::fit(const BodyParams& body) {
-  const double real = realOf(style.shape) * (1 - storyOf(style.shape));
+  const double real = naturalOf(style.shape);
   const RigKey key{body, real};
   if (rigKey == key) return false;
   rigKey = key;

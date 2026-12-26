@@ -49,6 +49,8 @@ const LONGEST = 1.7;
 const SPREAD = 1.5, HANGS = 0.55;
 /** A triangle turns by no more than this while its corner is moved (a cosine). */
 const TURN = 0.25;
+/** Corners nearer each other than such a share of the length wanted are as good as one. */
+const CRUMB = 0.12;
 /** A triangle goes at least so far with the smooth surface it stands for (a cosine); of a figure further off, by so much less. */
 const FACES = 0.3;
 
@@ -228,7 +230,7 @@ export function cut(m: Cut): Facets {
   };
   let further = 1;
   const fits = (u: number, v: number): boolean => {
-    const s = (size[u] + size[v]) / 2;
+    const s = (size[u] + size[v]) / 2, crumb = far(u, v) < CRUMB * s;
     ring(u, near);
     ring(v, other);
     // the two may share no more corners than the triangles between them have, or the surface folds onto itself
@@ -248,8 +250,8 @@ export function cut(m: Cut): Facets {
       // (nor is a side drawn out that goes from what moves with one bone to what moves with another: the bend is where it was)
       if (si && ((la > 1.5 * far(u, a) && spread(v, a) > loose(v)) || (lb > 1.5 * far(u, b) && spread(v, b) > loose(v)))) return false;
       const had = facing(u, a, b), x = n[0], y = n[1], z = n[2], went = along(u, a, b);
-      // (one that is far too small as it is may turn as it likes: it has to go somewhere)
-      const speck = la < 0.3 * s && lb < 0.3 * s && far(a, b) < 0.3 * s;
+      // (one that is far too small as it is may turn as it likes: it has to go somewhere. So may a splinter whose corner goes a hair's breadth)
+      const speck = crumb || (la < 0.3 * s && lb < 0.3 * s && far(a, b) < 0.3 * s);
       if (!facing(v, a, b) || (!speck && had && n[0] * x + n[1] * y + n[2] * z < TURN)) return false;
       const goes = along(v, a, b);
       if (goes < FACES - 0.35 * (further - 1) && goes < went) return false;

@@ -847,7 +847,7 @@ void drawHead(Ctx& c, HeadGrid& g) {
   Sink& eye = c.m("eye");
   eye.uniqueUV = true;
   g.eye.discs.clear();
-  const bool patch = c.headDetail.has_value();
+  const bool patch = c.headDetail.has_value() || c.facet;
   const int er = patch ? 5 : c.detail >= 1 ? 9 : 7;
   const int ec = patch ? 16 : c.n(18);
   const double R = g.eye.radius, W = g.eye.w * g.U, amax = g.eye.cap;

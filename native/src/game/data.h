@@ -147,8 +147,8 @@ struct GameSettings {
 /** Side of the face's square in an atlas with bands: 0.31 of the atlas, and half of one of 256 px, where 80 px is too few for eyes and a mouth. */
 inline int faceSquare(int atlas) { return static_cast<int>(round(atlas * (atlas <= 256 ? 0.5 : 0.3125))); }
 
-/** Every option filled in: the level's set, then what was given. `detail` is the character's own. */
-GameSettings gameSettings(const GameOptions& o, double detail = 1);
+/** Every option filled in: the level's set, then what was given. `detail` is the character's own; `faceted`: of that look, which has triangles by their size and a budget only where one is given. */
+GameSettings gameSettings(const GameOptions& o, double detail = 1, bool faceted = false);
 
 /**
  * Triangles drawn, triangles of the build it was made from, and those left out as hidden; the
@@ -170,6 +170,8 @@ struct GameChannel {
   /** The channel's colour, linear; and what it is darkened by for a metal, or a tile that has no place in the atlas. What a vertex's colour has beside these two is its painted shade. */
   V3 color{};
   double grey = 1;
+  /** Of a faceted build: its colours are as they are drawn, nearer each other than they were chosen (`greyed`). */
+  bool drawn = false;
 };
 
 /** The vertices of one mesh of a game build. Glass has no texture and no surface ids, and its colours have an alpha; a thing has no skin. */
@@ -216,6 +218,12 @@ struct GameThing {
  */
 struct GameData {
   double K = 1;
+  /**
+   * Of the faceted look: every triangle is of one colour, says so at its first corner and at no other (its normal, what
+   * its colour is, and in `uv` how much light of its own it gives, as a share of that), and corners are shared. A
+   * renderer passes these on `flat`, taken from the first corner. The atlas is white.
+   */
+  bool faceted = false;
   GameArrays opaque;
   Opt<GameArrays> glass;
   /** With `face`: what the face shapes move, apart from the rest of the figure. */

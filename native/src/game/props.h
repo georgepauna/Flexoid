@@ -67,8 +67,8 @@ List<PropId> clipProps(const List<Str>& clips, bool also = false);
 /** The hand the library's clips have a prop in, where that is always the same one: the hand it was made for (a clipboard's left). In the other it is to be the other way round (`PropPack::make`). */
 Opt<Hand> propHand(const PropId& id);
 
-/** Bakes a pack of props. The work of a build: for a build step or another thread, not for the frame a game is in. */
-PropPackData propPackData(const List<PropAsk>& asks, const GameOptions& options = {});
+/** Bakes a pack of props. The work of a build: for a build step or another thread, not for the frame a game is in. `surface`: what all of them are drawn as (`PropOptions.surface`), as those have it who take them in their hands. */
+PropPackData propPackData(const List<PropAsk>& asks, const GameOptions& options = {}, Opt<double> surface = {});
 
 /** A pack of props as one block of bytes, as `packGame` lays a build out: to keep in a file or send to a client. */
 std::vector<uint8_t> packProps(const PropPackData& d);

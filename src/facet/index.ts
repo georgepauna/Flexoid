@@ -111,6 +111,8 @@ export function facets(pieces: GamePiece[], K: number, who: FacetFace | null = n
   const fine = lyingOn(field, meshes, lines, 0.006 * K);
   const covered = findCovered(field, meshes, 0.03 * K, [0.01 * K, 0.035 * K], fine, 0.06 * K);
 
+  // (brows and lashes lie on the skin, which stays as it is under them)
+  const drawn = used.map((p) => p.key === 'body_brow' || p.key === 'body_lash');
   const skirts = meshes.some((m) => m.loose!.includes(1));
   /** Whether cloth that hangs free of the body is over a corner, within a hand's length and a half. */
   const under = (m: CoverMesh, v: number): boolean => {
@@ -140,7 +142,7 @@ export function facets(pieces: GamePiece[], K: number, who: FacetFace | null = n
     }
     const region = new Uint8Array(ix.length / 3);
     if (face) facePlan(face, K, coarse > PLAIN, ix, size, give, pin, region);
-    if (p.key === 'body_brow' || p.key === 'body_lash') seen.fill(1);
+    if (drawn[i]) seen.fill(1);
     // the painted shade, over the surface each corner stands for
     const col = p.material.vertexColors ? (p.geometry.getAttribute('color')?.array as ArrayLike<number> | undefined) : undefined;
     const sums = new Float64Array(nv * 2);
@@ -154,10 +156,13 @@ export function facets(pieces: GamePiece[], K: number, who: FacetFace | null = n
     // (one side of a face is cut as the other is in a mirror; behind an eye there is nothing to see)
     const half = face ? face.cols >> 1 : 0, vc = face ? face.cols + 1 : 1, side = (v: number) => (v - face!.base) % vc >= half;
     for (let t = 0; t < ix.length; t += 3) if ((!keep || !fine.has(m.piece[ix[t]])) && (!face || (region[t / 3] !== EYE && side(ix[t]) && side(ix[t + 1]) && side(ix[t + 2])))) idx.push(ix[t], ix[t + 1], ix[t + 2]), reg.push(region[t / 3]);
-    const whole = p.key === 'body_brow' || p.key === 'body_lash', done: { tri: number[]; region: number[] } = whole ? { tri: idx, region: reg } : cut({ pos, nor, idx, size, give, pin, region: Int32Array.from(reg), seen, sums, parts: 2, tall, si: m.si, sw: m.sw, slim, steps });
+    const done: { tri: number[]; region: number[] } = drawn[i] ? { tri: idx, region: reg } : cut({ pos, nor, idx, size, give, pin, region: Int32Array.from(reg), seen, sums, parts: 2, tall, si: m.si, sw: m.sw, slim, steps });
 
     if (face) {
       const over = (v: number) => { const j = (v - face.base) % vc; return v - j + (face.cols - j); };
+      // (one with all its corners on the middle line stands on edge there, a fin before its own likeness)
+      const line = (v: number) => over(v) === v || (v - face.base) % vc === face.cols, all = done.tri.splice(0), parts = done.region.splice(0);
+      for (let t = 0; t < all.length; t += 3) if (!line(all[t]) || !line(all[t + 1]) || !line(all[t + 2])) done.tri.push(all[t], all[t + 1], all[t + 2]), done.region.push(parts[t / 3]);
       // (their sums were for a half: the middle line has only one side's, which is as much on either)
       for (let t = 0, n = done.tri.length; t < n; t += 3) {
         const [a, b, c] = [done.tri[t], done.tri[t + 1], done.tri[t + 2]], [A, B, C] = [over(a), over(b), over(c)];
@@ -184,7 +189,7 @@ export function facets(pieces: GamePiece[], K: number, who: FacetFace | null = n
       const b = breadth[i][v];
       let d = face ? 0 : clamp((0.55 * swell[v]) / count[v] / 4, -0.004 * K, 0.009 * K);
       // (what goes in under another surface goes in steeply: two that part at a glance would cross in shreds)
-      if (covered.layers[i][v] && covered.gap[i][v] < 0.025 * K) d = Math.min(d, 0) - Math.min(0.008 * K, 0.15 * b);
+      if (covered.layers[i][v] && covered.gap[i][v] < 0.025 * K && !drawn[covered.by[i][v]]) d = Math.min(d, 0) - Math.min(0.008 * K, 0.15 * b);
       else if (rough) d += Math.min(rough, 0.06 * b) * noise(pos[v * 3] / K, pos[v * 3 + 1] / K, pos[v * 3 + 2] / K, 0.05, 7);
       // (cloth that hangs on cloth that hangs: the two swing, and no two flat sides of theirs swing quite alike)
       const on = covered.under[i].tri[v * TOUCH];
@@ -274,7 +279,7 @@ function sample(map: DataTexture, uv: ArrayLike<number>, a: number, b: number, c
  */
 function eyes(p: GamePiece, who: FacetFace, K: number, plain: boolean): Facets {
   const { eye } = who.grid, from = p.geometry.getAttribute('position').array, pos = Float32Array.from(from), g = p.sink.grids, tri: number[] = [], tone: number[] = [], glow: number[] = [];
-  const iris = new Color(who.eyes).toArray(), white = [0.5, 0.48, 0.45], strong = Math.max(...iris), shine = 1.6 * ss(0.3, 0.9, strong) * saturate((strong - Math.min(...iris)) * 1.6);
+  const iris = new Color(who.eyes).toArray(), white = [0.36, 0.355, 0.35], strong = Math.max(...iris), shine = 1.6 * ss(0.3, 0.9, strong) * saturate((strong - Math.min(...iris)) * 1.6);
   const add = (a: number, b: number, c: number, col: number[], k: number, lit: number) => {
     if (a === b || b === c || a === c) return;
     tri.push(a, b, c);
@@ -301,12 +306,13 @@ function eyes(p: GamePiece, who: FacetFace, K: number, plain: boolean): Facets {
       if (sees > 0) add(base, a, b, white, tint, 0);
       else add(base, b, a, white, tint, 0);
     });
-    // the iris: six sides within, twelve without
+    // the iris: six sides within, twelve without; the middle is small, and the upper half in the shade of the lid
     const inner = d.at + d.cols + 1, outer = inner + d.cols + 1;
+    for (let v = inner; v < outer; v++) for (let q = 0; q < 3; q++) pos[v * 3 + q] = lerp(pos[d.at * 3 + q], pos[v * 3 + q], 0.76);
     // (far off, six in all)
     if (plain) for (let j = 0; j < d.cols; j += 2) add(d.at, outer + j, outer + j + 2, iris, 0.6, 0.45 * shine);
     else for (let j = 0; j < d.cols; j += 2) {
-      const low = from[(outer + j + 1) * 3 + 1] < cy ? 1.15 : 0.8, k = low * (0.88 + 0.24 * chance(j, n, 5, 2));
+      const low = from[(outer + j + 1) * 3 + 1] < cy ? 1.2 : 0.62, k = low * (0.88 + 0.24 * chance(j, n, 5, 2));
       add(d.at, inner + j, inner + j + 2, iris, 0.035, 0);
       add(inner + j, outer + j + 1, inner + j + 2, iris, 1.15 * k, shine);
       add(inner + j, outer + j, outer + j + 1, iris, 0.62 * k, 0.6 * shine);

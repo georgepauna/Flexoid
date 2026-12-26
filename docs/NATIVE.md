@@ -116,6 +116,9 @@ In a frame:
 | a real surface | relief and roughness from two pictures the size of the atlas |
 | painted, flat | the ramps of `src/cel.ts`, told by `Person.surface` |
 | glass | blended |
+| flat triangles (`Level::faceted`) | a pipeline of its own, `facet.vert` and `facet.frag`: a triangle is lit once, at its first corner, by the sun, the lamps and all round; a pixel only asks whether the sun gets there |
+
+A faceted person has the number 1 for all of it (no lines, and none against it), an atlas of 4 × 4 white pixels, and corners in the same two streams, 32 bytes; what a triangle is, its first corner says, which is the provoking vertex of Vulkan. The shaders of the look are in a header of their own, `facet_shaders.h`: `shaders.mjs` leaves a header alone whose GLSL is as it was, for another `glslc` makes other code of it, and the looks that exist are to stay as they are.
 
 The hologram (`src/hologram.ts`) and `PaintHold` (`src/paint.ts`) are not there.
 
@@ -125,7 +128,7 @@ The hologram (`src/hologram.ts`) and `PaintHold` (`src/paint.ts`) are not there.
 native/build/bin/view out.png --who Knight,anyone/7 --clip Walk --face grin --line 1.1 --quality high --check
 ```
 
-It needs no window. `--props` gives a clip what it was drawn with (`--prefer longbow` something else that does as well), `--take sword,shield` puts one into the right and the left hand, `--lay cup,whip` lays some on the ground. `--check` turns the validation layer on, `--crowd 60` stands so many of them there and has them walk, `--level 2` draws that level however large it is, `--style cartoon`, `--hour 0 --lamp`; the head of `test/view.cpp` has the rest.
+It needs no window. `--props` gives a clip what it was drawn with (`--prefer longbow` something else that does as well), `--take sword,shield` puts one into the right and the left hand, `--lay cup,whip` lays some on the ground. `--check` turns the validation layer on, `--crowd 60` stands so many of them there and has them walk, `--level 2` draws that level however large it is, `--style cartoon`, `--who @mine.json` a configuration out of a file, `--hour 0 --lamp`; the head of `test/view.cpp` has the rest.
 
 **On a phone** (Android 13, 1920 × 1080, 2026-12-26), milliseconds a frame:
 
@@ -180,6 +183,7 @@ Beyond the fingerprints these are compared, with lines both sides make anew each
 | `played` | builds shown again and changed while they walk, other levels, builds made on another thread, each side reading the other's packs | 74 |
 | `world` | scenes: what a figure does in a place (`src/world`), sixty steps a second | 360 |
 | `export` | whole GLB and glTF files, byte for byte | 790 |
+| `facets` | the faceted look: game builds of presets and of people drawn by chance, arms alone, full builds, things and their packs, files | FACETS_LINES |
 | `deep` | every garment worn, ragged and torn, in every variant, at both ends of its sliders, on other bodies and under others | 8,519 |
 
 Animals have a check of their own, `npx tsx native/test/animal-clips.ts dog` (or `all`): every breed, pattern, choice and garment, every clip of every breed, and an animal that is painted anew.
