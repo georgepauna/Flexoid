@@ -65,7 +65,7 @@ interface Cell {
   /** What the character is told its work clip is done at (`Flexoid.workAt`): `{ "height": 0.4 }` is a hearth under the pot of `Stir`. The `set` is drawn there. */
   work?: Workplace;
   /** A second figure facing this one from `apart` metres ahead, as `RESPONSES` stands the two: in its own clip at the cell's `time` (or its own), with the clip's things, told `work` if its clip is done at a place. */
-  with?: { config?: FlexoidConfig | string; anim: ClipName; apart: number; time?: number; work?: Workplace };
+  with?: { config?: FlexoidConfig | string; anim: ClipName; apart: number; yaw?: number; time?: number; work?: Workplace };
   /** A second figure beside this one as the two of a revival stand (`REVIVE`), in its own clip at the cell's `time`, with that clip's things. */
   beside?: { config?: FlexoidConfig | string; anim: ClipName };
   /**
@@ -399,7 +399,7 @@ for (const [i, cell] of spec.cells.entries()) {
     await o.ready;
     if (cell.with.work) o.workAt(cell.with.anim, cell.with.work);
     o.object.position.z = cell.with.apart;
-    o.object.rotation.y = Math.PI;
+    o.object.rotation.y = ((cell.with.yaw ?? 180) * Math.PI) / 180;
     o.play(cell.with.anim, { fade: 0 });
     o.update(cell.with.time ?? cell.time ?? 0);
     for (const p of o.propsFor(cell.with.anim)) o.propAt(p, cell.with.time ?? cell.time ?? 0);

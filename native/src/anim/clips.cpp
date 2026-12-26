@@ -17,6 +17,7 @@
 #include "face.h"
 #include "facing.h"
 #include "fallen.h"
+#include "yielding.h"
 #include "going.h"
 #include "greetings.h"
 #include "handle.h"
@@ -957,6 +958,8 @@ const std::pair<const char*, Joins> JOINS[] = {
   {"Fallen", {.into = {"Knockdown"}, .from = {"GetUp", "HelpUpTake"}}},
   {"FallenFront", {.into = {"KnockdownFront"}, .from = {"GetUpFront", "HelpUpTakeFront"}}},
   {"FallenSide", {.into = {"KnockdownSide"}, .from = {"GetUpSide", "HelpUpTakeSide"}}},
+  {"YieldHold", {.into = {"Yield"}, .from = {"YieldBound", "YieldRise"}}},
+  {"YieldKept", {.into = {"YieldBound"}}},
   {"Sleep", {.from = {"Wake"}}},
   {"CarryShoulder", {.into = {"ShoulderSack"}, .from = {"SetDownSack"}}},
   {"CarryHung", {.into = {"TakeUpPail"}, .from = {"SetDownPail"}}},
@@ -985,7 +988,7 @@ Named<ClipDef> filed() {
   all.take({{"Wave", wave()}, {"Dance", dance()}, {"Sit", sit()}, {"Attack", attack()}});
   all["Cheer"] = cheer();
   all["Bow"] = bow();
-  for (const auto table : {GAITS, AFOOT, FACING, STORY, MOVES, SOCIAL, CHORES, COMBAT, WEAPONS, STRIKES, AHEAD, SKIRMISH, DODGES, HURT, FALLEN, HANDLE, POCKETS, VIEW, SOLDIER, DOWNED, ROPED, WORKED_CLIPS, AFIELD, COMPANY_CLIPS, HEARTH_CLIPS, TRADE_CLIPS, RITE_CLIPS, ARTS_CLIPS, ALOFT_CLIPS, GREETING_CLIPS, PASTIME_CLIPS}) all.take(table());
+  for (const auto table : {GAITS, AFOOT, FACING, STORY, MOVES, SOCIAL, CHORES, COMBAT, WEAPONS, STRIKES, AHEAD, SKIRMISH, DODGES, HURT, FALLEN, YIELDING, HANDLE, POCKETS, VIEW, SOLDIER, DOWNED, ROPED, WORKED_CLIPS, AFIELD, COMPANY_CLIPS, HEARTH_CLIPS, TRADE_CLIPS, RITE_CLIPS, ARTS_CLIPS, ALOFT_CLIPS, GREETING_CLIPS, PASTIME_CLIPS}) all.take(table());
 
   each(held(), [](ClipDef& d, const HandUses& hands) { d.hands = hands; });
   each(workplaces(), [](ClipDef& d, const List<ClipPlace>& world) { d.world = world; });
@@ -998,7 +1001,7 @@ Named<ClipDef> filed() {
   for (const char* name : {"Dig", "Pour", "PourJug", "CarryHung", "CarryCrook", "Spyglass", "Binoculars", "Photograph", "Swig", "CarryArms"}) of(name).sized = true;
   for (const char* name : {"Spyglass", "Binoculars", "Photograph", "Facepalm"}) of(name).toEye = true;
 
-  for (const auto table : {SKIRMISH_MARKS, AHEAD_MARKS, DODGE_MARKS, HURT_MARKS, FALLEN_MARKS, VIEW_MARKS, SOLDIER_MARKS, DOWNED_MARKS, WORKED_MARKS, AFIELD_MARKS, COMPANY_MARKS, HEARTH_MARKS, TRADE_MARKS, RITE_MARKS, ARTS_MARKS, ALOFT_MARKS, GREETING_MARKS, PASTIME_MARKS}) each(table(), [](ClipDef& d, const List<ClipMark>& marks) { d.marks = marks; });
+  for (const auto table : {SKIRMISH_MARKS, AHEAD_MARKS, DODGE_MARKS, HURT_MARKS, FALLEN_MARKS, YIELDING_MARKS, VIEW_MARKS, SOLDIER_MARKS, DOWNED_MARKS, WORKED_MARKS, AFIELD_MARKS, COMPANY_MARKS, HEARTH_MARKS, TRADE_MARKS, RITE_MARKS, ARTS_MARKS, ALOFT_MARKS, GREETING_MARKS, PASTIME_MARKS}) each(table(), [](ClipDef& d, const List<ClipMark>& marks) { d.marks = marks; });
   each(marked(), [](ClipDef& d, const List<List<ClipMark>>& marks) {
     d.marks.clear();
     for (const auto& m : marks) d.marks.insert(d.marks.end(), m.begin(), m.end());

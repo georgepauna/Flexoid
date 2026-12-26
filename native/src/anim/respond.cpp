@@ -327,6 +327,13 @@ void fromAfar(Written& r) {
   r["Fallen"] = at(0.69, {answer("HelpUpGive", 1)});
   r["FallenFront"] = at(0.97, {answer("HelpUpGive", 1)});
   r["FallenSide"] = at(0.69, {answer("HelpUpGive", 1)});
+  r.none({"Yield"});
+  r["YieldHold"] = at(0.56, {answer("BindHands", 1)});
+  r["YieldHard"] = at(0.56, {answer("BindHands", 1)});
+  r["YieldAfraid"] = at(0.56, {answer("BindHands", 1)});
+  r["YieldBound"] = at(0.56, {join("BindHands", 0)});
+  r["BindHands"] = at(0.56, {join("YieldBound", 0)});
+  r.none({"YieldKept", "YieldRise", "FleeRun", "FleeCaught"});
   Row front = join("HelpUpTakeFront", 0);
   front.apart = 0.97;
   r["HelpUpGive"] = at(0.69, {join("HelpUpTake", 0), front, join("HelpUpTakeSide", 0)});

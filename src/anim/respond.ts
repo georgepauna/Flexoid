@@ -215,6 +215,7 @@ const ROWS: Record<ClipName, Row[]> = {
   DownFall: [], DownAim: at(0.78, answer('ReviveGive', 1)), DownFire: shot(4), DownDrag: [], DownRise: [], ReviveGive: at(0.78, join('ReviveTake', 0)), ReviveTake: at(0.78, join('ReviveGive', 0)),
   // (and with nothing in anybody's hand, however the one lies: where the two stand to each other is in `ClipInfo.with`)
   Fallen: at(0.69, answer('HelpUpGive', 1)), FallenFront: at(0.97, answer('HelpUpGive', 1)), FallenSide: at(0.69, answer('HelpUpGive', 1)),
+  Yield: [], YieldHold: at(0.56, answer('BindHands', 1)), YieldHard: at(0.56, answer('BindHands', 1)), YieldAfraid: at(0.56, answer('BindHands', 1)), YieldBound: at(0.56, join('BindHands', 0)), BindHands: at(0.56, join('YieldBound', 0)), YieldKept: [], YieldRise: [], FleeRun: [], FleeCaught: [],
   HelpUpGive: [...at(0.69, join('HelpUpTake', 0)), ...at(0.97, join('HelpUpTakeFront', 0)), ...at(0.69, join('HelpUpTakeSide', 0))],
   HelpUpTake: at(0.69, join('HelpUpGive', 0)), HelpUpTakeFront: at(0.97, join('HelpUpGive', 0)), HelpUpTakeSide: at(0.69, join('HelpUpGive', 0)),
   // (one's own hands before one's own eyes: what others see of it is the whole figure's clip, and that has the answers)

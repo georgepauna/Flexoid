@@ -1,4 +1,4 @@
-# clips: made by scripts/dev/fingerprints.ts of src 0342faea7c0e and changes not committed, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
+# clips: made by scripts/dev/fingerprints.ts of src 9e861aa20305 and changes not committed, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
 usual TPose tracks:b383a444c320 keys:e3a35de58356 times:37002d00fdd6 values:00ff88a2608e
 usual Idle tracks:b383a444c320 keys:dedb5f707e64 times:98eaffe3df66 values:38837b0c76a2
 usual Jump tracks:b383a444c320 keys:4482a7bc9359 times:d0559d51f819 values:b52929fa612f
@@ -412,6 +412,16 @@ usual HelpUpGive tracks:b383a444c320 keys:595f22cccfe7 times:db9787844495 values
 usual HelpUpTake tracks:b383a444c320 keys:8c9d28d80439 times:a2437d257f42 values:87739ae2b01a
 usual HelpUpTakeFront tracks:b383a444c320 keys:a69d0958de16 times:a8274f9cc88f values:006d41b1f794
 usual HelpUpTakeSide tracks:b383a444c320 keys:bb40765bf6ad times:6140f3f443f0 values:02aa32598110
+usual Yield tracks:c9212fdb82b0 keys:d97acfa8d6db times:fb6d051a90be values:820d19b4da27
+usual YieldHold tracks:b383a444c320 keys:7ac974f7ae5f times:887bab9fff0a values:bda3b37a4703
+usual YieldHard tracks:b383a444c320 keys:492535874a1a times:741ccdcf1c30 values:44b64a3e8f06
+usual YieldAfraid tracks:b383a444c320 keys:839d0a4f8e25 times:df0bd0a48669 values:8940ae2aa8a4
+usual YieldBound tracks:b383a444c320 keys:7dea2ad4fed3 times:4ece60dcf16a values:200b3c593095
+usual YieldKept tracks:b383a444c320 keys:b00fc6a2b3e1 times:3437dff8a810 values:84e270b785e2
+usual BindHands tracks:b383a444c320 keys:d75c421cd847 times:1984f1ea5d42 values:91632bb2fab7
+usual YieldRise tracks:b383a444c320 keys:b7179374efa6 times:c4a7b136a45a values:762c6cd98a03
+usual FleeRun tracks:b383a444c320 keys:4aadd4d439c5 times:29c28f4465ca values:0bb14fc0a15e
+usual FleeCaught tracks:b383a444c320 keys:078396f9f951 times:a97ae873f410 values:d57843413cc8
 usual DrawSword tracks:c9212fdb82b0 keys:5a14dbebc697 times:3f619d2f6e47 values:6d88d6676763
 usual DrawCut tracks:c9212fdb82b0 keys:8cd1f9b6c1ce times:661678ab978a values:12e7117d4bf8
 usual SheatheSword tracks:c9212fdb82b0 keys:e44bd7d94746 times:ab81f8738d11 values:f8d9d6c3f6ee
@@ -1008,6 +1018,16 @@ child HelpUpGive tracks:b383a444c320 keys:2a4d0b9145f7 times:61d59fcf1843 values
 child HelpUpTake tracks:b383a444c320 keys:638770c13a39 times:222ab22ac62f values:20e7e5ad8efc
 child HelpUpTakeFront tracks:b383a444c320 keys:415e4c488cbe times:d0efce28c1fa values:f046f125b38d
 child HelpUpTakeSide tracks:b383a444c320 keys:f74e6adcbd17 times:4798a4bfb444 values:5fac8793abb6
+child Yield tracks:c9212fdb82b0 keys:2c8c1a4554c5 times:28114c0088d5 values:67611e5c6bf2
+child YieldHold tracks:b383a444c320 keys:205e2017e053 times:d8940ed3be27 values:8c0cdce7c2a0
+child YieldHard tracks:b383a444c320 keys:d353e6b68724 times:9984fb900c78 values:37856a1c14bf
+child YieldAfraid tracks:b383a444c320 keys:9b717780e54d times:11537b5da173 values:677199b888f0
+child YieldBound tracks:b383a444c320 keys:0fed09928801 times:952417f1d2ed values:3150f72359b5
+child YieldKept tracks:b383a444c320 keys:087c3e38bea3 times:e06d23e6d134 values:8d9b349d0f71
+child BindHands tracks:b383a444c320 keys:ba1ab1a48189 times:a048a022d44e values:4fa3815da538
+child YieldRise tracks:b383a444c320 keys:8f5791990315 times:3be675d93135 values:d6b3ddd400ba
+child FleeRun tracks:b383a444c320 keys:7aaa6383a050 times:244954fe052a values:050cc8113021
+child FleeCaught tracks:b383a444c320 keys:02f74c3e4e59 times:dcdfb81d0c23 values:0f11b19a3e96
 child DrawSword tracks:c9212fdb82b0 keys:d246e42a8727 times:3ce36691ab21 values:f7536a1c4e48
 child DrawCut tracks:c9212fdb82b0 keys:9e366f46bc73 times:009e8f6d9fc5 values:4afc6d39c980
 child SheatheSword tracks:c9212fdb82b0 keys:7edece3c6321 times:8bb586ff016b values:aacf7b5a6f64

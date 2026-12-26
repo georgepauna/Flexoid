@@ -476,6 +476,16 @@ void fighting(Named<FaceRows>& f) {
   f["FallenFront"] = {{0, "dazed"}, {1.4, "strain", {.amount = 0.6}}, {2.6, "worried"}, {3.5, "plead"}, {5, "wince", {.ease = 0.1}}, {5.8, "pain", {.amount = 0.6}}, {8, "tired"}};
   f["FallenSide"] = {{0, "dazed"}, {1.5, "strain", {.amount = 0.6}}, {2.7, "plead"}, {4.6, "pain", {.amount = 0.6}}, {5.9, "wince", {.ease = 0.1}}, {7.4, "tired"}};
   f["GetUpSide"] = {{0, "dazed"}, {0.35, "pain", {.amount = 0.6}}, {0.9, "effort"}, {1.5, "breath"}};
+  f["Yield"] = {{0, "wary"}, {0.15, "fear", {.amount = 0.6}}, {0.7, "worried", {.look = DOWN}}, {1.25, "plead", {.look = V2{0, 0.4}}}};
+  f["YieldHold"] = {{0, "plead", {.amount = 0.6, .look = V2{0, 0.4}}}, {3.1, "worried", {.look = DOWN}}, {5, "wary", {.look = V2{0.6, 0.1}}}, {6.4, "worried", {.look = V2{0, 0.4}}}, {8.6, "plead", {.amount = 0.5, .look = V2{0, 0.3}, .blink = true}}};
+  f["YieldHard"] = {{0, "stern", {.look = V2{0, 0.3}, .dart = 0}}, {2.6, "glare", {.look = V2{0, 0.3}, .dart = 0}}, {4.2, "wary", {.look = V2{-0.5, 0}}}, {5.5, "defiant", {.look = V2{0, 0.3}, .dart = 0}}, {8.4, "glare", {.amount = 0.7, .look = V2{0, 0.3}, .dart = 0}}};
+  f["YieldAfraid"] = {{0, "fear", {.amount = 0.7, .look = DOWN}}, {1.8, "dread", {.look = DOWN}}, {3.35, "plead", {.look = V2{0, 0.7}, .ease = 0.1}}, {4.05, "fear", {.look = DOWN, .blink = true, .ease = 0.06}}, {6.5, "dread", {.amount = 0.8, .look = V2{-0.4, -0.3}}}};
+  f["YieldBound"] = {{0, "worried", {.look = DOWN}}, {{"struck", 0}, "wince", {.amount = 0.6, .look = V2{0.4, -0.3}, .ease = 0.08}}, {1.4, "worried", {.look = DOWN}}, {2.8, "pain", {.amount = 0.6, .look = DOWN, .ease = 0.08}}, {3.2, "sad", {.amount = 0.6, .look = DOWN}}};
+  f["YieldKept"] = {{0, "sad", {.amount = 0.6, .look = DOWN}}, {0.75, "worried", {.look = V2{0.4, 0.4}}}, {2.7, "sad", {.amount = 0.6, .look = DOWN}}, {3.9, "strain", {.amount = 0.5, .look = DOWN, .dart = 0}}, {5.7, "wary", {.look = V2{-0.5, 0.2}}}, {7.4, "tired", {.amount = 0.6, .look = DOWN}}};
+  f["BindHands"] = {{0, "stern", {.look = DOWN}}, {{"reach", -0.1}, "focus", {.look = DOWN, .dart = 0}}, {2.7, "effort", {.amount = 0.6, .look = DOWN}}, {{"release", 0}, "stern"}};
+  f["YieldRise"] = {{0, "worried"}, {0.5, "effort", {.amount = 0.5}}, {1.2, "wary"}};
+  f["FleeRun"] = {{0, "panic"}, {1.4, "fear", {.look = V2{0.6, 0}}}, {1.9, "terror", {.look = V2{0.9, 0}}}, {2.6, "panic", {.ease = 0.1}}};
+  f["FleeCaught"] = {{0, "shock", {.ease = 0.03}}, {0.35, "terror", {.look = V2{0.7, 0}}}, {1.0, "plead"}};
   f["HelpUpGive"] = {{0, "worried", {.look = DOWN}}, {0.9, "focus", {.look = DOWN}}, {2.3, "kind"}, {2.8, "effort", {.amount = 0.7}}, {3.7, "relieved"}};
   f["HelpUpTake"] = {{0, "pain", {.amount = 0.7}}, {0.7, "relieved", {.amount = 0.6}}, {1.5, "wince", {.amount = 0.6}}, {2.3, "hopeful"}, {2.8, "effort"}, {3.6, "grateful"}};
   f["HelpUpTakeFront"] = {{0, "pain", {.amount = 0.7}}, {0.7, "relieved", {.amount = 0.6}}, {1.5, "wince", {.amount = 0.6}}, {2.3, "strain", {.amount = 0.6}}, {2.8, "effort"}, {3.6, "grateful"}};

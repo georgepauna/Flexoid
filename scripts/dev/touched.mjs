@@ -72,7 +72,7 @@ const AREAS = [
   [/^src\/export\.ts$/, ['export', 'face: the face a clip asks for: comes back out', 'limbs: a limb missing: is a game build', 'carry: things kept on the body: writes the carry points']],
   [/^src\/game\/props\.ts$/, ['game: a pack of props']],
   [/^src\/(game\/arms|world\/firstperson)\.ts$/, ['firstperson']],
-  [/^src\/anim\/(fallen|downed|combat|pose)\.ts$/, ['fallen']],
+  [/^src\/anim\/(fallen|yielding|downed|combat|pose)\.ts$/, ['fallen', 'yielding']],
   [/^native\/test\/flexoid\.ts$|^src\/world\/(aim|look|legs|plant)\.ts$|^src\/anim\/(reach|limits)\.ts$/, ['laid']],
   [/^src\/(world\/aim|anim\/(soldier|downed|view))\.ts$/, ['soldier', 'firstperson', 'limits', 'animation']],
   [/^src\/props\/gundata\.ts$/, ['firstperson', 'soldier']],
@@ -80,7 +80,7 @@ const AREAS = [
   [/^src\/(play|cel|ink|paint|hologram|cull|reach|letters|hold|handling|expression|bearing|carry|style|person)\.ts$|^src\/game\/(data|lend|pack)\.ts$|^src\/core\/face\.ts$|^src\/anim\/(pose|limits|gait|fit|manner|reach)\.ts$|^src\/world\/legs\.ts$/, ['play']],
   [/^src\/game\/(?!(props|arms)\.ts)|^src\/worker\.ts$/, ['game', 'export: export', 'limbs: a limb missing: is a game build']],
   // clips, and what is laid over them
-  [/^src\/anim\/(clips|chores|combat|moves|social|story|pose|fit|motion|gait|going|manner|afoot|facing|bodily|living|worked|afield|company|hearth|trades|rites|arts|aloft|greetings|strikes|ahead|skirmish|dodges|hurt|fallen)\.ts$/, ['style: the style of a character', 'animation', 'limits', 'face: the face a clip asks for', 'cloth: cloth that hangs from the hips, where the thighs are lifted under it', 'carry: things kept on the body: goes into a place on one side']],
+  [/^src\/anim\/(clips|chores|combat|moves|social|story|pose|fit|motion|gait|going|manner|afoot|facing|bodily|living|worked|afield|company|hearth|trades|rites|arts|aloft|greetings|strikes|ahead|skirmish|dodges|hurt|fallen|yielding)\.ts$/, ['style: the style of a character', 'animation', 'limits', 'face: the face a clip asks for', 'cloth: cloth that hangs from the hips, where the thighs are lifted under it', 'carry: things kept on the body: goes into a place on one side']],
   [/^src\/anim\/aid\.ts$|^scripts\/dev\/aid\.ts$/, ['limbs: a limb missing']],
   [/^src\/anim\/contact\.ts$/, ['animation: somewhere to sit', 'animation: the moments of a clip']],
   [/^src\/anim\/face\.ts$/, ['face']],
