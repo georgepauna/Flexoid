@@ -133,8 +133,9 @@ struct Workplace {
   /**
    * From the floor to the top the work is done on: what the pot of `Stir` stands on (0.8, down to a hearth of 0.35:
    * under 0.62 the cook is down on the haunches), the table of `Slice` and `Wipe` (0.9; 0.7 to 1.05), the desk of
-   * `Write` (0.74 for a figure of 1.75 m; 0.6 to 0.9 of that), what the head of `Hammer` comes down on (0.77 of a
-   * figure of 1.75 m as drawn; 0.62 to 1.12 of that), where the edge of `ChopLog` stops in a log on the ground (0.4; 0.2 to 0.65), what the foot of the cup of `PourOut` and `OfferCup` is on: a
+   * `Write` (0.74 for a figure of 1.75 m; 0.6 to 0.9 of that), the top the head of `Hammer` comes down on, the
+   * top of the wood of `Saw` (0.72), the anvil of `Forge` (0.76, the iron 2 cm thick on it) and the struck end of the chisel of `Chisel`, 21 cm over
+   * what its edge is on (these four from 0.55 to 1.15), where the edge of `ChopLog` stops in a log on the ground (0.4; 0.2 to 0.8), what the foot of the cup of `PourOut` and `OfferCup` is on: a
    * table, or the hand that holds it out (0.975; 0.55 to 1.15), and what the pail of `SetDownPail` and `TakeUpPail`
    * stands on (the floor, 0; a bench or a rim up to 0.9).
    */
@@ -143,7 +144,11 @@ struct Workplace {
   Opt<double> deep{}, across{};
   /** `Stir`: false for a pot with no handle at its rim. The other hand is then on the thigh. */
   Opt<bool> handle{};
-  /** `Stir`: how far ahead of the cook's place the middle of the pot is (0.42 as drawn; 0.34 to 0.6, which is as far as an arm has it: the cook leans out to it). */
+  /**
+   * How far ahead of the figure's place it is, which is as far as an arm has it: the figure leans out to it. The middle of the pot of `Stir` (0.42
+   * as drawn; 0.34 to 0.6), where `Hammer` strikes (0.38), `Forge` too (0.46), the chisel of `Chisel` (0.36) and where the saw of `Saw` goes
+   * through the wood (0.5): of these four 6 cm less to 14 cm more.
+   */
   Opt<double> ahead{};
   /**
    * `Stir`: the pot is over an open fire this wide (a fire pit, a ring of stones; metres across), and not on a top of
@@ -225,6 +230,12 @@ struct ClipOther {
   double left = 0, ahead = 0, yaw = 0;
 };
 
+/** From and to which height, and how far ahead, a clip can be told that its work is (`Workplace::height`, `Workplace::ahead`; metres, for `Write` of a figure of 1.75 m). */
+struct ClipTakes {
+  V2 height{};
+  Opt<V2> ahead{};
+};
+
 /**
  * A clip as it is written, and what a game is told of it: `ClipDef` in TypeScript is this with `fn`. A table of clips is
  * a `Named<ClipDef>`, each `{"Wave", {.label = "Wave", .group = "Talk", .duration = 2.8, .loop = true, .fn = …}}`.
@@ -249,6 +260,8 @@ struct ClipInfo {
   Opt<V3> ends{};
   /** The stretch of a one-shot that can be gone round for as long as a game likes (seconds, from and to): the pose at its end is the one at its beginning. Played again with `at` its beginning and `fade` 0 when it comes to its end, or let go on. */
   Opt<V2> loops{};
+  /** Which heights the thing it is done at can have, for a clip that `Flexoid::workAt` can be told one for. */
+  Opt<ClipTakes> takes{};
   /** What the clip does to somebody, where it is a blow, a shot or a spell let go: what a game's rules read, without a figure or a picture. */
   Opt<BlowInfo> blow{};
   /** The clip is one half of an act of two, started in the same frame: which clips the other may have, and where the other one stands with each. */

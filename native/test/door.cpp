@@ -127,6 +127,21 @@ static int speed() {
   t = Clock::now();
   crowd[0].play("Run");
   std::printf("a clip that was not baked with it: %.1f ms\n", since(t));
+  // a bench of another height for each clip that has one: a figure that is told of it, and what a person made with ten of them weighs more
+  Making bare, benches;
+  bare.levels = benches.levels = {3};
+  bare.clips = {"Hammer"}, benches.clips = {"Hammer"};
+  for (int i = 0; i < 10; i++) benches.worked.push_back({"Hammer", {.height = 0.6 + 0.05 * i}, {}});
+  const auto one = make(*preset("Knight"), bare), ten = make(*preset("Knight"), benches);
+  const Figure smith = *Figure::make(one->kept), told = *Figure::make(ten->kept);
+  for (const char* clip : {"Hammer", "Saw", "Forge", "Chisel", "ChopLog"}) {
+    t = Clock::now();
+    for (int i = 0; i < 10; i++) smith.workAt(clip, {.height = 0.6 + 0.02 * i});
+    std::printf("%s told of another height: %.2f ms each\n", clip, since(t) / 10);
+  }
+  t = Clock::now();
+  for (int i = 0; i < 10; i++) told.workAt("Hammer", {.height = 0.6 + 0.05 * i});
+  std::printf("baked with the person: %.3f ms each, and %.1f KB\n", since(t) / 10, (ten->kept.size() - one->kept.size()) / 10240.0);
   for (size_t i = 0; i < crowd.size(); i++) { Playing how; how.at = i * 0.01; crowd[i].play("Walk", how); }
   t = Clock::now();
   for (int f = 0; f < 60; f++) for (const Figure& x : crowd) x.update(1 / 60.0), x.pose();
@@ -223,6 +238,7 @@ int main(int argc, char** argv) {
   classical.world = "classical";
   Making plain, armed, far, still, facets;
   armed.levels = {0, 2}, armed.clips = {"Walk"}, armed.bothWays = {"Wave", "Throw"}, armed.atlas = 512;
+  armed.worked = {{"Hammer", {.height = 0.7}, {}}, {"Hammer", {.height = 0.9, .ahead = 0.45}, true}, {"Forge", {.height = 0.62}, {}}};
   far.levels = {3}, far.things = false;
   still.levels = {2}, still.face = false;
   facets.levels = {0, 3}, facets.clips = {"Walk"};
@@ -304,6 +320,19 @@ int main(int argc, char** argv) {
     said(f.letGo()), said(f.reach("R", {-0.3, 1.1, 0.35})), said(f.reach("L", {0.3, 1.3, 0.3}, 0.5)), step(10), whether(f.pause()), step(10), said(f.reachOff("R")), step(10), whether(f.resume()), said(f.reachOff("L")), step(10);
     const double none = std::nan("");
     said(f.watch({0, none, 1})), said(f.watch({0, 1, 1}, 2)), said(f.aim(none, 0)), said(f.reach("R", {0, 1, 1}, -1)), said(f.place({0, 0, 0}, none));
+    // at benches: those it was baked for and others, one that is out of reach, what cannot be told, and as it was drawn again
+    const auto at = [&](const char* clip, const Workplace& place) {
+      const auto spots = f.workAt(clip, place);
+      if (!spots) { std::printf("refused: %s\n", spots.why.c_str()); return; }
+      std::string s;
+      for (const WorkSpot& x : *spots) s += (s.empty() ? "" : ",") + json(x);
+      std::printf("works {\"at\":[%s]}\n", s.c_str());
+    };
+    Playing turned;
+    turned.mirror = true;
+    said(f.reachOff("R")), said(f.watchOff()), at("Hammer", {.height = 0.7}), said(f.play("Hammer")), step(20), at("Hammer", {.height = 0.9, .ahead = 0.45}), step(20), said(f.play("Hammer", turned)), step(20);
+    at("Forge", {.height = 0.62}), said(f.play("Forge")), step(20), at("Saw", {.height = 1.4, .ahead = 0.2}), said(f.play("Saw")), step(20), at("Chisel", {.ahead = 0.4}), said(f.play("Chisel")), step(20), at("Chisel", {}), step(10), at("Stir", {.height = 0.4});
+    at("Walk", {.height = 0.7}), at("Slice", {.ahead = 0.5}), at("Hammer", {.height = none}), at("Hammering", {});
     // over a slope at a slant, up steps, put elsewhere, and off the ground again
     const auto land = [](double x, double z, double = 0) { return z < 3 ? 0.3 * z + 0.1 * x : 0.9 + 0.1 * x + 0.18 * std::floor((z - 3) / 0.6); };
     said(f.ground(land)), said(f.go(2));

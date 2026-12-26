@@ -77,6 +77,7 @@ const AREAS = [
   [/^src\/(game\/arms|world\/firstperson)\.ts$/, ['firstperson']],
   [/^src\/anim\/(fallen|yielding|downed|combat|pose)\.ts$/, ['fallen', 'yielding']],
   [/^src\/anim\/(starved|parts|pose|living|going|handle)\.ts$/, ['starved']],
+  [/^src\/anim\/(chores|social|clips|gait|pose)\.ts$|^src\/(Flexoid|game\/pack)\.ts$/, ['workplace']],
   [/^src\/anim\/(parts|combat|pose|handle|gait)\.ts$|^native\/test\/flexoid\.ts$/, ['inparts']],
   [/^native\/test\/flexoid\.ts$|^src\/world\/(aim|look|legs|plant)\.ts$|^src\/anim\/(reach|limits)\.ts$/, ['laid']],
   [/^src\/(world\/aim|anim\/(soldier|downed|view))\.ts$/, ['soldier', 'firstperson', 'limits', 'animation']],

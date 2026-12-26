@@ -45,6 +45,25 @@ template <class T> struct Answer {
 
 // ---- a person ----------------------------------------------------------------------------------------------------------
 
+/**
+ * What a clip of work is done at, where that is not as high as it was drawn (`ClipOf::heights`): metres, whoever works there. `height`: from the
+ * floor to the top that is worked on: the bench or the anvil under the hammer of `Hammer`, the top of the wood of `Saw`, the anvil of `Forge`
+ * (the iron, 2 cm thick, lies on it), the struck end of the chisel of `Chisel` (21 cm over what it cuts), where the edge of `ChopLog` stops in the
+ * wood, the table of `Slice` and `Wipe`, what the pot of `Stir` stands on, the desk of `Write`, what the cup of `PourOut` or the pail of
+ * `SetDownPail` stands on. `ahead`: how far before the figure's place that is worked on. What is beyond the clip's reach is held to it.
+ */
+struct Workplace {
+  std::optional<double> height;
+  std::optional<double> ahead;
+};
+/** Such a clip, to be baked with a person for one place. */
+struct WorkedAt {
+  std::string clip;
+  Workplace place;
+  /** The other way round, left for right; as the person plays it, unless given. */
+  std::optional<bool> mirror;
+};
+
 /** How a person is to be made. What is not said is as the library has it. */
 struct Making {
   /** The levels of detail that are wanted, 0 (close up) to 3 (a crowd): 1, 2 and 3 where none is named. */
@@ -61,6 +80,8 @@ struct Making {
    * whoever has the cup in the left one.
    */
   std::vector<std::string> bothWays;
+  /** Clips of work that are baked with it for a place of their own, once for each place there is: a smithy with benches 0.7 and 0.9 m high names `Hammer` twice. */
+  std::vector<WorkedAt> worked;
   /** The largest side of a picture, in pixels, 32 at the least: a level whose own is larger is made with this. */
   std::optional<double> atlas;
   /** Of props: the style of those who take them in their hands, by name ("faceted"), as a person's configuration has it; drawn in ink, unless given. */
@@ -257,6 +278,12 @@ struct ClipOf {
    */
   double loopFrom = 0;
   double loopTo = 0;
+  /**
+   * From and to which height what it is done at can be, and how far ahead (`Workplace`), for a clip that can be told: metres, those of `Write` for
+   * somebody 1.75 m tall. Noughts for one that cannot.
+   */
+  std::array<double, 2> heights{};
+  std::array<double, 2> aheads{};
   /** What it does to somebody: when it lands, how far it gets, and when the figure is free again. `Blow::by` is empty for a clip that is no blow. */
   Blow blow;
   /** For one half of an act of two: whom it is done with, one entry for each clip the other may have. */
@@ -375,6 +402,12 @@ Answer<Props> makeProps(const std::vector<Prop>& of, const Making& how = {});
 
 // ---- a figure that moves -----------------------------------------------------------------------------------------------
 
+/** Something a clip of work is done at: what it is, for people to read, and where, in the figure's own space (metres to its left, up, ahead). */
+struct WorkSpot {
+  std::string what;
+  std::array<double, 3> at{};
+};
+
 /** How a clip is played. */
 struct Playing {
   /** Seconds in which it takes over from what plays: 0.25, unless given. */
@@ -486,6 +519,16 @@ class Figure {
 
   /** Play a clip of the library's in place of the one before; how many seconds it takes. */
   Answer<double> play(const std::string& clip, const Playing& how = {}) const;
+  /**
+   * What a clip is done at from now on (`Workplace`): where everything then is, as this figure plays the clip. Say it before the clip is played; one that
+   * plays goes on at the new place. The clip is baked for it here and now, some milliseconds, unless it was baked with the person
+   * (`Making::worked`) or this figure was told the same before: each place is baked once and kept. `{}` is the clip as it was drawn.
+   * A prop the figure was brought stands there as it was made (an anvil 0.76 m high): what is to be higher or lower is the game's own.
+   *
+   *     figure.workAt("Hammer", {.height = 0.9});
+   *     figure.play("Hammer");   // the face of the hammer is at 0.9 m at its `strike`
+   */
+  Answer<std::vector<WorkSpot>> workAt(const std::string& clip, const Workplace& place = {}) const;
   /** Lay a clip's arms over what plays: a wave while it walks. */
   Answer<bool> gesture(const std::string& clip, const Gesturing& how = {}) const;
   /**
@@ -742,6 +785,9 @@ class Animal {
  * for a text that is no JSON object, and leaves what it was given alone. (Meshes and pictures are written as lists of numbers,
  * many times their size: what a game keeps of a person in a file is its `config` and its `kept`.)
  */
+std::string json(const Workplace& o);
+std::string json(const WorkedAt& o);
+std::string json(const WorkSpot& o);
 std::string json(const Making& o);
 std::string json(const Shapes& o);
 std::string json(const Piece& o);
@@ -770,6 +816,9 @@ std::string json(const SliderOf& o);
 std::string json(const ChoiceOf& o);
 std::string json(const AnimalOf& o);
 std::string json(const AnimalPlaying& o);
+bool read(const std::string& text, Workplace& o);
+bool read(const std::string& text, WorkedAt& o);
+bool read(const std::string& text, WorkSpot& o);
 bool read(const std::string& text, Making& o);
 bool read(const std::string& text, Shapes& o);
 bool read(const std::string& text, Piece& o);

@@ -74,11 +74,36 @@ PailAt pailAt(const Workplace& w = {});
 double tableAt(const Workplace& w = {});
 /** The desk of `Write`: its top in the lengths of a seat, which is as big as who sits on it (`size`: the rig's `K`), 0.74 as it was drawn. */
 double deskAt(const Workplace& w = {}, double size = 1);
-/** The work of `Hammer`: how high its top is as the clip was drawn, in the figure's own lengths (an anvil at mid-thigh: 0.74 m for the usual body), and how much higher it is where the character was told (`Workplace.height`, metres). */
-inline constexpr struct {
-  double top = 0.77;
-  double dy(const Workplace& w = {}, double size = 1) const { return w.height ? clamp(*w.height / size, 0.62, 1.12) - 0.77 : 0; }
-} HAMMER;
+/** How far ahead the four work as they were drawn, or, for `Hammer` and `Chisel`, which are drawn at the hands' own height, as they work at a bench. */
+inline constexpr struct { double Hammer = 0.38, Saw = 0.5, Forge = 0.46, Chisel = 0.36; } BENCH_AHEAD;
+/**
+ * The top of a bench that a clip of a workshop was told (`Hammer`, `Saw`, `Forge`, `Chisel`; `Workplace::height`): from 0.55 to 1.15 m; and how far ahead
+ * of the figure's place it is worked on (`ahead`), which an arm has from a little nearer than drawn (`was`) to as much further as somebody leans.
+ */
+double benchTop(const Workplace& w, double was);
+double benchAhead(const Workplace& w, double was);
+/** The fall of a hammer or a mallet that has to meet a top: down on it a little before the mark, there for as long as a frame of a baked clip takes, a small rebound. */
+double falls(double u);
+/** Was the clip told a height or how far ahead? If not it is as it was drawn. */
+bool isTold(const Workplace& w);
+/** How far somebody bends to a top `top` metres high: 0 at one as high as the wrists of bent arms, 1 and more where the back alone does not reach it, under 0 at a high one. */
+double stoop(double top, double size);
+/** Whoever stands at a top that is `top` metres high: upright at one as high as the elbows, bent to a lower one, and under that the knees give. `far` metres further ahead than drawn, `h` the swing of what is in the hand, `jolt` its landing. */
+void atBench(Pose& p, double top, double far, double h, double jolt, double turn = 0, double look = 0);
+/** Where the fist is for the face of a hammer or a mallet to be at `on`, face down: the face `out` metres up the haft, which goes along `up`, and `off` under it. */
+struct FaceOf { double out, off; };
+V3 behind(const V3& on, const V3& up, const FaceOf& face);
+/** The faces of the library's hammer and of its mallet from the fist, so. */
+inline constexpr FaceOf HAMMER_FACE{0.183, 0.056}, MALLET_FACE{0.262, 0.074};
+/** The library's hammer or mallet in the right fist: its face down on `on` (metres), the haft all but level (the knuckles clear of the top), and up beside the ear with `h` 0..1, the head of it a little `late`. */
+void hammers(Pose& p, const FaceOf& face, const V3& on, double h, double late);
+/** The flat of the left hand on such a top, beside the work. */
+void steadies(Pose& p, double top, double z, double x = 0.13);
+/** The chisel of `Chisel`: which way it stands in the fist, up it; and where it is struck, told a height or not. */
+const V3& CHISEL_UP();
+V3 chiselHead(const Workplace& w);
+/** Which clips can be told where their work is, and from where to where (`ClipInfo::takes`). */
+const Named<ClipTakes>& TAKES();
 /** What `ChopLog` cuts: how far ahead of the figure's place the edge of the library's axe comes down, how high over the ground it stops as drawn, and where on the axe that edge is from the fist (out along the haft, and ahead of it). */
 inline constexpr struct { double z = 0.8, stop = 0.4, out = 0.6, edge = 0.138; } LOG;
 /** How high over the ground that edge stops: `Workplace.height`, metres. */
@@ -86,7 +111,8 @@ double logAt(const Workplace& w = {});
 
 /**
  * What the work of a house is done at, for a figure that was told (`Flexoid.workAt`) and one that was not (`{}`): in metres
- * from the figure's place (to its left, up, ahead). By the clip: `WORKPLACES().at("Stir")({})`.
+ * from the figure's place (to its left, up, ahead). By the clip: `WORKPLACES().at("Stir")({})`. Of `Hammer`, `Saw`, `Forge` and
+ * `Chisel` only where they were told: none is given else (as they were drawn, `Hammer` and `Chisel` have no one place, and the other two theirs elsewhere).
  */
 const Named<Fn<List<ClipPlace>(const Workplace& w)>>& WORKPLACES();
 

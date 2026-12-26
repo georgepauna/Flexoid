@@ -871,21 +871,13 @@ describe('things in hands', () => {
       usual.workAt('Stir', null);
       expect([usual.workOf('Stir'), usual.getClip('Stir').userData.work]).toEqual([null, undefined]);
       expect(fist()).toBeCloseTo(high, 3);
-      // the desk that stands there, and what a hammer comes down on
+      // the desk that stands there
       usual.workAt('Write', { height: 0.7 });
       expect(usual.contacts('Write')!.desk![1]).toBeCloseTo(0.7, 3);
       usual.workAt('Write', null);
       expect(usual.contacts('Write')!.desk![1]).toBeCloseTo(0.74 * usual.rig.K, 3);
-      const head = (h?: number) => {
-        usual.workAt('Hammer', h ? { height: h } : null).play('Hammer', { fade: 0 });
-        let least = Infinity;
-        for (let t = 0; t < CLIP_INFO.Hammer.duration; t += 1 / 30) usual.update(1 / 30), usual.object.updateMatrixWorld(true), (least = Math.min(least, usual.grips.R.getWorldPosition(new Vector3()).y));
-        return least;
-      };
-      expect(head(1.0) - head(), 'the fist at its lowest, on a bench a quarter of a metre higher').toBeGreaterThan(0.18);
-      usual.workAt('Hammer', null);
       // the edge of the axe stops in a log on the ground as high as it was told, as far ahead as the clip says, and the other fist stays on the haft
-      for (const [who, height] of [[usual, undefined], [usual, 0.25], [usual, 0.6], [new Flexoid({ body: { height: 1.55 } }, { faceResolution: 64 }), undefined]] as [Flexoid, number | undefined][]) {
+      for (const [who, height] of [[usual, undefined], [usual, 0.25], [usual, 0.6], [usual, 0.8], [new Flexoid({ body: { height: 1.55 } }, { faceResolution: 64 }), undefined]] as [Flexoid, number | undefined][]) {
         who.workAt('ChopLog', height ? { height } : null).play('ChopLog', { fade: 0 });
         who.update(CLIP_INFO.ChopLog.marks![0].t + 0.02), who.object.updateMatrixWorld(true);
         const edge = who.grips.R.localToWorld(new Vector3(0, 0.6, 0.138)), down = who.grips.R.localToWorld(new Vector3(0, 0, 1)).sub(who.grips.R.getWorldPosition(new Vector3())), off = who.grips.R.worldToLocal(who.grips.L.getWorldPosition(new Vector3()));

@@ -29,7 +29,7 @@ import { STRIKES } from './strikes';
 import { MOVES } from './moves';
 import { ROPE_ENDS, ROPE_THROWS, ROPED } from './roped';
 import { SOCIAL } from './social';
-import { BASKET_BORNE, CHORES, CRATE_BORNE, deskAt, PAIL, SACK_BORNE, SACK_SHOULDER, SACK_STANDS, SACK_TIMES, SACK_TUGGED, WORKPLACES as PLACED } from './chores';
+import { BASKET_BORNE, CHORES, CRATE_BORNE, deskAt, PAIL, SACK_BORNE, SACK_SHOULDER, SACK_STANDS, SACK_TIMES, SACK_TUGGED, TAKES, WORKPLACES as PLACED } from './chores';
 import { COMBAT, track } from './combat';
 import { VIEW, VIEW_MARKS } from './view';
 import { PASTIME_CLIPS, PASTIME_MARKS, PASTIME_PARTS, PASTIME_PLACES, PASTIMES } from './pastimes';
@@ -57,7 +57,7 @@ import { eyeOf, mouthOf } from '../core/face';
 
 import type { ClipGroup } from './gait';
 export { whirlAt, whirlTurn } from './gait';
-export type { ClipInfo, ClipGroup, ClipMark, ClipOther, ClipPlace, ClipToss, ClipWhirl, GunWork, HandUse, MarkKind, Workplace } from './gait';
+export type { ClipInfo, ClipGroup, ClipMark, ClipOther, ClipPlace, ClipTakes, ClipToss, ClipWhirl, GunWork, HandUse, MarkKind, Workplace } from './gait';
 export { marksPassed } from './gait';
 export type { ClipContacts, SeatInfo } from './contact';
 
@@ -734,7 +734,7 @@ for (const name of ['CastStaffReady', 'CastStaffHold', 'CastStaffRelease'] as co
 for (const [name, hands] of Object.entries(HELD)) DEFS[name].hands = hands;
 
 // what the work of a house is done at: things with their own size, in metres from the figure's place (to its left, up, ahead)
-// (three of them can be told that theirs is higher or lower, `Flexoid.workAt`: where it then is, `placesOf`)
+// (those of `TAKES` can be told that theirs is higher or lower, `Flexoid.workAt`: where it then is, `placesOf`)
 const WORKPLACES: Partial<Record<ClipName, ClipPlace[]>> = {
   ChopLog: PLACED.ChopLog(),
   Stir: PLACED.Stir(),
@@ -784,6 +784,7 @@ DEFS.TugSack.world = [SACK_TUGGED, SACK_SHOULDER];
 DEFS.PourOut.world = PLACED.PourOut();
 DEFS.SetDownPail.world = DEFS.TakeUpPail.world = PLACED.SetDownPail();
 DEFS.OfferCup.world = PLACED.OfferCup();
+for (const [name, takes] of Object.entries(TAKES)) DEFS[name].takes = takes;
 DEFS.CarryArms.borne = SACK_BORNE;
 DEFS.CarryCrook.borne = BASKET_BORNE;
 DEFS.Carry.borne = CRATE_BORNE;
@@ -1438,7 +1439,7 @@ export function mouthHand(name: ClipName): Hand | null {
  * of `Stir` on a hearth of 0.4 m has its rim at 0.55. As `CLIP_INFO[name].world` for a clip that takes nothing of it.
  */
 export function placesOf(name: ClipName, work?: Workplace | null): ClipPlace[] | undefined {
-  return (work && (PLACED as Partial<Record<ClipName, (w?: Workplace) => ClipPlace[]>>)[name]?.(work)) || DEFS[name]?.world;
+  return (work && (PLACED as Partial<Record<ClipName, (w: Workplace) => ClipPlace[] | null>>)[name]?.(work)) || DEFS[name]?.world;
 }
 
 /** What a clip says of itself, for the clip baked the other way round. */
@@ -1716,7 +1717,7 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[]
   // what CLIP_INFO says of it travels with the clip, and into an exported file as the animation's extras
   const { fn: _fn, body: _body, ...drawn } = def;
   // (told what it is done at, it says so, and where that puts its things)
-  const info: ClipInfo = work ? { ...drawn, work, ...(drawn.world ? { world: placesOf(name, work) } : {}), ...(drawn.seat?.desk ? { seat: { ...drawn.seat, desk: [drawn.seat.desk[0], deskAt(work, rig.K), drawn.seat.desk[2]] } } : {}) } : drawn;
+  const info: ClipInfo = work ? { ...drawn, work, ...((world) => (world ? { world } : {}))(placesOf(name, work)), ...(drawn.seat?.desk ? { seat: { ...drawn.seat, desk: [drawn.seat.desk[0], deskAt(work, rig.K), drawn.seat.desk[2]] } } : {}) } : drawn;
   clip.userData = JSON.parse(JSON.stringify(mirror ? mirrorInfo(info) : info));
   // a gait whose stride follows the body goes at this body's speed
   if (def.paced && def.speed) clip.userData.speed = def.speed * paceOf(pose.manner);

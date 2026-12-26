@@ -654,7 +654,7 @@ Named<HandUses> held() {
 }
 
 // what the work of a house is done at: things with their own size, in metres from the figure's place (to its left, up, ahead)
-// (three of them can be told that theirs is higher or lower, `Flexoid::workAt`: where it then is, `placesOf`)
+// (those of `TAKES` can be told that theirs is higher or lower, `Flexoid::workAt`: where it then is, `placesOf`)
 Named<List<ClipPlace>> workplaces() {
   const auto across = [](const V3& v) { return V3{-v[0], v[1], v[2]}; };
   Named<List<ClipPlace>> all = {
@@ -1034,6 +1034,7 @@ Named<ClipDef> filed() {
   each(workplaces(), [](ClipDef& d, const List<ClipPlace>& world) { d.world = world; });
   for (const auto table : {WORKED_PARTS, COMPANY_PARTS, HEARTH_PARTS, TRADE_PARTS, RITE_PARTS, ARTS_PARTS, ALOFT_PARTS, PASTIME_PARTS}) each(table(), [](ClipDef& d, const List<GunWork>& works) { d.works = works; });
   each(TOSSED(), [](ClipDef& d, const List<ClipToss>& tossed) { d.tossed = tossed; });
+  each(TAKES(), [](ClipDef& d, const ClipTakes& takes) { d.takes = takes; });
   each(Named<List<ClipPlace>>{{"ShoulderSack", {SACK_STANDS()}}, {"SetDownSack", {SACK_STANDS()}}, {"TugSack", {SACK_TUGGED(), SACK_SHOULDER()}}, {"PourOut", WORKPLACES().at("PourOut")({})}, {"SetDownPail", WORKPLACES().at("SetDownPail")({})}, {"TakeUpPail", WORKPLACES().at("SetDownPail")({})}, {"OfferCup", WORKPLACES().at("OfferCup")({})}},
        [](ClipDef& d, const List<ClipPlace>& world) { d.world = world; });
   each(Named<ClipInfo::Borne>{{"CarryArms", SACK_BORNE()}, {"CarryCrook", BASKET_BORNE()}, {"Carry", CRATE_BORNE()}, {"Cradle", BABY_BORNE()}}, [](ClipDef& d, const ClipInfo::Borne& borne) { d.borne = borne; });
@@ -1443,7 +1444,7 @@ Opt<Hand> mouthHand(const ClipName& name) {
 }
 
 List<ClipPlace> placesOf(const ClipName& name, const Workplace* work) {
-  if (work) if (const auto* placed = WORKPLACES().find(name)) return (*placed)(*work);
+  if (work) if (const auto* placed = WORKPLACES().find(name)) if (auto all = (*placed)(*work); !all.empty()) return all;
   const ClipDef* def = DEFS().find(name);
   return def ? def->world : List<ClipPlace>{};
 }
@@ -1660,7 +1661,7 @@ ClipPtr bakeClip(const ClipName& name, const Rig& rig, const BakeOptions& o) {
   // (told what it is done at, it says so, and where that puts its things)
   if (o.work) {
     data->work = o.work;
-    if (!def.world.empty()) data->world = placesOf(name, &*o.work);
+    data->world = placesOf(name, &*o.work);
     if (data->seat && data->seat->desk) (*data->seat->desk)[1] = deskAt(*o.work, rig.K);
   }
   if (mirror) mirrorInfo(*data);

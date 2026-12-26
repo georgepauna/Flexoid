@@ -76,22 +76,28 @@ ClipPtr Flexoid::getClip(const Str& name, Opt<bool> asked) {
 
 List<game::ClipData> Flexoid::clipData(const List<ClipWish>& names) {
   List<game::ClipData> all;
-  for (const auto& [name, way] : names) {
+  for (const auto& [name, way, place] : names) {
     const bool mirror = way ? *way : mirrors(name);
+    const Workplace* had = work.find(name);
+    const Workplace was = had ? *had : NOWHERE;
+    if (place) work[name] = *place;
     all.push_back(game::clipData(*getClip(name, mirror), mirror));
+    if (!place) continue;
+    if (was != NOWHERE) work[name] = was;
+    else std::erase_if(work, [&](const auto& w) { return w.first == name; });
   }
   return all;
 }
 
+/** What a kept clip goes by: its name, which way round it is, and what its work is done at where it was baked for that. */
+Str Flexoid::ownKey(const Str& name, bool mirror, const Workplace* work) { return name + (mirror ? "~" : "") + (work ? "@" + worded(*work) : ""); }
 /** A clip that came with the build, while it is still of this body, of where this outfit keeps its things, of its walking aid and of what the work is done at. */
 ClipPtr Flexoid::ownClip(const Str& name, bool mirror) const {
   if (!own || own->rig != rigVersion || own->kept != keptVersion || own->aid != aidVersion || own->eyes != eyes) return nullptr;
-  const ClipPtr* clip = own->clips.find(name + (mirror ? "~" : ""));
+  const ClipPtr* clip = own->clips.find(ownKey(name, mirror, work.find(name)));
   if (!clip) return nullptr;
   const anim::ClipData* says = (*clip)->userData.get();
-  const Workplace* at = work.find(name);
-  const bool same = (says ? says->calm : 0) == calm() && (says && says->work ? *says->work : NOWHERE) == (at ? *at : NOWHERE);
-  return same ? *clip : nullptr;
+  return (says ? says->calm : 0) == calm() ? *clip : nullptr;
 }
 
 void Flexoid::workAt(const Str& name, const Opt<Workplace>& place) {

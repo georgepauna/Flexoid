@@ -82,8 +82,11 @@ interface Mixed {
   rate: number;
 }
 
-/** A clip to be kept with a build (`Flexoid.gameData`): by its name alone the way round the character plays it, or the way that is said. */
-export type ClipWish = ClipName | { clip: ClipName; mirror: boolean };
+/** A clip to be kept with a build (`Flexoid.gameData`): by its name alone the way round the character plays it, or the way that is said; and for what its work is done at (`workAt`), once for each place that is wished. */
+export type ClipWish = ClipName | { clip: ClipName; mirror?: boolean; work?: Workplace };
+
+/** What a kept clip goes by: its name, which way round it is, and what its work is done at where it was baked for that. */
+const ownKey = (name: string, mirror: boolean, work?: Workplace): string => name + (mirror ? '~' : '') + (work ? '@' + JSON.stringify(work) : '');
 
 export interface PlayOptions extends StartOptions {
   /** The clip the other way round, left for right. Default: as the character is (a left-hander's handed clips are). */
@@ -556,26 +559,31 @@ export class Flexoid extends Figure<ClipName> {
    */
   clipData(names: ClipWish[]): ClipData[] {
     return names.map((wish) => {
-      const { clip, mirror = this.mirrors(clip) }: { clip: ClipName; mirror?: boolean } = typeof wish === 'string' ? { clip: wish } : wish;
-      return clipData(this.getClip(clip, mirror), mirror);
+      const { clip, mirror = this.mirrors(clip), work }: { clip: ClipName; mirror?: boolean; work?: Workplace } = typeof wish === 'string' ? { clip: wish } : wish, was = this.work[clip];
+      if (work) this.work[clip] = JSON.parse(JSON.stringify(work)) as Workplace;
+      const data = clipData(this.getClip(clip, mirror), mirror);
+      if (!work) return data;
+      if (was) this.work[clip] = was;
+      else delete this.work[clip];
+      return data;
     });
   }
   /** A clip that came with the build, while it is still of this body, of where this outfit keeps its things, of its walking aid and of what the work is done at. */
   private ownClip(name: ClipName, mirror: boolean): AnimationClip | null {
-    const o = this.own, clip = (o && o.rig === this.rigVersion && o.kept === this.keptVersion && o.aid === this.aidVersion && o.eyes === this.eyes.join() && o.clips.get(name + (mirror ? '~' : ''))) || null;
-    return clip && (clip.userData?.calm ?? 0) === this.calm && JSON.stringify(clip.userData?.work ?? null) === JSON.stringify(this.work[name] ?? null) ? clip : null;
+    const o = this.own, clip = (o && o.rig === this.rigVersion && o.kept === this.keptVersion && o.aid === this.aidVersion && o.eyes === this.eyes.join() && o.clips.get(ownKey(name, mirror, this.work[name]))) || null;
+    return clip && (clip.userData?.calm ?? 0) === this.calm ? clip : null;
   }
 
   /**
    * Tell the character what a work clip is done at, where that is not what the clip was drawn at (`Workplace`): the
    * stove under the pot of `Stir` at 0.4 m, where the cook goes down on the haunches (`workAt('Stir', { height: 0.4 })`),
    * a pot of the game's own (`{ height, deep, across, handle }`), one further ahead or over an open fire (`ahead`, `fire`: a trivet under it), the table of `Slice` and `Wipe`, the desk of `Write`,
-   * the table under the cup of `PourOut` (and the height `OfferCup` holds one out at, for the two to meet), what the pail
+   * the bench of `Hammer`, `Saw` and `Chisel` and the anvil of `Forge` (`{ height, ahead }`), the log of `ChopLog`, the table under the cup of `PourOut` (and the height `OfferCup` holds one out at, for the two to meet), what the pail
    * of `SetDownPail` and `TakeUpPail` stands on.
    * The clip is baked for it when next asked for, and what plays goes on at the new place; `propsFor` and `standProp`
    * stand the library's thing there, `placesOf(name, place)` and the baked clip (`userData.world`, `contacts(name).desk`)
-   * say where everything is. `null` is the clip as it was drawn. Kept with a pack (`clipData`) it is the clip as told,
-   * and plays for a character that is told the same.
+   * say where everything is. `null` is the clip as it was drawn. Which clips can be told, and from where to where: `CLIP_INFO[name].takes`. Kept with a build
+   * (`clipData`, `gameData`: `{ clip: 'Hammer', work: { height: 0.9 } }`, once for each bench there is) it plays without baking for a character that is told the same.
    */
   workAt(name: ClipName, place: Workplace | null): this {
     const now = place && Object.values(place).some((v) => v !== undefined) ? (JSON.parse(JSON.stringify(place)) as Workplace) : null;
@@ -1511,7 +1519,7 @@ export class Flexoid extends Figure<ClipName> {
       this.takeAid();
       this.show({ data: given, share: this.sharing });
       // the clips that came with it are baked for this skeleton and these carry points, and its own while it has them
-      if (given.clips?.length) this.own = { rig: this.rigVersion, kept: this.keptVersion, aid: this.aidVersion, eyes: this.eyes.join(), clips: new Map(given.clips.map((c) => [c.name + (c.mirror ? '~' : ''), clipOf(c)])) };
+      if (given.clips?.length) this.own = { rig: this.rigVersion, kept: this.keptVersion, aid: this.aidVersion, eyes: this.eyes.join(), clips: new Map(given.clips.map((c) => [ownKey(c.name, c.mirror, c.info.work as Workplace | undefined), clipOf(c)])) };
       this.refreshThings(null);
       this.settle(newRig);
       return this;

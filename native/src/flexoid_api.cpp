@@ -131,11 +131,22 @@ void known(const std::string& clip) {
   if (!fx::anim::CLIP_INFO().has(clip)) throw Refused("there is no clip \"" + clip + "\"");
 }
 
+/** What a clip is told of its place; refuses what it cannot be told. */
+fx::Opt<fx::anim::Workplace> placeOf(const std::string& clip, const Workplace& place) {
+  known(clip);
+  const auto& takes = fx::anim::CLIP_INFO().at(clip).takes;
+  if (!place.height && !place.ahead) return std::nullopt;
+  if (!takes) throw Refused("the clip \"" + clip + "\" is not done at a height that can be told");
+  if (place.ahead && !takes->ahead) throw Refused("the clip \"" + clip + "\" cannot be told how far ahead");
+  for (const auto& v : {place.height, place.ahead}) if (v && !std::isfinite(*v)) throw Refused("a place is so many metres high and so many ahead");
+  return fx::anim::Workplace{.height = place.height, .ahead = place.ahead};
+}
 /** The clips that are to be baked with a person: each the way round they play it, or both. */
 fx::List<fx::ClipWish> wishesOf(const Making& how) {
   fx::List<fx::ClipWish> all;
   for (const std::string& clip : how.clips) if (known(clip); !fx::includes(how.bothWays, clip)) all.push_back(clip);
   for (const std::string& clip : how.bothWays) known(clip), all.push_back({clip, false}), all.push_back({clip, true});
+  for (const WorkedAt& w : how.worked) all.push_back({w.clip, w.mirror, placeOf(w.clip, w.place)});
   return all;
 }
 
@@ -383,6 +394,7 @@ Answer<std::vector<ClipOf>> clips() {
       o.from = c.from, o.into = c.into, o.holds = c.holds, o.gesture = c.gesture, o.aims = aimsOf(name), o.props = propsOf(name, c);
       o.ends = c.ends.value_or(fx::V3{});
       if (c.loops) o.loopFrom = (*c.loops)[0], o.loopTo = (*c.loops)[1];
+      if (c.takes) o.heights = c.takes->height, o.aheads = c.takes->ahead.value_or(fx::V2{});
       if (c.blow) {
         const auto lands = std::find_if(c.marks.begin(), c.marks.end(), [](const auto& m) { return m.kind == "strike" || m.kind == "launch"; });
         o.blow = {.by = c.blow->by, .at = lands == c.marks.end() ? 0 : lands->t, .free = c.blow->free, .reach = c.blow->reach, .arc = c.blow->arc};
@@ -700,6 +712,15 @@ Answer<Gone> Figure::going() const {
   return asked([&] {
     const Inside& in = inside();
     return in.goes ? Gone{in.legs->speed, in.legs->way} : Gone{};
+  });
+}
+Answer<std::vector<WorkSpot>> Figure::workAt(const std::string& clip, const Workplace& place) const {
+  return asked([&] {
+    fx::Flexoid& who = *inside().who;
+    who.workAt(clip, placeOf(clip, place));
+    std::vector<WorkSpot> all;
+    if (const auto& says = who.getClip(clip)->userData) for (const fx::anim::ClipPlace& w : says->world) all.push_back({w.thing, w.at});
+    return all;
   });
 }
 Answer<bool> Figure::letGo(const std::string& part) const {
@@ -1103,7 +1124,10 @@ template <class T, class M> constexpr Field<T, M> field(std::string_view name, M
 
 /** The fields of a struct in their order. */
 template <class T> constexpr auto FIELDS = nullptr;
-template <> constexpr auto FIELDS<Making> = std::tuple(field("levels", &Making::levels, true), field("face", &Making::face), field("things", &Making::things), field("clips", &Making::clips, true), field("bothWays", &Making::bothWays, true), field("atlas", &Making::atlas));
+template <> constexpr auto FIELDS<Workplace> = std::tuple(field("height", &Workplace::height), field("ahead", &Workplace::ahead));
+template <> constexpr auto FIELDS<WorkedAt> = std::tuple(field("clip", &WorkedAt::clip), field("place", &WorkedAt::place), field("mirror", &WorkedAt::mirror));
+template <> constexpr auto FIELDS<WorkSpot> = std::tuple(field("what", &WorkSpot::what), field("at", &WorkSpot::at));
+template <> constexpr auto FIELDS<Making> = std::tuple(field("levels", &Making::levels, true), field("face", &Making::face), field("things", &Making::things), field("clips", &Making::clips, true), field("bothWays", &Making::bothWays, true), field("worked", &Making::worked, true), field("atlas", &Making::atlas));
 template <> constexpr auto FIELDS<Shapes> = std::tuple(field("of", &Shapes::of), field("at", &Shapes::at), field("step", &Shapes::step), field("turns", &Shapes::turns), field("turn", &Shapes::turn), field("turnStep", &Shapes::turnStep), field("tints", &Shapes::tints), field("tint", &Shapes::tint), field("tintStep", &Shapes::tintStep));
 template <> constexpr auto FIELDS<Piece> = std::tuple(field("kind", &Piece::kind), field("vertices", &Piece::vertices), field("min", &Piece::min), field("step", &Piece::step), field("max", &Piece::max), field("at", &Piece::at), field("look", &Piece::look), field("atlasMin", &Piece::atlasMin), field("atlasStep", &Piece::atlasStep), field("index", &Piece::index), field("shapes", &Piece::shapes));
 template <> constexpr auto FIELDS<Thing> = std::tuple(field("id", &Thing::id), field("piece", &Thing::piece));
@@ -1117,7 +1141,7 @@ template <> constexpr auto FIELDS<Coloured> = std::tuple(field("channel", &Colou
 template <> constexpr auto FIELDS<Prop> = std::tuple(field("id", &Prop::id), field("key", &Prop::key, true), field("colors", &Prop::colors, true), field("condition", &Prop::condition, true), field("hand", &Prop::hand), field("body", &Prop::body), field("whole", &Prop::whole));
 template <> constexpr auto FIELDS<Blow> = std::tuple(field("by", &Blow::by), field("at", &Blow::at), field("free", &Blow::free), field("reach", &Blow::reach), field("arc", &Blow::arc));
 template <> constexpr auto FIELDS<ClipOther> = std::tuple(field("clip", &ClipOther::clip), field("left", &ClipOther::left), field("ahead", &ClipOther::ahead), field("yaw", &ClipOther::yaw));
-template <> constexpr auto FIELDS<ClipOf> = std::tuple(field("name", &ClipOf::name), field("group", &ClipOf::group), field("label", &ClipOf::label), field("seconds", &ClipOf::seconds), field("loop", &ClipOf::loop), field("speed", &ClipOf::speed), field("heading", &ClipOf::heading), field("travels", &ClipOf::travels), field("turn", &ClipOf::turn), field("marks", &ClipOf::marks), field("from", &ClipOf::from), field("into", &ClipOf::into), field("holds", &ClipOf::holds), field("ends", &ClipOf::ends), field("loopFrom", &ClipOf::loopFrom), field("loopTo", &ClipOf::loopTo), field("blow", &ClipOf::blow), field("with", &ClipOf::with), field("gesture", &ClipOf::gesture), field("aims", &ClipOf::aims), field("hands", &ClipOf::hands), field("props", &ClipOf::props));
+template <> constexpr auto FIELDS<ClipOf> = std::tuple(field("name", &ClipOf::name), field("group", &ClipOf::group), field("label", &ClipOf::label), field("seconds", &ClipOf::seconds), field("loop", &ClipOf::loop), field("speed", &ClipOf::speed), field("heading", &ClipOf::heading), field("travels", &ClipOf::travels), field("turn", &ClipOf::turn), field("marks", &ClipOf::marks), field("from", &ClipOf::from), field("into", &ClipOf::into), field("holds", &ClipOf::holds), field("ends", &ClipOf::ends), field("loopFrom", &ClipOf::loopFrom), field("loopTo", &ClipOf::loopTo), field("heights", &ClipOf::heights), field("aheads", &ClipOf::aheads), field("blow", &ClipOf::blow), field("with", &ClipOf::with), field("gesture", &ClipOf::gesture), field("aims", &ClipOf::aims), field("hands", &ClipOf::hands), field("props", &ClipOf::props));
 template <> constexpr auto FIELDS<Struck> = std::tuple(field("clip", &Struck::clip), field("mirror", &Struck::mirror), field("over", &Struck::over), field("side", &Struck::side));
 template <> constexpr auto FIELDS<Playing> = std::tuple(field("fade", &Playing::fade), field("loop", &Playing::loop), field("speed", &Playing::speed), field("at", &Playing::at), field("mirror", &Playing::mirror), field("props", &Playing::props), field("prefer", &Playing::prefer, true));
 template <> constexpr auto FIELDS<Gesturing> = std::tuple(field("fade", &Gesturing::fade), field("loop", &Gesturing::loop), field("speed", &Gesturing::speed), field("part", &Gesturing::part), field("hold", &Gesturing::hold), field("mirror", &Gesturing::mirror), field("props", &Gesturing::props), field("prefer", &Gesturing::prefer, true));
@@ -1195,6 +1219,9 @@ template <class T> bool readAs(const std::string& text, T& o) {
 }
 }  // namespace
 
+std::string json(const Workplace& o) { return fx::stringify(o); }
+std::string json(const WorkedAt& o) { return fx::stringify(o); }
+std::string json(const WorkSpot& o) { return fx::stringify(o); }
 std::string json(const Making& o) { return fx::stringify(o); }
 std::string json(const Shapes& o) { return fx::stringify(o); }
 std::string json(const Piece& o) { return fx::stringify(o); }
@@ -1223,6 +1250,9 @@ std::string json(const SliderOf& o) { return fx::stringify(o); }
 std::string json(const ChoiceOf& o) { return fx::stringify(o); }
 std::string json(const AnimalOf& o) { return fx::stringify(o); }
 std::string json(const AnimalPlaying& o) { return fx::stringify(o); }
+bool read(const std::string& text, Workplace& o) { return readAs(text, o); }
+bool read(const std::string& text, WorkedAt& o) { return readAs(text, o); }
+bool read(const std::string& text, WorkSpot& o) { return readAs(text, o); }
 bool read(const std::string& text, Making& o) { return readAs(text, o); }
 bool read(const std::string& text, Shapes& o) { return readAs(text, o); }
 bool read(const std::string& text, Piece& o) { return readAs(text, o); }

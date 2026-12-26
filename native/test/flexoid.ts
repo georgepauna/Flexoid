@@ -37,6 +37,13 @@ import { reachOf } from '../../src/reach';
 import { resolveStyle, STYLE_NAMES, type StyleName, surfaceKind } from '../../src/style';
 import { OPEN, type Piece, roped, tight } from './tight';
 
+/** What a clip of work is done at: how high its top is, and how far before the figure's place; metres. */
+export interface Workplace { height?: number; ahead?: number }
+/** Such a clip, to be baked with a person for one place. */
+export interface WorkedAt { clip: string; place: Workplace; mirror?: boolean }
+/** Something a clip of work is done at: what it is, and where, in the figure's own space. */
+export interface WorkSpot { what: string; at: [number, number, number] }
+
 /** How a figure is to be made. What is not said is as the library has it. */
 export interface Making {
   /** The levels of detail that are wanted, 0 (close up) to 3 (a crowd): 1, 2 and 3, unless given. */
@@ -49,6 +56,8 @@ export interface Making {
   clips?: string[];
   /** Clips that are baked with it both ways round, by name, whether or not `clips` has them too: those a game plays with `mirror`, and those that go over to the other hand by themselves. */
   bothWays?: string[];
+  /** Clips of work that are baked with it for a place of their own, once for each place there is. */
+  worked?: WorkedAt[];
   /** The largest side of a texture, in pixels: a level whose own is larger is made with this. */
   atlas?: number;
   /** Of props: the style of those who take them in their hands, by name; drawn in ink, unless given. */
@@ -125,10 +134,20 @@ function light(d: GameData): GameData {
   return { ...d, opaque: few(d.opaque), glass: null, face: d.face && few(d.face), atlas: none, made: null, glow: null, relief: undefined, stuff: undefined, things: d.things?.map((t) => ({ id: t.id, arrays: few(t.arrays) })), further: undefined };
 }
 
+/** What a clip is told of its place; refuses what it cannot be told. */
+const placeOf = (clip: string, place: Workplace): Workplace | undefined => {
+  if (!Object.hasOwn(CLIP_INFO, clip)) throw new Error(`there is no clip "${clip}"`);
+  const takes = CLIP_INFO[clip as ClipName].takes, { height, ahead } = place;
+  if (height === undefined && ahead === undefined) return undefined;
+  if (!takes) throw new Error(`the clip "${clip}" is not done at a height that can be told`);
+  if (ahead !== undefined && !takes.ahead) throw new Error(`the clip "${clip}" cannot be told how far ahead`);
+  for (const v of [height, ahead]) if (v !== undefined && !Number.isFinite(v)) throw new Error('a place is so many metres high and so many ahead');
+  return { height, ahead };
+};
 /** The clips that are to be baked with a person: each the way round they play it, or both. */
-const clipsOf = ({ clips = [], bothWays = [] }: Making): ClipWish[] => {
+const clipsOf = ({ clips = [], bothWays = [], worked = [] }: Making): ClipWish[] => {
   for (const clip of [...clips, ...bothWays]) if (!(clip in CLIP_INFO)) throw new Error(`there is no clip "${clip}"`);
-  return [...(clips as ClipName[]).filter((c) => !bothWays.includes(c)), ...(bothWays as ClipName[]).flatMap((clip) => [{ clip, mirror: false }, { clip, mirror: true }])];
+  return [...(clips as ClipName[]).filter((c) => !bothWays.includes(c)), ...(bothWays as ClipName[]).flatMap((clip) => [{ clip, mirror: false }, { clip, mirror: true }]), ...worked.map(({ clip, place, mirror }) => ({ clip: clip as ClipName, mirror, work: placeOf(clip, place) }))];
 };
 
 /** Everything of a figure in one call, from its configuration as JSON (`{}` is anybody). The same configuration gives the same figure wherever it is asked for, to the last bit. It takes seconds: call it on a thread of its own; as many are made at once as there are threads. */
@@ -224,6 +243,9 @@ export interface ClipOf {
   /** The stretch that can be gone round for as long as the game likes, both 0 where there is none. */
   loopFrom: number;
   loopTo: number;
+  /** From and to which height what it is done at can be, and how far ahead; noughts for a clip that cannot be told. */
+  heights: number[];
+  aheads: number[];
   /** What it does to somebody. */
   blow: Blow;
   /** For one half of an act of two: whom it is done with. */
@@ -242,7 +264,7 @@ function propsOf(name: ClipName): string[] {
   return [...new Set(all.flatMap((id) => (id ? [id as string] : [])))];
 }
 export function clips(): ClipOf[] {
-  return Flexoid.animations.map((name) => { const c = CLIP_INFO[name]; return { name, group: c.group, label: c.label, seconds: c.duration, loop: c.loop, speed: c.speed ?? 0, heading: c.heading ?? 0, travels: c.speed ? (c.travels ?? c.duration) : 0, turn: c.turn ?? 0, marks: (c.marks ?? []).map((m) => ({ kind: m.kind, bone: m.bone, at: m.t })), from: c.from ?? '', into: c.into ?? '', holds: !!c.holds, ends: [...(c.ends ?? [0, 0, 0])], loopFrom: c.loops?.[0] ?? 0, loopTo: c.loops?.[1] ?? 0, blow: { by: c.blow?.by ?? '', at: (c.blow && c.marks?.find((m) => m.kind === 'strike' || m.kind === 'launch')?.t) ?? 0, free: c.blow?.free ?? 0, reach: c.blow?.reach ?? 0, arc: c.blow?.arc ?? 0 }, with: (c.with ?? []).map(({ clip, left, ahead, yaw }) => ({ clip, left, ahead, yaw })), gesture: c.gesture ?? '', aims: aimWay(name) ?? '', hands: (['L', 'R'] as const).flatMap((hand) => { const use = c.hands?.[hand]; return use ? [{ hand, prop: use.prop ?? '', also: [...(use.also ?? [])] }] : []; }), props: propsOf(name) }; });
+  return Flexoid.animations.map((name) => { const c = CLIP_INFO[name]; return { name, group: c.group, label: c.label, seconds: c.duration, loop: c.loop, speed: c.speed ?? 0, heading: c.heading ?? 0, travels: c.speed ? (c.travels ?? c.duration) : 0, turn: c.turn ?? 0, marks: (c.marks ?? []).map((m) => ({ kind: m.kind, bone: m.bone, at: m.t })), from: c.from ?? '', into: c.into ?? '', holds: !!c.holds, ends: [...(c.ends ?? [0, 0, 0])], loopFrom: c.loops?.[0] ?? 0, loopTo: c.loops?.[1] ?? 0, heights: [...(c.takes?.height ?? [0, 0])], aheads: [...(c.takes?.ahead ?? [0, 0])], blow: { by: c.blow?.by ?? '', at: (c.blow && c.marks?.find((m) => m.kind === 'strike' || m.kind === 'launch')?.t) ?? 0, free: c.blow?.free ?? 0, reach: c.blow?.reach ?? 0, arc: c.blow?.arc ?? 0 }, with: (c.with ?? []).map(({ clip, left, ahead, yaw }) => ({ clip, left, ahead, yaw })), gesture: c.gesture ?? '', aims: aimWay(name) ?? '', hands: (['L', 'R'] as const).flatMap((hand) => { const use = c.hands?.[hand]; return use ? [{ hand, prop: use.prop ?? '', also: [...(use.also ?? [])] }] : []; }), props: propsOf(name) }; });
 }
 /** The answer to a blow by the side it comes from and by how hard it lands. */
 export function struckFrom(from: number, how = 'light'): StruckAnswer {
@@ -548,6 +570,11 @@ export class Figure {
     const { duration } = this.who.play(clip as ClipName, { fade: how.fade, loop: how.loop, speed: how.speed, at: how.at, mirror: how.mirror }).getClip();
     this.act(null, clip as ClipName, wants, how.mirror);
     return duration;
+  }
+  /** What a clip is done at from now on; where everything then is, as this figure plays the clip. */
+  workAt(clip: string, place: Workplace = {}): WorkSpot[] {
+    this.who.workAt(clip as ClipName, placeOf(clip, place) ?? null);
+    return ((this.who.getClip(clip as ClipName).userData.world ?? []) as { thing: string; at: [number, number, number] }[]).map((w) => ({ what: w.thing, at: w.at }));
   }
   /** Lay a clip's arms over what plays: a wave while it walks. */
   gesture(clip: string, how: Gesturing = {}): void {
@@ -898,7 +925,7 @@ export class Animal {
   clips(): ClipOf[] {
     return this.who.data.clips.map((c) => ({
       name: c.name, group: c.kind, label: c.label, seconds: c.duration, loop: c.loop, speed: Math.abs(c.speed), heading: c.speed < 0 ? 180 : 0, travels: c.speed !== 0 ? c.duration : 0, turn: 0,
-      marks: Object.entries(c.marks).map(([kind, at]) => ({ kind, bone: '', at })).sort((a, b) => a.at - b.at), from: '', into: c.into ?? '', holds: false, ends: [0, 0, 0], loopFrom: 0, loopTo: 0,
+      marks: Object.entries(c.marks).map(([kind, at]) => ({ kind, bone: '', at })).sort((a, b) => a.at - b.at), from: '', into: c.into ?? '', holds: false, ends: [0, 0, 0], loopFrom: 0, loopTo: 0, heights: [0, 0], aheads: [0, 0],
       blow: { by: '', at: 0, free: 0, reach: 0, arc: 0 }, with: [], gesture: '', aims: '', hands: [], props: [],
     })) as unknown as ClipOf[];
   }

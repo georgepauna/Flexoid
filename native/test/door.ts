@@ -5,7 +5,7 @@
 // A mesh, a picture and a pose are told as a mark of their bytes, all else as JSON.
 import '../../src/node';
 import fs from 'node:fs';
-import { Animal, animals, anyone, bones, clips, expressions, faceShapes, facetPicture, Figure, gaits, type Going, type Level, make, makeAnimal, makeProps, type Making, type Person, type Placed, type Playing, type Pose, preset, presets, type Prop, props, type Props, struckFrom, themes, worlds } from './flexoid';
+import { Animal, animals, anyone, bones, clips, expressions, faceShapes, facetPicture, Figure, gaits, type Going, type Level, make, makeAnimal, makeProps, type Making, type Person, type Placed, type Playing, type Pose, preset, presets, type Prop, props, type Props, struckFrom, themes, type Workplace, worlds } from './flexoid';
 import type { Piece } from './tight';
 
 const mark = (...all: (ArrayBufferView | undefined)[]): string => {
@@ -141,7 +141,7 @@ else if (two) {
   // one with armour, one with a gun at the hip and goggles, one by chance, one far off without a face, and one of flat triangles
   const asked: [string, string, Making][] = [
     ['Knight', preset('Knight'), {}],
-    ['armed', '{"parts":{"belt":"gunbelt","glasses":"goggles","hat":"none"},"body":{"height":1.62}}', { levels: [0, 2], clips: ['Walk'], bothWays: ['Wave', 'Throw'], atlas: 512 }],
+    ['armed', '{"parts":{"belt":"gunbelt","glasses":"goggles","hat":"none"},"body":{"height":1.62}}', { levels: [0, 2], clips: ['Walk'], bothWays: ['Wave', 'Throw'], atlas: 512, worked: [{ clip: 'Hammer', place: { height: 0.7 } }, { clip: 'Hammer', place: { height: 0.9, ahead: 0.45 }, mirror: true }, { clip: 'Forge', place: { height: 0.62 } }] }],
     ['anyone', anyone(7, { world: 'classical' }), { levels: [3], things: false }],
     ['still', anyone(12), { levels: [2], face: false }],
     ['facets', '{"style":"faceted","parts":{"belt":"gunbelt"}}', { levels: [0, 3], clips: ['Walk'] }],
@@ -189,6 +189,11 @@ else if (two) {
     say(said(() => f.aim(10, 35))), say(said(() => f.play('Cast'))), step(30), say(said(() => f.play('Walk'))), say(said(() => f.gesture('AimCrossbow'))), step(20), say(said(() => f.aimAt([-0.4, 0.2, 2]))), step(20), say(said(() => f.aimShort())), say(said(() => f.watchOff())), say(said(() => f.aimOff())), step(20);
     say(said(() => f.letGo())), say(said(() => f.reach('R', [-0.3, 1.1, 0.35]))), say(said(() => f.reach('L', [0.3, 1.3, 0.3], 0.5))), step(10), say(said(() => f.pause())), step(10), say(said(() => f.reachOff('R'))), step(10), say(said(() => f.resume())), say(said(() => f.reachOff('L'))), step(10);
     say(said(() => f.watch([0, NaN, 1]))), say(said(() => f.watch([0, 1, 1], 2))), say(said(() => f.aim(NaN, 0))), say(said(() => f.reach('R', [0, 1, 1], -1))), say(said(() => f.place([0, 0, 0], NaN)));
+    // at benches: those it was baked for and others, one that is out of reach, what cannot be told, and as it was drawn again
+    const at = (clip: string, place: Workplace): void => { const x = said(() => ({ at: f.workAt(clip, place) })); say(x.startsWith('refused') ? x : `works ${x}`); };
+    say(said(() => f.reachOff('R'))), say(said(() => f.watchOff())), at('Hammer', { height: 0.7 }), say(said(() => f.play('Hammer'))), step(20), at('Hammer', { height: 0.9, ahead: 0.45 }), step(20), say(said(() => f.play('Hammer', { mirror: true }))), step(20);
+    at('Forge', { height: 0.62 }), say(said(() => f.play('Forge'))), step(20), at('Saw', { height: 1.4, ahead: 0.2 }), say(said(() => f.play('Saw'))), step(20), at('Chisel', { ahead: 0.4 }), say(said(() => f.play('Chisel'))), step(20), at('Chisel', {}), step(10), at('Stir', { height: 0.4 });
+    at('Walk', { height: 0.7 }), at('Slice', { ahead: 0.5 }), at('Hammer', { height: NaN }), at('Hammering', {});
     // over a slope at a slant, up steps, put elsewhere, and off the ground again
     const land = (x: number, z: number): number => (z < 3 ? 0.3 * z + 0.1 * x : 0.9 + 0.1 * x + 0.18 * Math.floor((z - 3) / 0.6));
     say(said(() => f.ground(land))), say(said(() => f.go(2)));

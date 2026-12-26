@@ -1,6 +1,7 @@
 // A character: from a configuration to its meshes. What it plays and has in its hands is in Flexoid_clips.cpp.
 #include "Flexoid.h"
 
+#include "anim/clips.h"
 #include "anim/fit.h"
 #include "body/shapes.h"
 #include "body/whisker.h"
@@ -628,7 +629,7 @@ void Flexoid::build() {
     // the clips that came with it are baked for this skeleton and these carry points, and its own while it has them
     if (!kept->clips.empty()) {
       own = Own{rigVersion, keptVersion, aidVersion, eyes, {}};
-      for (const game::ClipData& c : kept->clips) own->clips[c.name + (c.mirror ? "~" : "")] = game::clipOf(c);
+      for (const game::ClipData& c : kept->clips) own->clips[ownKey(c.name, c.mirror, c.info && c.info->work ? &*c.info->work : nullptr)] = game::clipOf(c);
     }
     refreshThings(nullptr);
     return settle(newRig);

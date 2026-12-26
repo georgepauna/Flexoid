@@ -23,6 +23,7 @@ void turnBone(Object3D*, const Quat&) { leftOut("turnBone"); }
 // (nothing plays here and nothing hangs from a hand, unless somebody had a clip made after all)
 bool Flexoid::playsOne(bool) const { return current ? leftOut("Flexoid::playsOne"), true : false; }
 void Flexoid::rebake() { leftOut("Flexoid::rebake"); }
+Str Flexoid::ownKey(const Str&, bool, const anim::Workplace*) { leftOut("Flexoid::ownKey"); }
 void Flexoid::stop() { leftOut("Flexoid::stop"); }
 void Flexoid::settleWorn() { if (!hung.empty()) leftOut("Flexoid::settleWorn"); }
 List<Object3D*> Flexoid::corded() { leftOut("Flexoid::corded"); }
