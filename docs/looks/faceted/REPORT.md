@@ -10,7 +10,7 @@ picture was drawn and looked at, and names the renderer: **three.js** is WebGL i
 
 - `style: 'faceted'` makes any person of the library out of big flat triangles, in TypeScript and in C++, which make the
   same meshes to the last bit. All six people and both close-ups of the references are drawn beside them below.
-- It costs less to draw than today's look: forty people take 187 ms a frame where today's take 309, on this machine's
+- It costs less to draw than today's look: forty people take 197 ms a frame where today's take 317, on this machine's
   processor. What it costs on a graphics card or a handheld nobody has measured.
 - All 932 parts come out in it. Animals do not yet.
 - The looks that exist have not changed (see "Today's looks").
@@ -58,7 +58,7 @@ In 02 to 09 the reference is on the left and the library on the right.
 | Glass | done | three.js: visors, a glass bowl, wings. Vulkan: the Fairy's wings |
 | Files (GLB) | done, the same from both languages | three.js: two people out of a file, walking. No file was opened in another program |
 | First-person arms | done, the same from both languages | three.js: the Knight's and the man's. Not in Vulkan |
-| The page (`/preview.html`) | offers the look with the other styles | three.js: one person, drawn there without an error. Its own check has no faults on the desk screen; the four smaller ones are still to be walked |
+| The page (`/preview.html`) | offers the look with the other styles | three.js: one person, drawn there without an error. The page's own check finds no faults on any of its five screens |
 | C++ twin | done; its meshes, files and packs are the same as Node's | by comparison: 109 lines of `facets`, 3,160 of `door` |
 | Faint grain on the triangles | left out. Nothing seen so far needed it, and it would bring a picture back | |
 | Animals, dragons and the like | not begun; asked for in this look, they come out in a storybook's soft paint | |
@@ -96,15 +96,16 @@ Mean over the surface, on the full build: robe 6.9 cm, the man's coat 6.7, his t
 ### Time
 
 Vulkan on the processor (llvmpipe, 4 cores), 1280 × 720, quality `medium`, nothing else running; three runs each of ten
-frames, the middle one. The empty scene, with its sky, ground and finish, takes 59 ms of each. They were taken
-just before the last change to the mouth, which moved the counts above by a few in a hundred at most.
+frames, the middle one. The empty scene, with its sky, ground and finish, takes 61 ms of each.
 
 | | Inked | Faceted |
 |---|---|---|
-| The woman, whole, level 1 | 91.6 ms | 80.0 ms |
-| Her face filling the picture, level 1 | 86.9 ms | 78.4 ms |
-| 40 Knights (30 in view), level 2 | 308.7 ms | 187.2 ms |
-| 40 Knights (30 in view), level 3 | 222.8 ms | 163.5 ms |
+| The woman, whole, level 1 | 94.7 ms | 83.2 ms |
+| Her face filling the picture, level 1 | 92.0 ms | 80.5 ms |
+| 40 Knights (30 in view), level 2 | 316.7 ms | 196.9 ms |
+| 40 Knights (30 in view), level 3 | 229.4 ms | 174.0 ms |
+
+The woman at level 1 takes 0.7 MB for her meshes and next to nothing for pictures, where today's takes 0.6 MB and 5.3 MB.
 
 A processor that draws in software is not a graphics card: these numbers say which way it goes, not how far. **Nobody has
 measured it on a graphics card or on a handheld.**
@@ -115,7 +116,7 @@ At `medium` today's look does not get level 0 however near somebody is, for the 
 
 They are the same as at the commit this branch started from. The fingerprints of props, animals, people by chance and parts,
 and the digest of whole figures, have been compared and not one line differs (3,087 lines). The C++ library was compared with Node area by area
-(`npm run native`): every area says the same, but for `deep` (every garment in every state, the longest), which is still running.
+(`npm run native`): every area says the same, `deep` too (every garment in every state, 8,519 lines).
 The type checker is clean and the whole test suite passes (59 files, 1,096 tests).
 
 ## Known weak spots
