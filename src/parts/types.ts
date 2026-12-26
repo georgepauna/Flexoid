@@ -8,6 +8,7 @@ import { Tube } from '../core/tube';
 import { clamp, smoothstep, TAU } from '../core/math';
 import { shoulderSkin, ShoulderSkin } from '../body/shoulder';
 import { hipSkin, HipSkin } from '../body/hip';
+import { foldAt, hollow, sleeve, SLEEVE, wide } from './folds';
 import { CAP, capped, CAP_COLS, Floor, floorOf, laid } from './floor';
 import { Limb, Tears } from './tear';
 import { LIMB_SLOTS, stumpCap, Stump, trimLoft } from '../limbs';
@@ -475,6 +476,14 @@ export class Ctx {
     let cols = o.cols ?? base;
     let dense: typeof rows = rows;
     let whole = false;
+    // (in the faceted look a wide sleeve falls in folds)
+    const soft = this.facet && (tb === this.t.armL || tb === this.t.armR) && !/metal|plastic/.test(this.part?.channels[channel]?.kind ?? ''), off = o.offset;
+    let hangs: ((th: number, t: number) => number) | null = null;
+    if (soft && off !== undefined) {
+      const at = typeof off === 'function' ? off : () => off, to = (th: number) => (typeof o.to === 'function' ? o.to(th) : (o.to ?? 1));
+      if (Array.from({ length: 12 }, (_, i) => (i * TAU) / 12).some((th) => at(1, th, to(th)) > 0.05)) (hangs = (th, t) => at(1, th, t)), (cols = Math.max(cols, SLEEVE.cols));
+      o = { ...o, offset: (k, th, t) => sleeve(at(k, th, t), th) };
+    }
     const bust = this.rig.bust;
     if (tb === this.t.torso && bust) {
       // two forms and a hollow to show: what covers a bust is finer than a torso needs otherwise, with a column down the middle
@@ -519,6 +528,14 @@ export class Ctx {
       const long = this.bodies.get(channel), on = tb === this.t.torso && long?.sink === sink && long.from === sink.count ? long : null;
       const grid = loft(sink, tb, this.part && !o.warp ? laid(this.floors, tb, { ...cut.o, skin: o.skin }, skin) : cut.o);
       drawn = grid;
+      if (hangs) {
+        // (from the first row that stands off)
+        const n = grid.thetas.length, on = (r: number, j: number) => wide(hangs!(grid.thetas[j], grid.t[r * n + j]));
+        let from = 0;
+        while (from < grid.rows - 1 && !grid.thetas.some((_, j) => on(from, j))) from++;
+        sink.folds.push(grid.base + from * grid.vc, grid.base + grid.rows * grid.vc);
+        for (let r = from; r < grid.rows; r++) for (let j = 0; j < grid.vc; j++) sink.tones[grid.base + r * grid.vc + j] = hollow(on(r, j % n), foldAt(SLEEVE.crest, grid.thetas[j % n]));
+      }
       // (a piece shaped by a warp alone has no gap to tell what lies on it by)
       const floor = this.part && channel !== 'ink' && !(o.warp && o.offset === undefined) && floorOf(tb, sink, cut.o, grid);
       if (floor) this.floors.push(tb === this.t.torso ? { ...floor, seen: (p) => 1 - capped(this.d, p, 0.012), round: (p, th) => smoothstep(this.d.shoulderY - 0.19, this.d.shoulderY - 0.127, p.y) * smoothstep(CAP.sweep + 0.1, CAP.sweep, Math.asin(Math.min(1, Math.abs(Math.sin(th))))), cloth: CAP_COLS } : floor);

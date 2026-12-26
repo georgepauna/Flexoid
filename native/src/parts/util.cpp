@@ -689,8 +689,9 @@ struct Cloth {
   const HemRag* rag = nullptr;
   double ragDepth = 0;
   bool teeth = false;
+  const folds::Folds* folds = nullptr;
   double keep = 0, a0 = 0, step = 0;
-  double kneeY = d.hipY - d.legU, stiff = o.stiff, split = orElse(o.split, 0.13), widest = torso.m("hips"), hipsY = torso.sOf(widest), extra = o.extra, bloom = o.bloom, lip = 0;
+  double kneeY = d.hipY - d.legU, stiff = o.stiff, split = orElse(o.split, 0.13), belt = torso.sOf(torso.m("waist", -0.02)), widest = torso.m("hips"), hipsY = torso.sOf(widest), extra = o.extra, bloom = o.bloom, lip = 0;
   double seatRoom = 0;
   // over trousers the cloth needs more room than over bare legs: bottoms say how much with a tag
   Fn<double(double cx, double cz, double y)> thighs;
@@ -737,7 +738,9 @@ struct Cloth {
     const double drop = max(0.0, hipsY - y);
     const double grow = 1 + o.flare * below + drop * 0.12;
     double gap = o.offset + more + bloom * smoothstep(0, 0.07, o.top - y);
-    if (o.pleats != 0) {
+    const double fold = folds ? 0.042 * folds::deep(belt, y) * folds::foldAt(folds->out, theta) : 0;
+    if (folds) gap += fold;
+    else if (o.pleats != 0) {
       const double ph = (theta * o.pleats) / TAU;
       gap += o.pleatDepth * below * (o.sharp ? pow(max(0.0, ph - floor(ph + 1e-6)), 1.3) : 0.5 + 0.5 * cos(theta * o.pleats));
     }
@@ -758,9 +761,9 @@ struct Cloth {
     const double cx = x / r;
     const double cz = z / r;
     const double need = thighs(cx, cz, y);
-    if (need != 0 && need + more > r) {
-      x = cx * (need + more);
-      z = cz * (need + more);
+    if (need != 0 && need + more + fold > r) {
+      x = cx * (need + more + fold);
+      z = cz * (need + more + fold);
     }
     return {x, y, z};
   }
@@ -963,7 +966,19 @@ void skirt(Ctx& c, const Str& channel, const SkirtOpts& o) {
       std::stable_sort(ths.begin(), ths.end());
     }
   }
-  const int cols = on ? static_cast<int>(ths.size()) - 1 : own;
+  // (what lies on a skirt lies in its folds. The many knife pleats of a kilt stay what they are, and what is stiff has none)
+  const ChannelDef* const made = c.part ? c.part->channels.find(channel) : nullptr;
+  const bool falls = c.facet && !(o.sharp && o.pleats > 12) && o.stiff <= 0.2 && !(made && (made->kind.find("metal") != Str::npos || made->kind.find("plastic") != Str::npos));
+  if (on) k.folds = on->folds;
+  else if (falls) {
+    const auto worn = [&](const auto& all) { for (const auto& h : all) if (!k.folds) k.folds = h.lines->folds; };
+    worn(c.skirts()), worn(c.hung), worn(c.cut);
+    if (!k.folds) k.folds = o.flare + 0.12 * (o.top - o.hem) > 0.36 ? &folds::FULL() : &folds::CLOSE();
+  }
+  const folds::Folds* const folds = k.folds;
+  // (they have their lines where they break)
+  if (folds && !on) ths = lines(th0, th1, TAU / folds->cols, 0);
+  const int cols = ths.empty() ? own : static_cast<int>(ths.size()) - 1;
   // Where a thigh is lifted under it the cloth comes down on the leg (LAP_BONES), as near as its own layer over what
   // is worn on the leg: what lies on another skirt as near as that one and its own `extra`, what is worn over the
   // skirts of the top and the bottom (an apron on its own) clear of those, and a coarse grid by what its facets cut off
@@ -981,7 +996,7 @@ void skirt(Ctx& c, const Str& channel, const SkirtOpts& o) {
     const double layer = slot == "top" || slot == "bottom" ? max(o.offset, 0.006) : 0.006;
     k.keep = max(layer + trouserRoom(c, o) + (o.room && c.has("bottom", "full") ? 0.018 : 0.003), under != 0 ? under + 0.006 : 0) + 0.002 / (c.detail * c.detail);
   }
-  const auto drawn = [&] { return std::make_shared<const SkirtLines>(SkirtLines{double(rows), double(cols), o.theta}); };
+  const auto drawn = [&] { return std::make_shared<const SkirtLines>(folds && !on ? SkirtLines{double(rows), double(folds->cols), {}, folds} : SkirtLines{double(rows), double(cols), o.theta}); };
   if (!o.range && !on && !o.unseen) c.cut.push_back({o, drawn(), k.keep});
   if (!o.range && !o.unseen && (slot == "top" || slot == "bottom")) c.hung.push_back({slot, o, on ? on : drawn(), k.keep});
   k.ragDepth = rag ? min(rag->depth, (o.top - o.hem) * 0.45) : 0;
@@ -1002,7 +1017,7 @@ void skirt(Ctx& c, const Str& channel, const SkirtOpts& o) {
       const int i = toInt(round(vv * total));
       const bool inLip = i > rows;
       const double v = on && i <= rows ? vs[i] : v0 + (v1 - v0) * (i <= rows ? double(i) / rows : i == rows + 1 ? 1 : 0.97);
-      const double theta = on ? ths[toInt(round(u * cols))] : th0 + (th1 - th0) * u;
+      const double theta = !ths.empty() ? ths[toInt(round(u * cols))] : th0 + (th1 - th0) * u;
       out = k.lie(theta, v, inLip);
     },
     [&](const Vec3& p) { return on ? k.held : k.skinOf(p); },
@@ -1011,6 +1026,14 @@ void skirt(Ctx& c, const Str& channel, const SkirtOpts& o) {
   // hanging cloth is not cut by the tears of what it hangs over
   c.tears.exempt(sink, i0, static_cast<int>(sink.idx.size()));
   sink.loose.push_back(first), sink.loose.push_back(sink.count());
+  if (folds) {
+    sink.folds.push_back(first), sink.folds.push_back(sink.count());
+    // (by its columns: the first and the last of what goes all the way round are in one place)
+    for (int v = first; v < sink.count(); v++) {
+      const int j = (v - first) % (cols + 1);
+      sink.tone(v, folds::hollow(folds::deep(k.belt, sink.pos[size_t(v) * 3 + 1]), folds::foldAt(folds->crest, !ths.empty() ? ths[j] : th0 + ((th1 - th0) * j) / cols)));
+    }
+  }
   // (a trim made of the options of the skirt it lies on does not sew everything on again)
   if (!o.sewn || o.range) return;
   // on the cloth as it was drawn, flat between its lines: on the shape it was cut from, what is sewn on sinks where a leg bends it

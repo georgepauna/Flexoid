@@ -20,11 +20,15 @@ paint over it.
 As this library has them on 2026-12-26, held against the paintings (`scripts/dev/paint-measure.py`: it takes any picture, or a sheet with
 the painting on the left). Colours are light (linear), and a share is a share of the triangle's own colour.
 
-**Tone, one to a triangle**, by chance from where it lies: a colour times (1 + u) / (1 − u), with u by chance between minus and plus 0.31 on cloth (0.53 to 1.9 times as light), 0.43 on leather (0.4 to 2.5), 0.16 on hair and metal, 0.06 on skin; and
-with it, by chance too, its red up to so much stronger and its blue 1.3 times as much weaker, or the other way: leather 16 %, cloth 13, hair 5, skin 3.5, metal 3. That is more than
-the tenth of rule 3, and comes out as the gentle step of the paintings once it is on a dark cloth in a weak light.
+**Tone, one to a triangle**, by chance from where it lies: a colour times (1 + u) / (1 − u), with u by chance between minus and plus 0.18 on cloth (0.7 to 1.45 times as light), 0.23 on leather and hair (0.63 to 1.6), 0.25 on metal (0.6 to 1.67), 0.1 on skin (0.82 to 1.22); and
+with it, by chance too, its red up to so much stronger and its blue 1.3 times as much weaker, or the other way: leather 12 %, cloth 10, hair 7, skin 5, metal 4. That is more than
+the tenth of rule 3, and comes out as the gentle step of the paintings once it is on a dark cloth in a weak light. (Cloth had 0.53 to 1.9 before, and chance was stronger than form.)
 
-**Which way it faces**: its own flat side and 0.6 of the smooth form's normal, added and made one long, and then turned by chance: up to 0.18 along each axis on leather, 0.12 on cloth.
+**Folds.** Cloth that hangs has them in its shape, 6 to 10 cm broad and up to 4.2 cm deep, deeper the lower and the broader; each rises over three fifths of its breadth and falls over
+the rest. Hollows are painted darker by up to 62 in a hundred and crests lighter by up to 10, growing from the belt down as the depth does: by a light from the front the shape alone does not show. In a fold the edges are 3.4 cm across and count for
+less than half their length along it, so triangles are long the way it runs.
+
+**Which way it faces**: its own flat side and 0.6 of the smooth form's normal, added and made one long, and then turned by chance: up to 0.18 along each axis on leather, 0.16 on hair, 0.12 on cloth, 0.1 on metal.
 Twice that much turn was tried and is wrong: by day it helps, and by a low fire one triangle is lit and the next black, like camouflage. The tone does the same work in any light. With the flat side alone
 neighbours in one fold differed by more than the fold does from the next, and the large form of light and shade broke up.
 

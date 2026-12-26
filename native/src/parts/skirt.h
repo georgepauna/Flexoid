@@ -2,6 +2,7 @@
 #pragma once
 #include "../core/bones.h"
 #include "../three/math.h"
+#include "folds.h"
 
 namespace fx::parts {
 
@@ -14,8 +15,8 @@ struct Sewn {
   Stitch operator()(double theta, double v, double lift = 0) const { return find(theta, v, lift); }
 };
 
-/** The rows and columns a skirt was drawn with. Whose they are is told by which object it is (`Lines`), so what lies on a skirt is handed that skirt's own. */
-struct SkirtLines { double rows, cols; Opt<V2> theta; };
+/** The rows and columns a skirt was drawn with, and the folds it hangs in, if any (the faceted look). Whose they are is told by which object it is (`Lines`), so what lies on a skirt is handed that skirt's own. */
+struct SkirtLines { double rows, cols; Opt<V2> theta; const folds::Folds* folds = nullptr; };
 using Lines = std::shared_ptr<const SkirtLines>;
 
 /** Extra hem length by angle. A trim made of its skirt's options has the very same one, and is known by it. */

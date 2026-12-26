@@ -29,6 +29,8 @@ export interface Cut {
   sw?: ArrayLike<number>;
   /** By corner: how thin a triangle may be made there, where that is thinner than usual (1 for even sides): what is narrow has room for no other. */
   slim?: Float32Array;
+  /** By corner: which way the folds of the cloth run there, one long, or nothing. Triangles are longer that way, by `STRETCH`. */
+  runs?: Float32Array | null;
   /** By corner, 0 to 3: two that lie in one place and have different numbers are not one (the lips of a closed mouth, which opens). */
   apart?: Uint8Array;
   /** For a figure further off: how many times bigger the triangles are to be made next, once they are as big as `size` says, and so on. The corners of each step are some of those of the one before. */
@@ -57,6 +59,8 @@ const SPREAD = 0.8, HANGS = 0.55;
 const TURN = 0.25;
 /** How far a corner may leave the planes it lies in while it is put in the middle of its neighbours: a share of the length wanted. */
 const EVEN = 0.05;
+/** In a fold a length along it counts for so little of itself (the square of it, taken from 1): 2.2 times as long is as good as even. */
+const STRETCH = 0.79;
 /** Corners nearer each other than such a share of the length wanted are as good as one. */
 const CRUMB = 0.12;
 /** A triangle goes at least so far with the smooth surface it stands for (a cosine); of a figure further off, by so much less. */
@@ -69,7 +73,7 @@ export const chance = (x: number, y: number, z: number, n: number): number => {
 };
 
 export function cut(m: Cut): Facets {
-  const { size, give, pin, seen, si, sw, slim } = m, nv = m.pos.length / 3, hangs = m.hangs, parts = m.parts ?? 0, sums = m.sums;
+  const { size, give, pin, seen, si, sw, slim, runs } = m, nv = m.pos.length / 3, hangs = m.hangs, parts = m.parts ?? 0, sums = m.sums;
   const N = Float32Array.from(m.nor);
   let pos = m.pos;
   // corners that lie in one place are one, unless they come apart
@@ -151,7 +155,9 @@ export function cut(m: Cut): Facets {
   };
   const far = (a: number, b: number): number => {
     const x = pos[a * 3] - pos[b * 3], y = pos[a * 3 + 1] - pos[b * 3 + 1], z = pos[a * 3 + 2] - pos[b * 3 + 2];
-    return Math.sqrt(x * x + y * y + z * z);
+    if (!runs) return Math.sqrt(x * x + y * y + z * z);
+    const s = (x * (runs[a * 3] + runs[b * 3]) + y * (runs[a * 3 + 1] + runs[b * 3 + 1]) + z * (runs[a * 3 + 2] + runs[b * 3 + 2])) / 2;
+    return Math.sqrt(x * x + y * y + z * z - STRETCH * s * s);
   };
   /** How differently two corners hang on the bones, 0 to 2. */
   const spread = (a: number, b: number): number => {

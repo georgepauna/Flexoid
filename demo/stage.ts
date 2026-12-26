@@ -89,12 +89,12 @@ export function stage(name: StageName, scene: THREE.Scene, key: THREE.Directiona
   }, true));
   const at = (l: THREE.DirectionalLight, x: number, y: number, z: number) => l.position.set(x, y, z).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
   if (fire) {
-    at(key, -3.7, 0.7, -0.1);
+    at(key, -3.7, 0.7, -1.2);
     key.color.set('#ffbe8a');
-    key.intensity = 3.6;
+    key.intensity = 4.6;
     // (the fire itself, near the ground: it is strongest there and falls off upwards)
-    const coals = new THREE.PointLight('#ff8f3e', 5, 5, 1.7);
-    coals.position.set(-1.45, 0.4, 0.35);
+    const coals = new THREE.PointLight('#ff8f3e', 8, 4.5, 2.2);
+    coals.position.set(-1.45, 0.4, 0.2);
     coals.castShadow = true;
     coals.shadow.mapSize.set(1024, 1024);
     coals.shadow.normalBias = 0.01;

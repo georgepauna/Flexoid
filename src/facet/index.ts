@@ -46,26 +46,52 @@ const AT = BONE_NAMES.map((n: BoneName) => (n === 'Head' ? At.head : /(Thumb|Ind
  */
 const EDGE: Record<string, [number, number, number, number]> = {
   skin: [0.062, 0.02, 0.0205, 0.032],
-  hair: [0.04, 0.034, 0.03, 0.03],
-  leather: [0.056, 0.034, 0.02, 0.036],
-  metal: [0.045, 0.034, 0.018, 0.034],
-  cloth: [0.084, 0.038, 0.022, 0.038],
+  hair: [0.034, 0.026, 0.026, 0.026],
+  leather: [0.05, 0.032, 0.02, 0.031],
+  metal: [0.042, 0.032, 0.018, 0.032],
+  cloth: [0.084, 0.038, 0.022, 0.034],
 };
-const BEARD: typeof EDGE.hair = [0.022, 0.0185, 0.022, 0.022], THING: typeof BEARD = [0.036, 0.036, 0.036, 0.036];
+const BEARD: typeof EDGE.hair = [0.022, 0.0185, 0.022, 0.022], THING: typeof BEARD = [0.033, 0.033, 0.033, 0.033];
 const like = (kind: string): string => (kind === 'skin' || kind === 'eye' ? 'skin' : kind === 'hair' || kind === 'fur' ? 'hair' : kind === 'metal' || kind === 'mail' || kind === 'glass' || kind === 'plastic' || kind === 'glow' ? 'metal' : kind === 'leather' || kind === 'rubber' ? 'leather' : 'cloth');
 /** How far a tone lies off its colour, lighter or darker, and warmer or colder. */
-const TONE: Record<string, [number, number]> = { skin: [0.12, 0.035], hair: [0.32, 0.05], leather: [0.85, 0.16], metal: [0.32, 0.03], cloth: [0.62, 0.13] };
+const TONE: Record<string, [number, number]> = { skin: [0.2, 0.05], hair: [0.46, 0.07], leather: [0.46, 0.12], metal: [0.5, 0.04], cloth: [0.36, 0.1] };
 /** How far a corner stands out of the smooth form or in, for the light to find one triangle and not the next (metres). */
 const CRUMPLE: Record<string, number> = { skin: 0, hair: 0.004, leather: 0.006, metal: 0, cloth: 0.006 };
 
 /** How much of the smooth form there is in that. Neighbours differ gently so, and a fold is light on one side and dark on the other as it was. */
 const SOFT = 0.6;
 /** And how far each is turned to the light by chance, on what lies in folds and wrinkles. */
-const TILT: Record<string, number> = { leather: 0.18, cloth: 0.12 };
+const TILT: Record<string, number> = { hair: 0.16, leather: 0.18, metal: 0.1, cloth: 0.12 };
 const PAINT: Record<string, number> = { skin: 1, hair: 3, leather: 3, metal: 2, cloth: 3 };
 
-/** A sash, a hem, a broad belt: how long an edge may be on cloth so broad, for it to be of many triangles as the cloth beside it is. What is narrower still is a strap, and has room for one. */
-const sash = (broad: number): number => (broad < 0.035 ? 1 : Math.max(0.034, 0.5 * broad));
+/** A sash, a hem, a belt: how long an edge may be on cloth so broad, for it to be of many triangles as the cloth beside it is. A strap has room for one, and is a row of them, light and dark; what is narrower still is a cord. */
+const sash = (broad: number): number => (broad < 0.013 ? 1 : broad < 0.035 ? 0.036 : Math.max(0.034, 0.5 * broad));
+/** What is carried, by how broad it is: a blade is a row of small ones, a shield is of bigger. */
+const carried = (b: number): number => clamp(0.2 * b, THING[At.body], 0.05);
+/** How broad a piece is: neither its length nor its thickness. */
+function broadness(p: GamePiece): number {
+  const pos = p.geometry.getAttribute('position').array, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < pos.length; i++) (lo[i % 3] = Math.min(lo[i % 3], pos[i])), (hi[i % 3] = Math.max(hi[i % 3], pos[i]));
+  return hi.map((x, q) => x - lo[q]).sort((a, b) => a - b)[1];
+}
+/** How long an edge is across the folds of what hangs. Along them it is twice that. */
+const FOLD = 0.034;
+/** By corner: which way the folds run there, or the hair, which is down the rows, and nothing where there are none. */
+function running(p: GamePiece, count: number, made: ArrayLike<number>): Float32Array | null {
+  const { grids: g, folds } = p.sink, pos = p.geometry.getAttribute('position').array, hair = p.key.startsWith('hair');
+  if (!folds.length && !hair) return null;
+  const out = new Float32Array(count * 3);
+  for (let k = 0; k < g.length; k += 3) {
+    const base = g[k], R = g[k + 1], C = g[k + 2];
+    for (let v = base; v < base + R * C; v++) {
+      if (!hair && !folds.some((from, i) => !(i & 1) && v >= from && v < folds[i + 1])) continue;
+      const r = Math.floor((v - base) / C), a = (r ? v - C : v) * 3, b = (r < R - 1 ? v + C : v) * 3, x = pos[b] - pos[a], y = pos[b + 1] - pos[a + 1], z = pos[b + 2] - pos[a + 2], l = hyp(x, y, z);
+      if (l > 1e-6) (out[v * 3] = x / l), (out[v * 3 + 1] = y / l), (out[v * 3 + 2] = z / l);
+    }
+  }
+  for (let k = 0, at = count - made.length; k < made.length; k++, at++) for (let q = 0; q < 3; q++) out[at * 3 + q] = out[made[k] * 3 + q];
+  return out;
+}
 /** Every grid of a piece: its first corner, how many it has, and how broad it is, across its narrow way and its long one. */
 function grids(p: GamePiece): [number, number, number, number][] {
   const g = p.sink.grids, pos = p.geometry.getAttribute('position').array, out: [number, number, number, number][] = [];
@@ -112,11 +138,13 @@ export function facets(pieces: GamePiece[], K: number, who: FacetFace | null = n
   // (nails are smaller than the triangles of a finger)
   const used = pieces.filter((p) => !p.ink && p.key !== 'body_nail' && p.geometry.index?.count), head = who?.grid ?? null;
   const cloth = used.map((p) => !thing && !/^(body|hair|beard|ears)_/.test(p.key) && !p.material.transparent && ['cloth', 'leather'].includes(like(p.material.userData.kind as string)));
+  // (a blade is drawn in as few corners as its form needs, and is to be a row of triangles: metal and what is carried are divided first, as cloth is)
+  const parted = used.map((p, i) => cloth[i] || (!/^(body|hair|beard|ears)_/.test(p.key) && !p.material.transparent && !p.geometry.morphAttributes.position?.length));
   const ways = used.map(grids);
   const dense = used.map((p, i) => {
-    if (!cloth[i]) return { geometry: p.geometry, from: [] };
-    const most = EDGE[like(p.material.userData.kind as string)][At.body], each = new Array<number>(p.geometry.getAttribute('position').count).fill(0.5 * most * K);
-    for (const [base, n, narrow] of ways[i]) each.fill(0.5 * Math.min(most, sash(narrow / K)) * K, base, base + n);
+    if (!parted[i]) return { geometry: p.geometry, from: [] };
+    const most = thing ? carried(broadness(p) / K) : EDGE[like(p.material.userData.kind as string)][At.body], each = new Array<number>(p.geometry.getAttribute('position').count).fill(0.5 * most * K);
+    for (const [base, n, narrow] of ways[i]) each.fill(0.5 * (cloth[i] ? Math.min(most, sash(narrow / K)) : Math.min(thing ? carried(narrow / K) : 1, most, Math.max(0.026, (2.6 * narrow) / K))) * K, base, base + n);
     return split(p.geometry, each);
   });
   const arr = (p: GamePiece, name: string) => dense[used.indexOf(p)].geometry.getAttribute(name).array as ArrayLike<number>;
@@ -149,10 +177,10 @@ export function facets(pieces: GamePiece[], K: number, who: FacetFace | null = n
   // (brows and lashes lie on the skin, which stays as it is under them)
   const drawn = used.map((p) => p.key === 'body_brow' || p.key === 'body_lash');
   const skirts = meshes.some((m) => m.loose!.includes(1));
-  /** Whether cloth that hangs free of the body is over a corner, within a hand's length and a half. */
-  const under = (m: CoverMesh, v: number): boolean => {
+  /** Whether cloth that hangs free of the body is over a corner, within a hand's length and a half; or any cloth, so near. */
+  const under = (m: CoverMesh, v: number, near = 0): boolean => {
     let found = false;
-    field.cast(m.pos[v * 3], m.pos[v * 3 + 1], m.pos[v * 3 + 2], m.nor[v * 3], m.nor[v * 3 + 1], m.nor[v * 3 + 2], 0.28 * K, m.piece[v], (_p, _t, behind, tri) => { if (behind && field.free[tri / 4]) found = true; });
+    field.cast(m.pos[v * 3], m.pos[v * 3 + 1], m.pos[v * 3 + 2], m.nor[v * 3], m.nor[v * 3 + 1], m.nor[v * 3 + 2], (near || 0.28) * K, m.piece[v], (_p, _t, behind, tri) => { if (behind && (near || field.free[tri / 4])) found = true; });
     return found;
   };
 
@@ -174,7 +202,7 @@ export function facets(pieces: GamePiece[], K: number, who: FacetFace | null = n
   const out = used.map((p, i): Facets => {
     if (p.key === 'body_eye' && who) return eyes(p, who, K, coarse > PLAIN);
     const m = meshes[i], pos = m.pos, nor = m.nor, ix = m.idx, nv = pos.length / 3, kind = p.material.userData.kind as string, stuff = like(kind), edge = thing ? THING : p.key.startsWith('beard') ? BEARD : EDGE[stuff], hid = covered.hidden[i];
-    const size = new Float32Array(nv), give = new Float32Array(nv), pin = new Uint8Array(nv), apart = new Uint8Array(nv), seen = new Uint8Array(nv), slim = new Float32Array(nv);
+    const runs = cloth[i] || p.key.startsWith('hair') ? running(p, nv, dense[i].from) : null, size = new Float32Array(nv), give = new Float32Array(nv), pin = new Uint8Array(nv), apart = new Uint8Array(nv), seen = new Uint8Array(nv), slim = new Float32Array(nv), whole = thing ? broadness(p) / K : 0;
     for (let t = 0; t < ix.length; t += 3) if (!hid[t / 3]) seen[ix[t]] = seen[ix[t + 1]] = seen[ix[t + 2]] = 1;
     // what lies under another surface, close; and of that, what is under the cloth of another garment, and which. There an isle of corners that found none over them goes with those round it: one or two, or as many as come through that cloth
     const below = new Uint8Array(nv), clad = new Uint16Array(nv);
@@ -191,6 +219,8 @@ export function facets(pieces: GamePiece[], K: number, who: FacetFace | null = n
     // (and with a strip its back, which lies on its own garment)
     for (let t = 0; t < ix.length; t++) for (const [v, w] of [[ix[t], ix[t % 3 < 2 ? t + 1 : t - 2]], [ix[t % 3 < 2 ? t + 1 : t - 2], ix[t]]]) if (gone[v] === 1 && !clad[w] && below[w] && deep[w]) gone[w] = 2;
     for (let v = 0; v < nv; v++) if (gone[v]) seen[v] = 0;
+    // (skin in the crease of an arm, half of it further from its sleeve than what is covered lies: shards of it came through. Through a hole in the cloth all of it sees out)
+    if (p.key === 'body_skin') for (const isle of isles(ix, pos, seen.map((s) => 1 - s), Uint16Array.from(seen, (s) => 1 - s), 0.05 * K)) if (2 * isle.of.filter((v) => under(m, v, 0.12)).length >= isle.of.length) for (const v of isle.of) seen[v] = 0;
     const face = p.key === 'body_head' && head ? head : null;
     for (let v = 0; v < nv; v++) {
       let s = 0;
@@ -198,6 +228,8 @@ export function facets(pieces: GamePiece[], K: number, who: FacetFace | null = n
       for (let k = 0; k < 4; k++) s += m.sw![v * 4 + k] * edge[p.key === 'body_skin' && AT[m.si![v * 4 + k]] === At.head ? At.body : AT[m.si![v * 4 + k]]];
       s *= lerp(0.8, 1.2, (noise(pos[v * 3] / K, pos[v * 3 + 1] / K, pos[v * 3 + 2] / K, 0.09, i) + 1) / 2);
       const b = breadth[i][v] / K;
+      if (thing) s *= carried(Math.min(b, whole)) / THING[At.body];
+      if (runs && cloth[i] && (runs[v * 3] || runs[v * 3 + 1] || runs[v * 3 + 2])) s *= FOLD / EDGE.cloth[At.body];
       // (the legs in a skirt are seen when it swings: they are there, and no finer than that asks for)
       if (skirts && !m.loose![v] && !covered.layers[i][v] && under(m, v)) s *= 1.7;
       size[v] = Math.min(s, Math.max(0.026, 2.6 * b), cloth[i] ? sash(b) : 1) * K;
@@ -220,7 +252,7 @@ export function facets(pieces: GamePiece[], K: number, who: FacetFace | null = n
     // (one side of a face is cut as the other is in a mirror; behind an eye there is nothing to see)
     const half = face ? face.cols >> 1 : 0, vc = face ? face.cols + 1 : 1, side = (v: number) => (v - face!.base) % vc >= half;
     for (let t = 0; t < ix.length; t += 3) if ((!keep || !fine.has(m.piece[ix[t]])) && (!face || (region[t / 3] !== EYE && side(ix[t]) && side(ix[t + 1]) && side(ix[t + 2])))) idx.push(ix[t], ix[t + 1], ix[t + 2]), reg.push(region[t / 3]);
-    const done: { tri: number[]; region: number[]; pos: ArrayLike<number> } = drawn[i] ? { tri: idx, region: reg, pos } : cut({ pos, nor, idx, size, give, pin, region: Int32Array.from(reg), seen, sums, parts: 2, hangs: m.loose, si: m.si, sw: m.sw, slim, apart, steps, even: cloth[i] ? Uint8Array.from(breadth[i], (b) => (b < 0.035 * K ? 0 : 1)) : null });
+    const done: { tri: number[]; region: number[]; pos: ArrayLike<number> } = drawn[i] ? { tri: idx, region: reg, pos } : cut({ pos, nor, idx, size, give, pin, region: Int32Array.from(reg), seen, sums, parts: 2, hangs: m.loose, si: m.si, sw: m.sw, slim, apart, steps, runs, even: cloth[i] ? Uint8Array.from(breadth[i], (b) => (b < 0.035 * K ? 0 : 1)) : null });
 
     if (face) {
       const over = (v: number) => { const j = (v - face.base) % vc; return v - j + (face.cols - j); };
@@ -247,8 +279,8 @@ export function facets(pieces: GamePiece[], K: number, who: FacetFace | null = n
           count[v]++;
         }
       }
-    // (further off by more, for the sides are longer; the most for bare skin, which is of another colour: cloth that went in so far would come away from the next at its hem)
-    const rough = CRUMPLE[stuff] * K, tuck = 0.008 * K * (p.key === 'body_skin' ? Math.min(coarse, 2.2) : Math.sqrt(coarse));
+    // (a thing is stiff and thin, and what lies on it does not move: a millimetre will do. Further off by more, for the sides are longer; the most for bare skin, which is of another colour: cloth that went in so far would come away from the next at its hem)
+    const rough = CRUMPLE[stuff] * K, tuck = (thing ? 0.0015 : 0.008) * K * (p.key === 'body_skin' ? Math.min(coarse, 2.2) : Math.sqrt(coarse));
     for (let v = 0; v < nv; v++) {
       if (!count[v]) continue;
       const b = breadth[i][v];
@@ -258,12 +290,14 @@ export function facets(pieces: GamePiece[], K: number, who: FacetFace | null = n
       else if (rough) d += Math.min(rough, 0.06 * b) * noise(pos[v * 3] / K, pos[v * 3 + 1] / K, pos[v * 3 + 2] / K, 0.05, 7);
       const on = covered.under[i].tri[v * TOUCH];
       // (cloth that hangs on cloth that hangs: the two swing, and no two flat sides of theirs swing quite alike)
-      if (m.loose![v] && on >= 0 && field.free[on / 4]) d += 0.01 * K;
+      if (m.loose![v] && on >= 0 && field.free[on / 4]) d += 0.016 * K;
       for (let q = 0; q < 3; q++) to[v * 3 + q] += nor[v * 3 + q] * d;
     }
 
     // one tone to a triangle
     const [light, warm] = TONE[stuff].map((x) => x / Math.sqrt(coarse)), tone = new Float32Array(tri.length), map = p.material.map as DataTexture | null, paint = p.sink.uniqueUV && map?.image?.data ? map : null, uv = paint ? arr(p, 'uv') : null;
+    // (eyes that glow light the lids)
+    const iris = face ? new Color(who!.eyes).toArray() : [0, 0, 0], halo = face ? 0.4 * glowing(iris) : 0, ball = face?.eye;
     for (let t = 0; t < tri.length; t += 3) {
       const a = tri[t], b = tri[t + 1], c = tri[t + 2], x = (pos[a * 3] + pos[b * 3] + pos[c * 3]) / K, y = (pos[a * 3 + 1] + pos[b * 3 + 1] + pos[c * 3 + 1]) / K, z = (pos[a * 3 + 2] + pos[b * 3 + 2] + pos[c * 3 + 2]) / K;
       const u = light * (chance(x, y, z, i) - 0.5), l = (1 + u) / (1 - u), w = warm * (2 * chance(x, y, z, i + 0.5) - 1);
@@ -277,6 +311,10 @@ export function facets(pieces: GamePiece[], K: number, who: FacetFace | null = n
         // (the lips are the skin's own colour, deeper, with some of the mouth's in it; inside the lids and the mouth it is dark)
         if (part && who) for (let q = 0; q < 3; q++) got[q] = part === TEETH ? 0.8 * got[q] : part === MOUTH ? 0.35 * got[q] : lerp(skin[q] * (part === LIP_UP ? 0.42 : 0.56), lip[q], 0.3);
         for (let q = 0; q < 3; q++) tone[t + q] *= got[q];
+        if (halo && !part) {
+          const k = halo * saturate(1 - Math.min(...[ball!.centreL, ball!.centreR].map((C) => hyp(x / 3 - C.x, y / 3 - C.y, z / 3 - C.z - ball!.radius))) / 0.024);
+          for (let q = 0; q < 3; q++) tone[t + q] = lerp(tone[t + q], iris[q], k);
+        }
       }
     }
     return { piece: p, geometry: dense[i].geometry, tri, pos: to, tone, glow: null, paint: PAINT[stuff], faces: new Float32Array(0) };
@@ -386,13 +424,15 @@ function sample(map: DataTexture, uv: ArrayLike<number>, a: number, b: number, c
   return out;
 }
 
+/** How far an eye glows, by its colour: a strong and clear one does, up to 1. */
+const glowing = (iris: number[]): number => { const strong = Math.max(...iris); return ss(0.3, 0.9, strong) * saturate((strong - Math.min(...iris)) * 1.6); };
 /**
  * An eye: the white as a fan that goes in under the lids, on it the iris round a dark middle. A bright eye gives a
  * little light of its own, as much as its colour is strong; a dark one none.
  */
 function eyes(p: GamePiece, who: FacetFace, K: number, plain: boolean): Facets {
   const { eye } = who.grid, from = p.geometry.getAttribute('position').array, pos = Float32Array.from(from), g = p.sink.grids, tri: number[] = [], tone: number[] = [], glow: number[] = [];
-  const iris = new Color(who.eyes).toArray(), white = [0.36, 0.355, 0.35], strong = Math.max(...iris), shine = 1.6 * ss(0.3, 0.9, strong) * saturate((strong - Math.min(...iris)) * 1.6);
+  const iris = new Color(who.eyes).toArray(), shine = glowing(iris), white = [0.36, 0.355, 0.35].map((w, q) => lerp(w, 0.3 * iris[q], shine));
   const add = (a: number, b: number, c: number, col: number[], k: number, lit: number) => {
     if (a === b || b === c || a === c) return;
     tri.push(a, b, c);
@@ -421,15 +461,15 @@ function eyes(p: GamePiece, who: FacetFace, K: number, plain: boolean): Facets {
     });
     // the iris: six sides within, twelve without; the middle is small, and the upper half in the shade of the lid
     const inner = d.at + d.cols + 1, outer = inner + d.cols + 1;
-    for (let v = inner; v < outer; v++) for (let q = 0; q < 3; q++) pos[v * 3 + q] = lerp(pos[d.at * 3 + q], pos[v * 3 + q], 0.76);
+    for (let v = inner; v < outer; v++) for (let q = 0; q < 3; q++) pos[v * 3 + q] = lerp(pos[d.at * 3 + q], pos[v * 3 + q], lerp(0.76, 0.98, shine));
     // (far off, six in all)
-    if (plain) for (let j = 0; j < d.cols; j += 2) add(d.at, outer + j, outer + j + 2, iris, 0.6, 0.45 * shine);
+    if (plain) for (let j = 0; j < d.cols; j += 2) add(d.at, outer + j, outer + j + 2, iris, 0.6, 0.4 * shine);
     else for (let j = 0; j < d.cols; j += 2) {
-      const low = from[(outer + j + 1) * 3 + 1] < cy ? 1.2 : 0.62, k = low * (0.88 + 0.24 * chance(j, n, 5, 2));
+      const down = from[(outer + j + 1) * 3 + 1] < cy, k = (down ? 1.2 : 0.62) * (0.88 + 0.24 * chance(j, n, 5, 2)), lit = shine * (down ? 0.8 : 0.34);
       add(d.at, inner + j, inner + j + 2, iris, 0.035, 0);
-      add(inner + j, outer + j + 1, inner + j + 2, iris, 1.15 * k, shine);
-      add(inner + j, outer + j, outer + j + 1, iris, 0.62 * k, 0.6 * shine);
-      add(inner + j + 2, outer + j + 1, outer + j + 2, iris, 0.72 * k, 0.6 * shine);
+      add(inner + j, outer + j + 1, inner + j + 2, iris, 1.15 * k, lit);
+      add(inner + j, outer + j, outer + j + 1, iris, 0.62 * k, 0.45 * lit);
+      add(inner + j + 2, outer + j + 1, outer + j + 2, iris, 0.72 * k, 0.45 * lit);
     }
   });
   return { piece: p, geometry: p.geometry, tri, pos, tone: Float32Array.from(tone), glow: Float32Array.from(glow), paint: 0, faces: new Float32Array(0) };

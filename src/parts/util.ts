@@ -8,6 +8,7 @@ import { Dims, TubeName } from '../core/rig';
 import { makeRing, Ring, Tube } from '../core/tube';
 import { Cover, Ctx, PartDef, SlotId } from './types';
 import { shoulderBlend } from '../body/shoulder';
+import { CLOSE, deep, foldAt, Folds, FULL, hollow } from './folds';
 import { CAP, capped, crossings, laid, lay, runOn, under, weaveAt } from './floor';
 
 /**
@@ -625,6 +626,8 @@ export const underBriefsCovers = (c: Ctx): Cover[] => (slips(c) ? [seatCover(c, 
 /** A place on the cloth of a skirt: by angle, by how far down (0 the waist, 1 the hem) and how far off it, with the weights of the cloth there. */
 export type Sewn = (theta: number, v: number, lift?: number) => { p: Vector3; n: Vector3; s: Skin };
 
+/** The rows and columns a skirt was drawn with, and the folds it hangs in, if any (the faceted look). */
+export interface SkirtLines { rows: number; cols: number; theta?: [number, number]; folds?: Folds }
 export interface SkirtOpts {
   /** Heights (reference metres above the floor) of the waist seam and hem. */
   top: number;
@@ -659,7 +662,7 @@ export interface SkirtOpts {
    * with the cloth under it, so the two do not cut through each other however coarse they are; `rows` and `cols`
    * are not used.
    */
-  on?: { rows: number; cols: number; theta?: [number, number] };
+  on?: SkirtLines;
   /** The cloth before its folds and `extra` is at least this far from the body, by angle and height: what lies on a skirt and on the shirt tail hanging over it. */
   over?: (theta: number, y: number) => number;
   /** Heights relative to the hip joint between which the cloth passes from the hips to the legs (default [0.05, -0.1]). */
@@ -846,7 +849,13 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
       ths.sort((a, b) => a - b);
     }
   }
+  // (what lies on a skirt lies in its folds. The many knife pleats of a kilt stay what they are, and what is stiff has none)
+  const falls = c.facet && !(o.sharp && o.pleats! > 12) && (o.stiff ?? 0) <= 0.2 && !/metal|plastic/.test(c.part?.channels[channel]?.kind ?? '');
+  const folds = on ? on.folds : falls ? ([...c.skirts, ...c.hung, ...c.cut].find((h) => h.lines.folds)?.lines.folds ?? (o.flare + 0.12 * (o.top - o.hem) > 0.36 ? FULL : CLOSE)) : undefined;
+  // (they have their lines where they break)
+  if (folds && !on) ths = lines(th0, th1, TAU / folds.cols, 0);
   const cols = ths ? ths.length - 1 : own;
+  const drawn = folds && !on ? { rows, cols: folds.cols, folds } : { rows, cols, theta: o.theta };
   // Where a thigh is lifted under it the cloth comes down on the leg (LAP_BONES), as near as its own layer over what
   // is worn on the leg: what lies on another skirt as near as that one and its own `extra`, what is worn over the
   // skirts of the top and the bottom (an apron on its own) clear of those, and a coarse grid by what its facets cut off
@@ -856,8 +865,8 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
   // Over full trousers it lies on their fullest, which is more than the room a skirt keeps from them at rest: they came through the lap of whoever sat.
   const layer = slot === 'top' || slot === 'bottom' ? Math.max(o.offset, 0.006) : 0.006;
   const keep = laid?.keep ?? Math.max(layer + trouserRoom(c, o) + (o.room !== false && c.has('bottom', 'full') ? 0.018 : 0.003), under && under + 0.006) + 0.002 / (c.detail * c.detail);
-  if (!o.range && !on && !o.unseen) c.cut.push({ shape: o, lines: { rows, cols, theta: o.theta }, keep });
-  if (!o.range && !o.unseen && (slot === 'top' || slot === 'bottom')) c.hung.push({ slot, shape: o, lines: on ?? { rows, cols, theta: o.theta }, keep });
+  if (!o.range && !on && !o.unseen) c.cut.push({ shape: o, lines: drawn, keep });
+  if (!o.range && !o.unseen && (slot === 'top' || slot === 'bottom')) c.hung.push({ slot, shape: o, lines: on ?? drawn, keep });
   const ragDepth = rag ? Math.min(rag.depth, (o.top - o.hem) * 0.45) : 0;
   const kneeY = d.hipY - d.legU;
   const stiff = o.stiff ?? 0;
@@ -869,6 +878,7 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
   const thighs = outsideThighs(c, o);
   const seatRoom = 0.8 * trouserRoom(c, o);
   const bloom = o.bloom ?? 0;
+  const belt = torso.sOf(torso.m('waist', -0.02));
   const sink = c.m(channel);
   const i0 = sink.idx.length;
   const first = sink.count;
@@ -906,7 +916,9 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
     const drop = Math.max(0, hipsY - y);
     const grow = 1 + o.flare * below + drop * 0.12;
     let gap = o.offset + more + bloom * smoothstep(0, 0.07, o.top - y);
-    if (o.pleats) {
+    const fold = folds ? 0.042 * deep(belt, y) * foldAt(folds.out, theta) : 0;
+    if (folds) gap += fold;
+    else if (o.pleats) {
       const ph = (theta * o.pleats) / TAU;
       gap += (o.pleatDepth ?? 0.012) * below * (o.sharp ? Math.pow(Math.max(0, ph - Math.floor(ph + 1e-6)), 1.3) : 0.5 + 0.5 * Math.cos(theta * o.pleats));
     }
@@ -927,9 +939,9 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
     const cx = x / r;
     const cz = z / r;
     const need = thighs(cx, cz, y);
-    if (need && need + more > r) {
-      x = cx * (need + more);
-      z = cz * (need + more);
+    if (need && need + more + fold > r) {
+      x = cx * (need + more + fold);
+      z = cz * (need + more + fold);
     }
     return out.set(x, y, z);
   };
@@ -1086,11 +1098,16 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
   // hanging cloth is not cut by the tears of what it hangs over
   c.tears.exempt(sink, i0, sink.idx.length);
   sink.loose.push(first, sink.count);
+  if (folds) {
+    sink.folds.push(first, sink.count);
+    // (by its columns: the first and the last of what goes all the way round are in one place)
+    for (let v = first; v < sink.count; v++) { const j = (v - first) % (cols + 1); sink.tones[v] = hollow(deep(belt, sink.pos[v * 3 + 1]), foldAt(folds.crest, ths ? ths[j] : th0 + ((th1 - th0) * j) / cols)); }
+  }
   // (a trim made of the options of the skirt it lies on does not sew everything on again)
   if (!o.sewn || o.range) return;
   // on the cloth as it was drawn, flat between its lines: on the shape it was cut from, what is sewn on sinks where a leg bends it
   if (on) o.sewn(place);
-  else skirt(c, channel, { ...o, on: { rows, cols, theta: o.theta }, unseen: true });
+  else skirt(c, channel, { ...o, on: drawn, unseen: true });
 }
 
 /**

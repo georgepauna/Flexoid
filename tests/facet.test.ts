@@ -14,6 +14,8 @@ const LOOK: FlexoidConfig = { parts: { hair: 'bun', top: 'crossrobe', bottom: 'b
 const small = { faceResolution: 64 };
 /** The three corners of each triangle, as places. */
 const sides = (a: GameArrays): Vector3[][] => Array.from({ length: a.index.length / 3 }, (_, t) => [0, 1, 2].map((k) => new Vector3().fromArray(a.position, a.index[t * 3 + k] * 3)));
+/** The same of a mesh by its name. */
+const faces = (o: { getObjectByName(n: string): unknown }, n: string): Vector3[][] => { const g = (o.getObjectByName(n) as Mesh).geometry, p = g.getAttribute('position').array, i = g.index!.array; return Array.from({ length: i.length / 3 }, (_, t) => [0, 1, 2].map((k) => new Vector3().fromArray(p, i[t * 3 + k] * 3))); };
 /** How long the edges of a triangle usually are, for one that a point of the surface is in; or what so much of the surface stays under. */
 function usual(list: Vector3[][], of = 0.5): number {
   const all = list.map(([a, b, c]) => [(a.distanceTo(b) + b.distanceTo(c) + c.distanceTo(a)) / 3, new Triangle(a, b, c).getArea()]).sort((x, y) => x[0] - y[0]);
@@ -127,12 +129,12 @@ describe('the faceted look', () => {
     expect(MUCH).toEqual([0, 0.5, 0.75, 1]), expect(PAINT_VERTEX).toContain('painted(');
   });
 
-  it('draws a person in triangles one sees: 6 to 10 cm on the clothes, 2 to 3 on the face, with no picture, no line and no gloss', () => {
+  it('draws a person in triangles one sees: 6 to 10 cm on the clothes and less in their folds, 2 to 3 on the face, with no picture, no line and no gloss', () => {
     const f = new Flexoid(faceted(LOOK), small), mesh = (n: string) => f.object.getObjectByName(n) as SkinnedMesh;
     const of = (n: string) => { const g = mesh(n).geometry, p = g.getAttribute('position').array, i = g.index!.array; return Array.from({ length: i.length / 3 }, (_, t) => [0, 1, 2].map((k) => new Vector3().fromArray(p, i[t * 3 + k] * 3))); };
-    expect(usual(of('top_main'))).toBeGreaterThan(0.05), expect(usual(of('top_main'))).toBeLessThan(0.065), expect(usual(of('top_main'), 0.9)).toBeLessThan(0.085);
-    // (a sash is of many as well, though it is made two columns broad)
-    expect(usual(of('top_sash'))).toBeGreaterThan(0.028), expect(usual(of('top_sash'), 0.9)).toBeLessThan(0.05);
+    expect(usual(of('top_main'))).toBeGreaterThan(0.045), expect(usual(of('top_main'))).toBeLessThan(0.065), expect(usual(of('top_main'), 0.9)).toBeLessThan(0.085);
+    // (a sash is of many as well, though it is made two columns broad: longer ones where its ends hang)
+    expect(usual(of('top_sash'))).toBeGreaterThan(0.028), expect(usual(of('top_sash'), 0.9)).toBeLessThan(0.065);
     const head = of('body_head').filter(([a]) => a.z > 0.04);
     expect(usual(head)).toBeGreaterThan(0.012), expect(usual(head)).toBeLessThan(0.03);
     f.object.traverse((o) => {
@@ -140,6 +142,39 @@ describe('the faceted look', () => {
       if (m) expect([m.map ?? null, m.normalMap ?? null, m.roughness, m.flatShading], o.name).toEqual([null, null, 1, true]);
     });
     f.dispose();
+  });
+
+  it('hangs cloth in folds: a robe below the belt, and a cape, whose lining stays behind it', () => {
+    const f = new Flexoid(faceted({ parts: { ...LOOK.parts, cape: 'classic' } }), small), n = new Vector3(), mid = new Vector3();
+    // by its surface: how much of it faces well off the way a smooth skirt would, and how much longer its triangles are down than across
+    const hung = (list: Vector3[][], about: (p: Vector3) => Vector3) => {
+      let off = 0, all = 0, down = 0, across = 0;
+      for (const [a, b, c] of list) {
+        const t = new Triangle(a, b, c), area = t.getArea(), out = about(t.getMidpoint(mid)), ys = [a.y, b.y, c.y], q = [a, b, c].map((p) => p.clone().sub(mid).setY(0));
+        all += area, down += area * (Math.max(...ys) - Math.min(...ys)), across += area * Math.max(q[0].distanceTo(q[1]), q[1].distanceTo(q[2]), q[2].distanceTo(q[0]));
+        if (Math.abs(t.getNormal(n).setY(0).normalize().dot(out)) < 0.9) off += area;
+      }
+      return { off: off / all, long: down / across };
+    };
+    const skirt = hung(faces(f.object, 'top_main').filter((t) => t.every((p) => p.y < 0.75)), (p) => p.clone().setY(0).normalize());
+    const main = faces(f.object, 'cape_main'), cape = hung(main.filter((t) => t.every((p) => p.y < 1)), () => new Vector3(0, 0, -1));
+    // (a smooth robe has 0.39 and 1.6, by its few soft pleats; a cape cut without its folds 0.46 and 1.3)
+    expect(skirt.off).toBeGreaterThan(0.55), expect(skirt.long).toBeGreaterThan(1.75);
+    expect(cape.off).toBeGreaterThan(0.54), expect(cape.long).toBeGreaterThan(2);
+    let lined = 0;
+    for (const [a, b, c] of faces(f.object, 'cape_lining')) {
+      const o = new Triangle(a, b, c).getMidpoint(new Vector3());
+      if (o.y > 1.2 || Math.abs(o.x) > 0.2) continue;
+      lined++;
+      expect(main.some(([p, q, r]) => new Ray(o, new Vector3(0, 0, -1)).intersectTriangle(p, q, r, false, n)), `the lining at ${o.toArray().map((x) => x.toFixed(2))}`).toBe(true);
+    }
+    expect(lined).toBeGreaterThan(100);
+    f.dispose();
+  });
+
+  it('makes a blade of a row of small triangles, light and dark by turns', () => {
+    const blade = faces(makeProp('greatsword', { surface: STYLES.faceted }), 'greatsword_blade');
+    expect(blade.length).toBeGreaterThan(150), expect(usual(blade)).toBeGreaterThan(0.03), expect(usual(blade, 0.9)).toBeLessThan(0.055);
   });
 
   it('leaves what is small as it is, and lets no shirt through the apron over it', () => {
@@ -182,7 +217,7 @@ describe('the faceted look', () => {
       expect(d.opaque.position.length / 3).toBeLessThan(1.12 * (d.opaque.index.length / 3));
     }
     // (no more of them at a level than any other look has, but in the crowd, where fewer would leave this one without a helmet)
-    [22000, 8000, 5000, 3500].forEach((most, lod) => expect(n[lod]).toBeLessThanOrEqual(most));
+    [25000, 8000, 5000, 3500].forEach((most, lod) => expect(n[lod]).toBeLessThanOrEqual(most));
     for (let i = 1; i < 4; i++) expect(n[i] / n[i - 1]).toBeLessThan(0.85);
     const again = unpackGame(packGame(all[2]));
     expect(again.faceted).toBe(true);
@@ -207,7 +242,7 @@ describe('the faceted look', () => {
     for (const t of pack.game.things!) sound(t.arrays, t.id);
     let sees = 0;
     makeProp('sword', { surface: STYLES.faceted }).traverse((o) => { if ((o as Mesh).isMesh) sees += (o as Mesh).geometry.index!.count / 3; });
-    expect(sees).toBeGreaterThan(20), expect(sees).toBeLessThan(400);
+    expect(sees).toBeGreaterThan(20), expect(sees).toBeLessThan(800);
     const f = new Flexoid(faceted(LOOK), small), glb = new Uint8Array((await exportGLB(f, { animations: 'none' })) as ArrayBuffer), json = JSON.parse(new TextDecoder().decode(glb.slice(20, 20 + new DataView(glb.buffer).getUint32(12, true))));
     expect(json.images ?? []).toEqual([]);
     for (const m of json.meshes) for (const p of m.primitives) expect(json.accessors[p.attributes.POSITION].count, m.name).toBe(json.accessors[p.indices].count);

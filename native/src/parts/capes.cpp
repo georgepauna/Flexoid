@@ -2,6 +2,7 @@
 
 #include "../core/math.h"
 #include "../core/prims.h"
+#include "folds.h"
 #include "worlds.h"
 
 namespace fx::parts {
@@ -134,19 +135,22 @@ Cloak cloak(Ctx& c, const Str& main, const Str& lining, const CloakSpec& s) {
   // worn cloaks fray upward from the hem: every column simply hangs shorter, so linings and fold lines follow
   const HemRag* rag = c.tears.hemRag(main, s.cols, 1);
   const double ragK = rag ? min(0.5, (rag->depth * 1.5) / lenFull) : 0;
-  const auto point = [=, &d](double a, double v, double inset) {
+  // (in the faceted look folds are of a hand's breadth, as a skirt's are, and the lining hangs further in: each of the two is cut for itself)
+  const double folds = s.folds * (c.facet ? 1.7 : 1), thick = c.facet ? 0.018 : 0.007;
+  /** Where the cloth is, and how light it is painted there (`folds.h`). */
+  const auto lies = [=, &d](double a, double v, double set) -> std::pair<Vec3, double> {
     const Vec3 from = top(a);
     const double len = (from.y - s.hemY) * (s.hemFn ? s.hemFn(a) : 1) * (rag ? 1 - ragK * rag->rag((a + 1) * PI) : 1);
     const double drop = len * v;
     const double y = from.y - drop;
-    const double f = clamp(drop / lenFull, 0, 1);
+    const double f = clamp(drop / lenFull, 0, 1), inset = set > 0.007 ? lerp(0.007, set, smoothstep(0, 0.15, drop)) : set;
     // gathered at the yoke, the folds open out and deepen towards the hem
-    const double ph = a * PI * s.folds + 0.5 * sin(a * 5.3 + 1.1);
+    const double ph = a * PI * folds + 0.5 * sin(a * 5.3 + 1.1);
     const double fold = s.foldDepth * (0.22 + 0.78 * smoothstep(0.0, 0.7, f));
     // folds break in a hard crease where the cloth turns back towards the body
     const double wave = lerp(0.5 - 0.5 * cos(ph), abs(sin(ph / 2)), 0.8);
     const double w = lerp(topW, hemW, pow(f, 1.35));
-    const double xh = w * (a - (0.05 / s.folds) * sin(ph) * (0.3 + 0.7 * f));
+    const double xh = w * (a - (0.05 / folds) * sin(ph) * (0.3 + 0.7 * f));
     const double zh = -(back(y) + gap) - s.lean * drop - fold * wave - 0.012 * f * (1 - a * a) - flare * max(0, d.hipY + 0.12 - y);
     // off the yoke the cloth turns from lying on the shoulders to hanging
     const double k = smoothstep(0, 0.14, drop);
@@ -154,25 +158,34 @@ Cloak cloak(Ctx& c, const Str& main, const Str& lining, const CloakSpec& s) {
     const double z = lerp(from.z, zh, k);
     Vec3 p(x, y, min(z, y > d.chestY ? bodyZ(x, y) - 0.0005 : 0) + inset);
     if (drop < 0.3) clear(p, inset != 0 ? -inset : 0);
-    return p;
+    return {p, folds::hollow(smoothstep(0, 0.5, f), inset != 0 ? 1 - wave : wave)};
   };
+  const auto point = [lies](double a, double v, double inset) { return lies(a, v, inset).first; };
   const auto [a0, a1] = s.span;
   const int cols = c.n(round((rag ? rag->cols : s.cols) * 1.5 * max(0.5, (a1 - a0) / 2)));
   const int rows = static_cast<int>(max(6, round(lenFull * 21 * c.detail)));
-  const double thick = 0.007;
   const auto bySkin = [&](const Vec3& p) { return skinOf(p.y); };
+  const auto hang = [&](const Str& channel, int R, int C, const auto& at, double way) {
+    Sink& sink = c.m(channel);
+    const int first = sink.count();
+    Doubles tones;
+    sheet(sink, R, C, [&](double u, double v, Vec3& out) { const auto [p, tone] = at(u, v); out = p, tones.push_back(tone); }, bySkin, Vec3(0, 0, way));
+    if (!c.facet) return;
+    sink.folds.push_back(first), sink.folds.push_back(sink.count());
+    for (size_t i = 0; i < tones.size(); i++) sink.tone(first + int(i), tones[i]);
+  };
   // outer face; its border column / row turns in to meet the lining
-  sheet(c.m(main), rows + 1, cols + 2, [&, a0 = a0, a1 = a1](double u, double v, Vec3& out) {
+  hang(main, rows + 1, cols + 2, [&, a0 = a0, a1 = a1](double u, double v) {
     const double j = round(u * (cols + 2));
     const double i = round(v * (rows + 1));
     const bool lip = j == 0 || j == cols + 2 || i == rows + 1;
     const double a = lerp(a0, a1, clamp((j - 1) / cols, 0, 1));
-    out = point(a, min(1, i / rows), lip ? thick : 0);
-  }, bySkin, Vec3(0, 0, -1));
-  sheet(c.m(lining), static_cast<int>(max(4, round(rows * 0.5))), cols, [&, a0 = a0, a1 = a1](double u, double v, Vec3& out) { out = point(lerp(a0, a1, u), v, thick); }, bySkin, Vec3(0, 0, 1));
+    return lies(a, min(1, i / rows), lip ? thick : 0);
+  }, -1);
+  hang(lining, static_cast<int>(max(4, round(rows * 0.5))), cols, [&, a0 = a0, a1 = a1](double u, double v) { return lies(lerp(a0, a1, u), v, thick); }, 1);
   if (!s.ink.empty()) {
     // a pen stroke down every crease, heavy below the shoulders and tapering to nothing above the hem
-    const auto phase = [&](double a) { return a * PI * s.folds + 0.5 * sin(a * 5.3 + 1.1); };
+    const auto phase = [&](double a) { return a * PI * folds + 0.5 * sin(a * 5.3 + 1.1); };
     int n = 0;
     for (int i = 1; i < 400; i++) {
       const double b0 = -1 + (2.0 * (i - 1)) / 400;
@@ -602,7 +615,7 @@ void bring() {
         }, hang, [&](const Vec3& p) { return inward ? Vec3(centre.x - p.x, (centre.y - p.y) * 0.3, centre.z - p.z) : Vec3(p.x - centre.x, (p.y - centre.y) * 0.3, p.z - centre.z); }, true);
       };
       grid("main", 0, 11, false);
-      grid("lining", 0.007, 9, true);
+      grid("lining", c.facet ? 0.014 : 0.007, 9, true);
       // rolled hem around the face
       List<Vec3> rim;
       const int N = 22;

@@ -114,3 +114,12 @@ Added the same day, after the pictures at eaf2824, by the session that watches t
   the paintings' number for grain is not asked for, since part of it is the tooth of the paper, and no filter is laid over the picture.
 - By day facets of cloth and leather are plainly lighter or darker than their neighbours. Lightness carries the difference.
 - A sash has the cut and the tone of the robe it is on.
+
+Added the same day, after the pictures at b8280b6, by the same session:
+
+- **Cloth that hangs hangs in folds**, from where it is held down to its hem: skirts, robes below the waist, wide sleeves from the elbow, the tails of a coat. In shape where
+  that is cheap, else in tone alone. A fold is 6 to 10 cm broad, light on the flank towards the fire and dark on the other. In a fold triangles are smallest, 2 to 4 cm, and long the way it runs.
+- **Less chance**: a triangle of cloth has from about 0.7 to 1.45 times its colour, one of leather a little more either way. By day it is not to go flat for that.
+- **What is not cloth follows the same rule: size, step, paint.** A blade is a row of small triangles, light and dark by turns; hair is many small pointed ones; so are
+  boots, belts, buckles and straps. A face by day has triangles of 2 to 3 cm whose steps are gentler than those of cloth.
+- Eyes that glow are amber, and light the lids a little.

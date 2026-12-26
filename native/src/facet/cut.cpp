@@ -14,6 +14,8 @@ constexpr double SPREAD = 0.8, HANGS = 0.55;
 constexpr double TURN = 0.25;
 /** How far a corner may leave the planes it lies in while it is put in the middle of its neighbours: a share of the length wanted. */
 constexpr double EVEN = 0.05;
+/** In a fold a length along it counts for so little of itself (the square of it, taken from 1): 2.2 times as long is as good as even. */
+constexpr double STRETCH = 0.79;
 /** Corners nearer each other than such a share of the length wanted are as good as one. */
 constexpr double CRUMB = 0.12;
 /** A triangle goes at least so far with the smooth surface it stands for (a cosine); of a figure further off, by so much less. */
@@ -22,7 +24,7 @@ constexpr double FACES = 0.3;
 /** The corners of a mesh while it is cut, and what is kept of each. */
 struct Work {
   Floats pos;
-  const Floats &size, &give, &slim, &sw;
+  const Floats &size, &give, &slim, &sw, &runs;
   const List<uint16_t>& si;
   const List<uint8_t>&pin, &hangs;
   Floats N;
@@ -74,7 +76,10 @@ struct Work {
   }
   double far(int a, int b) const {
     const double x = P(a, 0) - P(b, 0), y = P(a, 1) - P(b, 1), z = P(a, 2) - P(b, 2);
-    return sqrt(x * x + y * y + z * z);
+    if (runs.empty()) return sqrt(x * x + y * y + z * z);
+    const auto run = [&](int q) { return double(runs[size_t(a) * 3 + q]) + runs[size_t(b) * 3 + q]; };
+    const double s = (x * run(0) + y * run(1) + z * run(2)) / 2;
+    return sqrt(x * x + y * y + z * z - STRETCH * s * s);
   }
   /** How differently two corners hang on the bones, 0 to 2. */
   double spread(int a, int b) const {
@@ -184,7 +189,7 @@ double chance(double x, double y, double z, double n) {
 }
 
 Pieces cut(const Cut& m) {
-  Work w{.pos = m.pos, .size = m.size, .give = m.give, .slim = m.slim, .sw = m.sw, .si = m.si, .pin = m.pin, .hangs = m.hangs, .N = m.nor};
+  Work w{.pos = m.pos, .size = m.size, .give = m.give, .slim = m.slim, .sw = m.sw, .runs = m.runs, .si = m.si, .pin = m.pin, .hangs = m.hangs, .N = m.nor};
   Floats& pos = w.pos;
   const int nv = int(pos.size() / 3), parts = m.parts;
   Floats &N = w.N, &size = m.size, &give = m.give;

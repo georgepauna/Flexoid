@@ -3,6 +3,7 @@ import { BONE_COUNT, BONE_INDEX, Skin } from '../core/bones';
 import { sweep } from '../core/builder';
 import { angDiff, clamp, DEG, hash, lerp, noise1, smoothstep, hyp } from '../core/math';
 import { ball, facing, lathe, sheet, xf } from '../core/prims';
+import { hollow } from './folds';
 import { Ctx, registerPart } from './types';
 import { BACK, FRONT, INK, near, topLayer } from './util';
 import { filed } from './worlds';
@@ -198,19 +199,23 @@ export function cloak(c: Ctx, main: string, lining: string, s: CloakSpec): Cloak
   // worn cloaks fray upward from the hem: every column simply hangs shorter, so linings and fold lines follow
   const rag = c.tears.hemRag(main, s.cols ?? 26, 1);
   const ragK = rag ? Math.min(0.5, (rag.depth * 1.5) / lenFull) : 0;
-  const point = (a: number, v: number, inset: number, out: Vector3): Vector3 => {
+  // (in the faceted look folds are of a hand's breadth, as a skirt's are, and the lining hangs further in: each of the two is cut for itself)
+  const folds = s.folds * (c.facet ? 1.7 : 1), thick = c.facet ? 0.018 : 0.007;
+  let tone = 1;
+  const point = (a: number, v: number, set: number, out: Vector3): Vector3 => {
     top(a, _a);
     const len = (_a.y - s.hemY) * (s.hemFn ? s.hemFn(a) : 1) * (rag ? 1 - ragK * rag.rag((a + 1) * Math.PI) : 1);
     const drop = len * v;
     const y = _a.y - drop;
-    const f = clamp(drop / lenFull, 0, 1);
+    const f = clamp(drop / lenFull, 0, 1), inset = set > 0.007 ? lerp(0.007, set, smoothstep(0, 0.15, drop)) : set;
     // gathered at the yoke, the folds open out and deepen towards the hem
-    const ph = a * Math.PI * s.folds + 0.5 * Math.sin(a * 5.3 + 1.1);
+    const ph = a * Math.PI * folds + 0.5 * Math.sin(a * 5.3 + 1.1);
     const fold = s.foldDepth * (0.22 + 0.78 * smoothstep(0.0, 0.7, f));
     // folds break in a hard crease where the cloth turns back towards the body
     const wave = lerp(0.5 - 0.5 * Math.cos(ph), Math.abs(Math.sin(ph / 2)), 0.8);
+    tone = hollow(smoothstep(0, 0.5, f), inset ? 1 - wave : wave);
     const w = lerp(topW, hemW, Math.pow(f, 1.35));
-    const xh = w * (a - (0.05 / s.folds) * Math.sin(ph) * (0.3 + 0.7 * f));
+    const xh = w * (a - (0.05 / folds) * Math.sin(ph) * (0.3 + 0.7 * f));
     const zh = -(back(y) + gap) - s.lean * drop - fold * wave - 0.012 * f * (1 - a * a) - flare * Math.max(0, d.hipY + 0.12 - y);
     // off the yoke the cloth turns from lying on the shoulders to hanging
     const k = smoothstep(0, 0.14, drop);
@@ -223,11 +228,17 @@ export function cloak(c: Ctx, main: string, lining: string, s: CloakSpec): Cloak
   const [a0, a1] = s.span ?? [-1, 1];
   const cols = c.n(Math.round((rag ? rag.cols : (s.cols ?? 26)) * 1.5 * Math.max(0.5, (a1 - a0) / 2)));
   const rows = Math.max(6, Math.round(lenFull * 21 * c.detail));
-  const thick = 0.007;
   const bySkin = (p: Vector3) => skinOf(p.y);
+  const hang = (channel: string, R: number, C: number, at: (u: number, v: number, out: Vector3) => void, way: number): void => {
+    const sink = c.m(channel), first = sink.count, tones: number[] = [];
+    sheet(sink, R, C, (u, v, out) => { at(u, v, out); tones.push(tone); }, bySkin, new Vector3(0, 0, way));
+    if (!c.facet) return;
+    sink.folds.push(first, sink.count);
+    tones.forEach((k, i) => (sink.tones[first + i] = k));
+  };
   // outer face; its border column / row turns in to meet the lining
-  sheet(
-    c.m(main),
+  hang(
+    main,
     rows + 1,
     cols + 2,
     (u, v, out) => {
@@ -237,13 +248,12 @@ export function cloak(c: Ctx, main: string, lining: string, s: CloakSpec): Cloak
       const a = lerp(a0, a1, clamp((j - 1) / cols, 0, 1));
       point(a, Math.min(1, i / rows), lip ? thick : 0, out);
     },
-    bySkin,
-    new Vector3(0, 0, -1),
+    -1,
   );
-  sheet(c.m(lining), Math.max(4, Math.round(rows * 0.5)), cols, (u, v, out) => point(lerp(a0, a1, u), v, thick, out), bySkin, new Vector3(0, 0, 1));
+  hang(lining, Math.max(4, Math.round(rows * 0.5)), cols, (u, v, out) => point(lerp(a0, a1, u), v, thick, out), 1);
   if (s.ink) {
     // a pen stroke down every crease, heavy below the shoulders and tapering to nothing above the hem
-    const phase = (a: number) => a * Math.PI * s.folds + 0.5 * Math.sin(a * 5.3 + 1.1);
+    const phase = (a: number) => a * Math.PI * folds + 0.5 * Math.sin(a * 5.3 + 1.1);
     let n = 0;
     for (let i = 1; i < 400; i++) {
       const b0 = -1 + (2 * (i - 1)) / 400;
@@ -687,7 +697,7 @@ registerPart({
         true,
       );
     grid('main', 0, rows, false);
-    grid('lining', 0.007, 9, true);
+    grid('lining', c.facet ? 0.014 : 0.007, 9, true);
     // rolled hem around the face
     const rim: Vector3[] = [];
     const N = 22;

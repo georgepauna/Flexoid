@@ -301,7 +301,7 @@ Nothing has to be done for it: the part is drawn as for a real style and cut dow
 
 - **A channel of its own for what is to be told apart.** Material is told by colour alone, so a strap in the coat's own channel is lost.
 - **7 mm across at the least** for what should be seen: a thinner line, a stitch, a cord goes. A stud or a buckle stays as a few triangles.
-- **Forms, not lines.** A fold that is only drawn with the pen is gone; one that is in the mesh (`pleats`, `bloom`) is a row of planes.
+- **Forms, not lines.** A fold that is only drawn with the pen is gone; one that is in the mesh (`bloom`, a bulge) is a row of planes. A `skirt`, a wide sleeve and a `cloak` fall in folds of their own there (`folds.ts`), whatever `pleats` says, but for the knife pleats of a kilt (`sharp`, more than 12) and what is `stiff`: a part that hangs cloth in another way pushes its corners into `sink.folds` and paints its hollows with `hollow`.
 - `c.facet` is there for a part whose form is wrong in it, as `robe` and the bun have it: change how wide or how deep something is, not what it is.
 
 Look at it on a sheet with `"style": "faceted"`.

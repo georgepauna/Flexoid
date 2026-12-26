@@ -37,6 +37,8 @@ export class Sink {
   combed = false;
   /** Vertex ranges (start, end) of cloth that hangs free of the body and so hides nothing for good: skirts, cloaks. */
   loose: number[] = [];
+  /** Those that hang in folds down their rows (only in the faceted look): first corner and the one past the last, by turns. */
+  folds: number[] = [];
   /** Vertex ranges (start, end) that are out of sight at rest and come to light when a face shape moves what is before them (the teeth): a build with a face keeps them. */
   shown: number[] = [];
   /** Lines as in `forms`, that only a build whose face moves has a use for: the edges of the lips and of the teeth. */
