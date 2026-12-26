@@ -116,7 +116,7 @@ At `medium` today's look does not get level 0 however near somebody is, for the 
 They are the same as at the commit this branch started from. The fingerprints of props, animals, people by chance and parts,
 and the digest of whole figures, have been compared and not one line differs (3,087 lines). The C++ library was compared with Node area by area
 (`npm run native`): every area says the same, but for `deep` (every garment in every state, the longest), which is still running.
-The type checker is clean and `tests/facet.test.ts` passes; the whole test suite is running and has not come to its end yet.
+The type checker is clean and the whole test suite passes (59 files, 1,096 tests).
 
 ## Known weak spots
 
