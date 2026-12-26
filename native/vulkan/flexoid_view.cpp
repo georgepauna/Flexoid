@@ -170,6 +170,8 @@ struct View::Inside {
     ownLayout = g.layout(bs), picturesLayout = g.layout(picturesBound);
     own.resize(slots), fresh.resize(slots), ownPool = g.sets(ownLayout, bs, slots, own.data());
     if (o.surface) {
+      // (a header of theirs that lists fewer fills the first of the places, each with another's shader)
+      if (!o.surface->lineInk.bytes) throw flex::Refused("the shaders with a surface were made for an older view: make them again with shaders.mjs --surface");
       if (o.surfaceBytes % 16 || o.surfaceBytes > ROOM) throw flex::Refused("a block of what is worn has a multiple of 16 bytes, and at most 16384");
       const std::vector<Gpu::Bound> ws{{0, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT}, {1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, VK_SHADER_STAGE_FRAGMENT_BIT}, {2, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_SHADER_STAGE_VERTEX_BIT}};
       wornLayout = g.layout(ws), wornSets.resize(slots), wornPool = g.sets(wornLayout, ws, slots, wornSets.data());
