@@ -1,6 +1,7 @@
-import { AnimationClip, Bone, Box3, BufferAttribute, BufferGeometry, DataTexture, Matrix4, Mesh, MeshStandardMaterial, Object3D, PixelFormat, Quaternion, Skeleton, SkinnedMesh, Texture, Vector3 } from 'three';
+import { AnimationClip, Bone, Box3, BufferAttribute, BufferGeometry, DataTexture, Material, Matrix4, Mesh, MeshStandardMaterial, Object3D, PixelFormat, Quaternion, Skeleton, SkinnedMesh, Texture, Vector3 } from 'three';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { BONE_NAMES, BONE_PARENT, CLOTH_BONES, HANG_BONES, HELPER_BONES, LAP_BONES, TURN_BONES } from './core/bones';
+import { facetForFile } from './facet/file';
 import { Flexoid } from './Flexoid';
 import { ClipName } from './anim/clips';
 import { firstOf } from './game/lend';
@@ -518,6 +519,16 @@ export async function exportGLTF(flexoid: Flexoid, options: ExportOptions = {}):
     if (!own || firstOf(mesh) === own) return;
     mesh.material = firstOf(mesh);
     swaps.push(() => void (mesh.material = own));
+  });
+  // a faceted figure's triangles say what they are to this library's own shader: in a file each has it on all its corners
+  const plain = new Map<Material, MeshStandardMaterial>();
+  root.traverse((o) => {
+    const mesh = o as Mesh, { geometry, material } = mesh, as = mesh.isMesh && mesh.visible ? facetForFile(geometry, material as Material) : null;
+    if (!as) return;
+    const one = plain.get(material as Material) ?? as.material;
+    plain.set(material as Material, one);
+    (mesh.geometry = as.geometry), (mesh.material = one);
+    swaps.push(() => ((mesh.geometry = geometry), (mesh.material = material), as.geometry.dispose()));
   });
   const skinned = root.children.filter((o) => (o as SkinnedMesh).isSkinnedMesh && o.visible) as SkinnedMesh[];
   // what only this library's own shaders read stays out of a file, and hairs on a sheet get a place on the hair's tile

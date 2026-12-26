@@ -1248,7 +1248,7 @@ export class Flexoid extends Figure<ClipName> {
     if (px !== this.faceSize && !this.game) {
       this.faceSize = px;
       const m = this.findMaterial('body_head');
-      if (m) this.paintFace(m, 'head');
+      if (m && !this.faceted) this.paintFace(m, 'head');
     }
     return this;
   }
@@ -1260,7 +1260,7 @@ export class Flexoid extends Figure<ClipName> {
    */
   refineFace(px = 1024, budget = 8): Later<boolean> {
     const grid = this.headGrid;
-    if (!grid || this.game) return atOnce(false);
+    if (!grid || this.game || this.faceted) return atOnce(false);
     const colors = this.faceColors();
     const job = faceTexturesSliced(grid, colors, this.face, px);
     const ticket = ++this.faceTicket;
@@ -1287,7 +1287,8 @@ export class Flexoid extends Figure<ClipName> {
   }
 
   private refreshColors(): this {
-    if (this.game) return this.rebuild();
+    // (a faceted face is painted triangle by triangle, as it is cut)
+    if (this.game || this.faceted) return this.rebuild();
     for (const key of this.meshes.keys()) this.recolor(key);
     return this;
   }

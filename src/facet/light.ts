@@ -1,4 +1,4 @@
-import { type MeshStandardMaterial, ShaderChunk } from 'three';
+import { type Material, type MeshStandardMaterial, ShaderChunk } from 'three';
 
 /**
  * Colours lie nearer each other here than as they are chosen, as paint on one canvas does: each has so much of its own
@@ -25,8 +25,11 @@ export const ungreyed = (r: number, g: number, b: number): [number, number, numb
  * (A few lines put into three's own shader, as in `cel.ts`: a file has the plain material.) `told`: the mesh is that of
  * a game build, whose colours are as they are drawn and stand on one corner of each triangle.
  */
+/** Which materials take the light so: `told` on the mesh of a game build, and `own` on one whose triangles have corners of their own. */
+export const facetLitOf = new WeakMap<Material, 'told' | 'own'>();
 export function facetLit<T extends MeshStandardMaterial>(m: T, told = false): T {
   m.flatShading = true;
+  facetLitOf.set(m, told ? 'told' : 'own');
   m.onBeforeCompile = (s) => {
     const flat = (code: string, chunk: 'color_pars_vertex' | 'color_pars_fragment') => (told ? code.replace(`#include <${chunk}>`, ShaderChunk[chunk].replaceAll('varying', 'flat varying')) : code);
     s.vertexShader = flat(s.vertexShader, 'color_pars_vertex'), s.fragmentShader = flat(s.fragmentShader, 'color_pars_fragment');

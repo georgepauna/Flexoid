@@ -397,6 +397,14 @@ export function facetGeometry(f: Facets): BufferGeometry {
       return b;
     });
     g.morphTargetsRelative = true;
+    // (what a shape does to the skin's colour, as much on all of a triangle)
+    const hues = from.morphAttributes.color as BufferAttribute[] | undefined;
+    if (hues)
+      g.morphAttributes.color = shapes.map((m) => {
+        const h = hues.find((x) => x.name === m.name)?.array, out = new Float32Array(n * 3);
+        if (h) for (let i = 0; i < n; i++) for (let q = 0; q < 3; q++) { const t = i - (i % 3); out[i * 3 + q] = ((h[f.tri[t] * 3 + q] + h[f.tri[t + 1] * 3 + q] + h[f.tri[t + 2] * 3 + q]) / 3) * f.tone[t + q]; }
+        return Object.assign(new BufferAttribute(out, 3), { name: m.name });
+      });
   }
   g.setIndex(new BufferAttribute(Uint16Array.from({ length: n }, (_, i) => i), 1));
   return g;
