@@ -88,8 +88,8 @@ Floats running(const GamePiece& p, int count, const List<int>& made) {
   for (size_t k = 0, at = count - made.size(); k < made.size(); k++, at++) for (int q = 0; q < 3; q++) out[at * 3 + q] = out[size_t(made[k]) * 3 + q];
   return out;
 }
-/** A grid of a piece: its first corner, how many it has, and how broad it is, across its narrow way and its long one. */
-struct Way { int base, n; double narrow, most; };
+/** A grid of a piece: its first corner, how many it has, and how broad it is, across its narrow way and its long one; and whether that is down its rows, as a sash's end hangs and a hem does not. */
+struct Way { int base, n; double narrow, most; bool down; };
 List<Way> grids(const GamePiece& p) {
   const List<int>& g = p.sink->grids;
   const Floats& pos = p.geometry->position;
@@ -109,7 +109,7 @@ List<Way> grids(const GamePiece& p) {
       return wide;
     };
     const double wide = across(R, C, C, 1), long_ = across(C, R, 1, C);
-    out.push_back({base, R * C, min(wide, long_), max(wide, long_)});
+    out.push_back({base, R * C, min(wide, long_), max(wide, long_), long_ > wide});
   }
   return out;
 }
@@ -382,7 +382,8 @@ List<Facets> facets(const List<const GamePiece*>& pieces, double K, const FacetF
   }
   // what is a thing of its own: every grid, with how broad it is across its narrow way
   int pieceId = 1;
-  game::PieceSet lines, dots;
+  game::PieceSet lines, dots, bands;
+  List<int> strokes;
   List<Str> kins;
   List<Floats> breadth;
   List<CoverMesh> meshes;
@@ -395,12 +396,13 @@ List<Facets> facets(const List<const GamePiece*>& pieces, double K, const FacetF
     Floats& broad = breadth.emplace_back(nv, 1.0f);
     List<int> piece(nv, pieceId++);
     const List<int>& g = p->sink->grids;
-    for (const auto& [base, n, narrow, most] : ways[i]) {
+    for (const auto& [base, n, narrow, most, down] : ways[i]) {
       const int id = pieceId++;
       std::fill(piece.begin() + base, piece.begin() + base + n, id), std::fill(broad.begin() + base, broad.begin() + base + n, float(narrow));
       if (most < 0.03 * K) dots.insert(id);
+      if (!down) bands.insert(id);
       // (a line drawn on something, and what is no bigger than a grain of rice; a ring in an ear is thin, and hangs)
-      if (!startsWith(p->key, "ears_") && narrow < (coarse > 1 && p->key != "body_brow" ? 0.0105 * coarse : 0.007) * K) lines.insert(id);
+      if (!startsWith(p->key, "ears_") && narrow < (coarse > 1 && p->key != "body_brow" ? 0.0105 * coarse : 0.007) * K) { lines.insert(id); if (p->drawn) strokes.push_back(id); }
     }
     const Doubles& small = p->sink->small;
     for (size_t k = 0; k < small.size(); k += 2) if (small[k + 1] < opts.smallest) lines.insert(piece[g[size_t(small[k]) * 3]]);
@@ -418,7 +420,8 @@ List<Facets> facets(const List<const GamePiece*>& pieces, double K, const FacetF
     skin = {s.r, s.g, s.b}, lip = {m.r, m.g, m.b};
   }
   Field field(meshes, 0.0225 * K);
-  const game::PieceSet fine = lyingOn(field, meshes, lines, 0.006 * K);
+  game::PieceSet fine = lyingOn(field, meshes, lines, 0.006 * K);
+  for (const int id : strokes) fine.insert(id);
   const game::CoverResult covered = findCovered(field, meshes, 0.03 * K, {0.01 * K, 0.035 * K}, fine, 0.06 * K);
 
   // (brows and lashes lie on the skin, which stays as it is under them)
@@ -591,9 +594,9 @@ List<Facets> facets(const List<const GamePiece*>& pieces, double K, const FacetF
       // (what goes in under another surface goes in steeply: two that part at a glance would cross in shreds)
       if (below[v]) d = min(d, 0) - min(tuck, (clad[v] ? 0.3 : 0.15) * b);
       else if (rough != 0) d += min(rough, 0.06 * b) * noise(pos[v * 3] / K, pos[v * 3 + 1] / K, pos[v * 3 + 2] / K, 0.05, 7);
-      // (cloth that hangs on cloth that hangs: the two swing, and no two flat sides of theirs swing quite alike)
+      // (cloth that hangs on cloth that hangs: the two swing, and no two flat sides of theirs swing quite alike. A hem's band goes with its skirt)
       const int on = covered.under[i].tri[size_t(v) * TOUCH];
-      if (m.loose[v] && on >= 0 && field.free[on / 4]) d += 0.016 * K;
+      if (m.loose[v] && on >= 0 && field.free[on / 4]) d += (bands.count(m.piece[v]) ? 0.007 : 0.016) * K;
       for (int q = 0; q < 3; q++) f.pos[v * 3 + q] = float(f.pos[v * 3 + q] + nor[v * 3 + q] * d);
     }
 
@@ -604,7 +607,7 @@ List<Facets> facets(const List<const GamePiece*>& pieces, double K, const FacetF
     // (eyes that glow light the lids)
     V3 iris{0, 0, 0};
     if (face) { const Color ink(who->eyes); iris = {ink.r, ink.g, ink.b}; }
-    const double halo = face ? 0.4 * glowing(iris) : 0;
+    const double halo = face ? 0.26 * glowing(iris) : 0;
     for (size_t t = 0; t < tri.size(); t += 3) {
       const int a = tri[t], b = tri[t + 1], c = tri[t + 2];
       const auto mid = [&](int q) { return (double(pos[a * 3 + q]) + pos[b * 3 + q] + pos[c * 3 + q]) / K; };

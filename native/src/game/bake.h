@@ -36,6 +36,8 @@ struct GamePiece {
   std::shared_ptr<const Sink> sink;
   /** Drawn seams and folds: lines too fine for this build, left out. */
   bool ink = false;
+  /** Drawn seams and folds in a colour of their own: the faceted look leaves out what is thin of them. */
+  bool drawn = false;
   /**
    * A piece of a kept thing that is out as an object of its own, by its carry point: stiff, in the thing's
    * own frame. Baked beside the figure on its atlas, to a budget of its own, into a mesh of its own.

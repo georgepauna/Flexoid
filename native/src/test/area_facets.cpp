@@ -73,6 +73,12 @@ List<Job> area_facets() {
     if (i < 2 || lod == i % 4) out.push_back(job(Str("game ") + WHO[i] + " " + std::to_string(lod), [=](Notes& to) { build(to, *made(WHO[i], {.lod = lod, .face = (lod + i) % 3 > 0})); }));
   out.push_back(job("game arms", [](Notes& to) { build(to, *made("Outlaw", {.only = "arms"})); }));
   out.push_back(job("game few", [](Notes& to) { build(to, *made("Knight", {.lod = 1, .triangles = 3000, .bones = "few", .face = true, .thing = 200})); }));
+  // (lines drawn in a colour or by a name of their own are left out, the eyes of a mask are not)
+  out.push_back(job("game lines", [](Notes& to) {
+    FlexoidConfig c;
+    c.style = Str("faceted"), c.parts = {{"top", "pleatedgown"}, {"bottom", "shellpants"}, {"mask", "jackalmask"}, {"hat", "woundcap"}};
+    build(to, *gameBuild(c, {.lod = 0}, true));
+  }));
   out.push_back(job("game coloured", [](Notes& to) {
     const auto d = made("Goth", {.lod = 2, .channels = true});
     build(to, *d);

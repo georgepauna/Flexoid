@@ -170,6 +170,8 @@ void shoulderCaps(Ctx& c, Str channel, const Of<double(double ax)>& offset, cons
 
 /** The channel that carries a garment's drawn seams and fold lines. */
 inline const ChannelDef INK{.label = "Seams & folds", .color = "#1b1613", .kind = "felt"};
+/** Lines drawn on a garment, whatever their colour is: seams, pleats, stitches, and not the slits or holes that have the ink's black. */
+bool drawnLine(const Str& channel, const Str& label);
 /** The channel of a part whose cloth its inked lines run in: the first that is no ink. */
 Opt<Str> clothUnder(const PartDef& def);
 

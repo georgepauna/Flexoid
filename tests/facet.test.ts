@@ -177,6 +177,12 @@ describe('the faceted look', () => {
     expect(blade.length).toBeGreaterThan(150), expect(usual(blade)).toBeGreaterThan(0.03), expect(usual(blade, 0.9)).toBeLessThan(0.055);
   });
 
+  it('leaves out the lines drawn on a garment, whatever their colour, and not the eyes or the slits that are as black', () => {
+    const has = (parts: FlexoidConfig['parts']) => { const f = new Flexoid(faceted({ parts }), small), on = ['top_ink', 'bottom_ink', 'mask_ink', 'hat_ink'].filter((n) => f.object.getObjectByName(n)); f.dispose(); return on; };
+    expect(has({ top: 'pleatedgown', mask: 'jackalmask' })).toEqual(['mask_ink']);
+    expect(has({ top: 'shelltop', bottom: 'shellpants', hat: 'greathelm' })).toEqual(['hat_ink']);
+  });
+
   it('leaves what is small as it is, and lets no shirt through the apron over it', () => {
     const area = (f: Flexoid, n: string) => { const g = (f.object.getObjectByName(n) as SkinnedMesh).geometry, p = g.getAttribute('position').array, i = g.index!.array; let s = 0; for (let t = 0; t < i.length; t += 3) s += new Triangle(...([0, 1, 2].map((k) => new Vector3().fromArray(p, i[t + k] * 3)) as [Vector3, Vector3, Vector3])).getArea(); return s; };
     // a dog sewn on a skirt, its lead, a buckle, the plaques of a belt: cut, they are nearly as big as they were made

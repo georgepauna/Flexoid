@@ -568,7 +568,7 @@ class Flexoid : public Figure {
   int wearLevel(std::string_view slot, const PartSelection& sel) const;
   bool flips(const parts::PartDef& def, const PartSelection& sel) const;
   List<ThingPiece> thingPieces(const CarryId& id, const Str& slot);
-  List<Str> commit(const Str& owner, MeshBuilder& b, List<Str>& seen, const MaterialOf& material, int wear = 0, double seed = 0, List<game::GamePiece>* pieces = nullptr, const Fn<bool(const Str& channel)>& ink = {});
+  List<Str> commit(const Str& owner, MeshBuilder& b, List<Str>& seen, const MaterialOf& material, int wear = 0, double seed = 0, List<game::GamePiece>* pieces = nullptr, const parts::PartDef* def = nullptr);
   void skyOver();
   void layFace(const FindMeshes& of = {});
   ClipPtr ownClip(const Str& name, bool mirror) const;

@@ -92,9 +92,9 @@ function running(p: GamePiece, count: number, made: ArrayLike<number>): Float32A
   for (let k = 0, at = count - made.length; k < made.length; k++, at++) for (let q = 0; q < 3; q++) out[at * 3 + q] = out[made[k] * 3 + q];
   return out;
 }
-/** Every grid of a piece: its first corner, how many it has, and how broad it is, across its narrow way and its long one. */
-function grids(p: GamePiece): [number, number, number, number][] {
-  const g = p.sink.grids, pos = p.geometry.getAttribute('position').array, out: [number, number, number, number][] = [];
+/** Every grid of a piece: its first corner, how many it has, and how broad it is, across its narrow way and its long one; and whether that is down its rows, as a sash's end hangs and a hem does not. */
+function grids(p: GamePiece): [number, number, number, number, boolean][] {
+  const g = p.sink.grids, pos = p.geometry.getAttribute('position').array, out: [number, number, number, number, boolean][] = [];
   for (let k = 0; k < g.length; k += 3) {
     const base = g[k], R = g[k + 1], C = g[k + 2];
     const across = (n: number, m: number, a: number, b: number): number => {
@@ -112,7 +112,7 @@ function grids(p: GamePiece): [number, number, number, number][] {
       return wide;
     };
     const wide = across(R, C, C, 1), long = across(C, R, 1, C);
-    out.push([base, R * C, Math.min(wide, long), Math.max(wide, long)]);
+    out.push([base, R * C, Math.min(wide, long), Math.max(wide, long), long > wide]);
   }
   return out;
 }
@@ -150,16 +150,17 @@ export function facets(pieces: GamePiece[], K: number, who: FacetFace | null = n
   const arr = (p: GamePiece, name: string) => dense[used.indexOf(p)].geometry.getAttribute(name).array as ArrayLike<number>;
   // what is a thing of its own: every grid, with how broad it is across its narrow way
   let pieceId = 1;
-  const lines = new Set<number>(), dots = new Set<number>(), kins: string[] = [];
+  const lines = new Set<number>(), strokes: number[] = [], dots = new Set<number>(), bands = new Set<number>(), kins: string[] = [];
   const breadth = used.map((p) => new Float32Array(arr(p, 'position').length / 3).fill(1));
   const meshes: CoverMesh[] = used.map((p, i) => {
     const pos = arr(p, 'position'), nv = pos.length / 3, piece = new Int32Array(nv).fill(pieceId++), g = p.sink.grids;
-    for (const [base, n, narrow, long] of ways[i]) {
+    for (const [base, n, narrow, long, down] of ways[i]) {
       const id = pieceId++;
       piece.fill(id, base, base + n), breadth[i].fill(narrow, base, base + n);
       if (long < 0.03 * K) dots.add(id);
+      if (!down) bands.add(id);
       // (a line drawn on something, and what is no bigger than a grain of rice; a ring in an ear is thin, and hangs)
-      if (!p.key.startsWith('ears_') && narrow < (coarse > 1 && p.key !== 'body_brow' ? 0.0105 * coarse : 0.007) * K) lines.add(id);
+      if (!p.key.startsWith('ears_') && narrow < (coarse > 1 && p.key !== 'body_brow' ? 0.0105 * coarse : 0.007) * K) lines.add(id), p.drawn && strokes.push(id);
     }
     for (let k = 0; k < p.sink.small.length; k += 2) if (p.sink.small[k + 1] < smallest) lines.add(piece[g[p.sink.small[k] * 3]]);
     const loose = new Uint8Array(nv);
@@ -172,6 +173,7 @@ export function facets(pieces: GamePiece[], K: number, who: FacetFace | null = n
   const skin = who ? new Color(who.skin).toArray() : [1, 1, 1], lip = who ? new Color(who.mouth).toArray() : skin;
   const field = new Field(meshes, 0.0225 * K);
   const fine = lyingOn(field, meshes, lines, 0.006 * K);
+  for (const id of strokes) fine.add(id);
   const covered = findCovered(field, meshes, 0.03 * K, [0.01 * K, 0.035 * K], fine, 0.06 * K);
 
   // (brows and lashes lie on the skin, which stays as it is under them)
@@ -289,15 +291,15 @@ export function facets(pieces: GamePiece[], K: number, who: FacetFace | null = n
       if (below[v]) d = Math.min(d, 0) - Math.min(tuck, (clad[v] ? 0.3 : 0.15) * b);
       else if (rough) d += Math.min(rough, 0.06 * b) * noise(pos[v * 3] / K, pos[v * 3 + 1] / K, pos[v * 3 + 2] / K, 0.05, 7);
       const on = covered.under[i].tri[v * TOUCH];
-      // (cloth that hangs on cloth that hangs: the two swing, and no two flat sides of theirs swing quite alike)
-      if (m.loose![v] && on >= 0 && field.free[on / 4]) d += 0.016 * K;
+      // (cloth that hangs on cloth that hangs: the two swing, and no two flat sides of theirs swing quite alike. A hem's band goes with its skirt)
+      if (m.loose![v] && on >= 0 && field.free[on / 4]) d += (bands.has(m.piece[v]) ? 0.007 : 0.016) * K;
       for (let q = 0; q < 3; q++) to[v * 3 + q] += nor[v * 3 + q] * d;
     }
 
     // one tone to a triangle
     const [light, warm] = TONE[stuff].map((x) => x / Math.sqrt(coarse)), tone = new Float32Array(tri.length), map = p.material.map as DataTexture | null, paint = p.sink.uniqueUV && map?.image?.data ? map : null, uv = paint ? arr(p, 'uv') : null;
     // (eyes that glow light the lids)
-    const iris = face ? new Color(who!.eyes).toArray() : [0, 0, 0], halo = face ? 0.4 * glowing(iris) : 0, ball = face?.eye;
+    const iris = face ? new Color(who!.eyes).toArray() : [0, 0, 0], halo = face ? 0.26 * glowing(iris) : 0, ball = face?.eye;
     for (let t = 0; t < tri.length; t += 3) {
       const a = tri[t], b = tri[t + 1], c = tri[t + 2], x = (pos[a * 3] + pos[b * 3] + pos[c * 3]) / K, y = (pos[a * 3 + 1] + pos[b * 3 + 1] + pos[c * 3 + 1]) / K, z = (pos[a * 3 + 2] + pos[b * 3 + 2] + pos[c * 3 + 2]) / K;
       const u = light * (chance(x, y, z, i) - 0.5), l = (1 + u) / (1 - u), w = warm * (2 * chance(x, y, z, i + 0.5) - 1);

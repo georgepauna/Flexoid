@@ -12,7 +12,7 @@ import { tuckCollar, tuckLegs, tuckWaist } from './parts/tuck';
 import { Cover, Ctx, getPart, madeAs, MatKind, PartDef, shapeOf, SlotId, SLOTS, wornAs } from './parts/types';
 import { clothOf, Trunk } from './parts/lie';
 import { uncover } from './parts/tear';
-import { bustSpan, clothUnder, INK } from './parts/util';
+import { bustSpan, clothUnder, drawnLine, INK } from './parts/util';
 import { grime } from './core/weather';
 import { calmOf, modelled, naturalOf, photoOf, resolveStyle, Style, styledBody, styleJSON, StyleOption, surfaceKind, toonOf } from './style';
 import { cordOf, cordsOf } from './cord';
@@ -1585,11 +1585,11 @@ export class Flexoid extends Figure<ClipName> {
         // skin and hair a part draws (a bare arm in a torn sleeve, a fur-less scalp) stay as they are
         return makeMaterial(`${slot}_${ch}`, this.channelKind(def, ch), this.channelColor(def, sel, ch), { opacity: cd.opacity ?? 1, wear: cd.color.startsWith('@') ? 0 : level, surface: this.style.surface });
       };
-      const keys = this.commit(slot, c.b, K, seen, material, level, SLOTS.indexOf(slot) * 13 + 1, pieces, (ch) => def.channels[ch] === INK);
+      const keys = this.commit(slot, c.b, K, seen, material, level, SLOTS.indexOf(slot) * 13 + 1, pieces, def);
       for (const [id, b] of c.apart ?? []) {
         // the thing's pieces, where the part has them: named for the thing, as they are when it is out
         const mine: GamePiece[] = [];
-        this.commit(def.keeps![id]!, b, K, new Set(), material, level, SLOTS.indexOf(slot) * 13 + 1, mine, (ch) => def.channels[ch] === INK);
+        this.commit(def.keeps![id]!, b, K, new Set(), material, level, SLOTS.indexOf(slot) * 13 + 1, mine, def);
         for (const p of mine) pieces!.push({ ...p, thing: flip ? mirrorCarry(id) : id, home: true, kept: { slot, at: new Matrix4().toArray() } });
       }
       c.apart = null;
@@ -1799,7 +1799,7 @@ export class Flexoid extends Figure<ClipName> {
   }
 
   /** One skinned mesh per material channel, named like its material: "hat_main", "body_skin". */
-  private commit(owner: string, b: MeshBuilder, K: number, seen: Set<string>, material: (channel: string) => MeshStandardMaterial, wear = 0, seed = 0, pieces: GamePiece[] | null = null, ink?: (channel: string) => boolean): string[] {
+  private commit(owner: string, b: MeshBuilder, K: number, seen: Set<string>, material: (channel: string) => MeshStandardMaterial, wear = 0, seed = 0, pieces: GamePiece[] | null = null, def?: PartDef): string[] {
     const keys: string[] = [];
     const mats = new Map<string, MeshStandardMaterial>();
     const mat = (channel: string) => {
@@ -1812,7 +1812,7 @@ export class Flexoid extends Figure<ClipName> {
       seen.add(key);
       keys.push(key);
       if (wear && mat(channel).userData.wear) grime(geometry, K, wear, seed);
-      if (pieces) pieces.push({ key, geometry, material: mat(channel), sink, ink: ink?.(channel) ?? false });
+      if (pieces) pieces.push({ key, geometry, material: mat(channel), sink, ink: !!def && def.channels[channel] === INK, drawn: !!def && drawnLine(channel, def.channels[channel].label) });
       else {
         // the painted shading is kept as it is; the mesh carries it with the shadows laid over, as bytes
         const col = geometry.getAttribute('color');

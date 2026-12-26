@@ -451,6 +451,8 @@ export function shoulderCaps(c: Ctx, channel: string, offset: number | ((ax: num
 
 /** The channel that carries a garment's drawn seams and fold lines. */
 export const INK = { label: 'Seams & folds', color: '#1b1613', kind: 'felt' } as const;
+/** Lines drawn on a garment, whatever their colour is: seams, pleats, stitches, and not the slits or holes that have the ink's black. */
+export const drawnLine = (channel: string, label: string): boolean => channel === 'ink' && /^(Seams|Stitch|Pleats|Crimps)/.test(label);
 /** The channel of a part whose cloth its inked lines run in: the first that is no ink. */
 export const clothUnder = (def: PartDef): string | null => Object.keys(def.channels).find((k) => def.channels[k].color !== INK.color) ?? null;
 
@@ -849,8 +851,8 @@ export function skirt(c: Ctx, channel: string, o: SkirtOpts): void {
       ths.sort((a, b) => a - b);
     }
   }
-  // (what lies on a skirt lies in its folds. The many knife pleats of a kilt stay what they are, and what is stiff has none)
-  const falls = c.facet && !(o.sharp && o.pleats! > 12) && (o.stiff ?? 0) <= 0.2 && !/metal|plastic/.test(c.part?.channels[channel]?.kind ?? '');
+  // (what lies on a skirt lies in its folds. The many knife pleats of a kilt stay what they are, those of a long gown are too fine for its triangles, and what is stiff has none)
+  const falls = c.facet && !(o.sharp && o.pleats! > 12 && o.top - o.hem < 0.6) && (o.stiff ?? 0) <= 0.2 && !/metal|plastic/.test(c.part?.channels[channel]?.kind ?? '');
   const folds = on ? on.folds : falls ? ([...c.skirts, ...c.hung, ...c.cut].find((h) => h.lines.folds)?.lines.folds ?? (o.flare + 0.12 * (o.top - o.hem) > 0.36 ? FULL : CLOSE)) : undefined;
   // (they have their lines where they break)
   if (folds && !on) ths = lines(th0, th1, TAU / folds.cols, 0);

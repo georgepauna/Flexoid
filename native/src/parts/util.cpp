@@ -451,6 +451,11 @@ void shoulderCaps(Ctx& c, Str channel, const Of<double(double ax)>& gap, const F
 
 // ---- drawn lines ---------------------------------------------------------------
 
+bool drawnLine(const Str& channel, const Str& label) {
+  if (channel != "ink") return false;
+  for (const char* const of : {"Seams", "Stitch", "Pleats", "Crimps"}) if (startsWith(label, of)) return true;
+  return false;
+}
 Opt<Str> clothUnder(const PartDef& def) {
   for (const auto& [name, channel] : def.channels) if (channel.color != INK.color) return name;
   return std::nullopt;
@@ -968,7 +973,7 @@ void skirt(Ctx& c, const Str& channel, const SkirtOpts& o) {
   }
   // (what lies on a skirt lies in its folds. The many knife pleats of a kilt stay what they are, and what is stiff has none)
   const ChannelDef* const made = c.part ? c.part->channels.find(channel) : nullptr;
-  const bool falls = c.facet && !(o.sharp && o.pleats > 12) && o.stiff <= 0.2 && !(made && (made->kind.find("metal") != Str::npos || made->kind.find("plastic") != Str::npos));
+  const bool falls = c.facet && !(o.sharp && o.pleats > 12 && o.top - o.hem < 0.6) && o.stiff <= 0.2 && !(made && (made->kind.find("metal") != Str::npos || made->kind.find("plastic") != Str::npos));
   if (on) k.folds = on->folds;
   else if (falls) {
     const auto worn = [&](const auto& all) { for (const auto& h : all) if (!k.folds) k.folds = h.lines->folds; };

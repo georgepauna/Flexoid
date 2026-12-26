@@ -738,14 +738,13 @@ void Flexoid::build() {
       // skin and hair a part draws (a bare arm in a torn sleeve, a fur-less scalp) stay as they are
       return makeMaterial(slot + "_" + ch, channelKind(def, ch), channelColor(def, *sel, ch), {.opacity = cd->opacity, .wear = startsWith(cd->color, "@") ? 0.0 : level, .surface = style.surface});
     };
-    const Fn<bool(const Str&)> ink = [&](const Str& ch) { return def.channels.at(ch) == INK; };
     const double seed = slotIndex(slot) * 13 + 1;
-    const List<Str> keys = commit(slot, *b, seen, material, level, seed, pieces, ink);
+    const List<Str> keys = commit(slot, *b, seen, material, level, seed, pieces, &def);
     if (c.apart) for (const auto& [id, a] : *c.apart) {
       // the thing's pieces, where the part has them: named for the thing, as they are when it is out
       List<GamePiece> mine;
       List<Str> none;
-      commit(def.keeps.at(id), *a, none, material, level, seed, &mine, ink);
+      commit(def.keeps.at(id), *a, none, material, level, seed, &mine, &def);
       for (GamePiece& p : mine) {
         p.thing = flip ? mirrorCarry(id) : id;
         p.home = true;
@@ -1007,7 +1006,7 @@ void Flexoid::tintThings() {
 }
 
 /** One skinned mesh per material channel, named like its material: "hat_main", "body_skin". */
-List<Str> Flexoid::commit(const Str& owner, MeshBuilder& b, List<Str>& seen, const MaterialOf& material, int wear, double seed, List<GamePiece>* pieces, const Fn<bool(const Str& channel)>& ink) {
+List<Str> Flexoid::commit(const Str& owner, MeshBuilder& b, List<Str>& seen, const MaterialOf& material, int wear, double seed, List<GamePiece>* pieces, const PartDef* def) {
   List<Str> keys;
   Named<std::shared_ptr<Material>> mats;
   const auto mat = [&](const Str& channel) -> std::shared_ptr<Material> {
@@ -1021,7 +1020,7 @@ List<Str> Flexoid::commit(const Str& owner, MeshBuilder& b, List<Str>& seen, con
     seen.push_back(key);
     keys.push_back(key);
     if (wear && m->wear) grime(*geometry, rig.K, wear, seed);
-    if (pieces) pieces->push_back({.key = key, .geometry = geometry, .material = m, .sink = b.sinks.at(of.channel), .ink = ink && ink(of.channel)});
+    if (pieces) pieces->push_back({.key = key, .geometry = geometry, .material = m, .sink = b.sinks.at(of.channel), .ink = def && def->channels.at(of.channel) == INK, .drawn = def && parts::drawnLine(of.channel, def->channels.at(of.channel).label)});
     else {
       // the painted shading is kept as it is; the mesh carries it with the shadows laid over, as bytes
       if (!geometry->color.empty()) {
