@@ -95,7 +95,8 @@ Mean over the surface, on the full build: robe 6.9 cm, the man's coat 6.7, his t
 ### Time
 
 Vulkan on the processor (llvmpipe, 4 cores), 1280 × 720, quality `medium`, nothing else running; three runs each of ten
-frames, the middle one. The empty scene, with its sky, ground and finish, takes 59 ms of each.
+frames, the middle one. The empty scene, with its sky, ground and finish, takes 59 ms of each. They were taken
+just before the last change to the mouth, which moved the counts above by a few in a hundred at most.
 
 | | Inked | Faceted |
 |---|---|---|

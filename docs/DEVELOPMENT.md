@@ -302,7 +302,7 @@ measures, for every part alone on three bodies at three wear levels, how far its
 npx tsx scripts/dev/facets.ts --jobs 3
 ```
 
-dresses some 250 figures of the faceted look so that they wear the whole catalogue between them, and names a part of which nothing is left there, or whose mesh is broken; `--sheets dir` writes contact sheets with the same figures.
+dresses some 250 figures of the faceted look so that they wear the whole catalogue between them, and names a part of which nothing is left there, or whose mesh is broken; `--sheets dir` writes contact sheets with the same figures, and `--slots ears,aid` keeps to the parts of those slots.
 
 ```bash
 npx tsx scripts/dev/through.ts parka/cargo Run,Walk,Idle '{"hips":1.3}'
