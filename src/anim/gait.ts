@@ -10,6 +10,17 @@ import type { GunId, PropId } from '../props';
 
 export type ClipGroup = 'Basics' | 'Move' | 'Traverse' | 'Talk' | 'Feel' | 'Act' | 'Work' | 'Fight' | 'Ranged' | 'View';
 
+/** What a clip does to somebody as it lands (`ClipInfo.blow`), at its `strike` or `launch`. */
+export interface BlowInfo {
+  /** Seconds into the clip from which the body can turn and go again: what is left of it only settles. */
+  free: number;
+  /** How far ahead of the figure's place what strikes gets as it lands, with the thing the clip was drawn with (`Lunge`: a sword; a longer blade gets as much further), and over how wide an arc; metres at 1.75 m, and degrees. 0 for what is sent off and flies. */
+  reach: number;
+  arc: number;
+  /** What lands: an edge, a point, the weight of a head or a board, the body itself, or something that was sent off. (The bone is in the clip's `strike` or `launch`.) */
+  by: 'edge' | 'point' | 'weight' | 'body' | 'thrown';
+}
+
 /** What a hand has hold of in a clip, for a game that puts the thing in it (see `Flexoid.hold`). */
 export interface HandUse {
   /** What the clip was drawn for, in a few words. */
@@ -207,6 +218,8 @@ export interface ClipInfo {
   ends?: [number, number, number];
   /** The stretch of a one-shot that can be gone round for as long as a game likes (seconds, from and to): the pose at its end is the one at its beginning. Played again with `at` its beginning and `fade` 0 when it comes to its end, or let go on. */
   loops?: [number, number];
+  /** What the clip does to somebody, where it is a blow, a shot or a spell let go: what a game's rules read, without a figure or a picture. */
+  blow?: BlowInfo;
   /** The clip is one half of an act of two, started in the same frame: which clips the other may have, and where the other one stands with each. */
   with?: ClipOther[];
   /** What the hands have hold of, for the clips drawn with something in them. */

@@ -30,6 +30,10 @@ const DOWN: Look = [0, -0.8], UP: Look = [0, 0.8], HAND: Look = [-0.4, -0.7];
 /** No wandering: the eyes are on one thing. */
 const FIXED = { dart: 0 };
 
+/** The three parts of a big blow: the face sets, is held with something working in it, and lets go. */
+const wound = (first: FaceName, then: FaceName): Row[] => [[0, first, FIXED], [0.2, then, { ease: 0.12, ...FIXED }]];
+const held = (face: FaceName, more: FaceName): Row[] => [[0.2, face, FIXED], [0.9, more, { amount: 0.75, ease: 0.2, ...FIXED }], [1.5, face, { ease: 0.2, ...FIXED }]];
+const letOut = (hit: FaceName, was: FaceName, after: FaceName, kind: MarkKind = 'strike'): Row[] => [[0, was, FIXED], [[kind, -0.05], hit, { ease: 0.04 }], [[kind, 0.25], after]];
 /** A blow given: set, the face of it from just before it lands, and what is left after. */
 const blow = (hit: FaceName, set: FaceName = 'focus', after: FaceName = 'stern', kind: MarkKind = 'strike'): Row[] => [
   [0, set, FIXED],
@@ -430,6 +434,19 @@ const ROWS: Record<ClipName, Row[]> = {
   Lunge: blow('effort', 'focus', 'stern'),
   ShieldBash: blow('effort', 'focus', 'angry'),
   SpearThrust: blow('effort', 'focus', 'stern'),
+  // in three parts: set, held in with the eyes on whom it is meant for, and out
+  SmashReady: wound('angry', 'strain'), SmashHold: held('strain', 'rage'), SmashStrike: letOut('rage', 'strain', 'puff'),
+  GreatSlashReady: wound('stern', 'strain'), GreatSlashHold: held('strain', 'angry'), GreatSlashStrike: letOut('rage', 'strain', 'puff'),
+  LungeReady: wound('focus', 'focus'), LungeHold: held('focus', 'stern'), LungeStrike: letOut('effort', 'focus', 'stern'),
+  SpearThrustReady: wound('focus', 'stern'), SpearThrustHold: held('stern', 'effort'), SpearThrustStrike: letOut('effort', 'stern', 'stern'),
+  ShieldBashReady: wound('focus', 'angry'), ShieldBashHold: held('angry', 'focus'), ShieldBashStrike: letOut('effort', 'angry', 'angry'),
+  TackleReady: wound('angry', 'rage'), TackleHold: held('rage', 'angry'), TackleStrike: letOut('effort', 'rage', 'breath'),
+  ThrowReady: wound('focus', 'focus'), ThrowHold: held('focus', 'effort'), ThrowStrike: letOut('effort', 'focus', 'curious', 'launch'),
+  ShootReady: [[0, 'focus'], [['reach', 0], 'effort', { amount: 0.5 }], [0.95, 'focus', FIXED]], ShootHold: held('focus', 'effort'), ShootStrike: letOut('calm', 'focus', 'curious', 'launch'),
+  CastReady: wound('focus', 'strain'), CastHold: held('strain', 'focus'), CastRelease: letOut('shout', 'strain', 'stern', 'launch'),
+  CastHighReady: wound('focus', 'strain'), CastHighHold: held('strain', 'ooh'), CastHighRelease: letOut('shout', 'strain', 'proud', 'launch'),
+  CastStaffReady: wound('stern', 'focus'), CastStaffHold: held('focus', 'strain'), CastStaffRelease: letOut('shout', 'focus', 'stern', 'launch'),
+  CastBroken: [[0, 'shock', { ease: 0.02 }], [0.16, 'wince', { ease: 0.05 }], [0.62, 'pain', { amount: 0.7, look: [0, -0.7] }], [1.05, 'worried', { look: [0, -0.7] }], [1.45, 'angry', { amount: 0.6 }]],
   // (at ease with it, and never quite off the watch: the eyes go where the head is about to)
   CarryBlade: [[0.7, 'wary', { look: [-0.6, 0] }], [1.6, 'stern', { amount: 0.5, look: [-0.3, -0.2], blink: true }], [2.2, 'focus', { amount: 0.6, look: [0.6, 0.1] }], [3.6, 'calm', { look: [0, 0] }], [4.4, 'stern', { amount: 0.4 }]],
   CarryReversed: [[0.5, 'focus', { look: [-0.6, 0] }], [1.7, 'wary', { amount: 0.5, look: [-0.3, -0.2], blink: true }], [2.2, 'focus', { amount: 0.6, look: [0.6, 0.1] }], [3.6, 'calm', { look: [0, 0] }], [4.4, 'stern', { amount: 0.4 }]],

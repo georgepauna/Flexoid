@@ -208,6 +208,17 @@ class PoseFn {
   explicit operator bool() const { return bool(fn); }
 };
 
+/** What a clip does to somebody as it lands (`ClipInfo.blow`), at its `strike` or `launch`. */
+struct BlowInfo {
+  /** Seconds into the clip from which the body can turn and go again: what is left of it only settles. */
+  double free = 0;
+  /** How far ahead of the figure's place what strikes gets as it lands, with the thing the clip was drawn with (`Lunge`: a sword; a longer blade gets as much further), and over how wide an arc; metres at 1.75 m, and degrees. 0 for what is sent off and flies. */
+  double reach = 0;
+  double arc = 0;
+  /** What lands: "edge", "point", "weight" (a head or a board), "body", or "thrown" for something that was sent off. (The bone is in the clip's `strike` or `launch`.) */
+  Str by{};
+};
+
 /** Where the other of two stands, seen from the one who plays the clip: metres to the left of it and ahead of it (at 1.75 m), turned so many degrees to the left of the way it faces. For a clip played mirrored, `left` and `yaw` with the other sign, and the other's clip mirrored as well. */
 struct ClipOther {
   Str clip{};
@@ -238,6 +249,8 @@ struct ClipInfo {
   Opt<V3> ends{};
   /** The stretch of a one-shot that can be gone round for as long as a game likes (seconds, from and to): the pose at its end is the one at its beginning. Played again with `at` its beginning and `fade` 0 when it comes to its end, or let go on. */
   Opt<V2> loops{};
+  /** What the clip does to somebody, where it is a blow, a shot or a spell let go: what a game's rules read, without a figure or a picture. */
+  Opt<BlowInfo> blow{};
   /** The clip is one half of an act of two, started in the same frame: which clips the other may have, and where the other one stands with each. */
   List<ClipOther> with{};
   /** What the hands have hold of, for the clips drawn with something in them. */

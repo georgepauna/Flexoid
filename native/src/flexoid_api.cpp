@@ -375,6 +375,10 @@ Answer<std::vector<ClipOf>> clips() {
       o.from = c.from, o.into = c.into, o.holds = c.holds, o.gesture = c.gesture, o.aims = aimsOf(name), o.props = propsOf(name, c);
       o.ends = c.ends.value_or(fx::V3{});
       if (c.loops) o.loopFrom = (*c.loops)[0], o.loopTo = (*c.loops)[1];
+      if (c.blow) {
+        const auto lands = std::find_if(c.marks.begin(), c.marks.end(), [](const auto& m) { return m.kind == "strike" || m.kind == "launch"; });
+        o.blow = {.by = c.blow->by, .at = lands == c.marks.end() ? 0 : lands->t, .free = c.blow->free, .reach = c.blow->reach, .arc = c.blow->arc};
+      }
       for (const fx::anim::ClipOther& w : c.with) o.with.push_back({w.clip, w.left, w.ahead, w.yaw});
       for (const fx::Hand h : {fx::Hand::L, fx::Hand::R}) if (const auto& use = c.hands[h]) o.hands.push_back({h == fx::Hand::L ? "L" : "R", use->prop, use->also});
     }
@@ -970,8 +974,9 @@ template <> constexpr auto FIELDS<ClipHand> = std::tuple(field("hand", &ClipHand
 template <> constexpr auto FIELDS<PropOf> = std::tuple(field("id", &PropOf::id), field("label", &PropOf::label), field("about", &PropOf::about), field("kind", &PropOf::kind), field("channels", &PropOf::channels), field("parts", &PropOf::parts));
 template <> constexpr auto FIELDS<Coloured> = std::tuple(field("channel", &Coloured::channel), field("color", &Coloured::color));
 template <> constexpr auto FIELDS<Prop> = std::tuple(field("id", &Prop::id), field("key", &Prop::key, true), field("colors", &Prop::colors, true), field("condition", &Prop::condition, true), field("hand", &Prop::hand), field("body", &Prop::body), field("whole", &Prop::whole));
+template <> constexpr auto FIELDS<Blow> = std::tuple(field("by", &Blow::by), field("at", &Blow::at), field("free", &Blow::free), field("reach", &Blow::reach), field("arc", &Blow::arc));
 template <> constexpr auto FIELDS<ClipOther> = std::tuple(field("clip", &ClipOther::clip), field("left", &ClipOther::left), field("ahead", &ClipOther::ahead), field("yaw", &ClipOther::yaw));
-template <> constexpr auto FIELDS<ClipOf> = std::tuple(field("name", &ClipOf::name), field("group", &ClipOf::group), field("label", &ClipOf::label), field("seconds", &ClipOf::seconds), field("loop", &ClipOf::loop), field("speed", &ClipOf::speed), field("heading", &ClipOf::heading), field("travels", &ClipOf::travels), field("turn", &ClipOf::turn), field("marks", &ClipOf::marks), field("from", &ClipOf::from), field("into", &ClipOf::into), field("holds", &ClipOf::holds), field("ends", &ClipOf::ends), field("loopFrom", &ClipOf::loopFrom), field("loopTo", &ClipOf::loopTo), field("with", &ClipOf::with), field("gesture", &ClipOf::gesture), field("aims", &ClipOf::aims), field("hands", &ClipOf::hands), field("props", &ClipOf::props));
+template <> constexpr auto FIELDS<ClipOf> = std::tuple(field("name", &ClipOf::name), field("group", &ClipOf::group), field("label", &ClipOf::label), field("seconds", &ClipOf::seconds), field("loop", &ClipOf::loop), field("speed", &ClipOf::speed), field("heading", &ClipOf::heading), field("travels", &ClipOf::travels), field("turn", &ClipOf::turn), field("marks", &ClipOf::marks), field("from", &ClipOf::from), field("into", &ClipOf::into), field("holds", &ClipOf::holds), field("ends", &ClipOf::ends), field("loopFrom", &ClipOf::loopFrom), field("loopTo", &ClipOf::loopTo), field("blow", &ClipOf::blow), field("with", &ClipOf::with), field("gesture", &ClipOf::gesture), field("aims", &ClipOf::aims), field("hands", &ClipOf::hands), field("props", &ClipOf::props));
 template <> constexpr auto FIELDS<Struck> = std::tuple(field("clip", &Struck::clip), field("mirror", &Struck::mirror), field("over", &Struck::over), field("side", &Struck::side));
 template <> constexpr auto FIELDS<Playing> = std::tuple(field("fade", &Playing::fade), field("loop", &Playing::loop), field("speed", &Playing::speed), field("at", &Playing::at), field("mirror", &Playing::mirror), field("props", &Playing::props), field("prefer", &Playing::prefer, true));
 template <> constexpr auto FIELDS<Gesturing> = std::tuple(field("fade", &Gesturing::fade), field("loop", &Gesturing::loop), field("speed", &Gesturing::speed), field("part", &Gesturing::part), field("hold", &Gesturing::hold), field("mirror", &Gesturing::mirror), field("props", &Gesturing::props), field("prefer", &Gesturing::prefer, true));
@@ -1055,6 +1060,7 @@ std::string json(const Chance& o) { return fx::stringify(o); }
 std::string json(const Moment& o) { return fx::stringify(o); }
 std::string json(const ClipHand& o) { return fx::stringify(o); }
 std::string json(const ClipOther& o) { return fx::stringify(o); }
+std::string json(const Blow& o) { return fx::stringify(o); }
 std::string json(const ClipOf& o) { return fx::stringify(o); }
 std::string json(const Struck& o) { return fx::stringify(o); }
 std::string json(const PropOf& o) { return fx::stringify(o); }
@@ -1078,6 +1084,7 @@ bool read(const std::string& text, Chance& o) { return readAs(text, o); }
 bool read(const std::string& text, Moment& o) { return readAs(text, o); }
 bool read(const std::string& text, ClipHand& o) { return readAs(text, o); }
 bool read(const std::string& text, ClipOther& o) { return readAs(text, o); }
+bool read(const std::string& text, Blow& o) { return readAs(text, o); }
 bool read(const std::string& text, ClipOf& o) { return readAs(text, o); }
 bool read(const std::string& text, Struck& o) { return readAs(text, o); }
 bool read(const std::string& text, PropOf& o) { return readAs(text, o); }

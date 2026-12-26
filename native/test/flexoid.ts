@@ -173,6 +173,16 @@ export interface ClipHand {
   /** Those the hand has the same way: a sword, an axe or a club for a blow. */
   also: string[];
 }
+/** What a clip does to somebody as it lands. */
+export interface Blow {
+  /** 'edge', 'point', 'weight', 'body' or 'thrown'; empty for a clip that is no blow. */
+  by: string;
+  /** Seconds into the clip at which it lands or leaves the hand, and from which the figure is free again. */
+  at: number;
+  free: number;
+  reach: number;
+  arc: number;
+}
 /** The other one of an act of two: the clip they play, begun in the same frame, and where they stand, seen from the one whose clip this is. */
 export interface ClipOther {
   clip: string;
@@ -204,6 +214,8 @@ export interface ClipOf {
   /** The stretch that can be gone round for as long as the game likes, both 0 where there is none. */
   loopFrom: number;
   loopTo: number;
+  /** What it does to somebody. */
+  blow: Blow;
   /** For one half of an act of two: whom it is done with. */
   with: ClipOther[];
   gesture: string;
@@ -220,7 +232,7 @@ function propsOf(name: ClipName): string[] {
   return [...new Set(all.flatMap((id) => (id ? [id as string] : [])))];
 }
 export function clips(): ClipOf[] {
-  return Flexoid.animations.map((name) => { const c = CLIP_INFO[name]; return { name, group: c.group, label: c.label, seconds: c.duration, loop: c.loop, speed: c.speed ?? 0, heading: c.heading ?? 0, travels: c.speed ? (c.travels ?? c.duration) : 0, turn: c.turn ?? 0, marks: (c.marks ?? []).map((m) => ({ kind: m.kind, bone: m.bone, at: m.t })), from: c.from ?? '', into: c.into ?? '', holds: !!c.holds, ends: [...(c.ends ?? [0, 0, 0])], loopFrom: c.loops?.[0] ?? 0, loopTo: c.loops?.[1] ?? 0, with: (c.with ?? []).map(({ clip, left, ahead, yaw }) => ({ clip, left, ahead, yaw })), gesture: c.gesture ?? '', aims: aimWay(name) ?? '', hands: (['L', 'R'] as const).flatMap((hand) => { const use = c.hands?.[hand]; return use ? [{ hand, prop: use.prop ?? '', also: [...(use.also ?? [])] }] : []; }), props: propsOf(name) }; });
+  return Flexoid.animations.map((name) => { const c = CLIP_INFO[name]; return { name, group: c.group, label: c.label, seconds: c.duration, loop: c.loop, speed: c.speed ?? 0, heading: c.heading ?? 0, travels: c.speed ? (c.travels ?? c.duration) : 0, turn: c.turn ?? 0, marks: (c.marks ?? []).map((m) => ({ kind: m.kind, bone: m.bone, at: m.t })), from: c.from ?? '', into: c.into ?? '', holds: !!c.holds, ends: [...(c.ends ?? [0, 0, 0])], loopFrom: c.loops?.[0] ?? 0, loopTo: c.loops?.[1] ?? 0, blow: { by: c.blow?.by ?? '', at: (c.blow && c.marks?.find((m) => m.kind === 'strike' || m.kind === 'launch')?.t) ?? 0, free: c.blow?.free ?? 0, reach: c.blow?.reach ?? 0, arc: c.blow?.arc ?? 0 }, with: (c.with ?? []).map(({ clip, left, ahead, yaw }) => ({ clip, left, ahead, yaw })), gesture: c.gesture ?? '', aims: aimWay(name) ?? '', hands: (['L', 'R'] as const).flatMap((hand) => { const use = c.hands?.[hand]; return use ? [{ hand, prop: use.prop ?? '', also: [...(use.also ?? [])] }] : []; }), props: propsOf(name) }; });
 }
 /** The answer to a blow by the side it comes from and by how hard it lands. */
 export function struckFrom(from: number, how = 'light'): StruckAnswer {

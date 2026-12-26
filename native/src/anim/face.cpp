@@ -20,6 +20,10 @@ FaceRows blow(std::string_view hit, std::string_view set = "focus", std::string_
     {{"strike", 0.22}, after},
   };
 }
+/** The three parts of a big blow: the face sets, is held with something working in it, and lets go. */
+FaceRows wound(std::string_view first, std::string_view then) { return {{0, first, FIXED}, {0.2, then, {.dart = 0, .ease = 0.12}}}; }
+FaceRows held(std::string_view face, std::string_view more) { return {{0.2, face, FIXED}, {0.9, more, {.amount = 0.75, .dart = 0, .ease = 0.2}}, {1.5, face, {.dart = 0, .ease = 0.2}}}; }
+FaceRows letOut(std::string_view hit, std::string_view was, std::string_view after, std::string_view kind = "strike") { return {{0, was, FIXED}, {{kind, -0.05}, hit, {.ease = 0.04}}, {{kind, 0.25}, after}}; }
 /** A stroke of work, over and over: eyes on the work, the effort as the tool comes down, breath out after. */
 FaceRows stroke(std::string_view hit, double y = -0.6) {
   return {
@@ -439,6 +443,19 @@ void fighting(Named<FaceRows>& f) {
   f["Lunge"] = blow("effort", "focus", "stern");
   f["ShieldBash"] = blow("effort", "focus", "angry");
   f["SpearThrust"] = blow("effort", "focus", "stern");
+  // in three parts: set, held in with the eyes on whom it is meant for, and out
+  f["SmashReady"] = wound("angry", "strain"), f["SmashHold"] = held("strain", "rage"), f["SmashStrike"] = letOut("rage", "strain", "puff");
+  f["GreatSlashReady"] = wound("stern", "strain"), f["GreatSlashHold"] = held("strain", "angry"), f["GreatSlashStrike"] = letOut("rage", "strain", "puff");
+  f["LungeReady"] = wound("focus", "focus"), f["LungeHold"] = held("focus", "stern"), f["LungeStrike"] = letOut("effort", "focus", "stern");
+  f["SpearThrustReady"] = wound("focus", "stern"), f["SpearThrustHold"] = held("stern", "effort"), f["SpearThrustStrike"] = letOut("effort", "stern", "stern");
+  f["ShieldBashReady"] = wound("focus", "angry"), f["ShieldBashHold"] = held("angry", "focus"), f["ShieldBashStrike"] = letOut("effort", "angry", "angry");
+  f["TackleReady"] = wound("angry", "rage"), f["TackleHold"] = held("rage", "angry"), f["TackleStrike"] = letOut("effort", "rage", "breath");
+  f["ThrowReady"] = wound("focus", "focus"), f["ThrowHold"] = held("focus", "effort"), f["ThrowStrike"] = letOut("effort", "focus", "curious", "launch");
+  f["ShootReady"] = {{0, "focus"}, {{"reach", 0}, "effort", {.amount = 0.5}}, {0.95, "focus", FIXED}}, f["ShootHold"] = held("focus", "effort"), f["ShootStrike"] = letOut("calm", "focus", "curious", "launch");
+  f["CastReady"] = wound("focus", "strain"), f["CastHold"] = held("strain", "focus"), f["CastRelease"] = letOut("shout", "strain", "stern", "launch");
+  f["CastHighReady"] = wound("focus", "strain"), f["CastHighHold"] = held("strain", "ooh"), f["CastHighRelease"] = letOut("shout", "strain", "proud", "launch");
+  f["CastStaffReady"] = wound("stern", "focus"), f["CastStaffHold"] = held("focus", "strain"), f["CastStaffRelease"] = letOut("shout", "focus", "stern", "launch");
+  f["CastBroken"] = {{0, "shock", {.ease = 0.02}}, {0.16, "wince", {.ease = 0.05}}, {0.62, "pain", {.amount = 0.7, .look = V2{0, -0.7}}}, {1.05, "worried", {.look = V2{0, -0.7}}}, {1.45, "angry", {.amount = 0.6}}};
   // (at ease with it, and never quite off the watch: the eyes go where the head is about to)
   f["CarryBlade"] = {{0.7, "wary", {.look = V2{-0.6, 0}}}, {1.6, "stern", {.amount = 0.5, .look = V2{-0.3, -0.2}, .blink = true}}, {2.2, "focus", {.amount = 0.6, .look = V2{0.6, 0.1}}}, {3.6, "calm", {.look = V2{0, 0}}}, {4.4, "stern", {.amount = 0.4}}};
   f["CarryReversed"] = {{0.5, "focus", {.look = V2{-0.6, 0}}}, {1.7, "wary", {.amount = 0.5, .look = V2{-0.3, -0.2}, .blink = true}}, {2.2, "focus", {.amount = 0.6, .look = V2{0.6, 0.1}}}, {3.6, "calm", {.look = V2{0, 0}}}, {4.4, "stern", {.amount = 0.4}}};

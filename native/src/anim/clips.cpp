@@ -18,6 +18,7 @@
 #include "facing.h"
 #include "fallen.h"
 #include "yielding.h"
+#include "parts.h"
 #include "going.h"
 #include "greetings.h"
 #include "handle.h"
@@ -332,7 +333,7 @@ Named<HandUses> held() {
   // a crossbow over open ground, and over the rim of a tall shield that stands by itself
   each(List<Str>{"AimCrossbow", "ShootCrossbow"}, {.L = second("its tiller, from below"), .R = of("crossbow", handle("crossbow, by its grip: its nose straight ahead"), {"harpoongun", "handcannon", "matchlock", "blunderbuss"})});
   each(List<Str>{"AimBehind", "ShootBehind"}, {.L = second("the tiller of the crossbow, from below"), .R = of("crossbow", handle("crossbow, by its grip: its tiller on the rim of the shield")), .leftFirst = true});
-  return all.take({
+  all.take({
     // (a blow is struck with what the fighter has: the thing drawn from the outfit, or the one the game names with `prefer`; none is made unasked)
     {"Attack", {.R = also(handle("one-handed weapon: sword, club, hand axe, or what is to hand"), ONE_HANDED)}},
     {"BackStab", {.R = of("dagger", handle("dagger or short blade, driven in from below"), {"gladius", "flintknife", "skinningknife", "machete"})}},
@@ -633,6 +634,21 @@ Named<HandUses> held() {
     {"DrawCut", {.R = also(since(0.36, handle("a long blade with an edge, from its scabbard straight into the cut")), {"katana", "sword", "sabre", "scimitar", "cutlass"})}},
     {"CastNet", {.L = second("a fold of its rim, let go with it"), .R = of("castnet", handle("a casting net gathered up, hung from the fist by its middle; its line stays in the hand"), {"fightnet"})}},
   });
+  // (a blow in three parts has in hand what the whole has: taken up before it is cut or after, let go of the same)
+  for (const auto& [name, cut] : CUT_AT()) {
+    const HandUses* whole = all.find(name);
+    if (!whole) continue;
+    HandUses ready = *whole, hold = *whole, strike = *whole;
+    for (const Hand h : {Hand::L, Hand::R}) {
+      if (!(*whole)[h]) continue;
+      ready[h]->to = {}, hold[h]->from = {}, hold[h]->to = {}, strike[h]->from = {};
+      if (ready[h]->from && *ready[h]->from == 0) ready[h]->from = {};
+      if (strike[h]->to) strike[h]->to = round((*strike[h]->to - cut) * 1000) / 1000;
+    }
+    all[name + "Ready"] = ready, all[name + "Hold"] = hold, all[name + "Strike"] = strike;
+  }
+  for (const char* name : {"CastStaffReady", "CastStaffHold", "CastStaffRelease"}) all[name] = {.R = of("wizardstaff", handle("staff as tall as a man, a little over half-way up: its foot on the ground"))};
+  return all;
 }
 
 // what the work of a house is done at: things with their own size, in metres from the figure's place (to its left, up, ahead)
@@ -934,7 +950,7 @@ const std::pair<const char*, List<const char*>> GESTURES[] = {
 struct Joins { List<const char*> both{}, into{}, from{}; };
 const std::pair<const char*, Joins> JOINS[] = {
   {"Guard", {.both = {"Punch", "Parry", "Uppercut", "DodgeBack", "DodgeLeft", "DodgeRight", "DodgeBackLeft", "DodgeBackRight", "DodgeAheadLeft", "DodgeAheadRight", "DodgeRoll"}}},
-  {"ShieldGuard", {.both = {"ShieldBlock", "ShieldBash", "BraceShield"}}},
+  {"ShieldGuard", {.both = {"ShieldBlock", "ShieldBash", "BraceShield"}, .into = {"ShieldBashStrike"}, .from = {"ShieldBashReady"}}},
   {"AimCrossbow", {.both = {"ShootCrossbow"}}},
   {"AimBehind", {.both = {"ShootBehind"}, .into = {"PlantShield"}, .from = {"TakeUpShield"}}},
   {"CarryShield", {.into = {"TakeUpShield"}, .from = {"PlantShield"}}},
@@ -949,7 +965,7 @@ const std::pair<const char*, Joins> JOINS[] = {
   {"CarryStaff", {.both = {"StaffQuick"}, .into = {"StaffDown"}, .from = {"StaffSweep"}}},
   {"StaffSweep", {.from = {"StaffButt"}}},
   {"StaffButt", {.from = {"StaffDown"}}},
-  {"SpearGuard", {.both = {"SpearThrust"}}},
+  {"SpearGuard", {.both = {"SpearThrust"}, .into = {"SpearThrustStrike"}, .from = {"SpearThrustReady"}}},
   {"AimPistol", {.both = {"FirePistol", "ReloadPistol"}}},
   {"AimRifle", {.both = {"Rack", "Reload"}}},
   {"AimGun", {.both = {"ThrowGun", "KickDoor"}}},
@@ -960,6 +976,17 @@ const std::pair<const char*, Joins> JOINS[] = {
   {"FallenSide", {.into = {"KnockdownSide"}, .from = {"GetUpSide", "HelpUpTakeSide"}}},
   {"YieldHold", {.into = {"Yield"}, .from = {"YieldBound", "YieldRise"}}},
   {"YieldKept", {.into = {"YieldBound"}}},
+  {"SmashHold", {.into = {"SmashReady"}, .from = {"SmashStrike"}}},
+  {"GreatSlashHold", {.into = {"GreatSlashReady"}, .from = {"GreatSlashStrike"}}},
+  {"LungeHold", {.into = {"LungeReady"}, .from = {"LungeStrike"}}},
+  {"SpearThrustHold", {.into = {"SpearThrustReady"}, .from = {"SpearThrustStrike"}}},
+  {"ShieldBashHold", {.into = {"ShieldBashReady"}, .from = {"ShieldBashStrike"}}},
+  {"TackleHold", {.into = {"TackleReady"}, .from = {"TackleStrike"}}},
+  {"ThrowHold", {.into = {"ThrowReady"}, .from = {"ThrowStrike"}}},
+  {"ShootHold", {.into = {"ShootReady"}, .from = {"ShootStrike"}}},
+  {"CastHold", {.into = {"CastReady"}, .from = {"CastRelease", "CastBroken"}}},
+  {"CastHighHold", {.into = {"CastHighReady"}, .from = {"CastHighRelease"}}},
+  {"CastStaffHold", {.into = {"CastStaffReady"}, .from = {"CastStaffRelease"}}},
   {"Sleep", {.from = {"Wake"}}},
   {"CarryShoulder", {.into = {"ShoulderSack"}, .from = {"SetDownSack"}}},
   {"CarryHung", {.into = {"TakeUpPail"}, .from = {"SetDownPail"}}},
@@ -988,8 +1015,14 @@ Named<ClipDef> filed() {
   all.take({{"Wave", wave()}, {"Dance", dance()}, {"Sit", sit()}, {"Attack", attack()}});
   all["Cheer"] = cheer();
   all["Bow"] = bow();
-  for (const auto table : {GAITS, AFOOT, FACING, STORY, MOVES, SOCIAL, CHORES, COMBAT, WEAPONS, STRIKES, AHEAD, SKIRMISH, DODGES, HURT, FALLEN, YIELDING, HANDLE, POCKETS, VIEW, SOLDIER, DOWNED, ROPED, WORKED_CLIPS, AFIELD, COMPANY_CLIPS, HEARTH_CLIPS, TRADE_CLIPS, RITE_CLIPS, ARTS_CLIPS, ALOFT_CLIPS, GREETING_CLIPS, PASTIME_CLIPS}) all.take(table());
+  for (const auto table : {GAITS, AFOOT, FACING, STORY, MOVES, SOCIAL, CHORES, COMBAT, WEAPONS, STRIKES, AHEAD, SKIRMISH, DODGES, HURT, FALLEN, YIELDING, PARTS, HANDLE, POCKETS, VIEW, SOLDIER, DOWNED, ROPED, WORKED_CLIPS, AFIELD, COMPANY_CLIPS, HEARTH_CLIPS, TRADE_CLIPS, RITE_CLIPS, ARTS_CLIPS, ALOFT_CLIPS, GREETING_CLIPS, PASTIME_CLIPS}) all.take(table());
 
+  for (const auto& [name, cut] : CUT_AT()) {
+    const ClipDef* part = PARTS().find(name + "Strike");
+    BlowInfo blow = *(part ? *part : PARTS().at(name + "Release")).blow;
+    blow.free = round((blow.free + cut) * 1000) / 1000;
+    of(name).blow = blow;
+  }
   each(held(), [](ClipDef& d, const HandUses& hands) { d.hands = hands; });
   each(workplaces(), [](ClipDef& d, const List<ClipPlace>& world) { d.world = world; });
   for (const auto table : {WORKED_PARTS, COMPANY_PARTS, HEARTH_PARTS, TRADE_PARTS, RITE_PARTS, ARTS_PARTS, ALOFT_PARTS, PASTIME_PARTS}) each(table(), [](ClipDef& d, const List<GunWork>& works) { d.works = works; });
@@ -1001,7 +1034,7 @@ Named<ClipDef> filed() {
   for (const char* name : {"Dig", "Pour", "PourJug", "CarryHung", "CarryCrook", "Spyglass", "Binoculars", "Photograph", "Swig", "CarryArms"}) of(name).sized = true;
   for (const char* name : {"Spyglass", "Binoculars", "Photograph", "Facepalm"}) of(name).toEye = true;
 
-  for (const auto table : {SKIRMISH_MARKS, AHEAD_MARKS, DODGE_MARKS, HURT_MARKS, FALLEN_MARKS, YIELDING_MARKS, VIEW_MARKS, SOLDIER_MARKS, DOWNED_MARKS, WORKED_MARKS, AFIELD_MARKS, COMPANY_MARKS, HEARTH_MARKS, TRADE_MARKS, RITE_MARKS, ARTS_MARKS, ALOFT_MARKS, GREETING_MARKS, PASTIME_MARKS}) each(table(), [](ClipDef& d, const List<ClipMark>& marks) { d.marks = marks; });
+  for (const auto table : {SKIRMISH_MARKS, AHEAD_MARKS, DODGE_MARKS, HURT_MARKS, FALLEN_MARKS, YIELDING_MARKS, PARTS_MARKS, VIEW_MARKS, SOLDIER_MARKS, DOWNED_MARKS, WORKED_MARKS, AFIELD_MARKS, COMPANY_MARKS, HEARTH_MARKS, TRADE_MARKS, RITE_MARKS, ARTS_MARKS, ALOFT_MARKS, GREETING_MARKS, PASTIME_MARKS}) each(table(), [](ClipDef& d, const List<ClipMark>& marks) { d.marks = marks; });
   each(marked(), [](ClipDef& d, const List<List<ClipMark>>& marks) {
     d.marks.clear();
     for (const auto& m : marks) d.marks.insert(d.marks.end(), m.begin(), m.end());

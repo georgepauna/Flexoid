@@ -198,6 +198,18 @@ struct ClipHand {
   /** Those the hand has the same way: a sword, an axe or a club for a blow. */
   std::vector<std::string> also;
 };
+/** What a clip does to somebody as it lands: for the rules of a game, which need neither a figure nor a picture to read it. */
+struct Blow {
+  /** What lands: "edge", "point", "weight" (the head of a maul, a shield), "body", or "thrown" for a stone, an arrow or a spell that was sent off. Empty for a clip that is no blow, or of which nothing is said. */
+  std::string by;
+  /** Seconds into the clip at which it lands, or leaves the hand: its `strike` or `launch`. */
+  double at = 0;
+  /** Seconds into the clip from which the figure can turn and go again: what is left of it only settles. */
+  double free = 0;
+  /** How far ahead of the figure's place it gets as it lands, and over how wide an arc: metres for somebody 1.75 m tall with the weapon the clip was drawn with (`Lunge`: a sword), and degrees. Noughts for what is sent off. */
+  double reach = 0;
+  double arc = 0;
+};
 /** The other one of an act of two: the clip they play, begun in the same frame, and where they stand, seen from the one whose clip this is: metres to the left of it and ahead of it (for two of 1.75 m), turned so many degrees to the left of the way it faces. Played the other way round, both of them, `left` and `yaw` are to the right. */
 struct ClipOther {
   std::string clip;
@@ -236,6 +248,8 @@ struct ClipOf {
    */
   double loopFrom = 0;
   double loopTo = 0;
+  /** What it does to somebody: when it lands, how far it gets, and when the figure is free again. `Blow::by` is empty for a clip that is no blow. */
+  Blow blow;
   /** For one half of an act of two: whom it is done with, one entry for each clip the other may have. */
   std::vector<ClipOther> with;
   /** What of the body `Figure::gesture` takes of it by itself ("L", "R", "both", "head", "upper"), for a clip that reads well over a gait; empty for one that is meant for the whole body. */
@@ -608,6 +622,7 @@ std::string json(const Chance& o);
 std::string json(const Moment& o);
 std::string json(const ClipHand& o);
 std::string json(const ClipOther& o);
+std::string json(const Blow& o);
 std::string json(const ClipOf& o);
 std::string json(const Struck& o);
 std::string json(const PropOf& o);
@@ -631,6 +646,7 @@ bool read(const std::string& text, Chance& o);
 bool read(const std::string& text, Moment& o);
 bool read(const std::string& text, ClipHand& o);
 bool read(const std::string& text, ClipOther& o);
+bool read(const std::string& text, Blow& o);
 bool read(const std::string& text, ClipOf& o);
 bool read(const std::string& text, Struck& o);
 bool read(const std::string& text, PropOf& o);
