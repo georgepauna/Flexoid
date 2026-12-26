@@ -30,6 +30,31 @@ function patch(nx: number, ny: number, w: number, h: number, at: (x: number, y: 
   m.userData.noInk = true;
   return m;
 }
+/** A flame of big triangles, `h` high, standing on its origin: tongues round a bright middle, each side its own colour. */
+export function flame(h: number): THREE.Mesh {
+  const pos: number[] = [], col: number[] = [], tongues = [[0, 0, 1, 0.2, 0], [0.09, 0.03, 0.62, 0.13, 0.6], [-0.1, 0.02, 0.7, 0.13, 1.7], [0.02, -0.08, 0.5, 0.12, 2.9], [-0.03, 0.09, 0.42, 0.12, 4.1]];
+  tongues.forEach(([x, z, tall, r, turn], n) => {
+    const N = 5, rows = [[0, 0.02], [0.16, 0.8], [0.34, 1], [0.6, 0.55], [1, 0]];
+    const P = (i: number, j: number) => {
+      const [y, w] = rows[i], a = ((j + (i & 1 ? 0.5 : 0)) / N) * Math.PI * 2 + turn, sway = 0.07 * Math.sin(y * 5 + n * 1.7) * y;
+      return [(x * (1 - 0.3 * y) + w * r * (0.8 + 0.4 * rnd(i * 7 + (j % N) * 3 + n * 11)) * Math.cos(a) + sway) * h, y * tall * h, (z + w * r * Math.sin(a) + 0.6 * sway) * h];
+    };
+    for (let i = 0; i + 1 < rows.length; i++)
+      for (let j = 0; j < N; j++)
+        for (const t of [[P(i, j), P(i + 1, j), P(i, j + 1)], [P(i, j + 1), P(i + 1, j), P(i + 1, j + 1)]]) {
+          const y = (t[0][1] + t[1][1] + t[2][1]) / 3 / h, q = Math.min(1, y * 1.15 + 0.35 * (rnd(i * 3.1 + j * 7.7 + n * 1.3 + t[1][0] * 90) - 0.4) + (n ? 0.22 : 0));
+          const c = q < 0.4 ? mix('#fff0b8', '#ffb347', Math.max(0, q) / 0.4) : mix('#ffb347', '#e2560f', (q - 0.4) / 0.6);
+          for (const p of t) pos.push(...p), col.push(c.r, c.g, c.b);
+        }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide, transparent: true, opacity: 0.93 }));
+  m.userData.noInk = true;
+  return m;
+}
 const mix = (a: string, b: string, t: number) => new THREE.Color(a).lerp(new THREE.Color(b), Math.min(1, Math.max(0, t)));
 
 /** Dress a scene as a place, its lamps too: `key` is the fire or the sun, `rim` what comes from behind. `cam` is where it is looked at from. */
@@ -39,20 +64,19 @@ export function stage(name: StageName, scene: THREE.Scene, key: THREE.Directiona
   scene.add(turn);
   scene.background = new THREE.Color(fire ? '#05070d' : '#9fb9c9');
   // behind it, always square to the camera
-  const back = patch(26, 18, 13, 8, (x, y) => [x, y + 2.2, -4.2], (x, y, r) => {
-    const k = 0.86 + 0.28 * r;
-    if (!fire) return mix('#d9dfd8', '#5d93bd', (y + 2.2) / 5 + 0.25 * (r - 0.5)).multiplyScalar(k);
-    const glow = Math.exp(-((x + 2.6) ** 2) / 1.3 - ((y + 1.9) ** 2) / 2.2), cold = Math.exp(-((x - 1.1) ** 2) / 1.6 - ((y - 0.2) ** 2) / 3);
-    return mix('#04060b', '#0b1c38', cold * 1.1).lerp(new THREE.Color('#b0560f'), Math.min(0.85, glow)).multiplyScalar(k);
+  const back = patch(46, 32, 13, 8, (x, y) => [x, y + 2.2, -4.2], (x, y, r) => {
+    if (!fire) return mix('#dfe3d8', '#6d9cc0', (y + 2.2) / 5 + 0.3 * (r - 0.5)).multiplyScalar(0.9 + 0.2 * r);
+    const glow = Math.exp(-((x + 2.3) ** 2) / 0.8 - ((y + 2) ** 2) / 1.1), cold = Math.exp(-((x - 1) ** 2) / 1.5 - ((y - 0.2) ** 2) / 3);
+    return mix('#05070c', '#0c2140', cold).lerp(new THREE.Color('#c0701f'), Math.min(0.9, glow)).multiplyScalar(0.75 + 0.5 * r);
   }, false);
   back.renderOrder = -1;
   turn.add(back);
-  turn.add(patch(44, 44, 9, 9, (x, z, r) => [x, 0.02 * (r - 0.5) - 0.012, z], (_x, _z, r) => mix(fire ? '#3a2c22' : '#a08a5e', fire ? '#4d3a2a' : '#c2ab7a', r), true));
+  turn.add(patch(44, 44, 9, 9, (x, z, r) => [x, 0.02 * (r - 0.5) - 0.012, z], (_x, _z, r) => mix(fire ? '#2c2825' : '#8d7c5c', fire ? '#463b31' : '#b19d76', r), true));
   const at = (l: THREE.DirectionalLight, x: number, y: number, z: number) => l.position.set(x, y, z).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
   if (fire) {
     at(key, -3.6, 1.5, 1.15);
-    key.color.set('#ffb277');
-    key.intensity = 3.6;
+    key.color.set('#ffbf8a');
+    key.intensity = 3.4;
     at(rim, 3.2, 2.6, -1.6);
     rim.color.set('#7ea6f2');
     rim.intensity = 2.4;

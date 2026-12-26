@@ -648,8 +648,25 @@ export function frizz(c: Ctx, from: number, many: number, round: number, out: nu
   for (const v of under) sink.tones[v] = 0.55 * (sink.tones[v] ?? 1);
 }
 
+/**
+ * What has come loose of hair that is tied up: a few thin locks from the temples down beside the face, no two of one
+ * length. (The faceted look's: its outlines are of long points.)
+ */
+export function wisps(c: Ctx, s: Scalp): void {
+  const hs = c.d.hs, sk = c.rigid('Head');
+  for (const [deg, long, out, from] of [[58, 0.15, 0.012, 0.05], [74, 0.1, 0.022, 0.03], [-60, 0.12, 0.016, 0.045], [-72, 0.17, 0.02, 0.03], [122, 0.13, 0.014, 0.02], [-126, 0.1, 0.02, 0.02]]) {
+    const th = FRONT - deg * DEG, { p, n } = onHead(c, s.line(th) + from, th, 0.006), C: Vector3[] = [], N: Vector3[] = [], away = new Vector3(n.x, 0, n.z).normalize();
+    for (let i = 0; i <= 5; i++) {
+      const f = i / 5;
+      C.push(p.clone().addScaledVector(away, hs * (out * Math.sin(Math.PI * Math.min(1, f * 1.15)) + 0.004)).add(new Vector3(0, -long * hs * f, 0.012 * hs * Math.sin(f * 5 + deg))));
+      N.push(away);
+    }
+    strand(c.m('main'), C, N, (f) => 0.0062 * hs * bladeW(f), (f) => 0.003 * hs * bladeW(f), sk, 0.45);
+  }
+}
+
 /** A build with few triangles: fewer and broader locks, so that each keeps its bends. */
-export const thinned = (c: Ctx): boolean => c.headDetail !== null;
+export const thinned = (c: Ctx): boolean => c.headDetail !== null || c.facet;
 
 /** Width and height of a lock along its length: full near the root, running out to a point. */
 export const lockW = (f: number): number => (0.45 + 0.55 * smoothstep(0, 0.38, f)) * Math.pow(Math.max(0, 1 - Math.pow(f, 2.6)), 0.9);
@@ -1520,7 +1537,8 @@ hairPart(
     slicked(c, s, low ? 0.46 : at);
     if (c.hoodUp) return;
     const { p, n } = low ? onHead(c, Math.min(T(c, 0.46), c.hatLine! - 0.2), BACK, 0.022) : onHead(c, T(c, at), BACK, 0.02);
-    const r = (low ? 0.03 : 0.037) * hs * (0.5 + 0.5 * tune(c, 'volume'));
+    const r = (low ? 0.03 : c.facet ? 0.046 : 0.037) * hs * (0.5 + 0.5 * tune(c, 'volume'));
+    if (c.facet) wisps(c, s);
     // wound round: grooves spiral over the knot
     knot(c, p, n, r);
     const base = p.clone().addScaledVector(n, -r * 0.62);

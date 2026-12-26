@@ -1,6 +1,14 @@
 import type { MeshStandardMaterial } from 'three';
 
 /**
+ * Colours lie nearer each other here than as they are chosen, as paint on one canvas does: each has so much of its own
+ * grey in it, and none is as dark as nothing.
+ */
+export const GREY = 0.16, LEAST = 0.014;
+/** How light a colour is, by its three shares of light. */
+export const LIGHT: [number, number, number] = [0.2126, 0.7152, 0.0722];
+
+/**
  * How a triangle of the faceted look takes the light: all of it alike. Its normal is one (`flatShading`), and here the
  * place a lamp's light is worked out for is one as well, that of one of its corners; only what throws a shadow on it
  * may cross it. What glows says how much in the first number of `uv`, which has no picture to name a place on.
@@ -16,6 +24,7 @@ export function facetLit<T extends MeshStandardMaterial>(m: T): T {
     s.fragmentShader = s.fragmentShader
       .replace('varying vec3 vViewPosition;', `varying vec3 vViewPosition;\nflat varying vec3 vFacet;${glow ? '\nflat varying float vGlow;' : ''}`)
       .replace('#include <lights_fragment_begin>', '#define vViewPosition ( - vFacet )\n#include <lights_fragment_begin>\n#undef vViewPosition');
+    s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb = mix( diffuseColor.rgb, vec3( dot( diffuseColor.rgb, vec3( ${LIGHT.join(', ')} ) ) ), ${GREY} ) + ${LEAST};`);
     if (glow) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlow * diffuseColor.rgb;');
   };
   m.customProgramCacheKey = () => `flexoid facet${m.userData.glows ? ' glow' : ''}`;

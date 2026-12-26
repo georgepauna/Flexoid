@@ -851,7 +851,7 @@ export function drawHead(c: Ctx, g: HeadGrid): void {
   const eye = c.m('eye');
   eye.uniqueUV = true;
   g.eye.discs = [];
-  const patch = c.headDetail !== null;
+  const patch = c.headDetail !== null || c.facet;
   const er = patch ? 5 : c.detail >= 1 ? 9 : 7;
   const ec = patch ? 16 : c.n(18);
   const R = g.eye.radius, W = g.eye.w * g.U, amax = g.eye.cap;

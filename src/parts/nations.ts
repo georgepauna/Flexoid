@@ -1268,13 +1268,17 @@ registerPart({
     collarTrim(c, 'under', inner, O - 0.006, 0.02);
     bodice(c, 'main', waist, neck, O, undefined, 30);
     // the collar band runs on past the V and across to the sash: left over right
-    collarTrim(c, 'trim', neck, O, 0.032);
     const wrap = FRONT + 0.62, v0 = neck(FRONT) - 0.012 / L;
-    piping(c, 'trim', 'torso', (f) => [lerp(v0, waist + 0.02 / L, f), lerp(FRONT + 0.02, wrap, f)], O + 0.0008, 0.0085, 10, 6);
+    // (in big triangles a cord is lost: there the band stands up round the neck, and goes on down as broad as it is)
+    if (c.facet) {
+      const across = (th: number) => lerp(v0, waist + 0.02 / L, (th - FRONT) / 0.62);
+      c.loft('trim', 'torso', { from: (th) => neck(th) - 0.03 / L, to: (th) => neck(th) + 0.036 / L, steps: 4, offset: (k) => O + 0.002 + 0.015 * k, lipEnd: 0.006 });
+      c.loft('trim', 'torso', { from: (th) => clamp(across(th) - 0.1 / L, waist, neck(th) - 0.03 / L), to: (th) => clamp(across(th) + 0.1 / L, waist, neck(th) - 0.01 / L), theta: [FRONT - 0.2, wrap + 0.2], steps: 12, cols: 12, offset: (k) => O + 0.003 + 0.004 * Math.sin(Math.PI * k) });
+    } else collarTrim(c, 'trim', neck, O, 0.032), piping(c, 'trim', 'torso', (f) => [lerp(v0, waist + 0.02 / L, f), lerp(FRONT + 0.02, wrap, f)], O + 0.0008, 0.0085, 10, 6);
     strokes(c, 'ink', 'torso', fit, [[waist + 0.03 / L, t.m('shoulder', -0.02), BACK, BACK]], { taper: false, width: 0.0018 });
     strokes(c, 'ink', 'torso', fit, [[t.m('waist', 0.11), t.m('waist', 0.045), FRONT - 0.9, FRONT - 0.25], [t.m('chest', 0.06), t.m('chest', 0.02), BACK - 0.9, BACK - 0.4]], { width: 0.0026 });
     // the skirt, to the ankle in deep folds (to the shin once it is torn), its edge on down from the wrap
-    const shape = { top: t.sOf(waist), hem: c.d.hipY - (c.torn ? 0.56 : 0.82), offset: O, flare: 0.085, cols: 52, ...HIP_LENGTH, bloom: 0.012, pleats: 7, pleatDepth: 0.014 };
+    const shape = { top: t.sOf(waist), hem: c.d.hipY - (c.torn ? 0.56 : 0.82), offset: O, flare: c.facet ? 0.13 : 0.085, cols: 52, ...HIP_LENGTH, bloom: 0.012, pleats: c.facet ? 10 : 7, pleatDepth: c.facet ? 0.024 : 0.014 };
     skirt(c, 'main', shape);
     if (!c.ragged) skirt(c, 'trim', { ...shape, range: [0.93, 1], extra: 0.0028 });
     skirt(c, 'trim', { ...shape, theta: [wrap - 0.045, wrap + 0.045], range: [0, c.ragged ? 1 : 0.93], extra: 0.0026, lip: 0, cols: 2 });
@@ -1283,15 +1287,16 @@ registerPart({
     const s0 = t.m('waist', -0.06), s1 = t.m('waist', 0.03);
     band(c, 'sash', 'torso', s0, s1, O + 0.0005, 0.007);
     strokes(c, 'ink', 'torso', O + 0.0077, [[lerp(s0, s1, 0.5), lerp(s0, s1, 0.5), FRONT - 1.3, FRONT + 1.3], [lerp(s0, s1, 0.5), lerp(s0, s1, 0.5), BACK - 1.2, BACK + 1.2]], { taper: false, width: 0.0016, n: 12 });
+    const [at, half, fall] = c.facet ? [0.09, 0.085, 0.74] : [0.06, 0.04, 0.5];
     for (const s of [1, -1]) {
       if (c.torn && s < 0) continue;
-      skirt(c, 'sash', { ...shape, theta: [FRONT + s * 0.06 - 0.04, FRONT + s * 0.06 + 0.04], range: [0, s > 0 ? 0.5 : 0.42], extra: 0.005, cols: 2 });
+      skirt(c, 'sash', { ...shape, theta: [FRONT + s * at - half, FRONT + s * at + half], range: [0, s > 0 ? fall : 0.42], extra: 0.005, cols: 2 });
     }
     // sleeves that open to a mouth as deep as the forearm is long, hanging below the wrist
     const end = arm.m('wrist', -0.02), b0 = arm.m('shoulder', 0.07);
     const wide: Fit = (th, tt) => {
       const k = Math.pow(smoothstep(b0, end, tt), 0.8);
-      return O - 0.006 + 0.016 * k + 0.19 * k * k * Math.pow(near(th, 250 * DEG, 1.2), 1.3);
+      return O - 0.006 + 0.016 * k + (c.facet ? 0.13 : 0.19) * k * k * Math.pow(near(th, 250 * DEG, 1.2), 1.3);
     };
     fittedSleeves(c, 'main', end, wide, { neck, lip: 0.008 });
     c.sides((side) => {

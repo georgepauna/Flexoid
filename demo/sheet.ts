@@ -4,7 +4,7 @@ import { studio } from '../src/studio';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { BearingName, BoneName, CarryId, Cast, CLIP_INFO, ClipProp, cordsOf, HandledKind, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, Hologram, HologramOptions, PaintHold, PaintHoldOptions, handPads, HandShape, PRESETS, InkRenderer, Ragdoll, recolor, Cloth, Locomotion, Planter, PropId, SLEEVED , Workplace } from '../src';
-import { stage, StageName } from './stage';
+import { flame, stage, StageName } from './stage';
 import { forest } from './forest';
 import { REVIVE, Aimer, FirstPerson, makeProp, PROP_IDS, propPart, propSpots, PropPack, propPackData, styleScene } from '../src';
 import { clutter, furniture, KINDS, PROPS, SETS } from './props';
@@ -31,6 +31,8 @@ interface Cell {
   style?: FlexoidConfig['style'];
   wire?: boolean;
   /** Test props in the hands (see props.ts). */
+  /** On a `stage`: a flame over this hand, and its light. */
+  flame?: 'L' | 'R';
   hold?: { L?: string; R?: string; fingers?: boolean | 'pinch' };
   /** A plain thing of a handled kind (`KINDS` in props.ts, `handledAs`) stood before the figure, taken by a hand through a cast, and looked at `after` seconds on (3). */
   takes?: { kind: HandledKind; hand?: 'L' | 'R'; after?: number; at?: [number, number, number] };
@@ -584,6 +586,13 @@ for (const [i, cell] of spec.cells.entries()) {
     if (spec.stage === 'fire' || spec.stage === 'field') {
       ground.visible = false;
       stage(spec.stage, scene, key, rim, cam);
+      if (cell.flame) {
+        const hand = f.getBone(cell.flame === 'L' ? 'LeftMiddleProximal' : 'RightMiddleProximal'), fire = flame(0.3 * h / 1.75), lamp = new THREE.PointLight('#ff9a4a', 1.6, 3, 1.6);
+        hand.updateWorldMatrix(true, false);
+        fire.position.setFromMatrixPosition(hand.matrixWorld).y += 0.055 * h;
+        lamp.position.copy(fire.position).y += 0.1;
+        scene.add(fire, lamp);
+      }
     }
     if (spec.stage === 'forest') {
       ground.visible = false;

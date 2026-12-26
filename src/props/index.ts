@@ -3,9 +3,11 @@ import { Skin } from '../core/bones';
 import { MeshBuilder, rigid, Sink } from '../core/builder';
 import { clamp } from '../core/math';
 import { CONDITIONS } from '../config';
+import { facetThing } from '../facet';
 import { girthIn, girthOf } from '../hold';
 import { makeMaterial } from '../materials';
 import { Cord } from '../cord';
+import { STYLES, surfaceKind } from '../style';
 import type { Handling } from '../handling';
 import type { Theme } from '../parts/types';
 import { Culture, culturesIn, Era, erasIn, Genre, genresIn } from '../parts/worlds';
@@ -170,7 +172,8 @@ export function makeProp(id: PropId, o: PropOptions = {}): Group {
   if (o.mirror) g.userData.mirrored = true;
   const nodes = partNodes(id, g, !!o.mirror, o.tall), cords: Record<string, Mesh[]> = {}, bends = Object.entries(def.moves ?? {}).filter(([, mv]) => mv.shift);
   if (bends.length) g.userData.bends = bends.map(([name]) => name);
-  for (const { channel, part, geometry, material } of propPieces(id, o)) {
+  const pieces = propPieces(id, o);
+  for (const { channel, part, geometry, material } of surfaceKind(o.surface ?? STYLES.inked) === 'faceted' ? facetThing(pieces) : pieces) {
     geometry.deleteAttribute('skinIndex');
     geometry.deleteAttribute('skinWeight');
     if (o.mirror) flip(geometry);

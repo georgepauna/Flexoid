@@ -8,6 +8,8 @@ export interface Cut {
   /** Corners, three numbers each, and triangles over them. */
   pos: ArrayLike<number>;
   idx: ArrayLike<number>;
+  /** By corner: which way the smooth surface faces there. A triangle never ends up facing away from it. */
+  nor: ArrayLike<number>;
   /** By corner: how long an edge is to be there, and how far the surface may come away from where it was. */
   size: Float32Array;
   give: Float32Array;
@@ -22,6 +24,9 @@ export interface Cut {
   parts?: number;
   /** By corner: lengths along Y count for so much. Under 1, triangles are drawn out along it, as cloth hangs. */
   tall?: Float32Array;
+  /** By corner: the four bones it hangs on, and how much on each. Two that move apart are not drawn together over one flat side. */
+  si?: ArrayLike<number>;
+  sw?: ArrayLike<number>;
 }
 export interface Facets {
   /** Triangles that are left, by the corners of the mesh that was given, and the region of each. */
@@ -35,8 +40,13 @@ export interface Facets {
 const Q = 11;
 /** Past so many times the length wanted no edge is made. */
 const LONGEST = 1.7;
+/** How much of the weight of one end of an edge may hang elsewhere than the other's: 2 is all of it. Cloth that hangs lies in layers,
+ *  and those part where a side of one goes straight from one leg to the other and a side of the next does not. */
+const SPREAD = 1.5, HANGS = 0.55;
 /** A triangle turns by no more than this while its corner is moved (a cosine). */
 const TURN = 0.25;
+/** A triangle goes at least so far with the smooth surface it stands for (a cosine). */
+const FACES = 0.3;
 
 /** A number from 0 to 1 that is always the same for the same place. */
 export const chance = (x: number, y: number, z: number, n: number): number => {
@@ -45,20 +55,28 @@ export const chance = (x: number, y: number, z: number, n: number): number => {
 };
 
 export function cut(m: Cut): Facets {
-  const { pos, size, give, pin, seen } = m, nv = pos.length / 3, tall = m.tall, parts = m.parts ?? 0, sums = m.sums;
+  const { pos, size, give, pin, seen, si, sw } = m, nv = pos.length / 3, tall = m.tall, parts = m.parts ?? 0, sums = m.sums;
+  const N = Float32Array.from(m.nor);
   // corners that lie in one place are one
-  const same = new Int32Array(nv), first = new Map<string, number>();
+  const same = new Int32Array(nv), first = new Map<number, number>(), cell = (x: number) => Math.min(131071, Math.max(0, Math.floor(x * 2e4 + 65536.5)));
   for (let v = 0; v < nv; v++) {
-    const key = `${Math.round(pos[v * 3] * 2e4)} ${Math.round(pos[v * 3 + 1] * 2e4)} ${Math.round(pos[v * 3 + 2] * 2e4)}`, at = first.get(key);
+    const key = (cell(pos[v * 3]) * 131072 + cell(pos[v * 3 + 1])) * 131072 + cell(pos[v * 3 + 2]), at = first.get(key);
     if (at === undefined) first.set(key, (same[v] = v));
     else {
       same[v] = at;
+      for (let k = 0; k < 3; k++) N[at * 3 + k] += N[v * 3 + k];
       if (pin[v]) pin[at] = 1;
       if (seen[v]) seen[at] = 1;
       if (size[v] < size[at]) size[at] = size[v];
       if (give[v] < give[at]) give[at] = give[v];
       if (sums) for (let k = 0; k < parts; k++) sums[at * parts + k] += sums[v * parts + k];
     }
+  }
+  for (let v = 0; v < nv; v++) {
+    if (same[v] !== v) continue;
+    // (where the two faces of a sheet meet there is no such way)
+    const l = Math.sqrt(N[v * 3] ** 2 + N[v * 3 + 1] ** 2 + N[v * 3 + 2] ** 2), k = l > 0.5 ? 1 / l : 0;
+    for (let q = 0; q < 3; q++) N[v * 3 + q] *= k;
   }
   const T: number[] = [], R: number[] = [];
   for (let t = 0; t < m.idx.length; t += 3) {
@@ -119,11 +137,27 @@ export function cut(m: Cut): Facets {
     const x = pos[a * 3] - pos[b * 3], y = (pos[a * 3 + 1] - pos[b * 3 + 1]) * (tall ? (tall[a] + tall[b]) / 2 : 1), z = pos[a * 3 + 2] - pos[b * 3 + 2];
     return Math.sqrt(x * x + y * y + z * z);
   };
+  /** How differently two corners hang on the bones, 0 to 2. */
+  const spread = (a: number, b: number): number => {
+    let d = 1;
+    for (let k = 0; k < 4; k++) {
+      const w = sw![a * 4 + k], bone = si![a * 4 + k];
+      if (!w) continue;
+      let o = 0;
+      for (let j = 0; j < 4; j++) if (si![b * 4 + j] === bone) o += sw![b * 4 + j];
+      d -= w < o ? w : o;
+    }
+    return d > 0 ? 2 * d : 0;
+  };
+  const loose = (v: number): number => (tall && tall[v] < 1 ? HANGS : SPREAD);
   /** How well shaped a triangle is: 1 for one of even sides, 0 for a line. */
   const shape = (a: number, b: number, c: number): number => {
     const la = far(b, c), lb = far(c, a), lc = far(a, b), s = (la + lb + lc) / 2, area = s * (s - la) * (s - lb) * (s - lc);
     return area > 0 ? (6.928203230275509 * Math.sqrt(area)) / (la * la + lb * lb + lc * lc) : 0;
   };
+
+  /** How far the way that was last found by `facing` goes with the smooth surface at three corners. */
+  const along = (a: number, b: number, c: number): number => (n[0] * (N[a * 3] + N[b * 3] + N[c * 3]) + n[1] * (N[a * 3 + 1] + N[b * 3 + 1] + N[c * 3 + 1]) + n[2] * (N[a * 3 + 2] + N[b * 3 + 2] + N[c * 3 + 2])) / 3;
 
   /** The corners round a corner. */
   const ring = (u: number, out: number[]): number[] => {
@@ -131,78 +165,101 @@ export function cut(m: Cut): Facets {
     for (const t of of[u]) for (let k = 0; k < 3; k++) { const v = T[t * 3 + k]; if (v !== u && !out.includes(v)) out.push(v); }
     return out;
   };
-  const stamp = new Int32Array(nv), onto = new Int32Array(nv).fill(-1), near: number[] = [], other: number[] = [];
-  // the next to go is on top: a heap of [cost, corner, stamp]
-  const heap: [number, number, number][] = [];
-  const before = (a: [number, number, number], b: [number, number, number]) => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
-  const push = (e: [number, number, number]) => {
-    let i = heap.length;
-    heap.push(e);
+  // the next to go is on top: a heap of corners by what their going costs, each with the stamp it had when that was worked out
+  const stamp = new Int32Array(nv), onto = new Int32Array(nv).fill(-1), near: number[] = [], other: number[] = [], lines: number[] = [];
+  const cost: number[] = [], who: number[] = [], when: number[] = [];
+  const before = (c: number, v: number, i: number) => c < cost[i] || (c === cost[i] && v < who[i]);
+  const set = (i: number, c: number, v: number, w: number) => { cost[i] = c; who[i] = v; when[i] = w; };
+  const push = (c: number, v: number) => {
+    let i = cost.length;
     while (i > 0) {
       const p = (i - 1) >> 1;
-      if (!before(e, heap[p])) break;
-      heap[i] = heap[p];
+      if (!before(c, v, p)) break;
+      set(i, cost[p], who[p], when[p]);
       i = p;
     }
-    heap[i] = e;
+    set(i, c, v, stamp[v]);
   };
-  const pop = (): [number, number, number] => {
-    const top = heap[0], e = heap.pop()!;
-    if (heap.length) {
-      let i = 0;
-      for (;;) {
-        let c = i * 2 + 1;
-        if (c >= heap.length) break;
-        if (c + 1 < heap.length && before(heap[c + 1], heap[c])) c++;
-        if (!before(heap[c], e)) break;
-        heap[i] = heap[c];
-        i = c;
-      }
-      heap[i] = e;
+  const drop = () => {
+    const c = cost.pop()!, v = who.pop()!, w = when.pop()!, n = cost.length;
+    if (!n) return;
+    let i = 0;
+    for (;;) {
+      let k = i * 2 + 1;
+      if (k >= n) break;
+      if (k + 1 < n && before(cost[k + 1], who[k + 1], k)) k++;
+      if (before(c, v, k)) break;
+      set(i, cost[k], who[k], when[k]);
+      i = k;
     }
-    return top;
+    set(i, c, v, w);
   };
-  /** Where a corner would best go, and what that costs. */
-  const weigh = (u: number): void => {
+  /**
+   * Where a corner would best go, and what that costs: of the ways dearer than `past`, those up to that being tried and
+   * found not to fit. (Whether one fits is asked when it is its turn: most never have one.)
+   */
+  const weigh = (u: number, past = -1): void => {
     stamp[u]++;
     onto[u] = -1;
     if (pin[u] || !of[u].length) return;
     ring(u, near);
-    const lines = near.filter((v) => held(u, v));
+    lines.length = 0;
+    for (const v of near) if (held(u, v)) lines.push(v);
     // on one line it goes along it; where lines meet or end it stays
     if (lines.length && lines.length !== 2) return;
     let best = 1;
     for (const v of lines.length ? lines : near) {
-      const s = (size[u] + size[v]) / 2, l = far(u, v) / s, g = give[u] < give[v] ? give[u] : give[v], p = l * l + off(u, v) / (g * g);
-      if (p >= best || !fits(u, v, s)) continue;
+      const s = (size[u] + size[v]) / 2, l = far(u, v) / s, g = give[u] < give[v] ? give[u] : give[v];
+      let p = l * l;
+      if (p >= best) continue;
+      p += off(u, v) / (g * g);
+      if (p >= best) continue;
+      if (si) p += (spread(u, v) / loose(u)) ** 2;
+      if (p >= best || p <= past) continue;
       best = p;
       onto[u] = v;
     }
-    if (onto[u] >= 0) push([best, u, stamp[u]]);
+    if (onto[u] >= 0) push(best, u);
   };
-  const fits = (u: number, v: number, s: number): boolean => {
+  const fits = (u: number, v: number): boolean => {
+    const s = (size[u] + size[v]) / 2;
+    ring(u, near);
     ring(v, other);
     // the two may share no more corners than the triangles between them have, or the surface folds onto itself
     let shared = 0, between = 0;
     for (const w of near) if (other.includes(w)) shared++;
     for (const t of of[u]) if (T[t * 3] === v || T[t * 3 + 1] === v || T[t * 3 + 2] === v) between++;
-    if (shared !== between || near.length + other.length - shared - 2 > 11) return false;
+    if (shared !== between || (near.length + other.length - shared - 2 > 11 && near.length > 3)) return false;
+    // (a thin triangle is only made where there was one as thin)
+    let worst = 0.22;
+    for (const t of of[u]) worst = Math.min(worst, shape(T[t * 3], T[t * 3 + 1], T[t * 3 + 2]));
     for (const t of of[u]) {
       const i = T[t * 3] === u ? 0 : T[t * 3 + 1] === u ? 1 : 2, a = T[t * 3 + ((i + 1) % 3)], b = T[t * 3 + ((i + 2) % 3)];
       if (a === v || b === v) continue;
-      if (far(v, a) > LONGEST * s || far(v, b) > LONGEST * s) return false;
-      const had = facing(u, a, b), x = n[0], y = n[1], z = n[2];
-      if (!facing(v, a, b) || (had && n[0] * x + n[1] * y + n[2] * z < TURN)) return false;
-      const q = shape(v, a, b);
-      if (q < 0.22 && q < shape(u, a, b)) return false;
+      const la = far(v, a), lb = far(v, b);
+      if (la > LONGEST * s || lb > LONGEST * s) return false;
+      // (nor is a side drawn out that goes from what moves with one bone to what moves with another: the bend is where it was)
+      if (si && ((la > 1.5 * far(u, a) && spread(v, a) > loose(v)) || (lb > 1.5 * far(u, b) && spread(v, b) > loose(v)))) return false;
+      const had = facing(u, a, b), x = n[0], y = n[1], z = n[2], went = along(u, a, b);
+      // (one that is far too small as it is may turn as it likes: it has to go somewhere)
+      const speck = la < 0.3 * s && lb < 0.3 * s && far(a, b) < 0.3 * s;
+      if (!facing(v, a, b) || (!speck && had && n[0] * x + n[1] * y + n[2] * z < TURN)) return false;
+      const goes = along(v, a, b);
+      if (goes < FACES && goes < went) return false;
+      if (!speck && shape(v, a, b) < worst) return false;
     }
     return true;
   };
   for (let v = 0; v < nv; v++) if (same[v] === v) weigh(v);
   const round: number[] = [];
-  while (heap.length) {
-    const [, u, s] = pop(), v = onto[u];
-    if (s !== stamp[u] || v < 0) continue;
+  while (cost.length) {
+    const u = who[0], p = cost[0], fresh = when[0] === stamp[u], v = onto[u];
+    drop();
+    if (!fresh || v < 0) continue;
+    if (!fits(u, v)) {
+      weigh(u, p);
+      continue;
+    }
     for (const t of of[u]) {
       if (T[t * 3] === v || T[t * 3 + 1] === v || T[t * 3 + 2] === v) {
         dead[t] = 1;
@@ -217,7 +274,8 @@ export function cut(m: Cut): Facets {
     if (sums) for (let k = 0; k < parts; k++) sums[v * parts + k] += sums[u * parts + k];
     if (seen[u]) seen[v] = 1;
     ring(v, round);
-    for (const w of [v, ...round]) weigh(w);
+    weigh(v);
+    for (const w of round) weigh(w);
   }
 
   // Two triangles that lie nearly in one plane are parted along whichever way makes the better two.

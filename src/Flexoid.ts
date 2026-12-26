@@ -1405,7 +1405,7 @@ export class Flexoid extends Figure<ClipName> {
     const set = this.game ? gameSettings(this.game, this.detail) : null;
     c.detail = set ? set.detail : this.detail;
     // a head that is thinned to a budget starts as the full build's: its face is painted along its own rows, and thinning takes the ones it can spare
-    c.headDetail = (set && set.triangles > 0) || surfaceKind(this.style.surface) === 'faceted' ? Math.max(c.detail, this.detail) : null;
+    c.headDetail = set && set.triangles > 0 ? Math.max(c.detail, this.detail) : null;
     const worn: [SlotId, PartDef, PartSelection][] = [];
     for (const slot of SLOTS) {
       const sel = this.parts[slot];

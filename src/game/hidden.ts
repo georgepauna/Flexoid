@@ -27,7 +27,7 @@ export interface CoverMesh {
 }
 
 /** Pieces are numbered below this, so a pair of them makes one key. */
-const PAIR = 1 << 20;
+export const PAIR = 1 << 20;
 /** How differently a cover may be skinned (`apart`) and still be one from further off than `reach`. */
 const WITH = 0.6;
 
