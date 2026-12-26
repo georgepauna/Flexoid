@@ -210,10 +210,10 @@ struct View::Inside {
   void makePipes() {
     dropPipes();
     const flex::Quality& q = stage.quality();
-    struct Says { VkBool32 shadows, straight; int32_t taps, known, paint; VkBool32 sheen; } says[3][3];
-    const VkSpecializationMapEntry in[6] = {{0, 0, 4}, {1, 4, 4}, {2, 8, 4}, {10, 12, 4}, {11, 16, 4}, {12, 20, 4}};
+    struct Says { VkBool32 shadows, straight; int32_t taps, known, paint; VkBool32 sheen; int32_t samples; } says[3][3];
+    const VkSpecializationMapEntry in[7] = {{0, 0, 4}, {1, 4, 4}, {2, 8, 4}, {10, 12, 4}, {11, 16, 4}, {12, 20, 4}, {13, 24, 4}};
     VkSpecializationInfo info[3][3];
-    for (int k = 0; k < 3; k++) for (int p = 0; p < 3; p++) says[k][p] = {stage.maps() > 0, target.straight, q.taps, k, p, q.texture > 128}, info[k][p] = {6, in, sizeof(Says), &says[k][p]};
+    for (int k = 0; k < 3; k++) for (int p = 0; p < 3; p++) says[k][p] = {stage.maps() > 0, target.straight, q.taps, k, p, q.texture > 128, (int32_t)target.samples}, info[k][p] = {7, in, sizeof(Says), &says[k][p]};
     VkShaderModule corner = gpu.shader(SPV(figure_vert)), shadow = gpu.shader(SPV(shade_vert)), body = target.ink ? gpu.shader(SPV(figure_ink_frag)) : gpu.shader(SPV(figure_frag)), pane = target.ink ? gpu.shader(SPV(glass_ink_frag)) : gpu.shader(SPV(glass_frag));
     flex::Pipe p;
     p.layout = layout, p.pass = target.pass, p.subpass = target.subpass, p.samples = target.samples, p.vertex = corner, p.cull = VK_CULL_MODE_NONE;

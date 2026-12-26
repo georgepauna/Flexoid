@@ -9,13 +9,17 @@ layout(constant_id = 10) const int KNOWN = 0;
 layout(constant_id = 11) const int PAINT = 0;
 /** Whether what is matte mirrors a little of the sky all the same. */
 layout(constant_id = 12) const bool SHEEN = true;
+/** How many samples the pixels of the picture have. */
+layout(constant_id = 13) const int SAMPLES = 4;
 layout(set = 2, binding = 0) uniform mediump sampler2D atlas;
 layout(set = 2, binding = 1) uniform mediump sampler2D madeOf;
 layout(set = 2, binding = 2) uniform mediump sampler2D glowOf;
 layout(set = 2, binding = 3) uniform mediump sampler2D reliefOf;
 layout(location = 0) in vec3 inAt;
-layout(location = 1) centroid in vec3 inNormal;
-layout(location = 2) centroid in vec4 inTint;
+// (these two are brought to the middle of what the triangle covers by `covered`: `centroid` does that too, and costs a card that draws in tiles more than a millisecond a picture)
+layout(location = 1) in vec3 inNormal;
+layout(location = 2) in vec4 inTint;
+vec4 tint; // (`inTint`, so brought)
 layout(location = 3) in vec2 inLaid;
 layout(location = 4) flat in uvec2 inWhat;
 layout(location = 5) in vec2 inOpen;
@@ -46,7 +50,7 @@ vec3 gloss(vec3 n, vec3 eye, vec3 f0, float rough, vec3 sun, float open, out vec
   vec3 once = f0 * (all - rim) + rim, mean = f0 + (1.0 - f0) * 0.047619, more = once * mean * (1.0 - all) / (1.0 - (1.0 - all) * mean);
   left = vec2(0.96 - 0.96 * edge, 1.0 - (0.04 * (all - rim) + rim) * (1.0 + 0.0857 * (1.0 - all)));
   vec3 spec = sun * nl * spread * hidden * (f0 + (1.0 - f0) * edge) * (1.0 + f0 * (1.0 / all - 1.0));
-  if (PAINT == 1) spec = min(spec, vec3(0.12) + 0.25 * inTint.rgb);
+  if (PAINT == 1) spec = min(spec, vec3(0.12) + 0.25 * tint.rgb);
   if (PAINT == 2) spec = 0.5 * smoothstep(0.25, 0.32, spec);
   return spec + open * (flexSky(reflect(-eye, n)) * once + flexSky(n) * more);
 }
@@ -73,6 +77,21 @@ vec3 lampsNear(vec3 at, vec3 n, uint which) {
   return sum;
 }
 
+/**
+ * From the middle of the pixel to the middle of those of its samples that the triangle covers, in pixels: nothing within a triangle. At its
+ * edge the pixel's own middle can lie outside, and what the corners say goes on past them there: a hollow painted dark at one
+ * corner and light at the next has bright specks along it.
+ */
+vec2 covered() {
+  uvec4 a = uvec4(gl_SampleMaskIn[0]);
+  vec4 s = vec4(a >> uvec4(0, 1, 2, 3) & 1u);
+  if (SAMPLES == 4) return vec2(dot(s, vec4(-0.125, 0.375, -0.375, 0.125)), dot(s, vec4(-0.375, -0.125, 0.125, 0.375))) / max(dot(s, vec4(1.0)), 1.0);
+  if (SAMPLES == 2) return vec2(0.25 * (s.x - s.y) / max(s.x + s.y, 1.0));
+  if (SAMPLES != 8) return vec2(0.0);
+  vec4 t = vec4(a >> uvec4(4, 5, 6, 7) & 1u);
+  return vec2(dot(s, vec4(0.0625, -0.0625, 0.3125, -0.1875)) + dot(t, vec4(-0.3125, -0.4375, 0.1875, 0.4375)), dot(s, vec4(-0.1875, 0.1875, 0.0625, -0.3125)) + dot(t, vec4(0.3125, -0.0625, 0.4375, -0.4375))) / max(dot(s + t, vec4(1.0)), 1.0);
+}
+
 void main() {
 #ifdef SURFACE
   surfaceBegin(inWorn.y, inAt, inMade.xyz, inMade.w);
@@ -80,8 +99,10 @@ void main() {
   bool hole = surfaceCut();
 #endif
 #endif
+  vec2 in_ = covered();
+  tint = clamp(inTint + dFdx(inTint) * in_.x + dFdy(inTint) * in_.y, 0.0, 1.0);
   float side = gl_FrontFacing ? 1.0 : -1.0;
-  vec3 n = normalize(inNormal) * side, flat_ = n, eye = normalize(flex.eye.xyz - inAt), color = inTint.rgb, own = vec3(0.0);
+  vec3 n = normalize(inNormal + dFdx(inNormal) * in_.x + dFdy(inNormal) * in_.y) * side, flat_ = n, eye = normalize(flex.eye.xyz - inAt), color = tint.rgb, own = vec3(0.0);
   float rough = 0.9, metal = 0.0;
 #ifdef GLASS
   rough = 0.12, metal = 0.1;
@@ -122,7 +143,7 @@ void main() {
   lit = surfaceOver(lit, n, opaque);
 #endif
 #ifdef GLASS
-  outColor = flexOut(flexAir(lit, inAt), SEEN(inTint.a));
+  outColor = flexOut(flexAir(lit, inAt), SEEN(tint.a));
 #ifdef INK
   outInk = vec4(0.0);
 #endif
