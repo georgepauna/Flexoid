@@ -211,12 +211,16 @@ export abstract class Figure<Name extends string = string> {
 
   /** The options of a game build, every one filled in, or null for the full build. */
   get gameOptions(): Readonly<Required<GameOptions>> | null {
-    return this.game ? gameSettings(this.game, this.detail) : null;
+    return this.game ? gameSettings(this.game, this.detail, this.faceted) : null;
+  }
+  /** Whether it is of the look made of flat triangles. */
+  protected get faceted(): boolean {
+    return surfaceKind(this.style.surface) === 'faceted';
   }
 
   /** The levels this character can be shown at (`setLevel`), as the options of each, every one filled in: one, unless it was made with several. None for the full build. */
   get levels(): Readonly<Required<GameOptions>>[] {
-    return this.ladder.map((l) => gameSettings(l.game, this.detail));
+    return this.ladder.map((l) => gameSettings(l.game, this.detail, this.faceted));
   }
 
   /** Which of its `levels` is shown; with a worker, the one asked for, which may still be on its way. */

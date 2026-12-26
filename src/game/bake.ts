@@ -69,21 +69,63 @@ const ROOM = 0.0005;
 /** Triangles left free in a budget for each weld that is made after thinning. */
 const SEW_ROOM = 6;
 /** For `bones: 'few'`: the bone that takes over each bone's vertices. */
-const FEWER = BONE_NAMES.map((n) => BONE_INDEX[n.replace(/(Ring|Little)/, 'Middle').replace('Distal', 'Intermediate') as BoneName]);
+export const FEWER = BONE_NAMES.map((n) => BONE_INDEX[n.replace(/(Ring|Little)/, 'Middle').replace('Distal', 'Intermediate') as BoneName]);
 /** For `bones: 'few'`: which hand's ring or little finger a bone is of (1 left, 2 right; 0 neither). */
-const MITTEN = Uint8Array.from(BONE_NAMES, (n) => (/(Ring|Little)/.test(n) ? (n.startsWith('Left') ? 1 : 2) : 0));
+export const MITTEN = Uint8Array.from(BONE_NAMES, (n) => (/(Ring|Little)/.test(n) ? (n.startsWith('Left') ? 1 : 2) : 0));
 /**
  * For `bones: 'few'`: where the middle finger of each hand bends, for the ring and the little finger that ride on its
  * bones. Their own joints lie up to 2.4 cm nearer the wrist; carried by the middle finger's bones as they were
  * weighted for their own, they turn about the wrong places and stand off a closed fist as wedges. Weighted again by
  * where they lie along the middle finger (`mitten`), they bend on its lines and close with it, as a mitten's do.
  */
-function mittens(joints: ArrayLike<number>, K: number) {
+export function mittens(joints: ArrayLike<number>, K: number) {
   return (['Left', 'Right'] as const).map((P) => {
     const hand = BONE_INDEX[`${P}Hand`], prox = BONE_INDEX[`${P}MiddleProximal`], mid = BONE_INDEX[`${P}MiddleIntermediate`];
     const at = [joints[prox * 3], joints[prox * 3 + 1], joints[prox * 3 + 2]], d = [joints[mid * 3] - at[0], joints[mid * 3 + 1] - at[1], joints[mid * 3 + 2] - at[2]], len = hyp(d[0], d[1], d[2]) || 1;
     return { hand, prox, mid, at, dir: d.map((c) => c / len), len, r: 0.0088 * K };
   });
+}
+
+const _w = new Float32Array(BONE_COUNT), _b = [0, 0, 0, 0], _q = [0, 0, 0, 0];
+/** What a vertex of a piece hangs on, onto the end of `ats` and `much`: weights go out as bytes that add up to 255 exactly. */
+export function hang(ats: number[], much: number[], pos: ArrayLike<number>, si: ArrayLike<number>, sw: ArrayLike<number>, v: number, fewer: boolean, mitts: ReturnType<typeof mittens> | null): void {
+  let sum = 0;
+  const mit = mitts ? mitts[Math.max(MITTEN[si[v * 4]], MITTEN[si[v * 4 + 1]], MITTEN[si[v * 4 + 2]], MITTEN[si[v * 4 + 3]]) - 1] : undefined;
+  if (mit) {
+    // (of a ring or a little finger: what its own bones had goes to the middle finger's and the hand, by where it lies along the middle finger)
+    const x = (pos[v * 3] - mit.at[0]) * mit.dir[0] + (pos[v * 3 + 1] - mit.at[1]) * mit.dir[1] + (pos[v * 3 + 2] - mit.at[2]) * mit.dir[2];
+    const wp = smoothstep(-0.95 * mit.r, 0.45 * mit.r, x), wi = smoothstep(mit.len - 0.7 * mit.r, mit.len + 0.7 * mit.r, x);
+    const to = [mit.hand, mit.prox, mit.mid], share = [1 - wp, wp * (1 - wi), wp * wi], bones: number[] = [];
+    const add = (bone: number, w: number) => {
+      if (w <= 0) return;
+      if (!_w[bone]) bones.push(bone);
+      _w[bone] += w;
+    };
+    for (let b = 0; b < 4; b++) {
+      if (MITTEN[si[v * 4 + b]]) for (let k = 0; k < 3; k++) add(to[k], sw[v * 4 + b] * share[k]);
+      else add(FEWER[si[v * 4 + b]], sw[v * 4 + b]);
+    }
+    // the four that carry most of it
+    bones.sort((a, c) => _w[c] - _w[a]);
+    for (let b = 4; b < bones.length; b++) _w[bones[b]] = 0;
+    for (let b = 0; b < 4; b++) (_b[b] = bones[b] ?? bones[0]), (sum += b < bones.length ? _w[bones[b]] : 0);
+  } else
+    for (let b = 0; b < 4; b++) {
+      const bone = fewer ? FEWER[si[v * 4 + b]] : si[v * 4 + b];
+      _w[bone] += sw[v * 4 + b];
+      sum += sw[v * 4 + b];
+      _b[b] = bone;
+    }
+  let left = 255, most = 0;
+  for (let b = 0; b < 4; b++) {
+    const w = Math.floor((_w[_b[b]] / (sum || 1)) * 255);
+    _w[_b[b]] = 0;
+    _q[b] = w;
+    left -= w;
+    if (w > _q[most]) most = b;
+  }
+  _q[most] += left;
+  for (let b = 0; b < 4; b++) ats.push(_q[b] ? _b[b] : 0), much.push(_q[b]);
 }
 
 /** Where one inked tile lives in the atlas: a band across its whole width, so the tile repeats freely along it. */
@@ -933,7 +975,6 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
 
   // 4. weld
   const fewer = opts.bones === 'few', mitts = fewer && joints ? mittens(joints, K) : null;
-  const _w = new Float32Array(BONE_COUNT), _b = [0, 0, 0, 0], _q = [0, 0, 0, 0];
   const out = { pos: [] as number[], nor: [] as number[], uv: [] as number[], col: [] as number[], si: [] as number[], sw: [] as number[], idx: [] as number[], ink: [] as number[], moved: shapeNames.map(() => [] as number[]), turned: shapeNames.map(() => [] as number[]), tinted: shapeNames.map(() => [] as number[]) };
   // which surface a vertex belongs to, for `InkRenderer`: it draws a line where two meet, as between the
   // meshes of the full build. Skin and face are one; 128 marks what has its lines painted on already
@@ -1010,47 +1051,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
           const r0 = col ? col[v * 3] : 1, g0 = col ? col[v * 3 + 1] : 1, b0 = col ? col[v * 3 + 2] : 1;
           o.col.push(r0 * tint.r * grey, g0 * tint.g * grey, b0 * tint.b * grey);
           if (isGlass) o.col.push(p.material.opacity);
-          // weights go out as bytes that add up to 255 exactly
-          let sum = 0;
-          const mit = mitts && !mine ? mitts[Math.max(MITTEN[si[v * 4]], MITTEN[si[v * 4 + 1]], MITTEN[si[v * 4 + 2]], MITTEN[si[v * 4 + 3]]) - 1] : undefined;
-          if (mit) {
-            // (of a ring or a little finger: what its own bones had goes to the middle finger's and the hand, by where it lies along the middle finger)
-            const x = (pos[v * 3] - mit.at[0]) * mit.dir[0] + (pos[v * 3 + 1] - mit.at[1]) * mit.dir[1] + (pos[v * 3 + 2] - mit.at[2]) * mit.dir[2];
-            const wp = smoothstep(-0.95 * mit.r, 0.45 * mit.r, x), wi = smoothstep(mit.len - 0.7 * mit.r, mit.len + 0.7 * mit.r, x);
-            const to = [mit.hand, mit.prox, mit.mid], share = [1 - wp, wp * (1 - wi), wp * wi], bones: number[] = [];
-            const add = (bone: number, w: number) => {
-              if (w <= 0) return;
-              if (!_w[bone]) bones.push(bone);
-              _w[bone] += w;
-            };
-            for (let b = 0; b < 4; b++) {
-              if (MITTEN[si[v * 4 + b]]) for (let k = 0; k < 3; k++) add(to[k], sw[v * 4 + b] * share[k]);
-              else add(FEWER[si[v * 4 + b]], sw[v * 4 + b]);
-            }
-            // the four that carry most of it
-            bones.sort((a, c) => _w[c] - _w[a]);
-            for (let b = 4; b < bones.length; b++) _w[bones[b]] = 0;
-            for (let b = 0; b < 4; b++) (_b[b] = bones[b] ?? bones[0]), (sum += b < bones.length ? _w[bones[b]] : 0);
-          } else
-            for (let b = 0; b < 4 && !mine; b++) {
-              const bone = fewer ? FEWER[si[v * 4 + b]] : si[v * 4 + b];
-              _w[bone] += sw[v * 4 + b];
-              sum += sw[v * 4 + b];
-              _b[b] = bone;
-            }
-          let left = 255, most = 0;
-          for (let b = 0; b < 4 && !mine; b++) {
-            const w = Math.floor((_w[_b[b]] / (sum || 1)) * 255);
-            _w[_b[b]] = 0;
-            _q[b] = w;
-            left -= w;
-            if (w > _q[most]) most = b;
-          }
-          _q[most] += left;
-          for (let b = 0; b < 4 && !mine; b++) {
-            (o as typeof glass).si.push(_q[b] ? _b[b] : 0);
-            (o as typeof glass).sw.push(_q[b]);
-          }
+          if (!mine) hang((o as typeof glass).si, (o as typeof glass).sw, pos, si, sw, v, fewer, mitts);
           if (!isGlass) {
             tex.ink.push(bend ? inkId + 128 : inkId);
             if (block && tiled) tex.uv.push((block.x + Math.min(block.w - 0.5, (uv[v * 2] - shift) * r)) / A, (block.y + Math.min(block.h - 0.5, (uv[v * 2 + 1] - down) * r)) / A);

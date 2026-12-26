@@ -58,8 +58,16 @@ function noise(x: number, y: number, z: number, h: number, n: number): number {
   return 2 * sum - 1;
 }
 
-/** `coarse`: how much bigger the triangles are than close to. `thing`: the pieces are of a thing somebody carries, and not of a body. */
-export function facets(pieces: GamePiece[], K: number, who: FacetFace | null = null, coarse = 1, thing = false): Facets[] {
+export interface FacetOptions {
+  /** For a figure further off: how much bigger the triangles are made, step by step (`Cut.steps`). */
+  steps?: number[];
+  /** The pieces are of a thing somebody carries, and not of a body. */
+  thing?: boolean;
+  /** Small things worn that read smaller than this are left out (`GameOptions.smallest`). */
+  smallest?: number;
+}
+export function facets(pieces: GamePiece[], K: number, who: FacetFace | null = null, { steps = [], thing = false, smallest = 0 }: FacetOptions = {}): Facets[] {
+  const coarse = steps.reduce((x, k) => x * k, 1);
   // (nails are smaller than the triangles of a finger)
   const used = pieces.filter((p) => !p.ink && p.key !== 'body_nail' && p.geometry.index?.count), head = who?.grid ?? null;
   const arr = (p: GamePiece, name: string) => p.geometry.getAttribute(name).array as ArrayLike<number>;
@@ -89,8 +97,9 @@ export function facets(pieces: GamePiece[], K: number, who: FacetFace | null = n
       const wide = across(R, C, C, 1), long = across(C, R, 1, C), narrow = Math.min(wide, long);
       breadth[i].fill(narrow, base, base + R * C);
       // (a line drawn on something, and what is no bigger than a grain of rice)
-      if (wide < 0.007 * K || long < 0.007 * K) lines.add(id);
+      if (narrow < (coarse > 1 && p.key !== 'body_brow' ? 0.0105 * coarse : 0.007) * K) lines.add(id);
     }
+    for (let k = 0; k < p.sink.small.length; k += 2) if (p.sink.small[k + 1] < smallest) lines.add(piece[g[p.sink.small[k] * 3]]);
     const loose = new Uint8Array(nv);
     for (let k = 0; k < p.sink.loose.length; k += 2) loose.fill(1, p.sink.loose[k], p.sink.loose[k + 1]);
     const slot = p.key.split('_')[0];
@@ -111,9 +120,9 @@ export function facets(pieces: GamePiece[], K: number, who: FacetFace | null = n
   };
 
   const out = used.map((p, i): Facets => {
-    if (p.key === 'body_eye' && who) return eyes(p, who, K);
+    if (p.key === 'body_eye' && who) return eyes(p, who, K, coarse > PLAIN);
     const m = meshes[i], pos = m.pos, nor = m.nor, ix = m.idx, nv = pos.length / 3, kind = p.material.userData.kind as string, stuff = like(kind), edge = thing ? THING : p.key.startsWith('beard') ? BEARD : EDGE[stuff], hid = covered.hidden[i];
-    const size = new Float32Array(nv), give = new Float32Array(nv), pin = new Uint8Array(nv), seen = new Uint8Array(nv), tall = new Float32Array(nv).fill(1);
+    const size = new Float32Array(nv), give = new Float32Array(nv), pin = new Uint8Array(nv), seen = new Uint8Array(nv), tall = new Float32Array(nv).fill(1), slim = new Float32Array(nv);
     for (let t = 0; t < ix.length; t += 3) if (!hid[t / 3]) seen[ix[t]] = seen[ix[t + 1]] = seen[ix[t + 2]] = 1;
     const face = p.key === 'body_head' && head ? head : null;
     for (let v = 0; v < nv; v++) {
@@ -125,11 +134,12 @@ export function facets(pieces: GamePiece[], K: number, who: FacetFace | null = n
       const b = breadth[i][v] / K;
       // (the legs in a skirt are seen when it swings: they are there, and no finer than that asks for)
       if (skirts && !m.loose![v] && !covered.layers[i][v] && under(m, v)) s *= 1.7;
-      size[v] = Math.min(s, Math.max(0.018, 2.2 * b)) * coarse * K;
-      give[v] = Math.min((s < 0.03 ? 0.12 : 0.09) * size[v], 0.17 * b * K);
+      size[v] = Math.min(s, Math.max(0.026, 2.6 * b)) * K;
+      slim[v] = clamp((1.4 * b * K) / (size[v] * coarse), 0.03, 0.22);
+      give[v] = Math.min((s < 0.03 ? 0.12 : 0.09) * size[v], Math.max(0.0022, 0.17 * b) * K);
     }
     const region = new Uint8Array(ix.length / 3);
-    if (face) facePlan(face, K, coarse, ix, size, give, pin, region);
+    if (face) facePlan(face, K, coarse > PLAIN, ix, size, give, pin, region);
     if (p.key === 'body_brow' || p.key === 'body_lash') seen.fill(1);
     // the painted shade, over the surface each corner stands for
     const col = p.material.vertexColors ? (p.geometry.getAttribute('color')?.array as ArrayLike<number> | undefined) : undefined;
@@ -144,7 +154,7 @@ export function facets(pieces: GamePiece[], K: number, who: FacetFace | null = n
     // (one side of a face is cut as the other is in a mirror; behind an eye there is nothing to see)
     const half = face ? face.cols >> 1 : 0, vc = face ? face.cols + 1 : 1, side = (v: number) => (v - face!.base) % vc >= half;
     for (let t = 0; t < ix.length; t += 3) if ((!keep || !fine.has(m.piece[ix[t]])) && (!face || (region[t / 3] !== EYE && side(ix[t]) && side(ix[t + 1]) && side(ix[t + 2])))) idx.push(ix[t], ix[t + 1], ix[t + 2]), reg.push(region[t / 3]);
-    const whole = p.key === 'body_brow' || p.key === 'body_lash', done: { tri: number[]; region: number[] } = whole ? { tri: idx, region: reg } : cut({ pos, nor, idx, size, give, pin, region: Int32Array.from(reg), seen, sums, parts: 2, tall, si: m.si, sw: m.sw });
+    const whole = p.key === 'body_brow' || p.key === 'body_lash', done: { tri: number[]; region: number[] } = whole ? { tri: idx, region: reg } : cut({ pos, nor, idx, size, give, pin, region: Int32Array.from(reg), seen, sums, parts: 2, tall, si: m.si, sw: m.sw, slim, steps });
 
     if (face) {
       const over = (v: number) => { const j = (v - face.base) % vc; return v - j + (face.cols - j); };
@@ -183,7 +193,7 @@ export function facets(pieces: GamePiece[], K: number, who: FacetFace | null = n
     }
 
     // one tone to a triangle
-    const [light, warm] = TONE[stuff], tone = new Float32Array(tri.length), map = p.material.map as DataTexture | null, paint = p.sink.uniqueUV && map?.image?.data ? map : null, uv = paint ? arr(p, 'uv') : null;
+    const [light, warm] = TONE[stuff].map((x) => x / Math.sqrt(coarse)), tone = new Float32Array(tri.length), map = p.material.map as DataTexture | null, paint = p.sink.uniqueUV && map?.image?.data ? map : null, uv = paint ? arr(p, 'uv') : null;
     for (let t = 0; t < tri.length; t += 3) {
       const a = tri[t], b = tri[t + 1], c = tri[t + 2], x = (pos[a * 3] + pos[b * 3] + pos[c * 3]) / K, y = (pos[a * 3 + 1] + pos[b * 3 + 1] + pos[c * 3 + 1]) / K, z = (pos[a * 3 + 2] + pos[b * 3 + 2] + pos[c * 3 + 2]) / K;
       const l = 1 + light * (2 * chance(x, y, z, i) - 1), w = warm * (2 * chance(x, y, z, i + 0.5) - 1);
@@ -234,6 +244,8 @@ function outward(p: ArrayLike<number>, tri: number[], was: ArrayLike<number>): F
   }
   return out;
 }
+/** Triangles so many times bigger than close to have no room for a pupil, or for the corners of an eye. */
+const PLAIN = 1.7;
 /** A tone is a share of the colour, so there has to be room over the usual one for a lighter. */
 export const ROOM = 0.78;
 
@@ -260,7 +272,7 @@ function sample(map: DataTexture, uv: ArrayLike<number>, a: number, b: number, c
  * An eye: the white as a fan that goes in under the lids, on it the iris round a dark middle. A bright eye gives a
  * little light of its own, as much as its colour is strong; a dark one none.
  */
-function eyes(p: GamePiece, who: FacetFace, K: number): Facets {
+function eyes(p: GamePiece, who: FacetFace, K: number, plain: boolean): Facets {
   const { eye } = who.grid, from = p.geometry.getAttribute('position').array, pos = Float32Array.from(from), g = p.sink.grids, tri: number[] = [], tone: number[] = [], glow: number[] = [];
   const iris = new Color(who.eyes).toArray(), white = [0.5, 0.48, 0.45], strong = Math.max(...iris), shine = 1.6 * ss(0.3, 0.9, strong) * saturate((strong - Math.min(...iris)) * 1.6);
   const add = (a: number, b: number, c: number, col: number[], k: number, lit: number) => {
@@ -291,7 +303,9 @@ function eyes(p: GamePiece, who: FacetFace, K: number): Facets {
     });
     // the iris: six sides within, twelve without
     const inner = d.at + d.cols + 1, outer = inner + d.cols + 1;
-    for (let j = 0; j < d.cols; j += 2) {
+    // (far off, six in all)
+    if (plain) for (let j = 0; j < d.cols; j += 2) add(d.at, outer + j, outer + j + 2, iris, 0.6, 0.45 * shine);
+    else for (let j = 0; j < d.cols; j += 2) {
       const low = from[(outer + j + 1) * 3 + 1] < cy ? 1.15 : 0.8, k = low * (0.88 + 0.24 * chance(j, n, 5, 2));
       add(d.at, inner + j, inner + j + 2, iris, 0.035, 0);
       add(inner + j, outer + j + 1, inner + j + 2, iris, 1.15 * k, shine);
@@ -305,7 +319,7 @@ function eyes(p: GamePiece, who: FacetFace, K: number): Facets {
 /** The parts of a face that are kept apart from its skin: the two lips, the dark of the mouth, the teeth, and what is behind an eye. */
 const LIP_LOW = 1, LIP_UP = 2, MOUTH = 3, TEETH = 4, EYE = 5;
 /** What of the face is how fine, and the lines of it that hold. */
-function facePlan(g: HeadGrid, K: number, coarse: number, ix: ArrayLike<number>, size: Float32Array, give: Float32Array, pin: Uint8Array, region: Uint8Array): void {
+function facePlan(g: HeadGrid, K: number, plain: boolean, ix: ArrayLike<number>, size: Float32Array, give: Float32Array, pin: Uint8Array, region: Uint8Array): void {
   const { rows, cols, X, Y, row, U } = g, vc = cols + 1, { xc, ye, w } = g.eye, mouthY = Y[row.lineM * cols + (cols >> 1)];
   for (let i = 0; i < rows; i++)
     for (let j = 0; j < vc; j++) {
@@ -315,11 +329,11 @@ function facePlan(g: HeadGrid, K: number, coarse: number, ix: ArrayLike<number>,
       const s = lerp(0.03, lerp(0.0085, 0.021, saturate(near / 0.035)), front);
       // (in the mouth there is the dark, and two rows of teeth)
       const inside = i > row.lineL && i < row.lineU;
-      size[v] = (inside ? 0.022 : s) * coarse * U * K;
+      size[v] = (inside ? 0.022 : s) * U * K;
       give[v] = (inside ? 0.12 : 0.075) * size[v];
     }
   // the lids keep the shape of an eye: a corner of theirs at every column that frames one
-  for (const j of g.frame.flat()) for (const i of [row.lidL, row.lidU]) pin[g.base + i * vc + j] = 1;
+  if (!plain) for (const j of g.frame.flat()) for (const i of [row.lidL, row.lidU]) pin[g.base + i * vc + j] = 1;
   for (let t = 0; t < region.length; t++) {
     const at = ix[t * 3] - g.base, i = Math.min(Math.floor(at / vc), Math.floor((ix[t * 3 + 1] - g.base) / vc), Math.floor((ix[t * 3 + 2] - g.base) / vc));
     const o = i * cols + ((at % vc) % cols), wide = Math.abs(X[row.lidU * cols + ((at % vc) % cols)]);
@@ -339,7 +353,7 @@ export function facetThing<P extends { channel: string; part?: string; geometry:
   const out: P[] = [];
   for (const part of new Set(pieces.map((p) => p.part))) {
     const own = pieces.filter((p) => p.part === part), as = own.map((p): GamePiece => ({ key: `thing_${p.channel}`, geometry: p.geometry, material: p.material, sink: p.sink, ink: p.channel === 'ink' }));
-    for (const f of facets(as, K, null, 1, true)) {
+    for (const f of facets(as, K, null, { thing: true })) {
       const p = own[as.indexOf(f.piece)], geometry = facetGeometry(f);
       p.geometry.dispose();
       p.material.vertexColors = true;

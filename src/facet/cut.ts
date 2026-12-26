@@ -27,6 +27,10 @@ export interface Cut {
   /** By corner: the four bones it hangs on, and how much on each. Two that move apart are not drawn together over one flat side. */
   si?: ArrayLike<number>;
   sw?: ArrayLike<number>;
+  /** By corner: how thin a triangle may be made there, where that is thinner than usual (1 for even sides): what is narrow has room for no other. */
+  slim?: Float32Array;
+  /** For a figure further off: how many times bigger the triangles are to be made next, once they are as big as `size` says, and so on. The corners of each step are some of those of the one before. */
+  steps?: number[];
 }
 export interface Facets {
   /** Triangles that are left, by the corners of the mesh that was given, and the region of each. */
@@ -45,7 +49,7 @@ const LONGEST = 1.7;
 const SPREAD = 1.5, HANGS = 0.55;
 /** A triangle turns by no more than this while its corner is moved (a cosine). */
 const TURN = 0.25;
-/** A triangle goes at least so far with the smooth surface it stands for (a cosine). */
+/** A triangle goes at least so far with the smooth surface it stands for (a cosine); of a figure further off, by so much less. */
 const FACES = 0.3;
 
 /** A number from 0 to 1 that is always the same for the same place. */
@@ -55,7 +59,7 @@ export const chance = (x: number, y: number, z: number, n: number): number => {
 };
 
 export function cut(m: Cut): Facets {
-  const { pos, size, give, pin, seen, si, sw } = m, nv = pos.length / 3, tall = m.tall, parts = m.parts ?? 0, sums = m.sums;
+  const { pos, size, give, pin, seen, si, sw, slim } = m, nv = pos.length / 3, tall = m.tall, parts = m.parts ?? 0, sums = m.sums;
   const N = Float32Array.from(m.nor);
   // corners that lie in one place are one
   const same = new Int32Array(nv), first = new Map<number, number>(), cell = (x: number) => Math.min(131071, Math.max(0, Math.floor(x * 2e4 + 65536.5)));
@@ -68,6 +72,7 @@ export function cut(m: Cut): Facets {
       if (pin[v]) pin[at] = 1;
       if (seen[v]) seen[at] = 1;
       if (size[v] < size[at]) size[at] = size[v];
+      if (slim && slim[v] > slim[at]) slim[at] = slim[v];
       if (give[v] < give[at]) give[at] = give[v];
       if (sums) for (let k = 0; k < parts; k++) sums[at * parts + k] += sums[v * parts + k];
     }
@@ -221,6 +226,7 @@ export function cut(m: Cut): Facets {
     }
     if (onto[u] >= 0) push(best, u);
   };
+  let further = 1;
   const fits = (u: number, v: number): boolean => {
     const s = (size[u] + size[v]) / 2;
     ring(u, near);
@@ -232,6 +238,7 @@ export function cut(m: Cut): Facets {
     if (shared !== between || (near.length + other.length - shared - 2 > 11 && near.length > 3)) return false;
     // (a thin triangle is only made where there was one as thin)
     let worst = 0.22;
+    if (slim) worst = Math.min(worst, Math.max(slim[u], slim[v]));
     for (const t of of[u]) worst = Math.min(worst, shape(T[t * 3], T[t * 3 + 1], T[t * 3 + 2]));
     for (const t of of[u]) {
       const i = T[t * 3] === u ? 0 : T[t * 3 + 1] === u ? 1 : 2, a = T[t * 3 + ((i + 1) % 3)], b = T[t * 3 + ((i + 2) % 3)];
@@ -245,37 +252,41 @@ export function cut(m: Cut): Facets {
       const speck = la < 0.3 * s && lb < 0.3 * s && far(a, b) < 0.3 * s;
       if (!facing(v, a, b) || (!speck && had && n[0] * x + n[1] * y + n[2] * z < TURN)) return false;
       const goes = along(v, a, b);
-      if (goes < FACES && goes < went) return false;
+      if (goes < FACES - 0.35 * (further - 1) && goes < went) return false;
       if (!speck && shape(v, a, b) < worst) return false;
     }
     return true;
   };
-  for (let v = 0; v < nv; v++) if (same[v] === v) weigh(v);
   const round: number[] = [];
-  while (cost.length) {
-    const u = who[0], p = cost[0], fresh = when[0] === stamp[u], v = onto[u];
-    drop();
-    if (!fresh || v < 0) continue;
-    if (!fits(u, v)) {
-      weigh(u, p);
-      continue;
-    }
-    for (const t of of[u]) {
-      if (T[t * 3] === v || T[t * 3 + 1] === v || T[t * 3 + 2] === v) {
-        dead[t] = 1;
-        for (let k = 0; k < 3; k++) { const w = T[t * 3 + k]; if (w !== u) of[w].splice(of[w].indexOf(t), 1); }
+  for (const times of [1, ...(m.steps ?? [])]) {
+    if (times !== 1) for (let v = 0; v < nv; v++) (size[v] *= times), (give[v] *= times * times);
+    further *= times;
+    for (let v = 0; v < nv; v++) if (same[v] === v) weigh(v);
+    while (cost.length) {
+      const u = who[0], p = cost[0], fresh = when[0] === stamp[u], v = onto[u];
+      drop();
+      if (!fresh || v < 0) continue;
+      if (!fits(u, v)) {
+        weigh(u, p);
         continue;
       }
-      for (let k = 0; k < 3; k++) if (T[t * 3 + k] === u) T[t * 3 + k] = v;
-      of[v].push(t);
+      for (const t of of[u]) {
+        if (T[t * 3] === v || T[t * 3 + 1] === v || T[t * 3 + 2] === v) {
+          dead[t] = 1;
+          for (let k = 0; k < 3; k++) { const w = T[t * 3 + k]; if (w !== u) of[w].splice(of[w].indexOf(t), 1); }
+          continue;
+        }
+        for (let k = 0; k < 3; k++) if (T[t * 3 + k] === u) T[t * 3 + k] = v;
+        of[v].push(t);
+      }
+      of[u] = [];
+      for (let k = 0; k < Q; k++) err[v * Q + k] += err[u * Q + k];
+      if (sums) for (let k = 0; k < parts; k++) sums[v * parts + k] += sums[u * parts + k];
+      if (seen[u]) seen[v] = 1;
+      ring(v, round);
+      weigh(v);
+      for (const w of round) weigh(w);
     }
-    of[u] = [];
-    for (let k = 0; k < Q; k++) err[v * Q + k] += err[u * Q + k];
-    if (sums) for (let k = 0; k < parts; k++) sums[v * parts + k] += sums[u * parts + k];
-    if (seen[u]) seen[v] = 1;
-    ring(v, round);
-    weigh(v);
-    for (const w of round) weigh(w);
   }
 
   // Two triangles that lie nearly in one plane are parted along whichever way makes the better two.

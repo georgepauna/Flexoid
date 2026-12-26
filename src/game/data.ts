@@ -1,6 +1,7 @@
-import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, Material, MeshStandardMaterial, NoColorSpace, RepeatWrapping, RGBAFormat, Sphere, SRGBColorSpace, UnsignedByteType, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, Material, MeshStandardMaterial, MeshStandardMaterialParameters, NoColorSpace, RepeatWrapping, RGBAFormat, Sphere, SRGBColorSpace, UnsignedByteType, Vector3 } from 'three';
 import type { KeptData } from '../carry';
 import type { FlexoidConfig } from '../config';
+import { facetLit, greyed, ungreyed } from '../facet/light';
 import { INK_ID } from '../ink';
 import type { ClipData } from './pack';
 
@@ -110,8 +111,8 @@ export interface GameOptions {
 /** Side of the face's square in an atlas with bands: 0.31 of the atlas, and half of one of 256 px, where 80 px is too few for eyes and a mouth. */
 export const faceSquare = (atlas: number) => Math.round(atlas * (atlas <= 256 ? 0.5 : 0.3125));
 
-/** Every option filled in: the level's set, then what was given. `detail` is the character's own. */
-export function gameSettings(o: GameOptions, detail = 1): Required<GameOptions> {
+/** Every option filled in: the level's set, then what was given. `detail` is the character's own; `faceted`: of that look, which has triangles by their size and a budget only where one is given. */
+export function gameSettings(o: GameOptions, detail = 1, faceted = false): Required<GameOptions> {
   const lod = o.lod ?? (o.only === 'arms' ? 0 : 1);
   const set: Required<GameOptions> =
     lod === 0
@@ -119,6 +120,7 @@ export function gameSettings(o: GameOptions, detail = 1): Required<GameOptions> 
       : { lod, triangles: [8000, 5000, 2500][lod - 1], tolerance: Infinity, atlas: [1024, 512, 256][lod - 1], bones: 'all', detail: 0.5, lines: false, sharp: false, face: false, thing: [400, 250, 120][lod - 1], smallest: [0.004, 0.012, 0.03][lod - 1], hatch: 1, oneSurface: {}, channels: false, only: 'all' };
   // (a third of the picture is arms, but only a tenth of the figure is: half the side holds them as finely, and in one picture)
   if (o.only === 'arms' && lod === 0) (set.atlas = 1024), (set.sharp = false);
+  if (faceted) Object.assign(set, { triangles: 0, thing: 0, atlas: 4, lines: false, sharp: false, detail });
   for (const k of Object.keys(o) as (keyof GameOptions)[]) if (o[k] !== undefined) (set as Record<string, unknown>)[k] = o[k];
   return set;
 }
@@ -168,6 +170,8 @@ export interface GameChannel {
   /** The channel's colour, linear; and what it is darkened by for a metal, or a tile that has no place in the atlas. What a vertex's colour has beside these two is its painted shade. */
   color: [number, number, number];
   grey: number;
+  /** Of a faceted build: its colours are as they are drawn, nearer each other than they were chosen (`greyed`). */
+  drawn?: true;
 }
 /**
  * A game build as plain arrays: all of the work done, nothing of three.js in it. So it can be
@@ -176,6 +180,12 @@ export interface GameChannel {
  */
 export interface GameData {
   K: number;
+  /**
+   * Of the faceted look: every triangle is of one colour, says so at its first corner and at no other (its normal, what
+   * its colour is, and in `uv` how much light of its own it gives, as a share of that), and corners are shared. A
+   * renderer passes these on `flat`, taken from the first corner. The atlas is white.
+   */
+  faceted?: true;
   opaque: GameArrays;
   glass: GameArrays | null;
   /** With `face`: what the face shapes move, apart from the rest of the figure. */
@@ -253,9 +263,11 @@ export function tintGame(a: GameArrays, colors: Record<string, string | number>)
     for (let r = 0; r < ch.at.length; r += 2)
       for (let v = ch.at[r] * size, end = v + ch.at[r + 1] * size; v < end; v += size) {
         // the shade is what is over the channel's colour; of a part of the colour that is all but nothing it is read off the others
-        const shade = had.map((h, c) => (h > 0.004 ? a.color[v + c] / 65535 / h : -1)), said = shade.filter((s) => s >= 0);
+        const is = [a.color[v] / 65535, a.color[v + 1] / 65535, a.color[v + 2] / 65535], own = ch.drawn ? ungreyed(is[0], is[1], is[2]) : is;
+        const shade = had.map((h, c) => (h > 0.004 ? own[c] / h : -1)), said = shade.filter((s) => s >= 0);
         const mean = said.length ? said.reduce((s, x) => s + x, 0) / said.length : 1;
-        for (let c = 0; c < 3; c++) out[v + c] = Math.max(0, Math.min(65535, Math.round((shade[c] < 0 ? mean : shade[c]) * now[c] * ch.grey * 65535)));
+        const to3 = [0, 1, 2].map((c) => (shade[c] < 0 ? mean : shade[c]) * now[c] * ch.grey), as = ch.drawn ? greyed(to3[0], to3[1], to3[2]) : to3;
+        for (let c = 0; c < 3; c++) out[v + c] = Math.max(0, Math.min(65535, Math.round(as[c] * 65535)));
       }
   }
   return out;
@@ -274,8 +286,66 @@ export function gameBuffers(d: GameData): ArrayBuffer[] {
 /** The materials that are a figure's own over again, for its face and its things: which one each is a copy of. */
 export const copyOf = new WeakMap<Material, Material>();
 
+/** The mesh of its arrays, which it uses as they are. */
+function geometryOf(a: GameArrays, K: number): BufferGeometry {
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(a.position, 3));
+  g.setAttribute('normal', new BufferAttribute(a.normal, 3));
+  if (a.uv) g.setAttribute('uv', new BufferAttribute(a.uv, 2));
+  if (a.inkId) g.setAttribute(INK_ID, new BufferAttribute(a.inkId, 1));
+  g.setAttribute('color', new BufferAttribute(a.color, a.color.length / (a.position.length / 3), true));
+  if (a.skinIndex.length) {
+    g.setAttribute('skinIndex', new BufferAttribute(a.skinIndex, 4));
+    g.setAttribute('skinWeight', new BufferAttribute(a.skinWeight, 4, true));
+  }
+  g.setIndex(new BufferAttribute(a.index, 1));
+  if (a.shapes) {
+    g.morphAttributes.position = Object.entries(a.shapes).map(([name, moved]) => {
+      const shape = new BufferAttribute(moved, 3);
+      shape.name = name;
+      return shape;
+    });
+    // (a shape has all of them or none has: one that turns or tints nothing says so)
+    const still = new Float32Array(a.position.length);
+    for (const [what, by] of [['normal', a.turns], ['color', a.tints]] as const)
+      if (by) g.morphAttributes[what] = Object.keys(a.shapes).map((name) => Object.assign(new BufferAttribute(by[name] ?? still, 3), { name }));
+    g.morphTargetsRelative = true;
+  }
+  // a figure moves inside the sphere it is given; a thing is stiff, and has its own
+  if (a.skinIndex.length) g.boundingSphere = new Sphere(new Vector3(0, 1 * K, 0), 2.5 * K);
+  else g.computeBoundingSphere();
+  return g;
+}
+
+/** Of a faceted build. (WebGL has what is `flat` from the last corner of a triangle and not from the first: each is gone round from its second.) */
+function facetMeshes(d: GameData): GameBuild {
+  const all = [d.opaque, d.face, ...(d.things ?? []).map((t) => t.arrays)], glows = all.some((a) => a?.uv?.some((x) => x > 0));
+  const geometry = (a: GameArrays) => geometryOf({ ...a, uv: glows ? a.uv : null, index: a.index.map((_, i) => a.index[i % 3 < 2 ? i + 1 : i - 2]) }, d.K);
+  const make = (name: string, more: MeshStandardMaterialParameters = {}) => {
+    const m = new MeshStandardMaterial({ name, vertexColors: true, roughness: 1, metalness: 0, side: DoubleSide, ...more });
+    if (glows && !more.transparent) m.userData.glows = true;
+    return facetLit(m, true);
+  };
+  const material = make('flexoid_game');
+  const copy = () => {
+    const m = make('flexoid_game');
+    copyOf.set(m, material);
+    material.addEventListener('dispose', () => m.dispose());
+    return m;
+  };
+  const stiff = d.things?.length ? copy() : null;
+  return {
+    opaque: { geometry: geometry(d.opaque), material },
+    glass: d.glass && { geometry: geometry(d.glass), material: make('flexoid_game_glass', { transparent: true, depthWrite: false, forceSinglePass: true, roughness: 0.4 }) },
+    face: d.face && { geometry: geometry(d.face), material: copy() },
+    things: (d.things ?? []).map((t) => ({ id: t.id, geometry: geometry(t.arrays), material: stiff! })),
+    stats: d.stats,
+  };
+}
+
 /** The meshes, materials and textures of a game build. They use the arrays of `d` as they are. */
 export function gameMeshes(d: GameData): GameBuild {
+  if (d.faceted) return facetMeshes(d);
   const atlas = new DataTexture(d.atlas, d.side, d.side, RGBAFormat, UnsignedByteType);
   atlas.name = 'flexoid_atlas';
   atlas.wrapS = d.sharp ? ClampToEdgeWrapping : RepeatWrapping;
@@ -287,35 +357,7 @@ export function gameMeshes(d: GameData): GameBuild {
   atlas.colorSpace = SRGBColorSpace;
   atlas.needsUpdate = true;
 
-  const geometry = (a: GameArrays): BufferGeometry => {
-    const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(a.position, 3));
-    g.setAttribute('normal', new BufferAttribute(a.normal, 3));
-    if (a.uv) g.setAttribute('uv', new BufferAttribute(a.uv, 2));
-    if (a.inkId) g.setAttribute(INK_ID, new BufferAttribute(a.inkId, 1));
-    g.setAttribute('color', new BufferAttribute(a.color, a.color.length / (a.position.length / 3), true));
-    if (a.skinIndex.length) {
-      g.setAttribute('skinIndex', new BufferAttribute(a.skinIndex, 4));
-      g.setAttribute('skinWeight', new BufferAttribute(a.skinWeight, 4, true));
-    }
-    g.setIndex(new BufferAttribute(a.index, 1));
-    if (a.shapes) {
-      g.morphAttributes.position = Object.entries(a.shapes).map(([name, moved]) => {
-        const shape = new BufferAttribute(moved, 3);
-        shape.name = name;
-        return shape;
-      });
-      // (a shape has all of them or none has: one that turns or tints nothing says so)
-      const still = new Float32Array(a.position.length);
-      for (const [what, by] of [['normal', a.turns], ['color', a.tints]] as const)
-        if (by) g.morphAttributes[what] = Object.keys(a.shapes).map((name) => Object.assign(new BufferAttribute(by[name] ?? still, 3), { name }));
-      g.morphTargetsRelative = true;
-    }
-    // a figure moves inside the sphere it is given; a thing is stiff, and has its own
-    if (a.skinIndex.length) g.boundingSphere = new Sphere(new Vector3(0, 1 * d.K, 0), 2.5 * d.K);
-    else g.computeBoundingSphere();
-    return g;
-  };
+  const geometry = (a: GameArrays) => geometryOf(a, d.K);
   const material = new MeshStandardMaterial({ name: 'flexoid_game', map: atlas, vertexColors: true, roughness: 0.9, metalness: 0, side: DoubleSide });
   // what each spot is made of, an eighth of the atlas's size: never between two blocks, so no mips
   const small = (data: Uint8Array, name: string, srgb: boolean) => {
