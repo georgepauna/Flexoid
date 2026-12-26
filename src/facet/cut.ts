@@ -29,6 +29,8 @@ export interface Cut {
   sw?: ArrayLike<number>;
   /** By corner: how thin a triangle may be made there, where that is thinner than usual (1 for even sides): what is narrow has room for no other. */
   slim?: Float32Array;
+  /** By corner, 0 to 3: two that lie in one place and have different numbers are not one (the lips of a closed mouth, which opens). */
+  apart?: Uint8Array;
   /** For a figure further off: how many times bigger the triangles are to be made next, once they are as big as `size` says, and so on. The corners of each step are some of those of the one before. */
   steps?: number[];
 }
@@ -63,10 +65,10 @@ export const chance = (x: number, y: number, z: number, n: number): number => {
 export function cut(m: Cut): Facets {
   const { pos, size, give, pin, seen, si, sw, slim } = m, nv = pos.length / 3, tall = m.tall, parts = m.parts ?? 0, sums = m.sums;
   const N = Float32Array.from(m.nor);
-  // corners that lie in one place are one
+  // corners that lie in one place are one, unless they come apart
   const same = new Int32Array(nv), first = new Map<number, number>(), cell = (x: number) => Math.min(131071, Math.max(0, Math.floor(x * 2e4 + 65536.5)));
   for (let v = 0; v < nv; v++) {
-    const key = (cell(pos[v * 3]) * 131072 + cell(pos[v * 3 + 1])) * 131072 + cell(pos[v * 3 + 2]), at = first.get(key);
+    const key = ((cell(pos[v * 3]) * 131072 + cell(pos[v * 3 + 1])) * 131072 + cell(pos[v * 3 + 2])) * 4 + (m.apart ? m.apart[v] : 0), at = first.get(key);
     if (at === undefined) first.set(key, (same[v] = v));
     else {
       same[v] = at;

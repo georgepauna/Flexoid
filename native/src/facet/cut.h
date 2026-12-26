@@ -34,6 +34,8 @@ struct Cut {
   const Floats& sw;
   /** By corner: how thin a triangle may be made there, where that is thinner than usual (1 for even sides): what is narrow has room for no other. */
   Floats& slim;
+  /** By corner, 0 to 3: two that lie in one place and have different numbers are not one (the lips of a closed mouth, which opens). */
+  const List<uint8_t>& apart;
   /** For a figure further off: how many times bigger the triangles are to be made next, once they are as big as `size` says, and so on. The corners of each step are some of those of the one before. */
   Doubles steps;
 };

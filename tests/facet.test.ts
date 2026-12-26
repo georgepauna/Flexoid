@@ -1,5 +1,5 @@
 import '../src/node';
-import { type Mesh, type SkinnedMesh, Triangle, Vector3 } from 'three';
+import { type Mesh, Ray, type SkinnedMesh, Triangle, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { exportGLB, Flexoid, type FlexoidConfig, type GameArrays, type GameData, type GameOptions, makeProp, packGame, PRESETS, PROP_IDS, propPackData, randomConfig, STYLES, unpackGame } from '../src';
 import { chance, cut } from '../src/facet/cut';
@@ -70,6 +70,16 @@ describe('the faceted look', () => {
     f.dispose();
   });
 
+  it('opens its mouth: the lips, which touch when it is closed, are not sewn together', () => {
+    const a = bake({ parts: {} }, { lod: 0, face: true }).face!, open = a.shapes!.mouthOpen, V = (v: number, k: number) => new Vector3(...([0, 1, 2].map((q) => a.position[v * 3 + q] + k * open[v * 3 + q]) as [number, number, number]));
+    /** How far in one sees between two places that stand further out, going up the face from the chin to the nose. */
+    const depth = (x: number, k: number): number => {
+      const tris = Array.from({ length: a.index.length / 3 }, (_, t) => new Triangle(...([0, 1, 2].map((c) => V(a.index[t * 3 + c], k)) as [Vector3, Vector3, Vector3]))).filter((t) => Math.min(t.a.x, t.b.x, t.c.x) <= x && Math.max(t.a.x, t.b.x, t.c.x) >= x);
+      const seen = Array.from({ length: 60 }, (_, i) => Math.max(...tris.map((t) => new Ray(new Vector3(x, 1.5 + i * 0.002, 1), new Vector3(0, 0, -1)).intersectTriangle(t.a, t.b, t.c, true, new Vector3())?.z ?? -1)));
+      return Math.max(...seen.map((z, i) => (z < 0 ? 0 : Math.min(Math.max(...seen.slice(0, i), -1), Math.max(...seen.slice(i + 1), -1)) - z)));
+    };
+    for (const x of [-0.008, -0.004, 0.0007, 0.004, 0.008]) expect([depth(x, 1) > 0.02, depth(x, 0) < 0.012], `at ${x}: ${depth(x, 1)}, ${depth(x, 0)}`).toEqual([true, true]);
+  });
   it('gives a game a build of about one corner to a triangle, each level a part of the one before', () => {
     const all = ([0, 1, 2, 3] as const).map((lod) => bake('Knight', { lod, face: lod < 2 })), n = all.map((d) => d.stats.triangles);
     for (const [lod, d] of all.entries()) {

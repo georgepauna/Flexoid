@@ -124,7 +124,7 @@ export function facets(pieces: GamePiece[], K: number, who: FacetFace | null = n
   const out = used.map((p, i): Facets => {
     if (p.key === 'body_eye' && who) return eyes(p, who, K, coarse > PLAIN);
     const m = meshes[i], pos = m.pos, nor = m.nor, ix = m.idx, nv = pos.length / 3, kind = p.material.userData.kind as string, stuff = like(kind), edge = thing ? THING : p.key.startsWith('beard') ? BEARD : EDGE[stuff], hid = covered.hidden[i];
-    const size = new Float32Array(nv), give = new Float32Array(nv), pin = new Uint8Array(nv), seen = new Uint8Array(nv), tall = new Float32Array(nv).fill(1), slim = new Float32Array(nv);
+    const size = new Float32Array(nv), give = new Float32Array(nv), pin = new Uint8Array(nv), apart = new Uint8Array(nv), seen = new Uint8Array(nv), tall = new Float32Array(nv).fill(1), slim = new Float32Array(nv);
     for (let t = 0; t < ix.length; t += 3) if (!hid[t / 3]) seen[ix[t]] = seen[ix[t + 1]] = seen[ix[t + 2]] = 1;
     const face = p.key === 'body_head' && head ? head : null;
     for (let v = 0; v < nv; v++) {
@@ -141,7 +141,7 @@ export function facets(pieces: GamePiece[], K: number, who: FacetFace | null = n
       give[v] = Math.min((s < 0.03 ? 0.12 : 0.09) * size[v], Math.max(0.0022, 0.17 * b) * K);
     }
     const region = new Uint8Array(ix.length / 3);
-    if (face) facePlan(face, K, coarse > PLAIN, ix, size, give, pin, region);
+    if (face) facePlan(face, K, coarse > PLAIN, ix, size, give, pin, region, apart);
     if (drawn[i]) seen.fill(1);
     // the painted shade, over the surface each corner stands for
     const col = p.material.vertexColors ? (p.geometry.getAttribute('color')?.array as ArrayLike<number> | undefined) : undefined;
@@ -156,7 +156,7 @@ export function facets(pieces: GamePiece[], K: number, who: FacetFace | null = n
     // (one side of a face is cut as the other is in a mirror; behind an eye there is nothing to see)
     const half = face ? face.cols >> 1 : 0, vc = face ? face.cols + 1 : 1, side = (v: number) => (v - face!.base) % vc >= half;
     for (let t = 0; t < ix.length; t += 3) if ((!keep || !fine.has(m.piece[ix[t]])) && (!face || (region[t / 3] !== EYE && side(ix[t]) && side(ix[t + 1]) && side(ix[t + 2])))) idx.push(ix[t], ix[t + 1], ix[t + 2]), reg.push(region[t / 3]);
-    const done: { tri: number[]; region: number[] } = drawn[i] ? { tri: idx, region: reg } : cut({ pos, nor, idx, size, give, pin, region: Int32Array.from(reg), seen, sums, parts: 2, tall, si: m.si, sw: m.sw, slim, steps });
+    const done: { tri: number[]; region: number[] } = drawn[i] ? { tri: idx, region: reg } : cut({ pos, nor, idx, size, give, pin, region: Int32Array.from(reg), seen, sums, parts: 2, tall, si: m.si, sw: m.sw, slim, apart, steps });
 
     if (face) {
       const over = (v: number) => { const j = (v - face.base) % vc; return v - j + (face.cols - j); };
@@ -325,7 +325,7 @@ function eyes(p: GamePiece, who: FacetFace, K: number, plain: boolean): Facets {
 /** The parts of a face that are kept apart from its skin: the two lips, the dark of the mouth, the teeth, and what is behind an eye. */
 const LIP_LOW = 1, LIP_UP = 2, MOUTH = 3, TEETH = 4, EYE = 5;
 /** What of the face is how fine, and the lines of it that hold. */
-function facePlan(g: HeadGrid, K: number, plain: boolean, ix: ArrayLike<number>, size: Float32Array, give: Float32Array, pin: Uint8Array, region: Uint8Array): void {
+function facePlan(g: HeadGrid, K: number, plain: boolean, ix: ArrayLike<number>, size: Float32Array, give: Float32Array, pin: Uint8Array, region: Uint8Array, apart: Uint8Array): void {
   const { rows, cols, X, Y, row, U } = g, vc = cols + 1, { xc, ye, w } = g.eye, mouthY = Y[row.lineM * cols + (cols >> 1)];
   for (let i = 0; i < rows; i++)
     for (let j = 0; j < vc; j++) {
@@ -337,6 +337,8 @@ function facePlan(g: HeadGrid, K: number, plain: boolean, ix: ArrayLike<number>,
       const inside = i > row.lineL && i < row.lineU;
       size[v] = (inside ? 0.022 : s) * U * K;
       give[v] = (inside ? 0.12 : 0.075) * size[v];
+      // (closed lips touch: as one corner they would stay sewn together when the mouth opens)
+      if (i > row.lineM && a < 90 && Math.abs(X[row.lineM * cols + (j % cols)]) < g.mouth.w) apart[v] = 1;
     }
   // the lids keep the shape of an eye: a corner of theirs at every column that frames one
   if (!plain) for (const j of g.frame.flat()) for (const i of [row.lidL, row.lidU]) pin[g.base + i * vc + j] = 1;

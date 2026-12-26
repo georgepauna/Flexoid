@@ -1,17 +1,143 @@
 # The faceted look: where it stands
 
-Branch: `look/faceted`.
+Branch: `look/faceted`. Nothing of it is on `main`.
 
-What was asked for is in `REQUEST.md`; what the look needs from files the libraries share is in `SHARED.md`. "Seen" below
-means a picture was drawn and looked at, and names the renderer; "written" means only that.
+What was asked for is in `REQUEST.md`; what the look needs from files the libraries share is in `SHARED.md`. "Seen" means a
+picture was drawn and looked at, and names the renderer: **three.js** is WebGL in Chromium, **Vulkan** is the C++ renderer
+(`native/vulkan`), both in software (llvmpipe), as there is no graphics card here. "Written" means only that.
 
-## Pictures
+## In short
+
+- `style: 'faceted'` makes any person of the library out of big flat triangles, in TypeScript and in C++, which make the
+  same meshes to the last bit. All six people and both close-ups of the references are drawn beside them below.
+- It costs less to draw than today's look: forty people take 187 ms a frame where today's take 309, on this machine's
+  processor. What it costs on a graphics card or a handheld nobody has measured.
+- All 932 parts come out in it. Animals do not yet.
+- The looks that exist have not changed (see "Today's looks").
+
+## Pictures (`results/`)
 
 | Picture | What it is | Drawn with |
 |---|---|---|
-| `results/01-first-picture.jpg` | reference 1, then the same woman out of the library: whole, and close up | three.js in Chromium, WebGL in software |
+| `01-first-picture.jpg` | the first one, of the first day, kept as it was | three.js |
+| `02-woman-front.jpg`, `03-woman-side-and-back.jpg` | references 1 and 2, by firelight | three.js |
+| `04-man-front.jpg`, `05-man-cutting.jpg` | references 3 and 4, by firelight and by day, the sword in mid-cut | three.js |
+| `06-old-man.jpg`, `07-heavy-set-woman.jpg` | references 5 and 6, by day | three.js |
+| `08-face.jpg`, `09-face-to-face.jpg` | the two close-ups | three.js |
+| `10-vulkan-day.jpg`, `11-vulkan-night.jpg` | the four people, by the sun, and at midnight by one lamp | Vulkan |
+| `12-vulkan-faces.jpg` | the woman's and the man's face, close | Vulkan |
+| `13-vulkan-levels.jpg` | both at levels 0, 1, 2 and 3, all at the size of level 0 | Vulkan |
+| `14-vulkan-moving.jpg` | four moments of a run, three of a stroke with the sword | Vulkan |
+| `15-vulkan-crowd.jpg` | forty of the preset Knight | Vulkan |
+| `16-parts.jpg` | one of the 21 sheets every part was looked at on | three.js |
+
+In 02 to 09 the reference is on the left and the library on the right.
 
 ## How it is chosen
 
 `style: 'faceted'`, a fifth name beside the four stops of the dial. Any one part of a style (`shape`, `surface`, `lines`,
 `motion`) can be `2` in place of a number from 0 to 1, which is the faceted answer for that part alone.
+
+## What is done, and what has been seen
+
+| Part of the work | State | Seen with |
+|---|---|---|
+| Body, with a person's proportions | done | three.js, Vulkan |
+| Face in planes, eyes that glow where they are light | done | three.js, Vulkan |
+| Hair and beards as shards, a bun, a braid, loose wisps | done | three.js, Vulkan |
+| Clothes and gear; studs and buckles a few triangles each; seams and stitches left out | done | three.js; Vulkan for the people of the references and the Knight |
+| All 932 parts of the 24 slots | done: dressed on 244 figures, none missing or broken (`scripts/dev/facets.ts`), and all the figures looked at. What another garment covered on its figure was measured and not seen | three.js |
+| Things in the hand | done | three.js, Vulkan: a sword; the others only measured |
+| Movement: no tone changes, no joint tears | done | three.js: a run, a stroke, sitting, crouching. Vulkan: a run, a stroke. The other clips are the same clips on the same bones and were not looked at in this look |
+| Faces that move, wear levels | done | an expression and torn clothes in three.js; not in Vulkan |
+| Levels 0 to 3 | done; the change from one to the next was looked at side by side, not in a running game | three.js, Vulkan |
+| Sun with its shadow, lamps at night | done | three.js, Vulkan |
+| A warm fire with a weak cold light against it | done | three.js. In Vulkan only one lamp and the night sky were tried |
+| Glass | done | three.js. The Vulkan pipeline for it is written and was not looked at |
+| Files (GLB) | done, the same from both languages | written: no file was opened in another program |
+| First-person arms | done, the same from both languages | written: not looked at in this look |
+| C++ twin | done; its meshes, files and packs are the same as Node's | by comparison: 109 lines of `facets`, 3,160 of `door` |
+| Faint grain on the triangles | left out. Nothing seen so far needed it, and it would bring a picture back | |
+| Animals, dragons and the like | not begun; asked for in this look, they come out in a storybook's soft paint | |
+
+## Numbers
+
+### Triangles
+
+The same configuration in the default look (`inked`) and in this one, as game builds, triangles / corners:
+
+| | | Level 0 | Level 1 | Level 2 | Level 3 |
+|---|---|---|---|---|---|
+| Woman in a robe | inked | 89,105 / 55,793 | 7,965 / 6,042 | 4,974 / 4,140 | 2,482 / 2,417 |
+| | faceted | 9,988 / 10,019 | 6,611 / 6,655 | 3,562 / 3,617 | 2,094 / 2,149 |
+| Man in leather | inked | 81,139 / 52,513 | 7,981 / 6,278 | 4,982 / 4,325 | 2,481 / 2,411 |
+| | faceted | 13,063 / 13,097 | LEVEL1MAN | 4,525 / 4,661 | 2,651 / 2,729 |
+| Old man | inked | 97,933 / 62,251 | 7,980 / 6,140 | 4,974 / 4,184 | 2,474 / 2,448 |
+| | faceted | 9,667 / 9,694 | 6,322 / 6,346 | 3,221 / 3,253 | 1,872 / 1,908 |
+| Heavy-set woman | inked | 91,911 / 58,560 | 7,983 / 6,139 | 4,979 / 4,171 | 2,474 / 2,361 |
+| | faceted | 11,754 / 11,797 | 7,789 / 7,845 | 3,949 / 4,012 | 2,280 / 2,345 |
+| Knight (full armour) | inked | 72,044 / 50,175 | 7,991 / 7,491 | 4,994 / 5,273 | 2,500 / 3,124 |
+| | faceted | 21,920 / 21,996 | KNIGHTREST |
+
+So level 0 has a tenth to a third of the triangles, and the levels further off have between a third fewer and as many. In the
+crowd (level 3) someone in full armour has more than in today's look: below 3,500 the helmet went.
+
+An atlas is 2,048, 1,024, 512 and 256 pixels wide at the four levels of today's look, and 4 pixels in this one.
+
+### Length of the edges
+
+Mean over the surface, on the full build: robe 6.9 cm, the man's coat 6.7, his trousers 7.3, bare skin 6.3, the Knight's plate
+4.6, cape 6.9, hair 2.9, boots 3 to 4, face 2.1. Asked for were 6 to 10 on body and clothes, 2 to 3 on the face.
+
+### Time
+
+Vulkan on the processor (llvmpipe, 4 cores), 1280 × 720, quality `medium`, nothing else running; three runs each of ten
+frames, the middle one. The empty scene, with its sky, ground and finish, takes 59 ms of each.
+
+| | Inked | Faceted |
+|---|---|---|
+| The woman, whole, level 1 | 91.6 ms | 80.0 ms |
+| Her face filling the picture, level 1 | 86.9 ms | 78.4 ms |
+| 40 Knights (30 in view), level 2 | 308.7 ms | 187.2 ms |
+| 40 Knights (30 in view), level 3 | 222.8 ms | 163.5 ms |
+
+A processor that draws in software is not a graphics card: these numbers say which way it goes, not how far. **Nobody has
+measured it on a graphics card or on a handheld.**
+
+At `medium` today's look does not get level 0 however near somebody is, for the size of its picture; this one does.
+
+## Today's looks
+
+They are the same as at the commit this branch started from. The fingerprints of props, animals, people by chance and parts,
+and the digest of whole figures, have been compared and not one line differs (3,087 lines). The C++ library was compared with Node area by area
+(NATIVESTATE).
+
+## Known weak spots
+
+- **Against the references**: the robe comes out brighter and more orange by the fire; the man's coat has a smooth
+  collar that stands, where his folds open, and fewer studs; the heavy-set woman is slimmer than the one painted, and the
+  man's stubble is a tone of the skin, not hair.
+- The end of the robe's sash is as long and broad as in the reference. In a run it spreads with the skirt it lies on.
+- The man's coat (`asymcoat`) shows a line of skin above the belt, and a shirt can come through the bib of `smithapron`. Both
+  are so in today's look as well; in this one, at levels 2 and 3, the line is a little wider.
+- At level 3, close up, hands are few shards and a buckle floats. It is made for a crowd.
+
+## Animals and monsters: what they would take
+
+Not begun. People with horns, tails, wings or claws are people here and come out in the look already. What is in
+`src/animals` (the horse, the dog, the griffin, the dragon) would take:
+
+1. **The cut**, which can be used as it is: an animal's skin is a fine mesh with bone weights, as a person's is. It needs
+   a table of edge lengths of its own, in shares of the animal's size, since a mouse and an elephant are both modelled one unit big.
+2. **The colours**: a coat is a function that gives the colour of any place (`paint`), so a triangle can ask for its own
+   and the painted picture falls away. Spots and stripes smaller than a triangle would need an edge led along them.
+3. **Fur, manes and feathers**: locks are many thin pieces. As with hair they want to be few and broad, which has to be
+   drawn at the source (`k.lock`, `k.shag`), by plan of body. This is most of the work.
+4. **Heads**: what `facePlan` does for a person's lids and lips, for a muzzle and for a beak.
+5. The game build and the C++ twin of all that. The shaders are there.
+
+## Open
+
+- To be measured on a graphics card and on a handheld, and looked at there in motion.
+- Animals, as above.
+- The name `faceted` is this library's now; the other three libraries need the same one.

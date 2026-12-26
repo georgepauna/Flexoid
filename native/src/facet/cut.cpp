@@ -181,13 +181,13 @@ Pieces cut(const Cut& m) {
   Work w{.pos = pos, .size = m.size, .give = m.give, .tall = m.tall, .slim = m.slim, .sw = m.sw, .si = m.si, .pin = m.pin, .N = m.nor};
   Floats &N = w.N, &size = m.size, &give = m.give;
   List<int>&T = w.T, &R = w.R;
-  // corners that lie in one place are one
+  // corners that lie in one place are one, unless they come apart
   List<int> same(nv);
   std::unordered_map<int64_t, int> first;
   first.reserve(nv);
   const auto cell = [](double x) { return int64_t(min(131071, max(0, floor(x * 2e4 + 65536.5)))); };
   for (int v = 0; v < nv; v++) {
-    const int64_t key = (cell(pos[v * 3]) * 131072 + cell(pos[v * 3 + 1])) * 131072 + cell(pos[v * 3 + 2]);
+    const int64_t key = ((cell(pos[v * 3]) * 131072 + cell(pos[v * 3 + 1])) * 131072 + cell(pos[v * 3 + 2])) * 4 + m.apart[v];
     const auto [found, fresh] = first.try_emplace(key, v);
     const int at = same[v] = found->second;
     if (fresh) continue;

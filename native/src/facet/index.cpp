@@ -169,7 +169,7 @@ Facets eyes(const GamePiece& p, const FacetFace& who, double K, bool plain) {
 }
 
 /** What of the face is how fine, and the lines of it that hold. */
-void facePlan(const HeadGrid& g, double K, bool plain, const List<uint32_t>& ix, Floats& size, Floats& give, List<uint8_t>& pin, List<int>& region) {
+void facePlan(const HeadGrid& g, double K, bool plain, const List<uint32_t>& ix, Floats& size, Floats& give, List<uint8_t>& pin, List<int>& region, List<uint8_t>& apart) {
   const int rows = g.rows, cols = g.cols, vc = cols + 1;
   const auto& row = g.row;
   const Floats &X = g.X, &Y = g.Y;
@@ -185,6 +185,8 @@ void facePlan(const HeadGrid& g, double K, bool plain, const List<uint32_t>& ix,
       const bool inside = i > row.lineL && i < row.lineU;
       size[v] = float((inside ? 0.022 : s) * U * K);
       give[v] = float((inside ? 0.12 : 0.075) * size[v]);
+      // (closed lips touch: as one corner they would stay sewn together when the mouth opens)
+      if (i > row.lineM && a < 90 && abs(double(X[row.lineM * cols + (j % cols)])) < g.mouth.w) apart[v] = 1;
     }
   // the lids keep the shape of an eye: a corner of theirs at every column that frames one
   if (!plain) for (const List<int>& f : g.frame) for (const int j : f) for (const int i : {row.lidL, row.lidU}) pin[g.base + i * vc + j] = 1;
@@ -291,7 +293,7 @@ List<Facets> facets(const List<const GamePiece*>& pieces, double K, const FacetF
     const std::array<double, 4>& edge = opts.thing ? THING : startsWith(p.key, "beard") ? BEARD : stuff.edge;
     const List<uint8_t>& hid = covered.hidden[i];
     Floats size(nv), give(nv), tall(nv, 1.0f), slim(nv);
-    List<uint8_t> pin(nv), seen(nv);
+    List<uint8_t> pin(nv), apart(nv), seen(nv);
     for (int t = 0; t < corners; t += 3) if (!hid[t / 3]) seen[ix[t]] = seen[ix[t + 1]] = seen[ix[t + 2]] = 1;
     const HeadGrid* const face = p.key == "body_head" ? head : nullptr;
     for (int v = 0; v < nv; v++) {
@@ -312,7 +314,7 @@ List<Facets> facets(const List<const GamePiece*>& pieces, double K, const FacetF
       give[v] = float(min((s < 0.03 ? 0.12 : 0.09) * size[v], max(0.0022, 0.17 * b) * K));
     }
     List<int> region(corners / 3);
-    if (face) facePlan(*face, K, coarse > PLAIN, ix, size, give, pin, region);
+    if (face) facePlan(*face, K, coarse > PLAIN, ix, size, give, pin, region, apart);
     if (drawn[i]) std::fill(seen.begin(), seen.end(), 1);
     // the painted shade, over the surface each corner stands for
     const Floats* const col = mat.vertexColors && !geo.color.empty() ? &geo.color : nullptr;
@@ -333,7 +335,7 @@ List<Facets> facets(const List<const GamePiece*>& pieces, double K, const FacetF
       if (face && !(region[t / 3] != EYE && side(a) && side(b) && side(c))) continue;
       idx.insert(idx.end(), {a, b, c}), reg.push_back(region[t / 3]);
     }
-    Pieces done = drawn[i] ? Pieces{idx, reg} : cut({.pos = pos, .idx = idx, .nor = nor, .size = size, .give = give, .pin = pin, .region = reg, .seen = seen, .sums = sums, .parts = 2, .tall = tall, .si = geo.skinIndex, .sw = geo.skinWeight, .slim = slim, .steps = opts.steps});
+    Pieces done = drawn[i] ? Pieces{idx, reg} : cut({.pos = pos, .idx = idx, .nor = nor, .size = size, .give = give, .pin = pin, .region = reg, .seen = seen, .sums = sums, .parts = 2, .tall = tall, .si = geo.skinIndex, .sw = geo.skinWeight, .slim = slim, .apart = apart, .steps = opts.steps});
 
     if (face) {
       const auto over = [&](int v) { const int j = (v - face->base) % vc; return v - j + (face->cols - j); };
