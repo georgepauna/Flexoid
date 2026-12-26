@@ -167,7 +167,7 @@ void handling(Written& r) {
   // the thing is a quarter of a second in the air
   r["Bat"] = at(2.5, {evade("Dodge"), struck("Hit")});
   r["Throw"] = at(3, {join("Catch", when("Throw", {"launch"}).value_or(0) + 0.25 - when("Catch", {"reach"}).value_or(0)), evade("Dodge", 0), struck("Hit")});
-  r.none({"Chop", "Mine", "Dig", "Hammer", "Chisel", "Fish", "Gather", "Water", "Repair"});
+  r.none({"Chop", "ChopLog", "Mine", "Dig", "Hammer", "Chisel", "Fish", "Gather", "Water", "Repair"});
   r.none({"ClimbRope", "Rappel", "ZipLine", "Parachute", "Ski", "Skate", "Dive", "RidePillion", "Mount", "Dismount", "DriveCart"});
   r["Waltz"] = at(WALTZ.apart, {join("WaltzFollow", 0)});
   r["WaltzFollow"] = at(WALTZ.apart, {join("Waltz", 0)});

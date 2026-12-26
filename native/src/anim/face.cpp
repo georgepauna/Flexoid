@@ -315,6 +315,7 @@ void handling(Named<FaceRows>& f) {
 void working(Named<FaceRows>& f) {
   // ---- tools and work ----
   f["Chop"] = stroke("effort");
+  f["ChopLog"] = stroke("effort");
   f["Mine"] = stroke("strain");
   f["Dig"] = {{{"strike", -0.1}, "effort", {.look = DOWN}}, {{"strike", 0.3}, "strain", {.amount = 0.7, .look = DOWN}}, {{"launch", 0.1}, "puff"}, {1.7, "focus", {.look = DOWN}}};
   f["Hammer"] = {{{"strike", -0.1}, "effort", {.amount = 0.6, .look = V2{0, -0.7}, .ease = 0.04}}, {{"strike", 0.01}, "effort", {.amount = 0.6, .look = V2{0, -0.7}, .blink = true}}, {{"strike", 0.14}, "focus", {.look = V2{0, -0.7}, .dart = 0}}};

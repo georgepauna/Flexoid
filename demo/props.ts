@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { ClipContacts, HandledKind, SeatInfo, Workplace } from '../src';
 import { handledAs } from '../src/handling';
 import { makeProp, PROP_IDS } from '../src/props';
-import { potAt } from '../src/anim/chores';
+import { LOG, logAt, potAt } from '../src/anim/chores';
 
 const mat = (color: string, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: metal ? 0.45 : 0.8, metalness: metal });
 const WOOD = mat('#8a5a34');
@@ -143,6 +143,8 @@ export const SETS: Record<string, (work?: Workplace) => THREE.Group> = {
   block: (w) => ((h) => group(box(WOOD, 0.42, h, 0.42, -0.37, h / 2, 0.1)))(w?.height ?? 0.4),
   // what `PourOut` pours into: a cup on a table of the height told (0.975 as drawn, where a hand holds one out), where the clip says its mouth is
   cup: (w) => ((h) => { const cup = makeProp('cup'); cup.position.set(-0.04, h + 0.045, 0.45); return group(box(WOOD, 1.1, 0.04, 0.55, 0, h - 0.02, 0.6), cup); })(w?.height ?? 0.975),
+  // what `ChopLog` cuts: a log 48 cm thick lying across, its top a hand's breadth over where the edge stops
+  log: (w) => { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 1.5, 20), WOOD); s.rotation.z = Math.PI / 2; s.position.set(0, logAt(w) - 0.16, LOG.z); return group(s); },
   desk: () => group(box(WOOD, 1.1, 0.04, 0.6, 0, 0.72, 0.5), box(mat('#e9e4d4'), 0.21, 0.002, 0.29, -0.03, 0.741, 0.36)),
   // what `Lever` prises open: a crate with its near corner under the claw, the lid standing a little proud of it
   crate: () => group(box(WOOD, 0.6, 0.53, 0.6, 0.63, 0.265, 0.72), box(mat('#8a6a45'), 0.64, 0.035, 0.64, 0.65, 0.575, 0.74)),

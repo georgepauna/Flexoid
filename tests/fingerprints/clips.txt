@@ -1,4 +1,4 @@
-# clips: made by scripts/dev/fingerprints.ts of src aefb135f5b47 and changes not committed, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
+# clips: made by scripts/dev/fingerprints.ts of src a51258947859 and changes not committed, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
 usual TPose tracks:b383a444c320 keys:e3a35de58356 times:37002d00fdd6 values:00ff88a2608e
 usual Idle tracks:b383a444c320 keys:dedb5f707e64 times:98eaffe3df66 values:38837b0c76a2
 usual Jump tracks:b383a444c320 keys:4482a7bc9359 times:d0559d51f819 values:b52929fa612f
@@ -255,6 +255,7 @@ usual Gather tracks:b383a444c320 keys:fe1f47b5e6da times:0567c9fb0702 values:8c9
 usual Water tracks:c9212fdb82b0 keys:c5fb47d9b0a7 times:135333698546 values:6d464bc09ead
 usual Stir tracks:071142e4562f keys:4fc6ac762158 times:efa5b6d1b616 values:926dd6908d56
 usual Slice tracks:c9212fdb82b0 keys:7abc26339ded times:5065bbc59368 values:9c98dd473240
+usual ChopLog tracks:c9212fdb82b0 keys:d05db559887e times:e81b87d2c63a values:0b7065c269ec
 usual Hoe tracks:c9212fdb82b0 keys:a1b8ea8a5a53 times:a14b49a7290b values:62547d8d4f6f
 usual Mow tracks:c9212fdb82b0 keys:635242dc8656 times:b75120a8061c values:7b72e88b3727
 usual Reap tracks:c9212fdb82b0 keys:ef8242d05c8e times:39a06f8a2f75 values:aee7b503bfdc
@@ -895,6 +896,7 @@ child Gather tracks:b383a444c320 keys:eae820cb36e7 times:e41d5fd162bc values:6a9
 child Water tracks:c9212fdb82b0 keys:47595209904c times:275fa7dc37b0 values:ce55c4dd60ad
 child Stir tracks:071142e4562f keys:6a0a3ff3a365 times:d1ba7ff114ba values:aea51e8a721b
 child Slice tracks:c9212fdb82b0 keys:450a9a8a0e95 times:e0be9c4cc2ea values:ef8999df4bd4
+child ChopLog tracks:c9212fdb82b0 keys:1366eec8ad15 times:ca586e811722 values:e92843af94f8
 child Hoe tracks:c9212fdb82b0 keys:511736b03c3d times:f639704c1ccd values:a9017b5ad46b
 child Mow tracks:c9212fdb82b0 keys:189e021f7ba3 times:ff9e92e471d1 values:9af27d4f5435
 child Reap tracks:c9212fdb82b0 keys:3f33882b4701 times:5e7c5437f184 values:d9055ca365f4

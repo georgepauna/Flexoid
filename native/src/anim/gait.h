@@ -134,7 +134,7 @@ struct Workplace {
    * From the floor to the top the work is done on: what the pot of `Stir` stands on (0.8, down to a hearth of 0.35:
    * under 0.62 the cook is down on the haunches), the table of `Slice` and `Wipe` (0.9; 0.7 to 1.05), the desk of
    * `Write` (0.74 for a figure of 1.75 m; 0.6 to 0.9 of that), what the head of `Hammer` comes down on (0.77 of a
-   * figure of 1.75 m as drawn; 0.62 to 1.12 of that), what the foot of the cup of `PourOut` and `OfferCup` is on: a
+   * figure of 1.75 m as drawn; 0.62 to 1.12 of that), where the edge of `ChopLog` stops in a log on the ground (0.4; 0.2 to 0.65), what the foot of the cup of `PourOut` and `OfferCup` is on: a
    * table, or the hand that holds it out (0.975; 0.55 to 1.15), and what the pail of `SetDownPail` and `TakeUpPail`
    * stands on (the floor, 0; a bench or a rim up to 0.9).
    */

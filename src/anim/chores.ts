@@ -141,8 +141,13 @@ export const tableAt = (w: Workplace = {}) => clamp(w.height ?? 0.9, 0.7, 1.05) 
 export const deskAt = (w: Workplace = {}, size = 1) => (w.height === undefined ? 0.74 : clamp(w.height / size, 0.6, 0.9));
 /** The work of `Hammer`: how high its top is as the clip was drawn, in the figure's own lengths (an anvil at mid-thigh: 0.74 m for the usual body), and how much higher it is where the character was told (`Workplace.height`, metres). */
 export const HAMMER = { top: 0.77, dy: (w: Workplace = {}, size = 1) => (w.height === undefined ? 0 : clamp(w.height / size, 0.62, 1.12) - 0.77) };
+/** What `ChopLog` cuts: how far ahead of the figure's place the edge of the library's axe comes down, how high over the ground it stops as drawn, and where on the axe that edge is from the fist (out along the haft, and ahead of it). */
+export const LOG = { z: 0.8, stop: 0.4, out: 0.6, edge: 0.138 };
+/** How high over the ground that edge stops: `Workplace.height`, metres. */
+export const logAt = (w: Workplace = {}) => clamp(w.height ?? LOG.stop, 0.2, 0.65);
 /** What the work of a house is done at, for a figure that was told (`Flexoid.workAt`) and one that was not: in metres from the figure's place (to its left, up, ahead). */
-export const WORKPLACES: Record<'Stir' | 'Slice' | 'Wipe' | 'PourOut' | 'OfferCup' | 'SetDownPail' | 'TakeUpPail', (w?: Workplace) => ClipPlace[]> = {
+export const WORKPLACES: Record<'ChopLog' | 'Stir' | 'Slice' | 'Wipe' | 'PourOut' | 'OfferCup' | 'SetDownPail' | 'TakeUpPail', (w?: Workplace) => ClipPlace[]> = {
+  ChopLog: (w) => [{ thing: 'log on the ground, lying across: where the edge of the axe stops in it, a hand\'s breadth under its top', at: [0, logAt(w), LOG.z] }, { thing: 'ground: under the middle of the log', at: [0, 0, LOG.z] }],
   SetDownPail: pailPlaces,
   TakeUpPail: pailPlaces,
   PourOut: (w) => ((c) => [{ thing: 'cup: the middle of its mouth, which the spout pours into from 9 cm over it', at: [CUP.x, Math.round(c.mouth * 1000) / 1000, CUP.z] as V3 }, { thing: 'what the cup stands on, under its foot: a table, or the hand of whoever holds it out', at: [CUP.x, c.foot, CUP.z] as V3 }])(cupAt(w)),
@@ -320,6 +325,40 @@ export const CHORES: Record<string, ClipDef> = {
         p.fingers('R', 1);
         p.foot('L', { x: 0.08, z: 0.04, yaw: 12 });
         p.foot('R', { x: -0.09, z: -0.03, yaw: 18 });
+      };
+    })(),
+  },
+
+  ChopLog: {
+    label: 'Chop a log on the ground',
+    group: 'Work',
+    duration: 1.4,
+    loop: true,
+    fn: (() => {
+      // both fists near the end of the haft: up before the chest and over the crown, the head of the axe hanging behind the
+      // back; down in front with the back and the knees going along; still in the wood for a moment, worked loose, and up again
+      const lift = curve([[0, 0.46], [0.18, 0.88], [0.33, 1], [0.41, 1.01], [0.51, 0.74], [0.6, 0], [0.7, 0], [0.78, 0.05], [0.9, 0.2]], true);
+      const turn = curve([[0, 0.48], [0.18, 0.72], [0.33, 0.97], [0.42, 1.02], [0.51, 0.66], [0.6, 0], [0.7, 0], [0.76, 0.05], [0.9, 0.29]], true);
+      const out = curve([[0, 0.24], [0.18, 0.24], [0.33, 0.1], [0.41, 0.08], [0.51, 0.27], [0.6, 0], [0.7, 0], [0.78, 0.03], [0.9, 0.15]], true);
+      return (p: Pose, _t: number, u: number) => {
+        const stop = logAt(p.work), low = clamp((LOG.stop - stop) / 0.15, -1.6, 1.4), big = tall(p), k = clamp(lift(u), 0, 1.02);
+        // where the fist is as the edge stops: the haft lies the flatter the higher that is
+        const lean = clamp(14 + 9 * low, 0, 30), a = lerp(-lean, 198, turn(u)) * DEG, haft: V3 = [0, sin(a), cos(a)], s = sin(lean * DEG), c = cos(lean * DEG);
+        const under = stop + LOG.out * s + LOG.edge * c, near = LOG.z - LOG.out * c + LOG.edge * s;
+        const H: V3 = [-0.01, lerp(under, 1.9 * p.size, k), near + out(u) * (1 + 0.25 * Math.max(0, big)) * (1 - 0.9 * smoothstep(0.9, 1, k)) - 0.14 * smoothstep(0.8, 1, k)];
+        const down = 1 - clamp(late1(lift, u, -0.035), 0, 1), jolt = pulse(u, 0.56, 0.62, 0.64, 0.76);
+        p.hips(0, -0.05 - (0.135 + 0.08 * Math.max(0, low) + 0.04 * big) * down - 0.02 * jolt, -0.01 - 0.09 * down, 1 + 14 * down, 0, 0);
+        p.spine(lerp(-9, 26 + 6 * low + 8 * big, down), 0, 0);
+        p.head(lerp(16, 8, down), 0, 0);
+        for (const side of ['L', 'R'] as const) {
+          p.arm(side, { ...REST, shrug: 14 * k });
+          const g = side === 'L' ? 0.11 : 0;
+          p.reach(side, { at: at(side, [H[0], H[1] + g * haft[1], H[2] + g * haft[2]], p.size), space: 'world', point: 'grip', elbow: [1, lerp(0.35 - 0.35 * (1 + big), 0.1, k), lerp(-0.3, 0.5, k)] });
+        }
+        p.fingers('both', 1);
+        p.grip('R', swung(haft, [1, 0, 0]));
+        p.foot('L', { x: 0.17, z: 0.06, yaw: 22 });
+        p.foot('R', { x: -0.17, z: -0.05, yaw: 26 });
       };
     })(),
   },

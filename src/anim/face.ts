@@ -312,6 +312,7 @@ const ROWS: Record<ClipName, Row[]> = {
   Drive: over(3, [0, 'focus', { dart: 0.5 }], [0.7, 'calm', { look: [0.8, 0.3] }], [0.9, 'focus'], [1.6, 'calm', { look: [-0.7, 0] }], [1.8, 'focus'], [2.4, 'whistle', { amount: 0.7 }], [2.8, 'calm']),
   Ride: over(8, [2.5, 'grin'], [4, 'effort', { amount: 0.5 }], [6, 'shout', { amount: 0.5 }], [6.6, 'focus']),
   Chop: stroke('effort'),
+  ChopLog: stroke('effort'),
   Mine: stroke('strain'),
   Dig: [[['strike', -0.1], 'effort', { look: DOWN }], [['strike', 0.3], 'strain', { amount: 0.7, look: DOWN }], [['launch', 0.1], 'puff'], [1.7, 'focus', { look: DOWN }]],
   Hammer: [[['strike', -0.1], 'effort', { amount: 0.6, look: [0, -0.7], ease: 0.04 }], [['strike', 0.01], 'effort', { amount: 0.6, look: [0, -0.7], blink: true }], [['strike', 0.14], 'focus', { look: [0, -0.7], dart: 0 }]],

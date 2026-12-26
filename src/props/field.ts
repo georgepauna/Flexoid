@@ -25,7 +25,7 @@ export const collar = (sink: Sink, sk: Skin, r: number, y: number, h = 0.014): v
 reg({
   id: 'axe',
   label: 'Felling axe',
-  about: 'A long-hafted felling axe, held near the end of its haft: the head 60 cm out past the thumb, its edge to the grip\'s +Z. The other hand is on the haft beside the fist. `Chop`.',
+  about: 'A long-hafted felling axe, held near the end of its haft: the head 60 cm out past the thumb, its edge to the grip\'s +Z. The other hand is on the haft beside the fist. `Chop`, `ChopLog`.',
   kind: 'tool',
   channels: { handle: { label: 'Haft', color: '#a9783f', kind: 'plastic' }, head: { label: 'Head', color: '#4c5157', kind: 'metal' }, edge: { label: 'Edge', color: '#c9d0d4', kind: 'metal' } },
   grip: 'handle',
@@ -268,19 +268,24 @@ reg({
 reg({
   id: 'sickle',
   label: 'Sickle',
-  about: 'A reaping sickle: a short wooden handle and a hooked blade that opens to -Z of the grip, its edge inside the hook. `Slash`, `Attack`.',
+  about: 'A reaping sickle: a short wooden handle and a blade that is half a ring, broad in the middle and drawn out to a point, open to -Z of the grip and its edge on the inside. `Slash`, `Attack`.',
   kind: 'tool',
   ...filed('ancient medieval-machine wasteland'),
   channels: { handle: { label: 'Handle', color: '#6e4a2a', kind: 'plastic' }, blade: { label: 'Blade', color: '#aeb6bb', kind: 'metal' }, trim: { label: 'Ferrule', color: '#565b61', kind: 'metal' } },
   grip: 'handle',
   build({ m, sk, hand, worn }) {
     const r = 0.0135 * hand;
-    rod(m('handle'), sk, r, -0.07, 0.055, { r1: r * 1.15 });
-    ball(m('handle'), xf([0, -0.07, 0], [0, 0, 0], [r * 1.25, r, r * 1.25]), sk, { rows: 4, cols: 8 });
+    rod(m('handle'), sk, r, -0.095, 0.055, { r1: r * 1.15 });
+    ball(m('handle'), xf([0, -0.095, 0], [0, 0, 0], [r * 1.25, r, r * 1.25]), sk, { rows: 4, cols: 8 });
     collar(m('trim'), sk, r + 0.002, 0.05, 0.016);
-    // the hook: three quarters of a ring, thick at the tang and drawn to a point (broken short on one that is worn out)
-    const to = worn >= 2 ? 120 : 165;
-    cut(m('blade'), sk, [...arc(0, 0.215, 0.16, -90, to, 14), ...arc(0.012, 0.222, 0.132, to - 7, -82, 12)], 0.004, { m: EDGE });
+    // the blade: half a ring from the ferrule round to where it looks back past the hand, broadest in the middle and drawn out to a
+    // point (broken short on one that is worn out)
+    const N = 16, n = worn >= 2 ? 12 : N, at = (i: number, off: number): [number, number] => { const a = (-60 + (180 * i) / N) * DEG; return [-0.095 + (0.19 - off) * Math.cos(a), 0.22 + (0.19 - off) * Math.sin(a)]; };
+    const wide = (i: number) => 0.016 * (1 - i / N) + 0.034 * Math.sin((Math.PI * i) / N);
+    const blade: [number, number][] = [];
+    for (let i = 0; i <= n; i++) blade.push(at(i, 0));
+    for (let i = n < N ? n : n - 1; i >= 0; i--) blade.push(at(i, wide(i)));
+    cut(m('blade'), sk, blade, 0.005, { m: EDGE });
   },
 });
 

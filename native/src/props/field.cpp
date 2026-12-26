@@ -34,7 +34,7 @@ void bring_props_field() {
   reg({
     .id = "axe",
     .label = "Felling axe",
-    .about = "A long-hafted felling axe, held near the end of its haft: the head 60 cm out past the thumb, its edge to the grip's +Z. The other hand is on the haft beside the fist. `Chop`.",
+    .about = "A long-hafted felling axe, held near the end of its haft: the head 60 cm out past the thumb, its edge to the grip's +Z. The other hand is on the haft beside the fist. `Chop`, `ChopLog`.",
     .kind = "tool",
     .channels = {{"handle", {.label = "Haft", .color = "#a9783f", .kind = "plastic"}}, {"head", {.label = "Head", .color = "#4c5157", .kind = "metal"}}, {"edge", {.label = "Edge", .color = "#c9d0d4", .kind = "metal"}}},
     .grip = "handle",
@@ -273,19 +273,25 @@ void bring_props_field() {
   reg({
     .id = "sickle",
     .label = "Sickle",
-    .about = "A reaping sickle: a short wooden handle and a hooked blade that opens to -Z of the grip, its edge inside the hook. `Slash`, `Attack`.",
+    .about = "A reaping sickle: a short wooden handle and a blade that is half a ring, broad in the middle and drawn out to a point, open to -Z of the grip and its edge on the inside. `Slash`, `Attack`.",
     .kind = "tool",
     .filed = filed("ancient medieval-machine wasteland"),
     .channels = {{"handle", {.label = "Handle", .color = "#6e4a2a", .kind = "plastic"}}, {"blade", {.label = "Blade", .color = "#aeb6bb", .kind = "metal"}}, {"trim", {.label = "Ferrule", .color = "#565b61", .kind = "metal"}}},
     .grip = "handle",
     .build = [](const PropDraw& d) {
       const double r = 0.0135 * d.hand;
-      rod(d.m("handle"), d.sk, r, -0.07, 0.055, {.r1 = r * 1.15});
-      ball(d.m("handle"), xf({0, -0.07, 0}, {0, 0, 0}, {r * 1.25, r, r * 1.25}), d.sk, {.rows = 4, .cols = 8});
+      rod(d.m("handle"), d.sk, r, -0.095, 0.055, {.r1 = r * 1.15});
+      ball(d.m("handle"), xf({0, -0.095, 0}, {0, 0, 0}, {r * 1.25, r, r * 1.25}), d.sk, {.rows = 4, .cols = 8});
       collar(d.m("trim"), d.sk, r + 0.002, 0.05, 0.016);
-      // the hook: three quarters of a ring, thick at the tang and drawn to a point (broken short on one that is worn out)
-      const double to = d.worn >= 2 ? 120 : 165;
-      cut(d.m("blade"), d.sk, joined({arc(0, 0.215, 0.16, -90, to, 14), arc(0.012, 0.222, 0.132, to - 7, -82, 12)}), 0.004, {.m = EDGE});
+      // the blade: half a ring from the ferrule round to where it looks back past the hand, broadest in the middle and drawn out to a
+      // point (broken short on one that is worn out)
+      const int N = 16, n = d.worn >= 2 ? 12 : N;
+      const auto at = [&](int i, double off) -> V2 { const double a = (-60 + (180.0 * i) / N) * DEG; return {-0.095 + (0.19 - off) * cos(a), 0.22 + (0.19 - off) * sin(a)}; };
+      const auto wide = [&](int i) { return 0.016 * (1 - double(i) / N) + 0.034 * sin((PI * i) / N); };
+      List<V2> blade;
+      for (int i = 0; i <= n; i++) blade.push_back(at(i, 0));
+      for (int i = n < N ? n : n - 1; i >= 0; i--) blade.push_back(at(i, wide(i)));
+      cut(d.m("blade"), d.sk, blade, 0.005, {.m = EDGE});
     },
   });
 

@@ -65,6 +65,7 @@ const Named<Named<Str>>& CLIP_ORDERS() {
     {"Chisel", {{"face.keys.0", "t,face,amount,look,ease"}}},
     {"Water", {{"face.keys.1", "t,face,look,amount"}}},
     {"Stir", {{"face.keys.3", "t,face,blink,look"}}},
+    {"ChopLog", {{"face.keys.2", "t,face,blink,look"}}},
     {"Sow", {{"hands", "L,R"}}},
     {"Plant", {{"hands", "L,R"}}},
     {"Wring", {{"hands", "L,R"}}},

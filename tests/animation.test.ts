@@ -380,7 +380,7 @@ describe('animation', () => {
     expect(CLIP_INFO.Sweep.hands).toMatchObject({ R: { grip: 'handle' }, L: { grip: 'support' } });
     expect(CLIP_INFO.TakeNotes).toMatchObject({ gesture: 'both', hands: { L: { grip: 'item' }, R: { grip: 'item' } } });
     // the ones done at a thing with its own size say where it is, in metres whoever does them (what is only the far end of a rope is not one)
-    expect(Flexoid.animations.filter((n) => CLIP_INFO[n].world?.some((w) => !w.end))).toEqual(['Push', 'Stir', 'Slice', 'Hoe', 'Mow', 'Saw', 'Sweep', 'Forge', 'Chainsaw', 'Drill', 'Jackhammer', 'Thresh', 'Lay', 'Snip', 'Pump', 'Milk', 'HangWash', 'Cycle', 'Measure', 'Pitch', 'Wipe', 'Lever', 'PourOut', 'OfferCup', 'Prune', 'ShoulderSack', 'SetDownSack', 'SetDownPail', 'TakeUpPail', 'TugSack', 'PlantShield', 'AimBehind', 'ShootBehind', 'TakeUpShield', 'SetSnare', 'Span', 'Ramrod', 'SwapCell', 'SetBeacon', 'Auction', 'MimeWall', 'Fold', 'Shear', 'Iron', 'Spin', 'Stamp', 'PaintPicture', 'GrindQuern', 'WashClothes', 'Dust', 'Churn', 'Plough', 'Bore', 'Plane', 'File', 'Weave', 'ThrowPot', 'Pan', 'SetTrap', 'Pole', 'Steer', 'CastLots', 'Serve', 'Swing', 'Peer', 'ChalkUp', 'BearStretcher', 'PlantFlag', 'PushOff', 'Console', 'ClaspArm', 'FistBump', 'Plunge', 'ListenChest', 'PickLitter']);
+    expect(Flexoid.animations.filter((n) => CLIP_INFO[n].world?.some((w) => !w.end))).toEqual(['Push', 'ChopLog', 'Stir', 'Slice', 'Hoe', 'Mow', 'Saw', 'Sweep', 'Forge', 'Chainsaw', 'Drill', 'Jackhammer', 'Thresh', 'Lay', 'Snip', 'Pump', 'Milk', 'HangWash', 'Cycle', 'Measure', 'Pitch', 'Wipe', 'Lever', 'PourOut', 'OfferCup', 'Prune', 'ShoulderSack', 'SetDownSack', 'SetDownPail', 'TakeUpPail', 'TugSack', 'PlantShield', 'AimBehind', 'ShootBehind', 'TakeUpShield', 'SetSnare', 'Span', 'Ramrod', 'SwapCell', 'SetBeacon', 'Auction', 'MimeWall', 'Fold', 'Shear', 'Iron', 'Spin', 'Stamp', 'PaintPicture', 'GrindQuern', 'WashClothes', 'Dust', 'Churn', 'Plough', 'Bore', 'Plane', 'File', 'Weave', 'ThrowPot', 'Pan', 'SetTrap', 'Pole', 'Steer', 'CastLots', 'Serve', 'Swing', 'Peer', 'ChalkUp', 'BearStretcher', 'PlantFlag', 'PushOff', 'Console', 'ClaspArm', 'FistBump', 'Plunge', 'ListenChest', 'PickLitter']);
     const place = (name: ClipName, i: number) => new Vector3(...CLIP_INFO[name].world![i].at);
     for (const config of [{ body: { height: 1.52 }, frame: 'feminine' }, { body: { height: 1.98 }, build: 'heavy' }] as FlexoidConfig[]) {
       const f = new Flexoid(config, { faceResolution: 64 });
@@ -884,6 +884,16 @@ describe('things in hands', () => {
       };
       expect(head(1.0) - head(), 'the fist at its lowest, on a bench a quarter of a metre higher').toBeGreaterThan(0.18);
       usual.workAt('Hammer', null);
+      // the edge of the axe stops in a log on the ground as high as it was told, as far ahead as the clip says, and the other fist stays on the haft
+      for (const [who, height] of [[usual, undefined], [usual, 0.25], [usual, 0.6], [new Flexoid({ body: { height: 1.55 } }, { faceResolution: 64 }), undefined]] as [Flexoid, number | undefined][]) {
+        who.workAt('ChopLog', height ? { height } : null).play('ChopLog', { fade: 0 });
+        who.update(CLIP_INFO.ChopLog.marks![0].t + 0.02), who.object.updateMatrixWorld(true);
+        const edge = who.grips.R.localToWorld(new Vector3(0, 0.6, 0.138)), down = who.grips.R.localToWorld(new Vector3(0, 0, 1)).sub(who.grips.R.getWorldPosition(new Vector3())), off = who.grips.R.worldToLocal(who.grips.L.getWorldPosition(new Vector3()));
+        expect([edge.y, edge.z], `the edge at ${height}`).toEqual([expect.closeTo(height ?? 0.4, 1.7), expect.closeTo(0.8, 1.7)]);
+        expect(down.y, 'straight down').toBeLessThan(-0.9);
+        expect(Math.hypot(off.x, off.z), 'the left fist off the haft').toBeLessThan(0.025);
+      }
+      usual.workAt('ChopLog', null);
       expect(usual.propsFor('Hammer', { prefer: ['mallet'] }).map((p) => [p.id, p.hand])).toEqual([['mallet', 'R']]);
       usual.play('Idle', { fade: 0 });
     }

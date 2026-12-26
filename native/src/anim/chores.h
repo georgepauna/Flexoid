@@ -79,6 +79,10 @@ inline constexpr struct {
   double top = 0.77;
   double dy(const Workplace& w = {}, double size = 1) const { return w.height ? clamp(*w.height / size, 0.62, 1.12) - 0.77 : 0; }
 } HAMMER;
+/** What `ChopLog` cuts: how far ahead of the figure's place the edge of the library's axe comes down, how high over the ground it stops as drawn, and where on the axe that edge is from the fist (out along the haft, and ahead of it). */
+inline constexpr struct { double z = 0.8, stop = 0.4, out = 0.6, edge = 0.138; } LOG;
+/** How high over the ground that edge stops: `Workplace.height`, metres. */
+double logAt(const Workplace& w = {});
 
 /**
  * What the work of a house is done at, for a figure that was told (`Flexoid.workAt`) and one that was not (`{}`): in metres

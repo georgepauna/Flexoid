@@ -249,9 +249,16 @@ PailAt pailAt(const Workplace& w) {
 }
 double tableAt(const Workplace& w) { return clamp(w.height.value_or(0.9), 0.7, 1.05) - 0.9; }
 double deskAt(const Workplace& w, double size) { return w.height ? clamp(*w.height / size, 0.6, 0.9) : 0.74; }
+double logAt(const Workplace& w) { return clamp(w.height.value_or(LOG.stop), 0.2, 0.65); }
 
 const Named<Fn<List<ClipPlace>(const Workplace& w)>>& WORKPLACES() {
   static const Named<Fn<List<ClipPlace>(const Workplace& w)>> all = {
+    {"ChopLog", [](const Workplace& w) -> List<ClipPlace> {
+      return {
+        {.thing = "log on the ground, lying across: where the edge of the axe stops in it, a hand's breadth under its top", .at = {0, logAt(w), LOG.z}},
+        {.thing = "ground: under the middle of the log", .at = {0, 0, LOG.z}},
+      };
+    }},
     {"SetDownPail", pailPlaces},
     {"TakeUpPail", pailPlaces},
     {"PourOut", [](const Workplace& w) -> List<ClipPlace> {
@@ -362,6 +369,36 @@ const Named<ClipDef>& CHORES() {
           p.fingers(R, 1);
           p.foot(L, {.x = 0.08, .z = 0.04, .yaw = 12});
           p.foot(R, {.x = -0.09, .z = -0.03, .yaw = 18});
+        };
+      }()};
+
+    d["ChopLog"] = {.label = "Chop a log on the ground", .group = "Work", .duration = 1.4, .loop = true,
+      .fn = [] {
+        // both fists near the end of the haft: up before the chest and over the crown, the head of the axe hanging behind the
+        // back; down in front with the back and the knees going along; still in the wood for a moment, worked loose, and up again
+        const Curve lift = curve({{0, 0.46}, {0.18, 0.88}, {0.33, 1}, {0.41, 1.01}, {0.51, 0.74}, {0.6, 0}, {0.7, 0}, {0.78, 0.05}, {0.9, 0.2}}, true);
+        const Curve turn = curve({{0, 0.48}, {0.18, 0.72}, {0.33, 0.97}, {0.42, 1.02}, {0.51, 0.66}, {0.6, 0}, {0.7, 0}, {0.76, 0.05}, {0.9, 0.29}}, true);
+        const Curve out = curve({{0, 0.24}, {0.18, 0.24}, {0.33, 0.1}, {0.41, 0.08}, {0.51, 0.27}, {0.6, 0}, {0.7, 0}, {0.78, 0.03}, {0.9, 0.15}}, true);
+        return [=](Pose& p, double, double u) {
+          const double stop = logAt(p.work()), low = clamp((LOG.stop - stop) / 0.15, -1.6, 1.4), big = tall(p), k = clamp(lift(u), 0, 1.02);
+          // where the fist is as the edge stops: the haft lies the flatter the higher that is
+          const double lean = clamp(14 + 9 * low, 0, 30), a = lerp(-lean, 198, turn(u)) * DEG, s = sin(lean * DEG), c = cos(lean * DEG);
+          const V3 haft{0, sin(a), cos(a)};
+          const double under = stop + LOG.out * s + LOG.edge * c, near = LOG.z - LOG.out * c + LOG.edge * s;
+          const V3 H{-0.01, lerp(under, 1.9 * p.size, k), near + out(u) * (1 + 0.25 * max(0, big)) * (1 - 0.9 * smoothstep(0.9, 1, k)) - 0.14 * smoothstep(0.8, 1, k)};
+          const double down = 1 - clamp(late1(lift, u, -0.035), 0, 1), jolt = pulse(u, 0.56, 0.62, 0.64, 0.76);
+          p.hips(0, -0.05 - (0.135 + 0.08 * max(0, low) + 0.04 * big) * down - 0.02 * jolt, -0.01 - 0.09 * down, 1 + 14 * down, 0, 0);
+          p.spine(lerp(-9, 26 + 6 * low + 8 * big, down), 0, 0);
+          p.head(lerp(16, 8, down), 0, 0);
+          for (const auto side : {L, R}) {
+            p.arm(side, rest({.shrug = 14 * k}));
+            const double g = side == L ? 0.11 : 0;
+            p.reach(side, {.at = at(side, {H[0], H[1] + g * haft[1], H[2] + g * haft[2]}, p.size), .space = "world", .point = "grip", .elbow = {1, lerp(0.35 - 0.35 * (1 + big), 0.1, k), lerp(-0.3, 0.5, k)}});
+          }
+          p.fingers(both, 1);
+          p.grip(R, swung(haft, {1, 0, 0}));
+          p.foot(L, {.x = 0.17, .z = 0.06, .yaw = 22});
+          p.foot(R, {.x = -0.17, .z = -0.05, .yaw = 26});
         };
       }()};
 

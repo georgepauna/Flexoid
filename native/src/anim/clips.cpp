@@ -410,6 +410,7 @@ Named<HandUses> held() {
     {"ReloadPistol", {.L = second("the pistol, and the magazine or the cell that goes up into its grip"), .R = of("pistol", handle("pistol, drawn back before the chest with its muzzle up"), {"blaster", "raygun", "stungun", "sidearm"})}},
     {"Reload", {.L = second("long gun, and the magazine that goes into it"), .R = of("rifle", handle("long gun, by its grip"), {"blastrifle", "smg", "carbine", "compactsmg", "lmg", "marksman"})}},
     {"Shoot", {.L = of("bow", handle("bow, by its grip: upright, its string toward the other hand and drawn by it (`ClipProp.strung`), the arrow the bow's own"), {"longbow", "horsebow"}), .R = item("the string, hooked by the fingers under the arrow, from the nocking to the loose", 0.5, 1.65)}},
+    {"ChopLog", {.L = second("felling axe, on the haft beside the other fist"), .R = of("axe", handle("felling axe, held near the end of the haft"), {"fireaxe", "splittingmaul", "adze", "broadaxe"})}},
     {"Chop", {.L = second("felling axe, on the haft beside the other fist"), .R = of("axe", handle("felling axe, held near the end of the haft"), {"fireaxe", "splittingmaul", "adze", "broadaxe"})}},
     {"Mine", {.L = second("pickaxe, on the haft beside the other fist"), .R = of("pickaxe", handle("pickaxe, held near the end of the haft"), {"iceaxe"})}},
     {"Dig", {.L = second("spade or shovel, lower on its shaft"), .R = of("spade", handle("spade or shovel, by the crossbar at its top: the bar in the fist, the shaft out along the knuckles (+Z), a metre to the point of the blade"), {"shovel", "pitchfork", "diggingstick"})}},
@@ -664,7 +665,7 @@ Named<List<ClipPlace>> workplaces() {
     {"Lay", {{.thing = "wall: the top of the course that is laid on", .at = {0, 0.9, 0.46}}}},
     {"Snip", {{.thing = "table: the cloth on it, where the cut begins; it goes 0.2 m on from there, away from the cutter", .at = {-0.06, 0.9, 0.28}}}},
   };
-  for (const char* name : {"Stir", "Slice", "Wipe"}) all[name] = WORKPLACES().at(name)({});
+  for (const char* name : {"ChopLog", "Stir", "Slice", "Wipe"}) all[name] = WORKPLACES().at(name)({});
   for (const auto more : {SKIRMISH_PLACES, WORKED_PLACES, HEARTH_PLACES, TRADE_PLACES, RITE_PLACES, ARTS_PLACES, ALOFT_PLACES, PASTIME_PLACES, GREETING_PLACES, COMPANY_PLACES}) all.take(more());
   return all.take({
     {"DriveCart", {{.thing = "the harness: the ring the rein on the left goes through, on its way to the bit", .at = ROPE_ENDS.ring, .end = "near"}, {.thing = "the same, on the right", .at = across(ROPE_ENDS.ring), .end = "off"}}},
@@ -801,6 +802,7 @@ Named<List<List<ClipMark>>> marked() {
     {"Catch", {reach(0.5), stepR(0.57, 1.14)}},
     {"Gather", {reach(0.6), release(1.85)}},
     {"Chop", {strike(0.84)}},
+    {"ChopLog", {strike(0.83)}},  // the edge stops in the wood at 0.84
     {"Mine", {strike(0.77)}},
     {"Dig", {strike(0.4), launch(1.24)}},  // the spade bites, and the load is thrown off it
     {"Hammer", {strike(0.54)}},

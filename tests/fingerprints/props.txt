@@ -1,4 +1,4 @@
-# props: made by scripts/dev/fingerprints.ts of src 3384927ae007, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
+# props: made by scripts/dev/fingerprints.ts of src a51258947859 and changes not committed, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
 broom handle:8bf7c4023766 head:4f17db520b5f bristle:6c223db5c311 band:90f8542995e6
 spoon main:d481a9335e0c
 knife handle:3435e1ce01b0 blade:1e0ddd83597b
@@ -93,7 +93,7 @@ rake handle:510dc5b6805f head:3d03a774b528
 hoe handle:d9dbe53fd911 head:c8b9348ad1a1
 flail handle:bf95caa4b7f0 trim:49738144f8f7
 scythe handle:32562847f4b7 trim:3223131c2b65 blade:8b7c514d1d81
-sickle handle:81efa6df2233 trim:b316381c1be7 blade:ab4c2ab8681b
+sickle handle:5a54a3e9b348 trim:b316381c1be7 blade:68fe058c3003
 fireaxe handle:4bf113ece5cb grip:47fb4555fdfa head:113d4c69cccb edge:b00f192aecfd
 trowel handle:4128492727a8 blade:9217dff2efed trim:20621d3b92f1
 oar handle:b1458d3834e7 trim:87e1b027d1c4 main:a8c3be2d1ddc band:ba8e184d402b
@@ -521,7 +521,7 @@ litterpicker dark:fb562cecdbb6 main:7bcba33e16a7 claw/dark:2341acb0a67c litter:2
 hairdryer main:1369e48a1359 dark:21bf6f98b1a8 trim:562629e56909
 shoebrush main:e2c68c691902 hair:fecbdf5456a3 polish:6d7f960d7700
 balloon string:e8b80373666a main:6b64bda25003 light:0339b12422f8
-pavise main:7b58550fffad wood:1d342e010489 second:ccc0934378f3 strap:25baa28f2524 metal:5c4b6aa862e8
+pavise main:7b58550fffad wood:e19d0f3d82e5 second:ccc0934378f3 strap:25baa28f2524 stay/wood:17334a8ad2b9 metal:8de062876f66
 kukri grip:335dd5012915 trim:2d4a298e538f blade:71ad04f19bcb edge:791b4856996a
 swordcane main:ccd85513abc9 trim:31fd4bfededc blade:4a20a3a7f283
 handdart main:e9b3f7d798ab lead:dac13cda1b8a metal:cee8c350d561 feather:23bbfebfc7e5
