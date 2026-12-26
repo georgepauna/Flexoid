@@ -280,6 +280,11 @@ struct ClipInfo {
   bool toEye = false;
   /** Its arms and head read over a gait too (a wave over a walk): which of them to lay over, one arm, both, the head alone, or all above the hips ('upper': a draw, where the trunk goes with the arm). Left out (empty) where the whole body is the gesture. */
   GesturePart gesture{};
+  /**
+   * Laid over a gait as an "upper" gesture, its trunk faces where the figure does, however far the gait has the hips turned to a side or
+   * swings them: for what is struck, thrown or aimed ahead. A hand that finds a place on the hips goes with them instead.
+   */
+  bool squares = false;
   /** The clip's moments, in order: footfalls, the blow landing, the hand on the thing. Left out where it has none. */
   List<ClipMark> marks{};
   /**

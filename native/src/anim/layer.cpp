@@ -240,6 +240,12 @@ void Gestures::weigh(Layer& l) {
   if (l.head) l.head->setEffectiveWeight(weight(l.nod));
 }
 
+double Gestures::square() const {
+  double w = 0;
+  for (const auto& l : layers) if (l->part == "upper" && l->clip->userData && l->clip->userData->squares) w += weight(l->level);
+  return w / (1 + w);
+}
+
 /** The weight that gives a gesture this share (0..1) of its bones over actions that weigh 1 together. */
 double Gestures::weight(double level) {
   const double e = ease(level);

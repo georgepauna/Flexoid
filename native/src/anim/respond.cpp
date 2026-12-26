@@ -252,6 +252,15 @@ void fighting(Written& r) {
   // (they stand with their back to it)
   r["BackStab"] = at(0.62, {struck("Die"), evade("Dodge")});
   r["TwinCut"] = armed(1.05);
+  // (on the move)
+  r["CutQuick"] = armed(1.3);
+  r["HewQuick"] = armed(1.6);
+  r["StaffQuick"] = armed(1.8);
+  r["StabQuick"] = armed(1.2);
+  r["CastQuick"] = shot(4);
+  r["BurstQuick"] = shot(4);
+  r.none({"ChannelQuick"});
+  r["PunchQuick"] = at(0.8, {struck("Hit"), struck("HitHead", Head), struck("HitGut", Hips), struck("Knockdown", Head), struck("Die"), guard("Block"), guard("Parry"), guard("Guard"), evade("Dodge"), duck});
   r["HewBack"] = armed(1.7, {duck});
   r["HewDown"] = armed(1.6);
   r["StaffSweep"] = armed(1.9, {duck});

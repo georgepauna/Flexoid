@@ -77,6 +77,11 @@ class Bearing {
    * the back turned that much less. `Locomotion` sets it, for a way it has no gait for.
    */
   double steer = 0;
+  /**
+   * How far the trunk is brought round to face where the figure does, over hips that a gait has turned, 0 to 1. A gesture that strikes or
+   * aims ahead sets it (`ClipInfo.squares`).
+   */
+  double square = 0;
   /** Off, nothing is laid on the body and what was is taken off. */
   bool on = true;
   /** The posture as it is on the body now, degrees. */
@@ -88,6 +93,12 @@ class Bearing {
   /** Be at once where `update` would come to in time, with no motion on it: for a still picture. */
   void settle(const Expression* face = nullptr);
   void update(double dt, const Expression* face = nullptr, bool now = false);
+  /**
+   * A knock that whatever plays goes on under: the chest gives way, the head stays behind and is thrown after it, and in half a second
+   * both are back. `from`: the side it came from, degrees to the left of where the body faces (0 from in front, 180 from behind);
+   * `much`: 0.5 for a tap, 1 for a hard one. Several add up.
+   */
+  void jolt(double from = 0, double much = 1);
 
  private:
   using Eight = std::array<float, POSTURE_COUNT>;
@@ -108,6 +119,8 @@ class Bearing {
   double since = 0;
   struct { Motion kind = Motion::none; double w = 0; } move;
   bool laid = false;
+  struct Jolt { double t, from, much; };
+  List<Jolt> jolts;
   void back(int i);
   void backLeg(int i);
   void unsteer();

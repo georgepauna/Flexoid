@@ -36,6 +36,13 @@ Moved from(const Struck& s, double elbow = 26);
 Moved next(const Moved& before, const Blow& b);
 /** The body of a blow at its moments, with the weapon in the hands as `held` has it. */
 PoseFn fights(const Moved& m, Fn<void(Pose&, const Struck&, double)> held);
+/** What a blow has in the hands, and how. */
+using Held = Fn<void(Pose&, const Struck&, double)>;
+void oneHanded(Pose& p, const Struck& b, double t);
+/** Both fists on a haft, the other one a fist's breadth nearer its end; its elbow is out to its side and down. */
+void twoHands(Pose& p, const Struck& b, double t);
+/** A staff in the rear fist and, as far as `lead` says, in the other one too: how far that has come to it. Where its elbow is goes with the shaft: out while it is up. */
+Held staff(Fn<double(double)> lead);
 
 }  // namespace blows
 

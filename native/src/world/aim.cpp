@@ -36,13 +36,13 @@ constexpr double EASE = 0.07, FOLLOW = 0.05, SWINGS = 180;
 }  // namespace
 
 const Named<AimLine>& AIM_LINES() {
-  static const Named<AimLine> all{{"Cast", {40, -15}}, {"WandCast", {-1, -5}}, {"Channel", {0, -7}}};
+  static const Named<AimLine> all{{"Cast", {40, -15}}, {"WandCast", {-1, -5}}, {"Channel", {0, -7}}, {"CastQuick", {8, -5}}, {"BurstQuick", {0, -8}}, {"ChannelQuick", {0, -8}}};
   return all;
 }
 
 Opt<AimWay> aimWay(const Str& clip) {
   if (std::any_of(std::begin(BARREL), std::end(BARREL), [&](const char* c) { return clip == c; })) return AimWay::barrel;
-  if (clip == "Channel") return AimWay::both;
+  if (clip == "Channel" || clip == "ChannelQuick") return AimWay::both;
   const anim::ClipInfo& info = anim::CLIP_INFO().at(clip);
   const auto does = [&](Bone b) { return std::any_of(info.marks.begin(), info.marks.end(), [&](const anim::ClipMark& m) { return (m.kind == "launch" || m.kind == "strike") && m.bone == b; }); };
   const auto steadies = [&](Hand h) { return info.hands[h] && info.hands[h]->grip == "support"; };

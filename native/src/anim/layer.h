@@ -76,6 +76,8 @@ class Gestures {
   struct Playing { ClipPtr clip; ActionPtr action; GesturePart part; };
   /** The gesture that came last and is not yet letting go. */
   Opt<Playing> current() const;
+  /** How much of the trunk is with gestures that face where the figure does, 0 to 1 (`ClipInfo.squares`). */
+  double square() const;
   /** Every gesture playing and not yet letting go, the oldest first. */
   List<Playing> all() const;
 

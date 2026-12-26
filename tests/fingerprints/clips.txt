@@ -1,4 +1,4 @@
-# clips: made by scripts/dev/fingerprints.ts of src c12d3add9187 and changes not committed, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
+# clips: made by scripts/dev/fingerprints.ts of src ad7de05c4da5 and changes not committed, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
 usual TPose tracks:b383a444c320 keys:e3a35de58356 times:37002d00fdd6 values:00ff88a2608e
 usual Idle tracks:b383a444c320 keys:dedb5f707e64 times:98eaffe3df66 values:38837b0c76a2
 usual Jump tracks:b383a444c320 keys:4482a7bc9359 times:d0559d51f819 values:b52929fa612f
@@ -367,6 +367,14 @@ usual TwinCut tracks:071142e4562f keys:255736dc6f6c times:1d0db23767db values:d8
 usual StaffSweep tracks:c9212fdb82b0 keys:8034fd8a0825 times:88cb70ff9fd4 values:26dfb41e7b4f
 usual StaffButt tracks:c9212fdb82b0 keys:391a06301753 times:37027b278c8f values:21d0a554e130
 usual StaffDown tracks:c9212fdb82b0 keys:0e6c3c1b107b times:cfce948727cb values:131c4d7fbbb8
+usual CutQuick tracks:c9212fdb82b0 keys:cf27539617d5 times:6465739f9792 values:32df73904099
+usual HewQuick tracks:071142e4562f keys:5fa58d518456 times:e2f2bd7fe276 values:a1128799fad9
+usual StaffQuick tracks:c9212fdb82b0 keys:cf1cefee46a5 times:d0890e19cba4 values:5d5ae1b78380
+usual StabQuick tracks:c9212fdb82b0 keys:e31d78bd0f64 times:797aea3bb2bc values:20cc14c41792
+usual PunchQuick tracks:b383a444c320 keys:4ddd383215e6 times:fbc5e80490a7 values:905b10931030
+usual CastQuick tracks:b383a444c320 keys:2f3834fe4038 times:bc174c2b6ef4 values:b2402b10edce
+usual BurstQuick tracks:b383a444c320 keys:f4e464ffaabd times:df4791c3e503 values:5e6edfdc5484
+usual ChannelQuick tracks:b383a444c320 keys:033e96a5471e times:3d39b9a77773 values:97ff3585e3fc
 usual BraceShield tracks:071142e4562f keys:ab3fd0af33c3 times:92f0f61abdec values:6c2b87dbc11f
 usual AimCrossbow tracks:071142e4562f keys:b6506edd92ed times:56939d38b6f2 values:03e2842dc97c
 usual ShootCrossbow tracks:071142e4562f keys:2bb6db9f807c times:cddc7a8ce41e values:a85497fdc37c
@@ -955,6 +963,14 @@ child TwinCut tracks:071142e4562f keys:4806074b2389 times:e2fef0aac1c6 values:8e
 child StaffSweep tracks:c9212fdb82b0 keys:b9659e4e932c times:a623dabdaa6a values:84da485bcba5
 child StaffButt tracks:c9212fdb82b0 keys:cc1963e5e0c8 times:e39fcd18d6d5 values:914ee9476e19
 child StaffDown tracks:c9212fdb82b0 keys:99dbffb13c90 times:37dfca2de59c values:05fbc26ca692
+child CutQuick tracks:c9212fdb82b0 keys:8503bfedf06c times:8f7adfdfac5f values:24b367eefe5c
+child HewQuick tracks:071142e4562f keys:c24cfb93b1f4 times:9cfb33c3761c values:29ccdea211cd
+child StaffQuick tracks:c9212fdb82b0 keys:712d2c1b45cf times:f168e9297204 values:0892102c0e35
+child StabQuick tracks:c9212fdb82b0 keys:48765b29b5b5 times:2f0503236f83 values:8b23e56fddb8
+child PunchQuick tracks:b383a444c320 keys:f8a462432f76 times:b76e606d86fc values:0bf751bfa725
+child CastQuick tracks:b383a444c320 keys:ee8d476c7a58 times:b9cc11ef3af1 values:85655f1c4e16
+child BurstQuick tracks:b383a444c320 keys:d765be229370 times:9e91cf0961b2 values:c0b89cc310c2
+child ChannelQuick tracks:b383a444c320 keys:fc5c42593f79 times:70f553741130 values:39492f3970b4
 child BraceShield tracks:071142e4562f keys:6543dbc6b109 times:d34146609406 values:13a015f27937
 child AimCrossbow tracks:071142e4562f keys:b93cc1779af0 times:30ecc6dc4ebd values:a137002320df
 child ShootCrossbow tracks:071142e4562f keys:63a681fdcd1a times:991c634e9624 values:9ab934d7b4a9

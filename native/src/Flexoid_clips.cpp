@@ -343,6 +343,7 @@ void Flexoid::update(double dt) {
   }
   stay(dt);
   mixer.update(dt);
+  if (const double square = layer ? layer->square() : 0; square != 0 || (carriage && carriage->square != 0)) bearing().square = square;
   limber(dt);
   // the face is the gesture's while one is laid over, else the clip's
   look(dt, !overs.empty() ? overs.back().of.action.get() : action.get());

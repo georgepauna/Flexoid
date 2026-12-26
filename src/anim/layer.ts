@@ -161,6 +161,13 @@ export class Gestures {
     return this.layers.filter((l) => !l.out).map((l) => ({ clip: l.clip, action: l.action, part: l.part }));
   }
 
+  /** How much of the trunk is with gestures that face where the figure does, 0 to 1 (`ClipInfo.squares`). */
+  get square(): number {
+    let w = 0;
+    for (const l of this.layers) if (l.part === 'upper' && l.clip.userData?.squares) w += Gestures.weight(l.level);
+    return w / (1 + w);
+  }
+
   /** Lay a clip's arms and head over what plays. A gesture that was playing lets go as this one comes in if the two clash, and stays if they do not. */
   play(clip: AnimationClip, opts: GestureOptions = {}): AnimationAction {
     const part = opts.part ?? (clip.userData?.gesture as GesturePart | undefined) ?? 'both';

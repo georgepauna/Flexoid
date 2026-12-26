@@ -816,6 +816,8 @@ export class Flexoid extends Figure<ClipName> {
     }
     this.stay(dt);
     this.mixer.update(dt);
+    const square = this.layer?.square ?? 0;
+    if (square || this.carriage?.square) this.bearing.square = square;
     this.limber(dt);
     // the face is the gesture's while one is laid over, else the clip's
     this.look(dt, over ? over.action : action);

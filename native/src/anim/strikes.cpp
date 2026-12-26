@@ -79,18 +79,45 @@ PoseFn fights(const Moved& m, Fn<void(Pose&, const Struck&, double)> held) {
   };
 }
 
+void oneHanded(Pose& p, const Struck& b, double) { strikes(p, R, b), p.fingers(R, 1); }
+
+void twoHands(Pose& p, const Struck& b, double) {
+  const double l = SECOND / p.size;
+  Struck second = b;
+  for (int i = 0; i < 3; i++) second.fist[i] = b.fist[i] - l * b.blade[i];
+  second.elbow = {0.6, -1, 0};
+  strikes(p, R, b);
+  strikes(p, L, second);
+  p.fingers(both, 1);
+}
+
+/** How far up the shaft the lead fist is from the rear one, which has it a third of the way up. */
+constexpr double APART = 0.46;
+Held staff(Fn<double(double)> lead) {
+  return [lead = std::move(lead)](Pose& p, const Struck& b, double t) {
+    const V3& d = b.blade;
+    const double on = lead(t);
+    strikes(p, R, b);
+    V3 up;
+    for (int i = 0; i < 3; i++) up[i] = b.fist[i] + APART * d[i];
+    p.reachOver(L, {.at = up, .space = "body", .point = "grip", .along = d, .elbow = V3{0.7, -0.8, -0.3}, .mix = on});
+    p.fingers(R, 1).fingers(L, lerp(0.55, 1, on));
+  };
+}
+
 }  // namespace blows
 
 namespace {
 
 using blows::fights;
 using blows::from;
+using blows::Held;
 using blows::next;
+using blows::oneHanded;
+using blows::staff;
+using blows::twoHands;
 
-/** What a blow has in the hands, and how. */
-using Held = Fn<void(Pose&, const Struck&, double)>;
-void oneHand(Pose& p, const Struck& b) { strikes(p, R, b), p.fingers(R, 1); }
-const auto oneHanded = [](Pose& p, const Struck& b, double) { oneHand(p, b); };
+void oneHand(Pose& p, const Struck& b) { oneHanded(p, b, 0); }
 
 // ---- one-handed: across, back across, and down ---------------------------------------------------------------------------------
 
@@ -155,17 +182,6 @@ const Moved& DOWN() {
 
 // ---- in both hands: round, back round, and down ----------------------------------------------------------------------------------
 
-/** Both fists on a haft, the other one a fist's breadth nearer its end; its elbow is out to its side and down. */
-void twoHands(Pose& p, const Struck& b, double) {
-  const double l = SECOND / p.size;
-  Struck second = b;
-  for (int i = 0; i < 3; i++) second.fist[i] = b.fist[i] - l * b.blade[i];
-  second.elbow = {0.6, -1, 0};
-  strikes(p, R, b);
-  strikes(p, L, second);
-  p.fingers(both, 1);
-}
-
 // (`free` is left out where the arm has a hand on the thing: nothing to say of it)
 const Moved& ROUND() {
   static const Moved m = next(from(SHOULDERED), {
@@ -224,21 +240,6 @@ const Moved& ROUND_DOWN() {
 }
 
 // ---- with a staff: its top round, its butt after it, and its top down ----------------------------------------------------------
-
-/** How far up the shaft the lead fist is from the rear one, which has it a third of the way up. */
-constexpr double APART = 0.46;
-/** A staff in the rear fist and, as far as `lead` says, in the other one too: how far that has come to it. Where its elbow is goes with the shaft: out while it is up. */
-template <class Lead> Held staff(const Lead& lead) {
-  return [=](Pose& p, const Struck& b, double t) {
-    const V3& d = b.blade;
-    const double on = lead(t);
-    strikes(p, R, b);
-    V3 up;
-    for (int i = 0; i < 3; i++) up[i] = b.fist[i] + APART * d[i];
-    p.reachOver(L, {.at = up, .space = "body", .point = "grip", .along = d, .elbow = V3{0.7, -0.8, -0.3}, .mix = on});
-    p.fingers(R, 1).fingers(L, lerp(0.55, 1, on));
-  };
-}
 
 const Moved& SWEEP() {
   static const Moved m = next(from(UPRIGHT, 28), {

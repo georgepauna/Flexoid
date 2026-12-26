@@ -454,6 +454,13 @@ class Figure {
   Answer<Gone> going() const;
   /** Let the gestures go: all of them, or those that have something of a part of the body (`Gesturing::part`). */
   Answer<bool> letGo(const std::string& part = "") const;
+  /**
+   * A knock that whatever plays goes on under, a clip, its steps, a gesture: the chest gives way, the head stays behind and is thrown
+   * after it, and in half a second both are back. For a hit on somebody who is not to be interrupted; nothing is let go of and no
+   * mark is lost. `from`: the side it came from, degrees to the left of the way it faces (0 in front, 180 behind). `much`: 0.5
+   * for a tap, 1 for a hard one. Several add up.
+   */
+  Answer<bool> jolt(double from = 0, double much = 1) const;
   /** Everything stops, and it stands as it was made. */
   Answer<bool> stop() const;
   /** How many seconds into its clip it is. */

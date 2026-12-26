@@ -147,6 +147,8 @@ else if (two) {
     say(said(() => f.play('Drink', { props: true }))), step(5), say(said(() => gaits({ idle: 'Guard', leaps: true })));
     for (const [v, way, n, how] of going) say(said(() => f.go(v, way, how))), step(n), say(said(() => f.going()));
     say(said(() => f.gesture('Throw'))), step(20), say(said(() => f.play('Hit'))), step(10), say(said(() => f.going())), say(said(() => f.go(2, 120))), step(20);
+    // blows and spells over its steps, whichever way they go, and knocks meanwhile
+    say(said(() => f.go(3, -90))), step(20), say(said(() => f.gesture('CutQuick'))), step(12), say(said(() => f.jolt(40, 0.8))), step(6), say(said(() => f.jolt(-120))), step(30), say(said(() => f.go(1.5, 100))), say(said(() => f.gesture('BurstQuick'))), step(20), say(said(() => f.jolt())), step(10), say(said(() => f.letGo('upper'))), step(20), say(said(() => f.jolt(NaN)));
     // the head to a point, with the eyes and without, and with the chest; what plays aimed, by angles and at a point, over a gait too; a hand sent
     say(said(() => f.play('Idle'))), say(said(() => f.watch([2, 1.6, 1]))), step(20), say(said(() => f.lookAt([0, 1.5, 3]))), step(10), say(said(() => f.watch([-2, 0.9, 0.6], 1))), step(20), say(said(() => f.lookAway())), step(10);
     say(said(() => f.aim(10, 35))), say(said(() => f.play('Cast'))), step(30), say(said(() => f.play('Walk'))), say(said(() => f.gesture('AimCrossbow'))), step(20), say(said(() => f.aimAt([-0.4, 0.2, 2]))), step(20), say(said(() => f.aimShort())), say(said(() => f.watchOff())), say(said(() => f.aimOff())), step(20);

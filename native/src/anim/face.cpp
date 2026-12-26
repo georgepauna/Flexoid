@@ -422,6 +422,14 @@ void fighting(Named<FaceRows>& f) {
   f["ReverseStab"] = blow("snarl", "focus", "stern");
   f["BackStab"] = {{0, "focus", FIXED}, {{"strike", -0.14}, "effort", {.amount = 0.8, .ease = 0.05}}, {{"strike", 0.12}, "snarl", {.amount = 0.7, .dart = 0}}, {{"release", 0.05}, "focus", {.look = V2{0.3, 0}, .blink = true}}};
   f["TwinCut"] = {{0, "focus", FIXED}, {0.25, "effort", {.ease = 0.08}}, {0.42, "snarl", {.ease = 0.06}}, {0.58, "shout", {.ease = 0.05}}, {0.9, "stern", {.amount = 0.7}}};
+  f["CutQuick"] = blow("effort", "angry");
+  f["HewQuick"] = blow("shout", "rage");
+  f["StaffQuick"] = blow("effort", "focus", "stern");
+  f["StabQuick"] = blow("effort");
+  f["PunchQuick"] = blow("effort");
+  f["CastQuick"] = {{0, "focus", FIXED}, {{"launch", -0.08}, "shout", {.ease = 0.04}}, {{"launch", 0.25}, "stern", {.dart = 0}}};
+  f["BurstQuick"] = {{0, "strain", {.amount = 0.6}}, {{"launch", -0.08}, "shout", {.ease = 0.04}}, {{"launch", 0.3}, "stern", {.dart = 0}}};
+  f["ChannelQuick"] = over(3, {{0, "strain", {.amount = 0.6}}, {1.6, "effort"}, {2.3, "focus", FIXED}});
   f["HewBack"] = blow("snarl", "angry");
   f["HewDown"] = blow("shout", "rage");
   f["StaffSweep"] = blow("effort", "focus", "stern");

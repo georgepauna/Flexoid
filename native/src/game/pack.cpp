@@ -239,7 +239,7 @@ template <class A> void fields(A& a, ClipCarried& v) { fields(a, static_cast<Cli
 template <class A> void fields(A& a, anim::ClipData& v) {
   a.must("label", v.label), a.must("group", v.group), a.must("duration", v.duration), a.must("loop", v.loop), a.may("holds", v.holds), a.may("speed", v.speed), a.may("heading", v.heading), a.may("travels", v.travels), a.may("turn", v.turn), a.may("ends", v.ends), a.may("loops", v.loops), a.may("with", v.with);
   a.may("hands", v.hands), a.may("seat", v.seat), a.may("world", v.world), a.may("whirl", v.whirl), a.may("tossed", v.tossed), a.may("work", v.work), a.may("borne", v.borne), a.may("sized", v.sized), a.may("toEye", v.toEye);
-  a.may("gesture", v.gesture), a.may("paced", v.paced), a.may("marks", v.marks);
+  a.may("gesture", v.gesture), a.may("squares", v.squares), a.may("paced", v.paced), a.may("marks", v.marks);
   // (one name for two things in the TypeScript: where the clip may take a thing from, and where this body does)
   if constexpr (A::reads) {
     const JsonValue* carry = a.from->find("carry");

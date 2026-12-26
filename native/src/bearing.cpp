@@ -190,6 +190,20 @@ void onsetting(Onset kind, double t, double w, Eight& o) {
   }
 }
 
+/** How long a knock is seen, seconds. */
+constexpr double JOLT = 0.7;
+/** What a knock adds, so long after it. The head is counted from the chest: it is late by a twentieth of a second, and overshoots. */
+void jolted(double t, double from, double much, double s, Eight& o) {
+  const auto hit = [](double t) { return t <= 0 ? 0 : (t < 0.045 ? t / 0.045 : exp((0.045 - t) / 0.13)) * (1 - smoothstep(0.4, JOLT - 0.05, t)); };
+  const double ahead = much * cos(from), left = much * sin(from), chest = hit(t), head = 6 * chest - 13 * hit(t - 0.05);
+  o[LEAN] -= 9 * ahead * chest;
+  o[SWAY] -= s * 9 * left * chest;
+  // (one that does not come square to it takes the nearer shoulder along)
+  o[TWIST] += s * 8 * much * sin(2 * from) * chest;
+  o[NOD] += ahead * head;
+  o[TILT] += s * left * head;
+}
+
 }  // namespace
 
 double ONSET_LENGTH(Onset o) {
@@ -249,6 +263,12 @@ void Bearing::settle(const Expression* face) {
   update(0, face, true);
 }
 
+void Bearing::jolt(double from, double much) {
+  if (!std::isfinite(from) || !std::isfinite(much)) throw Refused("a jolt comes from a side, in degrees, and is so hard");
+  if (jolts.size() == 4) jolts.erase(jolts.begin());
+  jolts.push_back({0, from * DEG, much});
+}
+
 void Bearing::update(double dt, const Expression* face, bool now) {
   if (!bones[0]) return;
   if (face) side = face->side;
@@ -261,7 +281,7 @@ void Bearing::update(double dt, const Expression* face, bool now) {
   const auto own = (on && as ? BEARINGS().at(*as) : Posture()).all(), lent = (row ? BEARINGS().at(row->as) : Posture()).all();
   const auto [ahead, aside] = pull;
   const double here = on ? 1 : 0, s = side == Side::R ? -1 : 1;
-  double any = abs(steer) * here;
+  double any = abs(steer) * here + square;
   for (int k = 0; k < POSTURE_COUNT; k++) {
     // (the head stays level over a trunk that leans to go)
     const double going = k == LEAN ? ahead : k == NOD ? -0.7 * ahead : k == SWAY ? s * aside : k == TILT ? -0.6 * s * aside : 0;
@@ -285,6 +305,8 @@ void Bearing::update(double dt, const Expression* face, bool now) {
   if (move.kind != Motion::none && move.w > 1e-3) movingBy(move.kind, t, move.w, out), any += 1;
   else if (wish == 0) move.kind = Motion::none;
   if (moving && !now && row && row->onset != Onset::none && since < ONSET_LENGTH(row->onset)) onsetting(row->onset, since, w, out), any += 1;
+  for (Jolt& j : jolts) j.t += dt, jolted(j.t, j.from, j.much, s, out), any += 1;
+  std::erase_if(jolts, [&](const Jolt& j) { return now || !(j.t < JOLT); });
   shown = {.nod = out[NOD], .turn = out[TURN], .tilt = out[TILT], .lean = out[LEAN], .twist = out[TWIST], .sway = out[SWAY], .shrug = out[SHRUG], .hunch = out[HUNCH]};
   if (any < 1e-4) {
     // nothing asked and nothing left of it: the bones are the clip's again
@@ -325,7 +347,8 @@ void Bearing::lay(const Eight& p) {
   // a turn in the body's own frame: so far about its up (to the left), so far over to its left, so far down in front
   const auto turned = [&](double yaw, double aside, double down) { return about(Y, yaw).multiply(about(Z, -aside)).multiply(about(X, down)); };
   // the legs another way than the clip has them, under a back that stays as it is
-  if (const double turn = on && legs[0] ? steer : 0; turn != 0) {
+  const double turn = on && legs[0] ? steer : 0;
+  if (turn != 0) {
     std::array<Quat, 3> had;
     for (size_t i = 0; i < legs.size(); i++) backLeg(static_cast<int>(i));
     for (size_t i = 0; i < legs.size(); i++) had[i] = legs[i]->quaternion;
@@ -338,6 +361,14 @@ void Bearing::lay(const Eight& p) {
   // the trunk: the waist takes a little less of it than the chest
   spine->parent->updateWorldMatrix(true, false);
   spine->updateWorldMatrix(false, true);
+  if (square != 0) {
+    // (the way the hips face, but for what the back has made up for already, and as much of it taken out of the waist)
+    const auto& m = spine->parent->matrixWorld.elements;
+    const Vec3 f(m[8], m[9], m[10]);
+    const double by = (0.5 * turn - atan2(f.dot(X), f.dot(Z)) / DEG) * square;
+    turnBone(spine, turned(0.5 * by, 0, 0));
+    turnBone(chest, turned(0.5 * by, 0, 0));
+  }
   turnBone(spine, turned(0.45 * s * p[TWIST], 0.45 * s * p[SWAY], 0.45 * p[LEAN]));
   turnBone(chest, turned(0.55 * s * p[TWIST], 0.55 * s * p[SWAY], 0.55 * p[LEAN]));
   held(spine, chest, anim::clampSpine);

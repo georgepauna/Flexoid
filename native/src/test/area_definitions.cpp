@@ -206,7 +206,7 @@ void tell(Told& t, const Str& at, const anim::ClipInfo& c) {
   const auto& [left, right, leftFirst] = c.hands;
   if (left && right && !left->prop.empty() && !right->prop.empty() && left->prop != right->prop) t.is("first", leftFirst ? "L" : "R");
   In{t, at}("label", c.label)("group", c.group)("duration", c.duration)("loop", c.loop)("holds", c.holds)("speed", c.speed)("heading", c.heading)("travels", c.travels)("turn", c.turn)("ends", c.ends)("loops", c.loops)("with", c.with)("hands.L", left)("hands.R", right)
-    ("seat", c.seat)("world", c.world)("whirl", c.whirl)("tossed", c.tossed)("work", c.work)("borne", c.borne)("sized", c.sized)("toEye", c.toEye)("gesture", c.gesture)("marks", c.marks)("carry", c.carry)
+    ("seat", c.seat)("world", c.world)("whirl", c.whirl)("tossed", c.tossed)("work", c.work)("borne", c.borne)("sized", c.sized)("toEye", c.toEye)("gesture", c.gesture)("squares", c.squares)("marks", c.marks)("carry", c.carry)
     ("from", c.from)("into", c.into)("paced", c.paced)("fine", c.fine)("mirrored", c.mirrored)("armed", c.armed)("works", c.works)("face", c.face)("body", c.body);
 }
 

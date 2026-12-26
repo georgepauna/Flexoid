@@ -235,6 +235,8 @@ int main(int argc, char** argv) {
     said(f.play("Drink", with())), step(5), said(gaits({.idle = "Guard", .leaps = true}));
     for (const auto& [v, way, n, how] : going) said(f.go(v, way, how)), step(n), said(f.going());
     said(f.gesture("Throw")), step(20), said(f.play("Hit")), step(10), said(f.going()), said(f.go(2, 120)), step(20);
+    // blows and spells over its steps, whichever way they go, and knocks meanwhile
+    said(f.go(3, -90)), step(20), said(f.gesture("CutQuick")), step(12), said(f.jolt(40, 0.8)), step(6), said(f.jolt(-120)), step(30), said(f.go(1.5, 100)), said(f.gesture("BurstQuick")), step(20), said(f.jolt()), step(10), said(f.letGo("upper")), step(20), said(f.jolt(std::nan("")));
     // the head to a point, with the eyes and without, and with the chest; what plays aimed, by angles and at a point, over a gait too; a hand sent
     said(f.play("Idle")), said(f.watch({2, 1.6, 1})), step(20), said(f.lookAt({0, 1.5, 3})), step(10), said(f.watch({-2, 0.9, 0.6}, 1)), step(20), said(f.lookAway()), step(10);
     said(f.aim(10, 35)), said(f.play("Cast")), step(30), said(f.play("Walk")), said(f.gesture("AimCrossbow")), step(20), said(f.aimAt({-0.4, 0.2, 2})), step(20), said(f.aimShort()), said(f.watchOff()), said(f.aimOff()), step(20);

@@ -69,7 +69,7 @@ export function fights(m: Moved, held: (p: Pose, b: Struck, t: number) => void):
     }
   };
 }
-const oneHand = (p: Pose, b: Struck): void => { strikes(p, 'R', b), p.fingers('R', 1); };
+export const oneHand = (p: Pose, b: Struck): void => { strikes(p, 'R', b), p.fingers('R', 1); };
 
 // ---- one-handed: across, back across, and down ---------------------------------------------------------------------------------
 
@@ -126,7 +126,7 @@ const DOWN = next(BACK, {
 // ---- in both hands: round, back round, and down ----------------------------------------------------------------------------------
 
 /** Both fists on a haft, the other one a fist's breadth nearer its end; its elbow is out to its side and down. */
-const twoHands = (p: Pose, b: Struck): void => {
+export const twoHands = (p: Pose, b: Struck): void => {
   const l = SECOND / p.size;
   strikes(p, 'R', b);
   strikes(p, 'L', { ...b, fist: [0, 1, 2].map((i) => b.fist[i] - l * b.blade[i]) as V3, elbow: [0.6, -1, 0] });
@@ -190,7 +190,7 @@ const ROUND_DOWN = next(ROUND_BACK, {
 /** How far up the shaft the lead fist is from the rear one, which has it a third of the way up. */
 const APART = 0.46;
 /** A staff in the rear fist and, as far as `lead` says, in the other one too: how far that has come to it. Where its elbow is goes with the shaft: out while it is up. */
-const staff = (lead: (t: number) => number) => (p: Pose, b: Struck, t: number): void => {
+export const staff = (lead: (t: number) => number) => (p: Pose, b: Struck, t: number): void => {
   const d = b.blade, on = lead(t);
   strikes(p, 'R', b);
   p.reachOver('L', { at: [0, 1, 2].map((i) => b.fist[i] + APART * d[i]) as V3, space: 'body', point: 'grip', along: d, elbow: [0.7, -0.8, -0.3], mix: on });

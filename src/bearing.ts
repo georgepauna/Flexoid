@@ -198,6 +198,19 @@ function onsetting(kind: Onset, t: number, w: number, o: Float32Array): void {
     o[SHRUG] += 3 * w * b;
   }
 }
+/** How long a knock is seen, seconds. */
+const JOLT = 0.7;
+/** What a knock adds, so long after it. The head is counted from the chest: it is late by a twentieth of a second, and overshoots. */
+function jolted(t: number, from: number, much: number, s: number, o: Float32Array): void {
+  const hit = (t: number): number => (t <= 0 ? 0 : (t < 0.045 ? t / 0.045 : Math.exp((0.045 - t) / 0.13)) * (1 - ss(0.4, JOLT - 0.05, t)));
+  const ahead = much * Math.cos(from), left = much * Math.sin(from), chest = hit(t), head = 6 * chest - 13 * hit(t - 0.05);
+  o[LEAN] -= 9 * ahead * chest;
+  o[SWAY] -= s * 9 * left * chest;
+  // (one that does not come square to it takes the nearer shoulder along)
+  o[TWIST] += s * 8 * much * Math.sin(2 * from) * chest;
+  o[NOD] += ahead * head;
+  o[TILT] += s * left * head;
+}
 /** How long a motion made once takes, seconds. */
 export const ONSET_LENGTH: Record<Onset, number> = { sigh: 2.6, start: 0.9, nod: 0.65, huff: 0.6 };
 
@@ -210,7 +223,7 @@ const back = (bone: Bone): void => {
   const k = mine.get(bone);
   if (k && bone.quaternion.equals(k.ours)) bone.quaternion.copy(k.clip);
 };
-const X = new Vector3(), Y = new Vector3(), Z = new Vector3(), q = new Quaternion(), r = new Quaternion(), hung = new Quaternion(), s1 = new Quaternion(), s2 = new Quaternion();
+const X = new Vector3(), Y = new Vector3(), Z = new Vector3(), F = new Vector3(), q = new Quaternion(), r = new Quaternion(), hung = new Quaternion(), s1 = new Quaternion(), s2 = new Quaternion();
 const was = TRUNK.map(() => new Quaternion());
 const GOES = ['Hips', 'LeftUpperLeg', 'RightUpperLeg'] as const;
 const wasGoing = GOES.map(() => new Quaternion());
@@ -255,6 +268,11 @@ export class Bearing {
    * the back turned that much less. `Locomotion` sets it, for a way it has no gait for.
    */
   steer = 0;
+  /**
+   * How far the trunk is brought round to face where the figure does, over hips that a gait has turned, 0 to 1. A gesture that strikes or
+   * aims ahead sets it (`ClipInfo.squares`).
+   */
+  square = 0;
   /** Off, nothing is laid on the body and what was is taken off. */
   on = true;
   /** The posture as it is on the body now, degrees. */
@@ -272,6 +290,7 @@ export class Bearing {
   private since = 0;
   private move: { kind: Motion | null; w: number } = { kind: null, w: 0 };
   private laid = false;
+  private jolts: { t: number; from: number; much: number }[] = [];
 
   constructor(private root: Object3D, seed = 0) {
     // (two who tremble do not tremble together)
@@ -296,6 +315,17 @@ export class Bearing {
     this.update(0, face, true);
   }
 
+  /**
+   * A knock that whatever plays goes on under: the chest gives way, the head stays behind and is thrown after it, and in half a second
+   * both are back. `from`: the side it came from, degrees to the left of where the body faces (0 from in front, 180 from behind);
+   * `much`: 0.5 for a tap, 1 for a hard one. Several add up.
+   */
+  jolt(from = 0, much = 1): void {
+    if (!(Number.isFinite(from) && Number.isFinite(much))) throw new Error('a jolt comes from a side, in degrees, and is so hard');
+    if (this.jolts.length === 4) this.jolts.shift();
+    this.jolts.push({ t: 0, from: from * DEG, much });
+  }
+
   update(dt: number, face?: Expression | null, now = false): void {
     if (!this.bones) return;
     if (face) this.side = face.side;
@@ -306,7 +336,7 @@ export class Bearing {
     this.t += dt;
     const own: Posture = this.on && this.as ? BEARINGS[this.as] : {}, lent: Posture = row ? BEARINGS[row.as] : {};
     const { ahead, aside } = this.pull, on = this.on ? 1 : 0, s = this.side === 'R' ? -1 : 1;
-    let any = Math.abs(this.steer) * on;
+    let any = Math.abs(this.steer) * on + this.square;
     for (let k = 0; k < N; k++) {
       // (the head stays level over a trunk that leans to go)
       const going = k === LEAN ? ahead : k === NOD ? -0.7 * ahead : k === SWAY ? s * aside : k === TILT ? -0.6 * s * aside : 0;
@@ -329,6 +359,8 @@ export class Bearing {
     if (m.kind && m.w > 1e-3) moving(m.kind, this.t, m.w, this.out), (any += 1);
     else m.kind = wish ? m.kind : null;
     if (this.moving && !now && row?.onset && this.since < ONSET_LENGTH[row.onset]) onsetting(row.onset, this.since, w, this.out), (any += 1);
+    for (const j of this.jolts) (j.t += dt), jolted(j.t, j.from, j.much, s, this.out), (any += 1);
+    this.jolts = now ? [] : this.jolts.filter((j) => j.t < JOLT);
     POSTURE.forEach((n, k) => (this.shown[n] = this.out[k]));
     if (any < 1e-4) {
       // nothing asked and nothing left of it: the bones are the clip's again
@@ -366,6 +398,12 @@ export class Bearing {
     // the trunk: the waist takes a little less of it than the chest
     spine.parent!.updateWorldMatrix(true, false);
     spine.updateWorldMatrix(false, true);
+    if (this.square) {
+      // (the way the hips face, but for what the back has made up for already, and as much of it taken out of the waist)
+      const m = spine.parent!.matrixWorld.elements, f = F.set(m[8], m[9], m[10]), by = (0.5 * steer - Math.atan2(f.dot(X), f.dot(Z)) / DEG) * this.square;
+      turnBone(spine, turned(0.5 * by, 0, 0));
+      turnBone(chest, turned(0.5 * by, 0, 0));
+    }
     turnBone(spine, turned(0.45 * s * p[TWIST], 0.45 * s * p[SWAY], 0.45 * p[LEAN]));
     turnBone(chest, turned(0.55 * s * p[TWIST], 0.55 * s * p[SWAY], 0.55 * p[LEAN]));
     held(spine, chest, clampSpine);

@@ -545,6 +545,10 @@ export class Figure {
     partly(part);
     this.who.gesture(null, { part });
   }
+  /** A knock that whatever plays goes on under: from a side, degrees to the left of the way it faces. */
+  jolt(from: number = 0, much: number = 1): void {
+    this.who.bearing.jolt(from, much);
+  }
   /** Everything stops, and it stands as it was made. */
   stop(): void {
     this.stand();

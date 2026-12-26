@@ -693,6 +693,9 @@ Answer<bool> Figure::letGo(const std::string& part) const {
     inside().who->letGo(o);
   });
 }
+Answer<bool> Figure::jolt(double from, double much) const {
+  return asked([&] { inside().who->bearing().jolt(from, much); });
+}
 Answer<bool> Figure::stop() const {
   return asked([&] {
     Inside& in = inside();

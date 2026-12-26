@@ -170,6 +170,8 @@ const ROWS: Record<ClipName, Row[]> = {
   HewAcross: armed(1.7, duck),
   BladeParry: [], Riposte: armed(1.3), ReverseStab: armed(1),
   // (they stand with their back to it)
+  CutQuick: armed(1.3), HewQuick: armed(1.6), StaffQuick: armed(1.8), StabQuick: armed(1.2), CastQuick: shot(4), BurstQuick: shot(4), ChannelQuick: [],
+  PunchQuick: at(0.8, struck('Hit'), struck('HitHead', 'Head'), struck('HitGut', 'Hips'), struck('Knockdown', 'Head'), struck('Die'), guard('Block'), guard('Parry'), guard('Guard'), evade('Dodge'), duck),
   BackStab: at(0.62, struck('Die'), evade('Dodge')),
   TwinCut: armed(1.05),
   HewBack: armed(1.7, duck),

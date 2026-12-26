@@ -29,6 +29,7 @@ There are no keyframe files. A clip is a function that describes a pose at a tim
 | `src/anim/fallen.ts` | down and not dead: the falls onto the front and the side, how somebody lies there alive on each (`onBack`, `onFront`, `onSide`: one pose function that the fall ends in, the loop plays and the getting up begins in), getting up, the pair in which one helps the other (`HELP_UP`), and `Slain` |
 | `src/anim/strikes.ts` | blows that follow each other (`STRIKES`): the whole body of a blow as tables (`Blow`: hips, trunk, arm, the free arm, steps, heels), `next` (one that begins where another ends), `from` (one that begins in a stance), `fights` (played) |
 | `src/anim/skirmish.ts` | what a fight has besides blows (`SKIRMISH`; `SKIRMISHED` says when): a shield braced, a tall one planted, a crossbow over open ground and over its rim, a sling and a flask in a hurry, a snare set |
+| `src/anim/ahead.ts` | blows and spells to lay over a gait (`AHEAD`): in the tables of `strikes.ts`, or written out, with the hips nearly still and the waist and the chest doing what they can; `squares` keeps the trunk ahead over hips that a gait has turned (`Bearing.square`) |
 | `src/anim/dodges.ts` | out of the way of a blow (`DODGES`; `DODGED` says when): leaps in seven directions by one builder, and a roll. The ground goes by at 10 m/s, so a foot is on it for a few frames, goes back exactly as fast, and leaves and meets it on a frame of the clip (the length is a whole number of them); tests/animation.test.ts moves the figure and holds the feet to it |
 | `src/anim/roped.ts` | what is done with a rope: a whip cracked, a beast led, a sling, a noose and a hook whirled and thrown, a hose held, a net cast; where each rope's end is and when it goes there (`ROPE_ENDS`, `ROPE_THROWS`), and how it is whirled (`WHIRLS`) |
 | `src/anim/worked.ts` | what is done to a part of a thing (`WORKED`: when; `WORKED_PARTS`: which part, how far, in which hand) and what is thrown and caught (`TOSSED`): a crossbow spanned, a musket rammed, a cell changed, a beacon set, a ball dribbled, three juggled; the bellows, the anvil and the cart of older clips too |
@@ -51,7 +52,7 @@ There are no keyframe files. A clip is a function that describes a pose at a tim
 | `src/anim/motion.ts` | and for judging them: `clipMotion` (what a clip does with the weight), `LIMITS`, `HELD_UP`, `weightFaults` |
 | `src/carry.ts`, `src/anim/carry.ts` | the carry points (names, what they say of themselves, their mirror images); where a clip takes its thing from on one body (`clipCarry`, `usualCarry`) |
 
-All sets are merged into one table in `clips.ts` (`DEFS`); 514 clips and the T-pose, in nine groups: `Basics`, `Move`, `Traverse`, `Talk`, `Feel`, `Act`, `Work`, `Fight`, `Ranged`.
+All sets are merged into one table in `clips.ts` (`DEFS`); 595 clips and the T-pose, in nine groups: `Basics`, `Move`, `Traverse`, `Talk`, `Feel`, `Act`, `Work`, `Fight`, `Ranged`.
 
 ## A clip
 
@@ -404,5 +405,5 @@ A gait (a loop with a `speed`) swings what hangs at a hip: `hipSwing` in `clips.
 - Clips are in place; root motion is the game's job, using `speed`, `heading`, `turn` and `ends`.
 - No props are animated but cords (`src/cord.ts`), parts that are worked and balls that are thrown (`src/works.ts`), only the grip points they go on and, in a draw, the turn that keeps a blade in its scabbard on the way out. The second hand of a two-handed tool is near the haft, not solved onto it.
 - A clip's face is a list of named expressions with times, worn by `Expression` beside the mixer; it is not keyed shape by shape, and it does not cross-fade with another clip's as bones do: the face eases from whatever it was to what the new clip asks. No clip has visemes: `talk` in a row is a mouth that works at words, not at these words.
-- No blending between two clips beyond a cross-fade, and no additive layers. `Flexoid.play` keeps the fades itself (`blend`): everything that still has some of the body goes out, from as much as it has, in the time the new clip comes in, so clips asked for one right after the other neither leap in nor leave a third to go out in a time of its own.
+- No blending between two clips beyond a cross-fade, and no additive clips. What is added to a clip, whatever it is, is worked out and small: `Bearing` turns the trunk, the shoulders and the head by a posture, by a knock (`jolt`) or to face ahead (`square`). `Flexoid.play` keeps the fades itself (`blend`): everything that still has some of the body goes out, from as much as it has, in the time the new clip comes in, so clips asked for one right after the other neither leap in nor leave a third to go out in a time of its own.
 - The cape solver knows only wind from ahead and the body's own motion.

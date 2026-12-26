@@ -75,7 +75,7 @@ class Said {
   void at(const Str& p, const TossWay& w) { at(p + ".from", w.from), at(p + ".to", w.to), at(p + ".into", w.into), at(p + ".bounce", w.bounce), some(p + ".spin", w.spin), at(p + ".a", w.a), at(p + ".b", w.b); }
   void at(const Str& p, const ClipInfo& i) {
     at(p + ".label", i.label), at(p + ".group", i.group), at(p + ".duration", i.duration), at(p + ".loop", i.loop), at(p + ".holds", i.holds), at(p + ".speed", i.speed), at(p + ".heading", i.heading), at(p + ".travels", i.travels), at(p + ".turn", i.turn), at(p + ".ends", i.ends), at(p + ".loops", i.loops), at(p + ".with", i.with), at(p + ".hands", i.hands);
-    at(p + ".seat", i.seat), at(p + ".world", i.world), at(p + ".whirl", i.whirl), at(p + ".tossed", i.tossed), at(p + ".work", i.work), at(p + ".borne", i.borne), at(p + ".sized", i.sized), at(p + ".toEye", i.toEye), at(p + ".gesture", i.gesture), at(p + ".marks", i.marks), at(p + ".carry", i.carry);
+    at(p + ".seat", i.seat), at(p + ".world", i.world), at(p + ".whirl", i.whirl), at(p + ".tossed", i.tossed), at(p + ".work", i.work), at(p + ".borne", i.borne), at(p + ".sized", i.sized), at(p + ".toEye", i.toEye), at(p + ".gesture", i.gesture), at(p + ".squares", i.squares), at(p + ".marks", i.marks), at(p + ".carry", i.carry);
     at(p + ".from", i.from), at(p + ".into", i.into), at(p + ".paced", i.paced), at(p + ".fine", i.fine), at(p + ".mirrored", i.mirrored), at(p + ".armed", i.armed), at(p + ".works", i.works), at(p + ".face", i.face), at(p + ".body", i.body);
   }
  public:

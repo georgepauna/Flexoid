@@ -187,7 +187,7 @@ class ClipWords {
       f.may("held", w.held).may("gone", w.gone);
     }));
     f.raw("marks", list("marks", c.marks, [](Fields& f, const anim::ClipMark& m) { f.must("t", m.t).must("kind", m.kind).must("bone", boneName(m.bone)); }));
-    f.may("toEye", c.toEye).may("gesture", c.gesture);
+    f.may("toEye", c.toEye).may("gesture", c.gesture).may("squares", c.squares);
     if (c.seat) f.raw("seat", at("seat", Fields().must("on", c.seat->on).must("thing", c.seat->thing).may("wheel", c.seat->wheel).may("desk", c.seat->desk)));
     if (c.face) {
       const Str keys = list("face.keys", c.face->keys, [](Fields& f, const FaceKey& k) {

@@ -35,12 +35,12 @@ export type AimWay = 'barrel' | 'trunk' | 'L' | 'R' | 'both';
 /** The clips that have a gun or a crossbow on its line: its nose is what is aimed. */
 const BARREL: readonly ClipName[] = ['AimPistol', 'FirePistol', 'AimRifle', 'FireRifle', 'AimKneel', 'FireKneel', 'AimCrossbow', 'ShootCrossbow', 'AimBehind', 'ShootBehind', 'AimGun', 'FireGun', 'ShoulderFire', 'DownFire', 'ViewFire', 'ViewFireAim'];
 /** Where an arm points at the moment it sends something off, from its shoulder to its hand: degrees to the left and up. Anything else is taken to go straight ahead. */
-export const AIM_LINES: Partial<Record<ClipName, readonly [yaw: number, pitch: number]>> = { Cast: [40, -15], WandCast: [-1, -5], Channel: [0, -7] };
+export const AIM_LINES: Partial<Record<ClipName, readonly [yaw: number, pitch: number]>> = { Cast: [40, -15], WandCast: [-1, -5], Channel: [0, -7], CastQuick: [8, -5], BurstQuick: [0, -8], ChannelQuick: [0, -8] };
 
 /** How a clip is aimed; null for one that sends nothing off and strikes nothing with a hand. */
 export function aimWay(clip: ClipName): AimWay | null {
   if (BARREL.includes(clip)) return 'barrel';
-  if (clip === 'Channel') return 'both';
+  if (clip === 'Channel' || clip === 'ChannelQuick') return 'both';
   const { marks = [], hands } = CLIP_INFO[clip], does = (b: BoneName) => marks.some((m) => (m.kind === 'launch' || m.kind === 'strike') && m.bone === b), l = does('LeftHand'), r = does('RightHand');
   if (!l && !r) return null;
   return hands?.L?.grip === 'support' || hands?.R?.grip === 'support' || clip === 'Shoot' ? 'trunk' : l && r ? 'both' : l ? 'L' : 'R';
