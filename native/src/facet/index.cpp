@@ -643,10 +643,11 @@ List<Facets> facets(const List<const GamePiece*>& pieces, double K, const FacetF
       const int a = tri[t], b = tri[t + 1], c = tri[t + 2];
       const auto mid = [&](int q) { return (double(pos[a * 3 + q]) + pos[b * 3 + q] + pos[c * 3 + q]) / K; };
       const double x = mid(0), y = mid(1), z = mid(2);
-      const double u = light * (chance(x, y, z, i) - 0.5), l = (1 + u) / (1 - u), w = warm * (2 * chance(x, y, z, i + 0.5) - 1);
+      const double u = light * (chance(x, y, z, i) - 0.5), l = (1 + u) / (1 - u);
       double dim = 0;
       for (const int v : {a, b, c}) dim += sums[v * 2] / either(sums[v * 2 + 1], 1) / 3;
-      const double own = regions[t / 3] >= PLANE ? planes[regions[t / 3] - PLANE + 1] : 0, s = own != 0 ? own * ROOM : (1 - (1 - dim) * 0.6) * l * ROOM * (falls ? falls(a, b, c) : 1);
+      // (a side of a blade has something of what is round it: a bright one of the ground in the sun, a dark one of the sky)
+      const double own = regions[t / 3] >= PLANE ? planes[regions[t / 3] - PLANE + 1] : 0, w = own != 0 ? lerp(-0.08, 0.12, smoothstep(0.3, 0.8, own)) : warm * (2 * chance(x, y, z, i + 0.5) - 1), s = own != 0 ? own * ROOM : (1 - (1 - dim) * 0.6) * l * ROOM * (falls ? falls(a, b, c) : 1);
       f.tone[t] = float(s * (1 + w)), f.tone[t + 1] = float(s), f.tone[t + 2] = float(s * (1 - 1.3 * w));
       if (!paint) continue;
       V3 got = sample(*paint, geo.uv, a, b, c);

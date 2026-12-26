@@ -40,27 +40,32 @@ The man has 288, 288, 185 and 74 more than in the table under "Triangles": the s
 In Vulkan, from the top of the repository, once `npm run native` or CMake has built `view`:
 
 ```bash
-native/build/bin/view out.png --who @docs/looks/faceted/people/02-woman.json --style faceted --levels 0,1,2,3 --level 0
-native/build/bin/view out.png --who @docs/looks/faceted/people/05-man-cutting.json --style faceted --clip GreatSlash --after 0.75 --props --levels 0,1,2,3 --level 0
+native/build/bin/view out.png --who @docs/looks/faceted/people/02-woman.json --style faceted --levels 0 --level 0
+native/build/bin/view out.png --who @docs/looks/faceted/people/05-man-cutting.json --style faceted --clip GreatSlash --after 0.75 --props --levels 0 --level 0
 ```
 
-**The files name no style, so `--style faceted` has to be said**; `--style inked` draws the same person in today's look. (With a style in the file `--style` would be passed over without a word.) `--hour 0 --lamp` is midnight by one lamp, `--level` 0 to 3 the level whatever the size, `--turn` turns them, in radians. Several people stand in a row: `--who @a.json,@b.json`.
+**The files name no style, so `--style faceted` has to be said**; `--style inked` draws the same person in today's look. (With a style in the file `--style` would be passed over without a word.) `--hour 0 --lamp` is midnight by one lamp, `--turn` turns them, in radians.
+**A level is best asked for twice, `--levels 2 --level 2`**: so only that one is made, and only that one can be drawn. With `--levels 0,1,2,3 --level 0` the level is reckoned from how far off the point is that is looked at, and who stands further off than that point gets the next one, in today's look as in this;
+the line `view` prints says how many were drawn at which. Several people stand in a row: `--who @a.json,@b.json`.
 `view` has neither the firelight of the sheets nor the flame over the old man's hand: both are of the stage in `demo/stage.ts`. A sheet itself is drawn in three.js, with the dev server running:
 
 ```bash
 node scripts/shot.cjs docs/looks/faceted/sheets/02-woman-front.json out.png
 ```
 
-Tried: all five files in Vulkan with the clips named here, and two of the eight sheets from these files, which come out the same as those in `results/` to the last pixel.
+`--style` goes for what is in their hands too, and only it does. That is how a mistake in this report came about: until now the sword of `14-vulkan-moving.jpg` was one of today's look in the hand of a man of this one, for his style was in his file alone, and no blade of this look had been seen in Vulkan. The picture is drawn anew, with the sword close by at its end.
+
+Tried: all five files in Vulkan with the clips named here, and two of the eight sheets from these files, which come out the same, to the last pixel, as the pictures those in `results/` were put together from.
 
 ## Its ninth note (on fe4a751), received 2026-12-26
 
 It accepts the look by eye, and asks for the measurement next and no more drawing. Of what it names:
 
 1. **The files of the people**: above.
-2. **The blade** is right in its sides and brighter and plainer than what is round it; a little of the sky's and the ground's colour in its sides would seat it. Not done in fe4a751. It is a matter of the colours of some twenty triangles, not of shaders or of how many there are, so it can come after without spoiling what is measured.
+2. **The blade**: done, after fe4a751. Its bright sides lean to the ground in the sun and its dark ones to the sky, as in the painting, and its edges are less white, though still the lightest of it. It goes for all blades. Only the colours of those triangles change, no shader and no number of triangles, so what is measured on fe4a751 stays good.
+   Seen in three.js: sheet 05 whole and near, and a greatsword, a sword, a sabre, a machete, a dagger and a katana held low, in the sun and in the shade. In Vulkan: the greatsword, near and in three moments of the stroke.
 3. **Arms and hands in 02**: the pose of the clip, as said under the eighth note, and left. The same woman in today's look was drawn beside her: she stands the same.
-4. **If the corners turn out dear on the handheld**, the lamps and the sky move to the pixel, as said below. What to look at in the table for that: the time by a lamp beside the time without, and the crowd at level 3, where there are most corners to a pixel.
+4. **If the corners turn out dear on the handheld**, the lamps and the sky move to the pixel, as said under the eighth note. What to look at in the table for that: the time by a lamp beside the time without, and the crowd at level 3, where there are most corners to a pixel.
 
 ## Its eighth note (on b6529a9), received 2026-12-26
 
@@ -71,7 +76,7 @@ It judges the robe and the leather coat as right; they are left exactly as they 
    The cold light on the wall is behind the head again.
 2. **The sash**: done, for the wrapped robe in this look alone (`woundSash` in `src/parts/nations.ts`). It is wound three times, each turn with creases in its tones and dark where it goes in under the next. There is a knot, a little to the left, and out of it hang a short end and
    a long one, dark under the knot, in two folds, broader downwards and cut off aslant. Half of it lies in triangles of 3.4 cm and less.
-3. **The blade**: done. Its flat sides are each of one tone, with no paint laid on them (that was what ran across), darker than before, and the two edges are the lightest of it.
+3. **The blade**: done. Its flat sides are each of one tone, with no paint laid on them (that was what ran across), darker than before, and the two edges are the lightest of it. (Their colours went on under the ninth note.)
 4. **Hands and stance**: that is the pose of the clip and not the look, so it is left. The figure of sheet 02 plays `Idle`, which every figure of the library stands in when nothing else is asked for: arms a little away from the body, fingers half closed. In the looks of today it stands the same.
 
 **Its two findings, before it is measured.**
@@ -250,12 +255,12 @@ smaller than any here.
 | `10-vulkan-day.jpg`, `11-vulkan-night.jpg` | the four people, by the sun, and at midnight by one lamp, with the old man's head close by it | Vulkan |
 | `12-vulkan-faces.jpg` | the woman's face and the man's, close, and the heavy-set woman laughing | Vulkan |
 | `13-vulkan-levels.jpg` | both at levels 0, 1, 2 and 3, all at the size of level 0 | Vulkan |
-| `14-vulkan-moving.jpg` | four moments of a run, three of a stroke with the sword | Vulkan |
+| `14-vulkan-moving.jpg` | four moments of a run, three of a stroke with the sword, and the sword near | Vulkan |
 | `15-vulkan-crowd.jpg` | forty of the preset Knight | Vulkan |
 | `16-parts.jpg` | one of the 22 sheets every part was looked at on | three.js |
 | `17-faces-that-move.jpg` | rage, laughter, a shout, tears, no expression, a smile | three.js |
 
-In 02 to 09 the reference is on the left and the library on the right. 02 to 11, 13 and 14 were drawn anew on 2026-12-26 for the eighth note, 12 and 15 to 17 the same day for the sixth.
+In 02 to 09 the reference is on the left and the library on the right. 05 and 14 were drawn anew on 2026-12-26 for the ninth note, 02 to 11 and 13 the same day for the eighth, 12 and 15 to 17 for the sixth.
 
 ## How it is chosen
 
@@ -284,7 +289,7 @@ In 02 to 09 the reference is on the left and the library on the right. 02 to 11,
 | The page (`/preview.html`) | offers the look with the other styles | three.js: one person, drawn there without an error. The page's own check finds no faults on any of its five screens |
 | C++ twin | done; its meshes, files and packs are the same as Node's | by comparison: 116 lines of `facets`, 3,161 of `door` |
 | The paint inside a triangle, the nets on cloth and leather | done; the one picture it is read from is drawn by the code, the same to the last byte in both languages | three.js, Vulkan |
-| Folds in the tones; blades | done | three.js: the six sheets, three capes, seven kinds of blade (since their sides are of one tone each, a sword alone). Vulkan: robes, a coat, a skirt under an apron, the greatsword |
+| Folds in the tones; blades | done | three.js: the six sheets, three capes, seven kinds of blade. Vulkan: robes, a coat, a skirt under an apron, the greatsword |
 | The robe's sash, wound and knotted | done | three.js: standing, sitting, running, ragged and torn, on a big and a small body. Vulkan: standing by day and by a lamp, and a run from behind |
 | Animals, dragons and the like | not begun; asked for in this look, they come out in a storybook's soft paint | |
 

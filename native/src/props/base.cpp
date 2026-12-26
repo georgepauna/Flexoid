@@ -106,7 +106,7 @@ static bool ground(Sink& sink, const Skin& sk, const Line& pts, double d, const 
   const int kind = broad < 0.017 ? 0 : broad < 0.024 ? 1 : 2;
   const Doubles cross = std::array{Doubles{0, 0.5, 1}, Doubles{0, e, 0.52, 1 - e, 1}, Doubles{0, e, 0.4, 0.63, 1 - e, 1}}[kind];
   const Doubles thick = std::array{Doubles{1, 1, 1}, Doubles{0.1, 0.6, 1, 0.6, 0.1}, Doubles{0.1, 0.6, 1, 0.92, 0.6, 0.1}}[kind];
-  const Doubles light = std::array{Doubles{0.6, 0.34}, Doubles{1.6, 0.78, 0.3, 1.5}, Doubles{1.6, 0.84, 0.5, 0.26, 1.5}}[kind];
+  const Doubles light = std::array{Doubles{0.55, 0.3}, Doubles{1.3, 0.74, 0.34, 1.15}, Doubles{1.3, 0.78, 0.5, 0.31, 1.15}}[kind];
   const int last = int(cross.size()) - 1, ends = int(at.size()) - 1;
   const auto place = [&](int k, int j, int side) {
     const auto [a, b] = across(at[k]);

@@ -321,10 +321,11 @@ export function facets(pieces: GamePiece[], K: number, who: FacetFace | null = n
     const iris = face ? new Color(who!.eyes).toArray() : [0, 0, 0], halo = face ? 0.26 * glowing(iris) : 0, ball = face?.eye;
     for (let t = 0; t < tri.length; t += 3) {
       const a = tri[t], b = tri[t + 1], c = tri[t + 2], x = (pos[a * 3] + pos[b * 3] + pos[c * 3]) / K, y = (pos[a * 3 + 1] + pos[b * 3 + 1] + pos[c * 3 + 1]) / K, z = (pos[a * 3 + 2] + pos[b * 3 + 2] + pos[c * 3 + 2]) / K;
-      const u = light * (chance(x, y, z, i) - 0.5), l = (1 + u) / (1 - u), w = warm * (2 * chance(x, y, z, i + 0.5) - 1);
+      const u = light * (chance(x, y, z, i) - 0.5), l = (1 + u) / (1 - u);
       let dim = 0;
       for (const v of [a, b, c]) dim += sums[v * 2] / (sums[v * 2 + 1] || 1) / 3;
-      const own = regions[t / 3] >= PLANE ? planes[regions[t / 3] - PLANE + 1] : 0, s = own ? own * ROOM : (1 - (1 - dim) * 0.6) * l * ROOM * (falls?.(a, b, c) ?? 1);
+      // (a side of a blade has something of what is round it: a bright one of the ground in the sun, a dark one of the sky)
+      const own = regions[t / 3] >= PLANE ? planes[regions[t / 3] - PLANE + 1] : 0, w = own ? lerp(-0.08, 0.12, ss(0.3, 0.8, own)) : warm * (2 * chance(x, y, z, i + 0.5) - 1), s = own ? own * ROOM : (1 - (1 - dim) * 0.6) * l * ROOM * (falls?.(a, b, c) ?? 1);
       tone[t] = s * (1 + w), tone[t + 1] = s, tone[t + 2] = s * (1 - 1.3 * w);
       if (paint) {
         const got = sample(paint, uv!, a, b, c);

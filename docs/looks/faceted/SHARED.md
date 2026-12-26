@@ -29,8 +29,8 @@ A skirt has room for 13 folds round it or, a wide one, for 18, in each a long on
 100 it runs out at the hem); a short one begins at 36 to 70 and ends at 80 to 130, and three in ten are not there. Each is a third as broad where it begins as where it ends, drifts sideways on the way, and is light on one side of its middle and dark on
 the other, one in five the other way round. The cloth stands out by 1.1 cm where it is light, for the outline and the hem. (Folds in the mesh, up to 4 cm deep with triangles long the way they ran, were stripes.)
 
-**A blade** is no field of triangles: it is a few flat sides along its length, each cut across at most every six times its breadth. Across: a light edge (1.6 times the colour), a bright side (0.84), a grey one (0.5), a dark one (0.26), a light edge
-(1.5); a narrow blade without the grey one (0.78 and 0.3), and what is as narrow as a groove two sides, 0.6 and 0.34. Give or take 12 in a hundred by chance along it. No paint lies on them: its slope and its dabs run across a long side and look like bands.
+**A blade** is no field of triangles: it is a few flat sides along its length, each cut across at most every six times its breadth. Across: a light edge (1.3 times the colour), a bright side (0.78), a grey one (0.5), a dark one (0.31), a light edge
+(1.15); a narrow blade without the grey one (0.74 and 0.34), and what is as narrow as a groove two sides, 0.55 and 0.3. What is bright leans to the ground in the sun (red by 1.12, blue by 0.84), what is dark to the sky (0.92 and 1.1), going over between 0.3 and 0.8: all of one grey it looks like a part of another picture. Give or take 12 in a hundred by chance along it. No paint lies on them: its slope and its dabs run across a long side and look like bands.
 
 **A band of cloth** (a sash) is no strip with two edges: it is wound, each turn dark (0.1 of its light before it is held to 0.46) along the edge that goes in under the next, with a knot and an end that hangs, dark under the knot.
 

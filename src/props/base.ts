@@ -302,7 +302,7 @@ function ground(sink: Sink, sk: Skin, pts: [number, number][], d: number, m: Mat
   }
   // (what is narrow has fewer sides, and what is as narrow as a groove no edge: it lies on a blade, and would sink in where it is thinner)
   const e = clamp(0.0042 / broad, 0.07, 0.16), kind = broad < 0.017 ? 0 : broad < 0.024 ? 1 : 2;
-  const cross = [[0, 0.5, 1], [0, e, 0.52, 1 - e, 1], [0, e, 0.4, 0.63, 1 - e, 1]][kind], thick = [[1, 1, 1], [0.1, 0.6, 1, 0.6, 0.1], [0.1, 0.6, 1, 0.92, 0.6, 0.1]][kind], light = [[0.6, 0.34], [1.6, 0.78, 0.3, 1.5], [1.6, 0.84, 0.5, 0.26, 1.5]][kind];
+  const cross = [[0, 0.5, 1], [0, e, 0.52, 1 - e, 1], [0, e, 0.4, 0.63, 1 - e, 1]][kind], thick = [[1, 1, 1], [0.1, 0.6, 1, 0.6, 0.1], [0.1, 0.6, 1, 0.92, 0.6, 0.1]][kind], light = [[0.55, 0.3], [1.3, 0.74, 0.34, 1.15], [1.3, 0.78, 0.5, 0.31, 1.15]][kind];
   const place = (k: number, j: number, side: number): Vector3 => {
     const [a, b] = across(at[k]), w = b - a, x = a + w * (cross[j] + (j > 0 && j < cross.length - 1 && cross.length > 3 ? 0.05 * (chance(k, j, n, 2) - 0.5) : 0)), z = (side * thick[j] * d * Math.min(1, (2 * w) / broad)) / 2;
     return (up ? new Vector3(x, at[k], z) : new Vector3(at[k], x, z)).applyMatrix4(m);

@@ -230,6 +230,9 @@ describe('the faceted look', () => {
       expect(slim.filter((x) => x.e > 3 * x.w).reduce((s, x) => s + x.area, 0) / total, id).toBeGreaterThan(0.75);
       // (each is one tone: no paint on it, and none that glows)
       expect(Array.from(m.getAttribute('uv').array).every((x) => x === 0), id).toBe(true);
+      // (a bright side leans to the ground's colour and a dark one to the sky's)
+      const by = all.map((_, i) => m.index!.array[i * 3] * 3).sort((a, b) => c[a + 1] - c[b + 1]), warm = (k: number) => c[k] / c[k + 2];
+      expect(warm(by[by.length - 1]) / warm(by[0]), id).toBeGreaterThan(1.25);
     }
     // (only what is long, thin and of metal: a quill is none, and today's looks have none)
     expect((makeProp('greatsword').getObjectByName('greatsword_blade') as Mesh).geometry.index!.count).toBeLessThan(100);
