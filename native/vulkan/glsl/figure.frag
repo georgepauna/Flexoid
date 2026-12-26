@@ -24,6 +24,15 @@ layout(location = 0) out vec4 outColor;
 layout(location = 1) out vec4 outInk;
 #endif
 
+#ifdef SURFACE
+#include "surface.glsl"
+layout(location = 6) in vec4 inMade;
+layout(location = 7) flat in uvec2 inWorn;
+#define SEEN(much) (much) * opaque
+#else
+#define SEEN(much) much
+#endif
+
 /** The light a face gives back off its surface: of the sun, and of the sky as it lies about the way it mirrors; and how much of either is then left for what is under the surface. (Flexitect's, so that both shine alike.) */
 vec3 gloss(vec3 n, vec3 eye, vec3 f0, float rough, vec3 sun, float open, out vec2 left) {
   float a = rough * rough, a2 = a * a, nv = clamp(dot(n, eye), 1e-3, 1.0), nl = max(dot(n, flex.sunTo.xyz), 0.0);
@@ -65,6 +74,10 @@ vec3 lampsNear(vec3 at, vec3 n, uint which) {
 }
 
 void main() {
+#ifdef SURFACE
+  surfaceBegin(inWorn.y, inAt, inMade.xyz, inMade.w);
+  bool hole = surfaceCut();
+#endif
   float side = gl_FrontFacing ? 1.0 : -1.0;
   vec3 n = normalize(inNormal) * side, flat_ = n, eye = normalize(flex.eye.xyz - inAt), color = inTint.rgb, own = vec3(0.0);
   float rough = 0.9, metal = 0.0;
@@ -82,23 +95,40 @@ void main() {
     if (most > 0.0) { float k = inversesqrt(most) * (dot(cross(q0, q1), n) < 0.0 ? -1.0 : 1.0); n = normalize(t * k * m.x - u * k * m.y + n * m.z); }
   }
 #endif
+#ifdef SURFACE
+  Surface made = Surface(color, rough, metal, vec3(0.0));
+  surfaceMade(made, flat_);
+  color = made.color, rough = max(made.rough, 0.0525), metal = made.metal, own += made.light;
+#endif
   float to = dot(n, flex.sunTo.xyz), open = dot(flat_, flex.sunTo.xyz) > (PAINT > 0 ? -0.12 : 0.0) ? inOpen.x * flexSunlit(inAt, flat_) : 0.0;
   vec3 sun = flex.sun.rgb * open;
   // (paint is told by the light over the figure, more than by where each face looks)
   vec3 round_ = PAINT > 0 ? mix(flexSky(n), flexSky(vec3(0.0, 0.7071, 0.7071)), PAINT == 2 ? 0.9 : 0.45) : flexSky(n);
   vec3 off = vec3(0.0);
   vec2 left = vec2(1.0);
-  if (SHEEN || KNOWN > 0) off = gloss(n, eye, mix(vec3(0.04), color, metal), rough, sun, inOpen.y, left);
+#ifndef SURFACE
+  if (SHEEN || KNOWN > 0)
+#endif
+  off = gloss(n, eye, mix(vec3(0.04), color, metal), rough, sun, inOpen.y, left);
   vec3 lit = color * (1.0 - metal) * (sun * taken(to) / 3.14159265 * left.x + (round_ * inOpen.y + flexSecond(n)) * left.y + lampsNear(inAt, n, inWhat.y)) + own + off;
+#ifdef SURFACE
+  float opaque = 1.0;
+  // (only now: what goes by the points beside it needs them)
+  if (hole) discard;
+  lit = surfaceOver(lit, n, opaque);
+#endif
 #ifdef GLASS
-  outColor = flexOut(flexAir(lit, inAt), inTint.a);
+  outColor = flexOut(flexAir(lit, inAt), SEEN(inTint.a));
 #ifdef INK
   outInk = vec4(0.0);
 #endif
 #else
-  outColor = flexOut(flexAir(lit, inAt), 1.0);
+  outColor = flexOut(flexAir(lit, inAt), SEEN(1.0));
 #ifdef INK
   outInk = flexInk(flat_, inWhat.x);
+#ifdef SURFACE
+  if (opaque < 1.0) outInk = vec4(0.0);
+#endif
 #endif
 #endif
 }

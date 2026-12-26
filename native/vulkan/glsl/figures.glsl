@@ -4,7 +4,7 @@ struct One {
   vec4 laid;   // the same for its place in the atlas
   vec4 steps;  // metres to a step of what its shapes move, of what they turn and of what they tint; how much of the light from all round comes to it
   uvec4 what;  // the first of its bones; the first of its shapes (of a face, or that bend a prop) and, from bit 24 on, how many; its first corner; the number of its first surface
-  uvec4 more;  // the lamps of the frame that reach it, a byte each, 255 for none; 1 where it is the other way round, its triangles with it
+  uvec4 more;  // the lamps of the frame that reach it, a byte each, 255 for none; 1 where it is the other way round, its triangles with it; which block of the game's it wears; the first of its times (surface.glsl), ~0 for none
 };
 /** A shape that is on: where its offsets, its turns and its tints begin, ~0 for none, and how much of it there is. */
 struct Move { uint at, turn, tint; float much; };
@@ -14,6 +14,12 @@ layout(std430, set = 1, binding = 1) readonly buffer Bones { vec4 of[]; } bones;
 layout(std430, set = 1, binding = 2) readonly buffer Moves { Move of[]; } moves;
 /** Four numbers of 16 bits each, the fourth nothing. */
 layout(std430, set = 1, binding = 3) readonly buffer Shapes { uvec2 of[]; } shapes;
+
+#ifdef SURFACE
+/** For whoever wears something: of each bone, in their order, how the time goes over what hangs on it. */
+layout(std430, set = 3, binding = 2) readonly buffer Times { vec4 of[]; } times;
+float timeOf(uint first, uvec4 on, vec4 much, vec3 made) { return first == ~0u ? 0.0 : dot(vec4(made, 1.0), times.of[first + on.x] * much.x + times.of[first + on.y] * much.y + times.of[first + on.z] * much.z + times.of[first + on.w] * much.w); }
+#endif
 
 vec3 offset(uint i) { uvec2 v = shapes.of[i]; return vec3(bitfieldExtract(int(v.x), 0, 16), bitfieldExtract(int(v.x), 16, 16), bitfieldExtract(int(v.y), 0, 16)); }
 /** The rows that bring a corner to where it is: those of its bones, by how much it hangs on each. (Most hang on one or two.) */

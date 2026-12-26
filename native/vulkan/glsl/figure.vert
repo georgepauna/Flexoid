@@ -14,11 +14,21 @@ layout(location = 2) out vec4 outTint;
 layout(location = 3) out vec2 outLaid;
 layout(location = 4) flat out uvec2 outWhat;
 layout(location = 5) out vec2 outOpen;
+#ifdef SURFACE
+layout(location = 6) out vec4 outMade;
+layout(location = 7) flat out uvec2 outWorn;
+#endif
+#ifdef LINE
+#include "surface.glsl"
+#endif
 
 vec3 unfolded(vec2 e) { e = e * 2.0 - 1.0; vec3 n = vec3(e, 1.0 - abs(e.x) - abs(e.y)); if (n.z < 0.0) n.xy = (1.0 - abs(n.yx)) * vec2(n.x >= 0.0 ? 1.0 : -1.0, n.y >= 0.0 ? 1.0 : -1.0); return normalize(n); }
 void main() {
   One o = ones.of[gl_InstanceIndex];
   vec3 p = o.box.xyz + vec3(inAt.xyz) * o.box.w, n = unfolded(inFacing.xy), c = inTint.rgb;
+#ifdef SURFACE
+  outMade = vec4(p, timeOf(o.more.w, inBones, inHung, p)), outWorn = o.more.yz;
+#endif
   uint first = o.what.y & 0xffffffu, many = o.what.y >> 24, own = uint(gl_VertexIndex) - o.what.z;
   for (uint i = first; i < first + many; i++) {
     Move m = moves.of[i];
@@ -37,5 +47,10 @@ void main() {
   uint s = uint(inTint.a * 65535.0 + 0.5);
   outWhat = uvec2(s > 127u ? 64u + (o.what.w + s - 128u) % 64u : 128u + (o.what.w + s) % 128u, o.more.x);
   outOpen = vec2(flexClouds(outAt), o.steps.w);
+#ifdef LINE
+  // (a finger's breadth behind itself, or what is seen from within, a sleeve, would be as near as its own line)
+  gl_Position = surfaceHull(o.more.z, flex.clip * vec4(outAt + normalize(outAt - flex.eye.xyz) * 0.02, 1.0), outNormal);
+#else
   gl_Position = flex.clip * vec4(outAt, 1.0);
+#endif
 }

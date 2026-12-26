@@ -117,6 +117,25 @@ In a frame:
 | painted, flat | the ramps of `src/cel.ts`, told by `Person.surface` |
 | glass | blended |
 
+**What befalls a surface** is a game's to say: that somebody burns black, drips, turns to stone, is a ghost. It writes a text of GLSL (`glsl/surface.glsl` says which functions are asked for, `test/scorch.glsl` is one with all of them), has the shaders made with it in them into a folder of its own, and gives them to the view:
+
+```bash
+node native/vulkan/shaders.mjs --surface game/burnt.glsl --into game/burnt.h      # wants glslc, as above
+```
+
+```cpp
+flexoid::View people(gpu, stage, target, {.surface = &flexoid::SURFACED, .surfaceBytes = sizeof(Burnt)});
+people.picture(noise, sampler);                                   // if the text reads one
+people.wear(there, &burnt, {.holes = true}, when);                // until it is told again; people.wear(there, nullptr) ends it
+```
+
+- `Burnt` is the text's own block, one for each figure that wears something. `when` is for what spreads: four numbers a bone, `a b c d`, and a place `x y z` of the figure as it was made is come to after `x a + y b + z c + d` seconds, blended as the bones move the skin. So it creeps along an arm, and does not come to all of it at once. To find them, ask for the time at the middle of what hangs on a bone and a hand's breadth to each side of it (`slopes` in `test/view.cpp`).
+- The text is told where a point is in the world and where it was in the figure as that was made, before a face moved it, so a pattern goes with the body.
+- `Wear` says what the renderer has to do for it: a shadow with the same holes, somebody who is seen through (their depth first, so that nobody sees into them), a line round them. What is in their hands has it on too only with `props`.
+- Who wears nothing is drawn by the same shaders as ever, the same to the byte. Without `surface` no pipeline, buffer or set is made for it; with it, 22 pipelines more are made while the game loads.
+- Whoever is worn for is drawn apart from those of the same build who are not: a draw more for each mesh. A line is one more, being seen through is one more.
+- `view out.png --who Knight,Knight --scorch 2.2 --eaten 0.35` shows it beside one who is untouched; `--sheer 0.8`, `--ring 0.008`, `--held` the rest.
+
 The hologram (`src/hologram.ts`) and `PaintHold` (`src/paint.ts`) are not there.
 
 **Looking at it:**

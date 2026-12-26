@@ -18,6 +18,12 @@
 //   people.props(there, bag);                                               // what `Pose::props` names is drawn from it
 //   const auto lies = people.stand(bag, "cup", flex::stood({1, 0.8f, -5})); // … and one that nobody has, on a table
 //
+// A game that burns, wets or freezes its people writes that in GLSL (glsl/surface.glsl says how) and has it made into a header of
+// its own, with `flexoid::SURFACED` in it:
+//
+//   flexoid::View people(gpu, stage, target, {.surface = &flexoid::SURFACED, .surfaceBytes = sizeof(Burnt)});
+//   people.wear(there, &burnt, {.holes = true});                            // until it is told again; nullptr: nothing more
+//
 // Everything here is called from the thread that records the frame.
 #pragma once
 #include "flex/flex_stage.h"
@@ -38,6 +44,10 @@ struct Drawing {
   /** Levels that are still on their way there. */
   uint32_t coming = 0;
 };
+/** A shader's words, and how many bytes they are. */
+struct Code { const uint32_t* words = nullptr; size_t bytes = 0; };
+/** The shaders of figures with a surface text of a game's in them, as `shaders.mjs --surface` writes them. */
+struct SurfaceShaders { Code figure, shade, hull, solid, solidInk, glass, glassInk, cut, line, lineInk; };
 struct ViewOptions {
   /** The most figures that are drawn in a frame, those that are seen largest; 0 leaves it to the quality (10, 16, 30, 60, 120). */
   int people = 0;
@@ -45,6 +55,21 @@ struct ViewOptions {
   uint32_t sent = 8u << 20;
   /** Bytes of pictures and meshes on the card past which fine levels that nobody has been seen at for a while are let go. They come again when they are wanted. */
   uint64_t held = 384ull << 20;
+  /** For figures that `wear` something, and how many bytes a block of it has (a multiple of 16). Without, nothing is made for them. */
+  const SurfaceShaders* surface = nullptr;
+  uint32_t surfaceBytes = 0;
+};
+
+/** What somebody's surface asks of the renderer. Each costs something, and is said only where it is so. */
+struct Wear {
+  /** It has holes: its shadow is to have them too. */
+  bool holes = false;
+  /** It is seen through: it is drawn with the glass, over all that is solid, and never shows its own inside. */
+  bool through = false;
+  /** There is a line round all of it. */
+  bool line = false;
+  /** What it holds has it on too, and not only what the outfit keeps in its place. (Of a prop that nobody has it is always so.) */
+  bool props = false;
 };
 
 class View {
@@ -79,6 +104,17 @@ class View {
   void pose(One o, const Pose& p);
   /** How much of the light from all round comes to it: 1 out of doors, less in a room. */
   void open(One o, float much);
+  /**
+   * What befalls its surface, until it is told again; nullptr: nothing. `block` is copied, `ViewOptions::surfaceBytes` of it, for the
+   * game's surface text to read. `when` is for what spreads over a body: four numbers for each bone, in the order of `flexoid::bones`, which say
+   * how the time goes over what hangs on it. A place x, y, z of the figure as it was made is come to after x * a + y * b + z * c + d,
+   * in seconds as the text counts them, blended between the bones as they move the skin: 0, 0, 0 and a time has all of a bone come to
+   * at once. After those of the bones there may be four for each of `Pose::things` and then for each of `Pose::props`, for places in
+   * their own space; what has none is come to with the first bone, which is on the ground under the figure.
+   */
+  void wear(One o, const void* block, const Wear& how = {}, const std::vector<float>& when = {});
+  /** The picture that the surface text may read. It has to stay for as long as it is drawn from. */
+  void picture(VkImageView view, VkSampler sampler);
   /** How many pixels high it was in the last frame, 0 where it was not seen: who is small or out of sight need not be posed every frame. */
   float seen(One o) const;
 

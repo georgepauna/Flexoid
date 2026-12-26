@@ -6,8 +6,11 @@
 // and one into the left, `--lay` lays some on the ground before them.
 // `--level` draws them at that level, however large they are in the picture. `--direct` leaves out the finish and has the look's colours
 // all the same; `--plain` shows light as three.js does.
+// `--scorch 3` has everybody but the first wear what scorch.glsl does to a surface, so many seconds after it began at their left;
+// `--eaten 0.5` eats holes into them, `--sheer 0.7` has them seen through, `--ring 0.008` lays a line round them, `--held` takes in what they hold and what lies there.
 #include "../flex/flex_finish.h"
 #include "../flexoid_view.h"
+#include "scorch.h"
 #include "shaders.h"
 #include <chrono>
 #include <cstdio>
@@ -69,11 +72,44 @@ static VKAPI_ATTR VkBool32 VKAPI_CALL says(VkDebugUtilsMessageSeverityFlagBitsEX
 
 static std::vector<std::string> parts(const std::string& s, char by = ',', bool all = false) { std::vector<std::string> o; for (size_t a = 0; a <= s.size();) { const size_t e = std::min(s.find(by, a), s.size()); if (e > a || all) o.push_back(s.substr(a, e - a)); a = e + 1; } return o; }
 
+/** The block that scorch.glsl reads. */
+struct Scorch { float how[4], line[4]; };
+/** Where the skin on each bone lies on the average, in the figure as it was made: near enough to where the bone is. */
+static std::vector<V3> middles(const flexoid::Person& p) {
+  std::vector<V3> at;
+  std::vector<float> much;
+  for (const flexoid::Piece& x : p.levels.back().pieces) for (size_t i = 0; i + 7 < x.at.size(); i += 8) for (int k = 0; k < 4; k++) {
+    const auto byte = [&](size_t n) { return (size_t)(x.at[i + 4 + n / 2] >> (n % 2 * 8) & 255); };
+    const size_t bone = byte((size_t)k);
+    const float w = (float)byte(4 + (size_t)k);
+    if (at.size() <= bone) at.resize(bone + 1), much.resize(bone + 1);
+    at[bone] = at[bone] + V3{(float)(x.min[0] + x.at[i] * x.step), (float)(x.min[1] + x.at[i + 1] * x.step), (float)(x.min[2] + x.at[i + 2] * x.step)} * w, much[bone] += w;
+  }
+  for (size_t i = 0; i < at.size(); i++) at[i] = much[i] > 0 ? at[i] * (1 / much[i]) : at[0];
+  return at;
+}
+/** How the time goes over what hangs on each bone, as `View::wear` takes it: from when its middle is come to and what lies a hand's breadth to each side of that. `when` is asked of places as they are now. */
+template <class F> static std::vector<float> slopes(const std::vector<V3>& middles, const std::vector<float>& bones, F&& when) {
+  std::vector<float> o;
+  for (size_t b = 0; b < bones.size() / 12; b++) {
+    const V3 p = middles[std::min(b, middles.size() - 1)];
+    const float* m = &bones[b * 12];
+    const auto at = [&](V3 off) { const V3 q = p + off; return (float)when(V3{m[0] * q.x + m[1] * q.y + m[2] * q.z + m[3], m[4] * q.x + m[5] * q.y + m[6] * q.z + m[7], m[8] * q.x + m[9] * q.y + m[10] * q.z + m[11]}); };
+    const float h = 0.08f, x0 = at({-h, 0, 0}), x1 = at({h, 0, 0}), y0 = at({0, -h, 0}), y1 = at({0, h, 0}), z0 = at({0, 0, -h}), z1 = at({0, 0, h});
+    const V3 by = V3{x1 - x0, y1 - y0, z1 - z0} * (0.5f / h);
+    o.insert(o.end(), {by.x, by.y, by.z, (x0 + x1 + y0 + y1 + z0 + z1) / 6 - (by.x * p.x + by.y * p.y + by.z * p.z)});
+  }
+  return o;
+}
+
 int main(int argc, char** argv) {
   std::string out = argc > 1 ? argv[1] : "view.png", quality = "medium", clip = "Idle", face, style;
   uint32_t W = 1600, H = 900, which = ~0u;
   int frames = 60, crowd = 0, level = -1;
   float hour = 12, fov = 30, after = 0.5f, turn = 0, close = 0;
+  Scorch scorch{{-100, 9, 0, 0}, {1, 0.6f, 0.1f, 0}};
+  flexoid::Wear wear;
+  bool wears = false;
   bool with = false, lamp = false, validate = false, looked = false, plain = false, direct = false, looks = false;
   Look look;
   V3 eye, at, to;
@@ -87,6 +123,7 @@ int main(int argc, char** argv) {
     if (k == "--props") { with = true; continue; }
     if (k == "--plain") { plain = true; continue; }
     if (k == "--direct") { direct = true; continue; }
+    if (k == "--held") { wear.props = true; continue; }
     i++;
     if (k == "--quality") quality = v;
     else if (k == "--size") std::sscanf(v, "%ux%u", &W, &H);
@@ -105,6 +142,10 @@ int main(int argc, char** argv) {
     else if (k == "--face") face = v;
     else if (k == "--style") style = v;
     else if (k == "--after") after = (float)std::atof(v);
+    else if (k == "--scorch") scorch.how[0] = (float)std::atof(v), wears = true;
+    else if (k == "--eaten") scorch.how[2] = (float)std::atof(v), wear.holes = wears = true;
+    else if (k == "--sheer") scorch.how[3] = (float)std::atof(v), wear.through = wears = true;
+    else if (k == "--ring") scorch.line[3] = (float)std::atof(v), wear.line = wears = true;
     else if (k == "--turn") turn = (float)std::atof(v);
     else if (k == "--card") which = (uint32_t)std::atoi(v);
     else if (k == "--look") std::sscanf(v, "%f,%f,%f", &to.x, &to.y, &to.z), looks = true;
@@ -286,14 +327,17 @@ int main(int argc, char** argv) {
   flexoid::Drawing d;
   {
     const auto t1 = Clock::now();
-    flexoid::View people(gpu, stage, target);
+    flexoid::ViewOptions options;
+    if (wears) options.surface = &flexoid::SURFACED, options.surfaceBytes = sizeof(Scorch);
+    flexoid::View people(gpu, stage, target, options);
     std::printf("pipelines %.0f ms\n", ms(t1));
     struct Stands { flexoid::View::One one; flexoid::Figure figure; V3 at; };
     std::vector<Stands> all;
     std::vector<flexoid::View::Kind> kinds;
     std::vector<std::vector<uint8_t>> kept;
+    std::vector<std::vector<V3>> bones;
     float high = 0;
-    for (auto& [name, p] : made) high = std::max(high, (float)p.height), kept.push_back(p.kept), kinds.push_back(people.add(std::move(p)));
+    for (auto& [name, p] : made) high = std::max(high, (float)p.height), kept.push_back(p.kept), bones.push_back(middles(p)), kinds.push_back(people.add(std::move(p)));
     const std::vector<uint8_t> bagKept = things.kept;
     const flexoid::View::Kind bag = things.levels.empty() ? 0 : people.add(std::move(things));
     const size_t n = crowd ? (size_t)crowd : kinds.size();
@@ -315,8 +359,22 @@ int main(int argc, char** argv) {
       for (int j = 0; j < (int)(after * 60); j++) f->update(1 / 60.0);
       all.push_back({people.stand(kinds[i % kinds.size()], stood(where, turn)), std::move(*f), where});
       if (bag) people.props(all.back().one, bag);
+      if (wears && (i || n == 1)) {
+        const flexoid::Pose now = *all.back().figure.pose();
+        std::vector<V3> where_;
+        for (size_t b = 0; b < now.bones.size() / 12; b++) {
+          const V3 p = bones[i % kinds.size()][std::min(b, bones[i % kinds.size()].size() - 1)];
+          const float* m = &now.bones[b * 12];
+          where_.push_back({m[0] * p.x + m[1] * p.y + m[2] * p.z + m[3], m[4] * p.x + m[5] * p.y + m[6] * p.z + m[7], m[8] * p.x + m[9] * p.y + m[10] * p.z + m[11]});
+        }
+        const V3 from = *std::max_element(where_.begin(), where_.end(), [](const V3& a, const V3& b) { return a.x < b.x; });
+        people.wear(all.back().one, &scorch, wear, slopes(bones[i % kinds.size()], now.bones, [&](V3 p) { return length(p - from) * 2.5f; }));
+      }
     }
-    for (size_t i = 0; i < lay.size(); i++) people.stand(bag, lay[i], stood({((float)i - (float)(lay.size() - 1) / 2.0f) * 0.6f, 0.05f, 0.9f}, 1.2f));
+    for (size_t i = 0; i < lay.size(); i++) {
+      const auto one = people.stand(bag, lay[i], stood({((float)i - (float)(lay.size() - 1) / 2.0f) * 0.6f, 0.05f, 0.9f}, 1.2f));
+      if (wears && wear.props) people.wear(one, &scorch, wear);
+    }
     if (!looked) { const float wide = std::max(across * 1.1f, high * 1.15f * W / H); at = {0, high * 0.52f, 0}, eye = at + V3{0, high * (crowd ? 0.9f : 0.06f), wide / 2 / std::tan(fov * 3.14159265f / 360) / ((float)W / H) + 0.3f}; }
     if (level >= 0) {
       const float metre[4] = {520, 230, 95, 45}, now = H / 2.0f / std::tan(fov * 3.14159265f / 360) / length(eye - at);
