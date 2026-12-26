@@ -10,7 +10,7 @@ import { elbowOf } from '../../src/anim/reach';
 import { Locomotion } from '../../src/locomotion';
 import { makeProp } from '../../src/props';
 import { GUN_IDS } from '../../src/props/gundata';
-import { Aimer } from '../../src/world/aim';
+import { Aimer, aimWay, Pointer } from '../../src/world/aim';
 import { Balancer } from '../../src/world/balance';
 import { Carrier } from '../../src/world/carry';
 import { LadderClimb, LedgeClimb } from '../../src/world/climb';
@@ -20,6 +20,7 @@ import { Cloth } from '../../src/world/cloth';
 import { FirstPerson, workGun } from '../../src/world/firstperson';
 import { armWithin, clampHip, clipsOwn, forget, handClear, handEnd, handTo, leanTrunk, leg, legWithin, madeOf, shiftBone, stepEnd, stepped, stepTo, stillOurs, turnBone, turnChest, turnHead } from '../../src/world/legs';
 import { Cast, type Performer } from '../../src/world/perform';
+import { Watcher } from '../../src/world/look';
 import { Planter } from '../../src/world/plant';
 import { Ragdoll, type Solid } from '../../src/world/ragdoll';
 import { MEETS, type Met, meeting, Rooms, steer } from '../../src/world/room';
@@ -519,7 +520,37 @@ function balance(): Scene[] {
 
 // ---- aim -------------------------------------------------------------------------------------------------------------------------
 function aims(): Scene[] {
-  return each('aims over', (t, body) => {
+  return [
+    ['how each clip is aimed', (t) => { for (const clip of Object.keys(CLIP_INFO) as ClipName[]) t.say(`${clip} ${aimWay(clip) ?? 'none'}`), t.step(); }],
+    ...each('whatever plays aimed at a point, and watched', (t, body) => {
+      for (const left of [false, true]) {
+        const f = figure(body, { leftHanded: left }), aim = new Pointer(f), eye = new Watcher(f), at = v(0.6, 1.9, 3);
+        face(f.object, 0.5);
+        for (const [under, over] of [['Walk', 'AimCrossbow'], ['Run', 'Cast'], ['GreatSlash', null], ['Channel', null], ['Lie', null], ['Idle', 'WandCast'], ['Walk', 'Punch'], ['Shoot', null]] as [ClipName, ClipName | null][]) {
+          f.play(under, { fade: 0.2 });
+          if (over) f.gesture(over, { fade: 0.1 });
+          for (let i = 0; i < 28; i++) {
+            f.update(i === 9 ? 0 : 1 / 20);
+            // one that moves, comes to be behind, and is let go of
+            at.x += 0.03;
+            aim.at = i < 22 ? at : null;
+            if (under === 'Run') (aim.on = i < 24), (aim.at = null), (aim.yaw = -20), (aim.pitch = 35 - 4 * i);
+            aim.update(i === 9 ? 0 : 1 / 20);
+            eye.on = i < 20 ? at : null;
+            eye.chest = under === 'Lie' ? 0 : 0.8;
+            eye.over = aim.aimer.weight > 0;
+            eye.update(i === 9 ? 0 : 1 / 20);
+            t.say('aim', aim.yaw, aim.pitch, aim.short, aim.aimer.weight, aim.aimer.home, eye.yaw, eye.down, eye.chestYaw);
+            t.step(f);
+          }
+          aim.on = false;
+          at.set(-1.5, 0.4, 2);
+        }
+        aim.release(), eye.release();
+        t.hold(f);
+      }
+    }),
+    ...each('aims over', (t, body) => {
     for (const left of [false, true]) {
       const f = figure(body, { leftHanded: left }), hand = left ? 'L' : 'R', gun = makeProp('carbine', { mirror: left }), aim = new Aimer(f, hand);
       face(f.object, 0.8);
@@ -538,7 +569,7 @@ function aims(): Scene[] {
         t.hold(f);
       }
     }
-  });
+  })];
 }
 
 // ---- cloth -----------------------------------------------------------------------------------------------------------------------

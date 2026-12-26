@@ -36,6 +36,11 @@ export function madeOf(bone: Bone, was: Quaternion | Vector3): void {
     moved.set(bone, k);
   }
 }
+/** What the clip had made of a bone, also while something is laid over it here. */
+const clipOf = (bone: Bone): Quaternion => {
+  const q = turned.get(bone);
+  return q && bone.quaternion.equals(q.ours) ? q.clip : bone.quaternion;
+};
 /** Whether a bone is still as it was last made here (`madeOf`): neither its clip nor anything else has written it since. */
 export function stillOurs(bone: Bone): boolean {
   const q = turned.get(bone), p = moved.get(bone);
@@ -194,16 +199,17 @@ const chestWas = new Quaternion();
 /**
  * Turns the chest over what the clip has made of it: `yaw` degrees to the body's left about the vertical (a shoulder
  * taken back out of someone's way), `aside` degrees leant to its left. The chest, not the waist, so that it sits on
- * top of `leanTrunk`. After `update`, every frame; 0, 0 gives the chest back to the clip.
+ * top of `leanTrunk`. After `update`, every frame; 0, 0 gives the chest back to the clip. `over`: on top of what has been
+ * laid on the chest in this frame already (an `Aimer`), which stays.
  */
-export function turnChest(f: Legged, root: Framed, yaw: number, aside = 0): void {
+export function turnChest(f: Legged, root: Framed, yaw: number, aside = 0, over = false): void {
   const chest = f.getBone('Chest');
-  clipsOwn(chest);
-  if (!yaw && !aside) return void forget(chest);
+  if (!over) clipsOwn(chest);
+  if (!yaw && !aside) return over ? undefined : void forget(chest);
   const m = root.matrixWorld.elements;
   up.set(m[4], m[5], m[6]).normalize();
   ahead.set(m[8], m[9], m[10]).normalize();
-  chestWas.copy(chest.quaternion);
+  chestWas.copy(clipOf(chest));
   tilt.setFromAxisAngle(up, (yaw * Math.PI) / 180).premultiply(q.setFromAxisAngle(ahead, (-aside * Math.PI) / 180));
   chest.parent!.updateWorldMatrix(true, false);
   turnBone(chest, tilt);

@@ -109,7 +109,10 @@ export { handClear, handEnd, handTo, leanTrunk, stepEnd, stepTo, turnChest, turn
 export type { Framed } from './world/legs';
 export { meeting, MEETS, Met, Rooms, steer } from './world/room';
 export type { MeetEvent, Meeting, Passing } from './world/room';
-export { Aimer } from './world/aim';
+export { AIM_LINES, Aimer, aimWay, Pointer } from './world/aim';
+export type { AimWay, Pointing } from './world/aim';
+export { Watcher } from './world/look';
+export type { Watching } from './world/look';
 export type { Aiming } from './world/aim';
 export { REVIVE } from './anim/downed';
 export { HELP_UP } from './anim/fallen';

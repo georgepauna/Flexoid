@@ -769,6 +769,10 @@ export class Flexoid extends Figure<ClipName> {
   get clipTime(): number {
     return this.action?.time ?? 0;
   }
+  /** Whether it plays the other way round, left for right. */
+  get clipMirrored(): boolean {
+    return !!this.action?.getClip().userData?.mirrored;
+  }
 
   /** The gesture laid over what plays, while it has not begun to let go: of several, the one that came last. */
   get gesturing(): ClipName | null {

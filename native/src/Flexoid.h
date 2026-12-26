@@ -361,6 +361,8 @@ class Flexoid : public Figure {
   Opt<Str> playing() const;
   /** How many seconds into it that clip is (in a loop, into this round of it); 0 where none plays. */
   double clipTime() const { return action ? action->time : 0; }
+  /** Whether it plays the other way round, left for right. */
+  bool clipMirrored() const;
   /** The gesture laid over what plays, while it has not begun to let go: of several, the one that came last. */
   Opt<Str> gesturing() const;
   /** Every gesture laid over what plays and not yet letting go, the oldest first. */

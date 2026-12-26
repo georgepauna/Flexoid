@@ -35,6 +35,11 @@ void clipsOwn(Object3D* bone) {
 }
 void madeOf(Object3D* bone, const Quat& was) { turned()[bone] = {was, bone->quaternion}; }
 void madeOf(Object3D* bone, const Vec3& was) { moved()[bone] = {was, bone->position}; }
+/** What the clip had made of a bone, also while something is laid over it here. */
+static const Quat& clipOf(const Object3D* bone) {
+  const Made<Quat>* q = turned().find(bone);
+  return q && bone->quaternion.equals(q->ours) ? q->clip : bone->quaternion;
+}
 bool stillOurs(const Object3D* bone) {
   const Made<Quat>* q = turned().find(bone);
   const Made<Vec3>* p = moved().find(bone);
@@ -169,12 +174,15 @@ void leanTrunk(const Legged& f, const Framed& root, double back, double aside, d
   madeOf(spine, trunk);
 }
 
-void turnChest(const Legged& f, const Framed& root, double yaw, double aside) {
+void turnChest(const Legged& f, const Framed& root, double yaw, double aside, bool over) {
   Object3D* chest = f.getBone(Chest);
-  clipsOwn(chest);
-  if (yaw == 0 && aside == 0) return forget(chest);
+  if (!over) clipsOwn(chest);
+  if (yaw == 0 && aside == 0) {
+    if (!over) forget(chest);
+    return;
+  }
   const Vec3 up = way(root, 1), ahead = way(root, 2);
-  const Quat was = chest->quaternion;
+  const Quat was = clipOf(chest);
   const Quat tilt = about(up, yaw).premultiply(about(ahead, -aside));
   chest->parent->updateWorldMatrix(true, false);
   turnBone(chest, tilt);

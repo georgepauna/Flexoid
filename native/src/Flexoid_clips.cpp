@@ -293,6 +293,9 @@ void Flexoid::letGo(const GestureOptions& opts) {
 bool Flexoid::paceGesture(double speed, const Str& part) { return layer && layer->pace(speed, part); }
 
 Opt<Str> Flexoid::playing() const { return current ? Opt<Str>(current->name) : std::nullopt; }
+bool Flexoid::clipMirrored() const {
+  return action && action->getClip()->userData && action->getClip()->userData->mirrored;
+}
 Opt<Str> Flexoid::gesturing() const {
   const auto over = layer ? layer->current() : std::nullopt;
   if (over) for (const Laid& l : laid) if (l.clip == over->clip) return l.name;

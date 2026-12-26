@@ -12,6 +12,7 @@
 #include "../world/cloth.h"
 #include "../world/firstperson.h"
 #include "../world/legs.h"
+#include "../world/look.h"
 #include "../world/perform.h"
 #include "../world/plant.h"
 #include "../world/ragdoll.h"
@@ -663,6 +664,46 @@ void balance(List<Scene>& to) {
 
 // ---- aim -------------------------------------------------------------------------------------------------------------------------
 void aims(List<Scene>& to) {
+  to.push_back({"how each clip is aimed", [](Tale& t) {
+    constexpr const char* WORDS[] = {"barrel", "trunk", "L", "R", "both"};
+    for (const Str& clip : anim::CLIP_NAMES()) {
+      const auto way = aimWay(clip);
+      t.say(clip + " " + (way ? WORDS[static_cast<int>(*way)] : "none"), {}), t.step();
+    }
+  }});
+  each(to, "whatever plays aimed at a point, and watched", [](Tale& t, const Str& body) {
+    const std::pair<Str, Str> PLAYS[] = {{"Walk", "AimCrossbow"}, {"Run", "Cast"}, {"GreatSlash", ""}, {"Channel", ""}, {"Lie", ""}, {"Idle", "WandCast"}, {"Walk", "Punch"}, {"Shoot", ""}};
+    for (const bool left : {false, true}) {
+      const auto made = figure(body, [&](FlexoidConfig& c) { c.leftHanded = left; });
+      Flexoid& f = *made;
+      Pointer aim(f);
+      Watcher eye(f);
+      Vec3 at(0.6, 1.9, 3);
+      face(*f.object, 0.5);
+      for (const auto& [under, over] : PLAYS) {
+        f.play(under, {{.fade = 0.2}});
+        if (!over.empty()) f.gesture(over, {{.fade = 0.1}});
+        for (int i = 0; i < 28; i++) {
+          const double dt = i == 9 ? 0 : 1.0 / 20;
+          f.update(dt);
+          at.x += 0.03;
+          aim.at = i < 22 ? Opt<Vec3>(at) : Opt<Vec3>();
+          if (under == "Run") aim.on = i < 24, aim.at.reset(), aim.yaw = -20, aim.pitch = 35 - 4 * i;
+          aim.update(dt);
+          eye.on = i < 20 ? Opt<Vec3>(at) : Opt<Vec3>();
+          eye.chest = under == "Lie" ? 0 : 0.8;
+          eye.over = aim.aimer.weight > 0;
+          eye.update(dt);
+          t.say("aim", {aim.yaw, aim.pitch, aim.shortBy(), aim.aimer.weight, aim.aimer.home, eye.yaw, eye.down, eye.chestYaw});
+          t.step({&f});
+        }
+        aim.on = false;
+        at.set(-1.5, 0.4, 2);
+      }
+      aim.release(), eye.release();
+      t.hold({&f});
+    }
+  });
   each(to, "aims over", [](Tale& t, const Str& body) {
     struct Asked { double yaw, pitch, lean, weight; };
     const Asked ASKED[] = {{0, 0, 0, 1}, {0, 20, 0, 0.4}, {0, -40, 0, 1}, {45, 0, 0, 1}, {0, 0, 20, 0.7}, {-30, 10, -20, 1}, {0, 85, 0, 1}, {0, 0, 0, 0}};

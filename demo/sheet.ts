@@ -5,7 +5,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { BearingName, BoneName, CarryId, Cast, CLIP_INFO, ClipProp, cordsOf, HandledKind, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, Hologram, HologramOptions, PaintHold, PaintHoldOptions, handPads, HandShape, PRESETS, InkRenderer, Ragdoll, recolor, Cloth, Locomotion, Planter, PropId, SLEEVED , Workplace } from '../src';
 import { forest } from './forest';
-import { REVIVE, HELP_UP, Aimer, FirstPerson, makeProp, PROP_IDS, propPart, propSpots, PropPack, propPackData, styleScene } from '../src';
+import { Pointer, reachTo, Watcher, REVIVE, HELP_UP, Aimer, FirstPerson, makeProp, PROP_IDS, propPart, propSpots, PropPack, propPackData, styleScene } from '../src';
 import { clutter, furniture, KINDS, PROPS, SETS } from './props';
 
 const packs = new Map<number, PropPack>();
@@ -90,6 +90,10 @@ interface Cell {
   eyes?: boolean;
   /** The gun in its hands put on a line (`Aimer`), over whatever plays: degrees to its left, up, and leant over. */
   aim?: { yaw?: number; pitch?: number; lean?: number };
+  /** What the clip sends off or strikes with put on a line (`Pointer`), the head turned to a place (`Watcher`), degrees to its left and up; and a hand to a point in the figure's space. */
+  point?: [yaw: number, pitch: number];
+  watch?: [yaw: number, pitch: number, chest?: number];
+  reach?: Partial<Record<'L' | 'R', [number, number, number]>>;
   /** With `eyes`: the gun in its hands, worked as the clip works it (`FirstPerson`), seen by the camera that carries the view. `yaw` and `pitch` then say nothing. `thing`: what the clip handles beside it. */
   gun?: PropId;
   handles?: PropId;
@@ -536,6 +540,20 @@ for (const [i, cell] of spec.cells.entries()) {
     Object.assign(aimer, cell.aim);
     aimer.update();
   }
+  if (cell.point) {
+    const p = new Pointer(f);
+    [p.yaw, p.pitch] = cell.point;
+    p.on = true;
+    for (let i = 0; i < 3; i++) p.update(1);
+  }
+  if (cell.watch) {
+    const w = new Watcher(f), [y, p, chest = 0] = cell.watch, D = Math.PI / 180;
+    w.on = f.eyePoint(new THREE.Vector3()).add(new THREE.Vector3(Math.sin(y * D) * Math.cos(p * D), Math.sin(p * D), Math.cos(y * D) * Math.cos(p * D)).multiplyScalar(4));
+    w.chest = chest;
+    for (let i = 0; i < 3; i++) w.update(1);
+    f.expression.lookAt(w.on);
+  }
+  for (const [hand, at] of Object.entries(cell.reach ?? {}) as ['L' | 'R', [number, number, number]][]) reachTo(f, hand, f.object.localToWorld(new THREE.Vector3(...at)), 1, { wrist: true });
   if (cell.lone) {
     const { id, at = {}, pack, whole, through } = cell.lone, one = pack ? new PropPack(propPackData([{ id, whole }], pack === 'near' ? { lod: 0, atlas: 1024, sharp: false } : { lod: pack })).make(id)! : makeProp(id);
     f.object.visible = ground.visible = false;

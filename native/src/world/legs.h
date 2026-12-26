@@ -73,9 +73,10 @@ inline void leanTrunk(const Legged& f, const Framed& root, double back, double a
 /**
  * Turns the chest over what the clip has made of it: `yaw` degrees to the body's left about the vertical (a shoulder
  * taken back out of someone's way), `aside` degrees leant to its left. The chest, not the waist, so that it sits on
- * top of `leanTrunk`. After `update`, every frame; 0, 0 gives the chest back to the clip.
+ * top of `leanTrunk`. After `update`, every frame; 0, 0 gives the chest back to the clip. `over`: on top of what has been
+ * laid on the chest in this frame already (an `Aimer`), which stays.
  */
-void turnChest(const Legged& f, const Framed& root, double yaw, double aside = 0);
+void turnChest(const Legged& f, const Framed& root, double yaw, double aside = 0, bool over = false);
 /** Turns the head over what the clip has made of it, to look at someone: `yaw` degrees to the body's left, `down` degrees. As `turnChest`. */
 void turnHead(const Legged& f, const Framed& root, double yaw, double down = 0);
 
