@@ -58,6 +58,8 @@ function bound(p: Pose, b = 0, tug = 0): void {
   p.foot('L', { ...KNELT }).foot('R', { ...KNELT, x: -KNELT.x });
 }
 
+/** The trunk of the one who is bound, degrees to the left: after the right arm, then after the left. */
+const shoulders = curve([[0, 0], [0.12, 0], [0.62, -7], [1.08, 5], [B.met, 0], [B.all, 0]]);
 /** The weight of the one who binds, over the foot that stays before the other is lifted: out astride, and in again. */
 const sway = curve([[0, 0], [0.16, -0.115], [0.42, -0.115], [0.76, 0.21], [0.98, 0.22], [1.4, 0], [B.off - 0.3, 0], [B.off + 0.08, -0.26], [B.off + 0.36, -0.24], [B.off + 0.72, 0.07], [B.all - 0.16, 0.06], [B.all, 0]]);
 
@@ -158,12 +160,14 @@ export const YIELDING: Record<string, ClipDef> = {
   },
 
   YieldBound: {
-    label: 'Hands bound behind the back', group: 'Fight', duration: B.all, loop: false, holds: true, sized: true, loops: [B.from, B.to], with: [{ clip: 'BindHands', left: 0, ahead: -BEHIND, yaw: 0 }],
+    label: 'Hands bound behind the back', group: 'Fight', duration: B.all, loop: false, body: 0, holds: true, sized: true, loops: [B.from, B.to], with: [{ clip: 'BindHands', left: 0, ahead: -BEHIND, yaw: 0 }],
     fn: (p, t) => {
       // one arm is brought down and round, then the other; a pull through the shoulders as the cord is drawn tight
       const k = smoothstep(0.05, B.met, t), w = Math.sin((TAU * (t - B.from)) / (B.to - B.from)) * pulse(t, B.met, B.from, B.to, B.to + 0.2), tug = 0.5 * w * w + pulse(t, B.to + 0.1, B.tight - 0.05, B.tight + 0.05, B.off + 0.15);
       surrendered(p);
       mixPose(p, (q) => bound(q, 0, tug), k);
+      // the trunk goes with the arms, the shoulder of each back as it is brought round, and lets a breath go once it is done
+      p.spine(lerp(-2, 5 - 5 * tug, k) + 4 * pulse(t, 0.1, 0.6, 0.9, B.met) - 1.7 * pulse(t, B.off, B.off + 0.4, B.off + 0.55, B.all), shoulders(t) - 3 * tug * k, 0);
       for (const side of SIDES) {
         // let down past the side with the elbow giving, and only then taken round behind the seat: one arm a moment after the other
         const L = side === 'L', s = L ? 0.25 : 0, down = smoothstep(s, s + 0.55, t), back = smoothstep(s + 0.4, s + 1, t);
@@ -271,9 +275,9 @@ export const YIELDING: Record<string, ClipDef> = {
 
 const at = (t: number, kind: ClipMark['kind'], bone: ClipMark['bone']): ClipMark => ({ t, kind, bone });
 export const YIELDING_MARKS: Record<string, ClipMark[]> = {
-  Yield: [at(Y.drop, 'release', 'RightHand'), at(Y.drop, 'release', 'LeftHand'), at(Y.one, 'land', 'RightLowerLeg'), at(Y.two, 'land', 'LeftLowerLeg')],
+  Yield: [at(Y.drop, 'release', 'RightHand'), at(Y.drop, 'release', 'LeftHand'), at(Y.one - 0.16, 'step', 'RightFoot'), at(Y.one, 'land', 'RightLowerLeg'), at(Y.two, 'land', 'LeftLowerLeg')],
   YieldBound: [at(B.take, 'struck', 'RightHand'), at(B.off, 'release', 'RightHand')],
-  BindHands: [at(B.take, 'reach', 'LeftHand'), at(B.take, 'reach', 'RightHand'), at(B.off, 'release', 'LeftHand'), at(B.off, 'release', 'RightHand')],
+  BindHands: [at(0.44, 'step', 'LeftFoot'), at(B.take, 'reach', 'LeftHand'), at(B.take, 'reach', 'RightHand'), at(1, 'step', 'RightFoot'), at(B.off, 'release', 'LeftHand'), at(B.off, 'release', 'RightHand'), at(B.off + 0.38, 'step', 'LeftFoot'), at(B.all - 0.14, 'step', 'RightFoot')],
   YieldRise: [at(0.5, 'step', 'LeftFoot'), at(1.36, 'step', 'RightFoot')],
   // (the left foot lands as a stride begins, the right one half a stride on)
   FleeRun: Array.from({ length: 2 * STRIDES }, (_, i) => at((i * FLEE.time) / 2, 'step', i % 2 ? 'RightFoot' : 'LeftFoot')),

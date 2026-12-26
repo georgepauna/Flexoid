@@ -1,4 +1,4 @@
-# clips: made by scripts/dev/fingerprints.ts of src 9e861aa20305 and changes not committed, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
+# clips: made by scripts/dev/fingerprints.ts of src 5e874bd290c3 and changes not committed, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
 usual TPose tracks:b383a444c320 keys:e3a35de58356 times:37002d00fdd6 values:00ff88a2608e
 usual Idle tracks:b383a444c320 keys:dedb5f707e64 times:98eaffe3df66 values:38837b0c76a2
 usual Jump tracks:b383a444c320 keys:4482a7bc9359 times:d0559d51f819 values:b52929fa612f
@@ -416,7 +416,7 @@ usual Yield tracks:c9212fdb82b0 keys:d97acfa8d6db times:fb6d051a90be values:820d
 usual YieldHold tracks:b383a444c320 keys:7ac974f7ae5f times:887bab9fff0a values:bda3b37a4703
 usual YieldHard tracks:b383a444c320 keys:492535874a1a times:741ccdcf1c30 values:44b64a3e8f06
 usual YieldAfraid tracks:b383a444c320 keys:839d0a4f8e25 times:df0bd0a48669 values:8940ae2aa8a4
-usual YieldBound tracks:b383a444c320 keys:7dea2ad4fed3 times:4ece60dcf16a values:200b3c593095
+usual YieldBound tracks:b383a444c320 keys:eeb7f193b73c times:0dee1aeb9d3c values:78e33e032cdb
 usual YieldKept tracks:b383a444c320 keys:b00fc6a2b3e1 times:3437dff8a810 values:84e270b785e2
 usual BindHands tracks:b383a444c320 keys:d75c421cd847 times:1984f1ea5d42 values:91632bb2fab7
 usual YieldRise tracks:b383a444c320 keys:b7179374efa6 times:c4a7b136a45a values:762c6cd98a03
@@ -1022,7 +1022,7 @@ child Yield tracks:c9212fdb82b0 keys:2c8c1a4554c5 times:28114c0088d5 values:6761
 child YieldHold tracks:b383a444c320 keys:205e2017e053 times:d8940ed3be27 values:8c0cdce7c2a0
 child YieldHard tracks:b383a444c320 keys:d353e6b68724 times:9984fb900c78 values:37856a1c14bf
 child YieldAfraid tracks:b383a444c320 keys:9b717780e54d times:11537b5da173 values:677199b888f0
-child YieldBound tracks:b383a444c320 keys:0fed09928801 times:952417f1d2ed values:3150f72359b5
+child YieldBound tracks:b383a444c320 keys:448d86d6f648 times:a164b6f0403a values:e920eaf36cd1
 child YieldKept tracks:b383a444c320 keys:087c3e38bea3 times:e06d23e6d134 values:8d9b349d0f71
 child BindHands tracks:b383a444c320 keys:ba1ab1a48189 times:a048a022d44e values:4fa3815da538
 child YieldRise tracks:b383a444c320 keys:8f5791990315 times:3be675d93135 values:d6b3ddd400ba

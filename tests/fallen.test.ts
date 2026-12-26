@@ -112,7 +112,7 @@ describe('helped up by another', () => {
       expect(Math.cos(((o.yaw + back.yaw) * Math.PI) / 180)).toBeCloseTo(1, 9);
       expect(CLIP_INFO[o.clip as ClipName].duration).toBe(CLIP_INFO[name].duration);
     }
-    expect(n).toBe(8);
+    expect(n).toBe(10);
     expect(CLIP_INFO.ReviveTake.with).toEqual([{ clip: 'ReviveGive', ...REVIVE }]);
     const f = new Flexoid({}, { game: { lod: 3 } }), told = f.getClip('HelpUpTakeSide', true).userData.with;
     expect(told).toEqual([{ clip: 'HelpUpGive', left: -HELP_UP.side.left, ahead: HELP_UP.side.ahead, yaw: -HELP_UP.side.yaw }]);
@@ -120,7 +120,7 @@ describe('helped up by another', () => {
 
   it('can be made to last: the stretch in the middle goes round again without a jump', () => {
     const f = new Flexoid({}, { game: { lod: 3 } }), name = Flexoid.animations.filter((n) => CLIP_INFO[n].loops);
-    expect(name).toEqual(['HelpUpGive', 'HelpUpTake', 'HelpUpTakeFront', 'HelpUpTakeSide']);
+    expect(name).toEqual(['HelpUpGive', 'HelpUpTake', 'HelpUpTakeFront', 'HelpUpTakeSide', 'YieldBound', 'BindHands']);
     const bones = Object.values(f.bones).filter((b) => !/Hair|Cape|Coat|Skirt|Lap|Hem|Bend|Fall|Drape|Tail|Pend|Earr|Belt|Gear/.test(b.name));
     for (const n of name) {
       const [from, to] = CLIP_INFO[n].loops!, turned = (t: number) => (show(f, n, t), bones.map((b) => b.quaternion.clone()));

@@ -137,12 +137,16 @@ ClipDef yieldAfraid() {
 
 // ---- bound -----------------------------------------------------------------------
 ClipDef yieldBound() {
+  // the trunk, degrees to the left: after the right arm, then after the left
+  const Curve shoulders = curve({{0, 0}, {0.12, 0}, {0.62, -7}, {1.08, 5}, {B.met, 0}, {B.all, 0}});
   return {.label = "Hands bound behind the back", .group = "Fight", .duration = B.all, .loop = false, .holds = true, .loops = V2{B.from, B.to}, .with = {{"BindHands", 0, -BEHIND, 0}}, .sized = true,
-    .fn = [](Pose& p, double t) {
+    .fn = [=](Pose& p, double t) {
       // one arm is brought down and round, then the other; a pull through the shoulders as the cord is drawn tight
       const double k = smoothstep(0.05, B.met, t), w = sin((TAU * (t - B.from)) / (B.to - B.from)) * pulse(t, B.met, B.from, B.to, B.to + 0.2), tug = 0.5 * w * w + pulse(t, B.to + 0.1, B.tight - 0.05, B.tight + 0.05, B.off + 0.15);
       surrendered(p);
       mixPose(p, [=](Pose& q) { bound(q, 0, tug); }, k);
+      // the trunk goes with the arms, the shoulder of each back as it is brought round, and lets a breath go once it is done
+      p.spine(lerp(-2, 5 - 5 * tug, k) + 4 * pulse(t, 0.1, 0.6, 0.9, B.met) - 1.7 * pulse(t, B.off, B.off + 0.4, B.off + 0.55, B.all), shoulders(t) - 3 * tug * k, 0);
       for (const Hand side : {L, R}) {
         // let down past the side with the elbow giving, and only then taken round behind the seat: one arm a moment after the other
         const double s = side == L ? 0.25 : 0, down = smoothstep(s, s + 0.55, t), back = smoothstep(s + 0.4, s + 1, t);
@@ -151,7 +155,7 @@ ClipDef yieldBound() {
         p.reachOver(side, {.at = crossed(side, tug), .space = "hips", .elbow = {1, -0.25, -0.55}, .roll = 60, .mix = back});
       }
       p.fingers(both, lerp(0.08, 0.75, k));
-    }};
+    }, .body = 0};
 }
 ClipDef yieldKept() {
   const auto look = looks(9, {{0.8, 14, 14}, {2.6, 0, 0}, {5.6, -18, 6}, {7.2, 0, 0}});
@@ -289,9 +293,9 @@ static List<ClipMark> fleeSteps() {
 }
 const Named<List<ClipMark>>& YIELDING_MARKS() {
   static const Named<List<ClipMark>> all{
-    {"Yield", {{Y.drop, "release", RightHand}, {Y.drop, "release", LeftHand}, {Y.one, "land", RightLowerLeg}, {Y.two, "land", LeftLowerLeg}}},
+    {"Yield", {{Y.drop, "release", RightHand}, {Y.drop, "release", LeftHand}, {Y.one - 0.16, "step", RightFoot}, {Y.one, "land", RightLowerLeg}, {Y.two, "land", LeftLowerLeg}}},
     {"YieldBound", {{B.take, "struck", RightHand}, {B.off, "release", RightHand}}},
-    {"BindHands", {{B.take, "reach", LeftHand}, {B.take, "reach", RightHand}, {B.off, "release", LeftHand}, {B.off, "release", RightHand}}},
+    {"BindHands", {{0.44, "step", LeftFoot}, {B.take, "reach", LeftHand}, {B.take, "reach", RightHand}, {1, "step", RightFoot}, {B.off, "release", LeftHand}, {B.off, "release", RightHand}, {B.off + 0.38, "step", LeftFoot}, {B.all - 0.14, "step", RightFoot}}},
     {"YieldRise", {{0.5, "step", LeftFoot}, {1.36, "step", RightFoot}}},
     {"FleeRun", fleeSteps()},
     {"FleeCaught", {{C.held, "struck", Chest}, {0.52, "step", LeftFoot}, {0.92, "step", RightFoot}, {1.2, "step", LeftFoot}}},
