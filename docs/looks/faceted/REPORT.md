@@ -58,6 +58,7 @@ In 02 to 09 the reference is on the left and the library on the right.
 | Glass | done | three.js: visors, a glass bowl, wings. Vulkan: the Fairy's wings |
 | Files (GLB) | done, the same from both languages | three.js: two people out of a file, walking. No file was opened in another program |
 | First-person arms | done, the same from both languages | three.js: the Knight's and the man's. Not in Vulkan |
+| The page (`/preview.html`) | offers the look with the other styles | three.js: one person, drawn there without an error. Its own check has no faults on the desk screen; the four smaller ones are still to be walked |
 | C++ twin | done; its meshes, files and packs are the same as Node's | by comparison: 109 lines of `facets`, 3,160 of `door` |
 | Faint grain on the triangles | left out. Nothing seen so far needed it, and it would bring a picture back | |
 | Animals, dragons and the like | not begun; asked for in this look, they come out in a storybook's soft paint | |
@@ -115,6 +116,7 @@ At `medium` today's look does not get level 0 however near somebody is, for the 
 They are the same as at the commit this branch started from. The fingerprints of props, animals, people by chance and parts,
 and the digest of whole figures, have been compared and not one line differs (3,087 lines). The C++ library was compared with Node area by area
 (`npm run native`): every area says the same, but for `deep` (every garment in every state, the longest), which is still running.
+The type checker is clean and `tests/facet.test.ts` passes; the whole test suite is running and has not come to its end yet.
 
 ## Known weak spots
 
