@@ -147,4 +147,7 @@ Not begun. People with horns, tails, wings or claws are people here and come out
 
 - To be measured on a graphics card and on a handheld, and looked at there in motion.
 - Animals, as above.
+- `main` has gone on by five commits since this branch started, and none of them is in it. Tried out without merging, four files
+  clash: `native/vulkan/flexoid_view.cpp`, `native/vulkan/shaders.mjs`, `scripts/native.ts`, `tests/shared.test.ts`. One of
+  the five (3d4f9d5) lets a game paint what burns, freezes or eats a figure; `facet.vert` and `facet.frag` need the same then.
 - The name `faceted` is this library's now; the other three libraries need the same one.
