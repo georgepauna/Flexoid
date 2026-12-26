@@ -20,7 +20,7 @@ picture was drawn and looked at, and names the renderer: **three.js** is WebGL i
 
 ## Ready to be looked at elsewhere
 
-**fe4a751 is ready to be measured on a real card and on a handheld**: it passed the whole test suite (59 files, 1,110 tests), and C++ and Node make the same of `facets`, `props` and `door`. Commits after it that touch only `docs/` change nothing of that.
+**33fbc3e is ready to be measured on a real card and on a handheld**, and so is fe4a751 before it, where the measurement began: each passed the whole test suite (59 files, 1,110 tests). The two differ in the colours of blades and in nothing that costs time. Commits after them that touch only `docs/` change nothing of that.
 
 ### The people of the sheets as files
 
@@ -384,8 +384,8 @@ At `medium` today's look does not get level 0 however near somebody is, for the 
 
 They are the same as at the commit this branch started from. The fingerprints of props, animals, people by chance and parts,
 and the digest of whole figures, have been compared and not one line differs (3,087 lines). The C++ library was compared with Node area by area
-(`npm run native`): at b6529a9 every area says the same. `deep` (every garment in every state, 8,519 lines) was all the same at an earlier state of this branch and has not been run to its end since.
-The type checker is clean and the whole test suite passes at b6529a9 (59 files, 1,109 tests).
+(`npm run native`): at b6529a9 every area said the same, and at fe4a751 and 33fbc3e those that the changes since can reach (`facets` 116 lines, `props` 552; `door` 3,161 and `parts` 932 at fe4a751). `deep` (every garment in every state, 8,519 lines) was all the same early on 26 December and is being run over 33fbc3e.
+The type checker is clean and the whole test suite passes at 33fbc3e (59 files, 1,110 tests).
 
 ## Known weak spots
 
