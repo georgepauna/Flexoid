@@ -32,7 +32,7 @@ export const PAIR = 1 << 20;
 const WITH = 0.6;
 
 /** How differently two vertices are skinned, 0 to 2: twice the weight the first has on bones the second has less of, or none. 2 where either says nothing. */
-function apart(m: CoverMesh, v: number, c: CoverMesh, q: number): number {
+export function apart(m: CoverMesh, v: number, c: CoverMesh, q: number): number {
   if (!m.si || !m.sw || !c.si || !c.sw) return 2;
   let d = 0;
   for (let k = 0; k < 4; k++) {

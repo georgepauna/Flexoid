@@ -5,6 +5,7 @@ import { armPieces, closeArms } from '../game/arms';
 import type { GameArrays, GameChannel, GameData, GameOptions } from '../game/data';
 import { type FacetFace, type Facets, facets } from './index';
 import { greyed, LEAST } from './light';
+import { told } from './paint';
 
 /**
  * The game build of a faceted figure. A triangle is one colour all over and faces one way, and that is told once: its
@@ -40,13 +41,13 @@ export function bakeFacets(pieces: GamePiece[], K: number, who: FacetFace | null
   const figure = own.length ? within(opts.triangles, (steps) => facets(own, K, who, { steps, smallest: opts.smallest })) : [];
 
   // shapes laid over the pieces go with their corners: a face's where they are asked for, and what bends a thing always
-  const moves = (p: GamePiece): BufferAttribute[] => (opts.face || p.thing ? ((p.geometry.morphAttributes.position as BufferAttribute[] | undefined) ?? []) : []);
-  const names = [...new Set(figure.flatMap((f) => moves(f.piece).map((m) => m.name)))], close = opts.lod <= 1 && opts.face;
+  const moves = ({ piece: p, geometry }: Facets): BufferAttribute[] => (opts.face || p.thing ? ((geometry.morphAttributes.position as BufferAttribute[] | undefined) ?? []) : []);
+  const names = [...new Set(figure.flatMap((f) => moves(f).map((m) => m.name)))], close = opts.lod <= 1 && opts.face;
   const fewer = opts.bones === 'few', mitts = fewer && joints ? mittens(joints, K) : null;
   const channels = new Map<Out, Record<string, GameChannel>>();
   const lay = (o: Out, f: Facets, shapes: string[], rigid: boolean, glass: boolean, looks: boolean) => {
-    const p = f.piece, { tri, pos } = f, from = p.geometry, si = from.getAttribute('skinIndex')?.array, sw = from.getAttribute('skinWeight')?.array, base = from.getAttribute('position').array, tint = p.material.color;
-    const moved = shapes.map((n) => moves(p).find((m) => m.name === n)?.array ?? null), hues = shapes.map((n) => (looks ? ((from.morphAttributes.color as BufferAttribute[] | undefined)?.find((m) => m.name === n)?.array ?? null) : null));
+    const p = f.piece, { tri, pos, geometry: from } = f, si = from.getAttribute('skinIndex')?.array, sw = from.getAttribute('skinWeight')?.array, base = from.getAttribute('position').array, tint = p.material.color;
+    const moved = shapes.map((n) => moves(f).find((m) => m.name === n)?.array ?? null), hues = shapes.map((n) => (looks ? ((from.morphAttributes.color as BufferAttribute[] | undefined)?.find((m) => m.name === n)?.array ?? null) : null));
     const at = new Map<number, number>(), first = o.pos.length / 3;
     const put = (v: number): number => {
       const n = o.pos.length / 3;
@@ -73,13 +74,14 @@ export function bakeFacets(pieces: GamePiece[], K: number, who: FacetFace | null
         const x = uy * wz - uz * wy, y = uz * wx - ux * wz, z = ux * wy - uy * wx, l = hyp(x, y, z) || 1;
         return [x / l, y / l, z / l];
       };
-      const way = faces(null), size = glass ? 4 : 3, color = greyed(f.tone[t] * tint.r, f.tone[t + 1] * tint.g, f.tone[t + 2] * tint.b);
+      const flat = moved.length ? faces(null) : f.faces.subarray(t, t + 3), way = f.faces.subarray(t, t + 3), size = glass ? 4 : 3, color = greyed(f.tone[t] * tint.r, f.tone[t + 1] * tint.g, f.tone[t + 2] * tint.b);
       for (let q = 0; q < 3; q++) (o.nor[a * 3 + q] = way[q]), (o.col[a * size + q] = color[q]);
       if (f.glow) o.uv[a * 2] = f.glow[t / 3];
+      o.uv[a * 2 + 1] = told(pos, v[k], v[(k + 1) % 3], v[(k + 2) % 3], way[0], way[1], way[2], f.paint);
       if (looks)
         for (let i = 0; i < shapes.length; i++) {
           const m = moved[i], h = hues[i];
-          if (m && v.some((x) => m[x * 3] || m[x * 3 + 1] || m[x * 3 + 2])) faces(m).forEach((x, q) => (o.turned[i][a * 3 + q] = x - way[q]));
+          if (m && v.some((x) => m[x * 3] || m[x * 3 + 1] || m[x * 3 + 2])) faces(m).forEach((x, q) => (o.turned[i][a * 3 + q] = x - flat[q]));
           if (!h) continue;
           const mean = [0, 1, 2].map((q) => ((h[v[0] * 3 + q] + h[v[1] * 3 + q] + h[v[2] * 3 + q]) / 3) * f.tone[t + q]);
           greyed(mean[0] * tint.r, mean[1] * tint.g, mean[2] * tint.b).forEach((x, q) => (o.tinted[i][a * 3 + q] = x - LEAST));
@@ -110,12 +112,12 @@ export function bakeFacets(pieces: GamePiece[], K: number, who: FacetFace | null
   };
   const body = empty(0), glass = empty(0), face = empty(names.length);
   for (const f of figure) {
-    const clear = f.piece.material.transparent, moving = !clear && moves(f.piece).length > 0;
+    const clear = f.piece.material.transparent, moving = !clear && moves(f).length > 0;
     lay(clear ? glass : moving ? face : body, f, moving ? names : [], false, clear, moving && close);
   }
   // (what stands alone keeps its shape longer: nobody looks at a cup from as far as at a crowd)
   const things = [...alone].map(([id, of]) => {
-    const parts = within(opts.thing, (steps) => facets(of, K, null, { steps: steps.slice(0, -1), thing: true })), shapes = [...new Set(parts.flatMap((f) => moves(f.piece).map((m) => m.name)))], o = empty(shapes.length);
+    const parts = within(opts.thing, (steps) => facets(of, K, null, { steps: steps.slice(0, -1), thing: true })), shapes = [...new Set(parts.flatMap((f) => moves(f).map((m) => m.name)))], o = empty(shapes.length);
     for (const f of parts) lay(o, f, shapes, true, false, true);
     return { id, arrays: arrays(o, shapes, false) };
   }).filter((t) => t.arrays.index.length);

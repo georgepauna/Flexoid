@@ -22,8 +22,8 @@ export interface Cut {
   /** What is added up over the corners each one takes in (`parts` numbers a corner), by the surface they stand for. */
   sums?: Float64Array;
   parts?: number;
-  /** By corner: lengths along Y count for so much. Under 1, triangles are drawn out along it, as cloth hangs. */
-  tall?: Float32Array;
+  /** By corner: 1 for cloth that hangs free of the body. */
+  hangs?: ArrayLike<number> | null;
   /** By corner: the four bones it hangs on, and how much on each. Two that move apart are not drawn together over one flat side. */
   si?: ArrayLike<number>;
   sw?: ArrayLike<number>;
@@ -33,6 +33,8 @@ export interface Cut {
   apart?: Uint8Array;
   /** For a figure further off: how many times bigger the triangles are to be made next, once they are as big as `size` says, and so on. The corners of each step are some of those of the one before. */
   steps?: number[];
+  /** Corners inside a flat stretch may be put in the middle of those round them, so that sides come out alike (`Facets.pos`). */
+  even?: boolean;
 }
 export interface Facets {
   /** Triangles that are left, by the corners of the mesh that was given, and the region of each. */
@@ -40,6 +42,8 @@ export interface Facets {
   region: number[];
   /** Every corner's own: the first that lies where it does. */
   same: Int32Array;
+  /** Where the corners are now, where any was put elsewhere. */
+  pos: ArrayLike<number>;
 }
 
 /** How many planes a corner's error is kept as: a symmetrical 4 by 4, and the surface it was summed over. */
@@ -51,6 +55,8 @@ const LONGEST = 1.7;
 const SPREAD = 0.8, HANGS = 0.55;
 /** A triangle turns by no more than this while its corner is moved (a cosine). */
 const TURN = 0.25;
+/** How far a corner may leave the planes it lies in while it is put in the middle of its neighbours: a share of the length wanted. */
+const EVEN = 0.05;
 /** Corners nearer each other than such a share of the length wanted are as good as one. */
 const CRUMB = 0.12;
 /** A triangle goes at least so far with the smooth surface it stands for (a cosine); of a figure further off, by so much less. */
@@ -63,8 +69,9 @@ export const chance = (x: number, y: number, z: number, n: number): number => {
 };
 
 export function cut(m: Cut): Facets {
-  const { pos, size, give, pin, seen, si, sw, slim } = m, nv = pos.length / 3, tall = m.tall, parts = m.parts ?? 0, sums = m.sums;
+  const { size, give, pin, seen, si, sw, slim } = m, nv = m.pos.length / 3, hangs = m.hangs, parts = m.parts ?? 0, sums = m.sums;
   const N = Float32Array.from(m.nor);
+  let pos = m.pos;
   // corners that lie in one place are one, unless they come apart
   const same = new Int32Array(nv), first = new Map<number, number>(), cell = (x: number) => Math.min(131071, Math.max(0, Math.floor(x * 2e4 + 65536.5)));
   for (let v = 0; v < nv; v++) {
@@ -143,7 +150,7 @@ export function cut(m: Cut): Facets {
     return e > 0 ? e / (err[o + 10] || 1e-12) : 0;
   };
   const far = (a: number, b: number): number => {
-    const x = pos[a * 3] - pos[b * 3], y = (pos[a * 3 + 1] - pos[b * 3 + 1]) * (tall ? (tall[a] + tall[b]) / 2 : 1), z = pos[a * 3 + 2] - pos[b * 3 + 2];
+    const x = pos[a * 3] - pos[b * 3], y = pos[a * 3 + 1] - pos[b * 3 + 1], z = pos[a * 3 + 2] - pos[b * 3 + 2];
     return Math.sqrt(x * x + y * y + z * z);
   };
   /** How differently two corners hang on the bones, 0 to 2. */
@@ -158,7 +165,7 @@ export function cut(m: Cut): Facets {
     }
     return d > 0 ? 2 * d : 0;
   };
-  const loose = (v: number): number => (tall && tall[v] < 1 ? HANGS : SPREAD);
+  const loose = (v: number): number => (hangs?.[v] ? HANGS : SPREAD);
   /** How well shaped a triangle is: 1 for one of even sides, 0 for a line. */
   const shape = (a: number, b: number, c: number): number => {
     const la = far(b, c), lb = far(c, a), lc = far(a, b), s = (la + lb + lc) / 2, area = s * (s - la) * (s - lb) * (s - lc);
@@ -293,8 +300,11 @@ export function cut(m: Cut): Facets {
     }
   }
 
+  if (m.even) pos = Float32Array.from(pos);
+  /** How even the worst triangle round a corner is. */
+  const least = (v: number): number => of[v].reduce((s, t) => Math.min(s, shape(T[t * 3], T[t * 3 + 1], T[t * 3 + 2])), 1);
   // Two triangles that lie nearly in one plane are parted along whichever way makes the better two.
-  for (let pass = 0; pass < 3; pass++) {
+  for (let pass = 0; pass < (m.even ? 5 : 3); pass++) {
     let turned = 0;
     for (let t = 0; t < nt; t++) {
       if (dead[t]) continue;
@@ -322,9 +332,28 @@ export function cut(m: Cut): Facets {
         break;
       }
     }
-    if (!turned) break;
+    if (!turned && !m.even) break;
+    if (!m.even || pass === 4) continue;
+    for (let v = 0; v < nv; v++) {
+      if (same[v] !== v || pin[v] || of[v].length < 3) continue;
+      ring(v, near);
+      if (near.some((w) => held(v, w))) continue;
+      const was = [pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]], to = [0, 0, 0], P = pos as Float32Array, had = least(v);
+      for (const w of near) for (let q = 0; q < 3; q++) to[q] += (pos[w * 3 + q] - was[q]) / near.length;
+      const up = to[0] * N[v * 3] + to[1] * N[v * 3 + 1] + to[2] * N[v * 3 + 2];
+      for (let q = 0; q < 3; q++) to[q] -= up * N[v * 3 + q];
+      // (along a fold and not over it: no plane it lies in may be left by more than a hair)
+      let k = 0.7;
+      for (const t of of[v]) {
+        facing(T[t * 3], T[t * 3 + 1], T[t * 3 + 2]);
+        const away = Math.abs(n[0] * to[0] + n[1] * to[1] + n[2] * to[2]);
+        if (away * k > EVEN * size[v]) k = (EVEN * size[v]) / away;
+      }
+      for (let q = 0; q < 3; q++) P[v * 3 + q] = was[q] + to[q] * k;
+      if (least(v) <= had) for (let q = 0; q < 3; q++) P[v * 3 + q] = was[q];
+    }
   }
   const tri: number[] = [], region: number[] = [];
   for (let t = 0; t < nt; t++) if (!dead[t]) tri.push(T[t * 3], T[t * 3 + 1], T[t * 3 + 2]), region.push(R[t]);
-  return { tri, region, same };
+  return { tri, region, same, pos };
 }

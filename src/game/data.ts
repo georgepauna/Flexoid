@@ -320,8 +320,8 @@ function geometryOf(a: GameArrays, K: number): BufferGeometry {
 
 /** Of a faceted build. (WebGL has what is `flat` from the last corner of a triangle and not from the first: each is gone round from its second.) */
 function facetMeshes(d: GameData): GameBuild {
-  const all = [d.opaque, d.face, ...(d.things ?? []).map((t) => t.arrays)], glows = all.some((a) => a?.uv?.some((x) => x > 0));
-  const geometry = (a: GameArrays) => geometryOf({ ...a, uv: glows ? a.uv : null, index: a.index.map((_, i) => a.index[i % 3 < 2 ? i + 1 : i - 2]) }, d.K);
+  const all = [d.opaque, d.face, ...(d.things ?? []).map((t) => t.arrays)], glows = all.some((a) => a?.uv?.some((x, i) => i % 2 === 0 && x > 0));
+  const geometry = (a: GameArrays) => geometryOf({ ...a, index: a.index.map((_, i) => a.index[i % 3 < 2 ? i + 1 : i - 2]) }, d.K);
   const make = (name: string, more: MeshStandardMaterialParameters = {}) => {
     const m = new MeshStandardMaterial({ name, vertexColors: true, roughness: 1, metalness: 0, side: DoubleSide, ...more });
     if (glows && !more.transparent) m.userData.glows = true;

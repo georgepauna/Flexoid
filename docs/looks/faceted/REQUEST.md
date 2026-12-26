@@ -79,3 +79,30 @@ What to make, in this order:
 8. **Animals and monsters** after people. Say what they would take.
 
 The style dial today has four stops (realistic, a storybook's paint, the inked comic, a flat cartoon) with the parts `shape`, `surface`, `lines` and `motion`. `faceted` is a fifth look, with its own answer for each part. How it is chosen is yours to design; the four stops stay as they are.
+
+## Correction of 26 December
+
+Written 2026-12-26, after the owner had seen the pictures of this branch at 9a58c57. Where it says something else than the text
+above, this holds. The owner's words:
+
+> But something is missing in the faceted looks. In the images, triangles still have some texture on them, and some noise. And the triangles in the world are smaller, I think.
+
+1. **Size and shape of the triangles of cloth.** In painting 1 a triangle of the robe is 5 to 7 cm long and about as broad, some
+   thirty of them across the skirt. So: 6 to 10 cm everywhere on body and clothes, nearer 6, the longest side at most about twice
+   the shortest, and no rows along the folds. A fold is made of many small triangles that turn, not of one long one. If that costs too much
+   on a body far away, it is kept for the near levels, and `REPORT.md` says from which one on it is coarser.
+2. **Tone between neighbours.** Neighbours differ nearly always, and gently: by about 12 of 255 in lightness (the median), a little
+   warmer or colder too. The large form of light and shade stays smooth over them: the robe goes from lit orange on one side to nearly black on
+   the other.
+3. **Inside a triangle** (this takes the place of rule 7). In the paintings a triangle is not one flat colour:
+   - its lightness changes slowly from one side to the other, by about 5 to 8 % of full, each in its own direction;
+   - over that lies a fine grain of streaks, like dry paint brushed one way, 1 to 3 % of full, each triangle in its own direction;
+   - often a thin lighter or darker line runs along an edge, like a crease in paper.
+
+   It belongs to the triangle and moves with the body, never with the screen: no filter over the picture, no dark frame. It does not
+   flicker: nothing in it is finer than about two pixels at 1080p, and it is gone where a triangle is smaller than about 20 pixels. Skin gets
+   less of it than cloth, leather and hair. It is made in the shader from the triangle's own number; no texture is loaded.
+
+   Measured as the spread of lightness in 5 × 5 pixels once a blur of 9 × 9 is taken away, the median over the picture, the paintings have a
+   grain of 1.5 to 5.6, and the library's pictures had 0.7 to 1.1.
+4. The numbers for tone and grain go to the other three libraries as well (`SHARED.md`).

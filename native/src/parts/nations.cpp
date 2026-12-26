@@ -1504,7 +1504,7 @@ void bringRobesOfRank() {
       strokes(c, "ink", t, fit, {{waist + 0.03 / L, t.m("shoulder", -0.02), BACK, BACK}}, {.width = 0.0018, .taper = false});
       strokes(c, "ink", t, fit, {{t.m("waist", 0.11), t.m("waist", 0.045), FRONT - 0.9, FRONT - 0.25}, {t.m("chest", 0.06), t.m("chest", 0.02), BACK - 0.9, BACK - 0.4}}, {.width = 0.0026});
       // the skirt, to the ankle in deep folds (to the shin once it is torn), its edge on down from the wrap
-      const SkirtOpts shape = hipLength({.top = t.sOf(waist), .hem = c.d.hipY - (c.torn() ? 0.56 : 0.82), .offset = O, .flare = c.facet ? 0.13 : 0.085, .pleats = c.facet ? 10.0 : 7.0, .pleatDepth = c.facet ? 0.03 : 0.014, .cols = 52, .bloom = 0.012});
+      const SkirtOpts shape = hipLength({.top = t.sOf(waist), .hem = c.d.hipY - (c.torn() ? 0.56 : 0.82), .offset = O, .flare = c.facet ? 0.13 : 0.085, .pleats = c.facet ? 14.0 : 7.0, .pleatDepth = c.facet ? 0.024 : 0.014, .cols = 52, .bloom = 0.012});
       skirt(c, "main", shape);
       if (!c.ragged()) skirt(c, "trim", shape.with({.range = V2{0.93, 1}, .extra = 0.0028}));
       skirt(c, "trim", shape.with({.theta = V2{wrap - 0.045, wrap + 0.045}, .cols = 2, .range = V2{0, c.ragged() ? 1 : 0.93}, .extra = 0.0026, .lip = 0}));

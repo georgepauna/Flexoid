@@ -1,9 +1,12 @@
 import '../src/node';
-import { type Mesh, MeshStandardMaterial, Ray, type SkinnedMesh, Triangle, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, type Mesh, MeshStandardMaterial, Ray, type SkinnedMesh, Triangle, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { exportGLB, Flexoid, type FlexoidConfig, type GameArrays, type GameData, type GameOptions, makeProp, packGame, PRESETS, PROP_IDS, propPackData, randomConfig, STYLES, unpackGame } from '../src';
 import { chance, cut } from '../src/facet/cut';
 import { facetLit, greyed, ungreyed } from '../src/facet/light';
+import { MUCH, PAINT_FRAGMENT, PAINT_VERTEX, told } from '../src/facet/paint';
+import { split } from '../src/facet/split';
 
 const faceted = (c: string | FlexoidConfig): FlexoidConfig => ({ ...(typeof c === 'string' ? PRESETS[c] : c), style: 'faceted' });
 const bake = (who: string | FlexoidConfig, how: GameOptions = {}): GameData => Flexoid.gameData(faceted(who), how, undefined, 'all');
@@ -22,11 +25,12 @@ function sound(a: GameArrays, what: string): void {
   const said = new Set<number>(), n = new Vector3(), t = new Triangle(), l = new Vector3(), at = new Map<string, string>(), size = a.color!.length / (a.position.length / 3);
   expect(a.position.every(Number.isFinite), what).toBe(true);
   sides(a).forEach(([x, y, z], i) => {
-    // a triangle says what it is at a corner that says nothing else: its own normal, and a colour
+    // a triangle says what it is at a corner that says nothing else: a normal between its own and the smooth form's, and a colour
     const first = a.index[i * 3];
     expect(said.has(first), `${what}: corner ${first}`).toBe(false);
     said.add(first), t.set(x, y, z).getNormal(l), n.fromArray(a.normal, first * 3);
-    if (t.getArea() > 1e-9) expect(l.dot(n), `${what}: triangle ${i}`).toBeGreaterThan(0.99);
+    if (t.getArea() > 1e-9) expect(l.dot(n), `${what}: triangle ${i}`).toBeGreaterThan(0.85);
+    expect(n.length(), what).toBeCloseTo(1, 2);
     expect(a.color![first * size] + a.color![first * size + 1] + a.color![first * size + 2], what).toBeGreaterThan(0);
   });
   // corners in one place hang on the same bones, so no joint tears there
@@ -57,10 +61,74 @@ describe('the faceted look', () => {
     greyed(...ungreyed(0.4, 0.2, 0.1)).forEach((x, q) => expect(x).toBeCloseTo([0.4, 0.2, 0.1][q], 9));
   });
 
+  it('parts a mesh of long triangles until its edges are short, and every new corner has its bones and its shapes from the two ends', () => {
+    const g = new BufferGeometry(), set = (name: string, of: number[], per: number, Kind: new (a: number[]) => Float32Array = Float32Array as never) => g.setAttribute(name, new BufferAttribute(new Kind(of), per));
+    // a strip as a skirt has it: a hand broad, a metre long, hung on one bone above and on two others below; its sides lie on each other, as at a seam
+    set('position', [0, 1, 0, 0.1, 1, 0, 0, 0, 0, 0.1, 0, 0], 3), set('normal', [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3), set('skinWeight', [1, 0, 0, 0, 1, 0, 0, 0, 0.5, 0.5, 0, 0, 0.5, 0.5, 0, 0], 4);
+    set('skinIndex', [4, 0, 0, 0, 4, 0, 0, 0, 7, 9, 0, 0, 7, 9, 0, 0], 4, Uint16Array as never);
+    g.morphAttributes.position = [Object.assign(new BufferAttribute(new Float32Array([0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1]), 3), { name: 'blown' })];
+    g.setIndex([0, 2, 1, 1, 2, 3]);
+    const { geometry: to, from } = split(g, 0.04), p = to.getAttribute('position'), ix = to.index!.array, V = (v: number) => new Vector3().fromBufferAttribute(p as BufferAttribute, v), sw = to.getAttribute('skinWeight').array, si = to.getAttribute('skinIndex').array;
+    let area = 0;
+    for (let t = 0; t < ix.length; t += 3) {
+      const [a, b, c] = [V(ix[t]), V(ix[t + 1]), V(ix[t + 2])];
+      expect(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a))).toBeLessThan(0.0401);
+      expect(new Triangle(a, b, c).getNormal(new Vector3()).z).toBeCloseTo(1, 4), (area += new Triangle(a, b, c).getArea());
+    }
+    expect(area).toBeCloseTo(0.1, 5), expect(p.count).toBe(4 + from.length), expect(from.every((v) => v < 4)).toBe(true);
+    for (let v = 0; v < p.count; v++) {
+      const on = [0, 1, 2, 3].map((k) => [si[v * 4 + k], sw[v * 4 + k]]).filter((x) => x[1]), of = (bone: number) => on.find((x) => x[0] === bone)?.[1] ?? 0;
+      expect(of(4)).toBeCloseTo(p.getY(v), 5), expect(of(7)).toBeCloseTo((1 - p.getY(v)) / 2, 5);
+      expect(to.morphAttributes.position![0].getZ(v)).toBeCloseTo(1 - p.getY(v), 5);
+    }
+    // what is short enough stays what it is
+    expect(split(g, 2).geometry).toBe(g);
+  });
+
+  it('puts corners in the middle of their neighbours where that is flat, and none off a fold', () => {
+    const N = 24, pos: number[] = [], idx: number[] = [], nor: number[] = [], fold = N / 2;
+    // two flat sheets that meet at a right angle, of corners that lie anyhow
+    for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) {
+      const inner = i % fold && j % N ? 0.35 : 0, u = (i - fold + inner * (2 * chance(i, j, 1, 0) - 1)) * 0.02, w = (j + inner * (2 * chance(i, j, 2, 0) - 1)) * 0.02;
+      pos.push(u > 0 ? u : 0, w, u > 0 ? 0 : u), nor.push(...(i > fold ? [0, 0, 1] : i < fold ? [-1, 0, 0] : [-Math.SQRT1_2, 0, Math.SQRT1_2]));
+    }
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const a = i * (N + 1) + j; idx.push(a, a + N + 1, a + 1, a + 1, a + N + 1, a + N + 2); }
+    const nv = pos.length / 3, of = (even: boolean) => cut({ pos, idx, nor, size: new Float32Array(nv).fill(0.06), give: new Float32Array(nv).fill(0.004), pin: new Uint8Array(nv), region: new Uint8Array(idx.length / 3), seen: new Uint8Array(nv).fill(1), even });
+    const thin = (f: ReturnType<typeof of>) => { let all = 0, slim = 0; for (let t = 0; t < f.tri.length; t += 3) { const [a, b, c] = [0, 1, 2].map((k) => new Vector3().fromArray(f.pos, f.tri[t + k] * 3)), l = [a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)].sort((x, y) => x - y), s = new Triangle(a, b, c).getArea(); all += s; if (l[2] > 2 * l[0]) slim += s; } return slim / all; };
+    const as = of(false), even = of(true);
+    expect(as.pos).toBe(pos), expect(even.pos).not.toBe(pos);
+    expect(thin(even)).toBeLessThan(0.08), expect(thin(even)).toBeLessThan(thin(as));
+    for (const v of even.tri) expect(Math.min(Math.abs(even.pos[v * 3]), Math.abs(even.pos[v * 3 + 2])), `corner ${v}`).toBeLessThan(0.0075);
+  });
+
+  it('says in one number how a triangle is painted: how much, how big, and which way its first side lies', () => {
+    const p = [0, 0, 0, 0.05, 0, 0, 0.02, 0.05, 0], read = (x: number) => { const w = Math.round(Math.fround(x) * 65535); return [w >> 14, (w >> 9) & 31, w & 511]; };
+    expect(told(p, 0, 1, 2, 0, 0, 1, 0)).toBe(0);
+    for (const much of [1, 2, 3]) expect(read(told(p, 0, 1, 2, 0, 0, 1, much))[0]).toBe(much);
+    const [, size, turn] = read(told(p, 0, 1, 2, 0, 0, 1, 3)), mean = [[0, 1], [1, 2], [2, 0]].reduce((s, [a, b]) => s + new Vector3().fromArray(p, a * 3).distanceTo(new Vector3().fromArray(p, b * 3)) / 3, 0);
+    expect(0.004 * 1.17 ** (size + 0.5) / mean).toBeGreaterThan(0.91), expect(0.004 * 1.17 ** (size + 0.5) / mean).toBeLessThan(1.1);
+    // (level towards +X is no turn; the next side goes round from it by as much as it lies)
+    expect(turn).toBe(0), expect(read(told(p, 1, 2, 0, 0, 0, 1, 3))[2]).toBe(Math.round((Math.atan2(0.05, -0.03) / (2 * Math.PI)) * 512));
+    // it goes with the triangle: twice as far off, or turned about, its number is one of the same size
+    expect(read(told(p.map((x, i) => (i % 3 === 1 ? x + 1 : x)), 0, 1, 2, 0, 0, 1, 3))).toEqual([3, size, turn]);
+    expect(told(p.map((x) => 100 * x), 0, 1, 2, 0, 0, 1, 3)).toBeLessThanOrEqual(1);
+    const f = new Flexoid(faceted(LOOK), small), uv = (n: string) => { const a = (f.object.getObjectByName(n) as SkinnedMesh).geometry.getAttribute('uv').array; return [read(a[1])[0], new Set(Array.from({ length: a.length / 6 }, (_, t) => a[t * 6 + 1])).size / (a.length / 6)]; };
+    expect(uv('body_eye')[0]).toBe(0), expect(uv('body_head')[0]).toBe(1), expect(uv('top_main')[0]).toBe(3), expect(uv('top_main')[1]).toBeGreaterThan(0.6);
+    f.dispose();
+  });
+
+  it('is painted alike by three.js and by Vulkan: the same sums with the same numbers', () => {
+    const plain = (s: string) => s.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '').replace(/\b\d+\.\d+\b/g, (x) => String(Number(x))).replace(/\s+/g, ''), glsl = plain(readFileSync('native/vulkan/glsl/paint.glsl', 'utf8')), body = (s: string, from: string) => s.slice(s.indexOf(from)).split('{').slice(1).join('{');
+    expect(glsl).toContain(body(plain(PAINT_FRAGMENT), 'floatdry(').split('floatpaint(')[0].slice(0, -1));
+    // (the lines that have a number in them which was chosen by eye)
+    for (const at of ['smoothstep(', '*0.11', 'max(0.003', 'vSlope.xy)+', '1.6*pixel']) expect(glsl, at).toContain(plain(PAINT_FRAGMENT.split('\n').find((l) => plain(l).includes(at))!).replace(/\bv(?=[A-Z])|v(?=Slope|Brush)/g, 'in').replace(/^.*?=/, ''));
+    expect(MUCH).toEqual([0, 0.5, 0.75, 1]), expect(PAINT_VERTEX).toContain('painted(');
+  });
+
   it('draws a person in triangles one sees: 6 to 10 cm on the clothes, 2 to 3 on the face, with no picture, no line and no gloss', () => {
     const f = new Flexoid(faceted(LOOK), small), mesh = (n: string) => f.object.getObjectByName(n) as SkinnedMesh;
     const of = (n: string) => { const g = mesh(n).geometry, p = g.getAttribute('position').array, i = g.index!.array; return Array.from({ length: i.length / 3 }, (_, t) => [0, 1, 2].map((k) => new Vector3().fromArray(p, i[t * 3 + k] * 3))); };
-    expect(usual(of('top_main'))).toBeGreaterThan(0.055), expect(usual(of('top_main'))).toBeLessThan(0.08), expect(usual(of('top_main'), 0.9)).toBeLessThan(0.107);
+    expect(usual(of('top_main'))).toBeGreaterThan(0.05), expect(usual(of('top_main'))).toBeLessThan(0.065), expect(usual(of('top_main'), 0.9)).toBeLessThan(0.085);
     const head = of('body_head').filter(([a]) => a.z > 0.04);
     expect(usual(head)).toBeGreaterThan(0.012), expect(usual(head)).toBeLessThan(0.03);
     f.object.traverse((o) => {

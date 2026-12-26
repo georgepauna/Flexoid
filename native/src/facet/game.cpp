@@ -3,6 +3,7 @@
 #include "../core/math.h"
 #include "../game/arms.h"
 #include "light.h"
+#include "paint.h"
 
 namespace fx::facet {
 using namespace game;
@@ -54,14 +55,14 @@ GameData bakeFacets(const List<GamePiece>& pieces, double K, const FacetFace* wh
 
   // shapes laid over the pieces go with their corners: a face's where they are asked for, and what bends a thing always
   const List<Morph> none;
-  const auto moves = [&](const GamePiece& p) -> const List<Morph>& { return opts.face || !p.thing.empty() ? p.geometry->morphs : none; };
+  const auto moves = [&](const Facets& f) -> const List<Morph>& { return opts.face || !f.piece->thing.empty() ? f.geometry->morphs : none; };
   const auto named = [](const List<Morph>& of, const Str& name) -> const Morph* {
     const auto m = std::find_if(of.begin(), of.end(), [&](const Morph& m) { return m.name == name; });
     return m == of.end() ? nullptr : &*m;
   };
   const auto namesOf = [&](const List<Facets>& of) {
     List<Str> names;
-    for (const Facets& f : of) for (const Morph& m : moves(*f.piece)) if (!includes(names, m.name)) names.push_back(m.name);
+    for (const Facets& f : of) for (const Morph& m : moves(f)) if (!includes(names, m.name)) names.push_back(m.name);
     return names;
   };
   const List<Str> names = namesOf(figure);
@@ -72,11 +73,11 @@ GameData bakeFacets(const List<GamePiece>& pieces, double K, const FacetFace* wh
     const GamePiece& p = *f.piece;
     const List<int>& tri = f.tri;
     const Floats& pos = f.pos;
-    const Geometry& from = *p.geometry;
+    const Geometry& from = *f.geometry;
     const Color& tint = p.material->color;
     const int S = int(shapes.size());
     List<const Floats*> moved(S), hues(S);
-    for (int k = 0; k < S; k++) if (const Morph* m = named(moves(p), shapes[k])) {
+    for (int k = 0; k < S; k++) if (const Morph* m = named(moves(f), shapes[k])) {
       moved[k] = &m->position;
       if (looks && !m->color.empty()) hues[k] = &m->color;
     }
@@ -111,15 +112,16 @@ GameData bakeFacets(const List<GamePiece>& pieces, double K, const FacetFace* wh
         const double x = uy * wz - uz * wy, y = uz * wx - ux * wz, z = ux * wy - uy * wx, l = either(hyp(x, y, z), 1);
         return {x / l, y / l, z / l};
       };
-      const V3 way = faces(nullptr), color = greyed(f.tone[t] * tint.r, f.tone[t + 1] * tint.g, f.tone[t + 2] * tint.b);
+      const V3 flat = S ? faces(nullptr) : V3{}, way{f.faces[t], f.faces[t + 1], f.faces[t + 2]}, color = greyed(f.tone[t] * tint.r, f.tone[t + 1] * tint.g, f.tone[t + 2] * tint.b);
       const int size = glass ? 4 : 3;
       for (int q = 0; q < 3; q++) o.nor[a * 3 + q] = float(way[q]), o.col[a * size + q] = color[q];
       if (f.glow) o.uv[a * 2] = (*f.glow)[t / 3];
+      o.uv[a * 2 + 1] = float(told(pos, v[k], v[(k + 1) % 3], v[(k + 2) % 3], way[0], way[1], way[2], f.paint));
       if (looks) for (int i = 0; i < S; i++) {
         const Floats *m = moved[i], *h = hues[i];
         if (m && std::any_of(v.begin(), v.end(), [&](int x) { return (*m)[x * 3] != 0 || (*m)[x * 3 + 1] != 0 || (*m)[x * 3 + 2] != 0; })) {
           const V3 to = faces(m);
-          for (int q = 0; q < 3; q++) o.turned[i][a * 3 + q] = float(to[q] - way[q]);
+          for (int q = 0; q < 3; q++) o.turned[i][a * 3 + q] = float(to[q] - flat[q]);
         }
         if (!h) continue;
         V3 mean;
@@ -149,7 +151,7 @@ GameData bakeFacets(const List<GamePiece>& pieces, double K, const FacetFace* wh
   };
   Out body(0), glass(0), face(names.size());
   for (const Facets& f : figure) {
-    const bool clear = f.piece->material->transparent, moving = !clear && !moves(*f.piece).empty();
+    const bool clear = f.piece->material->transparent, moving = !clear && !moves(f).empty();
     lay(clear ? glass : moving ? face : body, f, moving ? names : List<Str>(), false, clear, moving && close);
   }
   GameData d;

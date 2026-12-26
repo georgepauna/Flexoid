@@ -27,8 +27,8 @@ struct Cut {
   /** What is added up over the corners each one takes in (`parts` numbers a corner), by the surface they stand for. */
   Doubles& sums;
   int parts = 0;
-  /** By corner: lengths along Y count for so much. Under 1, triangles are drawn out along it, as cloth hangs. */
-  const Floats& tall;
+  /** By corner: 1 for cloth that hangs free of the body. */
+  const List<uint8_t>& hangs;
   /** By corner: the four bones it hangs on, and how much on each. Two that move apart are not drawn together over one flat side. */
   const List<uint16_t>& si;
   const Floats& sw;
@@ -38,11 +38,15 @@ struct Cut {
   const List<uint8_t>& apart;
   /** For a figure further off: how many times bigger the triangles are to be made next, once they are as big as `size` says, and so on. The corners of each step are some of those of the one before. */
   Doubles steps;
+  /** Corners inside a flat stretch may be put in the middle of those round them, so that sides come out alike (`Pieces.pos`). */
+  bool even = false;
 };
 struct Pieces {
   /** Triangles that are left, by the corners of the mesh that was given, and the region of each. */
   List<int> tri;
   List<int> region;
+  /** Where the corners are now, where any was put elsewhere. */
+  Floats pos;
 };
 
 /** A number from 0 to 1 that is always the same for the same place. */

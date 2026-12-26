@@ -12,6 +12,8 @@ constexpr double LONGEST = 1.7;
 constexpr double SPREAD = 0.8, HANGS = 0.55;
 /** A triangle turns by no more than this while its corner is moved (a cosine). */
 constexpr double TURN = 0.25;
+/** How far a corner may leave the planes it lies in while it is put in the middle of its neighbours: a share of the length wanted. */
+constexpr double EVEN = 0.05;
 /** Corners nearer each other than such a share of the length wanted are as good as one. */
 constexpr double CRUMB = 0.12;
 /** A triangle goes at least so far with the smooth surface it stands for (a cosine); of a figure further off, by so much less. */
@@ -19,10 +21,10 @@ constexpr double FACES = 0.3;
 
 /** The corners of a mesh while it is cut, and what is kept of each. */
 struct Work {
-  const Floats& pos;
-  const Floats &size, &give, &tall, &slim, &sw;
+  Floats pos;
+  const Floats &size, &give, &slim, &sw;
   const List<uint16_t>& si;
-  const List<uint8_t>& pin;
+  const List<uint8_t>&pin, &hangs;
   Floats N;
   List<int> T, R;
   List<uint8_t> dead;
@@ -71,7 +73,7 @@ struct Work {
     return e > 0 ? e / either(q[10], 1e-12) : 0;
   }
   double far(int a, int b) const {
-    const double x = P(a, 0) - P(b, 0), y = (P(a, 1) - P(b, 1)) * ((double(tall[a]) + tall[b]) / 2), z = P(a, 2) - P(b, 2);
+    const double x = P(a, 0) - P(b, 0), y = P(a, 1) - P(b, 1), z = P(a, 2) - P(b, 2);
     return sqrt(x * x + y * y + z * z);
   }
   /** How differently two corners hang on the bones, 0 to 2. */
@@ -87,7 +89,7 @@ struct Work {
     }
     return d > 0 ? 2 * d : 0;
   }
-  double loose(int v) const { return tall[v] < 1 ? HANGS : SPREAD; }
+  double loose(int v) const { return hangs[v] ? HANGS : SPREAD; }
   /** How well shaped a triangle is: 1 for one of even sides, 0 for a line. */
   double shape(int a, int b, int c) const {
     const double la = far(b, c), lb = far(c, a), lc = far(a, b), s = (la + lb + lc) / 2, area = s * (s - la) * (s - lb) * (s - lc);
@@ -97,6 +99,12 @@ struct Work {
   double along(int a, int b, int c) const {
     const auto M = [&](int v, int k) { return double(N[size_t(v) * 3 + k]); };
     return (n[0] * (M(a, 0) + M(b, 0) + M(c, 0)) + n[1] * (M(a, 1) + M(b, 1) + M(c, 1)) + n[2] * (M(a, 2) + M(b, 2) + M(c, 2))) / 3;
+  }
+  /** How even the worst triangle round a corner is. */
+  double least(int v) const {
+    double s = 1;
+    for (const int t : of[v]) s = min(s, shape(T[t * 3], T[t * 3 + 1], T[t * 3 + 2]));
+    return s;
   }
   /** The corners round a corner. */
   void ring(int u, List<int>& out) const {
@@ -176,9 +184,9 @@ double chance(double x, double y, double z, double n) {
 }
 
 Pieces cut(const Cut& m) {
-  const Floats& pos = m.pos;
+  Work w{.pos = m.pos, .size = m.size, .give = m.give, .slim = m.slim, .sw = m.sw, .si = m.si, .pin = m.pin, .hangs = m.hangs, .N = m.nor};
+  Floats& pos = w.pos;
   const int nv = int(pos.size() / 3), parts = m.parts;
-  Work w{.pos = pos, .size = m.size, .give = m.give, .tall = m.tall, .slim = m.slim, .sw = m.sw, .si = m.si, .pin = m.pin, .N = m.nor};
   Floats &N = w.N, &size = m.size, &give = m.give;
   List<int>&T = w.T, &R = w.R;
   // corners that lie in one place are one, unless they come apart
@@ -296,7 +304,7 @@ Pieces cut(const Cut& m) {
   }
 
   // Two triangles that lie nearly in one plane are parted along whichever way makes the better two.
-  for (int pass = 0; pass < 3; pass++) {
+  for (int pass = 0; pass < (m.even ? 5 : 3); pass++) {
     int turned = 0;
     for (int t = 0; t < nt; t++) {
       if (dead[t]) continue;
@@ -325,10 +333,33 @@ Pieces cut(const Cut& m) {
         break;
       }
     }
-    if (!turned) break;
+    if (!turned && !m.even) break;
+    if (!m.even || pass == 4) continue;
+    for (int v = 0; v < nv; v++) {
+      if (same[v] != v || m.pin[v] || of[v].size() < 3) continue;
+      w.ring(v, near);
+      if (std::any_of(near.begin(), near.end(), [&](int o) { return w.held(v, o); })) continue;
+      float* const at = pos.data() + size_t(v) * 3;
+      const std::array<float, 3> was{at[0], at[1], at[2]};
+      const double had = w.least(v);
+      V3 to{0, 0, 0};
+      for (const int o : near) for (int q = 0; q < 3; q++) to[q] += (double(pos[size_t(o) * 3 + q]) - was[q]) / double(near.size());
+      const double up = to[0] * N[v * 3] + to[1] * N[v * 3 + 1] + to[2] * N[v * 3 + 2];
+      for (int q = 0; q < 3; q++) to[q] -= up * N[v * 3 + q];
+      // (along a fold and not over it: no plane it lies in may be left by more than a hair)
+      double k = 0.7;
+      for (const int t : of[v]) {
+        w.facing(T[t * 3], T[t * 3 + 1], T[t * 3 + 2]);
+        const double away = abs(w.n[0] * to[0] + w.n[1] * to[1] + w.n[2] * to[2]);
+        if (away * k > EVEN * size[v]) k = (EVEN * size[v]) / away;
+      }
+      for (int q = 0; q < 3; q++) at[q] = float(was[q] + to[q] * k);
+      if (w.least(v) <= had) for (int q = 0; q < 3; q++) at[q] = was[q];
+    }
   }
   Pieces out;
   for (int t = 0; t < nt; t++) if (!dead[t]) out.tri.insert(out.tri.end(), {T[t * 3], T[t * 3 + 1], T[t * 3 + 2]}), out.region.push_back(R[t]);
+  out.pos = std::move(pos);
   return out;
 }
 

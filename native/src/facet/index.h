@@ -11,13 +11,19 @@ namespace fx::facet {
  */
 struct Facets {
   const game::GamePiece* piece = nullptr;
-  /** Three corners for each triangle, by the vertices of the piece. */
+  /** Its mesh as it was cut from, with corners enough. */
+  std::shared_ptr<const Geometry> geometry;
+  /** Three corners for each triangle, by the vertices of that mesh. */
   List<int> tri;
   /** Where those vertices are now, and three numbers for each triangle: what its material's colour is multiplied by. */
   Floats pos;
   Floats tone;
   /** For each triangle, how much light of its own it gives, as a share of its colour; nothing where none does. */
   Opt<Floats> glow;
+  /** How much paint shows on it (`MUCH`). */
+  int paint = 0;
+  /** Which way each triangle faces, as the light is to find it: nearer the smooth form it stands for than its own flat side. */
+  Floats faces;
 };
 /** The face the pieces are of, and the colours it is painted in, which are in no material. */
 struct FacetFace {

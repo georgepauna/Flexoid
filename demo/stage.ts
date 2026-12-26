@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { facetLit } from '../src/facet/light';
+import { PAINT_FRAGMENT, PAINT_VERTEX, told } from '../src/facet/paint';
 
 /**
  * Places for the faceted look to stand in, of the same big triangles: `fire`, at night, with the light of a fire low on
@@ -26,7 +28,16 @@ function patch(nx: number, ny: number, w: number, h: number, at: (x: number, y: 
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.computeVertexNormals();
-  const m = new THREE.Mesh(g, lit ? new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1, side: THREE.DoubleSide }) : new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, depthWrite: false }));
+  // (in the paint the figures are painted in: the last corner speaks, as WebGL has it)
+  const nor = g.getAttribute('normal').array, uv = new Float32Array((pos.length / 3) * 2);
+  for (let v = 0; v < pos.length / 3; v += 3) for (let k = 0; k < 3; k++) uv[(v + k) * 2 + 1] = told(pos, v + 2, v, v + 1, nor[v * 3], nor[v * 3 + 1], nor[v * 3 + 2], lit ? 3 : 2);
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  const flat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, depthWrite: false });
+  flat.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>${PAINT_VERTEX}`).replace('#include <begin_vertex>', '#include <begin_vertex>\npainted( uv.y, position, normal );');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>${PAINT_FRAGMENT}`).replace('#include <alphamap_fragment>', 'diffuseColor.rgb *= paint( diffuseColor.rgb );');
+  };
+  const m = new THREE.Mesh(g, lit ? facetLit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide })) : flat);
   m.receiveShadow = lit;
   m.userData.noInk = true;
   return m;
@@ -60,42 +71,45 @@ const mix = (a: string, b: string, t: number) => new THREE.Color(a).lerp(new THR
 
 /** Dress a scene as a place, its lamps too: `key` is the fire or the sun, `rim` what comes from behind. `cam` is where it is looked at from. */
 export function stage(name: StageName, scene: THREE.Scene, key: THREE.DirectionalLight, rim: THREE.DirectionalLight, cam: THREE.PerspectiveCamera): void {
-  const fire = name === 'fire', [dark, pale] = fire ? ['#2c2825', '#463b31'] : name === 'field' ? ['#8d7c5c', '#b19d76'] : ['#5f6334', '#8c8a4e'], yaw = Math.atan2(cam.position.x, cam.position.z), turn = new THREE.Group();
+  const fire = name === 'fire', [dark, pale] = fire ? ['#292a12', '#46421c'] : name === 'field' ? ['#6d5636', '#9a7d50'] : ['#4c5029', '#77743f'], yaw = Math.atan2(cam.position.x, cam.position.z), turn = new THREE.Group();
   turn.rotation.y = yaw;
   scene.add(turn);
   scene.background = new THREE.Color(fire ? '#05070d' : '#9fb9c9');
   // behind it, always square to the camera
-  const back = patch(46, 32, 13, 8, (x, y) => [x, y + 2.2, -4.2], (x, y, r) => {
-    if (!fire) return mix('#e6dfca', '#6d9cc0', (y + 1.6) / 4.6 + 0.3 * (r - 0.5)).multiplyScalar(0.9 + 0.2 * r);
-    const glow = Math.exp(-((x + 2.3) ** 2) / 0.8 - ((y + 2) ** 2) / 1.1), cold = Math.exp(-((x - 1) ** 2) / 1.5 - ((y - 0.2) ** 2) / 3);
-    return mix('#05070c', '#0c2140', cold).lerp(new THREE.Color('#c0701f'), Math.min(0.9, glow)).multiplyScalar(0.75 + 0.5 * r);
+  const back = patch(84, 60, 13, 8, (x, y) => [x, y + 2.2, -4.2], (x, y, r) => {
+    if (!fire) return mix('#a9bcc4', '#2f6ca6', (y + 2.1) / 2.6 + 0.35 * (r - 0.5)).multiplyScalar(0.72 + 0.16 * r);
+    const glow = Math.exp(-((x + 2.4) ** 2) / 0.7 - ((y + 2.6) ** 2) / 1.5), cold = Math.exp(-((x - 1) ** 2) / 1.5 - ((y - 0.2) ** 2) / 3);
+    return mix('#05070c', '#0a1a33', cold).lerp(new THREE.Color('#c0701f'), Math.min(0.9, glow)).multiplyScalar(0.75 + 0.5 * r);
   }, false);
   back.renderOrder = -1;
   turn.add(back);
-  turn.add(patch(44, 44, 9, 9, (x, z, r) => [x, 0.02 * (r - 0.5) - 0.012, z], (_x, _z, r) => mix(dark, pale, r), true));
+  turn.add(patch(76, 76, 9, 9, (x, z, r) => [x, 0.02 * (r - 0.5) - 0.012, z], (x, z, r) => {
+    const near = fire ? Math.exp(-((x + 1.6) ** 2) / 0.9 - ((z - 0.4) ** 2) / 2) : 0;
+    return mix(dark, pale, r).lerp(new THREE.Color('#8a4c14'), 0.8 * near).multiplyScalar(fire ? 0.3 + 2.6 * near : 1);
+  }, true));
   const at = (l: THREE.DirectionalLight, x: number, y: number, z: number) => l.position.set(x, y, z).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
   if (fire) {
-    at(key, -3.6, 1.5, 1.15);
+    at(key, -3.7, 1.1, 0.5);
     key.color.set('#ffd2ac');
-    key.intensity = 3.5;
+    key.intensity = 4.6;
     at(rim, 3.6, 2.4, -0.6);
     rim.color.set('#7d9fe6');
     rim.intensity = 2.5;
     // (what comes back off the ground and out of the dark)
-    const sky = new THREE.HemisphereLight('#7f90b0', '#5c5048', 0.65);
+    const sky = new THREE.HemisphereLight('#7f90b0', '#5c5048', 0.7);
     scene.add(sky);
-    const fill = new THREE.DirectionalLight('#aabbdc', 0.9);
+    const fill = new THREE.DirectionalLight('#b4bed4', 0.55);
     at(fill, 1.5, 2.4, 4);
     scene.add(fill);
     scene.environmentIntensity = 0.05;
   } else {
-    at(key, -2.6, 4.4, 2.6);
+    at(key, -3.4, 3.8, 1.6);
     key.color.set('#fff0d8');
     key.intensity = 3.1;
     at(rim, 3, 3, -3);
     rim.color.set('#bcd8ff');
     rim.intensity = 0.8;
-    scene.add(new THREE.HemisphereLight('#bcd4ea', pale, 1.15));
-    scene.environmentIntensity = 0.18;
+    scene.add(new THREE.HemisphereLight('#bcd4ea', pale, 0.85));
+    scene.environmentIntensity = 0.1;
   }
 }

@@ -32,6 +32,9 @@ struct CoverMesh {
   int kin = -1;
 };
 
+/** How differently two vertices are skinned, 0 to 2: twice the weight the first has on bones the second has less of, or none. 2 where either says nothing. */
+double apart(const CoverMesh& m, int v, const CoverMesh& c, int q);
+
 /** Pieces are numbered below this, so a pair of them makes one key. */
 inline constexpr int64_t PAIR = 1 << 20;
 /** How many numbers of a triangle `Field.geo` holds. */

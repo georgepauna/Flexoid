@@ -2,6 +2,7 @@
 #extension GL_GOOGLE_include_directive : require
 #include "../flex/flex_frame.glsl"
 #include "figures.glsl"
+#include "paint.glsl"
 // A corner of a figure of flat triangles (`Level::faceted`). A triangle is what its first corner says, all over: it is lit here,
 // once for all the pixels it has, and all that is left to do for each of them is to ask whether the sun gets there.
 layout(location = 0) in uvec4 inAt;
@@ -36,6 +37,9 @@ vec3 unfolded(vec2 e) { e = e * 2.0 - 1.0; vec3 n = vec3(e, 1.0 - abs(e.x) - abs
 void main() {
   One o = ones.of[gl_InstanceIndex];
   vec3 p = o.box.xyz + vec3(inAt.xyz) * o.box.w, n = unfolded(inFacing.xy), c = inTint.rgb;
+  painted(o.laid.y + inFacing.w * 65535.0 * o.laid.w, p, n);
+  // (more of the paint shows on what is dark: `DARK` in src/facet/paint.ts)
+  outBrush.w *= 0.42 / (0.21 + sqrt(dot(max(c, vec3(0.0)), vec3(0.2126, 0.7152, 0.0722))));
   uint first = o.what.y & 0xffffffu, many = o.what.y >> 24, own = uint(gl_VertexIndex) - o.what.z;
   for (uint i = first; i < first + many; i++) {
     Move m = moves.of[i];
@@ -47,8 +51,8 @@ void main() {
   hung(o.what.x, inBones, inHung, x, y, z);
   outAt = vec3(dot(x, q), dot(y, q), dot(z, q));
   n = normalize(vec3(dot(x.xyz, n), dot(y.xyz, n), dot(z.xyz, n)));
-  // (a triangle that is seen from behind, the lining of a sleeve, looks the other way; one that is seen from its edge is not taken for that, for a bend may have turned it a little beside its normal)
-  if (dot(n, normalize(flex.eye.xyz - outAt)) < -0.1) n = -n;
+  // (a triangle that is seen from behind, the lining of a sleeve, looks the other way; one that is seen from its edge is not taken for that: its normal is nearer the smooth form than its flat side is, and a bend may have turned it)
+  if (dot(n, normalize(flex.eye.xyz - outAt)) < -0.3) n = -n;
   outNormal = n, c = max(c, vec3(0.0));
   outSun = vec4(c * flex.sun.rgb * (max(dot(n, flex.sunTo.xyz), 0.0) / 3.14159265 * flexClouds(outAt)), inTint.a);
   outRound = c * (flexSky(n) * o.steps.w + flexSecond(n) + (o.laid.x + inFacing.z * 65535.0 * o.laid.z)) + held(c * lampsNear(outAt, n, o.more.x));
