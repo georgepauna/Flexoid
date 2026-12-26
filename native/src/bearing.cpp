@@ -206,6 +206,7 @@ double ONSET_LENGTH(Onset o) {
 namespace {
 
 constexpr std::array<std::string_view, 8> TRUNK = {"Spine", "Chest", "Neck", "Head", "LeftShoulder", "RightShoulder", "LeftUpperArm", "RightUpperArm"};
+constexpr std::array<std::string_view, 3> GOES = {"Hips", "LeftUpperLeg", "RightUpperLeg"};
 
 /** Two bones that make one joint, both turned here: brought back into what the joint does. */
 void held(Joint* a, Joint* b, bool (*hold)(Quat& a, Quat& b)) {
@@ -226,15 +227,21 @@ Bearing::Bearing(Object3D* root, double seed) : root(root) {
 
 void Bearing::refresh() {
   std::array<Joint*, 8> found{};
+  std::array<Joint*, 3> under{};
   root->traverse([&](Object3D* o) {
     Joint* bone = dynamic_cast<Joint*>(o);
     if (!bone) return;
     for (size_t i = 0; i < TRUNK.size(); i++) if (!found[i] && o->name == TRUNK[i]) found[i] = bone;
+    for (size_t i = 0; i < GOES.size(); i++) if (!under[i] && o->name == GOES[i]) under[i] = bone;
   });
   if (includes(found, nullptr)) found = {};
   // (what is known of a bone is known of it as long as it is the same one)
   for (size_t i = 0; i < found.size(); i++) if (found[i] != bones[i]) mine[i].reset();
   bones = found;
+  if (includes(under, nullptr)) under = {};
+  for (size_t i = 0; i < under.size(); i++) if (under[i] != legs[i]) going[i].reset();
+  legs = under;
+  steered = false;
   laid = false;
 }
 
@@ -254,7 +261,7 @@ void Bearing::update(double dt, const Expression* face, bool now) {
   const auto own = (on && as ? BEARINGS().at(*as) : Posture()).all(), lent = (row ? BEARINGS().at(row->as) : Posture()).all();
   const auto [ahead, aside] = pull;
   const double here = on ? 1 : 0, s = side == Side::R ? -1 : 1;
-  double any = 0;
+  double any = abs(steer) * here;
   for (int k = 0; k < POSTURE_COUNT; k++) {
     // (the head stays level over a trunk that leans to go)
     const double going = k == LEAN ? ahead : k == NOD ? -0.7 * ahead : k == SWAY ? s * aside : k == TILT ? -0.6 * s * aside : 0;
@@ -282,6 +289,7 @@ void Bearing::update(double dt, const Expression* face, bool now) {
   if (any < 1e-4) {
     // nothing asked and nothing left of it: the bones are the clip's again
     if (laid) for (size_t i = 0; i < bones.size(); i++) back(static_cast<int>(i)), mine[i].reset();
+    unsteer();
     laid = false;
     return;
   }
@@ -295,6 +303,16 @@ void Bearing::back(int i) {
   if (k && bones[i]->quaternion.equals(k->ours)) bones[i]->quaternion = k->clip;
 }
 
+void Bearing::backLeg(int i) {
+  world::clipsOwn(legs[i]);
+  const Opt<Kept>& k = going[i];
+  if (k && legs[i]->quaternion.equals(k->ours)) legs[i]->quaternion = k->clip;
+}
+void Bearing::unsteer() {
+  if (steered) for (size_t i = 0; i < legs.size(); i++) backLeg(static_cast<int>(i)), going[i].reset();
+  steered = false;
+}
+
 void Bearing::lay(const Eight& p) {
   const auto [spine, chest, neck, head, leftCollar, rightCollar, leftUpper, rightUpper] = bones;
   const auto& e = root->matrixWorld.elements;
@@ -306,6 +324,17 @@ void Bearing::lay(const Eight& p) {
   const auto about = [](const Vec3& axis, double degrees) { return Quat().setFromAxisAngle(axis, degrees * DEG); };
   // a turn in the body's own frame: so far about its up (to the left), so far over to its left, so far down in front
   const auto turned = [&](double yaw, double aside, double down) { return about(Y, yaw).multiply(about(Z, -aside)).multiply(about(X, down)); };
+  // the legs another way than the clip has them, under a back that stays as it is
+  if (const double turn = on && legs[0] ? steer : 0; turn != 0) {
+    std::array<Quat, 3> had;
+    for (size_t i = 0; i < legs.size(); i++) backLeg(static_cast<int>(i));
+    for (size_t i = 0; i < legs.size(); i++) had[i] = legs[i]->quaternion;
+    turnBone(legs[0], about(Y, 0.5 * turn));
+    turnBone(spine, about(Y, -0.5 * turn));
+    for (const int i : {1, 2}) turnBone(legs[i], about(Y, 0.5 * turn)), legs[i]->updateWorldMatrix(false, true);
+    for (size_t i = 0; i < legs.size(); i++) going[i] = Kept{had[i], legs[i]->quaternion};
+    steered = true;
+  } else unsteer();
   // the trunk: the waist takes a little less of it than the chest
   spine->parent->updateWorldMatrix(true, false);
   spine->updateWorldMatrix(false, true);

@@ -1,4 +1,5 @@
 #include "face.h"
+#include "facing.h"
 
 namespace fx::anim {
 namespace {
@@ -165,6 +166,12 @@ void moving(Named<FaceRows>& f) {
   f["WalkBack"] = over(5, {{0, "wary", FIXED}, {1.5, "focus"}, {2.4, "wary", {.look = V2{0.6, -0.3}}}, {3, "worried", {.amount = 0.6}}, {4, "wary", {.look = V2{-0.6, -0.3}}}, {4.5, "focus"}});
   f["StrafeLeft"] = over(6, {{0, "focus", FIXED}, {1.5, "wary", {.look = V2{0.8, 0}}}, {2.3, "focus", FIXED}, {4, "stern", {.look = V2{0.5, 0}}}, {5, "focus"}});
   f["StrafeRight"] = over(6, {{0, "focus", FIXED}, {1.5, "wary", {.look = V2{-0.8, 0}}}, {2.3, "focus", FIXED}, {4, "stern", {.look = V2{-0.5, 0}}}, {5, "focus"}});
+  // whoever is faced is kept in sight, whichever way it goes
+  for (const auto& [name, def] : FACING()) {
+    if (*def.speed < 2) f[name] = over(5, {{0, "focus", FIXED}, {3.2, "wary", FIXED}});
+    else if (*def.speed < 5) f[name] = over(7, {{0, "focus", FIXED}, {4.4, "stern", {.amount = 0.7}}});
+    else f[name] = over(8, {{0, "effort", FIXED}, {5, "stern", {.amount = 0.8}}});
+  }
   // the eyes are round before the body is
   f["TurnLeft"] = {{0, "calm", {.look = V2{1, 0}}}, {0.35, "curious", {.amount = 0.5, .look = V2{0.6, 0}, .blink = true}}, {0.62, "calm"}};
   f["TurnRight"] = {{0, "calm", {.look = V2{-1, 0}}}, {0.35, "curious", {.amount = 0.5, .look = V2{-0.6, 0}, .blink = true}}, {0.62, "calm"}};

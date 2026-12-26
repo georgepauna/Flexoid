@@ -13,7 +13,9 @@ import { type ClipProp, type ClipWish, Flexoid } from '../../src/Flexoid';
 import type { GameArrays, GameData, GameOptions } from '../../src/game/data';
 import { packGame, unpackGame } from '../../src/game/pack';
 import { DRAW, packProps, type PropAsk, propHand, PropPack, propPackData, type PropPackData, unpackProps } from '../../src/game/props';
+import { FACING_WAYS } from '../../src/anim/facing';
 import { handSize } from '../../src/hold';
+import { Locomotion } from '../../src/locomotion';
 import { THEMES, type Theme } from '../../src/parts/types';
 import { WORLD_IDS, type WorldId } from '../../src/parts/worlds';
 import { PRESETS } from '../../src/presets';
@@ -381,6 +383,27 @@ export interface Gesturing {
   props?: boolean;
   prefer?: string[];
 }
+/** How it is to go about on foot. */
+export interface Going {
+  /** The clip it stands in where it does not go: "Idle", unless given. */
+  idle?: string;
+  /** Past a fast run every step becomes a longer leap; else the fastest is a sprint. */
+  leaps?: boolean;
+  /** It is moved by the game, at this very speed and this very way, and only the legs are to go with it. */
+  now?: boolean;
+}
+/** Over the ground, for whoever moves a figure: metres a second, and degrees to the left of the way it faces. */
+export interface Gone { speed: number; heading: number }
+/** The clip somebody who goes about stands in, and what their fastest is. */
+function idleOf({ idle = 'Idle' }: Going): ClipName {
+  if (!Object.hasOwn(CLIP_INFO, idle)) throw new Error(`there is no clip "${idle}"`);
+  return idle as ClipName;
+}
+const topOf = ({ leaps }: Going) => (leaps ? 'leaps' : 'sprint');
+/** The clips `Figure.go` makes its steps of, and the one it stands in. */
+export function gaits(how: Going = {}): string[] {
+  return [idleOf(how), ...Locomotion.ladder(topOf(how)), ...FACING_WAYS.flat()];
+}
 /** A moment that was passed: a foot that comes down, a blow that lands. */
 export interface Mark {
   kind: string;
@@ -442,6 +465,11 @@ export class Figure {
   /** The props it has, in the order it got them, each with the pack it is of; and those it was told to take, which it keeps when a clip is over. */
   private has: { object: Object3D; of: PropPackData; own: boolean }[] = [];
   private acts: Act[] = [];
+  /** Its legs, from the first time it goes about; whether it does so now, and what was asked of it. */
+  private legs: Locomotion | null = null;
+  private goes = false;
+  private now = false;
+  private want = 0;
 
   /** `kept`: what `make` gave with the person. `seed`: what its blinks and glances come of, another for every figure of a scene. */
   constructor(kept: Uint8Array, seed: number = 1) {
@@ -458,6 +486,7 @@ export class Figure {
   play(clip: string, how: Playing = {}): number {
     if (!Object.hasOwn(CLIP_INFO, clip)) throw new Error(`there is no clip "${clip}"`);
     const wants = this.wanted(how);
+    this.stand();
     const { duration } = this.who.play(clip as ClipName, { fade: how.fade, loop: how.loop, speed: how.speed, at: how.at, mirror: how.mirror }).getClip();
     this.act(null, clip as ClipName, wants, how.mirror);
     return duration;
@@ -469,6 +498,26 @@ export class Figure {
     const wants = this.wanted(how), by = this.who.gesture(clip as ClipName, { fade: how.fade, loop: how.loop, speed: how.speed, part: how.part, hold: how.hold, mirror: how.mirror });
     this.act(by, clip as ClipName, wants, how.mirror);
   }
+  /** Go on foot, at so many metres a second and any way: `heading` in degrees to the left of the way it faces. Until a clip is played. */
+  go(speed: number, heading: number = 0, how: Going = {}): void {
+    if (!(speed >= 0 && Number.isFinite(speed) && Number.isFinite(heading))) throw new Error('it goes at a speed of 0 or more, one way or another');
+    const idle = idleOf(how);
+    if (this.legs?.idle !== idle) this.stand(), (this.legs = new Locomotion(this.who, { idle, fit: true }));
+    (this.legs.top = topOf(how)), (this.legs.heading = heading), (this.want = speed), (this.now = !!how.now);
+    if (this.goes) return;
+    this.goes = true;
+    this.legs.reset();
+    this.act(null, idle, null);
+  }
+  /** The speed and the way its feet are drawn for since the last `update`. */
+  going(): Gone {
+    return this.goes ? { speed: this.legs!.speed, heading: this.legs!.way } : { speed: 0, heading: 0 };
+  }
+  /** It goes about no longer: a clip is played. */
+  private stand(): void {
+    if (this.goes) this.legs!.reset();
+    this.goes = false;
+  }
   /** Let the gestures go: all of them, or those that have something of a part of the body. */
   letGo(part?: Gesturing['part']): void {
     partly(part);
@@ -476,6 +525,7 @@ export class Figure {
   }
   /** Everything stops, and it stands as it was made. */
   stop(): void {
+    this.stand();
     this.who.stop();
     this.over(this.acts);
   }
@@ -629,6 +679,7 @@ export class Figure {
   /** So many seconds further. What was passed on the way is given back. */
   update(dt: number): Mark[] {
     this.passed = [];
+    if (this.goes) this.legs!.update(dt, this.want, this.now);
     this.who.update(dt);
     // (what a clip takes up or leaves is in the hand or stands, as the clip has it now)
     if (this.acts.length) {

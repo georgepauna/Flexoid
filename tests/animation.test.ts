@@ -2596,6 +2596,21 @@ describe('a body with weight', () => {
       f.dispose();
     });
 
+  it('lets what hangs come round with its loop, also where it is thrown from side to side', () => {
+    const f = new Flexoid();
+    // (left to itself the front of a belt hangs on one side on one round of these and on the other on the next, and so does a tail in the third)
+    for (const name of ['RunAheadRight', 'RunRight', 'FireRifle'] as const) {
+      const { tracks, duration } = f.play(name).getClip();
+      for (const bone of HANG_BONES) {
+        const t = tracks.find((o) => o.name === `${bone}.quaternion`), n = t?.times.length ?? 0;
+        if (!t || n < 2) continue;
+        const [a, b] = [n - 2, n - 1].map((i) => new Quaternion().fromArray(t.values, i * 4));
+        expect(a.angleTo(b) / (t.times[n - 1] - t.times[n - 2]), `${name}: ${bone} at ${duration} s`).toBeLessThan(20);
+      }
+    }
+    f.dispose();
+  });
+
   it('excuses only clips that something else holds up, and says what', () => {
     for (const [name, why] of Object.entries(HELD_UP)) {
       expect(Flexoid.animations, name).toContain(name);

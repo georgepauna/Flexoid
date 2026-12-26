@@ -8,6 +8,8 @@ constexpr double FALL = 9.81;
 
 /** The fastest anything turns on what it hangs from, radians a second: in a somersault a weight is thrown round, not from one side to the other. */
 constexpr double QUICK = 26;
+/** What is closer than this to how it hung a round ago has come round with its loop: the cosine of half of 12 degrees. */
+const double ROUND = cos(6 * DEG);
 
 constexpr int HUNG = static_cast<int>(std::size(HANG_BONES));
 /** Where a bone stands in `HANG_BONES`. */
@@ -32,6 +34,8 @@ struct Swing::Weight {
   /** What hair has of a stiffness of its own, towards its rest: 1/s². */
   double stiff;
   double damp;
+  /** What a loop takes out of its swing besides (1/s), where it would not come round (`Swing::calm`). */
+  double slow = 0;
   double air;
   double most;
   /** Which way is off the body, and how much of the string has to lie that way: a wall it does not go behind. */
@@ -145,12 +149,23 @@ Swing::Swing(const Rig& rig) : line(std::make_shared<const Outline>(rig)), K(rig
 
 void Swing::reset(const Stand& s) {
   for (size_t i = 0; i < weights.size(); i++) {
-    const Weight& w = weights[i];
+    Weight& w = weights[i];
     const Hung on = root(static_cast<int>(i), s);
     p[i] = on.at.clone().addScaledVector(w.rest.clone().applyQuaternion(on.q), w.length);
     v[i].set(0, 0, 0);
+    w.slow = 0;
     q[hungAt(w.bone)].identity();
   }
+}
+bool Swing::calm(const std::array<Quat, std::size(HANG_BONES)>& was) {
+  bool any = false;
+  for (Weight& w : weights) {
+    const int i = hungAt(w.bone);
+    if (abs(q[i].dot(was[i])) >= ROUND) continue;
+    w.slow = w.slow ? w.slow * 2 : 6;
+    any = true;
+  }
+  return any;
 }
 void Swing::only(const List<Bone>* names) {
   List<Bone> want;
@@ -184,7 +199,7 @@ void Swing::step(double h, const Stand& s, const Vec3& air, const Fn<double(doub
     const auto [at, qw] = root(static_cast<int>(i), s);
     const Vec3 was = p;
     // the air holds it, its string's own stiffness and what it rubs on take the swing out of it
-    const double k = exp(-(w.damp + (touch[i] ? 14 : 0)) * h), u = w.air * h;
+    const double k = exp(-(w.damp + w.slow + (touch[i] ? 14 : 0)) * h), u = w.air * h;
     vel.multiplyScalar(k).addScaledVector(air, u);
     vel.y -= FALL * h;
     if (w.stiff != 0) vel.addScaledVector(w.rest.clone().applyQuaternion(qw).multiplyScalar(w.length).add(at).sub(p), w.stiff * h);
@@ -324,12 +339,19 @@ void swingAll(List<Frame>& frames, const Rig& rig, double dt, bool loop, double 
   for (int i = 0; i < 70; i++) swing.step(h * 1.2, stands[0], travels ? still : air, ground);
   const int rounds = loop ? static_cast<int>(max(1, ceil(3 / ((n - 1) * dt)))) : 0;
   const auto keep = [&](Frame& f) { for (int i = 0; i < HUNG; i++) f.q[HANG_BONES[i]] = swing.q[i]; };
-  for (int r = 0; r <= rounds; r++) {
-    if (r == rounds) keep(frames[0]);
-    for (int f = 1; f < n; f++) {
-      for (int k = 1; k <= sub; k++) swing.step(h, between(stands[f - 1], stands[f], double(k) / sub), !travels || (f - 1) * dt + k * h <= *travels ? air : still, ground);
-      if (r == rounds) keep(frames[f]);
+  // (some never do: thrown to one side on one round and to the other on the next. Those are held back until they come round)
+  for (int tries = 0; tries < 6; tries++) {
+    for (int r = 0; r <= rounds; r++) {
+      if (r == rounds) keep(frames[0]);
+      for (int f = 1; f < n; f++) {
+        for (int k = 1; k <= sub; k++) swing.step(h, between(stands[f - 1], stands[f], double(k) / sub), !travels || (f - 1) * dt + k * h <= *travels ? air : still, ground);
+        if (r == rounds) keep(frames[f]);
+      }
     }
+    if (!loop) break;
+    std::array<Quat, HUNG> was;
+    for (int i = 0; i < HUNG; i++) was[i] = frames[0].q[HANG_BONES[i]];
+    if (!swing.calm(was)) break;
   }
   if (loop) for (const Bone b : HANG_BONES) frames[n - 1].q[b] = frames[0].q[b];
 }

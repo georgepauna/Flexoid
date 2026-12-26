@@ -195,7 +195,15 @@ List<std::pair<Str, LocomotionOptions>> goings() {
   own.gaits = {"Sneak", "Limp", "Jog"}, own.idle = "Crouch", own.accel = INF;
   return {{"plain", {}}, {"sprint", sprint}, {"far", far}, {"own", own}};
 }
-void going(Notes& to, const Str& who, const LocomotionOptions& opts) {
+/** And going any way, facing ahead. */
+List<std::pair<Str, LocomotionOptions>> rounds() {
+  LocomotionOptions round, far, own;
+  round.top = Top::sprint, round.fit = true;
+  far.blend = false;
+  own.gaits = {"Sneak", "Limp", "Jog"};
+  return {{"round", round}, {"roundFar", far}, {"roundOwn", own}};
+}
+void going(Notes& to, const Str& who, const LocomotionOptions& opts, bool round = false) {
   Flexoid f(configOf(who), {.faceResolution = 64});
   Locomotion go(f, opts);
   Log log;
@@ -206,6 +214,7 @@ void going(Notes& to, const Str& who, const LocomotionOptions& opts) {
   constexpr double WANTS[] = {1.2, 3, 0, 5, 9, 2, 0.7, 7, 0, 1.9, 4};
   for (int i = 0; i < 1500; i++) {
     if (i % 90 == 20) want = WANTS[(i / 90) % 11];
+    if (round && i % 70 == 10) go.heading = std::array<double, 13>{0, 45, 80, -30, 100, 170, -100, -60, 135, 106, -180, 270, 97}[size_t(i / 70) % 13];
     if (i == 100 || i == 420) go.jump();
     if (i == 220) go.jump(1.1);
     if (i == 330) go.jump(0.05);
@@ -221,6 +230,7 @@ void going(Notes& to, const Str& who, const LocomotionOptions& opts) {
     const double v = go.update(1.0 / 50, want, i > 1300);
     f.update(1.0 / 50);
     const auto& p = f.bearing().pull;
+    if (round) log << go.way << f.bearing().steer;
     log << v << (go.clip.empty() ? Str("none") : go.clip) << go.airborne << go.flight << go.rise << go.busy() << p.ahead << p.aside;
     if (at) log << at->to << at->step << at->air << at->most;
     else log << "none";
@@ -470,6 +480,7 @@ List<Job> area_motion() {
   for (const Str& who : PEOPLE) {
     for (const Str& n : WEIGHED) out.push_back(job("weight " + who + " " + n, [=](Notes& to) { weighed(to, who, n); }));
     for (const auto& way : goings()) out.push_back(job("going " + who + " " + way.first, [=](Notes& to) { going(to, who, way.second); }));
+    for (const auto& way : rounds()) out.push_back(job("going " + who + " " + way.first, [=](Notes& to) { going(to, who, way.second, true); }));
   }
   out.push_back(job("speech", speech));
   for (const Str& n : FACE_NAMES()) out.push_back(job("expression " + n, [=](Notes& to) { worn(to, n); }));

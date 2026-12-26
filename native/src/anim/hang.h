@@ -41,6 +41,8 @@ class Swing {
 
   /** Put everything where it hangs at rest on the body as it stands, still. */
   void reset(const Stand& s);
+  /** Holds back what does not hang as it did a round of a loop ago (`was`, in the order of `HANG_BONES`), each time more; tells whether anything had to be. */
+  bool calm(const std::array<Quat, std::size(HANG_BONES)>& was);
   /** Which of `HANG_BONES` are moved: all of them, or what is named (and what that hangs on). */
   void only(const List<Bone>* names);
   /** Take everything along by as much as the character was moved. */

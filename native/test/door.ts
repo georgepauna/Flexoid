@@ -5,7 +5,7 @@
 // A mesh, a picture and a pose are told as a mark of their bytes, all else as JSON.
 import '../../src/node';
 import fs from 'node:fs';
-import { anyone, bones, clips, expressions, faceShapes, Figure, type Level, make, makeProps, type Making, type Person, type Placed, type Playing, type Pose, preset, presets, type Prop, props, type Props, themes, worlds } from './flexoid';
+import { anyone, bones, clips, expressions, faceShapes, Figure, gaits, type Going, type Level, make, makeProps, type Making, type Person, type Placed, type Playing, type Pose, preset, presets, type Prop, props, type Props, themes, worlds } from './flexoid';
 import type { Piece } from './tight';
 
 const mark = (...all: (ArrayBufferView | undefined)[]): string => {
@@ -89,7 +89,7 @@ else if (two) {
   process.exitCode = wrong ? 1 : 0;
 } else {
   const say = (s: string): void => void process.stdout.write(`${s}\n`);
-  for (const [name, list] of Object.entries({ presets, worlds, themes, expressions, faceShapes, bones })) say(`${name} ${list().join()}`);
+  for (const [name, list] of Object.entries({ presets, worlds, themes, expressions, faceShapes, bones, gaits })) say(`${name} ${list().join()}`);
   for (const c of clips()) say(`clip ${JSON.stringify(c)}`);
   for (const p of props()) say(`prop ${JSON.stringify(p)}`);
   say(said(() => preset('nobody')));
@@ -102,6 +102,8 @@ else if (two) {
   for (const l of ofProps(things)) say(l);
   // and every prop there is, thinned as for somebody some way off
   for (const l of ofProps(makeProps(props().map(({ id }) => ({ id })), { levels: [2], atlas: 512 }))) say(l);
+  // on foot: any way, round from one to another, back again, at a run, moved by something else, in leaps and standing in a clip of its own
+  const going: [number, number, number, Going?][] = [[1.5, 0, 20], [3, 45, 30], [3, 90, 20], [2.5, 170, 40], [5.5, -100, 40], [6.2, -60, 20], [4, 135, 20, { now: true }], [1, -135, 20, { now: true }], [9, 0, 40, { leaps: true }], [0, 0, 30], [2, -90, 20, { idle: 'Guard' }], [0, 0, 30, { idle: 'Guard' }], [-1, 0, 1], [1, 0, 1, { idle: 'Nothing' }]];
   // one with armour, one with a gun at the hip and goggles, one by chance, and one far off without a face
   const asked: [string, string, Making][] = [
     ['Knight', preset('Knight'), {}],
@@ -142,6 +144,9 @@ else if (two) {
     say(said(() => f.take('crossbow'))), say(said(() => f.work('crossbow', 'slack', 0.4))), step(10), say(said(() => f.work('crossbow', 'nothing', 1))), say(said(() => f.work('cup', 'lid', 1)));
     for (const place of ['hipL', 'hipR', 'thighR', 'chest']) say(said(() => f.putBack('R', place))), step(10);
     say(said(() => f.take('board', 'R'))), say(said(() => f.take('hipL', 'L'))), step(10), say(said(() => f.open('R'))), say(said(() => f.open('L'))), step(10);
+    say(said(() => f.play('Drink', { props: true }))), step(5), say(said(() => gaits({ idle: 'Guard', leaps: true })));
+    for (const [v, way, n, how] of going) say(said(() => f.go(v, way, how))), step(n), say(said(() => f.going()));
+    say(said(() => f.gesture('Throw'))), step(20), say(said(() => f.play('Hit'))), step(10), say(said(() => f.going())), say(said(() => f.go(2, 120))), step(20);
     f.stop(), step(10);
     // and the next one of the same person, who has what the first one read
     const g = new Figure(kept, 6), on = (n: number): void => { for (let i = 0; i < n; i++) g.update(1 / 30); say(`pose ${ofPose(g.pose())}`); };

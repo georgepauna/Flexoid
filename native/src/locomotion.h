@@ -24,6 +24,11 @@ struct LocomotionOptions {
   double lean = 1;
   /** False: one gait at a time, the nearest, and none blended with the next: for a figure far off. */
   bool blend = true;
+  /**
+   * True: a stride is reckoned by how long this body's legs make it. False: by its height, a thirtieth or so more than that,
+   * which a foot slips back where no `Planter` holds it. Going another way than it faces it is always the first.
+   */
+  bool fit = false;
   /** Plays a clip, where something stands between this and the flexoid (it must pass `at` and `mirror` on). Default: `Flexoid::play`. */
   Fn<std::shared_ptr<AnimationAction>(const Str& name, const PlayOptions& opts)> play{};
 };
@@ -44,6 +49,9 @@ struct LocomotionOptions {
  * gait in step; standing, it is one on the spot. `leap(3)` is one that flies three metres. `roll()` goes over the
  * shoulders and up into the gait again. Speeds are this body's own: the old and the heavy make less of each gait
  * (`speedOf`), in metres a second for a figure of its height. (The flexoid is not copied: it has to outlive this.)
+ *
+ * Whoever has somebody before them goes one way and faces another: set `heading` to the way it is to go, in degrees to the
+ * left of the way it faces, and move the character along `way`, which follows it as fast as a body gets round.
  */
 class Locomotion {
  public:
@@ -51,6 +59,8 @@ class Locomotion {
   const Str idle;
   double accel, brake, lean;
   bool blend;
+  /** Its strides are as long as this body's legs make them: see `LocomotionOptions::fit`. */
+  bool fit;
   /** The clip that has the most of the body (empty: none yet), and whether both feet are off the ground in a leap. */
   Str clip{};
   bool airborne = false;
@@ -63,6 +73,10 @@ class Locomotion {
   double rise = 0;
   /** The speed over the ground the feet are drawn for at this moment. */
   double speed = 0;
+  /** The way it is to go, degrees to the left of the way it faces: 90 to its left, 180 straight back. */
+  double heading = 0;
+  /** The way over the ground the feet are drawn for at this moment, the same way counted: move the character along it. */
+  double way = 0;
   /**
    * How much of a gait's own stride is taken, where something else shortens it: the treads of a flight of stairs, a load
    * carried. The legs are played as fast as for the full stride and a `Planter` keeps the feet where they come down.
@@ -75,11 +89,13 @@ class Locomotion {
   Locomotion(const Locomotion&) = delete;
   Locomotion& operator=(const Locomotion&) = delete;
 
+  /** The gaits it goes through where it was given none of its own, slowest first. */
+  static const List<Str>& ladder(Top top);
   /** The gaits it goes through, slowest first. */
   const List<Str>& gaits() const;
   /** The speed this body walks at, where nobody hurries. */
   double walk() const;
-  /** The fastest it goes. */
+  /** The fastest it goes, the way it is to go. */
   double most() const;
   /** A gait's speed over the ground on this body. */
   double speedOf(const Str& name) const;
@@ -126,7 +142,13 @@ class Locomotion {
     Str kind;
     /** Metres a second on this body, and metres a stride. */
     double speed, stride;
+    /** The way it goes, degrees to the left of the way it faces, and how far the hips are turned with it. */
+    double heading, hips;
+    /** The moment of each half of the stride (of 0.5) at which a foot leaves the ground: in a walk the one behind, in a run the one that was down. */
+    double off;
   };
+  /** The gaits that go one way, slowest first. */
+  struct Column { double heading; List<const Rung*> rungs; };
   struct Asked { bool roll = false; Opt<double> far, height; };
   /** The jump it is in: its two clips and how much of the high one, seconds in the air and how many of them have gone, the foot it goes off, the moment of the stride it began at, and the seconds since it came down. */
   struct Arc { Pair pair; double high, T, drawn, t; bool side; double from, since; };
@@ -141,6 +163,8 @@ class Locomotion {
   /** How much of the gait each clip is, in the order they came in. */
   Named<double> share;
   Str kind;
+  /** It goes backwards. */
+  bool back = false;
   Opt<Asked> asked;
   double patience = 0;
   Opt<Arc> arc;
@@ -149,14 +173,24 @@ class Locomotion {
   /** What the rungs were worked out for. */
   struct For { List<Str> gaits; bool blend; double K, pace; bool operator==(const For&) const = default; };
   Opt<For> key;
-  List<Rung> ladder;
+  List<Rung> steps;
+  /** For each way that is not ahead (`FACING_WAYS`), one after the other. */
+  List<List<Rung>> asides;
 
   /** The body's height over that of the figure the clips are written for. */
   double size() const;
   double shareOf(const Str& name) const;
   const Pair* leapsAt() const;
   const List<Rung>& rungs();
-  double length();
+  /** The one or two ways there are gaits for that the way it goes lies between, and how far it is from the first to the second. */
+  struct Between { List<Column> of; double t; };
+  Between columns();
+  double steers(double heading) const;
+  double mostOf(const Str& last) const;
+  List<const Rung*> every();
+  struct Evens { double on, off; };
+  Evens evens();
+  double length(bool now = false);
   void shares(double speed, double aim, double dt);
   void put(double over = 0, double fade = 0.25);
   List<MixPart> arcParts(double over) const;
@@ -165,6 +199,7 @@ class Locomotion {
   void pull(double ahead, double aside);
   void feel(double dt, double was);
   void go(double dt, double want, bool now);
+  double toward(double want, double up, double down, bool now);
   Arc arcOf(const Pair& pair, Opt<double> height, double far, bool side, double from) const;
   void aloft();
   void landed(double over);

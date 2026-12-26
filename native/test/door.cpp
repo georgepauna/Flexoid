@@ -73,6 +73,12 @@ static void said(const Answer<double>& a) {
   const size_t i = s.find(k) + k.size();
   std::printf("%s\n", s.substr(i, s.find_first_of(",}", i) - i).c_str());
 }
+static void said(const Answer<Gone>& a) { a ? std::printf("%s\n", json(*a).c_str()) : std::printf("refused: %s\n", a.why.c_str()); }
+static void said(const Answer<std::vector<std::string>>& a) {
+  if (!a) { std::printf("refused: %s\n", a.why.c_str()); return; }
+  for (const std::string& x : *a) std::printf("%s\"%s\"", &x == &(*a)[0] ? "[" : ",", x.c_str());
+  std::printf("]\n");
+}
 static void listed(const char* name, const Answer<std::vector<std::string>>& a) { std::string s; for (const std::string& x : *a) s += (s.empty() ? "" : ",") + x; std::printf("%s %s\n", name, s.c_str()); }
 
 using Clock = std::chrono::steady_clock;
@@ -129,7 +135,7 @@ static int speed() {
 
 int main(int argc, char** argv) {
   if (argc > 1 && !std::strcmp(argv[1], "speed")) return speed();
-  listed("presets", presets()), listed("worlds", worlds()), listed("themes", themes()), listed("expressions", expressions()), listed("faceShapes", faceShapes()), listed("bones", bones());
+  listed("presets", presets()), listed("worlds", worlds()), listed("themes", themes()), listed("expressions", expressions()), listed("faceShapes", faceShapes()), listed("bones", bones()), listed("gaits", gaits());
   const auto all = clips();
   for (const ClipOf& c : *all) std::printf("clip %s\n", json(c).c_str());
   for (const PropOf& p : *props()) std::printf("prop %s\n", json(p).c_str());
@@ -151,6 +157,8 @@ int main(int argc, char** argv) {
   auto shelf = makeProps(every, {.levels = {2}, .atlas = 512});
   if (!shelf) return std::printf("refused: %s\n", shelf.why.c_str()), 1;
   show(*shelf);
+  // on foot: any way, round from one to another, back again, at a run, moved by something else, in leaps and standing in a clip of its own
+  const struct { double v, way; int n; Going how; } going[] = {{1.5, 0, 20, {}}, {3, 45, 30, {}}, {3, 90, 20, {}}, {2.5, 170, 40, {}}, {5.5, -100, 40, {}}, {6.2, -60, 20, {}}, {4, 135, 20, {.now = true}}, {1, -135, 20, {.now = true}}, {9, 0, 40, {.leaps = true}}, {0, 0, 30, {}}, {2, -90, 20, {.idle = "Guard"}}, {0, 0, 30, {.idle = "Guard"}}, {-1, 0, 1, {}}, {1, 0, 1, {.idle = "Nothing"}}};
   Chance classical;
   classical.world = "classical";
   Making plain, armed, far, still;
@@ -223,6 +231,9 @@ int main(int argc, char** argv) {
     said(f.take("crossbow")), whether(f.work("crossbow", "slack", 0.4)), step(10), whether(f.work("crossbow", "nothing", 1)), whether(f.work("cup", "lid", 1));
     for (const char* place : {"hipL", "hipR", "thighR", "chest"}) said(f.putBack("R", place)), step(10);
     said(f.take("board", "R")), said(f.take("hipL", "L")), step(10), said(f.open("R")), said(f.open("L")), step(10);
+    said(f.play("Drink", with())), step(5), said(gaits({.idle = "Guard", .leaps = true}));
+    for (const auto& [v, way, n, how] : going) said(f.go(v, way, how)), step(n), said(f.going());
+    said(f.gesture("Throw")), step(20), said(f.play("Hit")), step(10), said(f.going()), said(f.go(2, 120)), step(20);
     f.stop(), step(10);
     // and the next one of the same person, who has what the first one read
     const auto next = Figure::make(kept, 6);

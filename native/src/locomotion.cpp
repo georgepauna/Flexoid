@@ -1,5 +1,6 @@
 #include "locomotion.h"
 #include "anim/clips.h"
+#include "anim/facing.h"
 #include "anim/going.h"
 #include "anim/manner.h"
 #include "anim/weight.h"
@@ -7,7 +8,7 @@
 
 namespace fx {
 
-using anim::CLIP_INFO, anim::GAIT, anim::GAITS_AT, anim::GRAVITY, anim::mannerOf, anim::paceOf;
+using anim::CLIP_INFO, anim::FACED, anim::FACING_WAYS, anim::GAIT, anim::GAITS_AT, anim::GRAVITY, anim::mannerOf, anim::paceOf;
 
 namespace {
 
@@ -29,9 +30,15 @@ constexpr double HANG = 1.6;
 /** The highest and the lowest jump that can be asked for, metres at 1.75 m. */
 constexpr V2 HEIGHTS = {0.04, 3};
 /** Seconds one gait takes to become the next; a leap to hand the legs back; how far into its crouch a jump on the spot begins. */
-constexpr double CHANGE = 0.18, OUT = 0.32, CROUCHED = 0.12, HASTE = 1.35, HURRY = 0.68;
+constexpr double CHANGE = 0.18, TURNED = 0.12, OUT = 0.32, CROUCHED = 0.12, HASTE = 1.35, HURRY = 0.68;
 /** The part of the way to the push-off that a leap may still be joined in: later than that there is no time to gather for it, and it goes off the next foot. */
 constexpr double GATHER = 0.6;
+
+/** Past this far to a side it goes backwards, and it goes ahead again only once it is less than the other: between the two the hips would have to be both ways at once. */
+constexpr double BACK = 108, FORTH = 98;
+double wrap(double a) { return a > 180 || a <= -180 ? a - 360 * ceil((a - 180) / 360) : a; }
+bool ways(double heading) { return abs(heading) > 100; }
+double half(double down) { return down < 0.5 ? down : down - 0.5; }
 
 /** Seconds in the air for a jump so high (metres at 1.75 m): up and down again, and on the spot, where the landing is taken deep in the knees, a little further down than up. */
 double airFor(double height, bool deep) {
@@ -59,7 +66,7 @@ PlayOptions options(double fade, double at = 0, Opt<bool> mirror = {}) {
 }  // namespace
 
 Locomotion::Locomotion(Flexoid& flex, LocomotionOptions opts)
-    : top(opts.top), idle(std::move(opts.idle)), accel(opts.accel), brake(opts.brake), lean(opts.lean), blend(opts.blend), flex(flex), own(std::move(opts.gaits)), play(std::move(opts.play)) {
+    : top(opts.top), idle(std::move(opts.idle)), accel(opts.accel), brake(opts.brake), lean(opts.lean), blend(opts.blend), fit(opts.fit), flex(flex), own(std::move(opts.gaits)), play(std::move(opts.play)) {
   if (!play) play = [of = &flex](const Str& name, const PlayOptions& o) { return of->play(name, o); };
 }
 
@@ -69,11 +76,18 @@ double Locomotion::shareOf(const Str& name) const {
   return w ? *w : 0;
 }
 
-const List<Str>& Locomotion::gaits() const { return own.empty() ? LADDER[top == Top::sprint] : own; }
+const List<Str>& Locomotion::ladder(Top top) { return LADDER[top == Top::sprint]; }
+const List<Str>& Locomotion::gaits() const { return own.empty() ? ladder(top) : own; }
 double Locomotion::walk() const { return speedOf(includes(gaits(), "Walk") ? "Walk" : gaits()[0]); }
 double Locomotion::most() const {
   const Str& last = gaits().back();
-  return speedOf(last) * (GAIT().has(last) ? 1.18 - 0.2 * mannerOf(flex.rig.params).old : 1.4);
+  const double off = abs(wrap(heading));
+  // (facing another way nobody runs as fast as looking where they go)
+  if (off > 0) return lerp(mostOf(last), mostOf("RunLeft"), min(off / 45, 1));
+  return mostOf(last);
+}
+double Locomotion::mostOf(const Str& last) const {
+  return speedOf(last) * (GAIT().has(last) || FACED().has(last) ? 1.18 - 0.2 * mannerOf(flex.rig.params).old : 1.4);
 }
 double Locomotion::speedOf(const Str& name) const {
   const anim::ClipInfo& info = CLIP_INFO().at(name);
@@ -103,6 +117,9 @@ void Locomotion::reset() {
   speed = 0;
   share.clear();
   kind.clear();
+  back = false;
+  way = wrap(heading);
+  flex.bearing().steer = 0;
   pull(0, 0);
 }
 
@@ -122,37 +139,118 @@ const Pair* Locomotion::leapsAt() const {
 
 const List<Locomotion::Rung>& Locomotion::rungs() {
   For now{gaits(), blend, size(), paceOf(mannerOf(flex.rig.params))};
-  if (key == now) return ladder;
-  ladder.clear();
+  if (key == now) return steps;
+  steps.clear();
   for (const Str& name : now.gaits) {
     Str way = name;
     if (blend) for (const auto& g : GAITS_AT) if (g.name == name) way = g.way == anim::Way::walk ? "walk" : "run";  // (a leap is a way of running)
     const double v = speedOf(name);
-    ladder.push_back({name, way, v, v * CLIP_INFO().at(name).duration});
+    const anim::Going* g = GAIT().find(name);
+    steps.push_back({name, way, v, v * CLIP_INFO().at(name).duration, 0, 0, g ? half(g->down) : 0.25});
+  }
+  asides.clear();
+  for (const List<Str>& names : FACING_WAYS()) {
+    List<Rung>& aside = asides.emplace_back();
+    for (const Str& name : names) {
+      const anim::ClipInfo& info = CLIP_INFO().at(name);
+      const anim::Faced& faced = FACED().at(name);
+      const double v = speedOf(name);
+      aside.push_back({name, blend ? Str(aside.empty() ? "walk" : "run") : name, v, v * info.duration, *info.heading, faced.hips, half(faced.down)});
+    }
   }
   key = std::move(now);
-  return ladder;
+  return steps;
 }
-/** How far a stride goes, metres. */
-double Locomotion::length() {
-  double L = 0, sum = 0;
-  for (const Rung& r : rungs()) {
-    const double w = shareOf(r.name);
-    L += w * r.stride, sum += w;
+Locomotion::Between Locomotion::columns() {
+  const List<Rung>& all = rungs();
+  const double off = abs(way);
+  back = back ? off > FORTH : off > BACK;
+  const auto near = [&](double deg) {
+    const auto of = [](double heading, const List<Rung>& rungs) {
+      Column c{heading, {}};
+      for (const Rung& r : rungs) c.rungs.push_back(&r);
+      return c;
+    };
+    if (deg == 0) return of(0, all);
+    const double heading = deg == 180 || way > 0 ? deg : -deg;
+    for (const List<Rung>& aside : asides) if (aside[0].heading == heading) return of(heading, aside);
+    throw Refused("no gait goes that way");
+  };
+  if (off == 0) return {{near(0)}, 0};
+  const V2 ends = back ? V2{135, 180} : off < 45 ? V2{0, 45} : V2{45, 90};
+  const double t = clamp((off - ends[0]) / (ends[1] - ends[0]), 0, 1);
+  if (!blend) return {{near(t < 0.5 ? ends[0] : ends[1])}, 0};
+  if (t <= 0) return {{near(ends[0])}, 0};
+  if (t >= 1) return {{near(ends[1])}, 0};
+  return {{near(ends[0]), near(ends[1])}, t};
+}
+/** How far the legs of a gait are turned from the way they were drawn for, degrees: past the last way there is, there is no other to blend with. */
+double Locomotion::steers(double heading) const {
+  const double off = abs(way), s = way < 0 ? -1 : 1;
+  return !blend ? 0 : ways(heading) ? s * min(0, off - 135) : s * max(0, off - 90);
+}
+List<const Locomotion::Rung*> Locomotion::every() {
+  List<const Rung*> all;
+  for (const Rung& r : rungs()) all.push_back(&r);
+  for (const List<Rung>& aside : asides) for (const Rung& r : aside) all.push_back(&r);
+  return all;
+}
+/**
+ * Gaits that are down for longer and shorter are mixed foot on the ground with foot on the ground and flight with flight: each
+ * a little ahead of the stride or behind it. Straight ahead they go by the stride alone, and it comes in over the first degrees.
+ */
+Locomotion::Evens Locomotion::evens() {
+  const double on = blend ? min(1, abs(way) / 5) : 0;
+  double off = 0, sum = 0;
+  if (on != 0) for (const Rung* r : every()) {
+    const double w = shareOf(r->name);
+    off += w * r->off, sum += w;
   }
-  return (sum != 0 ? L / sum : 1) * stride * trim;
+  return {sum != 0 ? on : 0, sum != 0 ? off / sum : 0.25};
+}
+/** How far a stride goes, metres; `now`: at the rate it goes at this moment of it. */
+double Locomotion::length(bool now) {
+  const auto [on, off] = evens();
+  const bool down = mod(u, 0.5) < off;
+  double L = 0, sum = 0, hips = 0;
+  if (way == 0) {
+    for (const Rung& r : rungs()) {
+      const double w = shareOf(r.name);
+      L += w * r.stride, sum += w;
+    }
+  } else {
+    // (what is mixed is how the bones are turned: the hips come to lie between, and the strides are added up as they lie to them)
+    const auto all = every();
+    for (const Rung* r : all) {
+      const double w = shareOf(r->name);
+      hips += w * r->hips, sum += w;
+    }
+    hips = sum != 0 ? hips / sum : 0, sum = 0;
+    const double steer = flex.bearing().steer;
+    for (const Rung* r : all) {
+      const double w = shareOf(r->name);
+      // (of a gait that goes another way, as much as it goes this one)
+      if (w != 0) L += w * r->stride * cos((r->heading - r->hips + hips + steer - way) * DEG) * (now ? 1 + on * ((down ? r->off / off : (0.5 - r->off) / (0.5 - off)) - 1) : 1);
+      sum += w;
+    }
+  }
+  // (a stride is as long as this body's legs make it, which its height alone does not say; ahead it goes by that unless told to `fit`)
+  const double legs = lerp(1, (flex.rig.K * 1.75) / flex.rig.params.height, fit ? 1 : min(1, abs(way) / 5));
+  return (sum != 0 ? L / sum : 1) * legs * stride * trim;
 }
 
 /** The gait for a speed: how much of each clip, come to over `dt` seconds. `aim`: the speed it is on its way to. */
 void Locomotion::shares(double speed, double aim, double dt) {
-  const List<Rung>& all = rungs();
+  const auto [cols, t] = columns();
+  const List<const Rung*>& lead = cols[t < 0.5 ? 0 : 1].rungs;
   List<Str> kinds;
-  for (const Rung& r : all) if (!includes(kinds, r.kind)) kinds.push_back(r.kind);
-  const auto of = [&](const Str& kind) {
+  for (const Rung* r : lead) if (!includes(kinds, r->kind)) kinds.push_back(r->kind);
+  const auto among = [](const List<const Rung*>& rungs, const Str& kind) {
     List<const Rung*> out;
-    for (const Rung& r : all) if (r.kind == kind) out.push_back(&r);
+    for (const Rung* r : rungs) if (r->kind == kind) out.push_back(r);
     return out;
   };
+  const auto of = [&](const Str& kind) { return among(lead, kind); };
   // it walks or it runs: from one to the other quickly, and not back until the speed is clearly the other's
   size_t i = std::find(kinds.begin(), kinds.end(), kind) - kinds.begin();
   const bool settled = i < kinds.size();
@@ -161,25 +259,68 @@ void Locomotion::shares(double speed, double aim, double dt) {
   while (i + 1 < kinds.size() && aim > edge(i) * (settled ? 1.05 : 1)) i++;
   while (i > 0 && aim < edge(i - 1) * (settled ? 0.95 : 1)) i--;
   kind = kinds[i];
-  const auto set = of(kind);
-  size_t j = 0;
-  while (j + 2 < set.size() && speed > set[j + 1]->speed) j++;
-  const Rung *a = set[j], *b = set[j + 1 < set.size() ? j + 1 : set.size() - 1];
-  const double k = a == b ? 0 : clamp((speed - a->speed) / (b->speed - a->speed), 0, 1);
-  const bool now = share.empty() || dt == INF;
-  const double most = dt / CHANGE;
-  for (const Rung& r : all) {
-    const double to = (&r == a ? 1 - k : 0) + (&r == b && a != b ? k : 0), was = shareOf(r.name), w = now ? to : was + clamp(to - was, -most, most);
-    if (w > 1e-4) share[r.name] = w;
-    else std::erase_if(share, [&](const auto& e) { return e.first == r.name; });
+  // what goes each way at this speed: the two gaits next to it, the stride they make together and how the hips lie in it
+  struct Next { const Rung *a, *b; double k, heading, stride, hips; };
+  List<Next> next;
+  for (const Column& c : cols) {
+    const auto set = among(c.rungs, kind);
+    // (gaits of somebody's own that do not blend with these are gone in by themselves)
+    if (set.empty()) continue;
+    size_t j = 0;
+    while (j + 2 < set.size() && speed > set[j + 1]->speed) j++;
+    const Rung *a = set[j], *b = set[j + 1 < set.size() ? j + 1 : set.size() - 1];
+    const double k = a == b ? 0 : clamp((speed - a->speed) / (b->speed - a->speed), 0, 1);
+    next.push_back({a, b, k, abs(c.heading), lerp(a->stride, b->stride, k), abs(lerp(a->hips, b->hips, k)) * (ways(c.heading) ? -1 : 1)});
   }
+  // so much of the second way that the two together go the way asked
+  double part = 0;
+  if (next.size() > 1) {
+    const Next &m = next[0], &n = next[1];
+    const double x = (m.heading - m.hips) * DEG, y = (n.heading - n.hips) * DEG;
+    const auto goes = [&](double p) {
+      const double u = (1 - p) * m.stride, v = p * n.stride;
+      return lerp(m.hips, n.hips, p) + atan2(u * sin(x) + v * sin(y), u * cos(x) + v * cos(y)) / DEG;
+    };
+    double by = 0.5;
+    for (int i = 0; i < 12; i++, by /= 2) if (goes(part + by) < abs(way)) part += by;
+  }
+  const auto goal = [&](const Rung* r) {
+    for (size_t i = 0; i < next.size(); i++) {
+      const double p = i ? part : 1 - part;
+      if (r == next[i].b && next[i].a != next[i].b) return p * next[i].k;
+      if (r == next[i].a) return p * (1 - next[i].k);
+    }
+    return 0.0;
+  };
+  // from ahead to backwards the hips go right round and every step is another: in a run that is done in the air
+  const bool down = mod(u, 0.5) < (GAIT().at("Run").down + GAIT().at("Jog").down) / 2;
+  const auto headingOf = [](const Str& name) { return CLIP_INFO().at(name).heading.value_or(0); };
+  const bool turns = kind == "run" && std::any_of(share.begin(), share.end(), [&](const auto& e) { return ways(headingOf(e.first)) != back; });
+  const bool now = share.empty() || dt == INF;
+  const double most = turns ? (down ? 0 : dt / TURNED) : dt / CHANGE;
+  for (const Rung* r : every()) {
+    const double to = goal(r), was = shareOf(r->name), w = now ? to : was + clamp(to - was, -most, most);
+    if (w > 1e-4) share[r->name] = w;
+    else std::erase_if(share, [&](const auto& e) { return e.first == r->name; });
+  }
+  double steer = 0, sum = 0;
+  for (const auto& [name, w] : share) steer += w * steers(headingOf(name)), sum += w;
+  flex.bearing().steer = steer / sum;
 }
 /** What plays: the gait at its moment of the stride, and the jump over as much of it as it has. */
 void Locomotion::put(double over, double fade) {
   List<MixPart> parts;
   double sum = 0;
   for (const auto& [name, w] : share) sum += w;
-  if (over < 1) for (const auto& [name, w] : share) parts.push_back({.name = name, .weight = ((1 - over) * w) / sum, .time = u * CLIP_INFO().at(name).duration});
+  const auto [on, off] = evens();
+  const double v = mod(u, 0.5);
+  const auto all = on != 0 ? every() : List<const Rung*>();
+  const auto at = [&, on = on, off = off](const Str& name) {
+    if (on == 0) return u;
+    const double own = (*std::find_if(all.begin(), all.end(), [&](const Rung* r) { return r->name == name; }))->off;
+    return u + on * ((v < off ? (v * own) / off : own + ((v - off) * (0.5 - own)) / (0.5 - off)) - v);
+  };
+  if (over < 1) for (const auto& [name, w] : share) parts.push_back({.name = name, .weight = ((1 - over) * w) / sum, .time = at(name) * CLIP_INFO().at(name).duration});
   if (over > 0) for (MixPart& p : arcParts(over)) parts.push_back(std::move(p));
   lay(parts, fade);
 }
@@ -214,6 +355,8 @@ void Locomotion::start(const Str& name, const PlayOptions& opts) {
   clip = name;
   share.clear();
   kind.clear();
+  back = false;
+  flex.bearing().steer = 0;
 }
 
 /** The trunk's lean: how it speeds up, and how it turns. */
@@ -231,7 +374,8 @@ void Locomotion::feel(double dt, double was) {
   const double k = 1 - exp(-dt / 0.09), grip = airborne ? 0 : 1;
   pushed += (clamp((speed - was) / dt / K, -14, 10) * grip - pushed) * k;
   bank += (clamp((turn * speed) / GRAVITY / K, -0.5, 0.5) * grip - bank) * k;
-  pull(lean * pushed * (pushed > 0 ? 1.5 : 1), lean * bank * 26);
+  const double tip = lean * pushed * (pushed > 0 ? 1.5 : 1), a = way * DEG;
+  pull(way != 0 ? tip * cos(a) : tip, lean * bank * 26 + (way != 0 ? tip * sin(a) : 0));
 }
 
 double Locomotion::update(double dt, double want, bool now) {
@@ -294,7 +438,8 @@ void Locomotion::go(double dt, double want, bool now) {
   }
   const double top = most() * stride, up = accel * K * dt, down = brake * K * dt;
   want = min(want, top);
-  double next = now ? want : clamp(want, speed - down, speed + up);
+  double next = toward(want, up, down, now || !moving);
+  if (now) next = want;
   // (it comes to a stand out of a slow step, not out of a run)
   if (want < 0.14 * K && next < 0.45 * K && doing == Doing::gait) {
     start(idle, options(0.3));
@@ -305,20 +450,23 @@ void Locomotion::go(double dt, double want, bool now) {
   const bool first = !moving;
   shares(next / stride, max(want, next) / stride, first ? INF : dt);
   // (no gait is played slower than it can be watched: a run sets off at half a jog)
-  const List<Rung>& all = rungs();
-  const Rung& least = *std::find_if(all.begin(), all.end(), [&](const Rung& r) { return r.kind == kind; });
+  const auto [cols, t] = columns();
+  const Rung* slowest = nullptr;
+  for (const Column& c : cols) for (const Rung* r : c.rungs) if (!slowest && r->kind == kind) slowest = r;
+  const Rung& least = *slowest;
   next = max(next, (least.kind == "walk" ? 0.35 : 0.5) * least.speed * stride);
   speed = next;
   // the first step: the body is over one foot and the other is on its way past it, which is nearest to standing
   // (standing on the right leg, as Idle does, it is the left that goes first)
   if (first) {
     const anim::Going* g = GAIT().find(least.name);
-    u = g ? 0.5 + g->down * 0.5 : 0;
+    const anim::Faced* f = FACED().find(least.name);
+    u = g ? 0.5 + g->down * 0.5 : f ? 0.5 + f->down * 0.5 : 0;
   }
   // (told to jump, its steps up to the push are shorter and quicker: it is off the ground the sooner)
   if (told && !told->far) hurry = kind == "walk" ? HURRY : 0.85;
   else if (doing == Doing::gait || (arc && arc->since != 0)) hurry = min(1, hurry + dt / 0.2);
-  const double step = (next * dt) / length() / hurry;
+  const double step = (next * dt) / length(true) / hurry;
   if (told && doing == Doing::gait) {
     const Pair* pair = leapsAt();
     const double v = mod(u, 0.5);
@@ -331,6 +479,23 @@ void Locomotion::go(double dt, double want, bool now) {
   if (doing == Doing::leap) return strides(step, dt);
   u = mod(u + step, 1);
   put(0);
+}
+
+/** The speed a moment later, and the way with it: a body that is to go another way gets round as fast as it picks up speed and loses it. */
+double Locomotion::toward(double want, double up, double down, bool now) {
+  const double to = wrap(heading), a = (to - way) * DEG;
+  if (a == 0 || now) {
+    way = to;
+    return clamp(want, speed - down, speed + up);
+  }
+  double ahead = want * cos(a) - speed, aside = want * sin(a);
+  const double l = hyp(ahead, aside), k = min(1, (ahead < 0 ? down : up) / max(l, 1e-9));
+  ahead = speed + ahead * k, aside *= k;
+  const double next = hyp(ahead, aside);
+  // (one that turns back on itself is at a stand for a moment, and sets off the other way)
+  if (want > 0 && (k == 1 || (ahead < 0.5 * size() && cos(a) < 0.3))) way = to;
+  else way = wrap(way + atan2(aside, ahead) / DEG);
+  return next;
 }
 
 /** A jump `height` metres high or `far` metres long, out of the clips that are drawn for it. */

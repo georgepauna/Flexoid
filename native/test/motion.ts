@@ -113,12 +113,15 @@ function weighed(to: Notes, who: Who, n: ClipName): void {
   to.say('faults', weightFaults(f, n));
 }
 const GOING: Record<string, LocomotionOptions> = { plain: {}, sprint: { top: 'sprint' }, far: { blend: false, lean: 0 }, own: { gaits: ['Sneak', 'Limp', 'Jog'], idle: 'Crouch', accel: Infinity } };
-function going(to: Notes, who: Who, opts: LocomotionOptions): void {
+/** And going any way, facing ahead. */
+const ROUND: typeof GOING = { round: { top: 'sprint', fit: true }, roundFar: { blend: false }, roundOwn: { gaits: ['Sneak', 'Limp', 'Jog'] } };
+function going(to: Notes, who: Who, opts: LocomotionOptions, round = false): void {
   const f = new Flexoid(PEOPLE[who], { faceResolution: 64 }), go = new Locomotion(f, opts), up = new Vector3(0, 1, 0);
   to.say('gaits', go.walk, go.most, go.gaits.map((g) => [g, go.speedOf(g)]));
   let want = 0, log = new Log();
   for (let i = 0; i < 1500; i++) {
     if (i % 90 === 20) want = [1.2, 3, 0, 5, 9, 2, 0.7, 7, 0, 1.9, 4][Math.floor(i / 90) % 11];
+    if (round && i % 70 === 10) go.heading = [0, 45, 80, -30, 100, 170, -100, -60, 135, 106, -180, 270, 97][Math.floor(i / 70) % 13];
     if (i === 100 || i === 420) go.jump();
     if (i === 220) go.jump(1.1);
     if (i === 330) go.jump(0.05);
@@ -133,6 +136,7 @@ function going(to: Notes, who: Who, opts: LocomotionOptions): void {
     const at = go.leapIn(), v = go.update(1 / 50, want, i > 1300);
     f.update(1 / 50);
     const p = f.bearing.pull;
+    if (round) log.add(go.way, f.bearing.steer);
     log.add(v, go.clip ?? 'none', go.airborne, go.flight, go.rise, go.busy, p.ahead, p.aside, at ? [at.to, at.step, at.air, at.most] : 'none');
     if (i % 5 === 0) log.add(f.bones.Hips.position, (['Hips', 'LeftUpperLeg', 'RightLowerLeg', 'Chest', 'LeftUpperArm', 'RightHand', 'Head'] as const).map((n) => f.bones[n].quaternion));
     if (i % 50 === 49) to.say(`${i + 1}`, log), (log = new Log());
@@ -300,6 +304,7 @@ area('motion', (): Job[] => [
   ...(Object.keys(PEOPLE) as Who[]).flatMap((who) => [
     ...WEIGHED.map((n): Job => [`weight ${who} ${n}`, (to) => weighed(to, who, n)]),
     ...Object.entries(GOING).map(([kind, opts]): Job => [`going ${who} ${kind}`, (to) => going(to, who, opts)]),
+    ...Object.entries(ROUND).map(([kind, opts]): Job => [`going ${who} ${kind}`, (to) => going(to, who, opts, true)]),
   ]),
   ['speech', speech],
   ...FACE_NAMES.map((n): Job => [`expression ${n}`, (to) => worn(to, n)]),

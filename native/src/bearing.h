@@ -72,6 +72,11 @@ class Bearing {
   Side side = Side::L;
   /** What its own going asks of the trunk, degrees: forward to speed up and back to slow down (`ahead`), into a turn (`aside`, to its left). `Locomotion` sets it. */
   struct { double ahead = 0, aside = 0; } pull;
+  /**
+   * How far the legs go another way than the clip has them, degrees to the left: half of it in the hips, half in the hip joints, and
+   * the back turned that much less. `Locomotion` sets it, for a way it has no gait for.
+   */
+  double steer = 0;
   /** Off, nothing is laid on the body and what was is taken off. */
   bool on = true;
   /** The posture as it is on the body now, degrees. */
@@ -93,6 +98,10 @@ class Bearing {
   // what is laid on a bone there (a head turned to someone) sits on top of this and comes off by itself
   struct Kept { Quat clip, ours; };
   std::array<Opt<Kept>, 8> mine;
+  /** Hips and the two upper legs (left, right), or none of them: what `steer` turns, and whether it did. */
+  std::array<Joint*, 3> legs{};
+  std::array<Opt<Kept>, 3> going;
+  bool steered = false;
   Eight at{}, vel{}, goal{}, out{};
   double t = 0;
   Opt<FaceName> of;
@@ -100,6 +109,8 @@ class Bearing {
   struct { Motion kind = Motion::none; double w = 0; } move;
   bool laid = false;
   void back(int i);
+  void backLeg(int i);
+  void unsteer();
   void lay(const Eight& p);
 };
 

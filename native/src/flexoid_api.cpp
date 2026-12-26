@@ -4,11 +4,13 @@
 
 #include "Flexoid.h"
 #include "anim/clips.h"
+#include "anim/facing.h"
 #include "cord.h"
 #include "expression.h"
 #include "game/pack.h"
 #include "game/props.h"
 #include "json.h"
+#include "locomotion.h"
 #include "presets.h"
 #include "random.h"
 #include "reach.h"
@@ -302,6 +304,13 @@ fx::Hand handOf(const std::string& hand) {
   if (hand != "L" && hand != "R") throw Refused("a hand is \"L\" or \"R\", not \"" + hand + "\"");
   return hand == "L" ? fx::Hand::L : fx::Hand::R;
 }
+/** The clip somebody who goes about stands in, and what their fastest is. */
+Str idleOf(const Going& how) {
+  const Str idle = how.idle.value_or("Idle");
+  known(idle);
+  return idle;
+}
+fx::Top topOf(const Going& how) { return how.leaps.value_or(false) ? fx::Top::leaps : fx::Top::sprint; }
 /** Refuses what is no part of the body for a gesture. */
 void partly(const std::string& part) {
   if (!fx::includes(std::array<std::string_view, 5>{"L", "R", "both", "head", "upper"}, part)) throw Refused("a gesture takes \"L\", \"R\", \"both\", \"head\" or \"upper\" of the body, not \"" + part + "\"");
@@ -377,8 +386,21 @@ Answer<Props> makeProps(const std::vector<Prop>& of, const Making& how) {
   return asked([&] { return propsMade(of, how); });
 }
 
+Answer<std::vector<std::string>> gaits(const Going& how) {
+  return asked([&] {
+    std::vector<std::string> all{idleOf(how)};
+    for (const Str& name : fx::Locomotion::ladder(topOf(how))) all.push_back(name);
+    for (const auto& names : fx::anim::FACING_WAYS()) all.insert(all.end(), names.begin(), names.end());
+    return all;
+  });
+}
+
 struct Figure::Inside {
   std::unique_ptr<fx::Flexoid> who;
+  /** Its legs, from the first time it goes about; whether it does so now, and what was asked of it. */
+  std::unique_ptr<fx::Locomotion> legs;
+  bool goes = false, now = false;
+  double want = 0;
   /** The mesh its face is moved by, where it moves. */
   std::shared_ptr<fx::Mesh> head;
   /** What was passed since the last `update`. */
@@ -485,6 +507,10 @@ struct Figure::Inside {
       return !o;
     });
   }
+  /** It goes about no longer: a clip is played. */
+  void stand() {
+    if (std::exchange(goes, false)) legs->reset();
+  }
   /** What the clip and the gestures take up or leave is in the hand or stands, as they have it now. */
   void go() {
     if (acts.empty()) return;
@@ -557,6 +583,7 @@ Answer<double> Figure::play(const std::string& clip, const Playing& how) const {
     const auto wants = in.wanted(how);
     fx::PlayOptions o;
     o.fade = how.fade, o.loop = how.loop, o.speed = how.speed, o.at = how.at.value_or(0), o.mirror = how.mirror;
+    in.stand();
     const double duration = in.who->play(clip, o)->getClip()->duration;
     in.act(nullptr, clip, wants, how.mirror);
     return duration;
@@ -573,6 +600,29 @@ Answer<bool> Figure::gesture(const std::string& clip, const Gesturing& how) cons
     in.act(in.who->gesture(clip, o), clip, wants, how.mirror);
   });
 }
+Answer<bool> Figure::go(double speed, double heading, const Going& how) const {
+  return asked([&] {
+    Inside& in = inside();
+    if (!(speed >= 0 && std::isfinite(speed) && std::isfinite(heading))) throw Refused("it goes at a speed of 0 or more, one way or another");
+    const Str idle = idleOf(how);
+    if (!in.legs || in.legs->idle != idle) {
+      in.stand();
+      fx::LocomotionOptions o;
+      o.idle = idle, o.fit = true;
+      in.legs = std::make_unique<fx::Locomotion>(*in.who, o);
+    }
+    in.legs->top = topOf(how), in.legs->heading = heading, in.want = speed, in.now = how.now.value_or(false);
+    if (std::exchange(in.goes, true)) return;
+    in.legs->reset();
+    in.act(nullptr, idle, {}, {});
+  });
+}
+Answer<Gone> Figure::going() const {
+  return asked([&] {
+    const Inside& in = inside();
+    return in.goes ? Gone{in.legs->speed, in.legs->way} : Gone{};
+  });
+}
 Answer<bool> Figure::letGo(const std::string& part) const {
   return asked([&] {
     if (!part.empty()) partly(part);
@@ -584,6 +634,7 @@ Answer<bool> Figure::letGo(const std::string& part) const {
 Answer<bool> Figure::stop() const {
   return asked([&] {
     Inside& in = inside();
+    in.stand();
     in.who->stop();
     in.over(std::exchange(in.acts, {}));
   });
@@ -691,6 +742,7 @@ Answer<std::vector<Mark>> Figure::update(double dt) const {
   return asked([&] {
     Inside& in = inside();
     in.passed.clear();
+    if (in.goes) in.legs->update(dt, in.want, in.now);
     in.who->update(dt);
     in.go();
     return std::exchange(in.passed, {});
@@ -759,6 +811,8 @@ template <> constexpr auto FIELDS<ClipOther> = std::tuple(field("clip", &ClipOth
 template <> constexpr auto FIELDS<ClipOf> = std::tuple(field("name", &ClipOf::name), field("group", &ClipOf::group), field("label", &ClipOf::label), field("seconds", &ClipOf::seconds), field("loop", &ClipOf::loop), field("speed", &ClipOf::speed), field("heading", &ClipOf::heading), field("travels", &ClipOf::travels), field("turn", &ClipOf::turn), field("marks", &ClipOf::marks), field("from", &ClipOf::from), field("into", &ClipOf::into), field("holds", &ClipOf::holds), field("ends", &ClipOf::ends), field("loopFrom", &ClipOf::loopFrom), field("loopTo", &ClipOf::loopTo), field("with", &ClipOf::with), field("gesture", &ClipOf::gesture), field("hands", &ClipOf::hands), field("props", &ClipOf::props));
 template <> constexpr auto FIELDS<Playing> = std::tuple(field("fade", &Playing::fade), field("loop", &Playing::loop), field("speed", &Playing::speed), field("at", &Playing::at), field("mirror", &Playing::mirror), field("props", &Playing::props), field("prefer", &Playing::prefer, true));
 template <> constexpr auto FIELDS<Gesturing> = std::tuple(field("fade", &Gesturing::fade), field("loop", &Gesturing::loop), field("speed", &Gesturing::speed), field("part", &Gesturing::part), field("hold", &Gesturing::hold), field("mirror", &Gesturing::mirror), field("props", &Gesturing::props), field("prefer", &Gesturing::prefer, true));
+template <> constexpr auto FIELDS<Going> = std::tuple(field("idle", &Going::idle), field("leaps", &Going::leaps), field("now", &Going::now));
+template <> constexpr auto FIELDS<Gone> = std::tuple(field("speed", &Gone::speed), field("heading", &Gone::heading));
 template <> constexpr auto FIELDS<Mark> = std::tuple(field("kind", &Mark::kind), field("bone", &Mark::bone), field("clip", &Mark::clip), field("at", &Mark::at));
 template <> constexpr auto FIELDS<Placed> = std::tuple(field("id", &Placed::id), field("shown", &Placed::shown), field("at", &Placed::at), field("shapes", &Placed::shapes, true));
 template <> constexpr auto FIELDS<Props> = std::tuple(field("levels", &Props::levels), field("lying", &Props::lying), field("kept", &Props::kept));
@@ -844,6 +898,8 @@ std::string json(const Prop& o) { return fx::stringify(o); }
 std::string json(const Props& o) { return fx::stringify(o); }
 std::string json(const Playing& o) { return fx::stringify(o); }
 std::string json(const Gesturing& o) { return fx::stringify(o); }
+std::string json(const Going& o) { return fx::stringify(o); }
+std::string json(const Gone& o) { return fx::stringify(o); }
 std::string json(const Mark& o) { return fx::stringify(o); }
 std::string json(const Placed& o) { return fx::stringify(o); }
 std::string json(const Pose& o) { return fx::stringify(o); }

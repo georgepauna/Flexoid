@@ -361,6 +361,25 @@ struct Gesturing {
   std::vector<std::string> prefer;
 };
 
+/** How it is to go about on foot (`Figure::go`). */
+struct Going {
+  /** The clip it stands in where it does not go: "Idle", unless given. */
+  std::optional<std::string> idle;
+  /** Past a fast run every step becomes a longer leap, four metres and more; else the fastest is a sprint. Straight ahead alone. */
+  std::optional<bool> leaps;
+  /** It is moved by the game, at this very speed and this very way, and only the legs are to go with it: else it picks speed up and loses it as a body does. */
+  std::optional<bool> now;
+};
+/** Over the ground, for whoever moves a figure. */
+struct Gone {
+  /** Metres a second. */
+  double speed = 0;
+  /** Which way: degrees to the left of the way it faces. */
+  double heading = 0;
+};
+/** The clips `Figure::go` makes its steps of, and the one it stands in: what `Making::clips` is to have for somebody who goes about, so that none has to be baked when it is wanted. */
+Answer<std::vector<std::string>> gaits(const Going& how = {});
+
 /** A moment that was passed: a foot that comes down ("step"), a blow that lands. */
 struct Mark {
   std::string kind;
@@ -414,6 +433,20 @@ class Figure {
   Answer<double> play(const std::string& clip, const Playing& how = {}) const;
   /** Lay a clip's arms over what plays: a wave while it walks. */
   Answer<bool> gesture(const std::string& clip, const Gesturing& how = {}) const;
+  /**
+   * Go on foot, at so many metres a second (0: stand) and any way: `heading` is in degrees to the left of the way it faces, 90 to
+   * its left, 180 or -180 straight back, and its chest and its head stay on what is before it. The steps are made for that
+   * speed and that way out of the gaits (`gaits`) that lie next to them. Call it when either changes, or every frame; it goes
+   * on until a clip is played, and begins again after that with the next call. `pace` and `pause` are for clips, not for this.
+   *
+   *     figure.go(3, 90);
+   *     // each frame
+   *     figure.update(dt);
+   *     const Gone at = *figure.going();   // it gets round and up to speed as fast as a body does: move it at this
+   */
+  Answer<bool> go(double speed, double heading = 0, const Going& how = {}) const;
+  /** The speed and the way its feet are drawn for since the last `update`: what a game moves it by, for as long as that update was. */
+  Answer<Gone> going() const;
   /** Let the gestures go: all of them, or those that have something of a part of the body (`Gesturing::part`). */
   Answer<bool> letGo(const std::string& part = "") const;
   /** Everything stops, and it stands as it was made. */
@@ -506,6 +539,8 @@ std::string json(const Prop& o);
 std::string json(const Props& o);
 std::string json(const Playing& o);
 std::string json(const Gesturing& o);
+std::string json(const Going& o);
+std::string json(const Gone& o);
 std::string json(const Mark& o);
 std::string json(const Placed& o);
 std::string json(const Pose& o);

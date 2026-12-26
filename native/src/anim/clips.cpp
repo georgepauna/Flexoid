@@ -15,6 +15,7 @@
 #include "company.h"
 #include "downed.h"
 #include "face.h"
+#include "facing.h"
 #include "fallen.h"
 #include "going.h"
 #include "greetings.h"
@@ -689,6 +690,7 @@ Named<List<List<ClipMark>>> marked() {
   const auto steps = [&](double t) { return List<ClipMark>{{t, "step", LeftFoot}, {t, "step", RightFoot}}; };
   Named<List<List<ClipMark>>> all;
   for (const Str& n : GAIT_NAMES()) all[n] = {stepL(0), stepR(GAIT().at(n).time / 2)};
+  for (const auto& [name, def] : FACING()) all[name] = {stepL(0), stepR(def.duration / 2)};
   for (const Leapable& l : LEAPS()) all[l.name] = {stepL(0), leap(l.leap.leap), land(l.leap.land)};
   return all.take({
     {"Sneak", {stepL(0), stepR(0.75)}},
@@ -978,7 +980,7 @@ Named<ClipDef> filed() {
   all.take({{"Wave", wave()}, {"Dance", dance()}, {"Sit", sit()}, {"Attack", attack()}});
   all["Cheer"] = cheer();
   all["Bow"] = bow();
-  for (const auto table : {GAITS, AFOOT, STORY, MOVES, SOCIAL, CHORES, COMBAT, WEAPONS, STRIKES, SKIRMISH, DODGES, HURT, FALLEN, HANDLE, POCKETS, VIEW, SOLDIER, DOWNED, ROPED, WORKED_CLIPS, AFIELD, COMPANY_CLIPS, HEARTH_CLIPS, TRADE_CLIPS, RITE_CLIPS, ARTS_CLIPS, ALOFT_CLIPS, GREETING_CLIPS, PASTIME_CLIPS}) all.take(table());
+  for (const auto table : {GAITS, AFOOT, FACING, STORY, MOVES, SOCIAL, CHORES, COMBAT, WEAPONS, STRIKES, SKIRMISH, DODGES, HURT, FALLEN, HANDLE, POCKETS, VIEW, SOLDIER, DOWNED, ROPED, WORKED_CLIPS, AFIELD, COMPANY_CLIPS, HEARTH_CLIPS, TRADE_CLIPS, RITE_CLIPS, ARTS_CLIPS, ALOFT_CLIPS, GREETING_CLIPS, PASTIME_CLIPS}) all.take(table());
 
   each(held(), [](ClipDef& d, const HandUses& hands) { d.hands = hands; });
   each(workplaces(), [](ClipDef& d, const List<ClipPlace>& world) { d.world = world; });

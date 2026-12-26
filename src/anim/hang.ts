@@ -14,6 +14,8 @@ export const RATE = 60;
 
 /** The fastest anything turns on what it hangs from, radians a second: in a somersault a weight is thrown round, not from one side to the other. */
 const QUICK = 26;
+/** What is closer than this to how it hung a round ago has come round with its loop: the cosine of half of 12 degrees. */
+const ROUND = Math.cos(6 * DEG);
 
 /** The parts of the body something hangs from. */
 export const ON = ['Chest', 'Head', 'Hips'] as const;
@@ -47,6 +49,8 @@ interface Weight {
   /** What hair has of a stiffness of its own, towards its rest: 1/s². */
   stiff: number;
   damp: number;
+  /** What a loop takes out of its swing besides (1/s), where it would not come round (`Swing.calm`). */
+  slow?: number;
   air: number;
   most: number;
   /** Which way is off the body, and how much of the string has to lie that way: a wall it does not go behind. */
@@ -152,6 +156,7 @@ export class Swing {
       this.root(i, s);
       this.p[i].copy(at).addScaledVector(d.copy(w.rest).applyQuaternion(qw), w.long);
       this.v[i].set(0, 0, 0);
+      w.slow = 0;
       this.q[HANG_BONES.indexOf(w.bone)].identity();
     });
   }
@@ -161,6 +166,17 @@ export class Swing {
     if (want?.has('PendantTip')) want.add('Pendant');
     if (want?.has('TailTip')) want.add('Tail');
     this.weights.forEach((w) => (w.still = !!want && !want.has(w.bone)));
+  }
+  /** Holds back what does not hang as it did a round of a loop ago (`was`, in the order of `HANG_BONES`), each time more; tells whether anything had to be. */
+  calm(was: Quaternion[]): boolean {
+    let any = false;
+    for (const w of this.weights) {
+      const i = HANG_BONES.indexOf(w.bone);
+      if (Math.abs(this.q[i].dot(was[i])) >= ROUND) continue;
+      w.slow = w.slow ? w.slow * 2 : 6;
+      any = true;
+    }
+    return any;
   }
   /** Take everything along by as much as the character was moved. */
   shift(by: Vector3): void {
@@ -189,7 +205,7 @@ export class Swing {
       this.root(i, s);
       was.copy(p);
       // the air holds it, its string's own stiffness and what it rubs on take the swing out of it
-      const k = Math.exp(-(w.damp + (this.touch[i] ? 14 : 0)) * h), u = w.air * h;
+      const k = Math.exp(-(w.damp + (w.slow ?? 0) + (this.touch[i] ? 14 : 0)) * h), u = w.air * h;
       vel.multiplyScalar(k).addScaledVector(air, u);
       vel.y -= G * h;
       if (w.stiff) vel.addScaledVector(v.copy(w.rest).applyQuaternion(qw).multiplyScalar(w.long).add(at).sub(p), w.stiff * h);
@@ -331,12 +347,16 @@ export function swingAll(frames: Frame[], rig: Rig, dt: number, loop: boolean, s
   for (let i = 0; i < 70; i++) swing.step(h * 1.2, stands[0], travels === undefined ? air : still, ground);
   const rounds = loop ? Math.max(1, Math.ceil(3 / ((n - 1) * dt))) : 0;
   const keep = (f: Frame) => HANG_BONES.forEach((b, i) => (f.q[BONE_INDEX[b]] = swing.q[i].clone()));
-  for (let r = 0; r <= rounds; r++) {
-    if (r === rounds) keep(frames[0]);
-    for (let f = 1; f < n; f++) {
-      for (let k = 1; k <= sub; k++) swing.step(h, between(stands[f - 1], stands[f], k / sub), travels === undefined || (f - 1) * dt + k * h <= travels ? air : still, ground);
-      if (r === rounds) keep(frames[f]);
+  // (some never do: thrown to one side on one round and to the other on the next. Those are held back until they come round)
+  for (let tries = 0; tries < 6; tries++) {
+    for (let r = 0; r <= rounds; r++) {
+      if (r === rounds) keep(frames[0]);
+      for (let f = 1; f < n; f++) {
+        for (let k = 1; k <= sub; k++) swing.step(h, between(stands[f - 1], stands[f], k / sub), travels === undefined || (f - 1) * dt + k * h <= travels ? air : still, ground);
+        if (r === rounds) keep(frames[f]);
+      }
     }
+    if (!loop || !swing.calm(HANG_BONES.map((b) => frames[0].q[BONE_INDEX[b]]))) break;
   }
   if (loop) HANG_BONES.forEach((b) => (frames[n - 1].q[BONE_INDEX[b]] = frames[0].q[BONE_INDEX[b]].clone()));
 }

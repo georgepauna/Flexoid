@@ -212,6 +212,14 @@ const back = (bone: Bone): void => {
 };
 const X = new Vector3(), Y = new Vector3(), Z = new Vector3(), q = new Quaternion(), r = new Quaternion(), hung = new Quaternion(), s1 = new Quaternion(), s2 = new Quaternion();
 const was = TRUNK.map(() => new Quaternion());
+const GOES = ['Hips', 'LeftUpperLeg', 'RightUpperLeg'] as const;
+const wasGoing = GOES.map(() => new Quaternion());
+const made = (bone: Bone, clip: Quaternion): void => {
+  const k = mine.get(bone) ?? { clip: new Quaternion(), ours: new Quaternion() };
+  k.clip.copy(clip);
+  k.ours.copy(bone.quaternion);
+  mine.set(bone, k);
+};
 // a turn in the body's own frame: so far about its up (to the left), so far over to its left, so far down in front
 const turned = (yaw: number, aside: number, down: number): Quaternion => q.setFromAxisAngle(Y, yaw * DEG).multiply(r.setFromAxisAngle(Z, -aside * DEG)).multiply(r.setFromAxisAngle(X, down * DEG));
 /** Two bones that make one joint, both turned here: brought back into what the joint does. */
@@ -242,12 +250,19 @@ export class Bearing {
   side: 'L' | 'R' = 'L';
   /** What its own going asks of the trunk, degrees: forward to speed up and back to slow down (`ahead`), into a turn (`aside`, to its left). `Locomotion` sets it. */
   readonly pull = { ahead: 0, aside: 0 };
+  /**
+   * How far the legs go another way than the clip has them, degrees to the left: half of it in the hips, half in the hip joints, and
+   * the back turned that much less. `Locomotion` sets it, for a way it has no gait for.
+   */
+  steer = 0;
   /** Off, nothing is laid on the body and what was is taken off. */
   on = true;
   /** The posture as it is on the body now, degrees. */
   readonly shown: Record<(typeof POSTURE)[number], number> = Object.fromEntries(POSTURE.map((n) => [n, 0])) as Record<(typeof POSTURE)[number], number>;
 
   private bones: Bone[] | null = null;
+  private legs: Bone[] | null = null;
+  private steered = false;
   private at = new Float32Array(N);
   private vel = new Float32Array(N);
   private goal = new Float32Array(N);
@@ -266,10 +281,12 @@ export class Bearing {
 
   /** Find the bones again: after the character was rebuilt, or the loaded tree changed. */
   refresh(): void {
-    const found: Partial<Record<(typeof TRUNK)[number], Bone>> = {};
+    const found: Partial<Record<string, Bone>> = {}, names: readonly string[] = [...TRUNK, ...GOES];
     this.root.traverse((o) => {
-      if ((o as Bone).isBone && (TRUNK as readonly string[]).includes(o.name)) found[o.name as (typeof TRUNK)[number]] ??= o as Bone;
+      if ((o as Bone).isBone && names.includes(o.name)) found[o.name] ??= o as Bone;
     });
+    this.legs = GOES.every((n) => found[n]) ? GOES.map((n) => found[n]!) : null;
+    this.steered = false;
     this.bones = TRUNK.every((n) => found[n]) ? TRUNK.map((n) => found[n]!) : null;
     this.laid = false;
   }
@@ -289,7 +306,7 @@ export class Bearing {
     this.t += dt;
     const own: Posture = this.on && this.as ? BEARINGS[this.as] : {}, lent: Posture = row ? BEARINGS[row.as] : {};
     const { ahead, aside } = this.pull, on = this.on ? 1 : 0, s = this.side === 'R' ? -1 : 1;
-    let any = 0;
+    let any = Math.abs(this.steer) * on;
     for (let k = 0; k < N; k++) {
       // (the head stays level over a trunk that leans to go)
       const going = k === LEAN ? ahead : k === NOD ? -0.7 * ahead : k === SWAY ? s * aside : k === TILT ? -0.6 * s * aside : 0;
@@ -316,12 +333,17 @@ export class Bearing {
     if (any < 1e-4) {
       // nothing asked and nothing left of it: the bones are the clip's again
       if (this.laid) for (const bone of this.bones) back(bone), mine.delete(bone);
+      this.unsteer();
       this.laid = false;
       return;
     }
     this.lay(this.out);
   }
 
+  private unsteer(): void {
+    if (this.steered) for (const bone of this.legs!) back(bone), mine.delete(bone);
+    this.steered = false;
+  }
   private lay(p: Float32Array): void {
     const bones = this.bones!, [spine, chest, neck, head] = bones, e = this.root.matrixWorld.elements, s = this.side === 'R' ? -1 : 1;
     for (const bone of bones) back(bone);
@@ -329,6 +351,18 @@ export class Bearing {
     X.set(e[0], e[1], e[2]).normalize();
     Y.set(e[4], e[5], e[6]).normalize();
     Z.set(e[8], e[9], e[10]).normalize();
+    // the legs another way than the clip has them, under a back that stays as it is
+    const steer = this.on && this.legs ? this.steer : 0;
+    if (steer) {
+      const [hips, ...thighs] = this.legs!;
+      for (const bone of this.legs!) back(bone);
+      this.legs!.forEach((bone, i) => wasGoing[i].copy(bone.quaternion));
+      turnBone(hips, q.setFromAxisAngle(Y, 0.5 * steer * DEG));
+      turnBone(spine, q.setFromAxisAngle(Y, -0.5 * steer * DEG));
+      for (const bone of thighs) turnBone(bone, q.setFromAxisAngle(Y, 0.5 * steer * DEG)), bone.updateWorldMatrix(false, true);
+      this.legs!.forEach((bone, i) => made(bone, wasGoing[i]));
+      this.steered = true;
+    } else this.unsteer();
     // the trunk: the waist takes a little less of it than the chest
     spine.parent!.updateWorldMatrix(true, false);
     spine.updateWorldMatrix(false, true);
@@ -349,12 +383,7 @@ export class Bearing {
     turnBone(neck, turned(0.4 * s * p[TURN], 0.4 * s * p[TILT], 0.4 * p[NOD]));
     turnBone(head, turned(0.6 * s * p[TURN], 0.6 * s * p[TILT], 0.6 * p[NOD]));
     held(neck, head, clampNeck);
-    bones.forEach((bone, i) => {
-      const k = mine.get(bone) ?? { clip: new Quaternion(), ours: new Quaternion() };
-      k.clip.copy(was[i]);
-      k.ours.copy(bone.quaternion);
-      mine.set(bone, k);
-    });
+    bones.forEach((bone, i) => made(bone, was[i]));
     this.laid = true;
   }
 }

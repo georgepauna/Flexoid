@@ -15,6 +15,7 @@ import type { PropId } from '../props';
 import { pulse, STORY, swung, weigh } from './story';
 import { breath, looks, lookWith, shifts, shiftWith } from './living';
 import { AFOOT } from './afoot';
+import { FACING } from './facing';
 import { blow, strikes, WEAPONS } from './weapons';
 import { DODGES, DODGE_MARKS } from './dodges';
 import { FALLEN, FALLEN_MARKS } from './fallen';
@@ -345,11 +346,11 @@ const BASICS: Record<string, ClipDef> = {
   },
 };
 
-const DEFS: Record<string, ClipDef> = { ...BASICS, ...GAITS, ...AFOOT, ...STORY, ...MOVES, ...SOCIAL, ...CHORES, ...COMBAT, ...WEAPONS, ...STRIKES, ...SKIRMISH, ...DODGES, ...HURT, ...FALLEN, ...HANDLE, ...POCKETS, ...VIEW, ...SOLDIER, ...DOWNED, ...ROPED, ...WORKED_CLIPS, ...AFIELD, ...COMPANY_CLIPS, ...HEARTH_CLIPS, ...TRADE_CLIPS, ...RITE_CLIPS, ...ARTS_CLIPS, ...ALOFT_CLIPS, ...GREETING_CLIPS, ...PASTIME_CLIPS };
+const DEFS: Record<string, ClipDef> = { ...BASICS, ...GAITS, ...AFOOT, ...FACING, ...STORY, ...MOVES, ...SOCIAL, ...CHORES, ...COMBAT, ...WEAPONS, ...STRIKES, ...SKIRMISH, ...DODGES, ...HURT, ...FALLEN, ...HANDLE, ...POCKETS, ...VIEW, ...SOLDIER, ...DOWNED, ...ROPED, ...WORKED_CLIPS, ...AFIELD, ...COMPANY_CLIPS, ...HEARTH_CLIPS, ...TRADE_CLIPS, ...RITE_CLIPS, ...ARTS_CLIPS, ...ALOFT_CLIPS, ...GREETING_CLIPS, ...PASTIME_CLIPS };
 
 export type ClipName =
   | 'TPose' | 'Idle' | 'Sit' | 'Crouch' | 'Kneel' | 'KneelBoth' | 'Squat' | 'SitKnees' | 'SitFloorCross' | 'Faint' | 'Hide' | 'Wake' | 'SearchBody' | 'Cuff' | 'Cuffed' | 'Drag' | 'TieBoot' | 'KickBall' | 'Wash' | 'Sleep' | 'Lie' | 'SitGround' | 'Lean' | 'ArmsCrossed' | 'HandsOnHips' | 'Wait' | 'CheckWatch' | 'Stretch' | 'Meditate' | 'Stand' | 'StandEasy' | 'HandsClasped' | 'AtEase' | 'Captive' | 'SitDown' | 'StandUp'
-  | 'Amble' | 'Saunter' | 'Walk' | 'Stride' | 'Jog' | 'Run' | 'Dash' | 'Sprint' | 'Bounding' | 'Soaring' | 'Sneak' | 'Push' | 'Carry' | 'WalkBack' | 'StrafeLeft' | 'StrafeRight' | 'TurnLeft' | 'TurnRight' | 'Limp' | 'Pull' | 'Shamble' | 'March' | 'Barrow' | 'Wade' | 'Balance' | 'Stroll' | 'Wounded' | 'Skip' | 'Drunk'
+  | 'Amble' | 'Saunter' | 'Walk' | 'Stride' | 'Jog' | 'Run' | 'Dash' | 'Sprint' | 'Bounding' | 'Soaring' | 'Sneak' | 'Push' | 'Carry' | 'WalkBack' | 'StrafeLeft' | 'StrafeRight' | 'PaceAheadLeft' | 'PaceAheadRight' | 'PaceLeft' | 'PaceRight' | 'PaceBackLeft' | 'PaceBackRight' | 'PaceBack' | 'JogAheadLeft' | 'JogAheadRight' | 'JogLeft' | 'JogRight' | 'JogBackLeft' | 'JogBackRight' | 'JogBack' | 'RunAheadLeft' | 'RunAheadRight' | 'RunLeft' | 'RunRight' | 'RunBackLeft' | 'RunBackRight' | 'RunBack' | 'TurnLeft' | 'TurnRight' | 'Limp' | 'Pull' | 'Shamble' | 'March' | 'Barrow' | 'Wade' | 'Balance' | 'Stroll' | 'Wounded' | 'Skip' | 'Drunk'
   | 'Jump' | 'JumpHigh' | 'Hop' | 'HopHigh' | 'Leap' | 'LeapHigh' | 'Bound' | 'BoundHigh' | 'Soar' | 'SoarHigh' | 'Climb' | 'Fall' | 'Dodge' | 'DodgeBack' | 'DodgeLeft' | 'DodgeRight' | 'DodgeBackLeft' | 'DodgeBackRight' | 'DodgeAheadLeft' | 'DodgeAheadRight' | 'DodgeRoll' | 'Land' | 'Roll' | 'Slide' | 'Crawl' | 'Swim' | 'Tread' | 'Hang' | 'Mantle' | 'ClimbUp' | 'Vault' | 'Flip' | 'Fly'
   | 'Wave' | 'Bow' | 'Talk' | 'TalkLow' | 'TalkClasped' | 'Listen' | 'Nod' | 'ShakeHead' | 'Shrug' | 'Point' | 'Clap' | 'Salute' | 'ThumbsUp' | 'Beckon' | 'Halt' | 'Handshake' | 'HighFive' | 'Phone' | 'Argue' | 'Comfort' | 'Hug'
   | 'Dance' | 'Cheer' | 'Think' | 'LookAround' | 'Laugh' | 'Sad' | 'Angry' | 'Startled' | 'Cry' | 'Facepalm' | 'Yawn' | 'Scared' | 'Shiver' | 'Tired' | 'Flex' | 'Taunt' | 'Defeat' | 'HandsUp'
@@ -793,6 +794,7 @@ const stowL = mark('stow', 'LeftHand');
  */
 const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   ...Object.fromEntries(GAIT_NAMES.map((n) => [n, [stepL(0), stepR(GAIT[n].time / 2)]])),
+  ...Object.fromEntries(Object.entries(FACING).map(([n, d]) => [n, [stepL(0), stepR(d.duration / 2)]])),
   Sneak: [stepL(0), stepR(0.75)],
   March: [stepL(0), stepR(0.5)],
   Stroll: [stepL(0), stepR(0.8), stepL(1.6), stepR(2.4)],

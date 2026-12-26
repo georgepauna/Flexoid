@@ -78,7 +78,7 @@ const AREAS = [
   [/^src\/(play|cel|ink|paint|hologram|cull|reach|letters|hold|handling|expression|bearing|carry|style|person)\.ts$|^src\/game\/(data|lend|pack)\.ts$|^src\/core\/face\.ts$|^src\/anim\/(pose|limits|gait|fit|manner|reach)\.ts$|^src\/world\/legs\.ts$/, ['play']],
   [/^src\/game\/(?!(props|arms)\.ts)|^src\/worker\.ts$/, ['game', 'export: export', 'limbs: a limb missing: is a game build']],
   // clips, and what is laid over them
-  [/^src\/anim\/(clips|chores|combat|moves|social|story|pose|fit|motion|gait|going|manner|afoot|bodily|living|worked|afield|company|hearth|trades|rites|arts|aloft|greetings|strikes|skirmish|dodges|hurt|fallen)\.ts$/, ['style: the style of a character', 'animation', 'limits', 'face: the face a clip asks for', 'cloth: cloth that hangs from the hips, where the thighs are lifted under it', 'carry: things kept on the body: goes into a place on one side']],
+  [/^src\/anim\/(clips|chores|combat|moves|social|story|pose|fit|motion|gait|going|manner|afoot|facing|bodily|living|worked|afield|company|hearth|trades|rites|arts|aloft|greetings|strikes|skirmish|dodges|hurt|fallen)\.ts$/, ['style: the style of a character', 'animation', 'limits', 'face: the face a clip asks for', 'cloth: cloth that hangs from the hips, where the thighs are lifted under it', 'carry: things kept on the body: goes into a place on one side']],
   [/^src\/anim\/aid\.ts$|^scripts\/dev\/aid\.ts$/, ['limbs: a limb missing']],
   [/^src\/anim\/contact\.ts$/, ['animation: somewhere to sit', 'animation: the moments of a clip']],
   [/^src\/anim\/face\.ts$/, ['face']],
@@ -87,7 +87,8 @@ const AREAS = [
   [/^src\/anim\/layer\.ts$/, ['timing', 'animation: gestures over a gait', 'animation: several gestures at once', 'animation: clips asked for one right after the other']],
   [/^src\/anim\/reach\.ts$/, ['animation: a hand taken to a point', 'limits', 'perform: an arm that reaches as an arm does', 'world']],
   [/^src\/anim\/limits\.ts$/, ['limits', 'perform: an arm that reaches as an arm does']],
-  [/^src\/locomotion\.ts$/, ['animation: getting about', 'world', 'perform: a flexoid with nothing under it']],
+  [/^src\/anim\/(facing|going|gait|pose|limits)\.ts$|^src\/bearing\.ts$/, ['facing']],
+  [/^src\/locomotion\.ts$/, ['facing', 'animation: getting about', 'world', 'perform: a flexoid with nothing under it']],
   // animals (of whichever the change touches: scripts/test.ts has them by their species)
   [/^src\/animals\/species\/\w+\.ts$/, ['animals', ...MENAGERIE]],
   [/^src\/animals\/(?!species\/)|^scripts\/dev\/animal-faults\.ts$|^tests\/animalkit\.ts$/, ['animals', ...MENAGERIE]],
