@@ -202,6 +202,8 @@ struct ClipOf {
   /** Metres a second over the ground for somebody 1.75 m tall, and which way in degrees from straight ahead, to the left. The clip itself stays on the spot. */
   double speed = 0;
   double heading = 0;
+  /** For how many seconds from its beginning it goes at that speed: all of `seconds` for a gait, 0.5 for a dodge, which is where it is going then and gets its weight back; 0 for a clip that goes nowhere. */
+  double travels = 0;
   /** Degrees to turn the figure over the whole of the clip, to the left. */
   double turn = 0;
   /** Its moments, in order, of the clip as it was drawn: played the other way round, what the left does the right does, at the same times. */

@@ -186,6 +186,10 @@ void moving(Named<FaceRows>& f) {
   f["Climb"] = over(4, {{0, "effort", {.amount = 0.6, .look = UP}}, {1, "puff", {.look = V2{0, 0.6}}}, {1.8, "effort", {.look = UP}}, {2.6, "strain", {.amount = 0.6, .look = V2{0, 0.7}}}, {3.2, "worried", {.look = V2{0.2, -1}}}, {3.6, "focus", {.look = UP}}});
   f["Fall"] = over(3, {{0, "shock", {.look = DOWN}}, {1, "fear", {.dart = 3}}, {1.8, "shout", {.look = DOWN}}, {2.5, "fear"}});
   f["Dodge"] = {{0, "surprise", {.amount = 0.7, .ease = 0.03}}, {0.28, "focus", FIXED}, {0.7, "wary"}};
+  // out of the way of a blow: startled into it, the eyes back on whoever struck before the feet are down
+  for (const char* name : {"DodgeBack", "DodgeLeft", "DodgeRight", "DodgeBackLeft", "DodgeBackRight", "DodgeAheadLeft", "DodgeAheadRight"})
+    f[name] = {{0, "surprise", {.amount = 0.7, .ease = 0.03}}, {0.14, "focus", FIXED}, {{"land", -0.03}, "effort", {.amount = 0.8, .ease = 0.04}}, {0.82, "wary", FIXED}};
+  f["DodgeRoll"] = {{0, "focus", {.look = DOWN, .ease = 0.03}}, {0.1, "wince", {.amount = 0.8, .ease = 0.04}}, {0.46, "effort", {.amount = 0.7, .ease = 0.05}}, {0.84, "wary", FIXED}};
   f["Land"] = {{0, "focus", {.look = DOWN}}, {{"land", -0.03}, "wince", {.amount = 0.7, .ease = 0.03}}, {0.42, "breath"}, {0.68, "calm"}};
   f["Roll"] = {{0, "focus", {.look = DOWN}}, {0.15, "wince", {.amount = 0.8, .ease = 0.04}}, {0.72, "effort", {.amount = 0.6}}, {0.95, "focus"}};
   f["Slide"] = {{0, "effort", {.amount = 0.7}}, {0.25, "wince", {.amount = 0.5}}, {0.6, "focus", FIXED}, {1.1, "effort", {.amount = 0.6}}};

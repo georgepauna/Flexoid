@@ -86,7 +86,7 @@ const Named<Str>& HELD_UP() {
   static const Named<Str> all = {
     {"Sleep", "lies"}, {"Lie", "lies"}, {"AimProne", "lies"}, {"FireProne", "lies"}, {"Crawl", "on hands and knees"}, {"Swim", "in water"}, {"Tread", "in water"}, {"Hang", "hangs by the hands"}, {"Climb", "on a ladder"}, {"Mantle", "on a ledge"}, {"ClimbUp", "hands on what is climbed"}, {"Vault", "a hand on the thing vaulted"},
     {"DownFall", "ends on the ground"}, {"DownAim", "sits on the ground"}, {"DownFire", "sits on the ground"}, {"DownDrag", "sits on the ground"}, {"DownRise", "starts on the ground"}, {"ReviveTake", "pulled up off the ground"}, {"ReviveGive", "a knee down"},
-    {"Fly", "flies"}, {"Float", "without weight"}, {"PushOff", "without weight"}, {"MagWalk", "held by its boots"}, {"JetHover", "hangs in a harness"}, {"JetDash", "hangs in a harness"}, {"Stasis", "held in a field"}, {"Levitate", "in the air"}, {"Lean", "against a wall"}, {"Push", "leans on what it pushes"}, {"Pull", "hangs back on what it pulls"}, {"Meditate", "sits"}, {"Roll", "over the ground"}, {"Slide", "on the ground"},
+    {"Fly", "flies"}, {"Float", "without weight"}, {"PushOff", "without weight"}, {"MagWalk", "held by its boots"}, {"JetHover", "hangs in a harness"}, {"JetDash", "hangs in a harness"}, {"Stasis", "held in a field"}, {"Levitate", "in the air"}, {"Lean", "against a wall"}, {"Push", "leans on what it pushes"}, {"Pull", "hangs back on what it pulls"}, {"Meditate", "sits"}, {"Roll", "over the ground"}, {"DodgeRoll", "over the ground"}, {"Slide", "on the ground"},
     {"Die", "ends lying"}, {"Knockdown", "ends lying"}, {"GetUp", "starts lying"}, {"GetUpFront", "starts lying"}, {"DropProne", "ends lying"}, {"RiseProne", "starts lying"}, {"Kneel", "a knee down"}, {"KneelBoth", "both knees down"}, {"Hide", "a knee down"}, {"SitKnees", "sits"}, {"SitFloorCross", "sits"}, {"SetBeacon", "a knee down"}, {"CarriedBody", "over a shoulder"}, {"ClimbRope", "on a rope"}, {"Rappel", "on a rope"}, {"ZipLine", "hangs by the hands"}, {"Parachute", "hangs in a harness"}, {"Dive", "into water"}, {"Mount", "on a mount"}, {"Dismount", "on a mount"}, {"Faint", "ends lying"}, {"Wake", "starts lying"}, {"SearchBody", "both knees down"}, {"Kowtow", "both knees down"}, {"ScrubFloor", "both knees down"}, {"Drag", "hangs back on what it drags"}, {"Fall", "falls"}, {"SitDown", "onto a seat"}, {"StandUp", "off a seat"},
   };
   return all;
@@ -121,7 +121,7 @@ ClipMotion clipMotion(Flexoid& f, const Str& name) {
   for (const Sample& r : raw) for (const Foot& ft : r.feet) floor = min(floor, ft.sole);
   ClipMotion out;
   // a gait is a fall caught at every step: its weight is not over its feet
-  out.stands = !info.seat && !HELD_UP().has(name) && info.speed.value_or(0) == 0;
+  out.stands = !info.seat && !HELD_UP().has(name) && (info.speed.value_or(0) == 0 || info.travels);
   const double h = SPAN / FPS;
   auto& worst = out.worst;
   for (int i = 0; i <= n; i++) {
@@ -132,7 +132,7 @@ ClipMotion clipMotion(Flexoid& f, const Str& name) {
     const std::array<bool, 2> down = {r.feet[0].sole - floor < SOLE, r.feet[1].sole - floor < SOLE};
     double off = 0;
     // on its feet, nothing else near the ground, and nearly still: the weight is over what the feet cover
-    if (out.stands && (down[0] || down[1]) && r.low > 0.2 && v.length() < SLOW) {
+    if (out.stands && (info.speed.value_or(0) == 0 || i / FPS > *info.travels) && (down[0] || down[1]) && r.low > 0.2 && v.length() < SLOW) {
       List<V2> points;
       for (int s = 0; s < 2; s++) {
         if (!down[s]) continue;

@@ -69,6 +69,6 @@ class Swing {
  * is long comes after, and in a loop the last frame leads into the first. `speed`: how fast the clip goes, `heading`
  * which way (degrees from ahead to the left), so that hair is left behind in a run.
  */
-void swingAll(List<Frame>& frames, const Rig& rig, double dt, bool loop, double speed = 0, double heading = 0);
+void swingAll(List<Frame>& frames, const Rig& rig, double dt, bool loop, double speed = 0, double heading = 0, Opt<double> travels = {});
 
 }  // namespace fx::anim

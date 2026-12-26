@@ -226,7 +226,7 @@ const jobs = (): Job[] => [
 // ---- the order of a clip's fields ---------------------------------------------------------------------------------------------
 /** The order native/src/extras.cpp writes them in, by the place they are at; everything else in a clip has one order everywhere. */
 const ORDERS: Record<string, string> = {
-  '': 'label,group,duration,loop,turn,speed,heading,paced,holds,sized,fine,armed,carry,from,whirl,into,ends,hands,tossed,borne,world,works,marks,toEye,gesture,seat,face,work,mirrored,beforeEye,calm,contacts,ways,of,part',
+  '': 'label,group,duration,loop,turn,speed,heading,travels,paced,holds,sized,fine,armed,carry,from,whirl,into,ends,hands,tossed,borne,world,works,marks,toEye,gesture,seat,face,work,mirrored,beforeEye,calm,contacts,ways,of,part',
   hands: 'R,L', 'hands.*': 'thing,grip,mouth,prop,from,also,hangs,to',
   world: 'thing,at,prop,made,body,goes,end,up,fwd,from,lets,time,holds,again,hand', works: 'prop,part,keys,hand,held,gone', 'face.keys': 't,face,amount,talk,ease,look,dart,blink',
   whirl: 'cord,from,to,turns,round,leaves', tossed: 'prop,also,hand,ways', borne: 'prop,bone,spot,at,up,fwd,hangs', marks: 't,kind,bone', seat: 'on,thing,wheel,desk', face: 'keys,rounds',

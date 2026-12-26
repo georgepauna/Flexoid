@@ -295,13 +295,14 @@ const swinging = new WeakMap<Rig, Swing>();
 /**
  * How everything that hangs on the body hangs in each frame of a clip, on its bones: what is let go of swings on, what
  * is long comes after, and in a loop the last frame leads into the first. `speed`: how fast the clip goes, `heading`
- * which way (degrees from ahead to the left), so that hair is left behind in a run.
+ * which way (degrees from ahead to the left), so that hair is left behind in a run; `travels`: for how long from its
+ * beginning, where it stands before and after that.
  */
-export function swingAll(frames: Frame[], rig: Rig, dt: number, loop: boolean, speed = 0, heading = 0): void {
+export function swingAll(frames: Frame[], rig: Rig, dt: number, loop: boolean, speed = 0, heading = 0, travels?: number): void {
   let swing = swinging.get(rig);
   if (!swing) swinging.set(rig, (swing = new Swing(rig)));
   const J = rig.joints, K = rig.K, n = frames.length, sub = Math.max(1, Math.round(dt * RATE)), h = dt / sub;
-  const air = new Vector3(-Math.sin(heading * DEG), 0, -Math.cos(heading * DEG)).multiplyScalar(speed);
+  const air = new Vector3(-Math.sin(heading * DEG), 0, -Math.cos(heading * DEG)).multiplyScalar(speed), still = new Vector3();
   const off = (to: BoneName, from: BoneName) => J[to].clone().sub(J[from]).multiplyScalar(K);
   const neck = off('Neck', 'Chest'), head = off('Head', 'Neck'), hip = [off('LeftUpperLeg', 'Hips'), off('RightUpperLeg', 'Hips')], thigh = [off('LeftLowerLeg', 'LeftUpperLeg'), off('RightLowerLeg', 'RightUpperLeg')];
   const stands = frames.map((f) => {
@@ -327,13 +328,13 @@ export function swingAll(frames: Frame[], rig: Rig, dt: number, loop: boolean, s
   };
   // it hangs still on the body as that begins; a loop goes round until it swings as it did the time before
   swing.reset(stands[0]);
-  for (let i = 0; i < 70; i++) swing.step(h * 1.2, stands[0], air, ground);
+  for (let i = 0; i < 70; i++) swing.step(h * 1.2, stands[0], travels === undefined ? air : still, ground);
   const rounds = loop ? Math.max(1, Math.ceil(3 / ((n - 1) * dt))) : 0;
   const keep = (f: Frame) => HANG_BONES.forEach((b, i) => (f.q[BONE_INDEX[b]] = swing.q[i].clone()));
   for (let r = 0; r <= rounds; r++) {
     if (r === rounds) keep(frames[0]);
     for (let f = 1; f < n; f++) {
-      for (let k = 1; k <= sub; k++) swing.step(h, between(stands[f - 1], stands[f], k / sub), air, ground);
+      for (let k = 1; k <= sub; k++) swing.step(h, between(stands[f - 1], stands[f], k / sub), travels === undefined || (f - 1) * dt + k * h <= travels ? air : still, ground);
       if (r === rounds) keep(frames[f]);
     }
   }

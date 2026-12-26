@@ -16,6 +16,7 @@ import { pulse, STORY, swung, weigh } from './story';
 import { breath, looks, lookWith, shifts, shiftWith } from './living';
 import { AFOOT } from './afoot';
 import { blow, strikes, WEAPONS } from './weapons';
+import { DODGES, DODGE_MARKS } from './dodges';
 import { SKIRMISH, SKIRMISH_MARKS, SKIRMISH_PLACES, SKIRMISHED } from './skirmish';
 import { STRIKES } from './strikes';
 import { MOVES } from './moves';
@@ -342,12 +343,12 @@ const BASICS: Record<string, ClipDef> = {
   },
 };
 
-const DEFS: Record<string, ClipDef> = { ...BASICS, ...GAITS, ...AFOOT, ...STORY, ...MOVES, ...SOCIAL, ...CHORES, ...COMBAT, ...WEAPONS, ...STRIKES, ...SKIRMISH, ...HANDLE, ...POCKETS, ...VIEW, ...SOLDIER, ...DOWNED, ...ROPED, ...WORKED_CLIPS, ...AFIELD, ...COMPANY_CLIPS, ...HEARTH_CLIPS, ...TRADE_CLIPS, ...RITE_CLIPS, ...ARTS_CLIPS, ...ALOFT_CLIPS, ...GREETING_CLIPS, ...PASTIME_CLIPS };
+const DEFS: Record<string, ClipDef> = { ...BASICS, ...GAITS, ...AFOOT, ...STORY, ...MOVES, ...SOCIAL, ...CHORES, ...COMBAT, ...WEAPONS, ...STRIKES, ...SKIRMISH, ...DODGES, ...HANDLE, ...POCKETS, ...VIEW, ...SOLDIER, ...DOWNED, ...ROPED, ...WORKED_CLIPS, ...AFIELD, ...COMPANY_CLIPS, ...HEARTH_CLIPS, ...TRADE_CLIPS, ...RITE_CLIPS, ...ARTS_CLIPS, ...ALOFT_CLIPS, ...GREETING_CLIPS, ...PASTIME_CLIPS };
 
 export type ClipName =
   | 'TPose' | 'Idle' | 'Sit' | 'Crouch' | 'Kneel' | 'KneelBoth' | 'Squat' | 'SitKnees' | 'SitFloorCross' | 'Faint' | 'Hide' | 'Wake' | 'SearchBody' | 'Cuff' | 'Cuffed' | 'Drag' | 'TieBoot' | 'KickBall' | 'Wash' | 'Sleep' | 'Lie' | 'SitGround' | 'Lean' | 'ArmsCrossed' | 'HandsOnHips' | 'Wait' | 'CheckWatch' | 'Stretch' | 'Meditate' | 'Stand' | 'StandEasy' | 'HandsClasped' | 'AtEase' | 'Captive' | 'SitDown' | 'StandUp'
   | 'Amble' | 'Saunter' | 'Walk' | 'Stride' | 'Jog' | 'Run' | 'Dash' | 'Sprint' | 'Bounding' | 'Soaring' | 'Sneak' | 'Push' | 'Carry' | 'WalkBack' | 'StrafeLeft' | 'StrafeRight' | 'TurnLeft' | 'TurnRight' | 'Limp' | 'Pull' | 'Shamble' | 'March' | 'Barrow' | 'Wade' | 'Balance' | 'Stroll' | 'Wounded' | 'Skip' | 'Drunk'
-  | 'Jump' | 'JumpHigh' | 'Hop' | 'HopHigh' | 'Leap' | 'LeapHigh' | 'Bound' | 'BoundHigh' | 'Soar' | 'SoarHigh' | 'Climb' | 'Fall' | 'Dodge' | 'Land' | 'Roll' | 'Slide' | 'Crawl' | 'Swim' | 'Tread' | 'Hang' | 'Mantle' | 'ClimbUp' | 'Vault' | 'Flip' | 'Fly'
+  | 'Jump' | 'JumpHigh' | 'Hop' | 'HopHigh' | 'Leap' | 'LeapHigh' | 'Bound' | 'BoundHigh' | 'Soar' | 'SoarHigh' | 'Climb' | 'Fall' | 'Dodge' | 'DodgeBack' | 'DodgeLeft' | 'DodgeRight' | 'DodgeBackLeft' | 'DodgeBackRight' | 'DodgeAheadLeft' | 'DodgeAheadRight' | 'DodgeRoll' | 'Land' | 'Roll' | 'Slide' | 'Crawl' | 'Swim' | 'Tread' | 'Hang' | 'Mantle' | 'ClimbUp' | 'Vault' | 'Flip' | 'Fly'
   | 'Wave' | 'Bow' | 'Talk' | 'TalkLow' | 'TalkClasped' | 'Listen' | 'Nod' | 'ShakeHead' | 'Shrug' | 'Point' | 'Clap' | 'Salute' | 'ThumbsUp' | 'Beckon' | 'Halt' | 'Handshake' | 'HighFive' | 'Phone' | 'Argue' | 'Comfort' | 'Hug'
   | 'Dance' | 'Cheer' | 'Think' | 'LookAround' | 'Laugh' | 'Sad' | 'Angry' | 'Startled' | 'Cry' | 'Facepalm' | 'Yawn' | 'Scared' | 'Shiver' | 'Tired' | 'Flex' | 'Taunt' | 'Defeat' | 'HandsUp'
   | 'ClimbRope' | 'Rappel' | 'ZipLine' | 'Parachute' | 'Ski' | 'Skate' | 'Dive' | 'RidePillion' | 'Mount' | 'Dismount' | 'DriveCart'
@@ -976,7 +977,7 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   ReloadPistol: [reachL(0.45), releaseL(0.95)], // a hand to the belt for the magazine, and the magazine home
   Reload: [reachL(0.45), releaseL(0.85)], // a hand to the belt for the magazine, and the magazine home
 };
-for (const [name, marks] of Object.entries({ ...SKIRMISH_MARKS, ...VIEW_MARKS, ...SOLDIER_MARKS, ...DOWNED_MARKS, ...WORKED_MARKS, ...AFIELD_MARKS, ...COMPANY_MARKS, ...HEARTH_MARKS, ...TRADE_MARKS, ...RITE_MARKS, ...ARTS_MARKS, ...ALOFT_MARKS, ...GREETING_MARKS, ...PASTIME_MARKS })) DEFS[name].marks = marks;
+for (const [name, marks] of Object.entries({ ...SKIRMISH_MARKS, ...DODGE_MARKS, ...VIEW_MARKS, ...SOLDIER_MARKS, ...DOWNED_MARKS, ...WORKED_MARKS, ...AFIELD_MARKS, ...COMPANY_MARKS, ...HEARTH_MARKS, ...TRADE_MARKS, ...RITE_MARKS, ...ARTS_MARKS, ...ALOFT_MARKS, ...GREETING_MARKS, ...PASTIME_MARKS })) DEFS[name].marks = marks;
 for (const [name, marks] of Object.entries(MARKS)) DEFS[name].marks = marks.flat().sort((a, b) => a.t - b.t);
 
 /** What the seated clips sit on. Where that is depends on the body: `bakeClip` works it out for each (`clip.userData.contacts`). */
@@ -1026,7 +1027,7 @@ for (const [name, part] of GESTURES) DEFS[name].gesture = part;
  * blow out of the guard and back to it), which end in it and which begin in it. tests/timing.test.ts holds every one to a few degrees.
  */
 const JOINS: Partial<Record<ClipName, { both?: ClipName[]; into?: ClipName[]; from?: ClipName[] }>> = {
-  Guard: { both: ['Punch', 'Parry', 'Uppercut'] },
+  Guard: { both: ['Punch', 'Parry', 'Uppercut', 'DodgeBack', 'DodgeLeft', 'DodgeRight', 'DodgeBackLeft', 'DodgeBackRight', 'DodgeAheadLeft', 'DodgeAheadRight', 'DodgeRoll'] },
   ShieldGuard: { both: ['ShieldBlock', 'ShieldBash', 'BraceShield'] },
   AimCrossbow: { both: ['ShootCrossbow'] },
   AimBehind: { both: ['ShootBehind'], into: ['PlantShield'], from: ['TakeUpShield'] },
@@ -1143,7 +1144,7 @@ function solveCape(frames: Frame[], info: ClipInfo, K: number, dt: number): Quat
   const out: Quaternion[][] = frames.map(() => []);
   const dirs = CAPE.map(() => DOWN.clone());
   // the cape only knows the wind from ahead: going backwards or sideways it gets what there is of it
-  const speed = Math.max(0, (info.speed ?? 0) * Math.cos(((info.heading ?? 0) * Math.PI) / 180));
+  const under = Math.max(0, (info.speed ?? 0) * Math.cos(((info.heading ?? 0) * Math.PI) / 180));
   const passes = info.loop ? 4 : 1;
   const SEG = 0.22 * K; // spacing of the cape joints
   const TAIL = 0.5 * K; // cloth carried by the last joint
@@ -1209,7 +1210,7 @@ function solveCape(frames: Frame[], info: ClipInfo, K: number, dt: number): Quat
     for (let f = 0; f < n; f++) {
       if (info.loop && f === n - 1 && pass < passes - 1) continue; // last frame repeats the first
       const fr = frames[f];
-      const time = f * dt;
+      const time = f * dt, speed = info.travels === undefined || time < info.travels ? under : 0;
       vel.copy(fr.chestP).sub(prevP).divideScalar(dt * K);
       if (vel.length() > 6) vel.setLength(6);
       prevP.copy(fr.chestP);
@@ -1589,7 +1590,7 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[]
   }
   if (name !== 'TPose') {
     hangCloth(frames, rig);
-    swingAll(frames, rig, dt, !!def.loop, def.speed ?? 0, (mirror ? -1 : 1) * (def.heading ?? 0));
+    swingAll(frames, rig, dt, !!def.loop, def.speed ?? 0, (mirror ? -1 : 1) * (def.heading ?? 0), def.travels);
   }
   // the shoulder's own bones last: whatever has turned an arm by now, they go with it
   for (const fr of frames) turnArms(fr.q);

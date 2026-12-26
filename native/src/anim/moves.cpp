@@ -16,10 +16,6 @@
 namespace fx::anim {
 namespace {
 
-FootPose footMix(const FootPose& a, const FootPose& b, double k) {
-  return {.x = lerp(a.x, b.x, k), .y = lerp(a.y, b.y, k), .z = lerp(a.z, b.z, k), .pitch = lerp(a.pitch, b.pitch, k), .yaw = lerp(a.yaw, b.yaw, k), .free = lerp(a.free, b.free, k), .knee = lerp(a.knee, b.knee, k)};
-}
-
 /** Arms folded across the chest. */
 void crossArms(Pose& p, double b) {
   p.arm(L, rest({.shrug = 3 + b, .wrist = V3{20, 0, 0}}));
@@ -673,6 +669,10 @@ FootPose legFrom(Hand side, const Trunk& hips, const FromHips& leg) {
     .free = 1,
     .knee = 0,
   };
+}
+
+FootPose footMix(const FootPose& a, const FootPose& b, double k) {
+  return {.x = lerp(a.x, b.x, k), .y = lerp(a.y, b.y, k), .z = lerp(a.z, b.z, k), .pitch = lerp(a.pitch, b.pitch, k), .yaw = lerp(a.yaw, b.yaw, k), .free = lerp(a.free, b.free, k), .knee = lerp(a.knee, b.knee, k)};
 }
 
 Trunk turned(double c, double pitch, double tuck) {

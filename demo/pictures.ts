@@ -90,8 +90,8 @@ const DRAW: Record<string, (id: string) => Drawn | Promise<Drawn>> = {
     if (name === 'TPose') f.stop();
     else f.play(name, { fade: 0 });
     const marks = (name === 'TPose' ? [] : ((f.getClip(name).userData.marks ?? []) as { kind: string; t: number }[])).filter((m) => m.kind !== 'step');
-    // the moment it is told by: what it strikes or takes, or a good way into it
-    const t = marks.find((m) => m.kind === 'strike' || m.kind === 'launch')?.t ?? marks[0]?.t ?? info.duration * (info.holds ? 0.9 : 0.45);
+    // the moment it is told by: what it strikes or takes, the middle of a dodge, or a good way into it
+    const t = info.travels ? info.travels * 0.4 : marks.find((m) => m.kind === 'strike' || m.kind === 'launch')?.t ?? marks[0]?.t ?? info.duration * (info.holds ? 0.9 : 0.45);
     // a thing the outfit keeps is in the hand: just out, or nearly home
     const use = name === 'TPose' ? undefined : (f.getClip(name).userData.carry as ClipCarried | undefined), taken = marks.find((m) => m.kind === 'take'), stowed = marks.find((m) => m.kind === 'stow');
     const own = [use, use?.other].filter((u) => u?.given && f.carry[u.point]?.thing) as ClipCarried[], when = !own.length ? t : taken ? taken.t + (info.duration - taken.t) * 0.55 : stowed ? stowed.t * 0.3 : t;

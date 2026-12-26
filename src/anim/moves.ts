@@ -45,7 +45,7 @@ export function legFrom(side: 'L' | 'R', hips: Trunk, leg: { down: number; fwd?:
   };
 }
 
-function footMix(a: FootPose, b: FootPose, k: number): FootPose {
+export function footMix(a: FootPose, b: FootPose, k: number): FootPose {
   const m = (ka: keyof FootPose) => lerp(a[ka] ?? 0, b[ka] ?? 0, k);
   return { x: m('x'), y: m('y'), z: m('z'), pitch: m('pitch'), yaw: m('yaw'), free: m('free'), knee: m('knee') };
 }

@@ -28,6 +28,7 @@
 #include "pose.h"
 #include "rites.h"
 #include "roped.h"
+#include "dodges.h"
 #include "skirmish.h"
 #include "social.h"
 #include "soldier.h"
@@ -920,7 +921,7 @@ const std::pair<const char*, List<const char*>> GESTURES[] = {
  */
 struct Joins { List<const char*> both{}, into{}, from{}; };
 const std::pair<const char*, Joins> JOINS[] = {
-  {"Guard", {.both = {"Punch", "Parry", "Uppercut"}}},
+  {"Guard", {.both = {"Punch", "Parry", "Uppercut", "DodgeBack", "DodgeLeft", "DodgeRight", "DodgeBackLeft", "DodgeBackRight", "DodgeAheadLeft", "DodgeAheadRight", "DodgeRoll"}}},
   {"ShieldGuard", {.both = {"ShieldBlock", "ShieldBash", "BraceShield"}}},
   {"AimCrossbow", {.both = {"ShootCrossbow"}}},
   {"AimBehind", {.both = {"ShootBehind"}, .into = {"PlantShield"}, .from = {"TakeUpShield"}}},
@@ -971,7 +972,7 @@ Named<ClipDef> filed() {
   all.take({{"Wave", wave()}, {"Dance", dance()}, {"Sit", sit()}, {"Attack", attack()}});
   all["Cheer"] = cheer();
   all["Bow"] = bow();
-  for (const auto table : {GAITS, AFOOT, STORY, MOVES, SOCIAL, CHORES, COMBAT, WEAPONS, STRIKES, SKIRMISH, HANDLE, POCKETS, VIEW, SOLDIER, DOWNED, ROPED, WORKED_CLIPS, AFIELD, COMPANY_CLIPS, HEARTH_CLIPS, TRADE_CLIPS, RITE_CLIPS, ARTS_CLIPS, ALOFT_CLIPS, GREETING_CLIPS, PASTIME_CLIPS}) all.take(table());
+  for (const auto table : {GAITS, AFOOT, STORY, MOVES, SOCIAL, CHORES, COMBAT, WEAPONS, STRIKES, SKIRMISH, DODGES, HANDLE, POCKETS, VIEW, SOLDIER, DOWNED, ROPED, WORKED_CLIPS, AFIELD, COMPANY_CLIPS, HEARTH_CLIPS, TRADE_CLIPS, RITE_CLIPS, ARTS_CLIPS, ALOFT_CLIPS, GREETING_CLIPS, PASTIME_CLIPS}) all.take(table());
 
   each(held(), [](ClipDef& d, const HandUses& hands) { d.hands = hands; });
   each(workplaces(), [](ClipDef& d, const List<ClipPlace>& world) { d.world = world; });
@@ -984,7 +985,7 @@ Named<ClipDef> filed() {
   for (const char* name : {"Dig", "Pour", "PourJug", "CarryHung", "CarryCrook", "Spyglass", "Binoculars", "Photograph", "Swig", "CarryArms"}) of(name).sized = true;
   for (const char* name : {"Spyglass", "Binoculars", "Photograph", "Facepalm"}) of(name).toEye = true;
 
-  for (const auto table : {SKIRMISH_MARKS, VIEW_MARKS, SOLDIER_MARKS, DOWNED_MARKS, WORKED_MARKS, AFIELD_MARKS, COMPANY_MARKS, HEARTH_MARKS, TRADE_MARKS, RITE_MARKS, ARTS_MARKS, ALOFT_MARKS, GREETING_MARKS, PASTIME_MARKS}) each(table(), [](ClipDef& d, const List<ClipMark>& marks) { d.marks = marks; });
+  for (const auto table : {SKIRMISH_MARKS, DODGE_MARKS, VIEW_MARKS, SOLDIER_MARKS, DOWNED_MARKS, WORKED_MARKS, AFIELD_MARKS, COMPANY_MARKS, HEARTH_MARKS, TRADE_MARKS, RITE_MARKS, ARTS_MARKS, ALOFT_MARKS, GREETING_MARKS, PASTIME_MARKS}) each(table(), [](ClipDef& d, const List<ClipMark>& marks) { d.marks = marks; });
   each(marked(), [](ClipDef& d, const List<List<ClipMark>>& marks) {
     d.marks.clear();
     for (const auto& m : marks) d.marks.insert(d.marks.end(), m.begin(), m.end());
@@ -1079,7 +1080,7 @@ List<std::array<Quat, 4>> solveCape(const List<Frame>& frames, const ClipInfo& i
   std::array<Vec3, 4> dirs;
   dirs.fill(DOWN);
   // the cape only knows the wind from ahead: going backwards or sideways it gets what there is of it
-  const double speed = max(0, info.speed.value_or(0) * cos((info.heading.value_or(0) * PI) / 180));
+  const double under = max(0, info.speed.value_or(0) * cos((info.heading.value_or(0) * PI) / 180));
   const int passes = info.loop ? 4 : 1;
   const double SEG = 0.22 * K;   // spacing of the cape joints
   const double TAIL = 0.5 * K;   // cloth carried by the last joint
@@ -1129,7 +1130,7 @@ List<std::array<Quat, 4>> solveCape(const List<Frame>& frames, const ClipInfo& i
     for (int f = 0; f < n; f++) {
       if (info.loop && f == n - 1 && pass < passes - 1) continue;  // last frame repeats the first
       const Frame& fr = frames[f];
-      const double time = f * dt;
+      const double time = f * dt, speed = !info.travels || time < *info.travels ? under : 0;
       Vec3 vel = fr.chestP.clone().sub(prevP).divideScalar(dt * K);
       if (vel.length() > 6) vel.setLength(6);
       prevP = fr.chestP;
@@ -1537,7 +1538,7 @@ ClipPtr bakeClip(const ClipName& name, const Rig& rig, const BakeOptions& o) {
   }
   if (!still) {
     hangCloth(frames, rig);
-    swingAll(frames, rig, dt, def.loop, speed, (mirror ? -1 : 1) * def.heading.value_or(0));
+    swingAll(frames, rig, dt, def.loop, speed, (mirror ? -1 : 1) * def.heading.value_or(0), def.travels);
   }
   // the shoulder's own bones last: whatever has turned an arm by now, they go with it
   for (Frame& fr : frames) turnArms(fr.q);

@@ -64,7 +64,7 @@ const SLOW = 0.3;
 export const HELD_UP: Partial<Record<ClipName, string>> = {
   Sleep: 'lies', Lie: 'lies', AimProne: 'lies', FireProne: 'lies', Crawl: 'on hands and knees', Swim: 'in water', Tread: 'in water', Hang: 'hangs by the hands', Climb: 'on a ladder', Mantle: 'on a ledge', ClimbUp: 'hands on what is climbed', Vault: 'a hand on the thing vaulted',
   DownFall: 'ends on the ground', DownAim: 'sits on the ground', DownFire: 'sits on the ground', DownDrag: 'sits on the ground', DownRise: 'starts on the ground', ReviveTake: 'pulled up off the ground', ReviveGive: 'a knee down',
-  Fly: 'flies', Float: 'without weight', PushOff: 'without weight', MagWalk: 'held by its boots', JetHover: 'hangs in a harness', JetDash: 'hangs in a harness', Stasis: 'held in a field', Levitate: 'in the air', Lean: 'against a wall', Push: 'leans on what it pushes', Pull: 'hangs back on what it pulls', Meditate: 'sits', Roll: 'over the ground', Slide: 'on the ground',
+  Fly: 'flies', Float: 'without weight', PushOff: 'without weight', MagWalk: 'held by its boots', JetHover: 'hangs in a harness', JetDash: 'hangs in a harness', Stasis: 'held in a field', Levitate: 'in the air', Lean: 'against a wall', Push: 'leans on what it pushes', Pull: 'hangs back on what it pulls', Meditate: 'sits', Roll: 'over the ground', DodgeRoll: 'over the ground', Slide: 'on the ground',
   Die: 'ends lying', Knockdown: 'ends lying', GetUp: 'starts lying', GetUpFront: 'starts lying', DropProne: 'ends lying', RiseProne: 'starts lying', Kneel: 'a knee down', KneelBoth: 'both knees down', Hide: 'a knee down', SitKnees: 'sits', SitFloorCross: 'sits', SetBeacon: 'a knee down', CarriedBody: 'over a shoulder', ClimbRope: 'on a rope', Rappel: 'on a rope', ZipLine: 'hangs by the hands', Parachute: 'hangs in a harness', Dive: 'into water', Mount: 'on a mount', Dismount: 'on a mount', Faint: 'ends lying', Wake: 'starts lying', SearchBody: 'both knees down', Kowtow: 'both knees down', ScrubFloor: 'both knees down', Drag: 'hangs back on what it drags', Fall: 'falls', SitDown: 'onto a seat', StandUp: 'off a seat',
 };
 
@@ -127,7 +127,7 @@ export function clipMotion(f: Mover, name: ClipName): ClipMotion {
   const raw = Array.from({ length: n + 1 + 2 * SPAN }, (_, i) => sample(i - SPAN));
   const floor = Math.min(0, ...raw.flatMap((r) => r.feet.map((ft) => ft.sole)));
   // a gait is a fall caught at every step: its weight is not over its feet
-  const stands = !info.seat && !HELD_UP[name] && !info.speed;
+  const stands = !info.seat && !HELD_UP[name] && (!info.speed || info.travels !== undefined);
   const h = SPAN / FPS;
   const worst: ClipMotion['worst'] = { fall: 0, push: 0, side: 0, air: 0, airFall: 0, off: 0, offAt: 0, turn: 0, turnBone: 'Hips', turnAt: 0 };
   const frames: MotionFrame[] = [];
@@ -139,7 +139,7 @@ export function clipMotion(f: Mover, name: ClipName): ClipMotion {
     const down = r.feet.map((ft) => ft.sole - floor < SOLE) as [boolean, boolean];
     let off = 0;
     // on its feet, nothing else near the ground, and nearly still: the weight is over what the feet cover
-    if (stands && (down[0] || down[1]) && r.low > 0.2 && v.length() < SLOW) {
+    if (stands && (!info.speed || i / FPS > info.travels!) && (down[0] || down[1]) && r.low > 0.2 && v.length() < SLOW) {
       const points: [number, number][] = [];
       r.feet.forEach((ft, s) => {
         if (!down[s]) return;

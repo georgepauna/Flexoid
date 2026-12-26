@@ -60,6 +60,33 @@ describe('animation', () => {
     expect(CLIP_INFO.Sprint.speed!).toBeGreaterThan(CLIP_INFO.Run.speed!);
   });
 
+  it('dodges over ground the feet hold on to, and stands where it is going before it ends', () => {
+    const ways: [ClipName, number | undefined][] = [['DodgeBack', 180], ['DodgeLeft', 90], ['DodgeRight', -90], ['DodgeBackLeft', 135], ['DodgeBackRight', -135], ['DodgeAheadLeft', 45], ['DodgeAheadRight', -45], ['DodgeRoll', undefined]];
+    const p = new Vector3();
+    for (const f of [new Flexoid({}, { faceResolution: 64 }), new Flexoid({ body: { height: 1.52 } }, { faceResolution: 64 })]) for (const [name, heading] of ways) {
+      const info = CLIP_INFO[name], h = ((heading ?? 0) * Math.PI) / 180, K = f.rig.K;
+      expect([info.speed! * info.travels!, info.travels, info.heading, info.into], name).toEqual([5, 0.5, heading, 'Guard']);
+      expect(info.marks!.some((m) => (m.kind === 'land' || m.kind === 'step') && m.t <= info.travels!), name).toBe(true);
+      const action = f.play(name, { fade: 0 }), held: Partial<Record<'Left' | 'Right', Vector3>> = {};
+      let stood = 0;
+      // (the frames the clip has: between two of them a foot that leaves the ground is on its way up)
+      for (let i = 0; i <= Math.round(info.duration * 60); i++) {
+        action.time = Math.min(i / 60, info.duration - 1e-6);
+        f.update(0);
+        f.object.updateMatrixWorld(true);
+        const way = info.speed! * Math.min(i / 60, info.travels!);
+        for (const side of ['Left', 'Right'] as const) {
+          f.bones[`${side}Toes`].getWorldPosition(p).divideScalar(K);
+          if (p.y > 0.03) { delete held[side]; continue; }
+          p.set(p.x + Math.sin(h) * way, 0, p.z + Math.cos(h) * way);
+          expect((held[side] ??= p.clone()).distanceTo(p), `${name}: the ${side} foot at ${(i / 60).toFixed(2)} s`).toBeLessThan(0.02);
+          stood++;
+        }
+      }
+      expect(stood, name).toBeGreaterThan(50);
+    }
+  });
+
   it('gets up from where a knockdown leaves the body', () => {
     const f = new Flexoid(PRESETS.Adventurer);
     const pose = (name: 'Knockdown' | 'Die' | 'GetUp', at: 'start' | 'end') => {

@@ -169,6 +169,8 @@ export interface ClipOf {
   /** Metres a second over the ground for somebody 1.75 m tall, and which way in degrees from straight ahead, to the left. The clip itself stays on the spot. */
   speed: number;
   heading: number;
+  /** For how many seconds from its beginning it goes at that speed: all of `seconds` for a gait, 0.5 for a dodge, which is where it is going then and gets its weight back; 0 for a clip that goes nowhere. */
+  travels: number;
   /** Degrees to turn the figure over the whole of the clip, to the left. */
   turn: number;
   marks: Moment[];
@@ -187,7 +189,7 @@ function propsOf(name: ClipName): string[] {
   return [...new Set(all.flatMap((id) => (id ? [id as string] : [])))];
 }
 export function clips(): ClipOf[] {
-  return Flexoid.animations.map((name) => { const c = CLIP_INFO[name]; return { name, group: c.group, label: c.label, seconds: c.duration, loop: c.loop, speed: c.speed ?? 0, heading: c.heading ?? 0, turn: c.turn ?? 0, marks: (c.marks ?? []).map((m) => ({ kind: m.kind, bone: m.bone, at: m.t })), from: c.from ?? '', into: c.into ?? '', holds: !!c.holds, gesture: c.gesture ?? '', hands: (['L', 'R'] as const).flatMap((hand) => { const use = c.hands?.[hand]; return use ? [{ hand, prop: use.prop ?? '', also: [...(use.also ?? [])] }] : []; }), props: propsOf(name) }; });
+  return Flexoid.animations.map((name) => { const c = CLIP_INFO[name]; return { name, group: c.group, label: c.label, seconds: c.duration, loop: c.loop, speed: c.speed ?? 0, heading: c.heading ?? 0, travels: c.speed ? (c.travels ?? c.duration) : 0, turn: c.turn ?? 0, marks: (c.marks ?? []).map((m) => ({ kind: m.kind, bone: m.bone, at: m.t })), from: c.from ?? '', into: c.into ?? '', holds: !!c.holds, gesture: c.gesture ?? '', hands: (['L', 'R'] as const).flatMap((hand) => { const use = c.hands?.[hand]; return use ? [{ hand, prop: use.prop ?? '', also: [...(use.also ?? [])] }] : []; }), props: propsOf(name) }; });
 }
 /** The expressions a face can wear, by name. */
 export function expressions(): string[] {

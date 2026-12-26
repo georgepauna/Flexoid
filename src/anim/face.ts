@@ -53,6 +53,9 @@ const fetch = (kind: 'take' | 'put', look: Look | null, after: FaceName = 'calm'
 const lines = (from: number, each: number, ...faces: [FaceName, number][]): Row[] =>
   faces.flatMap(([face, y], i) => [0.4, 0, -0.4].map((x, k): Row => [from + (i + k / 3) * each, face, { look: [x, y], dart: 0, amount: 0.6, ...(k === 0 && i > 0 ? { blink: i % 2 === 0 } : {}) }]));
 
+/** Out of the way of a blow: startled into it, the eyes back on whoever struck before the feet are down. */
+const DODGING: Row[] = [[0, 'surprise', { ease: 0.03, amount: 0.7 }], [0.14, 'focus', FIXED], [['land', -0.03], 'effort', { ease: 0.04, amount: 0.8 }], [0.82, 'wary', FIXED]];
+
 const ROWS: Record<ClipName, Row[]> = {
   // ---- standing about ----
   TPose: [[0, 'neutral', FIXED]],
@@ -175,6 +178,8 @@ const ROWS: Record<ClipName, Row[]> = {
   Climb: over(4, [0, 'effort', { look: UP, amount: 0.6 }], [1, 'puff', { look: [0, 0.6] }], [1.8, 'effort', { look: UP }], [2.6, 'strain', { amount: 0.6, look: [0, 0.7] }], [3.2, 'worried', { look: [0.2, -1] }], [3.6, 'focus', { look: UP }]),
   Fall: over(3, [0, 'shock', { look: DOWN }], [1, 'fear', { dart: 3 }], [1.8, 'shout', { look: DOWN }], [2.5, 'fear']),
   Dodge: [[0, 'surprise', { ease: 0.03, amount: 0.7 }], [0.28, 'focus', FIXED], [0.7, 'wary']],
+  DodgeBack: DODGING, DodgeLeft: DODGING, DodgeRight: DODGING, DodgeBackLeft: DODGING, DodgeBackRight: DODGING, DodgeAheadLeft: DODGING, DodgeAheadRight: DODGING,
+  DodgeRoll: [[0, 'focus', { look: DOWN, ease: 0.03 }], [0.1, 'wince', { amount: 0.8, ease: 0.04 }], [0.46, 'effort', { amount: 0.7, ease: 0.05 }], [0.84, 'wary', FIXED]],
   Land: [[0, 'focus', { look: DOWN }], [['land', -0.03], 'wince', { amount: 0.7, ease: 0.03 }], [0.42, 'breath'], [0.68, 'calm']],
   Roll: [[0, 'focus', { look: DOWN }], [0.15, 'wince', { amount: 0.8, ease: 0.04 }], [0.72, 'effort', { amount: 0.6 }], [0.95, 'focus']],
   Slide: [[0, 'effort', { amount: 0.7 }], [0.25, 'wince', { amount: 0.5 }], [0.6, 'focus', FIXED], [1.1, 'effort', { amount: 0.6 }]],

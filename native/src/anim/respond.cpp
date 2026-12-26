@@ -97,7 +97,7 @@ void standing(Written& r) {
   r["Bless"] = at(TALK, {answer("Pray", 0.6)});
   r.none({"Wake", "SearchBody", "Drag", "Wash", "Sleep", "Lie", "SitGround", "Lean", "ArmsCrossed", "HandsOnHips", "Wait", "Stretch", "Meditate", "Stand", "StandEasy", "HandsClasped", "SitDown", "StandUp"});
   r.none({"Amble", "Saunter", "Walk", "Stride", "Jog", "Run", "Dash", "Bounding", "Soaring", "Sneak", "Push", "Carry", "WalkBack", "StrafeLeft", "StrafeRight", "Sprint", "TurnLeft", "TurnRight", "Limp", "Pull", "Shamble", "March", "Wade", "Balance", "Stroll", "Wounded", "Skip", "Drunk"});
-  r.none({"Jump", "JumpHigh", "Hop", "HopHigh", "Leap", "LeapHigh", "Bound", "BoundHigh", "Soar", "SoarHigh", "Climb", "Fall", "Dodge", "Land", "Roll", "Slide", "Crawl", "Swim", "Tread", "Hang", "Mantle", "ClimbUp", "Vault", "Flip", "Fly"});
+  r.none({"Jump", "JumpHigh", "Hop", "HopHigh", "Leap", "LeapHigh", "Bound", "BoundHigh", "Soar", "SoarHigh", "Climb", "Fall", "Dodge", "DodgeBack", "DodgeLeft", "DodgeRight", "DodgeBackLeft", "DodgeBackRight", "DodgeAheadLeft", "DodgeAheadRight", "DodgeRoll", "Land", "Roll", "Slide", "Crawl", "Swim", "Tread", "Hang", "Mantle", "ClimbUp", "Vault", "Flip", "Fly"});
 }
 
 void telling(Written& r) {

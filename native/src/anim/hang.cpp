@@ -285,14 +285,14 @@ bool Swing::keep(const Weight& w, const Stand& s, const Fn<double(double, double
   return hit;
 }
 
-void swingAll(List<Frame>& frames, const Rig& rig, double dt, bool loop, double speed, double heading) {
+void swingAll(List<Frame>& frames, const Rig& rig, double dt, bool loop, double speed, double heading, Opt<double> travels) {
   Swing swing(rig);
   const auto& J = rig.joints;
   const double K = rig.K;
   const int n = static_cast<int>(frames.size());
   const int sub = static_cast<int>(max(1, round(dt * RATE)));
   const double h = dt / sub;
-  const Vec3 air = Vec3(-sin(heading * DEG), 0, -cos(heading * DEG)).multiplyScalar(speed);
+  const Vec3 air = Vec3(-sin(heading * DEG), 0, -cos(heading * DEG)).multiplyScalar(speed), still;
   const auto off = [&](Bone to, Bone from) { return J[to].clone().sub(J[from]).multiplyScalar(K); };
   const Vec3 neck = off(Neck, Chest), head = off(Head, Neck), hip[] = {off(LeftUpperLeg, Hips), off(RightUpperLeg, Hips)}, thigh[] = {off(LeftLowerLeg, LeftUpperLeg), off(RightLowerLeg, RightUpperLeg)};
   List<Stand> stands;
@@ -321,13 +321,13 @@ void swingAll(List<Frame>& frames, const Rig& rig, double dt, bool loop, double 
   };
   // it hangs still on the body as that begins; a loop goes round until it swings as it did the time before
   swing.reset(stands[0]);
-  for (int i = 0; i < 70; i++) swing.step(h * 1.2, stands[0], air, ground);
+  for (int i = 0; i < 70; i++) swing.step(h * 1.2, stands[0], travels ? still : air, ground);
   const int rounds = loop ? static_cast<int>(max(1, ceil(3 / ((n - 1) * dt)))) : 0;
   const auto keep = [&](Frame& f) { for (int i = 0; i < HUNG; i++) f.q[HANG_BONES[i]] = swing.q[i]; };
   for (int r = 0; r <= rounds; r++) {
     if (r == rounds) keep(frames[0]);
     for (int f = 1; f < n; f++) {
-      for (int k = 1; k <= sub; k++) swing.step(h, between(stands[f - 1], stands[f], double(k) / sub), air, ground);
+      for (int k = 1; k <= sub; k++) swing.step(h, between(stands[f - 1], stands[f], double(k) / sub), !travels || (f - 1) * dt + k * h <= *travels ? air : still, ground);
       if (r == rounds) keep(frames[f]);
     }
   }

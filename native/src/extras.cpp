@@ -152,7 +152,7 @@ class ClipWords {
     orders = CLIP_ORDERS().find(name);
     mirrored = c.mirrored;
     Fields f;
-    f.must("label", c.label).must("group", c.group).must("duration", c.duration).must("loop", c.loop).may("turn", c.turn).may("speed", c.speed).may("heading", c.heading);
+    f.must("label", c.label).must("group", c.group).must("duration", c.duration).must("loop", c.loop).may("turn", c.turn).may("speed", c.speed).may("heading", c.heading).may("travels", c.travels);
     f.may("paced", c.paced).may("holds", c.holds).may("sized", c.sized).may("fine", c.fine).may("armed", c.armed);
     const auto taken = [](const ClipTaken& t) { return Fields().must("hand", letter(t.hand)).must("point", t.point).must("holds", t.holds).must("given", t.given); };
     if (c.carried) f.raw("carry", taken(*c.carried).raw("other", c.carried->other ? taken(*c.carried->other).text() : "").text());

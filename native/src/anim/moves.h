@@ -16,6 +16,8 @@ struct FromHips { double down = 0, fwd = 0, out = 0, pitch = 0, yaw = 0; };
  */
 FootPose legFrom(Hand side, const Trunk& hips, const FromHips& leg);
 
+FootPose footMix(const FootPose& a, const FootPose& b, double k);
+
 /**
  * Where the hips are on a body that turns head over heels. It turns about the middle of its weight, not about its
  * hips: that middle is above the hip joints, further up and forward in a ball (`tuck` 0..1), so the hips go round it.

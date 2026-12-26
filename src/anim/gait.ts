@@ -196,6 +196,8 @@ export interface ClipInfo {
   speed?: number;
   /** Which way that speed goes, in degrees from straight ahead: 90 to the figure's left, -90 to its right, 180 backwards. Default 0. */
   heading?: number;
+  /** For a clip that is under way only at first (a dodge, a throw backwards): how many seconds it goes at that speed from its beginning. After them it stays where it is. Left out: for the whole of it. */
+  travels?: number;
   /** Degrees to turn the character, spread evenly over the clip, for the feet to hold their ground (left is positive). */
   turn?: number;
   /** Where the figure ends up from where it started (metres at 1.75 m: left, up, forward), for a clip that climbs out of its spot: put the character there when it ends. */
