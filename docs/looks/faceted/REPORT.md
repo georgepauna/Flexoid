@@ -19,9 +19,76 @@ picture was drawn and looked at, and names the renderer: **three.js** is WebGL i
 - All 932 parts come out in it. Animals do not yet.
 - The looks that exist have not changed (see "Today's looks").
 
+## The time to build a person
+
+Asked for on 2026-12-26: a game builds people while it is played, and a handheld took 3.79 s for one person of this look at levels 1 to 3 where today's look takes 1.16 s (9.8 s against 1.9 s for four at once). The aim is
+**1.3 times today's at the most**, for one and for four at once, at every level, with the same file coming out as now.
+
+### Where it goes (5c43d4b, before anything is changed)
+
+Timed here, in C++, on four cores of a processor, the middle one of three runs after one that is thrown away; from run to run it goes up and down by a tenth. These are not a handheld's times. Their shares are nearly what the handheld showed for the woman (3.3 times), so the parts below should be the parts there.
+
+| `make`, in ms | Today's look | Faceted | Times |
+|---|---|---|---|
+| The woman of the sheets, levels 1 to 3 together | 970 | 3,180 | 3.3 |
+| level 1 / 2 / 3 alone | 394 / 339 / 332 | 1,167 / 1,132 / 1,194 | 3.0 / 3.3 / 3.6 |
+| four of her at once, levels 1 to 3 | 1,377 | 3,773 | 2.7 |
+| four at once, level 1 / 2 / 3 alone | 566 / 384 / 322 | 1,272 / 1,369 / 1,203 | 2.2 / 3.6 / 3.7 |
+| **The Knight, levels 1 to 3 together** | 1,160 | **10,063** | **8.7** |
+| level 1 / 2 / 3 alone | 489 / 409 / 359 | 4,806 / 4,193 / 1,582 | 9.8 / 10.3 / 4.4 |
+| four of him at once, levels 1 to 3 | 1,126 | 11,021 | 9.8 |
+| Astronaut, Gambler, Monk, Ranger, Wizard, levels 1 to 3 | 1,237, 1,160, 886, 1,022, 1,275 | 5,197, 3,714, 4,356, 5,180, 5,132 | 4.2, 3.2, 4.9, 5.1, 4.0 |
+
+So the woman is a mild case, and whoever has more on than a robe costs more.
+
+Part by part, levels 1 to 3 together, in ms:
+
+| | Woman, today | Woman, faceted | Knight, today | Knight, faceted | Said once a person, or once a level? |
+|---|---|---|---|---|---|
+| The body drawn | 124 | 580 | 78 | 414 | the same for every level of this look, and drawn anew for each |
+| The garments drawn | 98 | 329 | 81 | 151 | the same |
+| Shade where things touch, the face's shapes | 92 | 93 | 96 | 102 | the same |
+| The face painted | 50 | 19 | 56 | 23 | by level: its picture has another size |
+| What covers what: a grid of all triangles, and rays from every corner | 255 | 519 | 361 | 2,899 | the rays are the same; which thin things they pass over goes by level |
+| Edges parted first (`split`) | – | 15 | – | 151 | the same |
+| What goes under what; how big a triangle is to be where | – | 215 | – | 1,079 | mostly the same: rays again, and noise |
+| **The cut, down to the size of level 0** | – | **982** | – | **3,454** | the same, but round narrow things |
+| The cut, on from there to the level | – | 122 | – | 598 | each level's is the beginning of the next one's |
+| The cut: corners made one, planes added up | – | 62 | – | 273 | the same |
+| Edges turned, corners evened | – | 44 | – | 133 | by level |
+| Tones, tucks, sums | – | 18 | – | 57 | by level |
+| Today's thinning | 168 | – | 184 | – | |
+| Layers lifted clear of each other | 120 | 118 | 179 | 665 | by level |
+| Laid out as arrays; today's atlas | 47 | 8 | 54 | 11 | by level |
+| Everything else | 53 | 80 | 62 | 125 | |
+
+Counted, for the same (levels 1 to 3 together):
+
+| | Woman, today | Woman, faceted | Knight, today | Knight, faceted |
+|---|---|---|---|---|
+| Times a figure is cut whole | – | 3 | – | **7**, and 3 times his shield |
+| Triangles that go into the cuts | – | 307,593 | – | 1,149,272 |
+| Corners weighed / edges tried / edges drawn together | – | 1,859,237 / 268,682 / 151,497 | – | 7,247,317 / 1,077,647 / 569,236 |
+| Rays | 696,158 | 1,086,020 | 986,433 | 4,648,502 |
+| Allocations | 138,461 | 1,152,172 | 174,101 | 4,189,493 |
+| of so many MB in all | 316 | 578 | 370 | 1,460 |
+
+What that says, the largest first:
+
+1. **A figure over its budget of triangles is cut again from the beginning, up to five times**, rays and all: at levels 1 and 2 the Knight is cut three times over. What had been cut could be cut on.
+2. **Nothing is kept from one level to the next.** Today's look draws a coarser body for each level; this look cuts every level out of the same full one, drawn three times over, and with it the grid, the rays and the first cut.
+3. **The cut itself**: seven corners are weighed for each edge that goes, each time with a walk round every neighbour, and every corner has a list of its own on the heap. Here four at once do not wait for each other over it (a fifth longer than one); on the handheld four took 2.6 times as long as one, and today's look 1.6 times: whether this is why, nobody knows yet.
+4. **The body at full fineness** is five times as dear to draw as at the fineness today's levels have. The join of neck and shoulders alone, which every corner of the body and of most garments is asked about, is a quarter of all that is reckoned for the woman at level 3 (2,024 of 8,171 million instructions).
+5. The one picture all are painted from takes 80 ms here, once in the life of a program, whoever is made first. It is in none of the times above, and would be in the first person's.
+
+The tones and the numbers of the paint, which a triangle has five of, cost next to nothing.
+
 ## Ready to be looked at elsewhere
 
-**33fbc3e is ready to be measured on a real card and on a handheld**, and so is fe4a751 before it, where the measurement began: each passed the whole test suite (59 files, 1,110 tests). The two differ in the colours of blades and in nothing that costs time. Commits after them that touch only `docs/` change nothing of that.
+**33fbc3e is what was measured on a real card and on a handheld**, after fe4a751, where the measurement began: each passed the whole test suite (59 files, 1,110 tests). The two differ in the colours of blades and in nothing that costs time.
+
+**The look is on `main` since d1c2733.** It was joined there by the session on the PC, which tested the join; this branch goes on from it. Whether that changed any picture was looked at here, in Vulkan on the processor, with the library as it was before the join (d110761) and after it (5c43d4b): eleven pictures, by day, by night, in the evening, a face close by, a blow with a sword, at the lowest and the highest quality, at level 2, things that lie about, and forty people.
+Nine of them are the same but for three pixels at the most, each by 1 of 255 (the shaders were compiled anew: `main` draws figures without `centroid`). The other two have the Knight in them, and there it is his round shield, which hangs lower and further off his back: `main` had made it anew, so that he can take it (9dfce03). Of the look itself nothing has changed.
 
 ### The people of the sheets as files
 
@@ -415,9 +482,6 @@ Not begun. People with horns, tails, wings or claws are people here and come out
 
 ## Open
 
-- To be measured on a graphics card and on a handheld, and looked at there in motion.
+- The time to build a person (above).
 - Animals, as above.
-- `main` has gone on by 25 commits since this branch started (at 92b4781), and none of them is in it. Tried out without merging, eight files
-  clash: `native/test/door.cpp`, `native/test/door.ts`, `native/test/flexoid.ts`, `native/vulkan/flexoid_view.cpp`, `native/vulkan/shaders.mjs`,
-  `scripts/dev/touched.mjs`, `scripts/native.ts`, `tests/shared.test.ts`. One of them (3d4f9d5) lets a game paint what burns, freezes or eats a figure; `facet.vert` and `facet.frag` need the same then.
 - The name `faceted` is this library's now; the other three libraries need the same one.
