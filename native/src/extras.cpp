@@ -159,7 +159,8 @@ class ClipWords {
     else if (c.carry) f.raw("carry", Fields().must("hand", letter(c.carry->hand)).must("points", c.carry->points).must("holds", c.carry->holds).may("both", c.carry->both).text());
     f.may("from", c.from);
     if (c.whirl) f.raw("whirl", at("whirl", Fields().must("cord", c.whirl->cord).must("from", c.whirl->from).must("to", c.whirl->to).must("turns", c.whirl->turns).must("round", c.whirl->round).must("leaves", c.whirl->leaves)));
-    f.may("into", c.into).may("ends", c.ends).raw("hands", hands(c.hands));
+    f.may("into", c.into).may("ends", c.ends).may("loops", c.loops);
+    f.raw("with", list("with", c.with, [](Fields& o, const anim::ClipOther& w) { o.must("clip", w.clip).must("left", w.left).must("ahead", w.ahead).must("yaw", w.yaw); })).raw("hands", hands(c.hands));
     f.raw("tossed", list("tossed", c.tossed, [](Fields& f, const anim::ClipToss& t) {
       List<Str> ways;
       for (const auto& w : t.ways) {

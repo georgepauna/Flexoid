@@ -648,38 +648,6 @@ export const COMBAT: Record<string, ClipDef> = {
     },
   },
 
-  GetUpFront: {
-    label: 'Get up, from the front',
-    group: 'Fight',
-    duration: 1.9,
-    loop: false,
-    fn: (() => {
-      // from flat on the front, the toes where the feet will stand and the body laid out ahead of them (hips a leg's length
-      // ahead of the spot, head beyond): pressed up on the hands, pushed back over the heels into a squat, and up
-      const hipY = track([[0, -0.94, 0], [0.5, -0.88, 0.3], [1.1, -0.52, 0.2], [1.9, -0.03, 0]]);
-      const hipZ = track([[0, 1.0, 0], [0.5, 0.93, -0.5], [1.1, 0.06, -0.4], [1.9, 0, 0]]);
-      const lean = curve([[0, 86], [0.5, 62], [0.85, 58], [1.15, 44], [1.9, 2]]);
-      return (p: Pose, t: number) => {
-        const press = smoothstep(0.05, 0.5, t), back = smoothstep(0.5, 1.1, t), rise = smoothstep(1.1, 1.85, t);
-        p.hips(0, hipY(t), hipZ(t), lean(t), 0, 0);
-        // the chest comes off the floor first and the back hollows; it rounds again as the weight goes back over the feet
-        p.spine(-26 * press * (1 - back) + 14 * back * (1 - rise), 0, 0);
-        p.head(-30 * (1 - 0.4 * press) * (1 - rise) + 16 * late((x: number) => smoothstep(0.5, 1.1, x) * (1 - smoothstep(1.1, 1.85, x)), 0.05)(t), 24 * (1 - press), 0);
-        // the hands flat by the shoulders, the arms straightening under the chest; they leave the floor as the hips pass back over the knees
-        const off = smoothstep(0.85, 1.2, t);
-        const HANDS: ArmPose = { raise: -20, swing: 60, elbow: 110, twist: 20 };
-        p.arm('L', { ...mixArm(HANDS, REST, off), wrist: [-50 * (1 - off), 0, 0] });
-        p.arm('R', { ...mixArm(HANDS, REST, off), wrist: [-50 * (1 - off), 0, 0] });
-        for (const side of SIDES) p.reach(side, { at: [0.24, 0.03, 1.22], space: 'world', elbow: [0.9, 0.2, -0.5], mix: 1 - off });
-        p.fingers('both', lerp(0.08, 0.4, off));
-        // on the toes all the while, the heels coming down as the body stands
-        const flat = smoothstep(0.9, 1.5, t);
-        p.foot('L', { x: 0.07, z: 0.02, pitch: lerp(84, 0, flat), yaw: lerp(4, 16, flat) });
-        p.foot('R', { x: -0.07, z: -0.02, pitch: lerp(84, 0, flat), yaw: lerp(4, 14, flat) });
-      };
-    })(),
-  },
-
   Stunned: {
     label: 'Stunned',
     group: 'Fight',

@@ -5,7 +5,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { BearingName, BoneName, CarryId, Cast, CLIP_INFO, ClipProp, cordsOf, HandledKind, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, Hologram, HologramOptions, PaintHold, PaintHoldOptions, handPads, HandShape, PRESETS, InkRenderer, Ragdoll, recolor, Cloth, Locomotion, Planter, PropId, SLEEVED , Workplace } from '../src';
 import { forest } from './forest';
-import { REVIVE, Aimer, FirstPerson, makeProp, PROP_IDS, propPart, propSpots, PropPack, propPackData, styleScene } from '../src';
+import { REVIVE, HELP_UP, Aimer, FirstPerson, makeProp, PROP_IDS, propPart, propSpots, PropPack, propPackData, styleScene } from '../src';
 import { clutter, furniture, KINDS, PROPS, SETS } from './props';
 
 const packs = new Map<number, PropPack>();
@@ -368,8 +368,9 @@ for (const [i, cell] of spec.cells.entries()) {
   }
   if (cell.beside) {
     const o = new Flexoid(typeof cell.beside.config === 'string' ? PRESETS[cell.beside.config] : (cell.beside.config ?? {}), cell.game ? { game: cell.game } : {});
-    o.object.position.set(REVIVE.left, 0, REVIVE.ahead);
-    o.object.rotation.y = (REVIVE.yaw * Math.PI) / 180;
+    const by = cell.anim === 'HelpUpTake' ? HELP_UP.back : cell.anim === 'HelpUpTakeFront' ? HELP_UP.front : cell.anim === 'HelpUpTakeSide' ? HELP_UP.side : REVIVE;
+    o.object.position.set(by.left, 0, by.ahead);
+    o.object.rotation.y = (by.yaw * Math.PI) / 180;
     o.play(cell.beside.anim, { fade: 0 });
     o.update(cell.time ?? 0);
     for (const p of o.propsFor(cell.beside.anim)) o.propAt(p, cell.time ?? 0);

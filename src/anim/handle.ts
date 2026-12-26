@@ -18,7 +18,7 @@ import { WEAPONS } from './weapons';
 const _to = new Pose();
 const _moved = new Pose(), _hung = new Pose();
 const ARM = ['Shoulder', 'UpperArm', 'LowerArm', 'Hand'] as const;
-const FOOT = ['x', 'y', 'z', 'pitch', 'yaw', 'free', 'knee'] as const;
+const FOOT = ['x', 'y', 'z', 'pitch', 'yaw', 'free', 'knee', 'along'] as const;
 const SIDES = ['L', 'R'] as const;
 
 /**

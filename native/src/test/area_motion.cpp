@@ -62,6 +62,7 @@ class Said {
   void at(const Str& p, const ClipToss& t) { at(p + ".prop", t.prop), at(p + ".also", t.also), at(p + ".hand", t.hand), at(p + ".ways", t.ways); }
   void at(const Str& p, const ClipInfo::Borne& b) { at(p + ".prop", b.prop), at(p + ".bone", b.bone), at(p + ".spot", b.spot), at(p + ".at", b.at), at(p + ".up", b.up), at(p + ".fwd", b.fwd), at(p + ".hangs", b.hangs); }
   void at(const Str& p, const ClipMark& m) { at(p + ".t", m.t), at(p + ".kind", m.kind), at(p + ".bone", m.bone); }
+  void at(const Str& p, const ClipOther& o) { at(p + ".clip", o.clip), at(p + ".left", o.left), at(p + ".ahead", o.ahead), at(p + ".yaw", o.yaw); }
   void at(const Str& p, const ClipCarry& c) { at(p + ".hand", c.hand), at(p + ".points", c.points), at(p + ".holds", c.holds), at(p + ".both", c.both); }
   void at(const Str& p, const GunWork& w) { at(p + ".prop", w.prop), at(p + ".hand", w.hand), at(p + ".part", w.part), at(p + ".keys", w.keys), at(p + ".held", w.held), at(p + ".gone", w.gone); }
   void at(const Str& p, const Workplace& w) { at(p + ".height", w.height), at(p + ".deep", w.deep), at(p + ".across", w.across), at(p + ".handle", w.handle), at(p + ".ahead", w.ahead), at(p + ".fire", w.fire); }
@@ -73,7 +74,7 @@ class Said {
   void at(const Str& p, const ClipContacts& c) { at(p + ".seat", c.seat), at(p + ".depth", c.depth), at(p + ".bounce", c.bounce), at(p + ".back", c.back), at(p + ".feet", c.feet), at(p + ".hands", c.hands), at(p + ".wheel", c.wheel), at(p + ".desk", c.desk), at(p + ".girth", c.girth); }
   void at(const Str& p, const TossWay& w) { at(p + ".from", w.from), at(p + ".to", w.to), at(p + ".into", w.into), at(p + ".bounce", w.bounce), some(p + ".spin", w.spin), at(p + ".a", w.a), at(p + ".b", w.b); }
   void at(const Str& p, const ClipInfo& i) {
-    at(p + ".label", i.label), at(p + ".group", i.group), at(p + ".duration", i.duration), at(p + ".loop", i.loop), at(p + ".holds", i.holds), at(p + ".speed", i.speed), at(p + ".heading", i.heading), at(p + ".travels", i.travels), at(p + ".turn", i.turn), at(p + ".ends", i.ends), at(p + ".hands", i.hands);
+    at(p + ".label", i.label), at(p + ".group", i.group), at(p + ".duration", i.duration), at(p + ".loop", i.loop), at(p + ".holds", i.holds), at(p + ".speed", i.speed), at(p + ".heading", i.heading), at(p + ".travels", i.travels), at(p + ".turn", i.turn), at(p + ".ends", i.ends), at(p + ".loops", i.loops), at(p + ".with", i.with), at(p + ".hands", i.hands);
     at(p + ".seat", i.seat), at(p + ".world", i.world), at(p + ".whirl", i.whirl), at(p + ".tossed", i.tossed), at(p + ".work", i.work), at(p + ".borne", i.borne), at(p + ".sized", i.sized), at(p + ".toEye", i.toEye), at(p + ".gesture", i.gesture), at(p + ".marks", i.marks), at(p + ".carry", i.carry);
     at(p + ".from", i.from), at(p + ".into", i.into), at(p + ".paced", i.paced), at(p + ".fine", i.fine), at(p + ".mirrored", i.mirrored), at(p + ".armed", i.armed), at(p + ".works", i.works), at(p + ".face", i.face), at(p + ".body", i.body);
   }

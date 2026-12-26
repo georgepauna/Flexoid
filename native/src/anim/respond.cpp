@@ -18,6 +18,8 @@ struct Row {
   Opt<Bone> at{};
   std::string_view touch{};
   Opt<double> comes{};
+  /** How far apart the two are for this one, where that is not what the others of the clip have. */
+  Opt<double> apart{};
 };
 /** What there is to say of a response besides when it starts. */
 struct More { std::string_view touch{}; Opt<double> comes{}; };
@@ -39,7 +41,7 @@ Opt<double> when(std::string_view name, std::initializer_list<std::string_view> 
 
 /** The response to a clip, the two so far apart. */
 Response made(const ClipName& of, const Row& row, double apart) {
-  Response r{.clip = Str(row.clip), .at = row.at, .apart = apart, .touch = Str(row.touch), .comes = row.comes};
+  Response r{.clip = Str(row.clip), .at = row.at, .apart = row.apart.value_or(apart), .touch = Str(row.touch), .comes = row.comes};
   const auto blow = [&] { return when(of, {"strike", "launch"}).value_or(0); };
   switch (row.as) {
     case As::struck: r.as = "struck", r.after = blow() - when(row.clip, {"struck"}).value_or(0); break;
@@ -261,7 +263,7 @@ void fighting(Written& r) {
   r["Crack"] = at(2.6, {struck("Hit"), struck("HitHead", Head), answer("Startled", 1), answer("Scared", 1), evade("Dodge"), duck});
   r["GreatSlash"] = armed(1.7, {duck});
   r["Smash"] = at(1.1, {struck("Knockdown"), struck("Die"), guard("Block"), evade("Dodge")});
-  r.none({"Guard", "Block", "Parry", "Hit", "HitHead", "HitGut", "HitBehind", "HitSide", "Rooted", "Dazed", "WoundedStand", "KnockedBack", "PulledIn", "Die", "Knockdown", "GetUp", "GetUpFront", "Stunned", "Stagger", "Stumble", "StaggerSide", "Duck"});
+  r.none({"Guard", "Block", "Parry", "Hit", "HitHead", "HitGut", "HitBehind", "HitSide", "Rooted", "Dazed", "WoundedStand", "KnockedBack", "PulledIn", "Die", "Knockdown", "GetUp", "GetUpFront", "KnockdownFront", "KnockdownSide", "GetUpSide", "Slain", "Stunned", "Stagger", "Stumble", "StaggerSide", "Duck"});
 }
 
 void fromAfar(Written& r) {
@@ -309,6 +311,16 @@ void fromAfar(Written& r) {
   r.none({"DownDrag", "DownRise"});
   r["ReviveGive"] = at(0.78, {join("ReviveTake", 0)});
   r["ReviveTake"] = at(0.78, {join("ReviveGive", 0)});
+  // (and with nothing in anybody's hand, however the one lies: where the two stand to each other is in `ClipInfo.with`)
+  r["Fallen"] = at(0.69, {answer("HelpUpGive", 1)});
+  r["FallenFront"] = at(0.97, {answer("HelpUpGive", 1)});
+  r["FallenSide"] = at(0.69, {answer("HelpUpGive", 1)});
+  Row front = join("HelpUpTakeFront", 0);
+  front.apart = 0.97;
+  r["HelpUpGive"] = at(0.69, {join("HelpUpTake", 0), front, join("HelpUpTakeSide", 0)});
+  r["HelpUpTake"] = at(0.69, {join("HelpUpGive", 0)});
+  r["HelpUpTakeFront"] = at(0.97, {join("HelpUpGive", 0)});
+  r["HelpUpTakeSide"] = at(0.69, {join("HelpUpGive", 0)});
   // (one's own hands before one's own eyes: what others see of it is the whole figure's clip, and that has the answers)
   r.none({"ViewIdle", "ViewRaise", "ViewLower", "ViewAim", "ViewUnaim", "ViewFire", "ViewFireAim", "ViewRack", "ViewRackAim", "ViewReload", "ViewReloadEmpty", "ViewShellIn", "ViewShell", "ViewShellOut", "ViewSprintIn", "ViewSprint", "ViewSprintOut", "ViewMelee", "ViewThrow", "ViewInject", "ViewPlant"});
 

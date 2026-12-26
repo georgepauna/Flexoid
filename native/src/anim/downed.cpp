@@ -126,7 +126,7 @@ const Named<ClipDef>& DOWNED() {
         p.reachOver(L, {.at = {0.33, 0.075, -0.68}, .space = "world", .elbow = {0.6, -0.2, -1}, .mix = 1 - smoothstep(0.75, 1.05, t)});
       }, .body = 0};
 
-    d["ReviveTake"] = {.label = "Brought back on the feet", .group = "Act", .duration = RV.all, .loop = false, .sized = true,
+    d["ReviveTake"] = {.label = "Brought back on the feet", .group = "Act", .duration = RV.all, .loop = false, .with = {{"ReviveGive", REVIVE.left, REVIVE.ahead, REVIVE.yaw}}, .sized = true,
       .fn = [](Pose& p, double t) {
         const double eased = smoothstep(0.1, 0.7, t), sting = pulse(t, RV.dose - 0.02, RV.dose + 0.06, RV.dose + 0.2, RV.out), better = smoothstep(RV.out, RV.grip, t), over = smoothstep(RV.pull, 3.55, t), rise = smoothstep(3.45, RV.stand + 0.1, t);
         // the pistol down on the thigh, the face to the one who has come; the needle; a hand held up, and pulled up by it
@@ -141,7 +141,7 @@ const Named<ClipDef>& DOWNED() {
         p.fingers(L, lerp(0.12, 0.75, pulse(t, RV.grip - 0.1, RV.grip + 0.06, RV.off - 0.04, RV.off + 0.1)));
       }, .body = 0};
 
-    d["ReviveGive"] = {.label = "Bring somebody back on the feet", .group = "Act", .duration = RV.all, .loop = false, .sized = true,
+    d["ReviveGive"] = {.label = "Bring somebody back on the feet", .group = "Act", .duration = RV.all, .loop = false, .with = {{"ReviveTake", 0.14, 0.68, 90}}, .sized = true,
       .fn = [](Pose& p, double t) {
         // down on the right knee beside them, a hand laid on them; the injector to the chest; then hand in hand, and up
         const double kneel = smoothstep(0.05, 0.62, t) * (1 - smoothstep(RV.pull + 0.1, RV.stand, t)), lean = pulse(t, 0.4, 0.8, RV.grip, RV.stand - 0.2), dose = pulse(t, RV.dose - 0.35, RV.dose, RV.out, RV.out + 0.3), pull = pulse(t, RV.pull, RV.pull + 0.3, RV.stand - 0.2, RV.off);

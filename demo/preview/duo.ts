@@ -156,6 +156,19 @@ export class Duo implements View {
     stage.place(snap ? 0 : stage.goal.yaw, 0.12, stage.fit(this.gap + 1.1 * h, h * 1.16), mid, snap);
   }
 
+  /** B where its half of an act of two is done from, beside the one or behind (`ClipInfo.with`), where the clips say so; else the two face each other, as far apart as the response is made for. */
+  private stand(): void {
+    const [a, b] = this.actors, [A, B] = this.spots, K = (a.height + b.height) / 3.5, w = this.beside;
+    if (!w) return this.setGap(this.response.apart * K);
+    const c = Math.cos(A.yaw), s = Math.sin(A.yaw);
+    B.pos.set(A.pos.x + (w.left * c + w.ahead * s) * K, A.pos.y, A.pos.z + (w.ahead * c - w.left * s) * K);
+    B.yaw = A.yaw + THREE.MathUtils.degToRad(w.yaw);
+    this.app.changed();
+  }
+  private get beside() {
+    return CLIP_INFO[this.lead].with?.find((o) => o.clip === this.response.clip);
+  }
+
   /** Both from the start of their clips, B after its wait. */
   private restart(): void {
     const [a, b] = this.actors, r = this.response;
@@ -198,7 +211,7 @@ export class Duo implements View {
     a.clip = this.lead;
     b.clip = r.clip;
     this.delay = r.after;
-    this.setGap((r.apart * (a.height + b.height)) / 3.5);
+    this.stand();
     this.restart();
     this.app.changed();
   }
@@ -344,7 +357,7 @@ export class Duo implements View {
     const cy = stage.now.yaw, v = 0.9 * dt;
     me.pos.x += (Math.cos(cy) * input.lx + Math.sin(cy) * input.ly) * v;
     me.pos.z += (-Math.sin(cy) * input.lx + Math.cos(cy) * input.ly) * v;
-    if (this.facing && this.gap > 0.01) {
+    if (this.facing && !this.beside && this.gap > 0.01) {
       const d = this.spots[1].pos.clone().sub(this.spots[0].pos);
       this.spots[0].yaw = Math.atan2(d.x, d.z);
       this.spots[1].yaw = this.spots[0].yaw + Math.PI;
@@ -477,9 +490,10 @@ export class Duo implements View {
         { kind: 'range', label: 'B waits', value: +this.delay.toFixed(2), min: -1, max: 2.5, step: 0.05, set: (v) => ((this.delay = v), app.changed()), show: (v) => `${v.toFixed(2)} s` },
         flip('Hands meet, blows land', this.reaching, () => (this.reaching = !this.reaching), 'The arms go the rest of the way'),
         flip('Go round together', this.loop, () => (this.loop = !this.loop)),
-        flip('Face each other', this.facing, () => (this.facing = !this.facing)),
+        // (the two of an act done side by side stand as their clips say)
+        ...(this.beside ? [] : [flip('Face each other', this.facing, () => (this.facing = !this.facing))]),
         which,
-        ...(this.facing ? [] : [{ kind: 'range', label: `Turn ${me.tag}`, value: Math.round(THREE.MathUtils.radToDeg(spot.yaw)), min: -180, max: 180, step: 5, set: (v: number) => ((spot.yaw = THREE.MathUtils.degToRad(v)), app.changed()), show: (v: number) => `${v}°` } as Block]),
+        ...(this.facing && !this.beside ? [] : [{ kind: 'range', label: `Turn ${me.tag}`, value: Math.round(THREE.MathUtils.radToDeg(spot.yaw)), min: -180, max: 180, step: 5, set: (v: number) => ((spot.yaw = THREE.MathUtils.degToRad(v)), app.changed()), show: (v: number) => `${v}°` } as Block]),
         { kind: 'pick', label: `Right hand of ${me.tag}`, value: me.props.R ? (getProp(me.props.R as PropId)?.label ?? me.props.R) : 'Empty', step: (d) => this.give(me, things[(things.indexOf(me.props.R ?? '') + d + things.length) % things.length]), list: () => things.map((p) => ({ label: p ? (getProp(p as PropId)?.label ?? p) : 'Empty', pic: p ? `thing:${p}` : undefined, current: (me.props.R ?? '') === p, pick: () => this.give(me, p) })) },
         flip('Show a distance', this.measuring, () => (this.measuring = !this.measuring)),
         ...(this.measuring ? [choice('Measure', [-1, ...MEASURES.map((_, i) => i)], this.measure, (i) => ((this.measure = i), (this.least = { d: Infinity, t: 0 }), app.changed()), (i) => (i < 0 ? 'Whatever is nearest' : MEASURES[i].label))] : []),

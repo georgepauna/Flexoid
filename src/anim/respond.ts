@@ -184,7 +184,7 @@ const ROWS: Record<ClipName, Row[]> = {
   Crack: at(2.6, struck('Hit'), struck('HitHead', 'Head'), answer('Startled', 1), answer('Scared', 1), evade('Dodge'), duck),
   GreatSlash: armed(1.7, duck),
   Smash: at(1.1, struck('Knockdown'), struck('Die'), guard('Block'), evade('Dodge')),
-  Guard: [], Block: [], Parry: [], Hit: [], HitHead: [], HitGut: [], HitBehind: [], HitSide: [], Rooted: [], Dazed: [], WoundedStand: [], KnockedBack: [], PulledIn: [], Die: [], Knockdown: [], GetUp: [], GetUpFront: [], Stunned: [], Stagger: [], Stumble: [], StaggerSide: [], Duck: [],
+  Guard: [], Block: [], Parry: [], Hit: [], HitHead: [], HitGut: [], HitBehind: [], HitSide: [], Rooted: [], Dazed: [], WoundedStand: [], KnockedBack: [], PulledIn: [], Die: [], Knockdown: [], GetUp: [], GetUpFront: [], KnockdownFront: [], KnockdownSide: [], GetUpSide: [], Slain: [], Stunned: [], Stagger: [], Stumble: [], StaggerSide: [], Duck: [],
 
   // from a distance
   Cast: shot(4),
@@ -211,6 +211,10 @@ const ROWS: Record<ClipName, Row[]> = {
   LeanLeft: at(4, answer('HandsUp', 0.5), answer('Duck', 0.3)), LeanRight: at(4, answer('HandsUp', 0.5), answer('Duck', 0.3)), RadioGun: [], KickDoor: at(0.8, struck('HitGut', 'Hips'), struck('Knockdown', 'Hips'), guard('Block'), evade('Dodge')), PlantCharge: [], ThrowGun: at(6, answer('Duck', 1.5), answer('Startled', 1.4)),
   // down but alive: one comes to help, and stands beside (`REVIVE`), not before; the two of a revival start together
   DownFall: [], DownAim: at(0.78, answer('ReviveGive', 1)), DownFire: shot(4), DownDrag: [], DownRise: [], ReviveGive: at(0.78, join('ReviveTake', 0)), ReviveTake: at(0.78, join('ReviveGive', 0)),
+  // (and with nothing in anybody's hand, however the one lies: where the two stand to each other is in `ClipInfo.with`)
+  Fallen: at(0.69, answer('HelpUpGive', 1)), FallenFront: at(0.97, answer('HelpUpGive', 1)), FallenSide: at(0.69, answer('HelpUpGive', 1)),
+  HelpUpGive: [...at(0.69, join('HelpUpTake', 0)), ...at(0.97, join('HelpUpTakeFront', 0)), ...at(0.69, join('HelpUpTakeSide', 0))],
+  HelpUpTake: at(0.69, join('HelpUpGive', 0)), HelpUpTakeFront: at(0.97, join('HelpUpGive', 0)), HelpUpTakeSide: at(0.69, join('HelpUpGive', 0)),
   // (one's own hands before one's own eyes: what others see of it is the whole figure's clip, and that has the answers)
   ViewIdle: [], ViewRaise: [], ViewLower: [], ViewAim: [], ViewUnaim: [], ViewFire: [], ViewFireAim: [], ViewRack: [], ViewRackAim: [], ViewReload: [], ViewReloadEmpty: [], ViewShellIn: [], ViewShell: [], ViewShellOut: [], ViewSprintIn: [], ViewSprint: [], ViewSprintOut: [], ViewMelee: [], ViewThrow: [], ViewInject: [], ViewPlant: [],
 

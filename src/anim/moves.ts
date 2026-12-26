@@ -42,12 +42,13 @@ export function legFrom(side: 'L' | 'R', hips: Trunk, leg: { down: number; fwd?:
     yaw: leg.yaw ?? 0,
     free: 1,
     knee: 0,
+    along: 0,
   };
 }
 
 export function footMix(a: FootPose, b: FootPose, k: number): FootPose {
   const m = (ka: keyof FootPose) => lerp(a[ka] ?? 0, b[ka] ?? 0, k);
-  return { x: m('x'), y: m('y'), z: m('z'), pitch: m('pitch'), yaw: m('yaw'), free: m('free'), knee: m('knee') };
+  return { x: m('x'), y: m('y'), z: m('z'), pitch: m('pitch'), yaw: m('yaw'), free: m('free'), knee: m('knee'), along: m('along') };
 }
 
 /** Arms folded across the chest. */

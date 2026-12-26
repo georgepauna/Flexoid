@@ -198,13 +198,14 @@ void tell(Told& t, const Str& at, const anim::ClipToss::Flight& f) { In{t, at}("
 void tell(Told& t, const Str& at, const anim::ClipToss& c) { In{t, at}("prop", c.prop)("also", c.also)("hand", c.hand)("ways", c.ways); }
 void tell(Told& t, const Str& at, const anim::ClipInfo::Borne& b) { In{t, at}("prop", b.prop)("bone", b.bone)("spot", b.spot)("at", b.at)("up", b.up)("fwd", b.fwd)("hangs", b.hangs); }
 void tell(Told& t, const Str& at, const anim::ClipMark& m) { In{t, at}("t", m.t)("kind", m.kind)("bone", m.bone); }
+void tell(Told& t, const Str& at, const anim::ClipOther& o) { In{t, at}("clip", o.clip)("left", o.left)("ahead", o.ahead)("yaw", o.yaw); }
 void tell(Told& t, const Str& at, const ClipCarry& c) { In{t, at}("hand", c.hand)("points", c.points)("holds", c.holds)("both", c.both); }
 void tell(Told& t, const Str& at, const FaceKey& k) { In{t, at}("t", k.t)("face", k.face)("amount", k.amount)("look", k.look)("dart", k.dart)("talk", k.talk)("blink", k.blink)("ease", k.ease); }
 void tell(Told& t, const Str& at, const FaceTrack& f) { In{t, at}("keys", f.keys)("rounds", f.rounds); }
 void tell(Told& t, const Str& at, const anim::ClipInfo& c) {
   const auto& [left, right, leftFirst] = c.hands;
   if (left && right && !left->prop.empty() && !right->prop.empty() && left->prop != right->prop) t.is("first", leftFirst ? "L" : "R");
-  In{t, at}("label", c.label)("group", c.group)("duration", c.duration)("loop", c.loop)("holds", c.holds)("speed", c.speed)("heading", c.heading)("travels", c.travels)("turn", c.turn)("ends", c.ends)("hands.L", left)("hands.R", right)
+  In{t, at}("label", c.label)("group", c.group)("duration", c.duration)("loop", c.loop)("holds", c.holds)("speed", c.speed)("heading", c.heading)("travels", c.travels)("turn", c.turn)("ends", c.ends)("loops", c.loops)("with", c.with)("hands.L", left)("hands.R", right)
     ("seat", c.seat)("world", c.world)("whirl", c.whirl)("tossed", c.tossed)("work", c.work)("borne", c.borne)("sized", c.sized)("toEye", c.toEye)("gesture", c.gesture)("marks", c.marks)("carry", c.carry)
     ("from", c.from)("into", c.into)("paced", c.paced)("fine", c.fine)("mirrored", c.mirrored)("armed", c.armed)("works", c.works)("face", c.face)("body", c.body);
 }

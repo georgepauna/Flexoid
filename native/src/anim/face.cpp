@@ -455,6 +455,17 @@ void fighting(Named<FaceRows>& f) {
   f["Parry"] = {{0, "focus", FIXED}, {{"struck", -0.04}, "effort", {.amount = 0.7, .blink = true, .ease = 0.03}}, {0.45, "stern"}};
   f["Uppercut"] = blow("rage", "focus", "smug");
   f["Roundhouse"] = {{0, "focus", FIXED}, {{"strike", -0.15}, "shout", {.ease = 0.04}}, {{"strike", 0.2}, "effort", {.amount = 0.5}}, {0.95, "stern"}};
+  f["KnockdownFront"] = {{0, "surprise", {.ease = 0.02}}, {0.12, "shock"}, {{"land", -0.05}, "wince", {.ease = 0.03}}, {{"land", 0.3}, "dazed", {.ease = 0.3}}};
+  f["KnockdownSide"] = {{0, "shock", {.ease = 0.02}}, {0.2, "pain"}, {{"land", -0.05}, "wince", {.ease = 0.03}}, {{"land", 0.3}, "dazed", {.ease = 0.3}}};
+  f["Fallen"] = {{0, "dazed"}, {1.5, "pain", {.amount = 0.7}}, {2.4, "worried", {.look = V2{0.3, 0.1}}}, {3.4, "plead", {.look = V2{-0.3, 0.1}}}, {4.7, "wince", {.ease = 0.1}}, {5.4, "pain", {.amount = 0.6}}, {7.2, "tired"}};
+  f["FallenFront"] = {{0, "dazed"}, {1.4, "strain", {.amount = 0.6}}, {2.6, "worried"}, {3.5, "plead"}, {5, "wince", {.ease = 0.1}}, {5.8, "pain", {.amount = 0.6}}, {8, "tired"}};
+  f["FallenSide"] = {{0, "dazed"}, {1.5, "strain", {.amount = 0.6}}, {2.7, "plead"}, {4.6, "pain", {.amount = 0.6}}, {5.9, "wince", {.ease = 0.1}}, {7.4, "tired"}};
+  f["GetUpSide"] = {{0, "dazed"}, {0.35, "pain", {.amount = 0.6}}, {0.9, "effort"}, {1.5, "breath"}};
+  f["HelpUpGive"] = {{0, "worried", {.look = DOWN}}, {0.9, "focus", {.look = DOWN}}, {2.3, "kind"}, {2.8, "effort", {.amount = 0.7}}, {3.7, "relieved"}};
+  f["HelpUpTake"] = {{0, "pain", {.amount = 0.7}}, {0.7, "relieved", {.amount = 0.6}}, {1.5, "wince", {.amount = 0.6}}, {2.3, "hopeful"}, {2.8, "effort"}, {3.6, "grateful"}};
+  f["HelpUpTakeFront"] = {{0, "pain", {.amount = 0.7}}, {0.7, "relieved", {.amount = 0.6}}, {1.5, "wince", {.amount = 0.6}}, {2.3, "strain", {.amount = 0.6}}, {2.8, "effort"}, {3.6, "grateful"}};
+  f["HelpUpTakeSide"] = {{0, "pain", {.amount = 0.7}}, {0.7, "relieved", {.amount = 0.6}}, {1.5, "wince", {.amount = 0.6}}, {2.3, "strain", {.amount = 0.6}}, {2.8, "effort"}, {3.6, "grateful"}};
+  f["Slain"] = {{0, "shock", {.ease = 0.02}}, {0.3, "numb", {.dart = 0, .ease = 0.2}}, {{"land", 0}, "out", {.dart = 0, .ease = 0.3}}};
   f["Knockdown"] = {{0, "shock", {.ease = 0.02}}, {0.2, "pain"}, {{"land", -0.05}, "wince", {.ease = 0.03}}, {{"land", 0.3}, "dazed", {.ease = 0.3}}};
   f["GetUp"] = {{0, "dazed"}, {0.4, "pain", {.amount = 0.6}}, {0.9, "effort"}, {1.4, "angry", {.amount = 0.6}}};
   f["GetUpFront"] = {{0, "out", {.amount = 0.6}}, {0.4, "wince", {.amount = 0.6}}, {1, "strain", {.amount = 0.7}}, {1.6, "breath"}};

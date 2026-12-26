@@ -191,6 +191,13 @@ struct ClipHand {
   /** Those the hand has the same way: a sword, an axe or a club for a blow. */
   std::vector<std::string> also;
 };
+/** The other one of an act of two: the clip they play, begun in the same frame, and where they stand, seen from the one whose clip this is: metres to the left of it and ahead of it (for two of 1.75 m), turned so many degrees to the left of the way it faces. Played the other way round, both of them, `left` and `yaw` are to the right. */
+struct ClipOther {
+  std::string clip;
+  double left = 0;
+  double ahead = 0;
+  double yaw = 0;
+};
 /** A clip of the library's: what it is called, how long it is, what happens in it when, what goes before and after it, and how the figure is to be moved while it plays. */
 struct ClipOf {
   std::string name;
@@ -213,6 +220,17 @@ struct ClipOf {
   std::string into;
   /** Whether a clip that does not go round ends in a pose to be held (lying dead) and not back on its feet. */
   bool holds = false;
+  /** Where the figure is at its end from where it was at its beginning, for somebody 1.75 m tall: metres to its left, up, ahead. Put it there as what plays next begins. Noughts for a clip that ends on its spot. */
+  std::array<double, 3> ends{};
+  /**
+   * The stretch of a clip that does not go round which can be gone round all the same, for as long as the game likes: seconds, both 0 where
+   * there is none. The figure is at `loopTo` as it is at `loopFrom`: `play(name, {.fade = 0, .at = loopFrom})` once it is there,
+   * or let it go on.
+   */
+  double loopFrom = 0;
+  double loopTo = 0;
+  /** For one half of an act of two: whom it is done with, one entry for each clip the other may have. */
+  std::vector<ClipOther> with;
   /** What of the body `Figure::gesture` takes of it by itself ("L", "R", "both", "head", "upper"), for a clip that reads well over a gait; empty for one that is meant for the whole body. */
   std::string gesture;
   /** The hands that have something in it, the left one first. */
@@ -473,6 +491,7 @@ std::string json(const Person& o);
 std::string json(const Chance& o);
 std::string json(const Moment& o);
 std::string json(const ClipHand& o);
+std::string json(const ClipOther& o);
 std::string json(const ClipOf& o);
 std::string json(const PropOf& o);
 std::string json(const Coloured& o);
@@ -492,6 +511,7 @@ bool read(const std::string& text, Person& o);
 bool read(const std::string& text, Chance& o);
 bool read(const std::string& text, Moment& o);
 bool read(const std::string& text, ClipHand& o);
+bool read(const std::string& text, ClipOther& o);
 bool read(const std::string& text, ClipOf& o);
 bool read(const std::string& text, PropOf& o);
 bool read(const std::string& text, Coloured& o);

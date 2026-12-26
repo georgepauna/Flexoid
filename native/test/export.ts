@@ -226,10 +226,10 @@ const jobs = (): Job[] => [
 // ---- the order of a clip's fields ---------------------------------------------------------------------------------------------
 /** The order native/src/extras.cpp writes them in, by the place they are at; everything else in a clip has one order everywhere. */
 const ORDERS: Record<string, string> = {
-  '': 'label,group,duration,loop,turn,speed,heading,travels,paced,holds,sized,fine,armed,carry,from,whirl,into,ends,hands,tossed,borne,world,works,marks,toEye,gesture,seat,face,work,mirrored,beforeEye,calm,contacts,ways,of,part',
+  '': 'label,group,duration,loop,turn,speed,heading,travels,paced,holds,sized,fine,armed,carry,from,whirl,into,ends,loops,with,hands,tossed,borne,world,works,marks,toEye,gesture,seat,face,work,mirrored,beforeEye,calm,contacts,ways,of,part',
   hands: 'R,L', 'hands.*': 'thing,grip,mouth,prop,from,also,hangs,to',
   world: 'thing,at,prop,made,body,goes,end,up,fwd,from,lets,time,holds,again,hand', works: 'prop,part,keys,hand,held,gone', 'face.keys': 't,face,amount,talk,ease,look,dart,blink',
-  whirl: 'cord,from,to,turns,round,leaves', tossed: 'prop,also,hand,ways', borne: 'prop,bone,spot,at,up,fwd,hangs', marks: 't,kind,bone', seat: 'on,thing,wheel,desk', face: 'keys,rounds',
+  whirl: 'cord,from,to,turns,round,leaves', tossed: 'prop,also,hand,ways', borne: 'prop,bone,spot,at,up,fwd,hangs', marks: 't,kind,bone', with: 'clip,left,ahead,yaw', seat: 'on,thing,wheel,desk', face: 'keys,rounds',
 };
 /** What goes without saying, and is not written where a clip says it all the same. */
 const SILENT = ['holds', 'held', 'blink'];
@@ -248,7 +248,7 @@ async function orders(): Promise<void> {
     see('', '', extras);
     for (const k of ['hands', 'whirl', 'borne', 'seat', 'face']) if (extras[k]) see(k, k, extras[k]);
     for (const h of ['R', 'L']) if (extras.hands?.[h]) see(`hands.${h}`, 'hands.*', extras.hands[h]);
-    for (const k of ['world', 'works', 'tossed', 'marks']) (extras[k] ?? []).forEach((o: Record<string, unknown>, i: number) => see(`${k}.${i}`, k, o));
+    for (const k of ['world', 'works', 'tossed', 'marks', 'with']) (extras[k] ?? []).forEach((o: Record<string, unknown>, i: number) => see(`${k}.${i}`, k, o));
     (extras.face?.keys ?? []).forEach((o: Record<string, unknown>, i: number) => see(`face.keys.${i}`, 'face.keys', o));
     if (of.length) all.push(`    {"${name}", {${of.join(', ')}}},`);
   }

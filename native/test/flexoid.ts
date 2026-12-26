@@ -158,6 +158,13 @@ export interface ClipHand {
   /** Those the hand has the same way: a sword, an axe or a club for a blow. */
   also: string[];
 }
+/** The other one of an act of two: the clip they play, begun in the same frame, and where they stand, seen from the one whose clip this is. */
+export interface ClipOther {
+  clip: string;
+  left: number;
+  ahead: number;
+  yaw: number;
+}
 /** A clip of the library's: what it is called, how long it is, what happens in it when, what goes before and after it, and how the figure is to be moved while it plays. */
 export interface ClipOf {
   name: string;
@@ -177,6 +184,13 @@ export interface ClipOf {
   from: string;
   into: string;
   holds: boolean;
+  /** Where the figure is at its end from where it was at its beginning: metres to its left, up, ahead; noughts for a clip that ends on its spot. */
+  ends: number[];
+  /** The stretch that can be gone round for as long as the game likes, both 0 where there is none. */
+  loopFrom: number;
+  loopTo: number;
+  /** For one half of an act of two: whom it is done with. */
+  with: ClipOther[];
   gesture: string;
   /** The hands that have something in it, the left one first. */
   hands: ClipHand[];
@@ -189,7 +203,7 @@ function propsOf(name: ClipName): string[] {
   return [...new Set(all.flatMap((id) => (id ? [id as string] : [])))];
 }
 export function clips(): ClipOf[] {
-  return Flexoid.animations.map((name) => { const c = CLIP_INFO[name]; return { name, group: c.group, label: c.label, seconds: c.duration, loop: c.loop, speed: c.speed ?? 0, heading: c.heading ?? 0, travels: c.speed ? (c.travels ?? c.duration) : 0, turn: c.turn ?? 0, marks: (c.marks ?? []).map((m) => ({ kind: m.kind, bone: m.bone, at: m.t })), from: c.from ?? '', into: c.into ?? '', holds: !!c.holds, gesture: c.gesture ?? '', hands: (['L', 'R'] as const).flatMap((hand) => { const use = c.hands?.[hand]; return use ? [{ hand, prop: use.prop ?? '', also: [...(use.also ?? [])] }] : []; }), props: propsOf(name) }; });
+  return Flexoid.animations.map((name) => { const c = CLIP_INFO[name]; return { name, group: c.group, label: c.label, seconds: c.duration, loop: c.loop, speed: c.speed ?? 0, heading: c.heading ?? 0, travels: c.speed ? (c.travels ?? c.duration) : 0, turn: c.turn ?? 0, marks: (c.marks ?? []).map((m) => ({ kind: m.kind, bone: m.bone, at: m.t })), from: c.from ?? '', into: c.into ?? '', holds: !!c.holds, ends: [...(c.ends ?? [0, 0, 0])], loopFrom: c.loops?.[0] ?? 0, loopTo: c.loops?.[1] ?? 0, with: (c.with ?? []).map(({ clip, left, ahead, yaw }) => ({ clip, left, ahead, yaw })), gesture: c.gesture ?? '', hands: (['L', 'R'] as const).flatMap((hand) => { const use = c.hands?.[hand]; return use ? [{ hand, prop: use.prop ?? '', also: [...(use.also ?? [])] }] : []; }), props: propsOf(name) }; });
 }
 /** The expressions a face can wear, by name. */
 export function expressions(): string[] {

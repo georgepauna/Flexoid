@@ -7,7 +7,7 @@ namespace fx::anim {
 
 namespace {
 FootPose mixFoot(const FootPose& a, const FootPose& b, double k) {
-  return {.x = lerp(a.x, b.x, k), .y = lerp(a.y, b.y, k), .z = lerp(a.z, b.z, k), .pitch = lerp(a.pitch, b.pitch, k), .yaw = lerp(a.yaw, b.yaw, k), .free = lerp(a.free, b.free, k), .knee = lerp(a.knee, b.knee, k)};
+  return {.x = lerp(a.x, b.x, k), .y = lerp(a.y, b.y, k), .z = lerp(a.z, b.z, k), .pitch = lerp(a.pitch, b.pitch, k), .yaw = lerp(a.yaw, b.yaw, k), .free = lerp(a.free, b.free, k), .knee = lerp(a.knee, b.knee, k), .along = lerp(a.along, b.along, k)};
 }
 }  // namespace
 

@@ -184,6 +184,9 @@ export interface ClipToss {
   ways: { from: number; to: number; into: 'L' | 'R'; bounce?: true; spin?: number }[];
 }
 
+/** Where the other of two stands, seen from the one who plays the clip: metres to the left of it and ahead of it (at 1.75 m), turned so many degrees to the left of the way it faces. For a clip played mirrored, `left` and `yaw` with the other sign, and the other's clip mirrored as well. */
+export interface ClipOther { clip: string; left: number; ahead: number; yaw: number }
+
 export interface ClipInfo {
   label: string;
   /** Where the clip is filed: standing about, getting around on foot, getting over and through things, conversation, feeling, handling things, tool work, close combat, combat at range. */
@@ -202,6 +205,10 @@ export interface ClipInfo {
   turn?: number;
   /** Where the figure ends up from where it started (metres at 1.75 m: left, up, forward), for a clip that climbs out of its spot: put the character there when it ends. */
   ends?: [number, number, number];
+  /** The stretch of a one-shot that can be gone round for as long as a game likes (seconds, from and to): the pose at its end is the one at its beginning. Played again with `at` its beginning and `fade` 0 when it comes to its end, or let go on. */
+  loops?: [number, number];
+  /** The clip is one half of an act of two, started in the same frame: which clips the other may have, and where the other one stands with each. */
+  with?: ClipOther[];
   /** What the hands have hold of, for the clips drawn with something in them. */
   hands?: { L?: HandUse; R?: HandUse };
   /** What the body is sat on, for the clips that sit. Where the seat, the feet and the hands are depends on the body: see `contacts` on the baked clip. */

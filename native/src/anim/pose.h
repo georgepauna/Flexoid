@@ -203,6 +203,8 @@ struct FootPose {
   double free = 0;
   /** Degrees the knee is swung out about the line from the hip to the ankle, from where the foot's yaw has it (sat cross-legged, the feet under the other knees): as far as the hip turns. */
   double knee = 0;
+  /** 0..1: how far its pitch and yaw are counted from how the hips are turned instead of from the ground: the foot of somebody who lies on their side. Goes with `free`. */
+  double along = 0;
 };
 
 /** Where a held thing points, in the character's space (x to its left, y up, z ahead); 'other' is towards the other hand's grip, 'eye' towards the eye on the hand's own side (`eyeOf`), 'mouth' towards the lips (`mouthOf`). */

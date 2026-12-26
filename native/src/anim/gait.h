@@ -208,6 +208,12 @@ class PoseFn {
   explicit operator bool() const { return bool(fn); }
 };
 
+/** Where the other of two stands, seen from the one who plays the clip: metres to the left of it and ahead of it (at 1.75 m), turned so many degrees to the left of the way it faces. For a clip played mirrored, `left` and `yaw` with the other sign, and the other's clip mirrored as well. */
+struct ClipOther {
+  Str clip{};
+  double left = 0, ahead = 0, yaw = 0;
+};
+
 /**
  * A clip as it is written, and what a game is told of it: `ClipDef` in TypeScript is this with `fn`. A table of clips is
  * a `Named<ClipDef>`, each `{"Wave", {.label = "Wave", .group = "Talk", .duration = 2.8, .loop = true, .fn = …}}`.
@@ -230,6 +236,10 @@ struct ClipInfo {
   Opt<double> turn{};
   /** Where the figure ends up from where it started (metres at 1.75 m: left, up, forward), for a clip that climbs out of its spot: put the character there when it ends. */
   Opt<V3> ends{};
+  /** The stretch of a one-shot that can be gone round for as long as a game likes (seconds, from and to): the pose at its end is the one at its beginning. Played again with `at` its beginning and `fade` 0 when it comes to its end, or let go on. */
+  Opt<V2> loops{};
+  /** The clip is one half of an act of two, started in the same frame: which clips the other may have, and where the other one stands with each. */
+  List<ClipOther> with{};
   /** What the hands have hold of, for the clips drawn with something in them. */
   HandUses hands{};
   /** What the body is sat on, for the clips that sit. Where the seat, the feet and the hands are depends on the body: see `contacts` on the baked clip. */

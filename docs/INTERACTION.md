@@ -291,7 +291,7 @@ doll.release(0.35);                                // go on calling update; `act
   is soft (its motion is taken away, more the longer it has lain), and once the weight has been all but still for 0.4 s
   the doll is `atRest` and no longer stepped. From standing that is 1.2 to 3.5 s.
 - **Getting up.** `lies()` reads the chest: facing up it is on its `back` and gets up with `GetUp`, otherwise on its
-  `front` with `GetUpFront` (pressed up on the hands, back over the heels into a squat, up). Both clips start with the
+  `front` with `GetUpFront` (pressed up on the hands, the hips over the knees, back into a squat, up). Both clips start with the
   feet where they will stand, so `lies()` gives the place and the turn for the flexoid's object that put the clip's
   first frame hips on hips and head the same way. `release(fade)` then leaves the doll where it lay and takes each bone
   from there to the clip's.

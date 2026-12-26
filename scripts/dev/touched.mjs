@@ -41,7 +41,7 @@ const AREAS = [
   [/^tests\/wardrobekit\.ts$/, WARDROBE],
   [/^tests\/words\.json$/, ['worlds']],
   // (the twin of a C++ game's door in TypeScript, `native/test/flexoid.ts`, is read by the one test of what a game asks of it)
-  [/^native\/test\/flexoid\.ts$|^src\/anim\/(gait|clips|combat|soldier|downed|view|chores|story)\.ts$|^src\/play\.ts$/, ['timing']],
+  [/^native\/test\/flexoid\.ts$|^src\/anim\/(gait|clips|combat|soldier|downed|fallen|view|chores|story)\.ts$|^src\/play\.ts$/, ['timing']],
   [/^native\/test\/flexoid\.ts$|^src\/(hold|figure|carry)\.ts$|^src\/anim\/(weapons|strikes|skirmish|pose|clips|combat)\.ts$/, ['inhand']],
   [/^native\/vulkan\/(flex|glsl|test|shaders)|^native\/vulkan\/flexoid_shaders/, ['shared']],
   // (what the C++ makes is held to Node by `npm run native`, no other test reads that; what is tested is that nothing of src is missing there)
@@ -71,13 +71,14 @@ const AREAS = [
   [/^src\/export\.ts$/, ['export', 'face: the face a clip asks for: comes back out', 'limbs: a limb missing: is a game build', 'carry: things kept on the body: writes the carry points']],
   [/^src\/game\/props\.ts$/, ['game: a pack of props']],
   [/^src\/(game\/arms|world\/firstperson)\.ts$/, ['firstperson']],
+  [/^src\/anim\/(fallen|downed|combat|pose)\.ts$/, ['fallen']],
   [/^src\/(world\/aim|anim\/(soldier|downed|view))\.ts$/, ['soldier', 'firstperson', 'limits', 'animation']],
   [/^src\/props\/gundata\.ts$/, ['firstperson', 'soldier']],
   // (what the light door is made of, and what it must not bring along: an import is enough to break that)
   [/^src\/(play|cel|ink|paint|hologram|cull|reach|letters|hold|handling|expression|bearing|carry|style|person)\.ts$|^src\/game\/(data|lend|pack)\.ts$|^src\/core\/face\.ts$|^src\/anim\/(pose|limits|gait|fit|manner|reach)\.ts$|^src\/world\/legs\.ts$/, ['play']],
   [/^src\/game\/(?!(props|arms)\.ts)|^src\/worker\.ts$/, ['game', 'export: export', 'limbs: a limb missing: is a game build']],
   // clips, and what is laid over them
-  [/^src\/anim\/(clips|chores|combat|moves|social|story|pose|fit|motion|gait|going|manner|afoot|bodily|living|worked|afield|company|hearth|trades|rites|arts|aloft|greetings|strikes|skirmish|dodges|hurt)\.ts$/, ['style: the style of a character', 'animation', 'limits', 'face: the face a clip asks for', 'cloth: cloth that hangs from the hips, where the thighs are lifted under it', 'carry: things kept on the body: goes into a place on one side']],
+  [/^src\/anim\/(clips|chores|combat|moves|social|story|pose|fit|motion|gait|going|manner|afoot|bodily|living|worked|afield|company|hearth|trades|rites|arts|aloft|greetings|strikes|skirmish|dodges|hurt|fallen)\.ts$/, ['style: the style of a character', 'animation', 'limits', 'face: the face a clip asks for', 'cloth: cloth that hangs from the hips, where the thighs are lifted under it', 'carry: things kept on the body: goes into a place on one side']],
   [/^src\/anim\/aid\.ts$|^scripts\/dev\/aid\.ts$/, ['limbs: a limb missing']],
   [/^src\/anim\/contact\.ts$/, ['animation: somewhere to sit', 'animation: the moments of a clip']],
   [/^src\/anim\/face\.ts$/, ['face']],

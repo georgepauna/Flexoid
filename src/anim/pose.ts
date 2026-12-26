@@ -138,6 +138,8 @@ export interface FootPose {
   free?: number;
   /** Degrees the knee is swung out about the line from the hip to the ankle, from where the foot's yaw has it (sat cross-legged, the feet under the other knees): as far as the hip turns. */
   knee?: number;
+  /** 0..1: how far its pitch and yaw are counted from how the hips are turned instead of from the ground: the foot of somebody who lies on their side. Goes with `free`. */
+  along?: number;
 }
 
 /** Where a held thing points, in the character's space (x to its left, y up, z ahead); 'other' is towards the other hand's grip, 'eye' towards the eye on the hand's own side (`eyeOf`), 'mouth' towards the lips (`mouthOf`). */
@@ -185,8 +187,8 @@ export class Pose {
   q = {} as Record<BoneName, Quaternion>;
   /** Hips offset from rest in leg lengths. */
   hipsOffset = new Vector3();
-  footL: Required<FootPose> = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, free: 0, knee: 0 };
-  footR: Required<FootPose> = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, free: 0, knee: 0 };
+  footL: Required<FootPose> = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, free: 0, knee: 0, along: 0 };
+  footR: Required<FootPose> = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, free: 0, knee: 0, along: 0 };
   /** Finger curl per hand, 0..1. */
   curl = { L: 0.26, R: 0.26 };
   /** 0..1: the fingers hook into a mouth the hand lies over (a place it leaves across its own length), where the clip is at such a place. */
@@ -245,8 +247,8 @@ export class Pose {
   reset(): this {
     for (const n of BONE_NAMES) this.q[n].identity();
     this.hipsOffset.set(0, 0, 0);
-    this.footL = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, free: 0, knee: 0 };
-    this.footR = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, free: 0, knee: 0 };
+    this.footL = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, free: 0, knee: 0, along: 0 };
+    this.footR = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, free: 0, knee: 0, along: 0 };
     this.curl.L = this.curl.R = 0.26;
     this.hook.L = this.hook.R = 0;
     this.reachL = this.reachR = null;
@@ -379,7 +381,7 @@ export class Pose {
   }
   foot(side: 'L' | 'R', f: FootPose): this {
     const t = side === 'L' ? this.footL : this.footR;
-    Object.assign(t, { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, free: 0, knee: 0 }, f);
+    Object.assign(t, { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, free: 0, knee: 0, along: 0 }, f);
     return this;
   }
 
@@ -654,6 +656,7 @@ export class Solver {
       for (let pass = 0; ; pass++) {
         const pitch = f.pitch + lift;
         const footQ = yawQ.clone().multiply(rx(pitch));
+        if (f.along) footQ.premultiply(_q2.identity().slerp(hipsQ, f.along));
         const ft = d.footLen / 0.272;
         // the heel's edge, where a foot with its toes up meets the floor
         const heelZ = 0.06 * ft;
@@ -663,7 +666,7 @@ export class Solver {
           .add(pivot.clone().applyQuaternion(yawQ))
           .add(new Vector3(0, d.ankleY, 0).sub(pivot).applyQuaternion(footQ));
         const free = clamp(f.free, 0, 1);
-        if (free > 0) ankle.lerp(_v.copy(ground).setY(ground.y + d.ankleY), free);
+        if (free > 0) ankle.lerp(f.along ? _v.set(0, d.ankleY, 0).applyQuaternion(_q2).add(ground) : _v.copy(ground).setY(ground.y + d.ankleY), free);
         // two-bone IK, knee pointing forward (following the foot's yaw a little)
         const L1 = d.legU;
         const L2 = d.legL;
@@ -672,6 +675,7 @@ export class Solver {
         const dist = clamp(to.length(), limiting.on ? leastReach(L1, L2, 160) : 0.05, (L1 + L2) * 0.9995);
         const dir = to.normalize();
         const pole = new Vector3(0, 0, 1).applyQuaternion(ry(s * f.yaw * 0.6)).applyQuaternion(_q.copy(hipsQ));
+        if (f.along) pole.lerp(_v.set(Math.sin(s * f.yaw * 0.6 * DEG), 0, Math.cos(s * f.yaw * 0.6 * DEG)).applyQuaternion(hipsQ), f.along);
         pole.addScaledVector(dir, -pole.dot(dir));
         if (pole.lengthSq() < 1e-6) pole.set(0, 0, 1);
         pole.normalize();

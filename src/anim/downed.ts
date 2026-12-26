@@ -127,7 +127,7 @@ export const DOWNED: Record<string, ClipDef> = {
   },
 
   ReviveTake: {
-    label: 'Brought back on the feet', group: 'Act', duration: RV.all, loop: false, body: 0, sized: true,
+    label: 'Brought back on the feet', group: 'Act', duration: RV.all, loop: false, body: 0, sized: true, with: [{ clip: 'ReviveGive', ...REVIVE }],
     fn: (p, t) => {
       const eased = smoothstep(0.1, 0.7, t), sting = pulse(t, RV.dose - 0.02, RV.dose + 0.06, RV.dose + 0.2, RV.out), better = smoothstep(RV.out, RV.grip, t), over = smoothstep(RV.pull, 3.55, t), rise = smoothstep(3.45, RV.stand + 0.1, t);
       // the pistol down on the thigh, the face to the one who has come; the needle; a hand held up, and pulled up by it
@@ -143,7 +143,7 @@ export const DOWNED: Record<string, ClipDef> = {
     },
   },
   ReviveGive: {
-    label: 'Bring somebody back on the feet', group: 'Act', duration: RV.all, loop: false, body: 0, sized: true,
+    label: 'Bring somebody back on the feet', group: 'Act', duration: RV.all, loop: false, body: 0, sized: true, with: [{ clip: 'ReviveTake', left: 0.14, ahead: 0.68, yaw: 90 }],
     fn: (p, t) => {
       // down on the right knee beside them, a hand laid on them; the injector to the chest; then hand in hand, and up
       const kneel = smoothstep(0.05, 0.62, t) * (1 - smoothstep(RV.pull + 0.1, RV.stand, t)), lean = pulse(t, 0.4, 0.8, RV.grip, RV.stand - 0.2), dose = pulse(t, RV.dose - 0.35, RV.dose, RV.out, RV.out + 0.3), pull = pulse(t, RV.pull, RV.pull + 0.3, RV.stand - 0.2, RV.off);

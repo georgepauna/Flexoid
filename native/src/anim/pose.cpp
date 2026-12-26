@@ -837,16 +837,18 @@ Frame Solver::solve(Pose& p) {
     // an ankle folds no further than it does: where the shin comes too far over the foot the heel is let up (and
     // a foot pointed past what it points is let back), about the same point of the sole, and the leg is solved again
     double lift = 0, swivel = s * f.knee * DEG;
+    const Quat lying = f.along != 0 ? Quat().slerp(hipsQ, f.along) : Quat();
     for (int pass = 0;; pass++) {
       const double pitch = f.pitch + lift;
-      const Quat footQ = yawQ.clone().multiply(rx(pitch));
+      Quat footQ = yawQ.clone().multiply(rx(pitch));
+      if (f.along != 0) footQ.premultiply(lying);
       const double ft = d.footLen / 0.272;
       // the heel's edge, where a foot with its toes up meets the floor
       const double heelZ = 0.06 * ft;
       const Vec3 pivot = pitch >= 0 ? Vec3(0, toesY, d.toesZ) : Vec3(0, 0, -heelZ);
       Vec3 ankle = ground.clone().add(pivot.clone().applyQuaternion(yawQ)).add(Vec3(0, d.ankleY, 0).sub(pivot).applyQuaternion(footQ));
       const double free = clamp(f.free, 0, 1);
-      if (free > 0) ankle.lerp(ground.clone().setY(ground.y + d.ankleY), free);
+      if (free > 0) ankle.lerp(f.along != 0 ? Vec3(0, d.ankleY, 0).applyQuaternion(lying).add(ground) : ground.clone().setY(ground.y + d.ankleY), free);
       // two-bone IK, knee pointing forward (following the foot's yaw a little)
       const double L1 = d.legU, L2 = d.legL;
       const Vec3 to = ankle.clone().sub(hip);
@@ -854,6 +856,7 @@ Frame Solver::solve(Pose& p) {
       const double dist = clamp(to.length(), limiting.on ? leastReach(L1, L2, 160) : 0.05, (L1 + L2) * 0.9995);
       const Vec3 dir = to.clone().normalize();
       Vec3 pole = AZ.clone().applyQuaternion(ry(s * f.yaw * 0.6)).applyQuaternion(hipsQ);
+      if (f.along != 0) pole.lerp(Vec3(sin(s * f.yaw * 0.6 * DEG), 0, cos(s * f.yaw * 0.6 * DEG)).applyQuaternion(hipsQ), f.along);
       pole.addScaledVector(dir, -pole.dot(dir));
       if (pole.lengthSq() < 1e-6) pole.set(0, 0, 1);
       pole.normalize();
