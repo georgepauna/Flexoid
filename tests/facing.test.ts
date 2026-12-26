@@ -95,4 +95,37 @@ describe('going one way and facing another', () => {
     for (const speed of [1.3, 3, 6]) for (const heading of [100, 106]) see(speed, heading, 60), see(speed, heading, 150);
     expect(bad).toEqual([]);
   });
+
+  it.each([1.3, 3, 6])('goes over into other steps when the way changes at once, at %s m/s, and no hand or foot leaps', { timeout: 120_000 }, (speed) => {
+    const f = new Flexoid({}, { ...LIGHT, game: { lod: 3 } }), dt = 1 / 60, WAYS = [0, 45, 90, 135, 180, -135, -90, -45], ENDS = ['LeftHand', 'RightHand', 'LeftFoot', 'RightFoot'] as const;
+    const go = new Locomotion(f), is = ENDS.map(() => new Vector3()), was = ENDS.map(() => new Vector3()), far = [0, 0], where = ['', ''];
+    const step = (way: number, what: string) => {
+      go.heading = way;
+      go.update(dt, speed, true);
+      f.update(dt);
+      f.object.updateMatrixWorld(true);
+      ENDS.forEach((b, i) => {
+        was[i].copy(is[i]);
+        f.bones[b].getWorldPosition(is[i]);
+        const d = is[i].distanceTo(was[i]), k = i >> 1;
+        if (what && d > far[k]) (far[k] = d), (where[k] = what);
+      });
+    };
+    for (let i = 0; i < 60; i++) step(0, '');
+    // every change between two of the eight ways, each in its turn at six moments of the stride
+    for (let m = 0; m < 6; m++) for (let by = 1; by < 8; by++) for (let a = 0; a < 8; a++) {
+      const from = WAYS[a], to = WAYS[(a + by) % 8];
+      for (let i = 0; i < 20 + 7 * m; i++) step(from, `to ${from}`);
+      for (let i = 0; i < 20; i++) step(to, `${from} to ${to}`);
+    }
+    // changed again before the last change is over
+    for (let i = 0, k = 7; i < 120; i++) {
+      const way = WAYS[(k = (k * 48271) % 2147483647) % 8];
+      for (let j = 0; j < 18; j++) step(way, `again, to ${way}`);
+    }
+    // brought round, slower and faster
+    for (const turn of [2, 4, 7, -2, -4, -7]) for (let a = 0; a < 2 * Math.PI; a += Math.abs(turn) * dt) step((((Math.sign(turn) * a) / DEG + 540) % 360 + 360) % 360 - 180, `round at ${turn}`);
+    expect(far[0], `a hand, ${where[0]}`).toBeLessThan(0.2);
+    expect(far[1], `a foot, ${where[1]}`).toBeLessThan(0.3);
+  });
 });

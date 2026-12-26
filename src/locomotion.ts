@@ -23,8 +23,10 @@ const STANDING: Pair = ['Jump', 'JumpHigh'];
 const HANG = 1.6;
 /** The highest and the lowest jump that can be asked for, metres at 1.75 m. */
 const HEIGHTS = [0.04, 3];
-/** Seconds one gait takes to become the next; a leap to hand the legs back; how far into its crouch a jump on the spot begins. */
-const CHANGE = 0.18, TURNED = 0.12, OUT = 0.32, CROUCHED = 0.12, HASTE = 1.35, HURRY = 0.68;
+/** How much of its stride a step takes at the least, whichever way that comes to go; degrees a second the legs are turned about under the hips at the most; seconds in which the feet of two ways come to be on the ground together. */
+const LEAST = 0.85, ROUND = 600, EVEN = 0.1;
+/** Seconds one gait takes to become the next, and one that goes another way; a leap to hand the legs back; how far into its crouch a jump on the spot begins. */
+const CHANGE = 0.18, TURNED = 0.28, OUT = 0.32, CROUCHED = 0.12, HASTE = 1.35, HURRY = 0.68;
 
 export interface LocomotionOptions {
   /**
@@ -283,7 +285,7 @@ export class Locomotion {
   /** How far a stride goes, metres; `now`: at the rate it goes at this moment of it. */
   private length(now = false): number {
     const { on, off } = this.evens(), down = this.u % 0.5 < off;
-    let L = 0, sum = 0, hips = 0;
+    let L = 0, sum = 0, hips = 0, full = 0;
     // (what is mixed is how the bones are turned: the hips come to lie between, and the strides are added up as they lie to them)
     if (this.way) {
       for (const r of this.every()) {
@@ -297,8 +299,10 @@ export class Locomotion {
       if (!this.way) L += w * r.stride;
       // (of a gait that goes another way, as much as it goes this one)
       else if (w) L += w * r.stride * Math.cos((r.heading - r.hips + hips + this.flex.bearing.steer - this.way) * DEG) * (now ? 1 + on * ((down ? r.off / off : (0.5 - r.off) / (0.5 - off)) - 1) : 1);
-      sum += w;
+      (sum += w), (full += w * r.stride);
     }
+    // (told all at once to go another way, its steps are still those of the old one for a moment, and come to little or less than nothing the new way: it goes on at the pace of its steps, and slips)
+    if (now) L = Math.max(L, LEAST * full);
     // (a stride is as long as this body's legs make it, which its height alone does not say; ahead it goes by that unless told to `fit`)
     const { rig } = this.flex, legs = lerp(1, (rig.K * 1.75) / rig.params.height, this.fit ? 1 : Math.min(1, Math.abs(this.way) / 5));
     return (sum ? L / sum : 1) * legs * this.stride * this.trim;
@@ -341,24 +345,31 @@ export class Locomotion {
       if (a !== b) goal.set(b.name, p * k);
     });
     const all = this.every();
-    // from ahead to backwards the hips go right round and every step is another: in a run that is done in the air
-    const down = this.u % 0.5 < (GAIT.Run.down + GAIT.Jog.down) / 2, turns = this.kind === 'run' && [...this.share.keys()].some((n) => ways(CLIP_INFO[n].heading ?? 0) !== this.back);
-    const now = this.share.size === 0 || dt === Infinity, most = turns ? (down ? 0 : dt / TURNED) : dt / CHANGE;
+    // (a way that has nothing to do with the last one takes longer to come to: every step is another, and a foot has as much as a metre to go)
+    const now = this.share.size === 0 || dt === Infinity, turns = [...this.share.keys()].some((n) => !cols.some((c) => c.rungs.some((r) => r.name === n))), most = dt / (turns ? TURNED : CHANGE);
+    // (then all of them come to it together: each at a pace of its own, those that go are gone at once and what is left leaps to be the whole)
+    let far = 0;
+    if (turns) for (const r of all) far = Math.max(far, Math.abs((goal.get(r.name) ?? 0) - (this.share.get(r.name) ?? 0)));
+    const by = far <= most ? 1 : most / far;
     for (const r of all) {
-      const to = goal.get(r.name) ?? 0, was = this.share.get(r.name) ?? 0, w = now ? to : was + clamp(to - was, -most, most);
+      const to = goal.get(r.name) ?? 0, was = this.share.get(r.name) ?? 0, w = now ? to : turns ? was + by * (to - was) : was + clamp(to - was, -most, most);
       if (w > 1e-4) this.share.set(r.name, w);
       else this.share.delete(r.name);
     }
     let steer = 0, sum = 0;
     for (const [name, w] of this.share) (steer += w * this.steers(CLIP_INFO[name].heading ?? 0)), (sum += w);
-    this.flex.bearing.steer = steer / sum;
+    const lies = this.flex.bearing.steer, to = steer / sum;
+    this.flex.bearing.steer = now ? to : lies + clamp(to - lies, -ROUND * dt, ROUND * dt);
+    const even = this.blend ? Math.min(1, Math.abs(this.way) / 5) : 0;
+    this.even = now ? even : this.even + clamp(even - this.even, -dt / EVEN, dt / EVEN);
   }
+  private even = 0;
   /**
    * Gaits that are down for longer and shorter are mixed foot on the ground with foot on the ground and flight with flight: each
    * a little ahead of the stride or behind it. Straight ahead they go by the stride alone, and it comes in over the first degrees.
    */
   private evens(): { on: number; off: number } {
-    const on = this.blend ? Math.min(1, Math.abs(this.way) / 5) : 0;
+    const on = this.even;
     let off = 0, sum = 0;
     if (on) for (const r of this.every()) {
       const w = this.share.get(r.name) ?? 0;

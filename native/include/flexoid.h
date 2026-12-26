@@ -402,7 +402,7 @@ struct Going {
   std::optional<std::string> idle;
   /** Past a fast run every step becomes a longer leap, four metres and more; else the fastest is a sprint. Straight ahead alone. */
   std::optional<bool> leaps;
-  /** It is moved by the game, at this very speed and this very way, and only the legs are to go with it: else it picks speed up and loses it as a body does. */
+  /** It is moved by the game, at this very speed and this very way, and only the legs are to go with it: else it picks speed up and loses it as a body does. The way may change by any angle at any moment. */
   std::optional<bool> now;
 };
 /** Over the ground, for whoever moves a figure. */

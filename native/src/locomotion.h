@@ -189,6 +189,7 @@ class Locomotion {
   double mostOf(const Str& last) const;
   List<const Rung*> every();
   struct Evens { double on, off; };
+  double even = 0;
   Evens evens();
   double length(bool now = false);
   void shares(double speed, double aim, double dt);
