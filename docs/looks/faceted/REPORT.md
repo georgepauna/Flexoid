@@ -83,6 +83,50 @@ What that says, the largest first:
 
 The tones and the numbers of the paint, which a triangle has five of, cost next to nothing.
 
+### Step by step
+
+The rule for every step: `make` gives the same bytes as before. Held to that are 2,402 calls of `make` and `makeProps`: the five people of the sheets at every level alone and at all together, all the ready-made ones, eighty by chance, in this look and some of
+them in the others, with and without what they carry as things of their own, with a face that moves and one that does not, and every prop there is, in this look and drawn in ink. Every array of what comes back is in the sum.
+
+Today's look is given twice: as it was when this began, which is what the aim is against, and as it is after the step, for it has the search for what covers what in common with this one and gets faster with it.
+
+**Steps 1 and 2: a figure over its budget is cut on from what was cut, and the levels of a person are cut from the same** (all 2,402 the same).
+
+| `make`, in ms | Today's look, before / now | Faceted, before | now | Times today's as it was |
+|---|---|---|---|---|
+| The woman, levels 1 to 3 together | 970 / 977 | 3,180 | 1,134 | 1.2 |
+| level 1 / 2 / 3 alone | 394, 339, 332 / 375, 324, 290 | 1,167, 1,132, 1,194 | 989, 960, 940 | 2.5, 2.8, 2.8 |
+| four of her at once, levels 1 to 3 | 1,377 / 950 | 3,773 | 1,241 | 0.9 |
+| four at once, level 1 / 2 / 3 alone | 566, 384, 322 / 381, 344, 318 | 1,272, 1,369, 1,203 | 982, 975, 984 | 1.7, 2.5, 3.1 |
+| **The Knight, levels 1 to 3 together** | 1,160 / 1,050 | 10,063 | **2,079** | **1.8** |
+| level 1 / 2 / 3 alone | 489, 409, 359 / 414, 365, 330 | 4,806, 4,193, 1,582 | 1,505, 1,459, 1,194 | 3.1, 3.6, 3.3 |
+| four of him at once, levels 1 to 3 | 1,126 / 1,119 | 11,021 | 2,532 | 2.2 |
+| four at once, level 1 / 2 / 3 alone | 458, 413, 372 / 591, 444, 364 | 4,451, 4,486, 1,679 | 1,545, 1,530, 1,457 | 3.4, 3.7, 3.9 |
+| Astronaut, Gambler, Monk, Ranger, Wizard, levels 1 to 3 | 1,237, 1,160, 886, 1,022, 1,275 / 842, 868, 776, 942, 1,048 | 5,197, 3,714, 4,356, 5,180, 5,132 | 1,298, 1,023, 1,369, 1,366, 1,451 | 1.0, 0.9, 1.5, 1.3, 1.1 |
+
+| Counted, levels 1 to 3 together | Woman, before | now | Knight, before | now |
+|---|---|---|---|---|
+| Triangles that go into a cut from the beginning | 307,593 | 118,817 | 1,149,272 | 258,179 |
+| Allocations | 1,152,172 | 180,587 | 4,189,493 | 351,647 |
+| of so many MB in all | 578 | 314 | 1,460 | 562 |
+
+What is done:
+
+- The pieces of a figure are drawn once and kept until its last level is made (`FacetBuilds`), and with them the grid, the rays, how big a triangle is to be where, and the mesh they are cut from (`Cuttings`).
+- What of a mesh hangs together is cut by itself, and the state it is in after each step is kept (`Cutter`). A further level, or a further round for a figure over its budget, goes on from the furthest state that was reached under the same terms. Where a term
+  is another one it begins anew: a narrow thing (a strap, a belt) may be cut the thinner the further off, from the first edge on, so it is cut from the beginning at every level. That is why the Knight still has twice his triangles in cuts from the beginning.
+  To let those go on too would change the file.
+- What is hidden altogether is not cut at all.
+- What covers what is asked again only of those corners that have a piece on their rays which comes or goes (`Covers`). Which pieces are thin enough to be left out goes by how far off a level is.
+- A ray that only asks whether there is something ends at the first that is, and passes over the triangles of its own piece in one stride.
+- Tones, tucks and the lifting of layers are done once a level, when it is known how it is cut, and not in every round.
+
+**How far that is, and what stands in the way.** Three levels together are within the aim for the woman and nearly for most others, but not for the Knight; one level alone is at two and a half to three and a half times. There nothing can be shared between levels, and the
+whole way has to be gone for the 1,900 triangles of level 3: of the woman's 940 ms at level 3 alone, 200 are the body drawn at full fineness, 163 her garments, 200 the first cut, 100 what covers what and 60 how big a triangle is to be where. Her limit there is 432. So steps 3 and 4 are needed
+for it in full, and more of the search for covers; whether they are enough is said after them.
+
+The version in TypeScript still goes the long way and gives the same. It follows when the one in C++ has settled.
+
 ## Ready to be looked at elsewhere
 
 **33fbc3e is what was measured on a real card and on a handheld**, after fe4a751, where the measurement began: each passed the whole test suite (59 files, 1,110 tests). The two differ in the colours of blades and in nothing that costs time.

@@ -32,16 +32,30 @@ struct FacetFace {
   std::shared_ptr<const body::HeadGrid> grid;
   Str skin, eyes, mouth;
 };
-struct FacetOptions {
-  /** For a figure further off: how much bigger the triangles are made, step by step (`Cut.steps`). */
-  Doubles steps;
-  /** The pieces are of a thing somebody carries, and not of a body. */
-  bool thing = false;
-  /** Small things worn that read smaller than this are left out (`GameOptions.smallest`). */
-  double smallest = 0;
+/**
+ * Pieces that are cut together, as often as it is asked: for each level of a figure, and again where one came out with
+ * more triangles than it may have. What is the same however big the triangles are to be (what lies on what, how big one
+ * is to be where, the mesh and the first cut of it) is found once, and each cut goes on from the one before.
+ * The pieces are somebody else's, and stay where they are for as long as this does.
+ */
+class Cuttings {
+ public:
+  /** `who`: the face, null for things alone. `thing`: the pieces are of a thing somebody carries, and not of a body. */
+  Cuttings(const List<const game::GamePiece*>& pieces, double K, const FacetFace* who = nullptr, bool thing = false);
+  ~Cuttings();
+  /**
+   * Cuts them, and gives back how many triangles that makes.
+   * `steps`: for a figure further off, how much bigger the triangles are made, step by step (`Wanted::steps`).
+   * Small things worn that read smaller than `smallest` are left out (`GameOptions.smallest`).
+   */
+  int cut(const Doubles& steps = {}, double smallest = 0);
+  /** What was cut last, each layer clear of the next, every triangle in its tone. */
+  List<Facets> done();
+
+ private:
+  struct Own;
+  std::unique_ptr<Own> own;
 };
-/** `who`: the face, null for things alone. */
-List<Facets> facets(const List<const game::GamePiece*>& pieces, double K, const FacetFace* who = nullptr, const FacetOptions& o = {});
 
 /** A tone is a share of the colour, so there has to be room over the usual one for a lighter. */
 inline constexpr double ROOM = 0.78;

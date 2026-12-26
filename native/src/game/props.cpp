@@ -81,7 +81,7 @@ PropPackData propPackData(const List<PropAsk>& asks, const GameOptions& options,
       if (const Opt<FistGirth> g = saidBy(props::makeProp(a.id, {.hand = a.hand, .body = a.body, .tall = a.tall, .across = a.across}).get()).girth) girth = {g->x0, g->x1, g->z0, g->z1};
     out.props.push_back({key, a.id, orElse(a.hand, 1.0), orElse(a.body, orElse(a.hand, 1.0)), a.whole, girth});
   }
-  out.game = surface && surfaceKind(*surface) == SurfaceKind::faceted ? facet::bakeFacets(pieces, 1, nullptr, gameSettings(options, 1, true)) : bakeGameData(pieces, 1, options);
+  out.game = surface && surfaceKind(*surface) == SurfaceKind::faceted ? facet::bakeFacets(std::move(pieces), 1, nullptr, gameSettings(options, 1, true)) : bakeGameData(pieces, 1, options);
   return out;
 }
 

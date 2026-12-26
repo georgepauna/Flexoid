@@ -44,7 +44,10 @@ inline constexpr int GEO = 13;
 class Field {
   V3 lo{INF, INF, INF};
   std::array<int, 3> n{1, 1, 1};
-  List<int> start, bucket;
+  /** By cell the triangles in it, and of each the place of the next in the list that is of another piece. */
+  struct In { int t, next; };
+  List<int> start;
+  List<In> bucket;
   List<int> tPiece;
   /** Per triangle, side by side for the rays: its first corner, the way to the other two, its normal (as long as twice its area) and how steeply at least a ray has to meet it. */
   Doubles geo;
@@ -66,7 +69,8 @@ class Field {
    * Every triangle of another piece that the ray from `o` along `d` meets up to
    * `far` away: its piece, the distance, whether it is met from behind (it
    * faces the way the ray goes), its place in `tri`, and where on it: the
-   * shares of its second and third corner. `hit(int piece, double t, bool behind, int tri, double u, double w)`
+   * shares of its second and third corner. `hit(int piece, double t, bool behind, int tri, double u, double w)`;
+   * where that gives back a truth, the ray ends with the first `true`.
    */
   template <class Hit> void cast(double ox, double oy, double oz, double dx, double dy, double dz, double far, int me, Hit&& hit) {
     if (!ok) return;
@@ -83,11 +87,13 @@ class Field {
       else if (toY <= toZ) at = toY, toY += onY, Y += dy > 0 ? 1 : -1;
       else at = toZ, toZ += onZ, Z += dz > 0 ? 1 : -1;
       if (cell < 0) continue;
-      for (int k = start[cell], e = start[cell + 1]; k < e; k++) {
-        const int t = bucket[k];
+      for (int k = start[cell], e = start[cell + 1]; k < e;) {
+        const auto [t, next] = bucket[k];
+        // (most of what is round a corner is of its own piece)
+        if (tPiece[t] == me) { k = next; continue; }
+        k++;
         if (seen[t] == now) continue;
         seen[t] = now;
-        if (tPiece[t] == me) continue;
         const double* g = geo.data() + size_t(t) * GEO;
         const double gx = g[9], gy = g[10], gz = g[11];
         const double run = gx * dx + gy * dy + gz * dz, lim = g[12];
@@ -101,7 +107,8 @@ class Field {
         if (u < -1e-4 || u > 1.0001) continue;
         const double w = -(vx * g[3] + vy * g[4] + vz * g[5]) / run;
         if (w < -1e-4 || u + w > 1.0001) continue;
-        hit(tPiece[t], dist, run > 0, t * 4, u, w);
+        if constexpr (std::is_same_v<decltype(hit(0, 0.0, true, 0, 0.0, 0.0)), bool>) { if (hit(tPiece[t], dist, run > 0, t * 4, u, w)) return; }
+        else hit(tPiece[t], dist, run > 0, t * 4, u, w);
       }
     }
   }
@@ -172,6 +179,21 @@ struct CoverResult {
  */
 CoverResult findCovered(Field& field, const List<CoverMesh>& meshes, double reach, V2 margin, const PieceSet& skip, double far);
 inline CoverResult findCovered(Field& field, const List<CoverMesh>& meshes, double reach, V2 margin, const PieceSet& skip = {}) { return findCovered(field, meshes, reach, margin, skip, reach); }
+
+/** The same for whoever asks again with others to skip: a ray is sent a second time only where one of those that come or go is on it. */
+class Covers {
+ public:
+  Covers(Field& field, const List<CoverMesh>& meshes, double reach, V2 margin, double far);
+  ~Covers();
+  const CoverResult& without(const PieceSet& skip);
+  /** What was found last. */
+  const CoverResult& result() const;
+
+ private:
+  friend CoverResult findCovered(Field&, const List<CoverMesh>&, double, V2, const PieceSet&, double);
+  struct Own;
+  std::unique_ptr<Own> own;
+};
 
 /**
  * After thinning, two layers that lay a few millimetres apart are two coarse

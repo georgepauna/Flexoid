@@ -546,6 +546,9 @@ class Flexoid : public Figure {
   /** What a build is for: a figure to show, its game data alone, or no more than to learn what the outfit keeps. */
   enum class For : uint8_t { figure, data, kept };
   For wanted = For::figure;
+  /** Of a faceted figure what its first level was cut from: the others are cut from the same. */
+  struct Drawn;
+  std::unique_ptr<Drawn> drawn;
 
   Flexoid(const FlexoidConfig& config, const Options& options, For wanted);
 

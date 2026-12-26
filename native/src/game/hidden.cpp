@@ -84,8 +84,9 @@ Field::Field(const List<CoverMesh>& meshes, double width) : h(width) {
   }
   for (int i = 0; i < N; i++) start[i + 1] += start[i];
   List<int> fill(start.begin(), start.end() - 1);
-  bucket.assign(start[N], 0);
-  for (int i = 0, q = 0; i < nt; i++, q += 6) for (int z = span[q + 2]; z <= span[q + 5]; z++) for (int y = span[q + 1]; y <= span[q + 4]; y++) for (int x = span[q]; x <= span[q + 3]; x++) bucket[fill[x + nx * (y + ny * z)]++] = i;
+  bucket.assign(start[N], {0, 0});
+  for (int i = 0, q = 0; i < nt; i++, q += 6) for (int z = span[q + 2]; z <= span[q + 5]; z++) for (int y = span[q + 1]; y <= span[q + 4]; y++) for (int x = span[q]; x <= span[q + 3]; x++) bucket[fill[x + nx * (y + ny * z)]++].t = i;
+  for (int c = 0; c < N; c++) for (int k = start[c + 1] - 1; k >= start[c]; k--) bucket[k].next = k + 1 < start[c + 1] && tPiece[bucket[k].t] == tPiece[bucket[k + 1].t] ? bucket[k + 1].next : k + 1;
   seen.assign(nt, -1);
 }
 
@@ -100,7 +101,7 @@ PieceSet lyingOn(Field& field, const List<CoverMesh>& meshes, const PieceSet& th
       if (!thinned.has(me)) continue;
       all[me]++;
       bool found = false;
-      field.cast(p[v * 3], p[v * 3 + 1], p[v * 3 + 2], n[v * 3], n[v * 3 + 1], n[v * 3 + 2], touch, me, [&](int piece, double, bool, int, double, double) { if (!thinned.has(piece)) found = true; });
+      field.cast(p[v * 3], p[v * 3 + 1], p[v * 3 + 2], n[v * 3], n[v * 3 + 1], n[v * 3 + 2], touch, me, [&](int piece, double, bool, int, double, double) { return found = !thinned.has(piece); });
       if (found) on[me]++;
     }
   }
@@ -109,13 +110,84 @@ PieceSet lyingOn(Field& field, const List<CoverMesh>& meshes, const PieceSet& th
   return out;
 }
 
-CoverResult findCovered(Field& field, const List<CoverMesh>& meshes, double reach, V2 margin, const PieceSet& skipped, double far) {
-  const Flags skip(skipped);
+namespace {
+/** Points, for whoever asks whether one is nearer than a cell is wide. */
+class Near {
+  double wide;
+  int bits = 0;
+  List<V3> at;
+  List<int> start;
+  int64_t cell(double x) const { return static_cast<int64_t>(floor(x / wide)); }
+  /** (two cells may share a list: a point too many is only one more that is too far) */
+  size_t list(int64_t x, int64_t y, int64_t z) const { return size_t((uint64_t(x) * 73856093u ^ uint64_t(y) * 19349663u ^ uint64_t(z) * 83492791u) * 0x9E3779B97F4A7C15u >> (64 - bits)); }
+
+ public:
+  explicit Near(double wide) : wide(wide) {}
+  void add(double x, double y, double z) { at.push_back({x, y, z}); }
+  void done() {
+    for (bits = 4; (size_t(1) << bits) < at.size(); bits++) {}
+    start.assign((size_t(1) << bits) + 1, 0);
+    const auto mine = [&](const V3& p) { return list(cell(p[0]), cell(p[1]), cell(p[2])); };
+    for (const V3& p : at) start[mine(p) + 1]++;
+    for (size_t i = 1; i < start.size(); i++) start[i] += start[i - 1];
+    List<int> fill(start.begin(), start.end() - 1);
+    List<V3> sorted(at.size());
+    for (const V3& p : at) sorted[fill[mine(p)]++] = p;
+    at = std::move(sorted);
+  }
+  bool any(double x, double y, double z, double most) const {
+    const double m2 = most * most;
+    const int64_t X = cell(x), Y = cell(y), Z = cell(z);
+    for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) for (int c = -1; c <= 1; c++) {
+      const size_t l = list(X + a, Y + b, Z + c);
+      for (int i = start[l]; i < start[l + 1]; i++) {
+        const double ex = at[i][0] - x, ey = at[i][1] - y, ez = at[i][2] - z;
+        if (ex * ex + ey * ey + ez * ez < m2) return true;
+      }
+    }
+    return false;
+  }
+};
+}  // namespace
+
+struct Covers::Own {
+  Field& field;
+  const List<CoverMesh>& meshes;
+  const double reach, far, same, flat;
+  const V2 margin;
   CoverResult result;
+  bool asked = false;
+  PieceSet was;
+  /** By corner of each mesh how wide a strip it wants kept. */
+  List<Floats> keep;
+  /** What each corner's rays met: how many pieces over it, under it and in all, and which, from a place in one list on. */
+  List<List<int>> met;
+  List<int> pool;
+  /**
+   * By triangle of each mesh, for the middles of its sides and its own: 0 where nobody has looked, the number of a piece
+   * that covers it and one more, BARE where none does, or BUT where one would that is skipped.
+   */
+  static constexpr int BARE = -1, BUT = -2;
+  List<List<std::array<int, 4>>> looked;
+
+  Own(Field& field, const List<CoverMesh>& meshes, double reach, V2 margin, double far) : field(field), meshes(meshes), reach(reach), far(far), same(margin[0] * 0.002), flat(reach / 5), margin(margin) {}
+  void look(const PieceSet& skipped);
+};
+
+/**
+ * `skipped`: what is not there. What was found the last time holds for every corner and every triangle that none of
+ * the pieces concerns that are there now and were not, or the other way round.
+ */
+void Covers::Own::look(const PieceSet& skipped) {
+  const Flags skip(skipped);
+  PieceSet turned;
+  for (const int p : skipped) if (!was.count(p)) turned.insert(p);
+  for (const int p : was) if (!skipped.count(p)) turned.insert(p);
+  const bool back = asked && std::any_of(was.begin(), was.end(), [&](int p) { return !skipped.count(p); });
+  const Flags other(turned);
+  const bool first = !asked;
   Over& over = result.over;
-  List<int> hits, above;
-  const double same = margin[0] * 0.002;
-  const double flat = reach / 5;
+  List<int> hits, above, round;
   double slide = 0, near = INF;
   int nearest = -1, spot = -1;
   bool faced = false;
@@ -134,8 +206,11 @@ CoverResult findCovered(Field& field, const List<CoverMesh>& meshes, double reac
     for (int s = 0; s < TOUCH; s++) {
       int k = -1;
       for (int j = 0; j < int(met.size()); j++) if (met[j].t < (k < 0 ? INF : met[k].t)) k = j;
-      if (k < 0) break;
       const int o = v * TOUCH + s;
+      if (k < 0) {
+        to.tri[o] = -1, to.at[o * 3] = to.at[o * 3 + 1] = to.at[o * 3 + 2] = 0;
+        continue;
+      }
       to.tri[o] = met[k].tri;
       to.at[o * 3] = float(met[k].u);
       to.at[o * 3 + 1] = float(met[k].w);
@@ -160,7 +235,9 @@ CoverResult findCovered(Field& field, const List<CoverMesh>& meshes, double reac
     int offMesh = -1, offSpot = -1;
     field.cast(x, y, z, dx, dy, dz, far, me, [&](int piece, double t, bool behind, int tri, double u, double w) {
       // a surface drawn twice in one place (both faces of a vane) covers nothing: each would hide the other
-      if (t < same || skip.has(piece)) return;
+      if (t < same) return;
+      if (!includes(round, piece)) round.push_back(piece);
+      if (skip.has(piece)) return;
       if (t > reach) {
         if (!behind || field.free[tri / 4] || t >= off) return;
         const double d = apart(m, v, meshes[field.tri[tri]], field.tri[tri + 1]);
@@ -186,44 +263,89 @@ CoverResult findCovered(Field& field, const List<CoverMesh>& meshes, double reac
     slide = offSlide;
     return 1;
   };
-  const size_t count = meshes.size();
-  result.hidden.resize(count), result.layers.resize(count), result.gap.resize(count), result.by.resize(count), result.at.resize(count), result.under.resize(count), result.above.resize(count), result.down.resize(count);
-  for (int mi = 0; mi < int(count); mi++) {
+  /** Whether a point is covered at all: by which piece, as `looked` has it. A cover from further off is one for some corners and not for others: then this is said of corner `v` alone. */
+  bool alone = false;
+  const auto covers = [&](const CoverMesh& m, int v, double x, double y, double z, double dx, double dy, double dz, int me) -> int {
+    int by = BARE, off = 0;
+    alone = false;
+    field.cast(x, y, z, dx, dy, dz, far, me, [&](int piece, double t, bool behind, int tri, double, double) {
+      if (t < same || !behind || field.free[tri / 4]) return false;
+      if (t > reach) {
+        alone = true;
+        if (off || apart(m, v, meshes[field.tri[tri]], field.tri[tri + 1]) > WITH) return false;
+      }
+      if (skip.has(piece)) by = BUT;
+      else if (t > reach) off = piece + 1;
+      else { off = piece + 1, alone = false; return true; }
+      return false;
+    });
+    return off ? off : by;
+  };
+  // (counted a piece at a time, most of its corners being under the same few)
+  List<std::pair<int64_t, int>> counts;
+  const auto count = [&](int64_t key, int n) {
+    for (auto& [k, c] : counts) if (k == key) { c += n; return; }
+    counts.emplace_back(key, n);
+  };
+  const auto counted = [&] { for (const auto& [k, c] : counts) over[k] += c; counts.clear(); };
+  const size_t many = meshes.size();
+  if (first) for (auto* l : {&result.hidden, &result.layers, &result.down}) l->resize(many);
+  if (first) result.gap.resize(many), result.by.resize(many), result.at.resize(many), result.under.resize(many), result.above.resize(many), keep.resize(many), this->met.resize(many), looked.resize(many);
+  for (int mi = 0; mi < int(many); mi++) {
     const CoverMesh& m = meshes[mi];
     mine = mi;
     const Floats &p = *m.pos, &n = *m.nor;
     const List<uint32_t>& ix = *m.idx;
     const int nv = static_cast<int>(p.size() / 3), nt = static_cast<int>(ix.size());
     Touch &below = result.under[mi], &up = result.above[mi];
-    for (Touch* t : {&below, &up}) t->tri.assign(size_t(nv) * TOUCH, -1), t->at.assign(size_t(nv) * TOUCH * 3, 0);
     List<uint8_t> &lay = result.layers[mi], &lies = result.down[mi], &out = result.hidden[mi];
-    Floats& clear = result.gap[mi];
-    List<int> &who = result.by[mi], &where = result.at[mi];
-    lay.assign(nv, 0), clear.assign(nv, std::numeric_limits<float>::infinity()), who.assign(nv, -1), where.assign(nv, -1), lies.assign(nv, 0);
-    out.assign(nt / 3, 0);
-    for (int t = 0; t < nt; t += 3) if (skip.has(m.piece[ix[t]])) out[t / 3] = 1;
-    if (!m.solid || !(reach != 0)) continue;
-    // how wide a strip each covered vertex wants kept, and every bare point, in cells the size of the widest
-    Floats keep(nv);
-    std::unordered_map<int64_t, List<V3>> bare;
-    const auto cell = [&](double x) { return static_cast<int64_t>(floor(x / margin[1])) + 2048; };
-    const auto key = [](int64_t x, int64_t y, int64_t z) { return x + 4096 * (y + 4096 * z); };
-    const auto isBare = [&](double x, double y, double z) { bare[key(cell(x), cell(y), cell(z))].push_back({x, y, z}); };
-    bool any = false;
+    Floats &clear = result.gap[mi], &keep = this->keep[mi];
+    List<int> &who = result.by[mi], &where = result.at[mi], &from = this->met[mi];
+    auto& looked = this->looked[mi];
+    if (first) {
+      for (Touch* t : {&below, &up}) t->tri.assign(size_t(nv) * TOUCH, -1), t->at.assign(size_t(nv) * TOUCH * 3, 0);
+      lay.assign(nv, 0), clear.assign(nv, std::numeric_limits<float>::infinity()), who.assign(nv, -1), where.assign(nv, -1), lies.assign(nv, 0), from.assign(nv, -1), keep.assign(nv, 0);
+      looked.assign(nt / 3, {0, 0, 0, 0});
+    }
+    if (!m.solid || !(reach != 0)) {
+      out.assign(nt / 3, 0);
+      for (int t = 0; t < nt; t += 3) if (skip.has(m.piece[ix[t]])) out[t / 3] = 1;
+      continue;
+    }
+    bool any = false, anew = first;
+    int counting = -1;
     for (int v = 0; v < nv; v++) {
       const int me = m.piece[v];
+      if (!first) {
+        // (as it was, unless one that comes or goes is on its rays, or is its own)
+        const int* const had = from[v] < 0 ? nullptr : pool.data() + from[v];
+        if (!other.has(me) && (!had || std::none_of(had + 3, had + 3 + had[0] + had[1] + had[2], [&](int q) { return other.has(q); }))) { any = any || lay[v]; continue; }
+        anew = true;
+        if (me != counting) counted(), counting = me;
+        if (had) {
+          for (int k = 0; k < had[0]; k++) count(had[3 + k] * PAIR + me, -1);
+          for (int k = 0; k < had[1]; k++) count(me * PAIR + had[3 + had[0] + k], -1);
+        }
+        from[v] = -1, met.clear(), touch(up, v), touch(below, v);
+        lay[v] = 0, clear[v] = std::numeric_limits<float>::infinity(), who[v] = where[v] = -1, lies[v] = 0;
+      }
       if (skip.has(me)) continue;
+      if (me != counting) counted(), counting = me;
       const double x = p[v * 3], y = p[v * 3 + 1], z = p[v * 3 + 2];
+      round.clear();
       int k = probe(m, v, x, y, z, n[v * 3], n[v * 3 + 1], n[v * 3 + 2], me);
       const double close = near;
       const int which = nearest, there = spot;
       if (faced) lies[v] = 1;
       touch(up, v);
-      for (int q : above) over[q * PAIR + me]++;
+      const int at = int(pool.size());
+      pool.insert(pool.end(), {int(above.size()), 0, 0}), pool.insert(pool.end(), above.begin(), above.end());
+      for (int q : above) count(q * PAIR + me, 1);
       // and downwards: a stripe narrower than the cloth's own grid has none of the cloth's vertices under it
       above.clear();
       const bool hangs = !m.loose.empty() && m.loose[v];
       field.cast(x, y, z, -double(n[v * 3]), -double(n[v * 3 + 1]), -double(n[v * 3 + 2]), reach, me, [&](int piece, double t, bool behind, int tri, double u, double w) {
+        if (!includes(round, piece)) round.push_back(piece);
         if (skip.has(piece)) return;
         // the other face of a wall (a lining inside a shell) is under this one as well: thinned, neither may come through the other.
         // Under cloth that hangs free that is all there is, half of `reach` off or less: the other face of its own sheet,
@@ -232,7 +354,9 @@ CoverResult findCovered(Field& field, const List<CoverMesh>& meshes, double reac
         if (!behind && !includes(above, piece)) above.push_back(piece);
       });
       touch(below, v);
-      for (int q : above) over[me * PAIR + q]++;
+      for (int q : above) count(me * PAIR + q, 1);
+      if (round.empty() && above.empty() && pool.size() == size_t(at) + 3) pool.resize(at);
+      else from[v] = at, pool[at + 1] = int(above.size()), pool[at + 2] = int(round.size()), pool.insert(pool.end(), above.begin(), above.end()), pool.insert(pool.end(), round.begin(), round.end());
       if (hangs) k = 0;
       lay[v] = static_cast<uint8_t>(min(3, k));
       if (k) {
@@ -241,48 +365,74 @@ CoverResult findCovered(Field& field, const List<CoverMesh>& meshes, double reac
         where[v] = there;
         any = true;
         keep[v] = float(margin[0] + (margin[1] - margin[0]) * min(1.0, slide / 0.6));
-      } else isBare(x, y, z);
+      }
     }
-    if (!any) continue;
+    counted();
     // a triangle can have every corner under something and still show in the middle: look there too
+    if (!first && !anew) for (int t = 0; t < nt && !anew; t += 3) {
+      const auto& l = looked[t / 3];
+      for (const int s : l) if ((s > 0 && other.has(s - 1)) || (s == BUT && back)) anew = true;
+    }
+    if (!anew) continue;
+    out.assign(nt / 3, 0);
+    for (int t = 0; t < nt; t += 3) if (skip.has(m.piece[ix[t]])) out[t / 3] = 1;
+    if (!any) continue;
+    // every bare point, in cells the size of the widest strip
+    Near bare(margin[1]);
+    for (int v = 0; v < nv; v++) if (!lay[v] && !skip.has(m.piece[v])) bare.add(p[v * 3], p[v * 3 + 1], p[v * 3 + 2]);
+    // (the middle of a side is that of the next triangle's as well)
+    struct Side { int a = -1, b = -1, by = 0; };
+    List<Side> sides(size_t(1) << 12);
     List<uint8_t> inside(nt / 3, 0);
     for (int t = 0; t < nt; t += 3) {
-      const int a = ix[t], b = ix[t + 1], c = ix[t + 2];
+      const int a = ix[t], b = ix[t + 1], c = ix[t + 2], me = m.piece[a];
       if (out[t / 3] || !lay[a] || !lay[b] || !lay[c]) continue;
       bool covered = true;
       for (int s = 0; s < 4 && covered; s++) {
         const double wa = s == 3 ? 1.0 / 3 : s == 0 ? 0 : 0.5, wb = s == 3 ? 1.0 / 3 : s == 1 ? 0 : 0.5, wc = 1 - wa - wb;
-        const double x = p[a * 3] * wa + p[b * 3] * wb + p[c * 3] * wc, y = p[a * 3 + 1] * wa + p[b * 3 + 1] * wb + p[c * 3 + 1] * wc, z = p[a * 3 + 2] * wa + p[b * 3 + 2] * wb + p[c * 3 + 2] * wc;
-        double dx = n[a * 3] * wa + n[b * 3] * wb + n[c * 3] * wc, dy = n[a * 3 + 1] * wa + n[b * 3 + 1] * wb + n[c * 3 + 1] * wc, dz = n[a * 3 + 2] * wa + n[b * 3 + 2] * wb + n[c * 3 + 2] * wc;
-        const double l = either(hyp(dx, dy, dz), 1);
-        dx /= l, dy /= l, dz /= l;
-        if (!probe(m, a, x, y, z, dx, dy, dz, m.piece[a])) {
-          covered = false;
-          isBare(x, y, z);
+        const auto mid = [&](const Floats& f, int q) { return f[a * 3 + q] * wa + f[b * 3 + q] * wb + f[c * 3 + q] * wc; };
+        const double x = mid(p, 0), y = mid(p, 1), z = mid(p, 2);
+        int& by = looked[t / 3][s];
+        if (by == 0 || (by > 0 && other.has(by - 1)) || (by == BUT && back)) {
+          const int d = s == 0 ? b : s == 1 ? c : a, e = s == 0 ? c : s == 1 ? a : b;
+          Side& side = sides[size_t(std::min(d, e) * 31 + std::max(d, e)) & (sides.size() - 1)];
+          if (s < 3 && side.a == std::min(d, e) && side.b == std::max(d, e) && m.piece[d] == me) by = side.by;
+          else {
+            double dx = mid(n, 0), dy = mid(n, 1), dz = mid(n, 2);
+            const double l = either(hyp(dx, dy, dz), 1);
+            dx /= l, dy /= l, dz /= l;
+            by = covers(m, a, x, y, z, dx, dy, dz, me);
+            if (s < 3 && !alone) side = {std::min(d, e), std::max(d, e), by};
+          }
         }
+        if (by < 0) covered = false, bare.add(x, y, z);
       }
       if (covered) inside[t / 3] = 1;
     }
-    List<uint8_t> deep(nv, 0);
-    for (int v = 0; v < nv; v++) {
-      if (!lay[v]) continue;
-      const double x = p[v * 3], y = p[v * 3 + 1], z = p[v * 3 + 2];
-      const int64_t X = cell(x), Y = cell(y), Z = cell(z);
-      const double m2 = double(keep[v]) * keep[v];
-      bool close = false;
-      for (int a = -1; a <= 1 && !close; a++) for (int b = -1; b <= 1 && !close; b++) for (int d = -1; d <= 1 && !close; d++) {
-        const auto list = bare.find(key(X + a, Y + b, Z + d));
-        if (list == bare.end()) continue;
-        for (const V3& q : list->second) {
-          const double ex = q[0] - x, ey = q[1] - y, ez = q[2] - z;
-          if (ex * ex + ey * ey + ez * ez < m2) { close = true; break; }
-        }
-      }
-      if (!close) deep[v] = 1;
-    }
-    for (int t = 0; t < nt; t += 3) if (inside[t / 3] && deep[ix[t]] && deep[ix[t + 1]] && deep[ix[t + 2]]) out[t / 3] = 1;
+    bare.done();
+    List<int8_t> deep(nv, -1);
+    const auto isDeep = [&](int v) {
+      if (deep[v] < 0) deep[v] = !bare.any(p[v * 3], p[v * 3 + 1], p[v * 3 + 2], keep[v]);
+      return deep[v] == 1;
+    };
+    for (int t = 0; t < nt; t += 3) if (inside[t / 3] && isDeep(ix[t]) && isDeep(ix[t + 1]) && isDeep(ix[t + 2])) out[t / 3] = 1;
   }
-  return result;
+  asked = true;
+  was = skipped;
+}
+
+Covers::Covers(Field& field, const List<CoverMesh>& meshes, double reach, V2 margin, double far) : own(std::make_unique<Own>(field, meshes, reach, margin, far)) {}
+Covers::~Covers() = default;
+const CoverResult& Covers::result() const { return own->result; }
+const CoverResult& Covers::without(const PieceSet& skip) {
+  if (!own->asked || own->was != skip) own->look(skip);
+  return own->result;
+}
+
+CoverResult findCovered(Field& field, const List<CoverMesh>& meshes, double reach, V2 margin, const PieceSet& skip, double far) {
+  Covers covers(field, meshes, reach, margin, far);
+  covers.without(skip);
+  return std::move(covers.own->result);
 }
 
 List<Floats> settle(const List<CoverMesh>& meshes, Field& full, const Over& over, double cell, double gap, double most, const List<Floats>* sunk) {

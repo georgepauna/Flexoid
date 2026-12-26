@@ -107,6 +107,14 @@ Flexoid::Flexoid(const FlexoidConfig& config, const Options& opts, For wanted) :
   build();
 }
 
+struct Flexoid::Drawn {
+  double detail;
+  bool face, apart;
+  facet::FacetBuilds builds;
+  List<KeptData> carried;
+  V2 before;
+};
+
 Flexoid::~Flexoid() = default;
 
 void Flexoid::configure(const FlexoidConfig& config) {
@@ -635,10 +643,30 @@ void Flexoid::build() {
   takeAid();
   const double K = rig.K;
 
+  const Opt<game::GameSettings> set = gameOptions();
+  // a game build, with what is asked of a figure beside its meshes
+  const auto whole = [&](GameData meshes, const List<KeptData>& carried, const V2& before) {
+    const auto data = std::make_shared<GameData>(std::move(meshes));
+    data->carry = carried;
+    data->beforeEye = V2{round(before[0] * K * 1000) / 1000, round(before[1] * K * 1000) / 1000};
+    if (headGrid) {
+      const auto& eye = headGrid->eye;
+      const Vec3& head = rig.joints[Head];
+      data->eye = V3{0, (eye.centreL.y - head.y) * K, (eye.centreL.z + eye.radius - head.z) * K};
+    }
+    if (aid) data->aid = *letter(aid->hand);
+    data->source = game::GameSource{toJSON(), *game(), faceSize, out, stance().skeleton};
+    if (wanted != For::data) return show({.data = data});
+    setCarry(*data->carry);
+    setEyes(*data->beforeEye);
+    this->data = data;
+  };
+  if (drawn && set && drawn->detail == set->detail && drawn->face == set->face && drawn->apart == set->thing > 0) return whole(drawn->builds.at(*set), drawn->carried, drawn->before);
+  drawn = nullptr;
+
   List<Worn> worn;
   const std::unique_ptr<Ctx> context = this->context(&worn);
   Ctx& c = *context;
-  const Opt<game::GameSettings> set = gameOptions();
   List<GamePiece> made;
   // (a faceted figure is cut out of every piece together, as a game build is baked)
   const bool cut = faceted();
@@ -818,7 +846,9 @@ void Flexoid::build() {
     setEyes({before[0] * K, before[1] * K});
     if (live) layFace(among);
     List<Str> drawn;
-    for (const facet::Facets& f : facet::facets(all, K, who ? &*who : nullptr)) {
+    facet::Cuttings cuttings(all, K, who ? &*who : nullptr);
+    cuttings.cut();
+    for (const facet::Facets& f : cuttings.done()) {
       // (its picture is in the tones now)
       const auto m = std::const_pointer_cast<Material>(f.piece->material);
       m->map = m->normalMap = m->roughnessMap = m->metalnessMap = nullptr;
@@ -846,23 +876,13 @@ void Flexoid::build() {
     if (set->face) layFace(among);
     Doubles joints;
     for (const Vec3& j : rig.joints) for (const double x : {j.x, j.y, j.z}) joints.push_back(x * K);
-    const auto data = std::make_shared<GameData>(cut ? facet::bakeFacets(*pieces, K, who ? &*who : nullptr, *set, joints) : game::bakeGameData(*pieces, K, *set, joints));
-    data->carry = carried;
-    data->beforeEye = V2{round(before[0] * K * 1000) / 1000, round(before[1] * K * 1000) / 1000};
-    if (headGrid) {
-      const auto& eye = headGrid->eye;
-      const Vec3& head = rig.joints[Head];
-      data->eye = V3{0, (eye.centreL.y - head.y) * K, (eye.centreL.z + eye.radius - head.z) * K};
+    // (only `gameData` goes through its levels one after another, with nothing changed between them)
+    if (cut && wanted == For::data && ladder.size() > 1) {
+      drawn.reset(new Drawn{set->detail, set->face, apart, facet::FacetBuilds(std::move(*pieces), K, who ? &*who : nullptr, std::move(joints)), std::move(carried), before});
+      return whole(drawn->builds.at(*set), drawn->carried, before);
     }
-    if (aid) data->aid = *letter(aid->hand);
-    data->source = game::GameSource{toJSON(), *game(), faceSize, out, stance().skeleton};
-    if (wanted == For::data) {
-      setCarry(*data->carry);
-      setEyes(*data->beforeEye);
-      this->data = data;
-      return;
-    }
-    show({.data = data});
+    whole(cut ? facet::bakeFacets(std::move(*pieces), K, who ? &*who : nullptr, *set, std::move(joints)) : game::bakeGameData(*pieces, K, *set, joints), carried, before);
+    if (wanted == For::data) return;
   } else {
     setCarry(carried);
     setEyes({before[0] * K, before[1] * K});

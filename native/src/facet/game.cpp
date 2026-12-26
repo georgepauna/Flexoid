@@ -27,32 +27,34 @@ struct Out {
 
 }  // namespace
 
-GameData bakeFacets(const List<GamePiece>& pieces, double K, const FacetFace* who, const GameSettings& opts, const Doubles& joints) {
+FacetBuilds::FacetBuilds(List<GamePiece> given, double K, const FacetFace* who, Doubles joints) : pieces(std::move(given)), K(K), who(who ? Opt<FacetFace>(*who) : std::nullopt), joints(std::move(joints)) {
+  Named<List<const GamePiece*>> things;
+  for (const GamePiece& p : pieces) if (p.thing.empty() || p.home) own.push_back(&p); else things[p.thing].push_back(&p);
+  if (!own.empty()) figure = std::make_unique<Cuttings>(own, K, who);
+  for (const auto& [id, of] : things) alone[id] = std::make_unique<Cuttings>(of, K, nullptr, true);
+}
+FacetBuilds::~FacetBuilds() = default;
+
+GameData FacetBuilds::at(const GameSettings& opts) {
   if (opts.only == "arms" && !joints.empty()) {
     GameSettings all = opts;
     all.only = "all", all.face = false;
-    GameData d = bakeFacets(armPieces(pieces, joints), K, who, all, joints);
+    if (!arms) arms = std::make_unique<FacetBuilds>(armPieces(pieces, joints), K, who ? &*who : nullptr, joints);
+    GameData d = arms->at(all);
     d.opaque = parted(d.opaque);
     if (d.glass) d.glass = parted(*d.glass);
     return closeArms(std::move(d), joints);
   }
   // so many triangles at the most: they are made bigger until they are so few
-  const auto within = [&](double most, const auto& of) {
+  // (a thing keeps its shape longer: nobody looks at a cup from as far as at a crowd)
+  const auto within = [&](Cuttings& of, double most, bool thing) {
     Doubles steps = STEPS[opts.lod];
-    List<Facets> got = of(steps);
-    for (int k = 0; k < 5 && most > 0; k++) {
-      double n = 0;
-      for (const Facets& f : got) n += f.tri.size() / 3;
-      if (n <= most) break;
-      steps.push_back(max(1.1, 1.05 * sqrt(n / most)));
-      got = of(steps);
-    }
-    return got;
+    const auto cut = [&] { return thing ? of.cut(Doubles(steps.begin(), steps.end() - (steps.empty() ? 0 : 1))) : of.cut(steps, opts.smallest); };
+    double n = cut();
+    for (int k = 0; k < 5 && most > 0 && n > most; k++) steps.push_back(max(1.1, 1.05 * sqrt(n / most))), n = cut();
+    return of.done();
   };
-  List<const GamePiece*> own;
-  Named<List<const GamePiece*>> alone;
-  for (const GamePiece& p : pieces) if (p.thing.empty() || p.home) own.push_back(&p); else alone[p.thing].push_back(&p);
-  const List<Facets> figure = own.empty() ? List<Facets>() : within(opts.triangles, [&](const Doubles& steps) { return facets(own, K, who, {.steps = steps, .smallest = opts.smallest}); });
+  const List<Facets> cut = figure ? within(*figure, opts.triangles, false) : List<Facets>();
 
   // shapes laid over the pieces go with their corners: a face's where they are asked for, and what bends a thing always
   const List<Morph> none;
@@ -66,7 +68,7 @@ GameData bakeFacets(const List<GamePiece>& pieces, double K, const FacetFace* wh
     for (const Facets& f : of) for (const Morph& m : moves(f)) if (!includes(names, m.name)) names.push_back(m.name);
     return names;
   };
-  const List<Str> names = namesOf(figure);
+  const List<Str> names = namesOf(cut);
   // (drawn while the figure is made, and not in the frame that shows the first of them)
   netPicture();
   const bool close = opts.lod <= 1 && opts.face, fewer = opts.bones == "few";
@@ -153,17 +155,16 @@ GameData bakeFacets(const List<GamePiece>& pieces, double K, const FacetFace* wh
     return a;
   };
   Out body(0), glass(0), face(names.size());
-  for (const Facets& f : figure) {
+  for (const Facets& f : cut) {
     const bool clear = f.piece->material->transparent, moving = !clear && !moves(f).empty();
     lay(clear ? glass : moving ? face : body, f, moving ? names : List<Str>(), false, clear, moving && close);
   }
   GameData d;
   d.K = K;
   d.faceted = true;
-  // (what stands alone keeps its shape longer: nobody looks at a cup from as far as at a crowd)
   int count = 0;
   for (const auto& [id, of] : alone) {
-    const List<Facets> parts = within(opts.thing, [&](const Doubles& steps) { return facets(of, K, nullptr, {.steps = steps.empty() ? steps : Doubles(steps.begin(), steps.end() - 1), .thing = true}); });
+    const List<Facets> parts = within(*of, opts.thing, true);
     const List<Str> shapes = namesOf(parts);
     Out o(shapes.size());
     for (const Facets& f : parts) lay(o, f, shapes, true, false, true);
