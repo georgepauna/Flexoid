@@ -1466,6 +1466,20 @@ aim.update();                                                   // after flexoid
 
 The gait puts up to 20° into a gun that is only laid over it; with the aimer it is on the line to a tenth of a degree while the waist can follow, which is 60° to the left, 50° down and 35° up standing or walking, 25° up in a crouch, and only 5° to the right, for the chest is turned that way already. Past that `aim.short` says by how many degrees it misses: turn the figure towards what it aims at. `aim.weight` (0 to 1) eases it in and out.
 
+A `Pointer` does the same for whatever plays, a crossbow, a bow, a thrown stone, a spell or a blow, by two angles or at a point that moves, and a `Watcher` keeps the head on something:
+
+```ts
+import { Pointer, Watcher } from 'flexoid';
+
+const pointer = new Pointer(flexoid), eyes = new Watcher(flexoid);
+pointer.at = target.position;                                   // or pointer.on = true, .yaw and .pitch; null and false: let go
+eyes.on = target.position;                                      // eyes.chest = 0.5 has the chest help
+// each frame, after flexoid.update(dt) and a Planter's update
+pointer.update(dt); eyes.update(dt);
+```
+
+It waits while nothing plays that aims (`aimWay(clip)` says what would), and `pointer.short` is by how many degrees it misses.
+
 Standing at a corner there are clips for it with the feet and the hips in it: `LeanLeft` and `LeanRight` have the head and the gun some 30 cm out past the edge; the aimer goes over them too. `BlindFire` is down behind cover 1.12 m high (`BLIND_COVER`, for 1.75 m) with the gun over the top, a round a loop. `ThrowGun` and `PlantCharge` have the moments of `ViewThrow` and `ViewPlant`, so what one player sees of their own hands and what the others see of them go together; `KickDoor` lands at 0.52 s, 0.7 m ahead at the height of a lock.
 
 ### A hand to a point

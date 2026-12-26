@@ -149,6 +149,14 @@ native/build/bin/view out.png --who Knight,anyone/7 --clip Walk --face grin --li
 
 It needs no window. `--props` gives a clip what it was drawn with (`--prefer longbow` something else that does as well), `--take sword,shield` puts one into the right and the left hand, `--lay cup,whip` lays some on the ground. `--check` turns the validation layer on, `--crowd 60` stands so many of them there and has them walk, `--level 2` draws that level however large it is, `--style cartoon`, `--hour 0 --lamp`; the head of `test/view.cpp` has the rest.
 
+```bash
+native/build/bin/view aim.png --who Hunter --gesture AimCrossbow --props --go 1.4 --slope 20 --aim 0,35 --after 1.7 --eye 3.6,1.4,1.2 --at 0,0.95,0
+native/build/bin/view stairs.png --who Knight --go 1.1 --steps 0.18,0.3 --after 2.4 --eye 3.6,1.2,0.9 --at 0,0.95,0
+native/build/bin/view hand.png --who Knight --watch 2,0.4,1.2 --reach R,-0.25,1.45,0.4
+```
+
+show `aim`, `ground`, `watch` and `reach`, and its source how a game calls them.
+
 **On a phone** (Android 13, 1920 × 1080, 2026-12-26), milliseconds a frame:
 
 | | `phone` | `low` | `medium` | `high` | `ultra` |
@@ -200,7 +208,7 @@ Beyond the fingerprints these are compared, with lines both sides make anew each
 | `hands` | the hand closed on things, cords, carrying, reaching, packs of things | 254 |
 | `motion` | clips on other bodies, calmed, mirrored, laid over each other; locomotion, bearing, faces over time | 880 |
 | `played` | builds shown again and changed while they walk, other levels, builds made on another thread, each side reading the other's packs | 74 |
-| `world` | scenes: what a figure does in a place (`src/world`), sixty steps a second | 360 |
+| `world` | scenes: what a figure does in a place (`src/world`), sixty steps a second | 367 |
 | `export` | whole GLB and glTF files, byte for byte | 790 |
 | `deep` | every garment worn, ragged and torn, in every variant, at both ends of its sliders, on other bodies and under others | 8,519 |
 
@@ -252,7 +260,11 @@ for (;;) {
 - `make` takes a quarter to two thirds of a second: a thread of its own, as many at once as there are. What comes back is plain data, of no thread. (`flexoid::leave()` is of the version before, where each thread had a library to itself: it does nothing any more.)
 - `Person.levels` has the meshes packed for the card (`native/src/tight.cpp` says how: 32 bytes a vertex, as above) and the pictures as plain pixels.
 - A `Figure` is made from `Person.kept`, a few kilobytes without meshes, on whichever thread it is to live. It plays, gestures, looks, speaks and takes its things in hand. Its `seed` is what its blinks and glances come of, so that a scene goes the same way every time.
-- **Going about.** `figure.go(3, 90)` has it go at 3 m/s to its left with its chest on what is before it, at any speed and any angle, until a clip is played; the game moves it by `figure.going()`, which gives the speed and the way its feet are drawn for since the last `update` (a body takes a moment to get round and up to speed), or tells it `{.now = true}` that it is moved at that already. A foot on the ground stands. `gaits()` names the clips it goes in: put them into `Making::clips`. Gestures, faces and things in hand go on over it, and `update` tells every step. What a flight of stairs or a slope does to the feet is not in it.
+- **Going about.** `figure.go(3, 90)` has it go at 3 m/s to its left with its chest on what is before it, at any speed and any angle, until a clip is played; the game moves it by `figure.going()`, which gives the speed and the way its feet are drawn for since the last `update` (a body takes a moment to get round and up to speed), or tells it `{.now = true}` that it is moved at that already. A foot on the ground stands. `gaits()` names the clips it goes in: put them into `Making::clips`. Gestures, faces and things in hand go on over it, and `update` tells every step. `ground` and `place`, below, put its feet on slopes and stairs.
+- **Ground.** `figure.ground([&](double x, double z, double from) { return land.height(x, z); })` says once how high the game's land is, and `figure.place({x, y, z}, yaw)` before every `update` where the figure is on it. From then on every foot that bears weight is within 2 cm of the ground, standing, walking or running: soles laid to a slope, each step wholly on a tread whatever the stride, the hips going on evenly. `Pose::stands` says which of the two feet bears weight. The game moves it evenly: along the slope, up a flight on the line through the middles of its treads, over a single step in a ramp a stride long. Asked some ten times an `update`, so the function should be a cheap one.
+- **Aiming.** `figure.aim(yaw, pitch)`, in degrees to the left of where it faces and up, or `figure.aimAt(point)`, called again while the point moves. The clip or gesture that plays says what goes there, and `ClipOf::aims` names it: the barrel of a gun or a crossbow, the arm that throws or casts, both hands on a bow, the arm that strikes. A spell's arm goes over to the line around the moment it is sent off and is the clip's own before and after. It can stay set through a fight and waits while nothing plays that aims. `aimShort()` gives the degrees that were missing: a crossbow goes 60 to the left but only 15 to the right, for its chest is turned that way already, so turn the figure.
+- **Looking.** `figure.watch(point)` turns the head there, eyes with it, and keeps it there: 85 degrees to a side of the chest, 40 up, 46 down, also when it lies. `watch(point, 0.5)` has the chest help. `lookAt` still sends the eyes somewhere of their own.
+- **A hand to a place.** `figure.reach("R", point, weight)` brings the wrist to a point, a lever or a door, for as long as it is on; ease `weight` from 0 to 1 and back over some tenths of a second. Points for this and for the two above are in the figure's own space.
 - `clips()` says of every clip what a game has to know before it plays: its marks with their times, which clip's pose it begins and ends in, whether it stays in its last one, from when to when it can go round again (`loopFrom`, `loopTo`: `play(clip, {.fade = 0, .at = loopFrom})`), who else is in it and where they stand (`with`), and what of it is laid over a gait. `Figure::pace` and `pause` fit a clip that plays to the time the game's rules have for it; every `Mark` that comes back from `update` says its own time in the clip, so how late the frame was is known (`tests/timing.test.ts`).
 - **Weapons and tools of the game's own.** `Pose::grips` is where each hand has what it holds, and says how a thing is made for it: its origin in the fist, +Y along the handle out past the thumb, +Z the way the knuckles face, one mesh for both hands. `Figure::grasp("R", {0.03, 0.03})` closes the hand round a handle that thick, whatever the clip does with the fingers, and `open` lets go of it (`tests/inhand.test.ts`). For a weapon that is also worn, dress the figure in a part that keeps one (a scabbard: `hipL`) and draw the game's mesh with `Placed::at` in place of the library's: that is the same space in the scabbard and in the hand, so the clips that draw and stow it do so with the game's.
 

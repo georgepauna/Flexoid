@@ -40,6 +40,8 @@ legs, `reachTo` an arm, `leanTrunk` the `Spine` (the carrier calls it, and takes
 | `Contact`, `Terrain`, affordances, `stairsGround` `stairsSlope` `onTread` `onRung` `ledgeWay` `carryWay` | `contact.ts` | the records and the arithmetic on them; no three.js objects but vectors |
 | `stepTo` / `stepEnd`, `leanTrunk`, `shiftBone` | `legs.ts` | an ankle to a point (knee in the plane the clip has it, foot turned as the clip has it), the trunk leant, a bone moved |
 | `Planter` | `plant.ts` | feet held where they come down; ground under each foot; treads; hips let down |
+| `Aimer`, `Pointer` | `aim.ts` | the trunk turned until what a hand holds points where it is told; the same for whatever a clip sends off or strikes with |
+| `Watcher` | `look.ts` | the head turned to a point and kept there, the chest helping if asked |
 | `LadderClimb`, `LedgeClimb` | `climb.ts` | a ladder with every hand and foot on a rung; onto a ledge by its height |
 | `Balancer` | `balance.ts` | what a blow, a wind or a drop does to a body: taken standing, caught in steps, or down; moves and plays nothing itself |
 | `Ragdoll` | `ragdoll.ts` | gone limp: points and sticks falling on the ground, the bones turned after them, and how it lies for getting up |
@@ -85,8 +87,11 @@ What a foot stands on carries it (`Terrain.motion`).
 **On a slope** the sole is laid to the ground, from three to five heights under it (`slope`: straight to within 1.2 cm and
 no steeper than 0.75, otherwise it is an edge or a stone and the sole stays level), and in the air to the ground it comes
 down on. **On steps** a foot that comes down looks along the way it points, up to 20 cm each way, for the nearest place
-where heel, middle and toes are on one level (`tread`), rather one near the height the hips go by than one two steps off.
-It finds treads by the ground alone; `planter.stairs` need not be set. On both, a body on its way carries its hips at the
+where heel, middle and toes are on one level (`tread`), rather one near the height the hips go by than one two steps off, and
+on the way up rather the one it was already carried over. A foot whose ankle bends no further, the knee far over the toes,
+goes onto its ball; one that has pushed off does not come down again before the clip has had it in the air.
+It finds treads by the ground alone; `planter.stairs` need not be set, and the stride need not fit the flight, though one of
+a tread or two a step looks best (`Locomotion.stride`). On both, a body on its way carries its hips at the
 height of the ground it went over of late (0.25 s), as evenly as over a floor, and the legs make up the rest: the knee
 gives for the foot above that, and for the one left behind the **heel comes up** about the ball as far as the leg is short
 (`push`, 40 degrees over what the clip does), the toes staying flat. Past that the foot comes along or is let go. A foot
@@ -248,6 +253,14 @@ numbers for every build but for height; a body that is carrying only drops the t
 ### A gun on its target (`Aimer`, `src/world/aim.ts`)
 
 Laid over a clip, or a gesture over a gait, that has a gun in the hands with the hips ahead (`AimGun`). It reads which way the barrel points from the grip point, works out the turn in the scene that brings it, upright, onto the line asked for (`yaw`, `pitch`, and `lean` about the line itself), and gives half of that to `Spine` and the rest to `Chest`: arms, gun, neck and head hang on the chest and go along, so the hands stay on the gun and the eye behind it, and what the hips of a gait put in is taken out in the same step. `clampSpine` has the last word, and what it takes back is `short`. The two bones are kept as `legs.ts` keeps what it lays on (`clipsOwn`, `madeOf`), so it goes before a `Planter` (which needs only the hips) and not together with `leanTrunk` or `turnChest`, which want the same bones. `npx tsx scripts/dev/aim.ts Walk,Sneak` prints how far the barrel is off over a gait, with and without.
+
+### Whatever is sent off or struck with, on its line (`Pointer`, `src/world/aim.ts`)
+
+An `Aimer` that asks the clip what to turn (`aimWay`): the **barrel** of what lies in both hands, the **trunk** with both hands on one thing (a bow, a two-handed blade), one **arm** or **both**. It takes the gesture that came last of those that aim, or the clip under them, and does nothing while there is none, so it can stay set. `pointer.at` is a point in the scene, or `on`, `yaw` and `pitch` two angles. Where the arm of a spell points by itself at its launch is in `AIM_LINES`; a new clip that sends something off by an arm drawn out of a turned stance gets its line there (`tests/laid.test.ts` measures it). Over a gait that arm hangs on another chest than its own, so from 0.3 s before the launch it is brought home onto its line, and given back over 0.35 s after it. What moves slower than 180 degrees a second is kept up with; a jump is eased.
+
+### A head that follows (`Watcher`, `src/world/look.ts`)
+
+`watcher.on` is a point in the scene. The head turns about the way the body lies, so somebody on their back looks around too, and what the clip does with the head goes on over it for a moment: a nod stays a nod. The limits are from the chest (85 to a side, 40 up, 46 down); past 128 the thing is behind and let go of until it is back within 110. `chest` lets the chest take half of what is over 30. After a `Planter` and a `Pointer`.
 
 ### Rag doll (`Ragdoll`, `src/world/ragdoll.ts`)
 
