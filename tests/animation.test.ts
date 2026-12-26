@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { AnimationMixer, Box3, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, Scene, SkinnedMesh, Vector3 } from 'three';
 import '../src/node';
 import * as FLEXOID from '../src/index';
-import { BOTTLE, BOW, ClipProp, clipsOf, placesOf, describeProps, eyeOf, mouthOf, gripFrame, GAUGE, SCANNER, TELESCOPE, getProp, listProps, makeProp, PROP_IDS, PROP_KINDS, PropId, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, ClipName, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, Gestures, GRIP_NAMES, HandGrip, LEADS, lowerBody, marksPassed, PRESETS, randomPerson, reachEnd, reachTo, RESPONSES, upperBody, propHandling, propSpots, Pose } from '../src';
+import { BOTTLE, BOW, ClipProp, clipsOf, placesOf, describeProps, eyeOf, mouthOf, gripFrame, GAUGE, SCANNER, TELESCOPE, getProp, listProps, makeProp, PROP_IDS, PROP_KINDS, PropId, Locomotion, mannerOf, bakeClip, clipMotion, flight, GRAVITY, HELD_UP, late, LEG, LIMITS, massCentre, rise, weightFaults, BONE_NAMES, CLIP_GROUPS, CLIP_INFO, ClipName, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, Gestures, GRIP_NAMES, HandGrip, LEADS, lowerBody, marksPassed, PRESETS, randomPerson, reachEnd, reachTo, RESPONSES, struckFrom, upperBody, propHandling, propSpots, Pose } from '../src';
 import { BODIES } from './kit';
 import { HANG_BONES } from '../src';
 import { armTurn, TURN_BONES } from '../src/index';
@@ -106,6 +106,19 @@ describe('animation', () => {
       expect(head.x * left + head.z * ahead, `${name}${mirror ? ' mirrored' : ''}: the head gives way`).toBeGreaterThan(0.06);
       expect(at('Hips', new Vector3()).distanceTo(hips) + at('LeftToes', new Vector3()).distanceTo(foot), `${name}: the legs run on`).toBeLessThan(0.002);
       f.gesture(null, { fade: 0 });
+    }
+    // harder ones, played: from every side the head goes the way the blow does, and what a game is told to play is that
+    const from: [number, string, boolean, number, number][] = [[0, 'front', false, 0, -1], [180, 'behind', false, 0, 1], [-90, 'right', false, 1, 0], [90, 'left', true, -1, 0]];
+    for (const how of ['light', 'heavy', 'down', 'dead'] as const) for (const [deg, side, mirror, left, ahead] of from) for (const by of [-44, 0, 44, 360]) {
+      const a = struckFrom(deg + by, how);
+      expect(a, `${how} from ${deg + by}`).toEqual({ clip: a.clip, mirror, over: how === 'light', side });
+      if (by || a.over) continue;
+      expect([CLIP_INFO[a.clip].marks![0].kind, CLIP_INFO[a.clip].marks![0].t], a.clip).toEqual(['struck', 0]);
+      const act = f.play(a.clip, { fade: 0, mirror });
+      act.time = 0, f.update(0), at('Head', was);
+      act.time = how === 'heavy' ? 0.25 : CLIP_INFO[a.clip].duration - 0.01, act.timeScale = 0, f.update(0), at('Head', head).sub(was);
+      // (`Slain` drops on its knees first and goes over aside, whichever side it was: ahead only by a little)
+      expect(head.x * left + head.z * ahead, `${a.clip}${mirror ? ' mirrored' : ''} from ${side}`).toBeGreaterThan(how === 'heavy' ? 0.15 : a.clip === 'Slain' && side === 'behind' ? 0 : 0.6);
     }
     // held by the feet: neither goes anywhere, whatever the rest does
     const rooted = f.play('Rooted', { fade: 0 }), stood = { LeftToes: new Vector3(), RightToes: new Vector3() }, now = new Vector3();

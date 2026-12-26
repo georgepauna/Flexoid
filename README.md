@@ -1198,6 +1198,20 @@ The `pavise` stands by itself. `PlantShield` begins in `CarryShield`, the crossb
 
 **Struck, held and thrown.** A light blow is laid over whatever plays, and the legs go on with what they do: `gesture('Hit')` for one from in front, `HitBehind` for one between the shoulders, `HitSide` for one on the right (`mirror: true` for the left), each 0.7 s with `struck` at 0. The chest goes first, away from the blow, and the head is whipped after it. Played as clips of their own they take a step as well.
 
+`struckFrom(from, how)` picks the answer by the side a blow comes from, in degrees to the left of the way the one who is struck faces (0 in front, 90 on the left, 180 behind), and by how hard it lands. Each begins with the blow, so start it on the other one's `strike`:
+
+| `how` | from in front | from behind | from a side | |
+|---|---|---|---|---|
+| `'light'` | `Hit` | `HitBehind` | `HitSide` | laid over what plays (`over: true`), which goes on |
+| `'heavy'` | `Stagger` | `Stumble` | `StaggerSide` | breaks off what was being done: four steps to stand again |
+| `'down'` | `Knockdown` | `KnockdownFront` | `KnockdownSide` | off the feet, to `Fallen`, `FallenFront` or `FallenSide` |
+| `'dead'` | `Die` | `Slain` | `Slain` | |
+
+```ts
+const a = struckFrom(90, 'heavy');         // { clip: 'StaggerSide', mirror: true, over: false, side: 'left' }
+if (a.over) f.gesture(a.clip, { mirror: a.mirror }); else f.play(a.clip, { fade: 0.05, mirror: a.mirror });
+```
+
 `Rooted` is a loop for feet that are held to the ground: it pulls at the one and at the other, neither moves, and the arms are free for a blow or a spell laid over it. `Dazed` is somebody who is not there: upright and still, a hand forgotten halfway to something, the head sinking as in a doze. `Stunned` goes round over weak knees; the two are told apart from across a street. `WoundedStand` is how a figure waits that walks as `Wounded` does: bent over the hand on its side, with a stab of pain now and then.
 
 `KnockedBack` and `PulledIn` stay on the spot as the dodges do, and the game moves the figure: at 8 m/s towards `heading` (180 and 0) for the first `travels` seconds, 0.5. The feet leave the ground at 0.05, the `land` is at 0.47 and the second foot's `step` at 0.55, and from 1.1 s the figure stands. For another distance in the same time, move it by as much and leave the clip as it is.

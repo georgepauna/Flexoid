@@ -139,6 +139,8 @@ int main(int argc, char** argv) {
   listed("presets", presets()), listed("worlds", worlds()), listed("themes", themes()), listed("expressions", expressions()), listed("faceShapes", faceShapes()), listed("bones", bones()), listed("gaits", gaits());
   const auto all = clips();
   for (const ClipOf& c : *all) std::printf("clip %s\n", json(c).c_str());
+  for (const char* how : {"light", "heavy", "down", "dead"}) for (const double from : {-400.0, -180.0, -135.0, -134.5, -90.0, -45.0, 0.0, 45.5, 90.0, 135.0, 200.0, 630.0}) std::printf("struck %s\n", json(*struckFrom(from, how)).c_str());
+  std::printf("refused: %s\n", struckFrom(0, "hard").why.c_str());
   for (const PropOf& p : *props()) std::printf("prop %s\n", json(p).c_str());
   std::printf("refused: %s\n", preset("nobody").why.c_str());
   // what goes into hands: things that bend, ropes, a net, one in a colour of its own, one stiff, and what the clips below are drawn with

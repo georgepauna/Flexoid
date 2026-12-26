@@ -231,5 +231,31 @@ const ROWS: Record<ClipName, Row[]> = {
 /** For every clip, what it can bring about in a second flexoid; an empty list where it takes nobody else. */
 export const RESPONSES = Object.fromEntries((Object.keys(ROWS) as ClipName[]).map((name) => [name, ROWS[name].map((row) => row(name))])) as Record<ClipName, Response[]>;
 
+/** How hard a blow lands: taken over whatever plays, sent off balance, sent down, and dead. */
+export type Struck = 'light' | 'heavy' | 'down' | 'dead';
+/** What a body does about a blow by the side it comes from: from in front, from behind, and on its right (mirrored: on its left). */
+export const STRUCK = {
+  light: { front: 'Hit', behind: 'HitBehind', side: 'HitSide' },
+  heavy: { front: 'Stagger', behind: 'Stumble', side: 'StaggerSide' },
+  down: { front: 'Knockdown', behind: 'KnockdownFront', side: 'KnockdownSide' },
+  dead: { front: 'Die', behind: 'Slain', side: 'Slain' },
+} as const satisfies Record<Struck, Record<'front' | 'behind' | 'side', ClipName>>;
+export interface StruckAnswer {
+  clip: ClipName;
+  /** Whether it is played the other way round. */
+  mirror: boolean;
+  /** Whether it is laid over what plays (`gesture`), which goes on under it; else it is played, and breaks that off. */
+  over: boolean;
+  side: 'front' | 'behind' | 'left' | 'right';
+}
+/**
+ * The answer to a blow that comes from `from`, degrees to the left of the way the one who is struck faces (0 in front, 90 on
+ * the left, 180 behind). Each of them begins with the blow: start it on the blow's `strike`.
+ */
+export function struckFrom(from: number, how: Struck = 'light'): StruckAnswer {
+  const a = (((from % 360) + 540) % 360) - 180, side = Math.abs(a) <= 45 ? 'front' : Math.abs(a) >= 135 ? 'behind' : a > 0 ? 'left' : 'right';
+  return { clip: STRUCK[how][side === 'left' || side === 'right' ? 'side' : side], mirror: side === 'left', over: how === 'light', side };
+}
+
 /** The clips that bring something about in someone else, in the order of the clip list. */
 export const LEADS = (Object.keys(CLIP_INFO) as ClipName[]).filter((name) => RESPONSES[name]?.length);

@@ -5,7 +5,7 @@
 // A mesh, a picture and a pose are told as a mark of their bytes, all else as JSON.
 import '../../src/node';
 import fs from 'node:fs';
-import { anyone, bones, clips, expressions, faceShapes, Figure, gaits, type Going, type Level, make, makeProps, type Making, type Person, type Placed, type Playing, type Pose, preset, presets, type Prop, props, type Props, themes, worlds } from './flexoid';
+import { anyone, bones, clips, expressions, faceShapes, Figure, gaits, type Going, type Level, make, makeProps, type Making, type Person, type Placed, type Playing, type Pose, preset, presets, type Prop, props, type Props, struckFrom, themes, worlds } from './flexoid';
 import type { Piece } from './tight';
 
 const mark = (...all: (ArrayBufferView | undefined)[]): string => {
@@ -91,6 +91,8 @@ else if (two) {
   const say = (s: string): void => void process.stdout.write(`${s}\n`);
   for (const [name, list] of Object.entries({ presets, worlds, themes, expressions, faceShapes, bones, gaits })) say(`${name} ${list().join()}`);
   for (const c of clips()) say(`clip ${JSON.stringify(c)}`);
+  for (const how of ['light', 'heavy', 'down', 'dead']) for (const from of [-400, -180, -135, -134.5, -90, -45, 0, 45.5, 90, 135, 200, 630]) say(`struck ${JSON.stringify(struckFrom(from, how))}`);
+  say(said(() => struckFrom(0, 'hard')));
   for (const p of props()) say(`prop ${JSON.stringify(p)}`);
   say(said(() => preset('nobody')));
   // what goes into hands: things that bend, ropes, a net, one in a colour of its own, one stiff, and what the clips below are drawn with

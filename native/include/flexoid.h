@@ -248,6 +248,24 @@ struct ClipOf {
   std::vector<std::string> props;
 };
 Answer<std::vector<ClipOf>> clips();
+
+/** What somebody does who is struck. */
+struct Struck {
+  std::string clip;
+  /** Whether it is played the other way round (`Playing::mirror`, `Gesturing::mirror`). */
+  bool mirror = false;
+  /** Whether it is laid over what plays (`Figure::gesture`), which goes on under it; else it is played, and breaks that off. */
+  bool over = false;
+  /** Where the blow came from: "front", "behind", "left" or "right". */
+  std::string side;
+};
+/**
+ * The answer to a blow by where it comes from, degrees to the left of the way the one who is struck faces (0 in front, 90 on the
+ * left, 180 behind), and by how hard it lands: "light", taken over a walk or a wind-up; "heavy", which breaks off what was being
+ * done and costs four steps; "down", off the feet (then as `ClipOf::from` and `into` say: `Fallen`, `GetUp`); "dead". Each begins
+ * with the blow: start it as the other one's `strike` is passed.
+ */
+Answer<Struck> struckFrom(double from, const std::string& how = "light");
 /** The expressions a face can wear, by name. */
 Answer<std::vector<std::string>> expressions();
 /** The shapes a face is moved by, in the order `Pose::face` and `Shapes::of` number them. */
@@ -591,6 +609,7 @@ std::string json(const Moment& o);
 std::string json(const ClipHand& o);
 std::string json(const ClipOther& o);
 std::string json(const ClipOf& o);
+std::string json(const Struck& o);
 std::string json(const PropOf& o);
 std::string json(const Coloured& o);
 std::string json(const Prop& o);
@@ -613,6 +632,7 @@ bool read(const std::string& text, Moment& o);
 bool read(const std::string& text, ClipHand& o);
 bool read(const std::string& text, ClipOther& o);
 bool read(const std::string& text, ClipOf& o);
+bool read(const std::string& text, Struck& o);
 bool read(const std::string& text, PropOf& o);
 bool read(const std::string& text, Coloured& o);
 bool read(const std::string& text, Prop& o);

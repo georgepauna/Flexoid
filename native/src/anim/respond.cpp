@@ -377,4 +377,22 @@ const List<ClipName>& LEADS() {
   return all;
 }
 
+const Named<StruckBy>& STRUCK() {
+  static const Named<StruckBy> all{
+    {"light", {"Hit", "HitBehind", "HitSide"}},
+    {"heavy", {"Stagger", "Stumble", "StaggerSide"}},
+    {"down", {"Knockdown", "KnockdownFront", "KnockdownSide"}},
+    {"dead", {"Die", "Slain", "Slain"}},
+  };
+  return all;
+}
+StruckAnswer struckFrom(double from, std::string_view how) {
+  const StruckBy* by = STRUCK().find(how);
+  if (!by) throw Refused("a blow lands \"light\", \"heavy\", \"down\" or \"dead\", not \"" + Str(how) + "\"");
+  const double a = fmod(fmod(from, 360) + 540, 360) - 180;
+  const char* side = abs(a) <= 45 ? "front" : abs(a) >= 135 ? "behind" : a > 0 ? "left" : "right";
+  const bool front = abs(a) <= 45, behind = abs(a) >= 135;
+  return {.clip = front ? by->front : behind ? by->behind : by->side, .mirror = !front && !behind && a > 0, .over = how == "light", .side = side};
+}
+
 }  // namespace fx::anim

@@ -14,6 +14,7 @@ import type { GameArrays, GameData, GameOptions } from '../../src/game/data';
 import { packGame, unpackGame } from '../../src/game/pack';
 import { DRAW, packProps, type PropAsk, propHand, PropPack, propPackData, type PropPackData, unpackProps } from '../../src/game/props';
 import { reachClear, reachEnd, reachTo } from '../../src/anim/reach';
+import { STRUCK, type Struck, type StruckAnswer, struckFrom as answerFrom } from '../../src/anim/respond';
 import { aimWay, Pointer } from '../../src/world/aim';
 import { Watcher } from '../../src/world/look';
 import { Planter } from '../../src/world/plant';
@@ -220,6 +221,11 @@ function propsOf(name: ClipName): string[] {
 }
 export function clips(): ClipOf[] {
   return Flexoid.animations.map((name) => { const c = CLIP_INFO[name]; return { name, group: c.group, label: c.label, seconds: c.duration, loop: c.loop, speed: c.speed ?? 0, heading: c.heading ?? 0, travels: c.speed ? (c.travels ?? c.duration) : 0, turn: c.turn ?? 0, marks: (c.marks ?? []).map((m) => ({ kind: m.kind, bone: m.bone, at: m.t })), from: c.from ?? '', into: c.into ?? '', holds: !!c.holds, ends: [...(c.ends ?? [0, 0, 0])], loopFrom: c.loops?.[0] ?? 0, loopTo: c.loops?.[1] ?? 0, with: (c.with ?? []).map(({ clip, left, ahead, yaw }) => ({ clip, left, ahead, yaw })), gesture: c.gesture ?? '', aims: aimWay(name) ?? '', hands: (['L', 'R'] as const).flatMap((hand) => { const use = c.hands?.[hand]; return use ? [{ hand, prop: use.prop ?? '', also: [...(use.also ?? [])] }] : []; }), props: propsOf(name) }; });
+}
+/** The answer to a blow by the side it comes from and by how hard it lands. */
+export function struckFrom(from: number, how = 'light'): StruckAnswer {
+  if (!Object.hasOwn(STRUCK, how)) throw new Error(`a blow lands "light", "heavy", "down" or "dead", not "${how}"`);
+  return answerFrom(from, how as Struck);
 }
 /** The expressions a face can wear, by name. */
 export function expressions(): string[] {

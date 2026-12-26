@@ -5,6 +5,7 @@
 #include "Flexoid.h"
 #include "anim/clips.h"
 #include "anim/facing.h"
+#include "anim/respond.h"
 #include "cord.h"
 #include "expression.h"
 #include "game/pack.h"
@@ -379,6 +380,9 @@ Answer<std::vector<ClipOf>> clips() {
     }
     return all;
   });
+}
+Answer<Struck> struckFrom(double from, const std::string& how) {
+  return asked([&] { const auto a = fx::anim::struckFrom(from, how); return Struck{.clip = a.clip, .mirror = a.mirror, .over = a.over, .side = a.side}; });
 }
 Answer<std::vector<std::string>> expressions() { return asked([] { return listed(fx::FACE_NAMES()); }); }
 Answer<std::vector<std::string>> faceShapes() { return asked([] { return listed(fx::FACE_SHAPES); }); }
@@ -968,6 +972,7 @@ template <> constexpr auto FIELDS<Coloured> = std::tuple(field("channel", &Colou
 template <> constexpr auto FIELDS<Prop> = std::tuple(field("id", &Prop::id), field("key", &Prop::key, true), field("colors", &Prop::colors, true), field("condition", &Prop::condition, true), field("hand", &Prop::hand), field("body", &Prop::body), field("whole", &Prop::whole));
 template <> constexpr auto FIELDS<ClipOther> = std::tuple(field("clip", &ClipOther::clip), field("left", &ClipOther::left), field("ahead", &ClipOther::ahead), field("yaw", &ClipOther::yaw));
 template <> constexpr auto FIELDS<ClipOf> = std::tuple(field("name", &ClipOf::name), field("group", &ClipOf::group), field("label", &ClipOf::label), field("seconds", &ClipOf::seconds), field("loop", &ClipOf::loop), field("speed", &ClipOf::speed), field("heading", &ClipOf::heading), field("travels", &ClipOf::travels), field("turn", &ClipOf::turn), field("marks", &ClipOf::marks), field("from", &ClipOf::from), field("into", &ClipOf::into), field("holds", &ClipOf::holds), field("ends", &ClipOf::ends), field("loopFrom", &ClipOf::loopFrom), field("loopTo", &ClipOf::loopTo), field("with", &ClipOf::with), field("gesture", &ClipOf::gesture), field("aims", &ClipOf::aims), field("hands", &ClipOf::hands), field("props", &ClipOf::props));
+template <> constexpr auto FIELDS<Struck> = std::tuple(field("clip", &Struck::clip), field("mirror", &Struck::mirror), field("over", &Struck::over), field("side", &Struck::side));
 template <> constexpr auto FIELDS<Playing> = std::tuple(field("fade", &Playing::fade), field("loop", &Playing::loop), field("speed", &Playing::speed), field("at", &Playing::at), field("mirror", &Playing::mirror), field("props", &Playing::props), field("prefer", &Playing::prefer, true));
 template <> constexpr auto FIELDS<Gesturing> = std::tuple(field("fade", &Gesturing::fade), field("loop", &Gesturing::loop), field("speed", &Gesturing::speed), field("part", &Gesturing::part), field("hold", &Gesturing::hold), field("mirror", &Gesturing::mirror), field("props", &Gesturing::props), field("prefer", &Gesturing::prefer, true));
 template <> constexpr auto FIELDS<Going> = std::tuple(field("idle", &Going::idle), field("leaps", &Going::leaps), field("now", &Going::now));
@@ -1051,6 +1056,7 @@ std::string json(const Moment& o) { return fx::stringify(o); }
 std::string json(const ClipHand& o) { return fx::stringify(o); }
 std::string json(const ClipOther& o) { return fx::stringify(o); }
 std::string json(const ClipOf& o) { return fx::stringify(o); }
+std::string json(const Struck& o) { return fx::stringify(o); }
 std::string json(const PropOf& o) { return fx::stringify(o); }
 std::string json(const Coloured& o) { return fx::stringify(o); }
 std::string json(const Prop& o) { return fx::stringify(o); }
@@ -1073,6 +1079,7 @@ bool read(const std::string& text, Moment& o) { return readAs(text, o); }
 bool read(const std::string& text, ClipHand& o) { return readAs(text, o); }
 bool read(const std::string& text, ClipOther& o) { return readAs(text, o); }
 bool read(const std::string& text, ClipOf& o) { return readAs(text, o); }
+bool read(const std::string& text, Struck& o) { return readAs(text, o); }
 bool read(const std::string& text, PropOf& o) { return readAs(text, o); }
 bool read(const std::string& text, Coloured& o) { return readAs(text, o); }
 bool read(const std::string& text, Prop& o) { return readAs(text, o); }

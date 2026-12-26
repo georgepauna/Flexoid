@@ -39,4 +39,23 @@ const Named<List<Response>>& RESPONSES();
 /** The clips that bring something about in someone else, in the order of the clip list. */
 const List<ClipName>& LEADS();
 
+/** What a body does about a blow by the side it comes from: from in front, from behind, and on its right (mirrored: on its left). */
+struct StruckBy { ClipName front{}, behind{}, side{}; };
+/** By how hard it lands: "light", taken over whatever plays; "heavy", sent off balance; "down"; "dead". */
+const Named<StruckBy>& STRUCK();
+struct StruckAnswer {
+  ClipName clip{};
+  /** Whether it is played the other way round. */
+  bool mirror = false;
+  /** Whether it is laid over what plays (`gesture`), which goes on under it; else it is played, and breaks that off. */
+  bool over = false;
+  /** "front", "behind", "left" or "right". */
+  Str side{};
+};
+/**
+ * The answer to a blow that comes from `from`, degrees to the left of the way the one who is struck faces (0 in front, 90 on
+ * the left, 180 behind). Each of them begins with the blow: start it on the blow's `strike`.
+ */
+StruckAnswer struckFrom(double from, std::string_view how = "light");
+
 }  // namespace fx::anim
