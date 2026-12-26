@@ -153,3 +153,66 @@ export function beardHairs(c: Ctx, sink: Sink): void {
     sink.tones[v] = 0.8 * (sink.tones[v] ?? 1);
   }
 }
+
+/**
+ * Brows and the line of the upper lashes in the faceted look: a few flat shards each, that stand a little off the skin.
+ * As with `faceHairs`, every corner is noted with the place of the face it grows from, and goes where that goes.
+ */
+export function faceShards(c: Ctx, g: HeadGrid, face: FaceOptions): void {
+  const { P, X, Y, cols, row, ang } = g, U = g.U, hd = c.rigid('Head') as unknown as Float32Array, { xc, ye, w } = g.eye, soft = g.soft;
+  const roots = (g.hairs = { brow: [], lash: [] } as { brow: number[]; lash: number[] });
+  const at = new Vector3(), n = new Vector3(), q = new Vector3();
+  // a corner: the place of the face at a width and a height, so far off the skin
+  const corner = (sink: Sink, list: number[], x: number, y: number, off: number): number => {
+    let j = 1;
+    while (j < cols - 2 && !(Math.abs(ang[j]) < 88 && X[row.brow * cols + j + 1] > x)) j++;
+    let i = row.lidU;
+    while (i < row.top && Y[(i + 1) * cols + j] < y) i++;
+    const v = i * cols + j, fj = clamp((x - X[v]) / Math.max(1e-6, X[v + 1] - X[v]), 0, 1), fi = clamp((y - Y[v]) / Math.max(1e-6, Y[v + cols] - Y[v]), 0, 1);
+    n.set(0, 0, 0);
+    at.set(0, 0, 0);
+    for (const [k, f] of [[v, (1 - fj) * (1 - fi)], [v + 1, fj * (1 - fi)], [v + cols, (1 - fj) * fi], [v + cols + 1, fj * fi]]) at.addScaledVector(q.fromArray(P, k * 3), f);
+    n.crossVectors(_a.fromArray(P, (v + 1) * 3).sub(q.fromArray(P, v * 3)), _b.fromArray(P, (v + cols) * 3).sub(q)).normalize();
+    list.push(fj > 0.5 ? v + 1 : v);
+    return sink.vertex(at.addScaledVector(n, off * U), n, 0, 0, hd as never);
+  };
+  /** A strip of quads between two rows of corners, facing out on either side of the face. */
+  const strip = (sink: Sink, lo: number[], hi: number[], side: number) => {
+    for (let k = 0; k + 1 < lo.length; k++) {
+      const [a, b, d, e] = [lo[k], lo[k + 1], hi[k], hi[k + 1]], t = k & 1 ? [a, b, d, b, e, d] : [a, b, e, a, e, d];
+      for (let m = 0; m < 6; m += 3) sink.idx.push(t[m], side > 0 ? t[m + 1] : t[m + 2], side > 0 ? t[m + 2] : t[m + 1]);
+    }
+  };
+  if (face.brows !== 'none') {
+    const sink = c.m('brow'), thick = (face.brows === 'thick' ? 1.45 : face.brows === 'thin' ? 0.62 : 1) * (1 - 0.2 * soft);
+    const lift = (face.brows === 'thin' ? 0.0022 : 0) + 0.0012 * soft + g.eye.browUp, tilt = face.brows === 'angry' ? -1 : face.brows === 'worried' ? 1 : 0;
+    for (const side of [1, -1]) {
+      const lo: number[] = [], hi: number[] = [];
+      for (const [t, wide] of [[0, 0.62], [0.16, 1], [0.42, 0.98], [0.66, 0.78], [0.86, 0.46], [1, 0.1]]) {
+        const x = side * (0.0094 + 0.0405 * t), y = ye + 0.0192 + lift + (0.0048 + 0.0014 * soft) * Math.sin(Math.PI * Math.pow(t, 1.25)) * (1 - 0.35 * t) - 0.0038 * t * t - 0.0032 * ss(0.55, 1, t) * t + tilt * 0.0042 * (0.45 - t);
+        lo.push(corner(sink, roots.brow, x, y - 0.0042 * wide * thick, 0.0006));
+        hi.push(corner(sink, roots.brow, x, y + 0.0034 * wide * thick, 0.0012));
+      }
+      strip(sink, lo, hi, side);
+    }
+  }
+  // the upper lashes: along the edge of the lid, from near the inner corner to a little past the outer one
+  const sink = c.m('lash'), full = face.lashes === 'full' ? 1.5 : 1;
+  for (const side of [1, -1]) {
+    const lo: number[] = [], hi: number[] = [];
+    const mine = Array.from({ length: cols }, (_, j) => j).filter((j) => ang[j] * side > 0 && Math.abs(ang[j]) < 88).map((j) => ({ j, s: (Math.abs(X[row.lidU * cols + j]) - xc) / w })).sort((k, m) => k.s - m.s);
+    for (const [s, high] of [[-0.9, 0.15], [-0.5, 0.7], [-0.05, 1], [0.42, 1.1], [0.8, 1.1], [0.99, 0.75], [1.2, 0.12]]) {
+      const on = Math.min(s, 0.99);
+      let i = 0;
+      while (i < mine.length - 2 && mine[i + 1].s < on) i++;
+      const m = mine[i], k = mine[i + 1], f = clamp((on - m.s) / Math.max(1e-6, k.s - m.s), 0, 1), root = row.lidU * cols + (f > 0.5 ? k.j : m.j);
+      const put = (up: number): Vector3 => at.fromArray(P, ((row.lidU + up) * cols + m.j) * 3).lerp(q.fromArray(P, ((row.lidU + up) * cols + k.j) * 3), f);
+      n.copy(put(3)).sub(_a.copy(put(0))).setLength(0.0019 * high * full * U);
+      _a.x += side * (s - on) * w * U, (_a.y += 0.35 * (s - on) * w * U), (_a.z += 0.0007 * U);
+      _b.set(0.2 * side, 0.1, 1).normalize();
+      lo.push(sink.vertex(at.copy(_a), _b, 0, 0, hd as never)), hi.push(sink.vertex(at.copy(_a).add(n), _b, 0, 0, hd as never));
+      roots.lash.push(root, root);
+    }
+    strip(sink, lo, hi, side);
+  }
+}

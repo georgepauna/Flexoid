@@ -8,7 +8,7 @@ import { smoothstep } from '../core/math';
 import { TubeName } from '../core/rig';
 import { makeRing, Tube } from '../core/tube';
 import { weld, within } from '../core/weld';
-import { faceHairs } from './whisker';
+import { faceHairs, faceShards } from './whisker';
 import { eyePlace, FE } from '../core/face';
 import { buildHeadGrid, drawEar, drawHead, HeadGrid, noseTip } from './head';
 import { shoulderSkin, shoulderBlend, ShoulderSkin } from './shoulder';
@@ -314,6 +314,7 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid 
   drawHead(c, grid);
   grid.hairs = undefined;
   if (c.combed) faceHairs(c, grid, face);
+  if (c.facet) faceShards(c, grid, face);
   if (!c.hideEars) for (const sgn of [1, -1]) drawEar(c, sgn);
   return grid;
 }

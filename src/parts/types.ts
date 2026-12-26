@@ -8,6 +8,7 @@ import { Tube } from '../core/tube';
 import { clamp, smoothstep, TAU } from '../core/math';
 import { shoulderSkin, ShoulderSkin } from '../body/shoulder';
 import { hipSkin, HipSkin } from '../body/hip';
+import { across, COLS, sleeve, SLEEVE, wide } from './folds';
 import { CAP, capped, CAP_COLS, Floor, floorOf, laid } from './floor';
 import { Limb, Tears } from './tear';
 import { LIMB_SLOTS, stumpCap, Stump, trimLoft } from '../limbs';
@@ -211,6 +212,8 @@ export class Ctx {
   modelled = false;
   /** Hair in fine strands instead of chunky locks: a surface that is real (`Style.surface`), in a build that is not thinned. */
   combed = false;
+  /** Drawn in big flat triangles (`Style.surface`, `facet/`): what is made of hairs or of lines elsewhere is a few shards. */
+  facet = false;
   /** How natural its proportions are, 0 to 1 (`Style.shape`). */
   natural = 0;
   /** How far its face and its hair are a cartoon's, 0 to 1: half in a storybook (`toonOf`). */
@@ -473,6 +476,14 @@ export class Ctx {
     let cols = o.cols ?? base;
     let dense: typeof rows = rows;
     let whole = false;
+    // (in the faceted look a wide sleeve falls in folds)
+    const soft = this.facet && (tb === this.t.armL || tb === this.t.armR) && !/metal|plastic/.test(this.part?.channels[channel]?.kind ?? ''), off = o.offset;
+    let hangs: ((th: number, t: number) => number) | null = null;
+    if (soft && off !== undefined) {
+      const at = typeof off === 'function' ? off : () => off, to = (th: number) => (typeof o.to === 'function' ? o.to(th) : (o.to ?? 1));
+      if (Array.from({ length: 12 }, (_, i) => (i * TAU) / 12).some((th) => at(1, th, to(th)) > 0.05)) (hangs = (th, t) => at(1, th, t)), (cols = Math.max(cols, SLEEVE * COLS));
+      o = { ...o, offset: (k, th, t) => sleeve(at(k, th, t), th, k) };
+    }
     const bust = this.rig.bust;
     if (tb === this.t.torso && bust) {
       // two forms and a hollow to show: what covers a bust is finer than a torso needs otherwise, with a column down the middle
@@ -517,6 +528,11 @@ export class Ctx {
       const long = this.bodies.get(channel), on = tb === this.t.torso && long?.sink === sink && long.from === sink.count ? long : null;
       const grid = loft(sink, tb, this.part && !o.warp ? laid(this.floors, tb, { ...cut.o, skin: o.skin }, skin) : cut.o);
       drawn = grid;
+      if (hangs) {
+        // (as much as it stands off; an edge turned in goes with the last row)
+        const n = grid.thetas.length;
+        sink.hang(grid.base, SLEEVE, true, (v) => { const r = Math.min(grid.rows - 1, Math.floor((v - grid.base) / grid.vc)), j = (v - grid.base) % grid.vc, th = grid.thetas[j % n]; return [across(SLEEVE, th) + (j < n ? 0 : SLEEVE), r / (grid.rows - 1), wide(hangs!(th, grid.t[r * n + (j % n)]))]; });
+      }
       // (a piece shaped by a warp alone has no gap to tell what lies on it by)
       const floor = this.part && channel !== 'ink' && !(o.warp && o.offset === undefined) && floorOf(tb, sink, cut.o, grid);
       if (floor) this.floors.push(tb === this.t.torso ? { ...floor, seen: (p) => 1 - capped(this.d, p, 0.012), round: (p, th) => smoothstep(this.d.shoulderY - 0.19, this.d.shoulderY - 0.127, p.y) * smoothstep(CAP.sweep + 0.1, CAP.sweep, Math.asin(Math.min(1, Math.abs(Math.sin(th))))), cloth: CAP_COLS } : floor);

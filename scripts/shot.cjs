@@ -12,13 +12,17 @@ const rows = Math.ceil(spec.cells.length / spec.cols);
 const page = await browser.newPage({ viewport: { width: spec.cols * spec.w, height: rows * spec.h }, deviceScaleFactor: 1 });
 const errors = [];
 page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.text()); });
-page.on('pageerror', (e) => errors.push(String(e.stack || e)));
+// (a sheet that threw is never done: it is not waited for)
+let threw;
+const broke = new Promise((_, no) => { threw = no; });
+broke.catch(() => {});
+page.on('pageerror', (e) => { errors.push(String(e.stack || e)); threw(new Error('the sheet threw')); });
 await page.addInitScript((s) => { window.__SPEC = s; }, spec);
 await page.goto(`http://localhost:${process.env.PORT || 5173}/sheet.html`, { timeout: wait || 30000 });
 try {
-  await page.waitForFunction(() => window.__done === true, null, { timeout: wait || 60000 });
+  await Promise.race([page.waitForFunction(() => window.__done === true, null, { timeout: wait || 60000 }), broke]);
 } catch (e) {
-  console.error('TIMEOUT');
+  console.error(errors.length && e.message === 'the sheet threw' ? 'THREW' : 'TIMEOUT');
 }
 if (errors.length) console.error(errors.slice(0, 12).join('\n'));
 await page.screenshot({ path: out });

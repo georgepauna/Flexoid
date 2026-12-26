@@ -244,6 +244,8 @@ struct Ctx {
   double toon = 0;
   /** Drawn with a cartoon's few clean lines (`Style.lines`). */
   bool flat = false;
+  /** Drawn in big flat triangles (`Style.surface`, `facet/`): what is made of hairs or of lines elsewhere is a few shards. */
+  bool facet = false;
   /** The part being built, and how worn it is: 0 pristine, 1 worn, 2 ragged, 3 torn. */
   const PartDef* part = nullptr;
   int condition = 0;

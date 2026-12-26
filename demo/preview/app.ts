@@ -374,7 +374,7 @@ export class App {
   }
 
   private displayPage(): Page {
-    const s = this.settings, dial = typeof s.style === 'number' ? s.style : STYLES[s.style];
+    const s = this.settings, dial = typeof s.style === 'number' ? s.style : Math.min(1, STYLES[s.style]);
     const flip = (label: string, k: 'ink' | 'follow' | 'stats' | 'hints' | 'moments', note?: string, then?: () => void): Block => ({ kind: 'toggle', label, note, on: s[k], flip: () => ((s[k] = !s[k]), then?.(), this.changed()) });
     return {
       title: 'Display',

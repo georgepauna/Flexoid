@@ -1,16 +1,18 @@
 import { Matrix4, Vector3 } from 'three';
 import { sweep } from '../core/builder';
 import { clamp, DEG, lerp, noise1, smoothstep, TAU, hyp } from '../core/math';
-import { ball, facing, lathe } from '../core/prims';
+import type { Skin } from '../core/bones';
+import { ball, facing, lathe, sheet } from '../core/prims';
 import type { FlexoidConfig } from '../config';
-import { registerPart } from './types';
-import { armholeSeam, BACK, band, finer, hemmedIn, FRONT, legCover, seat, seatCover, trouserLegs, HIP_LENGTH, INK, LAYER, near, OWN_THIGH, patch, piping, pleatLines, ridge, rivets, shoulderCaps, skirt, skirtLines, sleeveTube, SkirtOpts, strokes, topLayer, torsoEase, torsoStrokes, underBriefs, zig, underBriefsCovers } from './util';
+import { Ctx, registerPart } from './types';
+import { armholeSeam, BACK, band, finer, hemmedIn, FRONT, legCover, seat, seatCover, trouserLegs, HIP_LENGTH, INK, LAYER, near, OWN_THIGH, patch, piping, pleatLines, ridge, rivets, shoulderCaps, skirt, skirtLines, sleeveTube, SkirtOpts, strokes, topLayer, torsoEase, torsoStrokes, underBriefs, zig, underBriefsCovers, skinAt, type Sewn } from './util';
 import { _n, armCover, bodice, openFront, bodyLines, bustLines, collarTrim, edging, oneStrap, overLeft, overShoulder, strapLine, Fit, fitted, fittedSleeves, Line, neckline, torsoCover, vneck } from './tops';
 import { bandFrame, brim, dome, gapOf, lineOf } from './hats';
 import { curtain, fromFront, hangSkin, onHead, stand } from './hair';
 import { belt, hipSkin, legGap, shinGap } from './gear';
 import { shoulderClear, topGap } from './capes';
 
+const _p = new Vector3();
 const _q = new Vector3();
 import { sleeveGap } from './gloves';
 import * as BT from './boots';
@@ -29,6 +31,40 @@ import { filed } from './worlds';
 const LACQUER = { label: 'Lacquered plates', color: '#2a2426', kind: 'metal' as const };
 const LACE = { label: 'Lacing', color: '#a3262a', kind: 'cloth' as const };
 const saw = (x: number) => x - Math.floor(x);
+
+/**
+ * A sash in the faceted look, where a plain band is a red bar: wound three times, each turn dark where it goes in under the one above it,
+ * creased from the knot on round the waist; and from the knot, a little to the left, two ends that hang on the skirt `shape`, dark
+ * under it, in folds that widen downwards, cut off aslant (one of them lost from what is torn).
+ */
+function woundSash(c: Ctx, shape: SkirtOpts, s0: number, s1: number, O: number): void {
+  const t = c.t.torso, L = t.length, knot = FRONT - 0.36, sink = c.m('sash');
+  for (let i = 0; i < 3; i++) {
+    const mid = (th: number, up: number) => lerp(s1, s0, (i + 0.5 + up) / 3) + (0.005 * Math.sin(th + i * 2.1)) / L, first = sink.count;
+    const g = c.loft('sash', 'torso', { from: (th) => mid(th, 0.5), to: (th) => mid(th, i ? -0.85 : -0.5), theta: [knot, knot + TAU], cols: 44, steps: 3, tear: false, offset: (k) => O + 0.0025 + 0.002 * (2 - i) + 0.0065 * Math.sqrt(Math.max(0, Math.sin(Math.PI * (0.12 + 0.7 * (1 - k))))) });
+    if (!g) continue;
+    sink.hang(first, 2, false, (v) => { const r = Math.floor((v - g.base) / g.vc), j = (v - g.base) % g.vc; return [(2 * r) / (g.rows - 1), 0.04 + (0.96 * j) / (g.vc - 1), 0.8]; });
+    if (i) for (let v = first; v < sink.count; v++) if (Math.floor((v - g.base) / g.vc) >= g.rows - 2) sink.tones[v] = 0.1;
+  }
+  const end = (at: Sewn, from: number, to: number, half: number, fall: number, off: number, n: number) => {
+    // (its rows are level, as the skirt's are: that is in one piece over the thigh and in another over the knee)
+    const R = 18, C = 4, first = sink.count;
+    let skin!: Skin;
+    sheet(sink, R, C, (u, v, out) => {
+      const q = at(lerp(from, to, v) + (2 * u - 1) * half * (0.62 + 0.38 * smoothstep(0, 0.5, v)), v * fall + 0.07 * (u - 0.5) * smoothstep(0.86, 1, v), off + 0.005 * Math.sin(Math.PI * u));
+      out.copy(q.p), (skin = q.s);
+    }, () => skin, (p) => _n.set(p.x, 0, p.z));
+    sink.loose.push(first, sink.count);
+    sink.hang(first, n, false, (v) => [(n * ((v - first) % (C + 1))) / C, 0.02 + (0.9 * Math.floor((v - first) / (C + 1))) / R, 1]);
+    for (let v = first; v < sink.count; v++) sink.tones[v] = lerp(0.1, 1, smoothstep(0, 0.16, Math.floor((v - first) / (C + 1)) / R));
+  };
+  skirt(c, 'sash', { ...shape, unseen: true, sewn: (at) => {
+    if (!c.torn) end(at, knot - 0.04, knot - 0.26, 0.13, 0.36, 0.007, 1);
+    end(at, knot + 0.03, FRONT - 0.24, 0.18, 0.7, 0.02, 2);
+  } });
+  t.surf(lerp(s0, s1, 0.42), knot, _p, _n);
+  ball(sink, facing(_p.clone().addScaledVector(_n, O + 0.016), _n, [0.03, 0.036, 0.018], 0.25), skinAt(t, lerp(s0, s1, 0.42)), { rows: 6, cols: 9, warp: (p) => void p.multiplyScalar(1 + 0.12 * Math.sin(p.y * 5 + p.x * 3)) });
+}
 
 registerPart({
   id: 'dou',
@@ -1268,30 +1304,38 @@ registerPart({
     collarTrim(c, 'under', inner, O - 0.006, 0.02);
     bodice(c, 'main', waist, neck, O, undefined, 30);
     // the collar band runs on past the V and across to the sash: left over right
-    collarTrim(c, 'trim', neck, O, 0.032);
     const wrap = FRONT + 0.62, v0 = neck(FRONT) - 0.012 / L;
-    piping(c, 'trim', 'torso', (f) => [lerp(v0, waist + 0.02 / L, f), lerp(FRONT + 0.02, wrap, f)], O + 0.0008, 0.0085, 10, 6);
+    // (in big triangles a cord is lost: there the band stands up round the neck, and goes on down as broad as it is)
+    if (c.facet) {
+      const across = (th: number) => lerp(v0, waist + 0.02 / L, (th - FRONT) / 0.62);
+      c.loft('trim', 'torso', { from: (th) => neck(th) - 0.03 / L, to: (th) => neck(th) + 0.036 / L, steps: 4, offset: (k) => O + 0.002 + 0.015 * k, lipEnd: 0.006 });
+      c.loft('trim', 'torso', { from: (th) => clamp(across(th) - 0.1 / L, waist, neck(th) - 0.03 / L), to: (th) => clamp(across(th) + 0.1 / L, waist, neck(th) - 0.01 / L), theta: [FRONT - 0.2, wrap + 0.2], steps: 12, cols: 12, offset: (k) => O + 0.003 + 0.004 * Math.sin(Math.PI * k) });
+    } else collarTrim(c, 'trim', neck, O, 0.032), piping(c, 'trim', 'torso', (f) => [lerp(v0, waist + 0.02 / L, f), lerp(FRONT + 0.02, wrap, f)], O + 0.0008, 0.0085, 10, 6);
     strokes(c, 'ink', 'torso', fit, [[waist + 0.03 / L, t.m('shoulder', -0.02), BACK, BACK]], { taper: false, width: 0.0018 });
     strokes(c, 'ink', 'torso', fit, [[t.m('waist', 0.11), t.m('waist', 0.045), FRONT - 0.9, FRONT - 0.25], [t.m('chest', 0.06), t.m('chest', 0.02), BACK - 0.9, BACK - 0.4]], { width: 0.0026 });
     // the skirt, to the ankle in deep folds (to the shin once it is torn), its edge on down from the wrap
-    const shape = { top: t.sOf(waist), hem: c.d.hipY - (c.torn ? 0.56 : 0.82), offset: O, flare: 0.085, cols: 52, ...HIP_LENGTH, bloom: 0.012, pleats: 7, pleatDepth: 0.014 };
+    const shape = { top: t.sOf(waist), hem: c.d.hipY - (c.torn ? 0.56 : 0.82), offset: O, flare: c.facet ? 0.13 : 0.085, cols: 52, ...HIP_LENGTH, bloom: 0.012, pleats: c.facet ? 14 : 7, pleatDepth: c.facet ? 0.024 : 0.014 };
     skirt(c, 'main', shape);
     if (!c.ragged) skirt(c, 'trim', { ...shape, range: [0.93, 1], extra: 0.0028 });
-    skirt(c, 'trim', { ...shape, theta: [wrap - 0.045, wrap + 0.045], range: [0, c.ragged ? 1 : 0.93], extra: 0.0026, lip: 0, cols: 2 });
+    // (and there the band ends at the sash: from there to the hem it would be a stripe beside folds that are none)
+    if (!c.facet) skirt(c, 'trim', { ...shape, theta: [wrap - 0.045, wrap + 0.045], range: [0, c.ragged ? 1 : 0.93], extra: 0.0026, lip: 0, cols: 2 });
     skirtLines(c, 'ink', shape, [0, Math.PI, BACK - 0.5, BACK + 0.5, FRONT - 0.5], [0.12, 0.92], 0.007);
     // the sash, and two ribbons that fall from it down the front (one of them lost from a torn robe)
     const s0 = t.m('waist', -0.06), s1 = t.m('waist', 0.03);
-    band(c, 'sash', 'torso', s0, s1, O + 0.0005, 0.007);
-    strokes(c, 'ink', 'torso', O + 0.0077, [[lerp(s0, s1, 0.5), lerp(s0, s1, 0.5), FRONT - 1.3, FRONT + 1.3], [lerp(s0, s1, 0.5), lerp(s0, s1, 0.5), BACK - 1.2, BACK + 1.2]], { taper: false, width: 0.0016, n: 12 });
-    for (const s of [1, -1]) {
-      if (c.torn && s < 0) continue;
-      skirt(c, 'sash', { ...shape, theta: [FRONT + s * 0.06 - 0.04, FRONT + s * 0.06 + 0.04], range: [0, s > 0 ? 0.5 : 0.42], extra: 0.005, cols: 2 });
+    if (c.facet) woundSash(c, shape, s0, s1, O);
+    else {
+      band(c, 'sash', 'torso', s0, s1, O + 0.0005, 0.007);
+      strokes(c, 'ink', 'torso', O + 0.0077, [[lerp(s0, s1, 0.5), lerp(s0, s1, 0.5), FRONT - 1.3, FRONT + 1.3], [lerp(s0, s1, 0.5), lerp(s0, s1, 0.5), BACK - 1.2, BACK + 1.2]], { taper: false, width: 0.0016, n: 12 });
+      for (const s of [1, -1]) {
+        if (c.torn && s < 0) continue;
+        skirt(c, 'sash', { ...shape, theta: [FRONT + s * 0.06 - 0.04, FRONT + s * 0.06 + 0.04], range: [0, s > 0 ? 0.5 : 0.42], extra: 0.005, cols: 2 });
+      }
     }
     // sleeves that open to a mouth as deep as the forearm is long, hanging below the wrist
     const end = arm.m('wrist', -0.02), b0 = arm.m('shoulder', 0.07);
     const wide: Fit = (th, tt) => {
       const k = Math.pow(smoothstep(b0, end, tt), 0.8);
-      return O - 0.006 + 0.016 * k + 0.19 * k * k * Math.pow(near(th, 250 * DEG, 1.2), 1.3);
+      return O - 0.006 + 0.016 * k + (c.facet ? 0.13 : 0.19) * k * k * Math.pow(near(th, 250 * DEG, 1.2), 1.3);
     };
     fittedSleeves(c, 'main', end, wide, { neck, lip: 0.008 });
     c.sides((side) => {

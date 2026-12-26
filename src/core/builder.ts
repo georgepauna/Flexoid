@@ -37,6 +37,17 @@ export class Sink {
   combed = false;
   /** Vertex ranges (start, end) of cloth that hangs free of the body and so hides nothing for good: skirts, cloaks. */
   loose: number[] = [];
+  /** Those that hang in folds (only in the faceted look; `Folds` in parts/folds.ts): first corner, the one past the last, how many folds there is room for, and 1 where they go all the way round; and by corner where it is among them, across and down, and how much of them shows. */
+  folds: number[] = [];
+  among: number[] = [];
+  /** Metal of a thing in the faceted look, where what is long and flat is ground as a blade is (`cut` in props/base.ts): triangles that stay as they are drawn, each with three corners of its own, as (first corner, how light it is) pairs. */
+  flat = false;
+  planes: number[] = [];
+  /** Says that corners from `first` on hang in `n` folds, and where each is. */
+  hang(first: number, n: number, round: boolean, at: (v: number) => [number, number, number]): void {
+    this.folds.push(first, this.count, n, round ? 1 : 0);
+    for (let v = first; v < this.count; v++) at(v).forEach((x, q) => (this.among[v * 3 + q] = x));
+  }
   /** Vertex ranges (start, end) that are out of sight at rest and come to light when a face shape moves what is before them (the teeth): a build with a face keeps them. */
   shown: number[] = [];
   /** Lines as in `forms`, that only a build whose face moves has a use for: the edges of the lips and of the teeth. */

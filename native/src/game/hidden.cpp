@@ -8,7 +8,8 @@ namespace {
 /** How differently a cover may be skinned (`apart`) and still be one from further off than `reach`. */
 constexpr double WITH = 0.6;
 
-/** How differently two vertices are skinned, 0 to 2: twice the weight the first has on bones the second has less of, or none. 2 where either says nothing. */
+}  // namespace
+
 double apart(const CoverMesh& m, int v, const CoverMesh& c, int q) {
   if (!m.si || !m.sw || !c.si || !c.sw) return 2;
   double d = 0;
@@ -22,6 +23,7 @@ double apart(const CoverMesh& m, int v, const CoverMesh& c, int q) {
   return 2 * d;
 }
 
+namespace {
 /** A set of pieces as a flag for each, for the rays. */
 struct Flags {
   List<uint8_t> on;

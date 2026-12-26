@@ -635,7 +635,24 @@ void frizz(Ctx& c, int from, int many, double wide, double out) {
     }
 }
 
-bool thinned(const Ctx& c) { return c.headDetail.has_value(); }
+void wisps(Ctx& c, const Scalp& s) {
+  const double hs = c.d.hs;
+  const Skin sk = c.rigid(Head);
+  for (const auto& [deg, len, out, from] : {V4{58, 0.15, 0.012, 0.05}, V4{74, 0.1, 0.022, 0.03}, V4{-60, 0.12, 0.016, 0.045}, V4{-72, 0.17, 0.02, 0.03}, V4{122, 0.13, 0.014, 0.02}, V4{-126, 0.1, 0.02, 0.02}}) {
+    const double th = FRONT - deg * DEG;
+    const auto [p, n] = onHead(c, s.line(th) + from, th, 0.006);
+    const Vec3 away = Vec3(n.x, 0, n.z).normalize();
+    List<Vec3> C, N;
+    for (int i = 0; i <= 5; i++) {
+      const double f = double(i) / 5;
+      C.push_back(p.clone().addScaledVector(away, hs * (out * sin(PI * min(1, f * 1.15)) + 0.004)).add(Vec3(0, -len * hs * f, 0.012 * hs * sin(f * 5 + deg))));
+      N.push_back(away);
+    }
+    strand(c.m("main"), C, N, [&](double f) { return 0.0062 * hs * bladeW(f); }, [&](double f) { return 0.003 * hs * bladeW(f); }, sk, 0.45);
+  }
+}
+
+bool thinned(const Ctx& c) { return c.headDetail.has_value() || c.facet; }
 
 double lockW(double f) { return (0.45 + 0.55 * smoothstep(0, 0.38, f)) * pow(max(0, 1 - pow(f, 2.6)), 0.9); }
 double lockH(double f) { return (0.7 + 0.3 * smoothstep(0, 0.25, f)) * pow(max(0, 1 - pow(f, 2.5)), 0.7); }
@@ -1684,7 +1701,8 @@ void bring() {
       slicked(c, s, low ? 0.46 : at);
       if (c.hoodUp()) return;
       const auto [p, n] = low ? onHead(c, min(T(c, 0.46), *hatLine - 0.2), BACK, 0.022) : onHead(c, T(c, at), BACK, 0.02);
-      const double r = (low ? 0.03 : 0.037) * hs * (0.5 + 0.5 * tune(c, "volume"));
+      const double r = (low ? 0.03 : c.facet ? 0.046 : 0.037) * hs * (0.5 + 0.5 * tune(c, "volume"));
+      if (c.facet) wisps(c, s);
       // wound round: grooves spiral over the knot
       knot(c, p, n, r);
       const Vec3 base = p.clone().addScaledVector(n, -r * 0.62);

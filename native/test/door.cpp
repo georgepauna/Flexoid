@@ -137,6 +137,10 @@ static int speed() {
 int main(int argc, char** argv) {
   if (argc > 1 && !std::strcmp(argv[1], "speed")) return speed();
   listed("presets", presets()), listed("worlds", worlds()), listed("themes", themes()), listed("expressions", expressions()), listed("faceShapes", faceShapes()), listed("bones", bones()), listed("gaits", gaits());
+  const auto picture = facetPicture();
+  std::string some;
+  for (size_t i = 0; i < picture->size(); i += 2003) some += (i ? "," : "") + std::to_string(int((*picture)[i]));
+  std::printf("facetPicture %zu %s\n", picture->size(), some.c_str());
   const auto all = clips();
   for (const ClipOf& c : *all) std::printf("clip %s\n", json(c).c_str());
   for (const char* how : {"light", "heavy", "down", "dead"}) for (const double from : {-400.0, -180.0, -135.0, -134.5, -90.0, -45.0, 0.0, 45.5, 90.0, 135.0, 200.0, 630.0}) std::printf("struck %s\n", json(*struckFrom(from, how)).c_str());
@@ -162,17 +166,23 @@ int main(int argc, char** argv) {
   show(*shelf);
   // on foot: any way, round from one to another, back again, at a run, moved by something else, in leaps and standing in a clip of its own
   const struct { double v, way; int n; Going how; } going[] = {{1.5, 0, 20, {}}, {3, 45, 30, {}}, {3, 90, 20, {}}, {2.5, 170, 40, {}}, {5.5, -100, 40, {}}, {6.2, -60, 20, {}}, {4, 135, 20, {.now = true}}, {1, -135, 20, {.now = true}}, {9, 0, 40, {.leaps = true}}, {0, 0, 30, {}}, {2, -90, 20, {.idle = "Guard"}}, {0, 0, 30, {.idle = "Guard"}}, {-1, 0, 1, {}}, {1, 0, 1, {.idle = "Nothing"}}};
+  auto flat = makeProps({{.id = "sword"}, {.id = "longbow"}, {.id = "lantern"}}, {.levels = {0, 2}, .style = "faceted"});
+  if (!flat) return std::printf("refused: %s\n", flat.why.c_str()), 1;
+  show(*flat);
+  std::printf("refused: %s\n", makeProps({{.id = "cup"}}, {.style = "paper"}).why.c_str());
   Chance classical;
   classical.world = "classical";
-  Making plain, armed, far, still;
+  Making plain, armed, far, still, facets;
   armed.levels = {0, 2}, armed.clips = {"Walk"}, armed.bothWays = {"Wave", "Throw"}, armed.atlas = 512;
   far.levels = {3}, far.things = false;
   still.levels = {2}, still.face = false;
+  facets.levels = {0, 3}, facets.clips = {"Walk"};
   const struct { const char* name; std::string config; Making how; } asked[] = {
       {"Knight", *preset("Knight"), plain},
       {"armed", "{\"parts\":{\"belt\":\"gunbelt\",\"glasses\":\"goggles\",\"hat\":\"none\"},\"body\":{\"height\":1.62}}", armed},
       {"anyone", *anyone(7, classical), far},
       {"still", *anyone(12), still},
+      {"facets", "{\"style\":\"faceted\",\"parts\":{\"belt\":\"gunbelt\"}}", facets},
   };
   for (const auto& a : asked) {
     // (made on a thread of its own, as a game does it, and moved on this one)

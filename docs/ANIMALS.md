@@ -47,7 +47,7 @@ npx tsx scripts/dev/animal-digest.ts dog > before.txt          # a fingerprint o
 npx tsc --noEmit -p .                                          # clean for your files
 ```
 
-`--breed`, `--set '{"style":"cartoon","body":{"legs":0.6}}'`, `--clay`, `--glb` go with any of them.
+`--breed`, `--set '{"style":"cartoon","body":{"legs":0.6}}'`, `--clay`, `--glb` go with any of them. (An animal asked for in the `faceted` style is drawn in soft paint for now: `styleOf` in `src/animals/Animal.ts`, and `docs/looks/faceted/REPORT.md` for what it would take to cut one.)
 
 ## Space
 

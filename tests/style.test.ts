@@ -19,7 +19,9 @@ describe('the style of a character', () => {
     expect(resolveStyle('realistic')).toEqual(resolveStyle(0));
     expect(resolveStyle({ surface: 0 })).toEqual({ shape: 0.7, surface: 0, lines: 0.7, motion: 0.7 });
     expect(resolveStyle('nonsense' as never)).toEqual(resolveStyle('inked'));
-    expect(STYLE_NAMES.map((n) => STYLES[n])).toEqual([0, 0.35, 0.7, 1]);
+    expect(STYLE_NAMES.map((n) => STYLES[n])).toEqual([0, 0.35, 0.7, 1, 2]);
+    // (the faceted look is a stop beside the dial, for any part of it)
+    expect(resolveStyle({ surface: 2 })).toEqual({ shape: 0.7, surface: 2, lines: 0.7, motion: 0.7 });
     const { config, changes } = validateConfig({ style: 1.4, parts: { bottom: 'jeans' } });
     expect(config.style).toBe(1);
     expect(changes.map((c) => c.path)).toEqual(['style']);

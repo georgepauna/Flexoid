@@ -18,6 +18,7 @@
 // and in the vertex shader of that line, which is the same figure a little larger, seen from within:
 //
 //   vec4 surfaceHull(uint which, vec4 at, vec3 n)                       where a corner of it goes: from `at` on the screen, out along `n`
+// On a figure of flat triangles (`facet.frag`) it is the same, but for the gloss: `rough`, `metal` and `fine` say nothing there.
 // A text with much in it is made twice: SURFACE_FEW is defined for the second time, and it leaves out then whatever it does not call common. Who has
 // nothing but that is drawn by this smaller shader (`Wear::few`): a card has room for few numbers at each point, and a large shader takes them all.
 #define SURFACE_SET 3

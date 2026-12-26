@@ -6,8 +6,8 @@
 
 namespace fx {
 
-/** How a surface takes the light, where that is not as any other does: soft paint, flat colour with one hard shadow, or something alive. */
-enum class Shading : uint8_t { plain, painted, flat, skin, eye, hair };
+/** How a surface takes the light, where that is not as any other does: soft paint, flat colour with one hard shadow, or something alive; or as a flat triangle does, all of it alike (`facetLit`), `facetTold` on the mesh of a game build. */
+enum class Shading : uint8_t { plain, painted, flat, skin, eye, hair, facet, facetTold };
 
 struct Material {
   Str name;
@@ -34,6 +34,8 @@ struct Material {
   /** Shading is painted into the vertices' colours. */
   bool vertexColors = false;
   Shading shading = Shading::plain;
+  /** (of a faceted one) it gives light of its own, as much as the first number of `uv` says. */
+  bool glows = false;
   /** (of an eye) how far out on it the iris goes. */
   double iris = 0;
 

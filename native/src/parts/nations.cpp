@@ -31,6 +31,47 @@ const ChannelDef LACE{.label = "Lacing", .color = "#a3262a", .kind = "cloth"};
 
 double saw(double x) { return x - floor(x); }
 
+/**
+ * A sash in the faceted look, where a plain band is a red bar: wound three times, each turn dark where it goes in under the one above it,
+ * creased from the knot on round the waist; and from the knot, a little to the left, two ends that hang on the skirt `shape`, dark
+ * under it, in folds that widen downwards, cut off aslant (one of them lost from what is torn).
+ */
+void woundSash(Ctx& c, const SkirtOpts& shape, double s0, double s1, double O) {
+  const Tube& t = c.t.torso;
+  const double L = t.length, knot = FRONT - 0.36;
+  Sink& sink = c.m("sash");
+  for (int i = 0; i < 3; i++) {
+    const auto mid = [=](double th, double up) { return lerp(s1, s0, (i + 0.5 + up) / 3) + (0.005 * sin(th + i * 2.1)) / L; };
+    const int first = sink.count();
+    const Opt<LoftGrid> g = c.loft("sash", t, {.from = [=](double th) { return mid(th, 0.5); }, .to = [=](double th) { return mid(th, i ? -0.85 : -0.5); }, .cols = 44, .steps = 3, .theta = V2{knot, knot + TAU}, .offset = [=](double k) { return O + 0.0025 + 0.002 * (2 - i) + 0.0065 * sqrt(max(0, sin(PI * (0.12 + 0.7 * (1 - k))))); }, .tear = false});
+    if (!g) continue;
+    sink.hang(first, 2, false, [&](int v) { const int r = (v - g->base) / g->vc, j = (v - g->base) % g->vc; return V3{(2.0 * r) / (g->rows - 1), 0.04 + (0.96 * j) / (g->vc - 1), 0.8}; });
+    if (i) for (int v = first; v < sink.count(); v++) if ((v - g->base) / g->vc >= g->rows - 2) sink.tone(v, 0.1);
+  }
+  const auto end = [&](const Sewn& at, double from, double to, double half, double fall, double off, int n) {
+    // (its rows are level, as the skirt's are: that is in one piece over the thigh and in another over the knee)
+    constexpr int R = 18, C = 4;
+    const int first = sink.count();
+    Skin skin;
+    sheet(sink, R, C, [&](double u, double v, Vec3& out) {
+      const auto q = at(lerp(from, to, v) + (2 * u - 1) * half * (0.62 + 0.38 * smoothstep(0, 0.5, v)), v * fall + 0.07 * (u - 0.5) * smoothstep(0.86, 1, v), off + 0.005 * sin(PI * u));
+      out = q.p, skin = q.s;
+    }, [&](const Vec3&, double, double) { return skin; }, [](const Vec3& p) { return Vec3(p.x, 0, p.z); });
+    sink.loose.push_back(first), sink.loose.push_back(sink.count());
+    sink.hang(first, n, false, [&](int v) { return V3{double(n * ((v - first) % (C + 1))) / C, 0.02 + (0.9 * ((v - first) / (C + 1))) / R, 1}; });
+    for (int v = first; v < sink.count(); v++) sink.tone(v, lerp(0.1, 1, smoothstep(0, 0.16, double((v - first) / (C + 1)) / R)));
+  };
+  const auto ends = [&](const Sewn& at) {
+    if (!c.torn()) end(at, knot - 0.04, knot - 0.26, 0.13, 0.36, 0.007, 1);
+    end(at, knot + 0.03, FRONT - 0.24, 0.18, 0.7, 0.02, 2);
+  };
+  skirt(c, "sash", shape.with({.sewn = ends, .unseen = true}));
+  const double by = lerp(s0, s1, 0.42);
+  Vec3 p, n;
+  t.surf(by, knot, p, n);
+  ball(sink, facing(Vec3(p).addScaledVector(n, O + 0.016), n, {0.03, 0.036, 0.018}, 0.25), skinAt(t, by), {.rows = 6, .cols = 9, .warp = [](Vec3& q) { q.multiplyScalar(1 + 0.12 * sin(q.y * 5 + q.x * 3)); }});
+}
+
 /** `fit` and so much more, as the gap of a piece and as that of what is drawn on one. */
 Off raised(const Fit& fit, double more = 0) { return [=](double, double th, double tt) { return fit(th, tt) + more; }; }
 Over proud(const Fit& fit, double more) { return [=](double th, double tt) { return fit(th, tt) + more; }; }
@@ -1491,30 +1532,42 @@ void bringRobesOfRank() {
       collarTrim(c, "under", inner, O - 0.006, 0.02);
       bodice(c, "main", waist, neck, O, {}, 30);
       // the collar band runs on past the V and across to the sash: left over right
-      collarTrim(c, "trim", neck, O, 0.032);
       const double wrap = FRONT + 0.62, v0 = neck(FRONT) - 0.012 / L;
-      piping(c, "trim", t, [=](double f) { return V2{lerp(v0, waist + 0.02 / L, f), lerp(FRONT + 0.02, wrap, f)}; }, O + 0.0008, 0.0085, 10, 6);
+      // (in big triangles a cord is lost: there the band stands up round the neck, and goes on down as broad as it is)
+      if (c.facet) {
+        const auto across = [=](double th) { return lerp(v0, waist + 0.02 / L, (th - FRONT) / 0.62); };
+        c.loft("trim", "torso", {.from = [=](double th) { return neck(th) - 0.03 / L; }, .to = [=](double th) { return neck(th) + 0.036 / L; }, .steps = 4.0, .offset = [=](double k) { return O + 0.002 + 0.015 * k; }, .lipEnd = 0.006});
+        c.loft("trim", "torso", {.from = [=](double th) { return clamp(across(th) - 0.1 / L, waist, neck(th) - 0.03 / L); }, .to = [=](double th) { return clamp(across(th) + 0.1 / L, waist, neck(th) - 0.01 / L); }, .cols = 12, .steps = 12.0, .theta = V2{FRONT - 0.2, wrap + 0.2}, .offset = [=](double k) { return O + 0.003 + 0.004 * sin(PI * k); }});
+      } else {
+        collarTrim(c, "trim", neck, O, 0.032);
+        piping(c, "trim", t, [=](double f) { return V2{lerp(v0, waist + 0.02 / L, f), lerp(FRONT + 0.02, wrap, f)}; }, O + 0.0008, 0.0085, 10, 6);
+      }
       strokes(c, "ink", t, fit, {{waist + 0.03 / L, t.m("shoulder", -0.02), BACK, BACK}}, {.width = 0.0018, .taper = false});
       strokes(c, "ink", t, fit, {{t.m("waist", 0.11), t.m("waist", 0.045), FRONT - 0.9, FRONT - 0.25}, {t.m("chest", 0.06), t.m("chest", 0.02), BACK - 0.9, BACK - 0.4}}, {.width = 0.0026});
       // the skirt, to the ankle in deep folds (to the shin once it is torn), its edge on down from the wrap
-      const SkirtOpts shape = hipLength({.top = t.sOf(waist), .hem = c.d.hipY - (c.torn() ? 0.56 : 0.82), .offset = O, .flare = 0.085, .pleats = 7, .pleatDepth = 0.014, .cols = 52, .bloom = 0.012});
+      const SkirtOpts shape = hipLength({.top = t.sOf(waist), .hem = c.d.hipY - (c.torn() ? 0.56 : 0.82), .offset = O, .flare = c.facet ? 0.13 : 0.085, .pleats = c.facet ? 14.0 : 7.0, .pleatDepth = c.facet ? 0.024 : 0.014, .cols = 52, .bloom = 0.012});
       skirt(c, "main", shape);
       if (!c.ragged()) skirt(c, "trim", shape.with({.range = V2{0.93, 1}, .extra = 0.0028}));
-      skirt(c, "trim", shape.with({.theta = V2{wrap - 0.045, wrap + 0.045}, .cols = 2, .range = V2{0, c.ragged() ? 1 : 0.93}, .extra = 0.0026, .lip = 0}));
+      // (and there the band ends at the sash: from there to the hem it would be a stripe beside folds that are none)
+      if (!c.facet) skirt(c, "trim", shape.with({.theta = V2{wrap - 0.045, wrap + 0.045}, .cols = 2, .range = V2{0, c.ragged() ? 1 : 0.93}, .extra = 0.0026, .lip = 0}));
       skirtLines(c, "ink", shape, {0, PI, BACK - 0.5, BACK + 0.5, FRONT - 0.5}, {0.12, 0.92}, 0.007);
       // the sash, and two ribbons that fall from it down the front (one of them lost from a torn robe)
       const double s0 = t.m("waist", -0.06), s1 = t.m("waist", 0.03), sm = lerp(s0, s1, 0.5);
-      band(c, "sash", t, s0, s1, O + 0.0005, 0.007);
-      strokes(c, "ink", t, O + 0.0077, {{sm, sm, FRONT - 1.3, FRONT + 1.3}, {sm, sm, BACK - 1.2, BACK + 1.2}}, {.width = 0.0016, .taper = false, .n = 12});
-      for (const double s : {1, -1}) {
-        if (c.torn() && s < 0) continue;
-        skirt(c, "sash", shape.with({.theta = V2{FRONT + s * 0.06 - 0.04, FRONT + s * 0.06 + 0.04}, .cols = 2, .range = V2{0, s > 0 ? 0.5 : 0.42}, .extra = 0.005}));
+      if (c.facet) woundSash(c, shape, s0, s1, O);
+      else {
+        band(c, "sash", t, s0, s1, O + 0.0005, 0.007);
+        strokes(c, "ink", t, O + 0.0077, {{sm, sm, FRONT - 1.3, FRONT + 1.3}, {sm, sm, BACK - 1.2, BACK + 1.2}}, {.width = 0.0016, .taper = false, .n = 12});
+        for (const double s : {1, -1}) {
+          if (c.torn() && s < 0) continue;
+          skirt(c, "sash", shape.with({.theta = V2{FRONT + s * 0.06 - 0.04, FRONT + s * 0.06 + 0.04}, .cols = 2, .range = V2{0, s > 0 ? 0.5 : 0.42}, .extra = 0.005}));
+        }
       }
       // sleeves that open to a mouth as deep as the forearm is long, hanging below the wrist
       const double end = arm.m("wrist", -0.02), b0 = arm.m("shoulder", 0.07);
+      const double droop = c.facet ? 0.13 : 0.19;
       const Fit wide = [=](double th, double tt) {
         const double k = pow(smoothstep(b0, end, tt), 0.8);
-        return O - 0.006 + 0.016 * k + 0.19 * k * k * pow(near(th, 250 * DEG, 1.2), 1.3);
+        return O - 0.006 + 0.016 * k + droop * k * k * pow(near(th, 250 * DEG, 1.2), 1.3);
       };
       fittedSleeves(c, "main", end, wide, {.lip = 0.008, .neck = neck});
       c.sides([&](Side side, double, SideBone) {

@@ -45,9 +45,9 @@ struct Drawing {
   uint32_t coming = 0;
 };
 /** A shader's words, and how many bytes they are. */
-struct Code { const uint32_t* words = nullptr; size_t bytes = 0; };
+struct Code { const uint32_t* words; size_t bytes; constexpr Code(const uint32_t* w, size_t b) : words(w), bytes(b) {} };
 /** The shaders of figures with a surface text of a game's in them, as `shaders.mjs --surface` writes them; those written for an older view are refused. */
-struct SurfaceShaders { Code figure, shade, hull, few, fewInk, solid, solidInk, glass, glassInk, cut, line, lineInk; };
+struct SurfaceShaders { Code figure, shade, hull, few, fewInk, solid, solidInk, glass, glassInk, cut, line, lineInk, facet, facetFew, facetFewInk, facetSolid, facetSolidInk, pane, paneInk; };
 struct ViewOptions {
   /** The most figures that are drawn in a frame, those that are seen largest; 0 leaves it to the quality (10, 16, 30, 60, 120). */
   int people = 0;

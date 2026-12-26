@@ -14,6 +14,11 @@ void whisker(Sink& sink, const List<Vec3>& C, const Vec3& up, double wide, const
  */
 void faceHairs(parts::Ctx& c, HeadGrid& g, const FaceOptions& face);
 /**
+ * Brows and the line of the upper lashes in the faceted look: a few flat shards each, that stand a little off the skin.
+ * As with `faceHairs`, every corner is noted with the place of the face it grows from, and goes where that goes.
+ */
+void faceShards(parts::Ctx& c, HeadGrid& g, const FaceOptions& face);
+/**
  * A beard that is hairs: what is drawn of it as a solid goes in under them and dark, and they grow out of that, down and
  * out over the jaw, to the sides on the upper lip.
  */

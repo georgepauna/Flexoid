@@ -8,6 +8,7 @@
 #include "anim/respond.h"
 #include "cord.h"
 #include "expression.h"
+#include "facet/net.h"
 #include "game/pack.h"
 #include "game/props.h"
 #include "json.h"
@@ -91,7 +92,7 @@ template <class Drawn> Level levelOf(GameData& d, int lod, const Drawn& thing) {
   if (d.things) for (const auto& t : *d.things) out.things.push_back({t.id, thing(t.id, t.arrays)});
   out.atlas = std::move(d.atlas), out.side = d.side, out.blocks = d.sharp;
   out.made = picture(d.made), out.glow = picture(d.glow), out.small = d.small;
-  out.relief = picture(d.relief), out.stuff = picture(d.stuff);
+  out.relief = picture(d.relief), out.stuff = picture(d.stuff), out.faceted = d.faceted;
   return out;
 }
 
@@ -114,7 +115,7 @@ GameArrays few(const GameArrays& a) {
 /** A build without its pictures, and with one triangle in place of each mesh: what moves a figure asks for no more of it. */
 GameData light(const GameData& d) {
   GameData out;
-  out.K = d.K, out.opaque = few(d.opaque), out.side = d.side, out.sharp = d.sharp, out.small = d.small, out.stats = d.stats;
+  out.K = d.K, out.faceted = d.faceted, out.opaque = few(d.opaque), out.side = d.side, out.sharp = d.sharp, out.small = d.small, out.stats = d.stats;
   if (d.face) out.face = few(*d.face);
   out.carry = d.carry, out.eye = d.eye, out.beforeEye = d.beforeEye, out.aid = d.aid, out.source = d.source, out.clips = d.clips;
   if (d.things) {
@@ -141,7 +142,7 @@ Person madeOf(const std::string& config, const Making& how) {
   const fx::List<GameOptions> wanted = optionsOf(how);
   const auto data = std::make_shared<GameData>(fx::Flexoid::gameData(fx::configOf(config), wanted, {}, how.things.value_or(true) ? fx::Flexoid::ALL_OUT : fx::Flexoid::Out{}, clips));
   const fx::FlexoidConfig& whole = data->source->config;
-  constexpr const char* SURFACES[] = {"real", "painted", "inked", "flat"};
+  constexpr const char* SURFACES[] = {"real", "painted", "inked", "flat", "faceted"};
   Person out;
   out.config = fx::jsonOf(whole);
   const double* height = whole.body.find("height");
@@ -277,7 +278,12 @@ Props propsMade(const std::vector<Prop>& of, const Making& how) {
   const fx::List<GameOptions> wanted = optionsOf(how);
   Props out;
   std::vector<PropPackData> all;
-  for (const GameOptions& o : wanted) all.push_back(fx::game::propPackData(asks, o));
+  fx::Opt<double> surface;
+  if (how.style) {
+    if (!fx::includes(fx::STYLE_NAMES, *how.style)) throw Refused("there is no style \"" + *how.style + "\"");
+    surface = fx::resolveStyle(*how.style).surface;
+  }
+  for (const GameOptions& o : wanted) all.push_back(fx::game::propPackData(asks, o, surface));
   {
     const PropPackData& first = all[0];
     PropPackData kept{light(first.game), first.props};
@@ -390,6 +396,7 @@ Answer<Struck> struckFrom(double from, const std::string& how) {
 }
 Answer<std::vector<std::string>> expressions() { return asked([] { return listed(fx::FACE_NAMES()); }); }
 Answer<std::vector<std::string>> faceShapes() { return asked([] { return listed(fx::FACE_SHAPES); }); }
+Answer<std::vector<uint8_t>> facetPicture() { return asked([]() -> std::vector<uint8_t> { const auto& p = fx::facet::netPicture(); return {p.begin(), p.end()}; }); }
 Answer<std::vector<std::string>> bones() {
   return asked([] {
     std::vector<std::string> names;
@@ -966,7 +973,7 @@ template <> constexpr auto FIELDS<Making> = std::tuple(field("levels", &Making::
 template <> constexpr auto FIELDS<Shapes> = std::tuple(field("of", &Shapes::of), field("at", &Shapes::at), field("step", &Shapes::step), field("turns", &Shapes::turns), field("turn", &Shapes::turn), field("turnStep", &Shapes::turnStep), field("tints", &Shapes::tints), field("tint", &Shapes::tint), field("tintStep", &Shapes::tintStep));
 template <> constexpr auto FIELDS<Piece> = std::tuple(field("kind", &Piece::kind), field("vertices", &Piece::vertices), field("min", &Piece::min), field("step", &Piece::step), field("max", &Piece::max), field("at", &Piece::at), field("look", &Piece::look), field("atlasMin", &Piece::atlasMin), field("atlasStep", &Piece::atlasStep), field("index", &Piece::index), field("shapes", &Piece::shapes));
 template <> constexpr auto FIELDS<Thing> = std::tuple(field("id", &Thing::id), field("piece", &Thing::piece));
-template <> constexpr auto FIELDS<Level> = std::tuple(field("level", &Level::level), field("triangles", &Level::triangles), field("pieces", &Level::pieces), field("things", &Level::things), field("atlas", &Level::atlas), field("side", &Level::side), field("blocks", &Level::blocks), field("made", &Level::made, true), field("glow", &Level::glow, true), field("small", &Level::small), field("relief", &Level::relief, true), field("stuff", &Level::stuff, true));
+template <> constexpr auto FIELDS<Level> = std::tuple(field("level", &Level::level), field("triangles", &Level::triangles), field("pieces", &Level::pieces), field("things", &Level::things), field("atlas", &Level::atlas), field("side", &Level::side), field("blocks", &Level::blocks), field("made", &Level::made, true), field("glow", &Level::glow, true), field("small", &Level::small), field("relief", &Level::relief, true), field("stuff", &Level::stuff, true), field("faceted", &Level::faceted));
 template <> constexpr auto FIELDS<Person> = std::tuple(field("config", &Person::config), field("height", &Person::height), field("reach", &Person::reach), field("hand", &Person::hand), field("body", &Person::body), field("surface", &Person::surface), field("levels", &Person::levels), field("kept", &Person::kept));
 template <> constexpr auto FIELDS<Chance> = std::tuple(field("world", &Chance::world), field("theme", &Chance::theme));
 template <> constexpr auto FIELDS<Moment> = std::tuple(field("kind", &Moment::kind), field("bone", &Moment::bone), field("at", &Moment::at));

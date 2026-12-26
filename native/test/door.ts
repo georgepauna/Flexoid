@@ -5,7 +5,7 @@
 // A mesh, a picture and a pose are told as a mark of their bytes, all else as JSON.
 import '../../src/node';
 import fs from 'node:fs';
-import { anyone, bones, clips, expressions, faceShapes, Figure, gaits, type Going, type Level, make, makeProps, type Making, type Person, type Placed, type Playing, type Pose, preset, presets, type Prop, props, type Props, struckFrom, themes, worlds } from './flexoid';
+import { anyone, bones, clips, expressions, faceShapes, facetPicture, Figure, gaits, type Going, type Level, make, makeProps, type Making, type Person, type Placed, type Playing, type Pose, preset, presets, type Prop, props, type Props, struckFrom, themes, worlds } from './flexoid';
 import type { Piece } from './tight';
 
 const mark = (...all: (ArrayBufferView | undefined)[]): string => {
@@ -90,6 +90,8 @@ else if (two) {
 } else {
   const say = (s: string): void => void process.stdout.write(`${s}\n`);
   for (const [name, list] of Object.entries({ presets, worlds, themes, expressions, faceShapes, bones, gaits })) say(`${name} ${list().join()}`);
+  // (a byte here and there of the picture: area `facets` has all of it)
+  say(`facetPicture ${facetPicture().length} ${facetPicture().filter((_, i) => i % 2003 === 0).join()}`);
   for (const c of clips()) say(`clip ${JSON.stringify(c)}`);
   for (const how of ['light', 'heavy', 'down', 'dead']) for (const from of [-400, -180, -135, -134.5, -90, -45, 0, 45.5, 90, 135, 200, 630]) say(`struck ${JSON.stringify(struckFrom(from, how))}`);
   say(said(() => struckFrom(0, 'hard')));
@@ -106,12 +108,16 @@ else if (two) {
   for (const l of ofProps(makeProps(props().map(({ id }) => ({ id })), { levels: [2], atlas: 512 }))) say(l);
   // on foot: any way, round from one to another, back again, at a run, moved by something else, in leaps and standing in a clip of its own
   const going: [number, number, number, Going?][] = [[1.5, 0, 20], [3, 45, 30], [3, 90, 20], [2.5, 170, 40], [5.5, -100, 40], [6.2, -60, 20], [4, 135, 20, { now: true }], [1, -135, 20, { now: true }], [9, 0, 40, { leaps: true }], [0, 0, 30], [2, -90, 20, { idle: 'Guard' }], [0, 0, 30, { idle: 'Guard' }], [-1, 0, 1], [1, 0, 1, { idle: 'Nothing' }]];
-  // one with armour, one with a gun at the hip and goggles, one by chance, and one far off without a face
+  // some of flat triangles, and a style there is none of
+  for (const l of ofProps(makeProps([{ id: 'sword' }, { id: 'longbow' }, { id: 'lantern' }], { levels: [0, 2], style: 'faceted' }))) say(l);
+  say(said(() => makeProps([{ id: 'cup' }], { style: 'paper' })));
+  // one with armour, one with a gun at the hip and goggles, one by chance, one far off without a face, and one of flat triangles
   const asked: [string, string, Making][] = [
     ['Knight', preset('Knight'), {}],
     ['armed', '{"parts":{"belt":"gunbelt","glasses":"goggles","hat":"none"},"body":{"height":1.62}}', { levels: [0, 2], clips: ['Walk'], bothWays: ['Wave', 'Throw'], atlas: 512 }],
     ['anyone', anyone(7, { world: 'classical' }), { levels: [3], things: false }],
     ['still', anyone(12), { levels: [2], face: false }],
+    ['facets', '{"style":"faceted","parts":{"belt":"gunbelt"}}', { levels: [0, 3], clips: ['Walk'] }],
   ];
   for (const [name, config, how] of asked) {
     const p = make(config, how), kept = p.kept;

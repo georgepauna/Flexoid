@@ -1,5 +1,5 @@
 // Made from the GLSL beside it. A change is made there, not here.
-// Of GLSL that adds up to 0b79ddf2.
+// Of GLSL that adds up to 9c9f6fc4.
 #pragma once
 #include <cstddef>
 #include <cstdint>

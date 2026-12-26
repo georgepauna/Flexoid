@@ -188,7 +188,7 @@ struct Trim {
       r.channels.emplace();
       for (const auto& [name, ch] : *a.channels) {
         // (the vertices no longer stand in runs of their own: each run is as long as it lasts)
-        GameChannel& mine = r.channels->emplace_back(name, GameChannel{{}, ch.color, ch.grey}).second;
+        GameChannel& mine = r.channels->emplace_back(name, GameChannel{{}, ch.color, ch.grey, ch.drawn}).second;
         for (int n = 0; n < int(from.size()); n++) {
           const int v = from[n];
           bool in = false;

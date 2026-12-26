@@ -4,6 +4,7 @@ import { haired, skinned } from './flesh';
 import { realTextures } from './real';
 import { photoOf, realOf, STYLES, surfaceKind } from './style';
 import { celled } from './cel';
+import { facetLit } from './facet/light';
 import { getTextures, uvRepeat } from './textures';
 
 const NAIL_BARE = new Color('#f4d3c8');
@@ -87,7 +88,7 @@ export function makeMaterial(name: string, kind: MatKind, color: string, opts: M
   const v = o.surface ?? STYLES.inked, how = surfaceKind(v), real = photoOf(v), grain = real > 0, drawn = how === 'painted' || how === 'flat';
   // (hatching gives way in steps, so that a crowd shares a few tiles)
   // (a cartoon has no grain, only what is a pattern or a stain)
-  const plain = how === 'flat' && !wear && kind !== 'stripe' && kind !== 'check' && kind !== 'camo' && kind !== 'mail';
+  const plain = how === 'faceted' || (how === 'flat' && !wear && kind !== 'stripe' && kind !== 'check' && kind !== 'camo' && kind !== 'mail');
   const tx = o.textures === false || plain ? null : grain ? realTextures(kind, wear) : getTextures(kind, wear, drawn ? (kind === 'hair' || kind === 'fur' ? 0.6 : 0) : 1 - Math.round(realOf(v) * 4) / 4);
   if (tx) m.map = tx.map;
   if (tx?.normalMap) {
@@ -110,6 +111,8 @@ export function makeMaterial(name: string, kind: MatKind, color: string, opts: M
     m.emissiveIntensity = 1.4 * [1, 0.85, 0.55, 0.3][wear];
   }
   if (drawn && kind !== 'glass' && kind !== 'glow') celled(m, how);
+  // (what a facet is made of is told by its colour and its tone, not by a gleam)
+  if (how === 'faceted') facetLit(m), kind !== 'glass' && ((m.roughness = 1), (m.metalness = 0));
   if (grain && kind === 'skin') skinned(m);
   if (grain && kind === 'hair') haired(m), (m.userData.flows = true);
   // painted shading is baked into the vertex colours (see paintShading); smooth, shiny and lit kinds stay clean

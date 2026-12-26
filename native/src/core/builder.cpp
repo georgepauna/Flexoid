@@ -588,6 +588,11 @@ Floats paintShading(const double* pos, const double* nor, const List<int>& idx, 
   return col;
 }
 
+void Sink::hang(int first, int n, bool round, const Fn<V3(int v)>& at) {
+  folds.insert(folds.end(), {first, count(), n, round ? 1 : 0}), among.resize(size_t(count()) * 3);
+  for (int v = first; v < count(); v++) { const V3 w = at(v); std::copy(w.begin(), w.end(), among.begin() + size_t(v) * 3); }
+}
+
 Sink& MeshBuilder::sink(std::string_view material) {
   std::shared_ptr<Sink>& s = sinks[material];
   if (!s) s = std::make_shared<Sink>();

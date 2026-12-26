@@ -166,6 +166,11 @@ bool guide(const Guide& g);
  * them goes dark.
  */
 void frizz(Ctx& c, int from, int many, double wide, double out);
+/**
+ * What has come loose of hair that is tied up: a few thin locks from the temples down beside the face, no two of one
+ * length. (The faceted look's: its outlines are of long points.)
+ */
+void wisps(Ctx& c, const Scalp& s);
 
 /** A build with few triangles: fewer and broader locks, so that each keeps its bends. */
 bool thinned(const Ctx& c);

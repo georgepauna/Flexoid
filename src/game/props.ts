@@ -4,8 +4,10 @@ import type { Hand } from '../hold';
 import type { Condition } from '../config';
 import type { Girth } from '../hold';
 import { cordParts, drawn, getProp, hangCords, makeProp, partNodes, PropId, propPieces, strungAs } from '../props';
+import { bakeFacets } from '../facet/game';
+import { surfaceKind } from '../style';
 import { bakeGameData, GamePiece } from './bake';
-import { GameData, GameOptions, gameMeshes } from './data';
+import { GameData, GameOptions, gameMeshes, gameSettings } from './data';
 import { packGame, unpackGame } from './pack';
 
 /**
@@ -81,14 +83,14 @@ function tallFor(id: PropId, body: number): number | undefined {
   return undefined;
 }
 
-/** Bakes a pack of props. The work of a build: for a build step or a worker, not for the frame a game is in. */
-export function propPackData(asks: (PropId | PropAsk)[], options: GameOptions = {}): PropPackData {
+/** Bakes a pack of props. The work of a build: for a build step or a worker, not for the frame a game is in. `surface`: what all of them are drawn as (`PropOptions.surface`), as those have it who take them in their hands. */
+export function propPackData(asks: (PropId | PropAsk)[], options: GameOptions = {}, surface?: number): PropPackData {
   const pieces: GamePiece[] = [], props: PropPackData['props'] = [];
   for (const ask of asks) {
     const said: PropAsk = typeof ask === 'string' ? { id: ask } : ask, a: PropAsk = { ...said, tall: said.tall ?? tallFor(said.id, said.body ?? said.hand ?? 1) }, key = a.key ?? a.id;
     if (props.some((p) => p.key === key)) throw new Error(`Two props called "${key}" in one pack: give one of them a key`);
     const def = getProp(a.id), bends = a.whole ? [] : Object.entries(def?.moves ?? {}).flatMap(([name, mv]) => (mv.shift ? [{ name, shift: mv.shift }] : []));
-    for (const p of propPieces(a.id, { ...a, plain: a.plain ?? a.whole })) {
+    for (const p of propPieces(a.id, { ...a, plain: a.plain ?? a.whole, surface })) {
       // (what is on the string of a bow is there while it is drawn alone: a part that is shown or not)
       const nocked = !p.part && !!def?.draws?.with?.includes(p.channel), part = p.part ?? (nocked ? p.channel : undefined);
       if (a.whole && (nocked || (p.part && def?.moves?.[p.part]?.loose))) continue;
@@ -108,7 +110,7 @@ export function propPackData(asks: (PropId | PropAsk)[], options: GameOptions = 
     }
     props.push({ key, id: a.id, hand: a.hand ?? 1, body: a.body ?? a.hand ?? 1, ...(a.whole ? { whole: true } : {}), ...(girth ? { girth } : {}) });
   }
-  const game = bakeGameData(pieces, 1, options);
+  const game = surface !== undefined && surfaceKind(surface) === 'faceted' ? bakeFacets(pieces, 1, null, gameSettings(options, 1, true)) : bakeGameData(pieces, 1, options);
   for (const p of pieces) p.geometry.dispose(), p.material.dispose();
   return { game, props };
 }

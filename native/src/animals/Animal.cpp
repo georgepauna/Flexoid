@@ -15,6 +15,13 @@ const Named<RGB>& CUTS() {
   return all;
 }
 
+/** An animal is not cut into flat triangles yet: among faceted people it is softly painted, which has the least gloss and no lines. */
+Style styleOf(const StyleOption& s) {
+  Style own = resolveStyle(s);
+  if (surfaceKind(own.surface) == SurfaceKind::faceted) own.surface = STYLES.semirealistic;
+  return own;
+}
+
 /** The skin that was made last, whosever it is, and what it was made of. */
 struct Drawn {
   const SpeciesDef* def = nullptr;
@@ -124,7 +131,7 @@ Animal::Read Animal::read(const AnimalConfig& c) {
   }
   r.traits.pattern = c.pattern ? *c.pattern : breed->pattern ? *breed->pattern : def.patterns.empty() ? Str() : def.patterns[0];
   r.traits.seed = c.seed;
-  r.traits.toon = toonOf(resolveStyle(c.style).shape);
+  r.traits.toon = toonOf(styleOf(c.style).shape);
   r.colors = def.colors;
   r.colors.take(breed->colors).take(c.colors);
   return r;
@@ -146,7 +153,7 @@ Animal::Built::Built(const AnimalConfig& config, Read r, double detail)
 void Animal::build(const AnimalConfig& config) {
   Read r = read(config);
   const double detail = clamp(config.detail, 0.2, 2);
-  const Style style = resolveStyle(config.style);
+  const Style style = styleOf(config.style);
   clear();
   auto next = std::make_unique<Built>(config, std::move(r), detail);
   Built& b = *next;
@@ -305,7 +312,7 @@ void Animal::build(const AnimalConfig& config) {
 void Animal::paint() {
   const Built& b = *built;
   const SpeciesDef& def = *b.def;
-  const SurfaceKind kind = surfaceKind(resolveStyle(b.config.style).surface);
+  const SurfaceKind kind = surfaceKind(styleOf(b.config.style).surface);
   Rec<RGB> c;
   for (const auto& [k, v] : b.colors) c.emplace_back(k, rgb(v));
   const RGB* own = c.find("rim");

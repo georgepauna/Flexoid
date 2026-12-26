@@ -129,6 +129,8 @@ class Figure {
   anim::Stance stance() const;
   /** The options of a game build, every one filled in, or none for the full build. */
   Opt<game::GameSettings> gameOptions() const;
+  /** Whether it is of the look made of flat triangles. */
+  bool faceted() const { return surfaceKind(style.surface) == SurfaceKind::faceted; }
   /** The levels this character can be shown at (`setLevel`), as the options of each, every one filled in: one, unless it was made with several. None for the full build. */
   List<game::GameSettings> levels() const;
   /** Which of its `levels` is shown; with a worker, the one asked for, which may still be on its way. */

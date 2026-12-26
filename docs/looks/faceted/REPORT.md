@@ -1,0 +1,423 @@
+# The faceted look: where it stands
+
+On `main` since 2026-12-26, as an option: `style: 'faceted'`, and `Making::style` for things. Without it everything is as it was. It was made on the
+branch `look/faceted`, which this report was written on; its commits and times are those of the branch.
+
+What was asked for is in `REQUEST.md`; what the look needs from files the libraries share is in `SHARED.md`. "Seen" means a
+picture was drawn and looked at, and names the renderer: **three.js** is WebGL in Chromium, **Vulkan** is the C++ renderer
+(`native/vulkan`), both in software (llvmpipe), as there is no graphics card here. "Written" means only that.
+
+## In short
+
+- `style: 'faceted'` makes any person of the library out of big flat triangles, in TypeScript and in C++, which make the
+  same meshes to the last bit. The four people of the references, in their six pictures and two close-ups, are drawn beside them below.
+- Each triangle is painted, not plain: a slope, often a crease along one side, fine short dabs, and on cloth and leather a net of smaller triangles laid over it, which a pixel reads
+  from one small picture that the code draws once for all.
+- Cloth that hangs falls in folds, in the tones of even triangles: skirts, the tails of coats, wide sleeves, capes. A sash is wound and knotted. A blade is ground in a few long flat sides, each of one tone.
+- It costs less to draw than today's look: forty people take 220 ms a frame where today's take 328, on this machine's
+  processor. What it costs on a graphics card or a handheld nobody has measured.
+- All 932 parts come out in it. Animals do not yet.
+- The looks that exist have not changed (see "Today's looks").
+
+## Ready to be looked at elsewhere
+
+**33fbc3e is ready to be measured on a real card and on a handheld**, and so is fe4a751 before it, where the measurement began: each passed the whole test suite (59 files, 1,110 tests). The two differ in the colours of blades and in nothing that costs time. Commits after them that touch only `docs/` change nothing of that.
+
+### The people of the sheets as files
+
+`people/` has their configurations, which `view` and a game read, and `sheets/` the specs the sheets were drawn from, which `scripts/shot.cjs` reads. **They are four people, not six**: the woman of sheet 02 is that of 03, 08 and 09 as well, and the man of 05 is the man of 04 without his scabbard, which is why he has
+a file of his own. (This report spoke of six people in two places; that was wrong.)
+
+| File in `people/` | Sheets | Clip and moment of the sheet, for `view` | Triangles at levels 0 to 3 |
+|---|---|---|---|
+| `02-woman.json` | 02, 03, 08, 09 | `--clip Idle --after 0.5` (both are what `view` does unasked) | 10,597 / 6,789 / 3,550 / 1,884 |
+| `04-man.json` | 04, 09 | the same | 13,798 / 8,033 / 4,304 / 2,247 |
+| `05-man-cutting.json` | 05 | `--clip GreatSlash --after 0.75 --props` (`--props` gives him the sword) | 13,712 at level 0, with the sword |
+| `06-old-man.json` | 06 | `--clip HoldTorch --after 0.5` | 10,132 / 6,530 / 3,138 / 1,771 |
+| `07-heavy-set-woman.json` | 07 | `--clip HandsOnHips --after 1` | 13,422 / 7,542 / 4,252 / 2,299 |
+
+The man has 288, 288, 185 and 74 more than in the table under "Triangles": the sword in his scabbard, which is a thing of its own as it can be drawn.
+
+In Vulkan, from the top of the repository, once `npm run native` or CMake has built `view`:
+
+```bash
+native/build/bin/view out.png --who @docs/looks/faceted/people/02-woman.json --style faceted --levels 0 --level 0
+native/build/bin/view out.png --who @docs/looks/faceted/people/05-man-cutting.json --style faceted --clip GreatSlash --after 0.75 --props --levels 0 --level 0
+```
+
+**The files name no style, so `--style faceted` has to be said**; `--style inked` draws the same person in today's look. (With a style in the file `--style` would be passed over without a word.) `--hour 0 --lamp` is midnight by one lamp, `--turn` turns them, in radians.
+**A level is best asked for twice, `--levels 2 --level 2`**: so only that one is made, and only that one can be drawn. With `--levels 0,1,2,3 --level 0` the level is reckoned from how far off the point is that is looked at, and who stands further off than that point gets the next one, in today's look as in this;
+the line `view` prints says how many were drawn at which. Several people stand in a row: `--who @a.json,@b.json`.
+`view` has neither the firelight of the sheets nor the flame over the old man's hand: both are of the stage in `demo/stage.ts`. A sheet itself is drawn in three.js, with the dev server running:
+
+```bash
+node scripts/shot.cjs docs/looks/faceted/sheets/02-woman-front.json out.png
+```
+
+`--style` goes for what is in their hands too, and only it does. That is how a mistake in this report came about: until now the sword of `14-vulkan-moving.jpg` was one of today's look in the hand of a man of this one, for his style was in his file alone, and no blade of this look had been seen in Vulkan. The picture is drawn anew, with the sword close by at its end.
+
+Tried: all five files in Vulkan with the clips named here, and two of the eight sheets from these files, which come out the same, to the last pixel, as the pictures those in `results/` were put together from.
+
+## Its ninth note (on fe4a751), received 2026-12-26
+
+It accepts the look by eye, and asks for the measurement next and no more drawing. Of what it names:
+
+1. **The files of the people**: above.
+2. **The blade**: done, after fe4a751. Its bright sides lean to the ground in the sun and its dark ones to the sky, as in the painting, and its edges are less white, though still the lightest of it. It goes for all blades. Only the colours of those triangles change, no shader and no number of triangles, so what is measured on fe4a751 stays good.
+   Seen in three.js: sheet 05 whole and near, and a greatsword, a sword, a sabre, a machete, a dagger and a katana held low, in the sun and in the shade. In Vulkan: the greatsword, near and in three moments of the stroke.
+3. **Arms and hands in 02**: the pose of the clip, as said under the eighth note, and left. The same woman in today's look was drawn beside her: she stands the same.
+4. **If the corners turn out dear on the handheld**, the lamps and the sky move to the pixel, as said under the eighth note. What to look at in the table for that: the time by a lamp beside the time without, and the crowd at level 3, where there are most corners to a pixel.
+
+## Its eighth note (on b6529a9), received 2026-12-26
+
+It judges the robe and the leather coat as right; they are left exactly as they were. Of what it says is left:
+
+1. **The ground** (`demo/stage.ts`, the stage of the sheets, no part of the look): done. The black holes were no holes: the corners were pushed about so far that some triangles were turned over and lit from below, and by a fire hardly higher than the ground a slope of a few
+   degrees is black. The corners move less now, the ground is all but level, its triangles are smaller (110 a side where there were 76) and nearer each other in tone, and it is lit from the fire on the left and goes dark behind the figure.
+   The cold light on the wall is behind the head again.
+2. **The sash**: done, for the wrapped robe in this look alone (`woundSash` in `src/parts/nations.ts`). It is wound three times, each turn with creases in its tones and dark where it goes in under the next. There is a knot, a little to the left, and out of it hang a short end and
+   a long one, dark under the knot, in two folds, broader downwards and cut off aslant. Half of it lies in triangles of 3.4 cm and less.
+3. **The blade**: done. Its flat sides are each of one tone, with no paint laid on them (that was what ran across), darker than before, and the two edges are the lightest of it. (Their colours went on under the ninth note.)
+4. **Hands and stance**: that is the pose of the clip and not the look, so it is left. The figure of sheet 02 plays `Idle`, which every figure of the library stands in when nothing else is asked for: arms a little away from the body, fingers half closed. In the looks of today it stands the same.
+
+**Its two findings, before it is measured.**
+
+*Work in the corners costs more on a handheld.* Then this is what to look at first there, for **the corner's shader of this look is not plain**. It works out the light of a triangle once, at its first corner, so that the pixel has only the shadow and the paint to do: the sun, the clouds'
+shadow, the sky, up to four lamps, and seven numbers for the paint. Nothing of it is worked out for a corner that needs it not, as there is one corner to a triangle. How it stands here, drawn into a picture of 96 × 54, where there is hardly anything but corners
+to work out, less the shadows and the empty scene: forty Knights take about 64 ms at level 2 where today's look takes 88, and 50 at level 3 where it takes 60; a lamp makes no difference to be told from the noise. So here moving a corner with its bones is most of it, and lighting it little.
+That is a processor, and a handheld may well say otherwise. If it does, the lamps and the sky can go to the pixel, which has the place and the normal already and would want one colour more; that is a change to `facet.vert` and `facet.frag` alone.
+
+*A table of numbers in a shader, read with a reckoned place, was refused by a driver.* There is none in `facet.vert`, `facet.frag` and `paint.glsl`: what would be one, the nets, is a picture, and which of its four channels is read is picked by a product and not by a place. What is read by place are the frame's own
+buffers (bones, lamps, figures), as in today's looks.
+
+**How many triangles one person is**, beside today's look (corners behind the stroke; the other three people of the references are under "Triangles" below):
+
+| | | Level 0 | Level 1 | Level 2 | Level 3 |
+|---|---|---|---|---|---|
+| Woman in a robe | this look | 10,597 / 10,649 | 6,789 / 6,846 | 3,550 / 3,611 | 1,884 / 1,954 |
+| | today's | 89,105 / 55,793 | 7,965 / 6,042 | 4,974 / 4,140 | 2,482 / 2,417 |
+| Knight (full armour) | this look | 22,632 / 22,763 | 7,047 / 7,185 | 4,281 / 4,462 | 2,799 / 2,978 |
+| | today's | 72,044 / 50,175 | 7,991 / 7,491 | 4,994 / 5,273 | 2,500 / 3,124 |
+
+A crowd of forty Knights, thirty of them in view, is 128,400 triangles at level 2 where today's is 149,820, and 83,850 at level 3 where it is 75,000, with 89,000 corners where today's has 94,000. A flat triangle can share no corner with the next, so near by, at level 1, this look has a few more corners than
+today's though fewer triangles.
+
+Seen in three.js: the six sheets, whole and near; the sash by day and by the fire from three sides, standing, sitting on a chair and on the ground, and in a run; the sword of sheet 05 close by. In Vulkan: the four people by day and by a lamp, the levels, the run and the stroke. In one moment of the run
+the long end stands off the knee with a small gap under it. C++ and Node make the same of it: `facets` 116 lines, `props` 552.
+
+## Its sixth note (on 178347f) and its seventh, received 2026-12-26
+
+The newest first; like the others they can not be answered from here. What the sixth asks for is added to `REQUEST.md`; the numbers are in `SHARED.md`.
+
+1. **The folds are no stripes any more**: done. No fold is cut into cloth now. The triangles of a skirt, a cape or a wide sleeve are as even as anywhere, and a fold is only in how light each of them is: a run of lighter ones
+   beside a run of darker ones, by where the middle of each lies. Each begins at a height of its own under the belt or the shoulder, gets three times as broad on the way down and ends, some at the hem and some well above it, with short ones between the long.
+   The cloth still stands out by 1.1 cm where it is light, so that the outline and the hem are not straight.
+2. **Smaller triangles on clothes**: done, with a net read from a picture, as you proposed. The mesh has about as many triangles as before. Each one of cloth and leather from 3.6 cm on is laid over one of sixteen uneven nets, corner on corner, so it shows as
+   three to fourteen smaller ones; those are 2 to 3 cm broad, in sheet 02 about 2 in a hundred of the picture's width. All are in one picture of 512 × 256, drawn once by the code. A pixel reads it at one place, and the noise it used to work out for the dabs
+   is in the picture too, so a pixel has less to work out than before; in software that can not be told from the noise.
+3. **The blade**: done. It is a few flat sides along its length, one bright, one grey, one dark, between two thin light edges. It goes for whatever is of metal, flat, long and without a hole: swords, sabres, daggers, scythes, a ploughshare. A saw is still small triangles, and a sickle a row of short pieces.
+4. **The ground** under the figures is `demo/stage.ts` and was left as it is.
+5. **`centroid`** (the seventh note): none of this look's shaders has it, and none had. The shader of today's looks has it on two inputs (`native/vulkan/glsl/figure.frag`), and this branch is not to touch those: whoever measures there may try it.
+
+Seen in three.js: the six sheets, whole and near; capes from behind on a knight, a wizard and a ranger; swords, a sabre, a machete, a dagger, a scythe and a saw. In Vulkan: the four people by day and by a lamp, all levels, a run, a stroke with the sword, a robe and a blade close by, forty knights.
+
+**How near it comes.** On the cloth of the six sheets the step between neighbours is the painting's to within about a tenth on five, and a third more on the robe of sheet 02, where light and dark folds lie side by side. The grain is within a tenth on the robe by the fire, and a
+quarter to two fifths less than the painting's on the coat and by day. Of pale cloth in a strong light the nets show less than of dark, as all of the paint does.
+
+**Changed with it:** the wrapped robe (`crossrobe`) has no band down its skirt in this look: the one that comes down from the collar ends at the sash, as in the painting. From there to the hem it was one more stripe. The other looks have it as ever.
+The fire of the sheets has a finer shadow map (`demo/stage.ts`): the hand's shadow on the hip was ragged. It is less so and not smooth yet, as the near piece of sheet 02 shows at its upper edge. It is the lamp of the sheets, not the look.
+
+**Found on the way, and mended:** a wide sleeve with its edge turned in had black triangles inside that edge in this round's first state (the pleated gown, the graduation gown). The C++ did not show it; holding the two against each other did. A test holds it
+now, and the check that dresses every part looks for triangles without a colour.
+Mended as well: sitting, the robe came through the end of its sash, which was so before and had got worse with the even triangles; the ends lie 14 mm off the skirt now.
+
+**What it costs beside 178347f**: 4 to 11 in a hundred fewer triangles at level 0, 16 fewer to 8 more at level 1, 16 fewer to 5 more at level 2, 6 to 24 fewer at level 3. In time a little less, as far as it can be told from the noise: in shares of what today's look takes in the
+same run, the woman 0.89 (0.88 before), her face 0.91 (0.91), forty Knights 0.63 at level 2 (0.64) and 0.76 at level 3 (0.77). The picture is 0.7 MB with its smaller sizes, once for everybody.
+
+## Its fifth note (on b8280b6), received 2026-12-26
+
+Its first and third points were done in another way than the sixth note wants, and are now as said above. The numbers here are of 178347f.
+
+1. **Cloth hangs in folds**: done, in shape, for all of it at once: `skirt`, `cloak` and the sleeves that stand off the arm have them (`src/parts/folds.ts`), so every skirt, robe, coat tail,
+   cape and wide sleeve of the library does, and no garment was written anew. A fold is 6 to 10 cm broad, up to 4 cm deep, deeper towards the hem, with a broad flank and a steep one, no two alike. Its hollow is painted darker as well,
+   for by a light from the front the shape alone does not show. In a fold a triangle is cut to 3.4 cm across and may be 2.2 times as long down it. A sleeve has its folds where it stands off, which on a robe is from the elbow.
+   What is stiff, of metal, or in the short knife pleats of a kilt has none.
+   Seen in three.js: the six sheets, and from the front or the back a robe, a kimono, a houppelande, a kaftan, an evening gown, a toga, a kilt, a prairie dress, a judge's robe, a long skirt under an apron, a pleated gown, seven capes; running, walking and sitting. In Vulkan: the four people and a run.
+2. **Less chance**: a triangle of cloth has from 0.7 to 1.45 times its colour, one of leather from 0.63 to 1.6 (0.53 to 1.9 and 0.4 to 2.5 before). By day it did not go flat: the coat of sheet 05 has a step of 16.6 where the painting has 17.4; the folds do
+   now what chance did.
+3. **What is not cloth**: a blade is a row of triangles of 3.5 to 4 cm, light and dark by turns (28 triangles before, 310 now); a shield has bigger ones, by its breadth. Straps and belts are rows of small ones too. Hair is cut narrower, and longer down the lock.
+   A face has a step of its own, 0.82 to 1.22 (cloth 0.7 to 1.45), in triangles of 2.2 cm. All have the paint; "Length of the edges" and `SHARED.md` have the numbers.
+4. **Small things**: glowing eyes are amber and no longer white, and the lids near them take a little of their colour. The stage of sheets 02 to 04, 08 and 09 is blue and dark away from the fire, and the fire is stronger near it.
+5. **Animals**: not begun. This report will say so when they are.
+
+**Found on the way, and mended:** the lining of a cape came through it here and there, in this look only and before this round too; shards of skin showed at the armpit of a robe when the arm moved; and the drawn seams and
+pleats of some twenty-five garments, which have ink of another colour or name than the rest, were still drawn as lines. They are left out now like all others, and eyes, slits and holes of the same black stay.
+**Not mended:** sitting, two patches of the robe as big as a coin come through the end of its sash.
+
+**What it costs beside b8280b6**: 10 to 22 in a hundred more triangles at level 0, 5 fewer to 15 more at level 1, 7 fewer to 14 more at level 2, 11 fewer to 22 more at level 3. In time nothing that can be told from the noise: in shares
+of what today's look takes in the same run, the woman 0.88 (0.88 before), her face 0.91 (0.90), forty Knights 0.64 at level 2 (0.63) and 0.77 at level 3 (0.78).
+
+## Notes of the session that watches this branch (on c58f39c), received 2026-12-26
+
+A message could not be sent back from here, so the answer is this.
+
+1. **White and blonde hair at night glow**: right, and changed. Today's look does the same under that lamp, which is strong and near;
+   but this look is to hold by a fire. Seen in Vulkan (`11-vulkan-night.jpg`, now with the old man's head close by) and in three.js.
+2. **The robe is too light and orange, its triangles too large**: both right, and changed. The colour was the robe's, chosen by me, and
+   the light of the place the sheets are drawn in; its hue was the painting's, and it was nearly twice as strong. The size was the
+   look's own; see "Length of the edges".
+3. **Animals**: not begun, as before.
+4. **Measured in software only**: yes.
+
+## Its second and third note (on 9a58c57 and after), received 2026-12-26
+
+These can not be answered from here either. The second one, with the owner's words, is kept in `REQUEST.md` as "Correction of 26 December".
+
+1. **Size and shape of the triangles**: changed. Cloth and leather are first divided and then cut, and their sides made even. Half of the
+   robe lies in triangles of 5.4 cm and less, nine tenths in ones of 7.5 and less (6.0 and 9.4 before); one part in fifteen of it is in triangles more than
+   2.2 times as long as they are broad. There are no rows along the folds.
+   **From which level it is coarser:** level 0 as said; level 1 is still within the 6 to 10 cm; levels 2 and 3 are coarser (table below).
+2. **Tone between neighbours**: they always differ, a little warmer or colder too, and the light follows the smooth form more than the flat side,
+   so the large form holds. Measured beside the paintings below.
+3. **Inside a triangle** (as it was then; see the fourth note): a slope, streaks and a crease, worked out in the shader from one number of the triangle's. It belongs to the body, is
+   never finer than two pixels, and is gone under 16 pixels. On skin half as much.
+4. **The dark ragged marks on the robe in 02**: shadow. The sash and the pleats stand off by a centimetre, and by a low light the shadow
+   map tore their shadow into rags. What stands off less than 2.5 cm throws none now, in both renderers.
+5. **Animals**: still open.
+6. **`discard`**: no shader of this look has one, nor has any other of this library's or the shared ones it draws with; looked for in the compiled code, and a
+   test now holds it for this look. The shadows are drawn with no pixel shader at all. Nothing in this look has holes: glass is drawn after the rest, by the same shader.
+
+**One fault of my own on the way:** the first state with smaller triangles (5bc392b) lost small things that lie on cloth, belt tabs, tassels,
+patches, a dog's lead. The check that counts parts did not see it, since something of each was left. It is mended (2b7cdd8): over all 244 figures the open surface of 9,527
+meshes was compared with that of 9a58c57; 46 have less than 0.6 of it, and three quarters of those had hardly showed before (less than 30 cm²). Six of the 46 were looked at
+side by side and found right; the largest, a tie-dyed shirt, is nearer to its own pattern now than it was.
+
+## Its fourth note (on eaf2824), received 2026-12-26
+
+Not to be answered from here either. What it says of the streaks is added to `REQUEST.md`.
+
+(The numbers are of b8280b6; what changed since is above.)
+
+1. **Streaks like wood grain**: gone. Inside a triangle there are now blots of about 2 cm and in them dabs of 3 mm by 8, each beginning and ending inside the
+   triangle and thinned or bent by the blot it lies in: about fourteen across a triangle of the robe and six along it, where the streaks went from side to side. They are about half as strong as those were. The slope and
+   the crease are stronger than they were and carry the triangle. Dabs that would be finer than two pixels go.
+2. **Lightness between neighbours by day**: on cloth a triangle has from 0.53 to 1.9 times its colour, on leather from 0.4 to 2.5 (0.62 to 1.38 and 0.58 to 1.42 before); each is
+   turned to the light a little by chance, and follows the smooth form less (0.6 for 0.8). **The tilt is small on purpose.** Twice as much looked right by day and wrong by the low fire,
+   where one triangle was lit and the next black, like camouflage; the tone does the same work in any light.
+3. **The sash**: cut and toned as the robe is. Its band and its hanging ends lie half in triangles of 3.5 cm and less, nine tenths in ones of 4.4 and less. It is a rule for everything
+   between 3.5 cm and a panel in breadth, so trims, hems and broad belts have it too.
+4. **The light of 02 and 03**: the fire is near the ground on the left now, strongest there and falling off upwards, it throws a shadow, and little light comes from the front.
+   Sheets 04, 08 and 09 are lit by the same fire. This is `demo/stage.ts` and no part of the library.
+   In reference 3 the fire is on the right; sheet 04 still has it on the left.
+5. **Animals**: still open.
+
+**What a person cost at b8280b6 beside 9a58c57**: in triangles, for the four in cloth and leather up to 6 in a hundred more at level 0, 4 fewer to 8 more at level 1, 12 fewer to 23 more at levels 2 and 3;
+for the Knight within 2 in a hundred at every level ("Triangles", below). In time, in the software renderer: the woman 78.8 ms a frame for 79.7, her face 78.3 for 78.0, forty Knights 193.5 for 189.2
+at level 2 and 171.1 for 171.8 at level 3. So the paint and the smaller triangles cost at most 2 in a hundred of a frame here, and today's look took 90.0, 86.8, 308.7 and 219.3.
+
+**Found on the way:** the line of skin above the belt of the man's coat came from `longCoat`, on which 23 coats are cut: the body ended where the skirt began. In this look the body goes on 3 cm inside the skirt, and the line is
+gone; in today's looks it is as it was. And a test of mine measured the shirt behind the apron against the apron's lining, where nobody sees it; it goes by the outer face now and still fails on 9a58c57, for which it was written.
+
+### The six sheets, measured
+
+`scripts/dev/paint-measure.py`, both halves at 1,200 pixels high. Light, grain and step are of 255: grain is the spread in 5 × 5 pixels once a blur is taken
+away, step the median between one patch and the next. "Edge" is the mean of a triangle's three sides on the cloth named, in cm: half of its surface
+is in smaller ones, nine tenths in smaller ones than the second number.
+
+| Sheet | Cloth | Edge | Painting: light / grain / step | Library: light / grain / step |
+|---|---|---|---|---|
+| 02 | robe, front | 5.1 / 6.6 | 19.0 / 2.7 / 6.4 | 18.5 / 2.7 / 7.9 |
+| 03 | robe, side and back | 5.1 / 6.6 | 17.4 / 2.2 / 5.4 | 11.2 / 1.9 / 4.5 |
+| 04 | coat | 5.3 / 6.9 | 15.6 / 3.7 / 5.5 | 8.9 / 2.3 / 5.4 |
+| 05 | coat, by day | 5.3 / 6.9 | 41.3 / 6.2 / 17.4 | 34.7 / 4.4 / 17.3 |
+| 06 | red robe | 5.4 / 7.3 | 41.9 / 4.6 / 13.2 | 31.8 / 3.6 / 11.4 |
+| 07 | apron and skirt | 5.2 / 7.0 | 36.5 / 5.2 / 10.3 | 36.3 / 3.8 / 10.0 |
+
+The edges are those of the mesh; the triangles of the nets on it are 2 to 3 cm broad. All of this is of the sheets drawn for the eighth note; the cloth is as it was for the sixth.
+
+Over a whole sheet, with sky and ground, the grain is 1.3, 1.5, 1.2, 3.8, 3.8 and 3.8 for sheets 02 to 07, less than for the sixth note since the ground is quieter, where the paintings have 1.5, 1.7, 1.7, 4.9, 3.3 and 5.3.
+With the plain triangles it was 0.6 to 0.9. The light of 02 is 16.8 over the whole sheet, the painting's 16.7; on the cloth away from the fire this look is
+darker than the paintings, by a third on the robe from the side and by two fifths on the coat. That is the light of the stage, not the colour of the cloth: by day the coat has 35 where the painting has 41.
+
+**Where it still falls short:** by day the paintings have a third more grain on cloth than this look; it was not aimed at, since the fourth note asks for paint and not for that number. Part of theirs is the tooth of the paper, over everything alike, and
+that would have to be a filter over the picture, which is ruled out. And the painter's smallest triangles, in the folds of the leather, are
+smaller than any here.
+
+## Pictures (`results/`)
+
+| Picture | What it is | Drawn with |
+|---|---|---|
+| `01-first-picture.jpg` | the first one, of the first day, kept as it was | three.js |
+| `02-woman-front.jpg`, `03-woman-side-and-back.jpg` | references 1 and 2, by firelight | three.js |
+| `04-man-front.jpg`, `05-man-cutting.jpg` | references 3 and 4, by firelight and by day, the sword in mid-cut | three.js |
+| `06-old-man.jpg`, `07-heavy-set-woman.jpg` | references 5 and 6, by day | three.js |
+| `02-…-near.jpg` to `07-…-near.jpg` | a piece a quarter of the picture broad out of each of these, both halves at one scale, three times enlarged | three.js |
+| `08-face.jpg`, `09-face-to-face.jpg` | the two close-ups | three.js |
+| `10-vulkan-day.jpg`, `11-vulkan-night.jpg` | the four people, by the sun, and at midnight by one lamp, with the old man's head close by it | Vulkan |
+| `12-vulkan-faces.jpg` | the woman's face and the man's, close, and the heavy-set woman laughing | Vulkan |
+| `13-vulkan-levels.jpg` | both at levels 0, 1, 2 and 3, all at the size of level 0 | Vulkan |
+| `14-vulkan-moving.jpg` | four moments of a run, three of a stroke with the sword, and the sword near | Vulkan |
+| `15-vulkan-crowd.jpg` | forty of the preset Knight | Vulkan |
+| `16-parts.jpg` | one of the 22 sheets every part was looked at on | three.js |
+| `17-faces-that-move.jpg` | rage, laughter, a shout, tears, no expression, a smile | three.js |
+
+In 02 to 09 the reference is on the left and the library on the right. 05 and 14 were drawn anew on 2026-12-26 for the ninth note, 02 to 11 and 13 the same day for the eighth, 12 and 15 to 17 for the sixth.
+
+## How it is chosen
+
+`style: 'faceted'`, a fifth name beside the four stops of the dial. Any one part of a style (`shape`, `surface`, `lines`,
+`motion`) can be `2` in place of a number from 0 to 1, which is the faceted answer for that part alone.
+
+## What is done, and what has been seen
+
+| Part of the work | State | Seen with |
+|---|---|---|
+| Body, with a person's proportions | done | three.js, Vulkan |
+| Face in planes, eyes that glow where they are light | done | three.js, Vulkan |
+| Hair and beards as shards, a bun, a braid, loose wisps | done | three.js, Vulkan |
+| Clothes and gear; studs and buckles a few triangles each; seams and stitches left out | done | three.js; Vulkan for the people of the references and the Knight |
+| All 932 parts of the 24 slots | done: dressed on 244 figures, none missing or broken (`scripts/dev/facets.ts`), and all the figures looked at with the folds, from the front and from behind. What another garment covered on its figure was measured and not seen | three.js |
+| Things in the hand | done | three.js: ten of the 552 (sword, lantern, book, lute, axe, shield, rifle, basket, broom, flame), and since they are cut finer again a sword, a greatsword, a shield and a lantern. Vulkan: a sword. The others were made, none came out empty, and not looked at |
+| Movement: no tone changes, no joint tears | done | three.js: a run, a stroke, sitting, crouching. Vulkan: a run, a stroke. The other clips are the same clips on the same bones and were not looked at in this look |
+| Faces that move | done | three.js: five expressions. Vulkan: laughter |
+| Wear levels | done | three.js: ragged and torn clothes. Not in Vulkan |
+| Levels 0 to 3 | done; the change from one to the next was looked at side by side, not in a running game | three.js, Vulkan |
+| Sun with its shadow, lamps at night | done. What a triangle gives back of a lamp is held past half of what the picture shows, so white hair is white and does not glow | three.js, Vulkan |
+| A warm fire with a weak cold light against it | done | three.js. In Vulkan only one lamp and the night sky were tried |
+| Glass | done | three.js: visors, a glass bowl, wings. Vulkan: the Fairy's wings |
+| Files (GLB) | done, the same from both languages | three.js: two people out of a file, walking. No file was opened in another program |
+| First-person arms | done, the same from both languages | three.js: the Knight's and the man's. Not in Vulkan |
+| The page (`/preview.html`) | offers the look with the other styles | three.js: one person, drawn there without an error. The page's own check finds no faults on any of its five screens |
+| C++ twin | done; its meshes, files and packs are the same as Node's | by comparison: 116 lines of `facets`, 3,161 of `door` |
+| The paint inside a triangle, the nets on cloth and leather | done; the one picture it is read from is drawn by the code, the same to the last byte in both languages | three.js, Vulkan |
+| Folds in the tones; blades | done | three.js: the six sheets, three capes, seven kinds of blade. Vulkan: robes, a coat, a skirt under an apron, the greatsword |
+| The robe's sash, wound and knotted | done | three.js: standing, sitting, running, ragged and torn, on a big and a small body. Vulkan: standing by day and by a lamp, and a run from behind |
+| Animals, dragons and the like | not begun; asked for in this look, they come out in a storybook's soft paint | |
+
+## Numbers
+
+### Triangles
+
+The same configuration in the default look (`inked`) and in this one, as game builds, triangles / corners:
+
+| | | Level 0 | Level 1 | Level 2 | Level 3 |
+|---|---|---|---|---|---|
+| Woman in a robe | inked | 89,105 / 55,793 | 7,965 / 6,042 | 4,974 / 4,140 | 2,482 / 2,417 |
+| | faceted | 10,597 / 10,649 | 6,789 / 6,846 | 3,550 / 3,611 | 1,884 / 1,954 |
+| | faceted, before | 11,782 / 11,829 | 7,954 / 8,015 | 4,113 / 4,178 | 2,231 / 2,301 |
+| Man in leather | inked | 81,139 / 52,513 | 7,981 / 6,278 | 4,982 / 4,325 | 2,481 / 2,411 |
+| | faceted | 13,510 / 13,546 | 7,745 / 7,800 | 4,119 / 4,247 | 2,173 / 2,239 |
+| | faceted, before | 14,296 / 14,333 | 7,393 / 7,465 | 4,530 / 4,663 | 2,458 / 2,527 |
+| Old man | inked | 97,933 / 62,251 | 7,980 / 6,140 | 4,974 / 4,184 | 2,474 / 2,448 |
+| | faceted | 10,132 / 10,175 | 6,530 / 6,571 | 3,138 / 3,177 | 1,771 / 1,807 |
+| | faceted, before | 11,227 / 11,271 | 7,672 / 7,719 | 3,701 / 3,740 | 2,100 / 2,142 |
+| Heavy-set woman | inked | 91,911 / 58,560 | 7,983 / 6,139 | 4,979 / 4,171 | 2,474 / 2,361 |
+| | faceted | 13,422 / 13,470 | 7,542 / 7,595 | 4,252 / 4,313 | 2,299 / 2,369 |
+| | faceted, before | 15,047 / 15,095 | 7,003 / 7,063 | 4,787 / 4,858 | 3,012 / 3,087 |
+| Knight (full armour) | inked | 72,044 / 50,175 | 7,991 / 7,491 | 4,994 / 5,273 | 2,500 / 3,124 |
+| | faceted | 22,632 / 22,763 | 7,047 / 7,185 | 4,281 / 4,462 | 2,799 / 2,978 |
+| | faceted, before | 23,677 / 23,806 | 7,188 / 7,332 | 4,079 / 4,268 | 2,971 / 3,152 |
+
+"Before" is 178347f, with the folds in the mesh.
+
+So level 0 has a tenth to a third of the triangles, level 1 has 3 to 19 in a hundred fewer and level 2 has 14 to 37 fewer. At level 3, the crowd's,
+the first four have 7 to 28 in a hundred fewer, and someone in full armour an eighth more: with only 2,500 the
+knight's helmet was gone, so this look may have 3,500 there. Levels 1 and 2 have today's budgets, 8,000 and 5,000.
+
+An atlas is 2,048, 1,024, 512 and 256 pixels wide at the four levels of today's look, and 4 pixels in this one; beside it the one picture of 512 × 256 that all share.
+
+### Length of the edges
+
+On the full build, by surface: half of it lies in triangles with shorter edges than the first number, nine tenths in ones with
+shorter edges than the second (the mean of a triangle's three).
+
+| | Half | Nine tenths |
+|---|---|---|
+| Robe | 5.1 cm | 6.6 cm |
+| Old man's robe | 5.4 | 7.3 |
+| Heavy-set woman's shirt | 5.2 | 7.3 |
+| Her skirt | 5.2 | 6.7 |
+| Man's coat | 5.3 | 6.9 |
+| His trousers | 7.0 | 9.8 |
+| Knight's cape | 7.4 | 10.0 |
+| Sash of the robe | 3.4 | 5.1 |
+| Trims | 2.4 to 3.5 | 3.3 to 4.7 |
+| Knight's breastplate and arms | 4.3 | 5.6 |
+| Bare skin of the woman | 7.0 | 10.5 |
+| Hair | 2.8 | 3.9 |
+| Boots | 2.2 to 3.7 | 3.0 to 5.4 |
+| Belts and straps | 2.4 to 3.3 | 3.7 to 4.4 |
+
+A blade is not in it: it is of long flat sides (the greatsword's of 100 triangles, a sword's of 80).
+Asked for were 6 to 10 on body and clothes, nearer 6, and 2 to 3 on the face, where half is in triangles of 2.1. Of skirts, robes, coats and shirts 6 to 10 in a hundred lies in triangles more than 2.2 times as long as they are broad, of a cape 17.
+On cloth and leather each of 3.6 cm and more is parted by its net into three to fourteen, some 2 to 3 cm broad.
+
+At the levels of a game build, everything but the head, half / nine tenths in cm:
+
+| | Level 0 | Level 1 | Level 2 | Level 3 |
+|---|---|---|---|---|
+| Woman in a robe | 4.8 / 7.7 | 6.1 / 10.1 | 7.9 / 14.0 | 11.1 / 20.3 |
+| Man in leather | 4.8 / 7.9 | 6.1 / 10.0 | 8.8 / 15.4 | 13.4 / 21.8 |
+| Old man | 5.2 / 8.2 | 6.6 / 10.3 | 8.7 / 14.0 | 12.1 / 20.9 |
+| Heavy-set woman | 4.6 / 7.3 | 6.3 / 9.7 | 7.9 / 13.5 | 11.0 / 20.1 |
+
+### Time
+
+Vulkan on the processor (llvmpipe, 4 cores), 1280 × 720, quality `medium`, nothing else running; three runs each of ten
+frames, the middle one. The empty scene, with its sky, ground and finish, takes 63 ms of each. A share is of today's look in the same run, the middle one of three; from run to run it goes up and down by 0.05.
+The machine was a tenth slower that day's evening than when b6529a9 was measured (the last column but one), on the empty scene too; nothing that costs time was changed between.
+
+| | Inked | Faceted | Share | At b6529a9 | At 178347f |
+|---|---|---|---|---|---|
+| The woman, whole, level 1 | 98.1 ms | 92.8 ms | 0.90 | 0.89 | 0.88 |
+| Her face filling the picture, level 1 | 95.5 ms | 88.5 ms | 0.91 | 0.91 | 0.91 |
+| 40 Knights (30 in view), level 2 | 328.2 ms | 219.8 ms | 0.65 | 0.63 | 0.64 |
+| 40 Knights (30 in view), level 3 | 239.1 ms | 183.1 ms | 0.77 | 0.76 | 0.77 |
+
+The woman at level 1 takes 0.7 MB for her meshes and next to nothing for pictures of her own, where today's takes 0.6 MB and 5.3 MB; the one picture all are painted from is 0.7 MB.
+
+A processor that draws in software is not a graphics card: these numbers say which way it goes, not how far. **Nobody has
+measured it on a graphics card or on a handheld.**
+
+At `medium` today's look does not get level 0 however near somebody is, for the size of its picture; this one does.
+
+## Today's looks
+
+They are the same as at the commit this branch started from. The fingerprints of props, animals, people by chance and parts,
+and the digest of whole figures, have been compared and not one line differs (3,087 lines). The C++ library was compared with Node area by area
+(`npm run native`): at b6529a9 every area said the same, and at fe4a751 and 33fbc3e those that the changes since can reach (`facets` 116 lines, `props` 552; `door` 3,161 and `parts` 932 at fe4a751). `deep` (every garment in every state, 8,519 lines) was run over 33fbc3e to its end: all the same.
+The type checker is clean and the whole test suite passes at 33fbc3e (59 files, 1,110 tests).
+
+## Known weak spots
+
+- **Against the references**: by firelight the cloth is darker than the painting's away from the fire (11 of 255 where the robe has 17 from the side); on the robe of sheet 02 the triangles differ a little more (step 7.9 where it has 6.4); less grain by day (above); the man's coat has a smooth
+  collar that stands, where his folds open, and fewer studs; the heavy-set woman is slimmer than the one painted, and the
+  man's stubble is a tone of the skin, not hair.
+- The long end of the robe's sash spreads in a run with the skirt it lies on, and may stand off the knee.
+- The buttons of a shirt stand through the bib of `smithapron` like studs, in today's look as well.
+- At level 3, close up, hands are few shards, a buckle floats, there is a gap at the robe's left shoulder, and slivers of skin can come
+  through cloth. It is made for a crowd.
+- The end of a sleeve lies on the back as a piece of its own, a seam in today's look; running, seen close, its edge stands off a little.
+
+## Animals and monsters: what they would take
+
+Not begun. People with horns, tails, wings or claws are people here and come out in the look already. What is in
+`src/animals` (the horse, the dog, the griffin, the dragon) would take:
+
+1. **The cut**, which can be used as it is: an animal's skin is a fine mesh with bone weights, as a person's is. It needs
+   a table of edge lengths of its own, in shares of the animal's size, since a mouse and an elephant are both modelled one unit big.
+2. **The colours**: a coat is a function that gives the colour of any place (`paint`), so a triangle can ask for its own
+   and the painted picture falls away. Spots and stripes smaller than a triangle would need an edge led along them.
+3. **Fur, manes and feathers**: locks are many thin pieces. As with hair they want to be few and broad, which has to be
+   drawn at the source (`k.lock`, `k.shag`), by plan of body. This is most of the work.
+4. **Heads**: what `facePlan` does for a person's lids and lips, for a muzzle and for a beak.
+5. The game build and the C++ twin of all that. The shaders are there.
+
+## Open
+
+- To be measured on a graphics card and on a handheld, and looked at there in motion.
+- Animals, as above.
+- `main` has gone on by 25 commits since this branch started (at 92b4781), and none of them is in it. Tried out without merging, eight files
+  clash: `native/test/door.cpp`, `native/test/door.ts`, `native/test/flexoid.ts`, `native/vulkan/flexoid_view.cpp`, `native/vulkan/shaders.mjs`,
+  `scripts/dev/touched.mjs`, `scripts/native.ts`, `tests/shared.test.ts`. One of them (3d4f9d5) lets a game paint what burns, freezes or eats a figure; `facet.vert` and `facet.frag` need the same then.
+- The name `faceted` is this library's now; the other three libraries need the same one.

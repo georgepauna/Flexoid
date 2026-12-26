@@ -3,9 +3,11 @@ import { Skin } from '../core/bones';
 import { MeshBuilder, rigid, Sink } from '../core/builder';
 import { clamp } from '../core/math';
 import { CONDITIONS } from '../config';
+import { facetThing } from '../facet';
 import { girthIn, girthOf } from '../hold';
 import { makeMaterial } from '../materials';
 import { Cord } from '../cord';
+import { STYLES, surfaceKind } from '../style';
 import type { Handling } from '../handling';
 import type { Theme } from '../parts/types';
 import { Culture, culturesIn, Era, erasIn, Genre, genresIn } from '../parts/worlds';
@@ -115,9 +117,11 @@ export function propPieces(id: PropId, o: PropOptions = {}): { channel: string; 
   const def = DEFS.get(id);
   if (!def) throw new Error(`no such prop: ${id}`);
   const b = new MeshBuilder();
+  const facet = surfaceKind(o.surface ?? STYLES.inked) === 'faceted';
+  const to = (key: string): Sink => { const s = b.sink(key); s.flat = facet && def.channels[key.slice(key.indexOf('/') + 1)]?.kind === 'metal'; return s; };
   const worn = Math.max(0, CONDITIONS.indexOf(o.condition ?? 'worn'));
   // (a part that moves has pieces of its own: `part/channel`)
-  def.build({ m: (ch) => b.sink(ch), part: (name) => ((def.moves?.[name] && !def.moves[name].shift) || cordParts(def)[name] ? (ch) => b.sink(`${name}/${ch}`) : (ch) => b.sink(ch)), sk: rigid('RightHand'), plain: !!o.plain, hand: clamp(o.hand ?? 1, 0.8, 1.2), body: clamp(o.body ?? o.hand ?? 1, 0.7, 1.25), worn, tall: clamp(o.tall ?? def.tall ?? 0.4, 0.1, 1.5), across: clamp(o.across ?? 0.26, 0.16, 0.5) });
+  def.build({ m: to, part: (name) => ((def.moves?.[name] && !def.moves[name].shift) || cordParts(def)[name] ? (ch) => to(`${name}/${ch}`) : to), sk: rigid('RightHand'), plain: !!o.plain, hand: clamp(o.hand ?? 1, 0.8, 1.2), body: clamp(o.body ?? o.hand ?? 1, 0.7, 1.25), worn, tall: clamp(o.tall ?? def.tall ?? 0.4, 0.1, 1.5), across: clamp(o.across ?? 0.26, 0.16, 0.5) });
   const mats = new Map<string, MeshStandardMaterial>();
   const mat = (key: string) => {
     const ch = key.slice(key.indexOf('/') + 1);
@@ -170,7 +174,8 @@ export function makeProp(id: PropId, o: PropOptions = {}): Group {
   if (o.mirror) g.userData.mirrored = true;
   const nodes = partNodes(id, g, !!o.mirror, o.tall), cords: Record<string, Mesh[]> = {}, bends = Object.entries(def.moves ?? {}).filter(([, mv]) => mv.shift);
   if (bends.length) g.userData.bends = bends.map(([name]) => name);
-  for (const { channel, part, geometry, material } of propPieces(id, o)) {
+  const pieces = propPieces(id, o);
+  for (const { channel, part, geometry, material } of surfaceKind(o.surface ?? STYLES.inked) === 'faceted' ? facetThing(pieces) : pieces) {
     geometry.deleteAttribute('skinIndex');
     geometry.deleteAttribute('skinWeight');
     if (o.mirror) flip(geometry);

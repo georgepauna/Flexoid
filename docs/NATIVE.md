@@ -116,6 +116,9 @@ In a frame:
 | a real surface | relief and roughness from two pictures the size of the atlas |
 | painted, flat | the ramps of `src/cel.ts`, told by `Person.surface` |
 | glass | blended |
+| flat triangles (`Level::faceted`) | a pipeline of its own, `facet.vert` and `facet.frag`: a triangle is lit once, at its first corner, by the sun, the lamps and all round; a pixel only asks whether the sun gets there, and lays the paint over it (`paint.glsl`: a slope, a crease and one place in the picture of nets and dabs, all told by the triangle's own two numbers) |
+
+A faceted person has the number 1 for all of it (no lines, and none against it), an atlas of 4 × 4 white pixels that nothing reads (in its place, set 2, is the one picture all of them are painted from: `facetPicture()`, 512 × 256 with its smaller sizes, 0.7 MB, sent with the first of them), and corners in the same two streams, 32 bytes; what a triangle is, its first corner says, which is the provoking vertex of Vulkan. The shaders of the look are in a header of their own, `facet_shaders.h`: None of them has a `discard`, and none is to get one: on the Adreno of a handheld its being in the text at all loses the early depth test (measured elsewhere, in a game's own shader for people: 5 to 6 ms for eight of them against 0.9 without); what has holes wants a small shader of its own. `shaders.mjs` leaves a header alone whose GLSL is as it was, for another `glslc` makes other code of it, and the looks that exist are to stay as they are.
 
 **What befalls a surface** is a game's to say: that somebody burns black, drips, turns to stone, is a ghost. It writes a text of GLSL (`glsl/surface.glsl` says which functions are asked for, `test/scorch.glsl` is one with all of them), has the shaders made with it in them into a folder of its own, and gives them to the view:
 
@@ -135,6 +138,7 @@ people.wear(there, &burnt, {.holes = true}, when);                // until it is
 - Who wears nothing is drawn by the same shaders as ever, the same to the byte. Without `surface` no pipeline, buffer or set is made for it; with it, 40 pipelines more are made while the game loads.
 - Whoever is worn for is drawn apart from those of the same build who are not: a draw more for each mesh. A line is one more, being seen through is one more, having holes is one more.
 - **The blocks are uniforms**, as many to a room of 16 KB as go in (`SURFACE_ROOM`), because a card reads those far quicker than a storage buffer. So a block is laid out as `std140` says: a multiple of 16 bytes, at most 16 KB.
+- **A figure of flat triangles** wears the same text: `shaders.mjs --surface` makes its shaders with the others, and a header made before there were any does not compile. The text is asked once a pixel for the colour and for the light it adds, over the triangle's own tone; `rough`, `metal` and `fine` say nothing there, as this look has no gloss.
 - **`few` is for a text with much in it.** The shaders are made twice, the second time with `SURFACE_FEW` defined, and the text leaves out then what it does not call common. Who is worn for with `few` is drawn by that one. On a handheld a large shader costs far more than what it does: it takes so many registers that the card works on fewer points at once.
 - **Holes are made before the painting.** What has them is drawn twice, first only how near it is, holes and all, and then its colours where the depth is the same. A `discard` in the shader that paints would have a phone's card paint all that is hidden as well, even where it is never come to. So `surfaceCut` is asked only where `holes` was said.
 - `view out.png --who Knight,Knight --scorch 2.2 --eaten 0.35` shows it beside one who is untouched; `--sheer 0.8`, `--ring 0.008`, `--held` the rest.
@@ -147,7 +151,7 @@ The hologram (`src/hologram.ts`) and `PaintHold` (`src/paint.ts`) are not there.
 native/build/bin/view out.png --who Knight,anyone/7 --clip Walk --face grin --line 1.1 --quality high --check
 ```
 
-It needs no window. `--props` gives a clip what it was drawn with (`--prefer longbow` something else that does as well), `--take sword,shield` puts one into the right and the left hand, `--lay cup,whip` lays some on the ground. `--check` turns the validation layer on, `--crowd 60` stands so many of them there and has them walk, `--level 2` draws that level however large it is, `--style cartoon`, `--hour 0 --lamp`; the head of `test/view.cpp` has the rest.
+It needs no window. `--props` gives a clip what it was drawn with (`--prefer longbow` something else that does as well), `--take sword,shield` puts one into the right and the left hand, `--lay cup,whip` lays some on the ground. `--check` turns the validation layer on, `--crowd 60` stands so many of them there and has them walk, `--level 2` draws that level however large it is, `--style cartoon`, `--who @mine.json` a configuration out of a file, `--hour 0 --lamp`; the head of `test/view.cpp` has the rest.
 
 ```bash
 native/build/bin/view aim.png --who Hunter --gesture AimCrossbow --props --go 1.4 --slope 20 --aim 0,35 --after 1.7 --eye 3.6,1.4,1.2 --at 0,0.95,0
@@ -210,6 +214,7 @@ Beyond the fingerprints these are compared, with lines both sides make anew each
 | `played` | builds shown again and changed while they walk, other levels, builds made on another thread, each side reading the other's packs | 74 |
 | `world` | scenes: what a figure does in a place (`src/world`), sixty steps a second | 367 |
 | `export` | whole GLB and glTF files, byte for byte | 790 |
+| `facets` | the faceted look: game builds of presets and of people drawn by chance, arms alone, full builds, things and their packs, files, the picture they are painted from and the folds | 116 |
 | `deep` | every garment worn, ragged and torn, in every variant, at both ends of its sliders, on other bodies and under others | 8,519 |
 
 Animals have a check of their own, `npx tsx native/test/animal-clips.ts dog` (or `all`): every breed, pattern, choice and garment, every clip of every breed, and an animal that is painted anew.

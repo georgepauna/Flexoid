@@ -247,6 +247,18 @@ Opt<LoftGrid> Ctx::loft(std::string_view channel, const Tube& tb, const LoftOpts
   double cols = o.cols.value_or(usualCols(tb.name));
   Of<double(double)> dense = rows;
   bool entire = false;
+  // (in the faceted look a wide sleeve falls in folds)
+  const ChannelDef* const made = part ? part->channels.find(channel) : nullptr;
+  const bool soft = facet && (&tb == &t.armL || &tb == &t.armR) && !(made && (made->kind.find("metal") != Str::npos || made->kind.find("plastic") != Str::npos));
+  LoftOpts asked = o;
+  Fn<double(double, double)> hangs;
+  if (soft && o.offset) {
+    const auto at = [off = o.offset](double k, double th, double t) { return off(k, th, t); };
+    bool any = false;
+    for (int i = 0; i < 12 && !any; i++) { const double th = (i * TAU) / 12; any = at(1, th, edgeAt(o.to, th, 1)) > 0.05; }
+    if (any) hangs = [at](double th, double t) { return at(1, th, t); }, cols = max(cols, folds::SLEEVE * folds::COLS);
+    asked.offset = [at](double k, double th, double t) { return folds::sleeve(at(k, th, t), th, k); };
+  }
   if (const Bust* bust = torso ? rig.bust.get() : nullptr) {
     // two forms and a hollow to show: what covers a bust is finer than a torso needs otherwise, with a column down the middle
     // (and finer again over a very full one: its forms turn more sharply into the hollow, and two layers cut by
@@ -271,7 +283,6 @@ Opt<LoftGrid> Ctx::loft(std::string_view channel, const Tube& tb, const LoftOpts
       } else dense = [=](double at) { return r(at) * more * (at > t0 && at < t1 ? 1 : fineness); };
     }
   }
-  LoftOpts asked = o;
   asked.skin = skin;
   asked.cols = entire ? static_cast<int>(max(6.0, round(cols))) : n(cols);
   asked.rows = dense;
@@ -308,6 +319,12 @@ Opt<LoftGrid> Ctx::loft(std::string_view channel, const Tube& tb, const LoftOpts
       own.skin = o.skin;
       grid = fx::loft(sink, tb, laid(floors, tb, own, skin));
     } else grid = fx::loft(sink, tb, cut);
+    if (hangs) {
+      // (as much as it stands off; an edge turned in goes with the last row)
+      const LoftGrid& at = *grid;
+      const int n = int(at.thetas.size());
+      sink.hang(at.base, folds::SLEEVE, true, [&](int v) { const int r = std::min(at.rows - 1, (v - at.base) / at.vc), j = (v - at.base) % at.vc; const double th = at.thetas[j % n]; return V3{folds::across(folds::SLEEVE, th) + (j < n ? 0 : folds::SLEEVE), double(r) / (at.rows - 1), folds::wide(hangs(th, at.t[size_t(r) * n + j % n]))}; });
+    }
     // (a piece shaped by a warp alone has no gap to tell what lies on it by)
     if (part && channel != "ink" && !(o.warp && !o.offset)) {
       if (Opt<Floor> floor = floorOf(tb, sink, cut, *grid)) {

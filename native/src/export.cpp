@@ -4,6 +4,7 @@
 
 #include "anim/fit.h"
 #include "extras.h"
+#include "facet/file.h"
 #include "three/gltf.h"
 
 namespace fx {
@@ -427,6 +428,10 @@ class Dress {
   std::map<std::pair<const Material*, const game::GameData*>, std::shared_ptr<const Material>> materials;
   std::map<const game::GameData*, Pictures> pictures;
   List<const game::GameData*> builds;
+  /** Of a faceted mesh whose triangles have been given corners of their own: its colours, by its geometry, and whether it is a game build's. */
+  struct Plain { std::vector<uint16_t> color; int size; bool baked; };
+  std::unordered_map<const Geometry*, Plain> plain;
+  std::unordered_map<const Material*, std::shared_ptr<Material>> plainly;
 
   /** The arrays a mesh of a game build was made of, and the build they are of. */
   struct Baked { const game::GameArrays* arrays = nullptr; const game::GameData* of = nullptr; bool glass = false; };
@@ -461,6 +466,14 @@ class Dress {
       Floats& at = std::get<Floats>(s->attributes["TEXCOORD_0"].array);
       const double k = (0.0011 / UV_UNIT) * m.material->uvRepeat;
       for (size_t i = 0; i < at.size(); i += 2) if (at[i] >= HAIRS - 4) at[i] = float(std::fmod((at[i] - HAIRS) * k, 64));
+    }
+    if (const auto own = plain.find(&g); own != plain.end()) {
+      s->attributes["COLOR_0"] = {own->second.color, own->second.size, true};
+      if (own->second.baked && !g.skinIndex.empty()) {
+        Bytes sw;
+        for (const float w : g.skinWeight) sw.push_back(uint8_t(round(w * 255.0)));
+        s->attributes["JOINTS_0"] = {Bytes(g.skinIndex.begin(), g.skinIndex.end()), 4, false}, s->attributes["WEIGHTS_0"] = {std::move(sw), 4, true};
+      }
     }
     if (baked) {
       // its colours, and what it hangs on in the bytes it was baked in
@@ -503,10 +516,22 @@ class Dress {
     builds.insert(builds.end(), o.lent.begin(), o.lent.end());
   }
 
+  /** A faceted figure's triangles say what they are to this library's own renderer: in a file each has it on all its corners. For as long as the export lasts, that is the mesh's own geometry. */
+  void part(Mesh& m, Undo& undo) {
+    const Baked baked = bakedOf(m);
+    Opt<facet::ForFile> as = facet::facetForFile(*m.geometry, *m.material, baked.arrays);
+    if (!as) return;
+    std::shared_ptr<Material>& one = plainly[m.material.get()];
+    if (!one || baked.glass) one = as->material;
+    undo.push([&m, geometry = m.geometry, material = m.material] { m.geometry = geometry, m.material = material; });
+    plain[as->geometry.get()] = {std::move(as->color), as->size, baked.arrays != nullptr};
+    m.geometry = as->geometry, m.material = one;
+  }
+
   const gltf::Drawn& of(const Mesh& m) {
     gltf::Drawn& is = drawn[&m];
     if (!is.shape) {
-      const Baked baked = bakedOf(m);
+      const Baked baked = plain.count(m.geometry.get()) ? Baked() : bakedOf(m);
       is.material = material(m, baked);
       is.shape = shape(m, baked.arrays, o.tangents && is.material->normalMap);
     }
@@ -553,6 +578,7 @@ std::vector<uint8_t> exportGLTF(Flexoid& flexoid, const ExportOptions& options) 
   });
 
   Dress dress(flexoid, options);
+  root.traverse([&](Object3D* o) { if (Mesh* m = dynamic_cast<Mesh*>(o); m && m->visible) dress.part(*m, undo); });
   List<Piece> skinned;
   for (const auto& child : root.children) {
     const auto* m = dynamic_cast<const SkinnedMesh*>(child.get());
