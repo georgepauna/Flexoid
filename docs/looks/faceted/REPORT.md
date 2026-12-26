@@ -10,10 +10,26 @@ picture was drawn and looked at, and names the renderer: **three.js** is WebGL i
 
 - `style: 'faceted'` makes any person of the library out of big flat triangles, in TypeScript and in C++, which make the
   same meshes to the last bit. All six people and both close-ups of the references are drawn beside them below.
-- It costs less to draw than today's look: forty people take 197 ms a frame where today's take 317, on this machine's
+- It costs less to draw than today's look: forty people take 189 ms a frame where today's take 309, on this machine's
   processor. What it costs on a graphics card or a handheld nobody has measured.
 - All 932 parts come out in it. Animals do not yet.
 - The looks that exist have not changed (see "Today's looks").
+
+## Ready to be looked at elsewhere
+
+Not said yet: the whole test suite is running over the last changes.
+
+## Notes of the session that watches this branch (on c58f39c), received 2026-12-26
+
+A message could not be sent back from here, so the answer is this.
+
+1. **White and blonde hair at night glow**: right, and changed. Today's look does the same under that lamp, which is strong and near;
+   but this look is to hold by a fire. Seen in Vulkan (`11-vulkan-night.jpg`, now with the old man's head close by) and in three.js.
+2. **The robe is too light and orange, its triangles too large**: both right, and changed. The colour was the robe's, chosen by me, and
+   the light of the place the sheets are drawn in; its hue was the painting's, and it was nearly twice as strong. The size was the
+   look's own; see "Length of the edges".
+3. **Animals**: not begun, as before.
+4. **Measured in software only**: yes.
 
 ## Pictures (`results/`)
 
@@ -24,7 +40,7 @@ picture was drawn and looked at, and names the renderer: **three.js** is WebGL i
 | `04-man-front.jpg`, `05-man-cutting.jpg` | references 3 and 4, by firelight and by day, the sword in mid-cut | three.js |
 | `06-old-man.jpg`, `07-heavy-set-woman.jpg` | references 5 and 6, by day | three.js |
 | `08-face.jpg`, `09-face-to-face.jpg` | the two close-ups | three.js |
-| `10-vulkan-day.jpg`, `11-vulkan-night.jpg` | the four people, by the sun, and at midnight by one lamp | Vulkan |
+| `10-vulkan-day.jpg`, `11-vulkan-night.jpg` | the four people, by the sun, and at midnight by one lamp, with the old man's head close by it | Vulkan |
 | `12-vulkan-faces.jpg` | the woman's face and the man's, close, and the heavy-set woman laughing | Vulkan |
 | `13-vulkan-levels.jpg` | both at levels 0, 1, 2 and 3, all at the size of level 0 | Vulkan |
 | `14-vulkan-moving.jpg` | four moments of a run, three of a stroke with the sword | Vulkan |
@@ -53,7 +69,7 @@ In 02 to 09 the reference is on the left and the library on the right.
 | Faces that move | done | three.js: five expressions. Vulkan: laughter |
 | Wear levels | done | three.js: ragged and torn clothes. Not in Vulkan |
 | Levels 0 to 3 | done; the change from one to the next was looked at side by side, not in a running game | three.js, Vulkan |
-| Sun with its shadow, lamps at night | done | three.js, Vulkan |
+| Sun with its shadow, lamps at night | done. What a triangle gives back of a lamp is held past half of what the picture shows, so white hair is white and does not glow | three.js, Vulkan |
 | A warm fire with a weak cold light against it | done | three.js. In Vulkan only one lamp and the night sky were tried |
 | Glass | done | three.js: visors, a glass bowl, wings. Vulkan: the Fairy's wings |
 | Files (GLB) | done, the same from both languages | three.js: two people out of a file, walking. No file was opened in another program |
@@ -72,38 +88,53 @@ The same configuration in the default look (`inked`) and in this one, as game bu
 | | | Level 0 | Level 1 | Level 2 | Level 3 |
 |---|---|---|---|---|---|
 | Woman in a robe | inked | 89,105 / 55,793 | 7,965 / 6,042 | 4,974 / 4,140 | 2,482 / 2,417 |
-| | faceted | 9,922 / 9,953 | 6,555 / 6,599 | 3,508 / 3,563 | 2,006 / 2,061 |
+| | faceted | 10,078 / 10,113 | 6,618 / 6,660 | 3,452 / 3,507 | 1,890 / 1,950 |
 | Man in leather | inked | 81,139 / 52,513 | 7,981 / 6,278 | 4,982 / 4,325 | 2,481 / 2,411 |
-| | faceted | 12,969 / 13,003 | 7,389 / 7,469 | 4,435 / 4,571 | 2,567 / 2,644 |
+| | faceted | 12,912 / 12,946 | 7,275 / 7,350 | 4,385 / 4,524 | 2,499 / 2,575 |
 | Old man | inked | 97,933 / 62,251 | 7,980 / 6,140 | 4,974 / 4,184 | 2,474 / 2,448 |
-| | faceted | 9,573 / 9,600 | 6,232 / 6,256 | 3,137 / 3,169 | 1,772 / 1,808 |
+| | faceted | 9,612 / 9,641 | 6,177 / 6,206 | 2,924 / 2,954 | 1,568 / 1,604 |
 | Heavy-set woman | inked | 91,911 / 58,560 | 7,983 / 6,139 | 4,979 / 4,171 | 2,474 / 2,361 |
-| | faceted | 11,708 / 11,751 | 7,739 / 7,795 | 3,901 / 3,964 | 2,228 / 2,293 |
+| | faceted | 11,692 / 11,736 | 7,671 / 7,725 | 3,794 / 3,859 | 2,099 / 2,164 |
 | Knight (full armour) | inked | 72,044 / 50,175 | 7,991 / 7,491 | 4,994 / 5,273 | 2,500 / 3,124 |
-| | faceted | 21,834 / 21,910 | 7,225 / 7,339 | 4,394 / 4,562 | 3,399 / 3,573 |
+| | faceted | 21,827 / 21,901 | 7,186 / 7,301 | 4,337 / 4,505 | 3,405 / 3,577 |
 
-So level 0 has a tenth to a third of the triangles, and levels 1 and 2 have 3 to 37 in a hundred fewer. At level 3, the crowd's,
-someone in a robe has fewer, the man in leather a few more, and someone in full armour a third more: with only 2,500 the
+So level 0 has a tenth to a third of the triangles, and levels 1 and 2 have 4 to 41 in a hundred fewer. At level 3, the crowd's,
+someone in a robe or a skirt has fewer, the man in leather as many, and someone in full armour a third more: with only 2,500 the
 knight's helmet was gone, so this look may have 3,500 there. Levels 1 and 2 have today's budgets, 8,000 and 5,000.
 
 An atlas is 2,048, 1,024, 512 and 256 pixels wide at the four levels of today's look, and 4 pixels in this one.
 
 ### Length of the edges
 
-Mean over the surface, on the full build: robe 6.9 cm, the man's coat 6.7, his trousers 7.3, bare skin 6.3, the Knight's plate
-4.6, cape 6.9, hair 2.9, boots 3 to 4, face 2.1. Asked for were 6 to 10 on body and clothes, 2 to 3 on the face.
+On the full build, by surface: half of it lies in triangles with shorter edges than the first number, nine tenths in ones with
+shorter edges than the second (the mean of a triangle's three).
+
+| | Half | Nine tenths |
+|---|---|---|
+| Robe | 6.0 cm | 9.4 cm |
+| Heavy-set woman's skirt | 6.8 | 10.0 |
+| Man's coat | 6.1 | 9.6 |
+| His trousers | 7.0 | 11.2 |
+| Knight's cape | 7.4 | 9.3 |
+| Knight's breastplate and arms | 4.5 | 6.1 |
+| Bare skin of the woman | 7.0 | 10.2 |
+| Hair | 2.8 | 3.9 |
+| Boots | 3.6 | 5.5 |
+
+Asked for were 6 to 10 on body and clothes, 2 to 3 on the face, where the mean is 2.1. Until 2026-12-26 cloth that hangs was drawn
+out along its folds, and a tenth of the robe lay in triangles of 12 cm and more, which the mean of 6.9 given here did not say.
 
 ### Time
 
 Vulkan on the processor (llvmpipe, 4 cores), 1280 × 720, quality `medium`, nothing else running; three runs each of ten
-frames, the middle one. The empty scene, with its sky, ground and finish, takes 61 ms of each.
+frames, the middle one. The empty scene, with its sky, ground and finish, takes 57 ms of each.
 
 | | Inked | Faceted |
 |---|---|---|
-| The woman, whole, level 1 | 94.7 ms | 83.2 ms |
-| Her face filling the picture, level 1 | 92.0 ms | 80.5 ms |
-| 40 Knights (30 in view), level 2 | 316.7 ms | 196.9 ms |
-| 40 Knights (30 in view), level 3 | 229.4 ms | 174.0 ms |
+| The woman, whole, level 1 | 91.4 ms | 79.7 ms |
+| Her face filling the picture, level 1 | 87.2 ms | 78.0 ms |
+| 40 Knights (30 in view), level 2 | 309.4 ms | 189.2 ms |
+| 40 Knights (30 in view), level 3 | 222.1 ms | 171.8 ms |
 
 The woman at level 1 takes 0.7 MB for her meshes and next to nothing for pictures, where today's takes 0.6 MB and 5.3 MB.
 
@@ -121,13 +152,15 @@ The type checker is clean and the whole test suite passes (59 files, 1,096 tests
 
 ## Known weak spots
 
-- **Against the references**: the robe comes out brighter and more orange by the fire; the man's coat has a smooth
+- **Against the references**: the robe's lit side is still somewhat stronger in colour than the painting's; the man's coat has a smooth
   collar that stands, where his folds open, and fewer studs; the heavy-set woman is slimmer than the one painted, and the
   man's stubble is a tone of the skin, not hair.
 - The end of the robe's sash is as long and broad as in the reference. In a run it spreads with the skirt it lies on.
 - The man's coat (`asymcoat`) shows a line of skin above the belt, and a shirt can come through the bib of `smithapron`. Both
   are so in today's look as well; in this one, at levels 2 and 3, the line is a little wider.
-- At level 3, close up, hands are few shards and a buckle floats. It is made for a crowd.
+- At level 3, close up, hands are few shards, a buckle floats, there is a gap at the robe's left shoulder, and slivers of skin can come
+  through cloth. It is made for a crowd.
+- The end of a sleeve lies on the back as a piece of its own, a seam in today's look; running, seen close, its edge stands off a little.
 
 ## Animals and monsters: what they would take
 
