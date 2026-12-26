@@ -384,7 +384,7 @@ At `medium` today's look does not get level 0 however near somebody is, for the 
 
 They are the same as at the commit this branch started from. The fingerprints of props, animals, people by chance and parts,
 and the digest of whole figures, have been compared and not one line differs (3,087 lines). The C++ library was compared with Node area by area
-(`npm run native`): at b6529a9 every area said the same, and at fe4a751 and 33fbc3e those that the changes since can reach (`facets` 116 lines, `props` 552; `door` 3,161 and `parts` 932 at fe4a751). `deep` (every garment in every state, 8,519 lines) was all the same early on 26 December and is being run over 33fbc3e.
+(`npm run native`): at b6529a9 every area said the same, and at fe4a751 and 33fbc3e those that the changes since can reach (`facets` 116 lines, `props` 552; `door` 3,161 and `parts` 932 at fe4a751). `deep` (every garment in every state, 8,519 lines) was run over 33fbc3e to its end: all the same.
 The type checker is clean and the whole test suite passes at 33fbc3e (59 files, 1,110 tests).
 
 ## Known weak spots
