@@ -164,6 +164,9 @@ const ROWS: Record<ClipName, Row[]> = {
   // and with something in the hand
   Attack: armed(1.1, duck),
   Slash: armed(1.1, duck),
+  CutAcross: armed(1.2, duck),
+  CutBack: armed(1.2, duck),
+  CutDown: armed(1.3),
   Stab: armed(1.15), Lunge: armed(1.5), ShieldBash: at(0.8, struck('Stagger'), struck('Knockdown'), guard('Block'), evade('Dodge')),
   SpearThrust: armed(1.9),
   CarryBlade: [], CarryShield: [], CarryStaff: [], CarryGreat: [], CarryCrossbow: [], ShieldGuard: [], SpearGuard: [], ShieldBlock: [], HoldTorch: [], RaiseLantern: [], Umbrella: [], Strum: [],
