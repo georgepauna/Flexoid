@@ -4,11 +4,11 @@
 namespace fx::facet {
 
 /**
- * What is inside a triangle of the faceted look: a slow change of lightness from one side to the other, streaks as of a
- * dry brush, and along one side a thin line, as of a crease in paper. No picture is loaded for it. One number to a
+ * What is inside a triangle of the faceted look: a slow change of lightness from one side to the other, soft blots with
+ * fine short dabs in them, as of a nearly dry brush, and along one side a thin line, as of a crease in paper. No picture is loaded for it. One number to a
  * triangle says how its first side lies, how big it is and how much of the paint shows on what it is made of; the rest
  * is drawn from that where the pixels are, by where they lie on the body as it was modelled. So it belongs to the
- * triangle, goes where the body goes, and has nothing to do with the screen but this: no streak is finer than two
+ * triangle, goes where the body goes, and has nothing to do with the screen but this: the dabs go before they are finer than two
  * pixels, a triangle twenty pixels broad has half of it, and one of less than sixteen none. (Its two halves in GLSL are in native/vulkan/glsl/paint.glsl.)
  */
 

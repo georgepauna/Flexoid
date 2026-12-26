@@ -89,16 +89,23 @@ export function stage(name: StageName, scene: THREE.Scene, key: THREE.Directiona
   }, true));
   const at = (l: THREE.DirectionalLight, x: number, y: number, z: number) => l.position.set(x, y, z).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
   if (fire) {
-    at(key, -3.7, 1.1, 0.5);
-    key.color.set('#ffd2ac');
-    key.intensity = 4.6;
+    at(key, -3.7, 0.7, -0.1);
+    key.color.set('#ffbe8a');
+    key.intensity = 3.6;
+    // (the fire itself, near the ground: it is strongest there and falls off upwards)
+    const coals = new THREE.PointLight('#ff8f3e', 5, 5, 1.7);
+    coals.position.set(-1.45, 0.4, 0.35);
+    coals.castShadow = true;
+    coals.shadow.mapSize.set(1024, 1024);
+    coals.shadow.normalBias = 0.01;
+    turn.add(coals);
     at(rim, 3.6, 2.4, -0.6);
-    rim.color.set('#7d9fe6');
-    rim.intensity = 2.5;
+    rim.color.set('#8ea4cc');
+    rim.intensity = 1.8;
     // (what comes back off the ground and out of the dark)
-    const sky = new THREE.HemisphereLight('#7f90b0', '#5c5048', 0.7);
+    const sky = new THREE.HemisphereLight('#7f90b0', '#6a5646', 0.8);
     scene.add(sky);
-    const fill = new THREE.DirectionalLight('#b4bed4', 0.55);
+    const fill = new THREE.DirectionalLight('#a4b8dc', 0.75);
     at(fill, 1.5, 2.4, 4);
     scene.add(fill);
     scene.environmentIntensity = 0.05;

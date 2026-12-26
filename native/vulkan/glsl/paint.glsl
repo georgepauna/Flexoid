@@ -1,5 +1,5 @@
 // What is inside a triangle of the faceted look, from its one number (native/src/facet/paint.h): a slow change of lightness
-// from one side to the other, streaks as of a dry brush, and along one side a thin line, as of a crease in paper.
+// from one side to the other, soft blots with fine short dabs in them, and along one side a thin line, as of a crease in paper.
 // The numbers and the sums are those of src/facet/paint.ts.
 #ifndef FLEX_FRAGMENT
 layout(location = 4) out vec3 outOn;
@@ -31,15 +31,15 @@ float dry(vec2 p) {
   h = fract(h * (h + 33.33) * 17.17);
   return mix(mix(h.x, h.y, q.x), mix(h.z, h.w, q.x), q.y) - 0.5;
 }
-/** What the light a pixel gives back is multiplied by. No streak is finer than two pixels, a triangle twenty pixels broad has half of it, and one of less than sixteen none. */
+/** What the light a pixel gives back is multiplied by. The dabs go before they are finer than two pixels; a triangle twenty pixels broad has half of it, and one of less than sixteen none. */
 float paint() {
   vec2 q = vec2(dot(inAlong, vec4(inOn, 1.0)), dot(inAcross, vec4(inOn, 1.0)));
   float pixel = max(length(dFdx(q)), length(dFdy(q))), size = inBrush.z, much = inBrush.w * (1.0 - smoothstep(0.036, 0.064, pixel / size));
   if (much <= 0.0) return 1.0;
-  vec2 r = vec2(dot(q, inBrush.xy), dot(q, vec2(-inBrush.y, inBrush.x)) * 0.11);
-  float o = log2(max(0.003, 2.0 * pixel)), broad = exp2(floor(o));
-  float streak = mix(dry(r / broad + 50.0), dry(r / broad * 0.5 + 50.0), fract(o));
+  float broad = max(0.0017, size * 0.025);
+  vec2 r = vec2(dot(q, inBrush.xy), dot(q, vec2(-inBrush.y, inBrush.x))) / broad;
+  float blot = dry(r * vec2(0.21, 0.13) + 50.0), dab = dry(vec2(r.x + 1.5 * blot, r.y * 0.45) + 90.0) * (1.0 + 1.6 * blot) * (1.0 - smoothstep(0.6, 1.3, pixel / broad));
   float line = inSlope.z * (1.0 - smoothstep(0.0, max(0.0022, 1.6 * pixel), q.y));
-  return 1.0 + much * (0.44 * dot(q / size - vec2(0.5, 0.29), inSlope.xy) + 0.9 * streak + 0.7 * line);
+  return 1.0 + much * (0.44 * dot(q / size - vec2(0.5, 0.29), inSlope.xy) + 0.35 * blot + 0.5 * dab + 0.7 * line);
 }
 #endif

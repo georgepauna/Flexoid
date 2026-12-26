@@ -25,11 +25,11 @@ function sound(a: GameArrays, what: string): void {
   const said = new Set<number>(), n = new Vector3(), t = new Triangle(), l = new Vector3(), at = new Map<string, string>(), size = a.color!.length / (a.position.length / 3);
   expect(a.position.every(Number.isFinite), what).toBe(true);
   sides(a).forEach(([x, y, z], i) => {
-    // a triangle says what it is at a corner that says nothing else: a normal between its own and the smooth form's, and a colour
+    // a triangle says what it is at a corner that says nothing else: a normal between its own and the smooth form's, on cloth and leather turned a little by chance (`TILT`), and a colour
     const first = a.index[i * 3];
     expect(said.has(first), `${what}: corner ${first}`).toBe(false);
     said.add(first), t.set(x, y, z).getNormal(l), n.fromArray(a.normal, first * 3);
-    if (t.getArea() > 1e-9) expect(l.dot(n), `${what}: triangle ${i}`).toBeGreaterThan(0.85);
+    if (t.getArea() > 1e-9) expect(l.dot(n), `${what}: triangle ${i}`).toBeGreaterThan(0.8);
     expect(n.length(), what).toBeCloseTo(1, 2);
     expect(a.color![first * size] + a.color![first * size + 1] + a.color![first * size + 2], what).toBeGreaterThan(0);
   });
@@ -121,7 +121,7 @@ describe('the faceted look', () => {
     const plain = (s: string) => s.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '').replace(/\b\d+\.\d+\b/g, (x) => String(Number(x))).replace(/\s+/g, ''), glsl = plain(readFileSync('native/vulkan/glsl/paint.glsl', 'utf8')), body = (s: string, from: string) => s.slice(s.indexOf(from)).split('{').slice(1).join('{');
     expect(glsl).toContain(body(plain(PAINT_FRAGMENT), 'floatdry(').split('floatpaint(')[0].slice(0, -1));
     // (the lines that have a number in them which was chosen by eye)
-    for (const at of ['smoothstep(', '*0.11', 'max(0.003', 'vSlope.xy)+', '1.6*pixel']) expect(glsl, at).toContain(plain(PAINT_FRAGMENT.split('\n').find((l) => plain(l).includes(at))!).replace(/\bv(?=[A-Z])|v(?=Slope|Brush)/g, 'in').replace(/^.*?=/, ''));
+    for (const at of ['smoothstep(', '*0.025', '*0.45', 'vSlope.xy)+', '1.6*pixel']) expect(glsl, at).toContain(plain(PAINT_FRAGMENT.split('\n').find((l) => plain(l).includes(at))!).replace(/\bv(?=[A-Z])|v(?=Slope|Brush)/g, 'in').replace(/^.*?=/, ''));
     // (a `discard` in a shader's text loses the early depth test on some cards, reached or not: nothing here has holes)
     for (const file of ['paint.glsl', 'facet.frag', 'facet.vert']) expect(plain(readFileSync(`native/vulkan/glsl/${file}`, 'utf8')), file).not.toMatch(/discard|demote|gl_FragDepth/);
     expect(MUCH).toEqual([0, 0.5, 0.75, 1]), expect(PAINT_VERTEX).toContain('painted(');
@@ -131,6 +131,8 @@ describe('the faceted look', () => {
     const f = new Flexoid(faceted(LOOK), small), mesh = (n: string) => f.object.getObjectByName(n) as SkinnedMesh;
     const of = (n: string) => { const g = mesh(n).geometry, p = g.getAttribute('position').array, i = g.index!.array; return Array.from({ length: i.length / 3 }, (_, t) => [0, 1, 2].map((k) => new Vector3().fromArray(p, i[t * 3 + k] * 3))); };
     expect(usual(of('top_main'))).toBeGreaterThan(0.05), expect(usual(of('top_main'))).toBeLessThan(0.065), expect(usual(of('top_main'), 0.9)).toBeLessThan(0.085);
+    // (a sash is of many as well, though it is made two columns broad)
+    expect(usual(of('top_sash'))).toBeGreaterThan(0.028), expect(usual(of('top_sash'), 0.9)).toBeLessThan(0.05);
     const head = of('body_head').filter(([a]) => a.z > 0.04);
     expect(usual(head)).toBeGreaterThan(0.012), expect(usual(head)).toBeLessThan(0.03);
     f.object.traverse((o) => {
@@ -148,8 +150,9 @@ describe('the faceted look', () => {
     f.dispose(), made.dispose();
     // the strip a shirt is buttoned by comes a hair through the bib as they are made: in front of the bib nothing of it is left
     const g = new Flexoid(faceted({ frame: 'feminine', build: 'heavy', body: { waist: 1.25, hips: 1.15, belly: 0.06, chest: 1.1 }, parts: { top: 'shirt', bottom: 'briefs', harness: 'smithapron' } }), small), at = (n: string) => { const m = (g.object.getObjectByName(n) as SkinnedMesh).geometry, p = m.getAttribute('position').array, i = m.index!.array; return Array.from({ length: i.length / 3 }, (_, t) => new Triangle(...([0, 1, 2].map((k) => new Vector3().fromArray(p, i[t * 3 + k] * 3)) as [Vector3, Vector3, Vector3]))); };
-    const bib = at('harness_main'), mid = (t: Triangle) => t.getMidpoint(new Vector3());
-    for (const t of at('top_trim')) { const o = mid(t); if (o.z > 0.05 && t.getNormal(new Vector3()).z > 0.5) expect(bib.some((b) => new Ray(new Vector3(o.x, o.y, o.z - 0.03), new Vector3(0, 0, 1)).intersectTriangle(b.a, b.b, b.c, false, new Vector3())?.z! < o.z), `the strip at ${o.y.toFixed(2)}`).toBe(false); }
+    // (its outer face: a strip that ends inside the turned hem has the lining behind it, and is not seen)
+    const ahead = (t: Triangle) => t.getNormal(new Vector3()).z, bib = at('harness_main').filter((t) => ahead(t) > 0), mid = (t: Triangle) => t.getMidpoint(new Vector3());
+    for (const t of at('top_trim')) { const o = mid(t); if (o.z > 0.05 && ahead(t) > 0.5) expect(bib.some((b) => new Ray(new Vector3(o.x, o.y, o.z - 0.03), new Vector3(0, 0, 1)).intersectTriangle(b.a, b.b, b.c, false, new Vector3())?.z! < o.z), `the strip at ${o.y.toFixed(2)}`).toBe(false); }
     g.dispose();
   });
 

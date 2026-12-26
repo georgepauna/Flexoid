@@ -5,24 +5,24 @@ import { chance } from './cut';
 /**
  * A mesh with corners enough to be cut from. `cut` leaves corners that were there and makes none, so cloth drawn in two
  * columns would stay two columns broad: here every edge longer than `most` is parted, not quite in its middle, until none
- * is. `from` says of each new corner which one before it it was made after, for whatever is known by corner.
+ * is. `most` may be said by corner; of an edge the less of its two counts. `from` says of each new corner which one before it it was made after, for whatever is known by corner.
  */
-export function split(g: BufferGeometry, most: number): { geometry: BufferGeometry; from: number[] } {
-  const p = Array.from(g.getAttribute('position').array), old = p.length / 3, ends: number[] = [], share: number[] = [], from: number[] = [];
+export function split(g: BufferGeometry, most: number | number[]): { geometry: BufferGeometry; from: number[] } {
+  const p = Array.from(g.getAttribute('position').array), old = p.length / 3, ends: number[] = [], share: number[] = [], from: number[] = [], each = typeof most === 'number' ? null : [...most];
   let ix = Array.from(g.index!.array);
   const long = (a: number, b: number): number => hyp(p[a * 3] - p[b * 3], p[a * 3 + 1] - p[b * 3 + 1], p[a * 3 + 2] - p[b * 3 + 2]);
   for (let round = 0; round < 12; round++) {
     const made = new Map<number, number>(), n = p.length / 3, out: number[] = [];
     /** The corner an edge is parted at, or -1 where it is short enough. */
     const parted = (a: number, b: number): number => {
-      if (long(a, b) <= most) return -1;
+      if (long(a, b) <= (each ? Math.min(each[a], each[b]) : (most as number))) return -1;
       const key = a < b ? a * n + b : b * n + a, was = made.get(key);
       if (was !== undefined) return was;
       // (the same place from either end, and for two edges that lie on each other, which is a seam)
       const d = p[a * 3] - p[b * 3] || p[a * 3 + 1] - p[b * 3 + 1] || p[a * 3 + 2] - p[b * 3 + 2], [u, v] = d < 0 ? [a, b] : [b, a], at = p.length / 3;
       const k = 0.36 + 0.28 * chance(p[u * 3] + p[v * 3], p[u * 3 + 1] + p[v * 3 + 1], p[u * 3 + 2] + p[v * 3 + 2], 3);
       for (let q = 0; q < 3; q++) p.push(p[u * 3 + q] + (p[v * 3 + q] - p[u * 3 + q]) * k);
-      ends.push(u, v), share.push(k), from.push(u < old ? u : from[u - old]);
+      ends.push(u, v), share.push(k), from.push(u < old ? u : from[u - old]), each?.push(each[u]);
       made.set(key, at);
       return at;
     };

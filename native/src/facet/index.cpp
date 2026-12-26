@@ -40,16 +40,46 @@ struct Stuff {
   double crumple;
   /** How much paint shows on it (`MUCH`). */
   int paint;
+  /** How far each triangle is turned to the light by chance, on what lies in folds and wrinkles. */
+  double tilt;
 };
-constexpr Stuff SKIN{{0.062, 0.02, 0.0205, 0.032}, {0.12, 0.035}, 0, 1}, HAIR{{0.04, 0.034, 0.03, 0.03}, {0.32, 0.05}, 0.004, 3}, LEATHER{{0.056, 0.034, 0.02, 0.036}, {0.42, 0.1}, 0.006, 3},
-  METAL{{0.045, 0.034, 0.018, 0.034}, {0.32, 0.03}, 0, 2}, CLOTH{{0.084, 0.038, 0.022, 0.038}, {0.38, 0.1}, 0.006, 3};
+constexpr Stuff SKIN{{0.062, 0.02, 0.0205, 0.032}, {0.12, 0.035}, 0, 1, 0}, HAIR{{0.04, 0.034, 0.03, 0.03}, {0.32, 0.05}, 0.004, 3, 0}, LEATHER{{0.056, 0.034, 0.02, 0.036}, {0.85, 0.16}, 0.006, 3, 0.18},
+  METAL{{0.045, 0.034, 0.018, 0.034}, {0.32, 0.03}, 0, 2, 0}, CLOTH{{0.084, 0.038, 0.022, 0.038}, {0.62, 0.13}, 0.006, 3, 0.12};
 constexpr std::array<double, 4> BEARD{0.022, 0.0185, 0.022, 0.022}, THING{0.036, 0.036, 0.036, 0.036};
 const Stuff& like(const Str& kind) {
   return kind == "skin" || kind == "eye" ? SKIN : kind == "hair" || kind == "fur" ? HAIR : kind == "metal" || kind == "mail" || kind == "glass" || kind == "plastic" || kind == "glow" ? METAL : kind == "leather" || kind == "rubber" ? LEATHER : CLOTH;
 }
 
 /** How much of the smooth form there is in the way a triangle faces. Neighbours differ gently so, and a fold is light on one side and dark on the other as it was. */
-constexpr double SOFT = 0.8;
+constexpr double SOFT = 0.6;
+
+/** A sash, a hem, a broad belt: how long an edge may be on cloth so broad, for it to be of many triangles as the cloth beside it is. What is narrower still is a strap, and has room for one. */
+double sash(double broad) { return broad < 0.035 ? 1 : max(0.034, 0.5 * broad); }
+/** A grid of a piece: its first corner, how many it has, and how broad it is, across its narrow way and its long one. */
+struct Way { int base, n; double narrow, most; };
+List<Way> grids(const GamePiece& p) {
+  const List<int>& g = p.sink->grids;
+  const Floats& pos = p.geometry->position;
+  List<Way> out;
+  for (size_t k = 0; k < g.size(); k += 3) {
+    const int base = g[k], R = g[k + 1], C = g[k + 2];
+    const auto across = [&](int n, int m, int a, int b) {
+      double wide = 0;
+      for (int r = 0; r < n; r++) {
+        V3 lo{INF, INF, INF}, hi{-INF, -INF, -INF};
+        for (int c = 0; c < m; c++) for (int q = 0; q < 3; q++) {
+          const double x = pos[size_t(base + r * a + c * b) * 3 + q];
+          lo[q] = min(lo[q], x), hi[q] = max(hi[q], x);
+        }
+        wide = max(wide, hyp(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]));
+      }
+      return wide;
+    };
+    const double wide = across(R, C, C, 1), long_ = across(C, R, 1, C);
+    out.push_back({base, R * C, min(wide, long_), max(wide, long_)});
+  }
+  return out;
+}
 
 /** Smooth noise about 0, from -1 to 1, in cells `h` wide. */
 double noise(double x, double y, double z, double h, double n) {
@@ -111,11 +141,11 @@ List<uint8_t> inside(const List<uint32_t>& ix, const Floats& p, const Floats& ed
   return in;
 }
 /** Which way each triangle faces for the light. (What a face shape moves is lit by its flat sides, which are worked out anew as it moves.) */
-Floats waysOf(const Facets& f, const Floats& nor) {
+Floats waysOf(const Facets& f, const Floats& nor, double K, double coarse) {
   const Floats& p = f.pos;
   const List<int>& tri = f.tri;
   Floats out(tri.size());
-  const double soft = f.geometry->morphs.empty() ? SOFT : 0;
+  const double soft = f.geometry->morphs.empty() ? SOFT : 0, tilt = like(f.piece->material->kind).tilt / sqrt(coarse);
   for (size_t t = 0; t < tri.size(); t += 3) {
     const int a = tri[t] * 3, b = tri[t + 1] * 3, c = tri[t + 2] * 3;
     const double ux = double(p[b]) - p[a], uy = double(p[b + 1]) - p[a + 1], uz = double(p[b + 2]) - p[a + 2], vx = double(p[c]) - p[a], vy = double(p[c + 1]) - p[a + 1], vz = double(p[c + 2]) - p[a + 2];
@@ -127,7 +157,10 @@ Floats waysOf(const Facets& f, const Floats& nor) {
     // (where the two faces of a sheet meet, the smooth form goes no one way)
     if (soft != 0 && along > 0.4) for (int q = 0; q < 3; q++) n[q] += soft * m[q];
     const double k = either(hyp(n[0], n[1], n[2]), 1);
-    for (int q = 0; q < 3; q++) out[t + q] = float(n[q] / k);
+    const auto at = [&](int q) { return (double(p[a + q]) + p[b + q] + p[c + q]) / K; };
+    for (int q = 0; q < 3; q++) n[q] = n[q] / k + (tilt != 0 ? tilt * (2 * chance(at(0), at(1), at(2), 11 + q) - 1) : 0);
+    const double e = either(hyp(n[0], n[1], n[2]), 1);
+    for (int q = 0; q < 3; q++) out[t + q] = float(n[q] / e);
   }
   return out;
 }
@@ -293,11 +326,19 @@ List<Facets> facets(const List<const GamePiece*>& pieces, double K, const FacetF
   const int N = int(used.size());
   List<Dense> dense;
   List<char> cloth;
+  List<List<Way>> ways;
   for (const GamePiece* p : used) {
     const Stuff& stuff = like(p->material->kind);
     const bool whole = opts.thing || std::any_of(std::begin(WHOLE), std::end(WHOLE), [&](const char* k) { return startsWith(p->key, k); });
     cloth.push_back(!whole && !p->material->transparent && (&stuff == &CLOTH || &stuff == &LEATHER));
-    dense.push_back(!cloth.back() ? Dense{p->geometry, {}} : split(p->geometry, 0.5 * stuff.edge[AtBody] * K));
+    ways.push_back(grids(*p));
+    if (!cloth.back()) {
+      dense.push_back({p->geometry, {}});
+      continue;
+    }
+    Doubles each(p->geometry->count(), 0.5 * stuff.edge[AtBody] * K);
+    for (const Way& w : ways.back()) std::fill(each.begin() + w.base, each.begin() + w.base + w.n, 0.5 * min(stuff.edge[AtBody], sash(w.narrow / K)) * K);
+    dense.push_back(split(p->geometry, std::move(each)));
   }
   // what is a thing of its own: every grid, with how broad it is across its narrow way
   int pieceId = 1;
@@ -314,24 +355,10 @@ List<Facets> facets(const List<const GamePiece*>& pieces, double K, const FacetF
     Floats& broad = breadth.emplace_back(nv, 1.0f);
     List<int> piece(nv, pieceId++);
     const List<int>& g = p->sink->grids;
-    for (size_t k = 0; k < g.size(); k += 3) {
-      const int id = pieceId++, base = g[k], R = g[k + 1], C = g[k + 2];
-      std::fill(piece.begin() + base, piece.begin() + base + R * C, id);
-      const auto across = [&](int n, int m, int a, int b) {
-        double wide = 0;
-        for (int r = 0; r < n; r++) {
-          V3 lo{INF, INF, INF}, hi{-INF, -INF, -INF};
-          for (int c = 0; c < m; c++) for (int q = 0; q < 3; q++) {
-            const double x = pos[size_t(base + r * a + c * b) * 3 + q];
-            lo[q] = min(lo[q], x), hi[q] = max(hi[q], x);
-          }
-          wide = max(wide, hyp(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]));
-        }
-        return wide;
-      };
-      const double wide = across(R, C, C, 1), long_ = across(C, R, 1, C), narrow = min(wide, long_);
-      std::fill(broad.begin() + base, broad.begin() + base + R * C, float(narrow));
-      if (max(wide, long_) < 0.03 * K) dots.insert(id);
+    for (const auto& [base, n, narrow, most] : ways[i]) {
+      const int id = pieceId++;
+      std::fill(piece.begin() + base, piece.begin() + base + n, id), std::fill(broad.begin() + base, broad.begin() + base + n, float(narrow));
+      if (most < 0.03 * K) dots.insert(id);
       // (a line drawn on something, and what is no bigger than a grain of rice; a ring in an ear is thin, and hangs)
       if (!startsWith(p->key, "ears_") && narrow < (coarse > 1 && p->key != "body_brow" ? 0.0105 * coarse : 0.007) * K) lines.insert(id);
     }
@@ -444,7 +471,7 @@ List<Facets> facets(const List<const GamePiece*>& pieces, double K, const FacetF
       const double b = broad[v] / K;
       // (the legs in a skirt are seen when it swings: they are there, and no finer than that asks for)
       if (skirts && !m.loose[v] && !covered.layers[i][v] && under(m, v)) s *= 1.7;
-      size[v] = float(min(s, max(0.026, 2.6 * b)) * K);
+      size[v] = float(min(min(s, max(0.026, 2.6 * b)), cloth[i] ? sash(b) : 1) * K);
       slim[v] = float(clamp((1.4 * b * K) / (size[v] * coarse), 0.03, 0.22));
       give[v] = float(min((s < 0.03 ? 0.12 : 0.09) * size[v], max(0.0022, 0.17 * b) * K));
     }
@@ -471,7 +498,7 @@ List<Facets> facets(const List<const GamePiece*>& pieces, double K, const FacetF
       idx.insert(idx.end(), {a, b, c}), reg.push_back(region[t / 3]);
     }
     List<uint8_t> even;
-    if (cloth[i]) { even.resize(nv); for (int v = 0; v < nv; v++) even[v] = broad[v] < 0.08 * K ? 0 : 1; }
+    if (cloth[i]) { even.resize(nv); for (int v = 0; v < nv; v++) even[v] = broad[v] < 0.035 * K ? 0 : 1; }
     Pieces done = drawn[i] ? Pieces{idx, reg, pos} : cut({.pos = pos, .idx = idx, .nor = nor, .size = size, .give = give, .pin = pin, .region = reg, .seen = seen, .sums = sums, .parts = 2, .hangs = m.loose, .si = geo.skinIndex, .sw = geo.skinWeight, .slim = slim, .apart = apart, .steps = opts.steps, .even = even});
 
     if (face) {
@@ -527,7 +554,7 @@ List<Facets> facets(const List<const GamePiece*>& pieces, double K, const FacetF
       const int a = tri[t], b = tri[t + 1], c = tri[t + 2];
       const auto mid = [&](int q) { return (double(pos[a * 3 + q]) + pos[b * 3 + q] + pos[c * 3 + q]) / K; };
       const double x = mid(0), y = mid(1), z = mid(2);
-      const double l = 1 + light * (2 * chance(x, y, z, i) - 1), w = warm * (2 * chance(x, y, z, i + 0.5) - 1);
+      const double u = light * (chance(x, y, z, i) - 0.5), l = (1 + u) / (1 - u), w = warm * (2 * chance(x, y, z, i + 0.5) - 1);
       double shade = 0;
       for (const int v : {a, b, c}) shade += sums[v * 2] / either(sums[v * 2 + 1], 1) / 3;
       const double s = (1 - (1 - shade) * 0.6) * l * ROOM;
@@ -568,7 +595,7 @@ List<Facets> facets(const List<const GamePiece*>& pieces, double K, const FacetF
       for (int q = 0; q < 3; q++) f.pos[v * 3 + q] = float(f.pos[v * 3 + q] + facing[i][v * 3 + q] * min(lift[i][v], max(0.007 * K, 0.35 * breadth[i][v])));
     }
   }
-  for (int i = 0; i < N; i++) out[i].faces = waysOf(out[i], *meshes[i].nor);
+  for (int i = 0; i < N; i++) out[i].faces = waysOf(out[i], *meshes[i].nor, K, coarse);
   std::erase_if(out, [](const Facets& f) { return f.tri.empty(); });
   return out;
 }

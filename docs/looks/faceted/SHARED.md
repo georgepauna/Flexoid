@@ -20,11 +20,12 @@ paint over it.
 As this library has them on 2026-12-26, held against the paintings (`scripts/dev/paint-measure.py`: it takes any picture, or a sheet with
 the painting on the left). Colours are light (linear), and a share is a share of the triangle's own colour.
 
-**Tone, one to a triangle**, by chance from where it lies: on cloth up to 38 % lighter or darker, on leather 42, on hair and metal 32, on skin 12; and
-with it, by chance too, its red up to so much stronger and its blue 1.3 times as much weaker, or the other way: cloth and leather 10 %, hair 5, skin 3.5, metal 3. That is more than
+**Tone, one to a triangle**, by chance from where it lies: a colour times (1 + u) / (1 − u), with u by chance between minus and plus 0.31 on cloth (0.53 to 1.9 times as light), 0.43 on leather (0.4 to 2.5), 0.16 on hair and metal, 0.06 on skin; and
+with it, by chance too, its red up to so much stronger and its blue 1.3 times as much weaker, or the other way: leather 16 %, cloth 13, hair 5, skin 3.5, metal 3. That is more than
 the tenth of rule 3, and comes out as the gentle step of the paintings once it is on a dark cloth in a weak light.
 
-**Which way it faces**: its own flat side and 0.8 of the smooth form's normal, added and made one long. With the flat side alone
+**Which way it faces**: its own flat side and 0.6 of the smooth form's normal, added and made one long, and then turned by chance: up to 0.18 along each axis on leather, 0.12 on cloth.
+Twice that much turn was tried and is wrong: by day it helps, and by a low fire one triangle is lit and the next black, like camouflage. The tone does the same work in any light. With the flat side alone
 neighbours in one fold differed by more than the fold does from the next, and the large form of light and shade broke up.
 
 **The paint**, in the pixel's own shader, from a place on the thing as it was modelled (not as it is posed, and never on the screen):
@@ -32,7 +33,8 @@ neighbours in one fold differed by more than the fold does from the next, and th
 | | How much | How |
 |---|---|---|
 | Slope | 44 % from one side to the other, times 0.6 to 1.4 by chance | a straight ramp, in a direction by chance |
-| Streaks | up to 45 % either way, mostly a third of that | smooth noise, nine times as long as it is broad, in another direction by chance; 3 mm broad or 2 pixels, whichever is more |
+| Blots | up to 17 % either way | smooth noise in cells of 8 by 13 mm (4.8 and 7.7 times a dab's), in another direction by chance |
+| Dabs | up to 25 % either way, mostly a third of that; up to 1.8 times that where the blot is light, a fifth of it where it is dark | smooth noise in cells of 1.7 by 3.8 mm in the same direction, shifted sideways by the blot; on a triangle broader than 7 cm in cells of a fortieth of it. They fade out from where a pixel is 0.6 of a cell, and are gone at 1.3 |
 | Crease | 70 %, lighter on 40 of a hundred triangles, darker on 22, none on the rest | along the first side, 2.2 mm or 1.6 pixels broad, fading inwards |
 
 All of that times: 1 on cloth, leather and hair, 0.75 on metal, 0.5 on skin, 0 on eyes; and times 0.42 / (0.21 + √light), for the paintings have more of
@@ -41,5 +43,8 @@ it, as a share, where they are dark. Half of it is left on a triangle 20 pixels 
 **The number of a triangle** is 16 bits: how much (2), how big (5, in steps of 17 % from 4 mm) and how its first side lies (9). What is by
 chance comes from the number itself. A mesh that is one triangle to a corner's normal can say it in the same place as its glow.
 
-What is as big as a building or a field wants its streaks broader by as much as it is looked at from further off; the 3 mm and 2.2 mm
+What is as big as a building or a field has its dabs broader by itself (a fortieth of the triangle); the 1.7 mm and the 2.2 mm
 above are for people. The two pixels and the 20 pixels hold for all.
+
+**Lines are what to avoid.** The first try had streaks nine times as long as broad, from side to side of each triangle and twice as strong: near,
+cloth looked like wood grain, and by a lamp like marquetry. Many short dabs that begin and end inside the triangle, and weak ones, look like paint.

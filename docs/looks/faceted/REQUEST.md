@@ -106,3 +106,11 @@ above, this holds. The owner's words:
    Measured as the spread of lightness in 5 × 5 pixels once a blur of 9 × 9 is taken away, the median over the picture, the paintings have a
    grain of 1.5 to 5.6, and the library's pictures had 0.7 to 1.1.
 4. The numbers for tone and grain go to the other three libraries as well (`SHARED.md`).
+
+Added the same day, after the pictures at eaf2824, by the session that watches this branch:
+
+- "Streaks, like dry paint brushed one way" is to be read as fine and broken: many short, uneven dabs that begin and end inside the triangle, not
+  lines across it, and weak. The slope and the crease carry more of the effect than they do. What is inside a triangle looks like paint and not like lines;
+  the paintings' number for grain is not asked for, since part of it is the tooth of the paper, and no filter is laid over the picture.
+- By day facets of cloth and leather are plainly lighter or darker than their neighbours. Lightness carries the difference.
+- A sash has the cut and the tone of the robe it is on.

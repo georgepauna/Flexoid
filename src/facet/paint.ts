@@ -1,9 +1,9 @@
 /**
- * What is inside a triangle of the faceted look: a slow change of lightness from one side to the other, streaks as of a
- * dry brush, and along one side a thin line, as of a crease in paper. No picture is loaded for it. One number to a
+ * What is inside a triangle of the faceted look: a slow change of lightness from one side to the other, soft blots with
+ * fine short dabs in them, as of a nearly dry brush, and along one side a thin line, as of a crease in paper. No picture is loaded for it. One number to a
  * triangle says how its first side lies, how big it is and how much of the paint shows on what it is made of; the rest
  * is drawn from that where the pixels are, by where they lie on the body as it was modelled. So it belongs to the
- * triangle, goes where the body goes, and has nothing to do with the screen but this: no streak is finer than two
+ * triangle, goes where the body goes, and has nothing to do with the screen but this: the dabs go before they are finer than two
  * pixels, a triangle twenty pixels broad has half of it, and one of less than sixteen none.
  */
 
@@ -42,8 +42,8 @@ void painted( float told, vec3 p, vec3 n ) {
 	vBrush = vec4( cos( r.x * 6.2832 ), sin( r.x * 6.2832 ), size, much < 0.5 ? 0.0 : much < 1.5 ? ${f(MUCH[1])} : much < 2.5 ? ${f(MUCH[2])} : 1.0 );
 	vSlope = vec3( vec2( cos( r.y * 6.2832 ), sin( r.y * 6.2832 ) ) * ( 0.6 + 0.8 * r.z ), r.z < 0.4 ? 1.0 : r.z < 0.62 ? - 1.0 : 0.0 );
 }`;
-/** From one side of a triangle to the other, the streaks and the crease, each as a share of its colour: on a dark one, for on a pale one it is `DARK / (DARK / 2 + root of its light)` of that. */
-export const SLOPE = 0.44, STREAK = 0.9, CREASE = 0.7, DARK = 0.42;
+/** From one side of a triangle to the other, the blots, the dabs in them and the crease, each as a share of its colour: on a dark one, for on a pale one it is `DARK / (DARK / 2 + root of its light)` of that. `DAB`: half as broad as a dab is, in metres. */
+export const SLOPE = 0.44, BLOT = 0.35, STREAK = 0.5, CREASE = 0.7, DARK = 0.42, DAB = 0.0017;
 export const PAINT_FRAGMENT = `
 varying vec3 vOn;
 flat varying vec4 vAlong, vAcross, vBrush;
@@ -60,9 +60,9 @@ float paint( vec3 color ) {
 	float pixel = max( length( dFdx( q ) ), length( dFdy( q ) ) ), size = vBrush.z, much = vBrush.w * ( 1.0 - smoothstep( 0.036, 0.064, pixel / size ) );
 	if ( much <= 0.0 ) return 1.0;
 	much *= ${f(DARK)} / ( ${f(DARK / 2)} + sqrt( dot( color, vec3( 0.2126, 0.7152, 0.0722 ) ) ) );
-	vec2 r = vec2( dot( q, vBrush.xy ), dot( q, vec2( - vBrush.y, vBrush.x ) ) * 0.11 );
-	float o = log2( max( 0.003, 2.0 * pixel ) ), broad = exp2( floor( o ) );
-	float streak = mix( dry( r / broad + 50.0 ), dry( r / broad * 0.5 + 50.0 ), fract( o ) );
+	float broad = max( ${f(DAB)}, size * 0.025 );
+	vec2 r = vec2( dot( q, vBrush.xy ), dot( q, vec2( - vBrush.y, vBrush.x ) ) ) / broad;
+	float blot = dry( r * vec2( 0.21, 0.13 ) + 50.0 ), dab = dry( vec2( r.x + 1.5 * blot, r.y * 0.45 ) + 90.0 ) * ( 1.0 + 1.6 * blot ) * ( 1.0 - smoothstep( 0.6, 1.3, pixel / broad ) );
 	float line = vSlope.z * ( 1.0 - smoothstep( 0.0, max( 0.0022, 1.6 * pixel ), q.y ) );
-	return 1.0 + much * ( ${f(SLOPE)} * dot( q / size - vec2( 0.5, 0.29 ), vSlope.xy ) + ${f(STREAK)} * streak + ${f(CREASE)} * line );
+	return 1.0 + much * ( ${f(SLOPE)} * dot( q / size - vec2( 0.5, 0.29 ), vSlope.xy ) + ${f(BLOT)} * blot + ${f(STREAK)} * dab + ${f(CREASE)} * line );
 }`;
