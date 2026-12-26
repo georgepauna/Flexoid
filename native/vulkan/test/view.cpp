@@ -1,13 +1,18 @@
 // Draws people without a window, writes the picture and says how long it took: what the renderer is looked at with, on a desk
 // and on a phone. `view out.png [--quality medium] [--size 1600x900] [--who Knight,anyone/7]… [--crowd 60] [--levels 1,2,3] [--level 2]
 // [--clip Walk] [--props] [--prefer longbow] [--take sword,shield] [--lay cup,whip] [--face smile] [--after 0.6] [--look x,y,z] [--turn 0.4] [--eye x,y,z --at x,y,z] [--fov 30] [--hour 12] [--lamp] [--plain] [--direct]
-// [--line 1.1] [--outline 2] [--hollows 0.6] [--close 8] [--style cartoon] [--check] [--frames 60] [--card 0]`
+// [--line 1.1] [--outline 2] [--hollows 0.6] [--close 8] [--style cartoon] [--check] [--frames 60] [--card 0]
+// [--gesture FireCrossbow] [--go 1.4] [--slope 20 | --steps 0.18,0.3] [--aim 0,35 | --aim x,y,z] [--watch x,y,z] [--reach R,x,y,z]`
 // `--props` plays the clip with what it was drawn with, `--prefer` with other props that do as well; `--take` puts one into the right hand
 // and one into the left, `--lay` lays some on the ground before them.
 // `--level` draws them at that level, however large they are in the picture. `--direct` leaves out the finish and has the look's colours
 // all the same; `--plain` shows light as three.js does.
 // `--scorch 3` has everybody but the first wear what scorch.glsl does to a surface, so many seconds after it began at their left;
 // `--eaten 0.5` eats holes into them, `--sheer 0.7` has them seen through, `--ring 0.008` lays a line round them, `--held` takes in what they hold and what lies there.
+// `--gesture` lays another clip over the arms. `--go` has them walk or run at so many metres a second, the camera along with them;
+// `--slope` has the ground go up along +Z, `--steps` by a flight of steps so high and so deep (up or down), and their feet go onto it.
+// `--aim` turns what they send off by degrees to the left and up, or at a point; `--watch` turns their heads to one, `--reach` brings a hand to one.
+// Points are metres from where the middle one of them has got to.
 #include "../flex/flex_finish.h"
 #include "../flexoid_view.h"
 #include "scorch.h"
@@ -15,6 +20,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -70,6 +76,15 @@ static VKAPI_ATTR VkBool32 VKAPI_CALL says(VkDebugUtilsMessageSeverityFlagBitsEX
   return VK_FALSE;
 }
 
+/** What a game has for its land: a slope up along +Z (its tangent), or a flight of steps up that way, so high and so deep. */
+struct Land {
+  float steep = 0, rise = 0, deep = 0;
+  /** How high the ground is at a place. */
+  double at(double z) const { return deep > 0 ? rise * std::floor(z / deep) : steep * z; }
+  /** How high somebody is moved who goes over it evenly: over a flight up the line through the middles of its treads. */
+  double along(double z) const { return deep > 0 ? rise * (z / deep - 0.5) : steep * z; }
+};
+
 static std::vector<std::string> parts(const std::string& s, char by = ',', bool all = false) { std::vector<std::string> o; for (size_t a = 0; a <= s.size();) { const size_t e = std::min(s.find(by, a), s.size()); if (e > a || all) o.push_back(s.substr(a, e - a)); a = e + 1; } return o; }
 
 /** The block that scorch.glsl reads. */
@@ -114,6 +129,12 @@ int main(int argc, char** argv) {
   Look look;
   V3 eye, at, to;
   std::vector<std::string> who, prefer, take, lay;
+  std::string gesture;
+  double go = -1;
+  Land land;
+  std::vector<double> aim, watch;
+  std::vector<std::pair<std::string, V3>> reach;
+  const auto numbers = [](const std::string& s) { std::vector<double> o; for (const auto& x : parts(s)) o.push_back(std::atof(x.c_str())); return o; };
   std::vector<double> levels;
   for (int i = 2; i < argc; i++) {
     const std::string k = argv[i];
@@ -155,9 +176,17 @@ int main(int argc, char** argv) {
     else if (k == "--prefer") prefer = parts(v), with = true;
     else if (k == "--take") take = parts(v, ',', true);
     else if (k == "--lay") lay = parts(v);
+    else if (k == "--gesture") gesture = v;
+    else if (k == "--go") go = std::atof(v);
+    else if (k == "--slope") land.steep = std::tan((float)std::atof(v) * 3.14159265f / 180);
+    else if (k == "--steps") std::sscanf(v, "%f,%f", &land.rise, &land.deep);
+    else if (k == "--aim") aim = numbers(v);
+    else if (k == "--watch") watch = numbers(v);
+    else if (k == "--reach") { const auto n = numbers(std::string(v).substr(std::min<size_t>(2, std::strlen(v)))); if (n.size() == 3) reach.push_back({std::string(v, 1), {(float)n[0], (float)n[1], (float)n[2]}}); }
     else if (k == "--levels") { for (const auto& s : parts(v)) levels.push_back(std::atof(s.c_str())); }
     else { std::fprintf(stderr, "what is %s?\n", k.c_str()); return 2; }
   }
+  if ((!aim.empty() && aim.size() < 2) || (!watch.empty() && watch.size() != 3)) { std::fprintf(stderr, "--aim takes two angles or a point, --watch a point\n"); return 2; }
   if (who.empty()) who = {"Knight"};
 
   // ---- a device, as a game would make it
@@ -267,7 +296,7 @@ int main(int argc, char** argv) {
   }
   const Target target = finished ? finish->target() : Target{pass, 0, S};
   // ---- the sky and the ground of this program
-  VkPipelineLayout own = gpu.pipes({stage.layout}, 48, VK_SHADER_STAGE_FRAGMENT_BIT);
+  VkPipelineLayout own = gpu.pipes({stage.layout}, 48, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT);
   const VkBool32 straight[2] = {stage.maps() > 0, target.straight};
   const VkSpecializationMapEntry in[2] = {{0, 0, 4}, {1, 4, 4}};
   const VkSpecializationInfo si{2, in, 8, straight};
@@ -295,6 +324,8 @@ int main(int argc, char** argv) {
         if (!style.empty()) c.insert(1, "\"style\":\"" + style + "\"" + (c == "{}" ? "" : ","));
         flexoid::Making how;
         how.levels = levels, how.clips = {clip};
+        if (!gesture.empty()) how.clips.push_back(gesture);
+        if (go >= 0) for (const std::string& name : *flexoid::gaits()) how.clips.push_back(name);
         auto p = flexoid::make(c, how);
         if (p) made[k] = {who[k], std::move(*p)};
         else std::fprintf(stderr, "%s: %s\n", who[k].c_str(), p.why.c_str());
@@ -312,7 +343,7 @@ int main(int argc, char** argv) {
     std::vector<flexoid::Prop> of;
     const auto add = [&](const std::string& id) { if (std::none_of(of.begin(), of.end(), [&](const flexoid::Prop& p) { return p.id == id; })) of.push_back({.id = id}); };
     for (const auto* l : {&prefer, &take, &lay}) for (const std::string& id : *l) if (!id.empty()) add(id);
-    if (with) for (const flexoid::ClipOf& c : *flexoid::clips()) if (c.name == clip) for (const std::string& id : c.props) add(id);
+    if (with) for (const flexoid::ClipOf& c : *flexoid::clips()) if (c.name == clip || c.name == gesture) for (const std::string& id : c.props) add(id);
     if (!of.empty()) {
       const auto t = Clock::now();
       flexoid::Making how;
@@ -332,6 +363,14 @@ int main(int argc, char** argv) {
     flexoid::View people(gpu, stage, target, options);
     std::printf("pipelines %.0f ms\n", ms(t1));
     struct Stands { flexoid::View::One one; flexoid::Figure figure; V3 at; };
+    const bool uneven = land.steep != 0 || land.deep > 0;
+    // where somebody stands who has come to `at`, along the ground, and how a game moves them on: as fast as their feet go
+    const auto placed = [&](V3 at) { return V3{at.x, uneven ? (float)land.along(at.z) : at.y, at.z}; };
+    const auto step = [&](const flexoid::Figure& f, V3& at) {
+      if (go >= 0) { const float way = (float)(f.going()->speed / 60); at = at + V3{std::sin(turn), 0, std::cos(turn)} * way; }
+      if (uneven) { const V3 p = placed(at); f.place({p.x, p.y, p.z}, turn * 180 / 3.14159265); }
+      f.update(1 / 60.0);
+    };
     std::vector<Stands> all;
     std::vector<flexoid::View::Kind> kinds;
     std::vector<std::vector<uint8_t>> kept;
@@ -354,10 +393,24 @@ int main(int argc, char** argv) {
       if (!played) { std::fprintf(stderr, "%s\n", played.why.c_str()); return 1; }
       for (size_t j = 0; j < take.size() && j < 2; j++) if (take[j].empty()) continue; else if (const auto had = f->take(take[j], j ? "L" : "R"); !had) { std::fprintf(stderr, "%s\n", had.why.c_str()); return 1; }
       if (!face.empty()) f->express(face, 1, true);
-      if (looks) f->lookAt({to.x - where.x, to.y, to.z - where.z});
+      // (a point as somebody sees it who stands at `where` and is turned)
+      const auto own = [&](double x, double y, double z) { x -= where.x, z -= where.z; return std::array<double, 3>{x * std::cos(turn) - z * std::sin(turn), y, x * std::sin(turn) + z * std::cos(turn)}; };
+      if (looks) f->lookAt(own(to.x, to.y, to.z));
+      if (go >= 0) f->go(go);
+      if (!gesture.empty()) {
+        flexoid::Gesturing g;
+        if (with) g.props = true, g.prefer = prefer;
+        if (const auto on = f->gesture(gesture, g); !on) { std::fprintf(stderr, "%s\n", on.why.c_str()); return 1; }
+      }
+      if (uneven) f->ground([&land](double, double z, double) { return land.at(z); });
+      if (aim.size() == 2) f->aim(aim[0], aim[1]);
+      else if (aim.size() > 2) f->aimAt(own(aim[0], aim[1], aim[2]));
+      if (!watch.empty()) f->watch(own(watch[0], watch[1], watch[2]));
+      for (const auto& [hand, p] : reach) if (const auto has = f->reach(hand, own(p.x, p.y, p.z)); !has) { std::fprintf(stderr, "%s\n", has.why.c_str()); return 1; }
       // (as it stands so many seconds on, which is what the picture shows)
-      for (int j = 0; j < (int)(after * 60); j++) f->update(1 / 60.0);
-      all.push_back({people.stand(kinds[i % kinds.size()], stood(where, turn)), std::move(*f), where});
+      V3 now = where;
+      for (int j = 0; j < (int)(after * 60); j++) step(*f, now);
+      all.push_back({people.stand(kinds[i % kinds.size()], stood(placed(now), turn)), std::move(*f), now});
       if (bag) people.props(all.back().one, bag);
       if (wears && (i || n == 1)) {
         const flexoid::Pose now = *all.back().figure.pose();
@@ -376,6 +429,10 @@ int main(int argc, char** argv) {
       if (wears && wear.props) people.wear(one, &scorch, wear);
     }
     if (!looked) { const float wide = std::max(across * 1.1f, high * 1.15f * W / H); at = {0, high * 0.52f, 0}, eye = at + V3{0, high * (crowd ? 0.9f : 0.06f), wide / 2 / std::tan(fov * 3.14159265f / 360) / ((float)W / H) + 0.3f}; }
+    // (the camera has come along with the one in the middle)
+    const size_t middle = std::min<size_t>((size_t)(across - 1) / 2, all.size() - 1);
+    const V3 came = placed(all[middle].at) - V3{((float)middle - (across - 1) / 2.0f) * 1.1f, 0, 0};
+    if (go >= 0 || uneven) eye = eye + came, at = at + came;
     if (level >= 0) {
       const float metre[4] = {520, 230, 95, 45}, now = H / 2.0f / std::tan(fov * 3.14159265f / 360) / length(eye - at);
       q.closer = metre[level] / now, stage.quality(q);
@@ -425,7 +482,7 @@ int main(int argc, char** argv) {
       f.slot = s, f.time = count / 60.0;
       // (one figure alone is held still, so that the picture is the same whatever the card; a crowd goes on, for the time it takes)
       const auto p0 = Clock::now();
-      for (const Stands& x : all) if (crowd) x.figure.update(1 / 60.0), people.pose(x.one, *x.figure.pose());
+      for (Stands& x : all) if (crowd) step(x.figure, x.at), people.move(x.one, stood(placed(x.at), turn)), people.pose(x.one, *x.figure.pose());
       else if (!count) people.pose(x.one, *x.figure.pose());
       const auto c0t = Clock::now();
       stage.begin(cmd, f), people.prepare(cmd);
@@ -445,9 +502,9 @@ int main(int argc, char** argv) {
       const VkDescriptorSet set = stage.set();
       gpu.vk.CmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, own, 0, 1, &set, 0, nullptr);
       const V3 grass = css(0x7c8c50);
-      const float g[4] = {grass.x, grass.y, grass.z, 0}, sk[12] = {top.x, top.y, top.z, 0, low.x, low.y, low.z, 0, under.x, under.y, under.z, 0};
-      gpu.vk.CmdPushConstants(cmd, own, VK_SHADER_STAGE_FRAGMENT_BIT, 0, 16, g), gpu.vk.CmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, groundPipe), gpu.vk.CmdDraw(cmd, 4, 1, 0, 0);
-      gpu.vk.CmdPushConstants(cmd, own, VK_SHADER_STAGE_FRAGMENT_BIT, 0, 48, sk), gpu.vk.CmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, skyPipe), gpu.vk.CmdDraw(cmd, 3, 1, 0, 0);
+      const float g[8] = {grass.x, grass.y, grass.z, 0, land.steep, land.rise, land.deep, across * 0.55f + 0.25f}, sk[12] = {top.x, top.y, top.z, 0, low.x, low.y, low.z, 0, under.x, under.y, under.z, 0};
+      gpu.vk.CmdPushConstants(cmd, own, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, 32, g), gpu.vk.CmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, groundPipe), gpu.vk.CmdDraw(cmd, 4, land.deep > 0 ? 512 : 1, 0, 0);
+      gpu.vk.CmdPushConstants(cmd, own, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, 48, sk), gpu.vk.CmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, skyPipe), gpu.vk.CmdDraw(cmd, 3, 1, 0, 0);
       people.glass(cmd);
       if (finished) {
         finish->end(cmd);
