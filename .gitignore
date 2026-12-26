@@ -5,3 +5,5 @@ dist/
 dist-preview/
 # what npm run native builds
 /native/build*/
+# what npm test and npm run native keep of their last runs
+/.kept/

@@ -5,7 +5,7 @@ import '../src/node';
 import { BONE_NAMES, catalogueText, describeCatalogue, exportGLB, Flexoid, FlexoidConfig, getPart, heldShader, InkRenderer, inkRole, inkRoles, listParts, PaintHold, PRESETS, SLOTS, unAces, validateConfig } from '../src';
 import { MeshBuilder, rigid, sweep } from '../src/core/builder';
 import { check } from './kit';
-import { SHARES } from './wardrobekit';
+import { OTHERS, SHARES, turnOf } from './wardrobekit';
 import { standoff, through } from '../scripts/dev/through';
 
 describe('look', () => {
@@ -720,6 +720,10 @@ describe('catalogue', () => {
   it('has every share of the wardrobe gone through by one file', () => {
     const files = readdirSync('tests').filter((f) => /^wardrobe\d+\.test\.ts$/.test(f)).map((f) => readFileSync(`tests/${f}`, 'utf8')), all = Array.from({ length: SHARES }, (_, i) => i + 1);
     for (const loop of ['everyPart', 'everyPartWorn', 'everyPreset']) expect(files.map((s) => Number(new RegExp(`=> ${loop}\\((\\d+)\\)\\);`).exec(s)?.[1])).sort((a, b) => a - b), loop).toEqual(all);
+  });
+
+  it('has every extreme body tried on by the parts of every slot', () => {
+    for (const slot of SLOTS) expect(new Set(listParts(slot).map((p) => turnOf(slot, p.id) % OTHERS.length)).size, slot).toBe(Math.min(OTHERS.length, listParts(slot).length));
   });
 
   it('builds at low and high detail', () => {

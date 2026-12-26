@@ -17,7 +17,9 @@ function seen(a: Animal): Record<string, unknown> {
 
 /** Two tests for every animal of these groups. That it is the same changed as made so. And all its breeds built, all it wears put on, all its clips gone through, a file written. Coarse: what is looked for shows at any detail. */
 export function eachOf(...groups: AnimalGroup[]): void {
-  const ids = listSpecies().filter((s) => groups.includes(s.group)).map((s) => s.id);
+  each(listSpecies().filter((s) => groups.includes(s.group)).map((s) => s.id));
+}
+export function each(ids: string[]): void {
   it.each(ids)('%s is the same changed as made so', (id) => {
     const { breeds, patterns, colors } = getSpecies(id), was: AnimalConfig = { species: id, breed: Object.keys(breeds)[1], detail: 0.2 }, a = new Animal(was);
     // (another one after it: what is kept of the last one built is not this one's)

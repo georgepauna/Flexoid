@@ -14,7 +14,7 @@ A current Node (developed on 22). The only runtime dependency is `three` (a peer
 |---|---|
 | `npm run dev` | Vite dev server over `demo/`: the page at `/preview.html` (`/` goes there), the contact-sheet page at `/sheet.html` |
 | `npm run typecheck` | `tsc --noEmit` over `src`, `demo`, `scripts`, `tests` |
-| `npm test` | the whole vitest suite (slow, see below) |
+| `npm test` | the whole vitest suite, and of it only what has not passed yet as it is now (see "Tests") |
 | `npm run build` | the library into `dist/` (ES module + type declarations) |
 | `node scripts/animals.cjs out.png --species dog` | a sheet of an animal (`--breeds`, `--clips`, `--wear`); the dev server must run |
 | `npx tsx scripts/dev/animal-check.ts dog` | goes through an animal's build, clips and clothes and says what is wrong (`docs/ANIMALS.md`) |
@@ -206,7 +206,7 @@ npx tsx scripts/dev/fit.ts top 0.5 usual,fem TPose,Run
 
 ## Tests
 
-`tests/*.test.ts` (one file per subject, run side by side), vitest, Node environment (`src/node.ts` supplies the browser bits). Each test has 60 seconds (`vitest.config.ts`). `tests/kit.ts` has what the tests that build characters share: the bodies they are built on (`BODIES`) and what a built character must be (`check`). On Windows `tests/fullspeed.ts` runs beside them: a run without a window counts as background work there and may be kept on the slow cores of a processor that has two kinds, which doubles its time and runs tests out of theirs, so it marks the run as one that is not.
+`tests/*.test.ts` (one file per subject), vitest, Node environment (`src/node.ts` supplies the browser bits). Each test has 60 seconds (`vitest.config.ts`). `tests/kit.ts` has what the tests that build characters share: the bodies they are built on (`BODIES`) and what a built character must be (`check`). On Windows `tests/fullspeed.ts` runs beside them: a run without a window counts as background work there and may be kept on the slow cores of a processor that has two kinds, which doubles its time and runs tests out of theirs, so it marks the run as one that is not.
 
 | Group | Checks |
 |---|---|
@@ -280,13 +280,42 @@ npm run test:touched
 
 runs the tests of the files that differ from the last commit (`-- main` adds everything the branch has changed since it left main; `-- --list` says what it would run and why, and runs nothing). `AREAS` at the top of `scripts/dev/touched.mjs` says which tests are of which source file: a test file, one `describe` of it, or the tests of a `describe` whose names begin a certain way (a change to `src/parts/hats.ts` builds every hat, pristine and worn out, and no other slot). It lists the tests that are *about* a file, not every test that would notice a change to it. A source file it does not name runs everything, as do the files under every character (`Flexoid.ts`, the rig, the builder, the bare body): a new source file gets a line there. A `describe` or a test that `AREAS` names and that is no longer there stops the run and says so; `npm run test:touched -- --check` goes through all of `AREAS` for that, and lists the source files it has no line for, without running a test.
 
-That is the run for a commit. The whole suite is for a merge into main and for a release, and after a change to `AREAS`. It takes **about 6 minutes** on 24 cores (fifty-five files side by side, every core busy; most of it goes into the tests that build every part, every preset and every animal). Run it in the background, read the log and go by the exit code, rather than waiting on it in a terminal with a short timeout, and one run at a time: two at once make each other time out.
+That is the run while writing. Before a merge into main and before a release it is the whole suite:
 
 ```bash
-(npx vitest run > /tmp/vitest.log 2>&1; echo "exit $?" >> /tmp/vitest.log) &
+npm test                       # every test that has not passed yet as things are now
+npm test -- --list             # which would be run, and nothing else
+npm test -- carry =play        # the files with `carry` in their name, and `play` alone
+npm test -- --again            # every test, whatever passed before
+npm test -- --jobs 12          # so many processes at a time
 ```
 
-The files run side by side and the tests of one file one after another, so a run is never shorter than its longest file, and a test wants to be well under its 60 s in a full run: another machine is slower. If a loop outgrows that, deal it out (`it.each`, or the way `tests/wardrobekit.ts` does it) instead of raising the limit.
+It asks every test, but not one twice of the same program (`scripts/test.ts`). esbuild bundles a test file with what it brings of `src/` into one program; a program that is the same to the letter as one that passed gives the same answer, and that is kept in `.kept/tests` (git leaves it out; to delete it costs one long run). For that to spare anything a program must not hold what its tests have no use for:
+
+- **The wardrobe goes by the files of `src/parts`, the animals by the species.** The tests of the hats are a program with no other list of parts in it than the hats (and what those bring themselves), so a new coat has the coats tested. The presets and what is about the whole wardrobe have all of it.
+- **Every test is first asked without the clips and `src/world`**, then what needs more with the clips, then with everything. What was left out is not taken on trust: it throws as soon as anything is asked of it, and a test that came upon it, even one that expected an error, is asked again where it is there. The next run asks it there at once. So a change to a clip runs the tests that use clips.
+- **What a test reads from the disk** (`scripts/test/fs.ts` stands in for `node:fs`) is written down and read again before its answer is taken as kept. The two files that start programs or read in other ways, `native` and `shared`, always run.
+- A new package, another Node or a change to the runner has everything run again.
+
+A file that takes long is dealt out to several processes test by test, eight at a time, and more only while cores idle: somebody else may be at work on the computer. It says at once what fails, with the lines of the sources, and ends with exit code 1. In the background, as ever, go by that:
+
+```bash
+(npm test > /tmp/test.log 2>&1; echo "exit $?" >> /tmp/test.log) &
+```
+
+On a PC with 24 cores (2026-12-26):
+
+| What changed | `npm test` | `npm run native` |
+|---|---|---|
+| nothing | 4 s | 11 s |
+| a number in a clip | 1.6 min (35 of 186 programs) | 2.8 min, 43 s of it the build |
+| one file of garments | 5 min (102 programs: most tests dress somebody, and have the whole wardrobe in them) | |
+| everything anew, eight processes | 9.2 min | 24 min, with other work on the PC |
+| everything anew, on a PC with nothing else to do | 6 min | |
+
+`npx vitest run tests/wear.test.ts` runs a file as it stands, nothing kept and nothing left out; `npx vitest run` all of them.
+
+A test has 60 s and wants to be well under them with others beside it: another machine is slower. If a loop outgrows that, deal it out (`it.each`, or the way `tests/wardrobekit.ts` does it) instead of raising the limit. A file is dealt out by its tests, so what two tests share is built by both: a test should not wait for what another one left behind.
 
 Two more checks that are not in the suite because they are slow or need a package:
 

@@ -40,7 +40,7 @@ function beast(name: string, config: AnimalConfig): string {
 }
 
 /** Each area as jobs, a line or more each, so that shares of it can be made side by side. */
-export const AREAS: Record<string, () => (() => string[])[]> = {
+export const AREAS: Record<string, (want?: (name: string) => boolean) => (() => string[])[]> = {
   // JavaScript's own functions, over numbers from near nothing to a few thousand: where these differ nothing else can agree
   maths: () => {
     // (the numbers themselves by multiplying alone, or they would differ first)
@@ -85,7 +85,7 @@ export const AREAS: Record<string, () => (() => string[])[]> = {
     }),
   ],
   // every part by itself on the usual body, as the full build has it, and the body as the part leaves it
-  parts: () => SLOTS.flatMap((slot) => listParts(slot).map((p) => () => {
+  parts: (want = () => true) => SLOTS.flatMap((slot) => listParts(slot).filter((p) => want(`${slot} ${p.id} `)).map((p) => () => {
     const f = new Flexoid({ parts: { [slot]: p.id } } as FlexoidConfig, { faceResolution: 64 }), of: Record<string, Data[]> = {};
     f.object.traverse((o) => { const m = o as SkinnedMesh; if (m.isSkinnedMesh) (of[m.name.startsWith(`${slot}_`) ? m.name.slice(slot.length + 1) : 'rest'] ??= []).push(m.name, ...geometry(m.geometry)); });
     f.dispose();

@@ -86,7 +86,8 @@ int run(const Str& area, int share, int shares, const Str& match) {
       failed[e.what()].push_back(job.names.empty() ? "?" : job.names[0]);
       bad = 1;
     }
-    std::fflush(stdout);
+    // (nobody listens any more: whoever asked has been stopped)
+    if (std::fflush(stdout)) return 3;
   }
   // (what stops many lines is said once)
   for (const auto& [why, of] : failed) std::fprintf(stderr, "%s\n  stops %d: %s%s\n", why.c_str(), int(of.size()), join(List<Str>(of.begin(), of.begin() + min(4, int(of.size()))), ", ").c_str(), of.size() > 4 ? " ..." : "");

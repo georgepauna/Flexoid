@@ -2680,7 +2680,7 @@ runs the tests of what has changed since the last commit;
 npm test
 ```
 
-runs all of them (about 6 minutes on 24 cores).
+runs those of the whole suite that have not passed yet as things are now (everything anew is 6 to 9 minutes on 24 cores, a changed clip under two).
 
 ```bash
 npm run typecheck

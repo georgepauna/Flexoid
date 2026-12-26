@@ -15,6 +15,8 @@ import * as H from './hats';
 import { fromFront, stand } from './hair';
 import { ball, box, lathe } from '../core/prims';
 import { filed } from './worlds';
+// (its trousers are cut again here, by their name)
+import './historic';
 
 /** A star's first point is turned to stand straight up. */
 const STAR_TURN = -18 * DEG;

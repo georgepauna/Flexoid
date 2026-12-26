@@ -1,5 +1,6 @@
 #include "figure.h"
 
+#include "anim/fit.h"
 #include "cord.h"
 #include "core/face.h"
 #include "core/math.h"
@@ -94,6 +95,8 @@ void Figure::setLevel(int i) {
   refreshThings(nullptr);
   settle(false);
 }
+
+anim::Stance Figure::stance() const { return anim::stanceOf(rig); }
 
 Vec3 Figure::eyePoint(bool world) {
   const Vec3 eye = eyeOf(rig), head = rig.joints[Head];

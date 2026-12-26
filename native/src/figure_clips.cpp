@@ -6,8 +6,6 @@
 
 namespace fx {
 
-anim::Stance Figure::stance() const { return anim::stanceOf(rig); }
-
 void Figure::look(double dt, const AnimationAction* lead) {
   if (!live || !live->on) return;
   ActedClip acted;

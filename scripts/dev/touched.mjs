@@ -10,6 +10,7 @@
 // `docs/DEVELOPMENT.md`, "Tests", says when the whole suite is still due.
 import { execSync, spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const ALL = '*';
 /** Where every part and every preset is gone through, a share of them to a file (`tests/wardrobekit.ts`). */
@@ -44,7 +45,7 @@ const AREAS = [
   [/^native\/test\/flexoid\.ts$|^src\/(hold|figure|carry)\.ts$|^src\/anim\/(weapons|pose|clips|combat)\.ts$/, ['inhand']],
   [/^native\/vulkan\/(flex|glsl|test|shaders)|^native\/vulkan\/flexoid_shaders/, ['shared']],
   // (what the C++ makes is held to Node by `npm run native`, no other test reads that; what is tested is that nothing of src is missing there)
-  [/^native\/(js|vulkan|include|test|CMakeLists|port)|^native\/src\/(test\/|WRITING)|^scripts\/native\.ts$|^scripts\/dev\/(fingerprints|prints|hash)\.ts$|^scripts\/dev\/pow\.mjs$/, []],
+  [/^native\/(js|vulkan|include|test|CMakeLists|port)|^native\/src\/(test\/|WRITING)|^scripts\/(native|programs|test)\.ts$|^scripts\/test\/|^scripts\/dev\/(fingerprints|prints|hash)\.ts$|^scripts\/dev\/pow\.mjs$/, []],
   [/^src\/.*\.ts$|^native\/(src\/|order\.ts)|^tests\/fingerprints\//, ['native']],
   [/^src\/host\.ts$/, ['play', 'game', 'face', 'catalogue: look']],
   [/^src\/(config|presets|random|catalogue)\.ts$/, [...PRESETS, 'worlds', 'limbs: a limb missing: is in the catalogue']],
@@ -86,8 +87,8 @@ const AREAS = [
   [/^src\/anim\/reach\.ts$/, ['animation: a hand taken to a point', 'limits', 'perform: an arm that reaches as an arm does', 'world']],
   [/^src\/anim\/limits\.ts$/, ['limits', 'perform: an arm that reaches as an arm does']],
   [/^src\/locomotion\.ts$/, ['animation: getting about', 'world', 'perform: a flexoid with nothing under it']],
-  // animals: an animal's file is that animal gone through, a file several share is all of them
-  [/^src\/animals\/species\/(\w+)\.ts$/, (m) => ['animals', ...(m[1] === 'index' ? MENAGERIE : MENAGERIE.map((f) => `${f}: each animal: ${m[1]}`))]],
+  // animals (of whichever the change touches: scripts/test.ts has them by their species)
+  [/^src\/animals\/species\/\w+\.ts$/, ['animals', ...MENAGERIE]],
   [/^src\/animals\/(?!species\/)|^scripts\/dev\/animal-faults\.ts$|^tests\/animalkit\.ts$/, ['animals', ...MENAGERIE]],
   // a flexoid in a place
   [/^src\/world\/(perform|shots|solids)\.ts$/, ['perform']],
@@ -178,7 +179,9 @@ if (check) {
 console.log(why.length ? why.join('\n') : 'nothing changed that has a test');
 if (!all && !want.size) process.exit(0);
 const names = [...new Set([...want.values()].flatMap((s) => [...s]))].filter((n, _, a) => !a.some((o) => o !== n && n.startsWith(o)));
-const run = all ? [] : [...[...want.keys()].map((f) => `tests/${f}.test.ts`), '-t', `^(?:${names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`];
+// (scripts/test.ts has the wardrobe by the files of parts and the animals by their species, and runs of those only what has changed)
+const programs = [...new Set([...want.keys()].flatMap((f) => (WARDROBE.includes(f) ? ['parts-', '=presets-all'] : MENAGERIE.includes(f) ? ['animal-'] : [`=${f}`])))];
+const run = all ? [] : [...programs, '-t', `^(?:${names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`];
 console.log(`\n${list ? 'would run' : 'running'} ${all ? 'the whole suite' : `${names.length} group${names.length > 1 ? 's' : ''} of tests in ${[...want.keys()].join(', ')}`}\n`);
 if (list) process.exit(0);
-process.exit(spawnSync(process.execPath, ['node_modules/vitest/vitest.mjs', 'run', ...run], { stdio: 'inherit' }).status ?? 1);
+process.exit(spawnSync(process.execPath, [fileURLToPath(import.meta.resolve('tsx/cli')), 'scripts/test.ts', ...run], { stdio: 'inherit' }).status ?? 1);

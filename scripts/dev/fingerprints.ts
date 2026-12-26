@@ -3,6 +3,7 @@
 //   npx tsx scripts/dev/fingerprints.ts people --check  makes it again and names the lines that are not as in the file
 //   … --jobs 4                                           the work over four processes side by side
 //   … --check --by native/build/bin/prints               made by that program instead, the C++ (scripts/native.ts)
+//   … --match '^top '                                    those whose names match, where an area can say so beforehand (`parts`)
 //   … --into some/folder                                 the files are there, not in tests/fingerprints
 // A line is a thing and, for each array of it, the first 12 hex digits of the SHA-256 of its bytes, little-endian, in
 // the type it has here. Numbers that are in no typed array are hashed as 64-bit floats, words as UTF-8. The head of a
@@ -17,7 +18,8 @@ if (!area) throw new Error(`Which area? ${Object.keys(AREAS).join(', ')}`);
 const t0 = performance.now(), share = after('--share')?.split('/').map(Number), many = Number(after('--jobs') ?? 1), by = after('--by'), into = after('--into') ?? 'tests/fingerprints';
 /** The lines of every `of`-th job from the `nth` on, each after the number of its job. */
 const only = after('--only')?.split(',').map(Number);
-const made = (nth: number, of: number) => AREAS[area]().flatMap((job, i) => (i % of === nth && (!only || only.includes(i)) ? job().map((l) => `${i}\t${l}`) : []));
+const match = after('--match') ? new RegExp(after('--match')!) : null;
+const made = (nth: number, of: number) => AREAS[area](match ? (name) => match.test(name) : undefined).flatMap((job, i) => (i % of === nth && (!only || only.includes(i)) ? job().map((l) => `${i}\t${l}`) : []));
 /** The same made in a process of its own. */
 const child = (nth: number) => new Promise<string[]>((done, fail) => {
   const c = spawn(by ?? process.execPath, by ? [area, String(nth), String(many)] : [...process.execArgv, process.argv[1], area, '--share', `${nth}/${many}`], { stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true });
