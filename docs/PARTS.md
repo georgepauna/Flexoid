@@ -303,7 +303,7 @@ Nothing has to be done for it: the part is drawn as for a real style and cut dow
 - **7 mm across at the least** for what should be seen: a thinner line, a stitch, a cord goes. A stud or a buckle stays as a few triangles.
 - **Forms, not lines.** A fold that is only drawn with the pen is gone (all of the `INK` channel, and of a copy of it in another colour, or named for seams, stitches, pleats or crimps, whatever is under 7 mm thick); one that is in the mesh (`bloom`, a bulge) is a row of planes. A `skirt`, a wide sleeve and a `cloak` fall in folds of their own there (`folds.ts`), whatever `pleats` says, but for the knife pleats of a kilt (`sharp`, more than 12, on less than 60 cm of cloth) and what is `stiff`: a part that hangs cloth in another way says so with `sink.hang`, which wants for each corner how far across the folds it is, how far down, and how much of them shows there.
 - **A blade is one outline given to `cut`, in a channel of kind `metal`** and with no hole in it: then it is ground in long flat sides by itself (`ground` in `src/props/base.ts`). What lies on it, a groove or an etched line, stands off its flat side as it does in the other looks.
-- `c.facet` is there for a part whose form is wrong in it, as `robe` and the bun have it: change how wide or how deep something is, not what it is.
+- `c.facet` is there for a part whose form is wrong in it, as `robe` and the bun have it: change how wide or how deep something is, not what it is. A `band` of cloth is a flat bar there; `woundSash` (`nations.ts`) shows how to wind one, dark where a turn goes in under the next (`sink.tones`), with an end that hangs (`sewn`, its rows level as the skirt's are).
 
 Look at it on a sheet with `"style": "faceted"`.
 

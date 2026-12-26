@@ -228,9 +228,23 @@ describe('the faceted look', () => {
       const slim = seen.map((x) => { const y = x.t.map((p) => p.y), e = Math.max(...y) - Math.min(...y), area = new Triangle(...(x.t as [Vector3, Vector3, Vector3])).getArea(); return { e, w: (2 * area) / Math.max(e, 1e-6), area }; });
       const total = slim.reduce((s, x) => s + x.area, 0);
       expect(slim.filter((x) => x.e > 3 * x.w).reduce((s, x) => s + x.area, 0) / total, id).toBeGreaterThan(0.75);
+      // (each is one tone: no paint on it, and none that glows)
+      expect(Array.from(m.getAttribute('uv').array).every((x) => x === 0), id).toBe(true);
     }
     // (only what is long, thin and of metal: a quill is none, and today's looks have none)
     expect((makeProp('greatsword').getObjectByName('greatsword_blade') as Mesh).geometry.index!.count).toBeLessThan(100);
+  });
+
+  it('winds a sash of small triangles, dark where a turn goes in under the next, with an end that hangs from a knot', () => {
+    const f = new Flexoid(faceted(LOOK), small), m = (f.object.getObjectByName('top_sash') as SkinnedMesh).geometry, all = faces(f.object, 'top_sash'), c = m.getAttribute('color').array, i = m.index!.array;
+    expect(usual(all)).toBeLessThan(0.05);
+    const light = all.map((_, t) => c[i[t * 3 + 2] * 3]).sort((a, b) => a - b), y = all.flat().map((p) => p.y);
+    expect(light[Math.floor(0.95 * light.length)] / light[Math.floor(0.05 * light.length)]).toBeGreaterThan(2.2);
+    // (from the waist to the knee, and on the left, where the knot is)
+    expect(Math.max(...y) - Math.min(...y)).toBeGreaterThan(0.5);
+    const low = all.flat().filter((p) => p.y < Math.min(...y) + 0.3);
+    expect(low.reduce((s, p) => s + p.x, 0) / low.length).toBeGreaterThan(0.03);
+    f.dispose();
   });
 
   it('leaves out the lines drawn on a garment, whatever their colour, and not the eyes or the slits that are as black', () => {

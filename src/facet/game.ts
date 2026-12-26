@@ -76,7 +76,7 @@ export function bakeFacets(pieces: GamePiece[], K: number, who: FacetFace | null
       };
       const flat = moved.length ? faces(null) : f.faces.subarray(t, t + 3), way = f.faces.subarray(t, t + 3), size = glass ? 4 : 3, color = greyed(f.tone[t] * tint.r, f.tone[t + 1] * tint.g, f.tone[t + 2] * tint.b);
       for (let q = 0; q < 3; q++) (o.nor[a * 3 + q] = way[q]), (o.col[a * size + q] = color[q]);
-      const own = told(pos, v[k], v[(k + 1) % 3], v[(k + 2) % 3], way[0], way[1], way[2], f.paint);
+      const own = told(pos, v[k], v[(k + 1) % 3], v[(k + 2) % 3], way[0], way[1], way[2], f.planes?.[t / 3] ? 0 : f.paint);
       (o.uv[a * 2] = f.glow ? f.glow[t / 3] : shaped(pos, v[k], v[(k + 1) % 3], v[(k + 2) % 3], way[0], way[1], way[2], own)), (o.uv[a * 2 + 1] = own);
       if (looks)
         for (let i = 0; i < shapes.length; i++) {

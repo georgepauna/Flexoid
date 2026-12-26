@@ -132,3 +132,10 @@ Added the same day, after the pictures at 178347f, by the same session. Where it
 - **On clothes a triangle is 2 to 3 in a hundred of the near picture's width**, not 6 to 10. Where the mesh can not carry more corners at that cost, a net lies over the large ones in the pixel's shader, and it is
   read from a picture (an uneven net drawn once), never worked out for each pixel.
 - **A blade is a few long flat sides along its length**, one bright, one grey, one dark, with a thin light edge; no bands across it.
+
+Added the same day, after the pictures at b6529a9, by the same session, which finds the robe and the leather coat right and wants them left so:
+
+- The ground under a figure is closed: small triangles in a quiet step, none darker than its neighbours by more than that, lit by the fire.
+- A sash is treated as the robe is: small triangles, darker where it goes in under, a knot or at least a break where it hangs down.
+- A side of a blade is of one tone, and its edge is lighter than its flat.
+- The number of triangles of one person at each level is said beside today's look; a corner's shader is kept plain, and no table of more than a few numbers stands in a shader.

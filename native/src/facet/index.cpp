@@ -730,7 +730,7 @@ Geometry facetGeometry(const Facets& f) {
   g.normal.resize(size_t(n) * 3), g.color8.resize(size_t(n) * 3), g.uv.resize(size_t(n) * 2);
   for (int t = 0; t < n; t += 3) {
     const float* const way = f.faces.data() + t;
-    const double own = told(p, f.tri[t], f.tri[t + 1], f.tri[t + 2], way[0], way[1], way[2], f.paint);
+    const double own = told(p, f.tri[t], f.tri[t + 1], f.tri[t + 2], way[0], way[1], way[2], !f.planes.empty() && f.planes[t / 3] ? 0 : f.paint);
     const float form = f.glow ? (*f.glow)[t / 3] : float(shaped(p, f.tri[t], f.tri[t + 1], f.tri[t + 2], way[0], way[1], way[2], own));
     for (int k = 0; k < 3; k++) {
       g.uv[(t + k) * 2] = form, g.uv[(t + k) * 2 + 1] = float(own);

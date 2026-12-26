@@ -118,7 +118,7 @@ GameData bakeFacets(const List<GamePiece>& pieces, double K, const FacetFace* wh
       const V3 flat = S ? faces(nullptr) : V3{}, way{f.faces[t], f.faces[t + 1], f.faces[t + 2]}, color = greyed(f.tone[t] * tint.r, f.tone[t + 1] * tint.g, f.tone[t + 2] * tint.b);
       const int size = glass ? 4 : 3;
       for (int q = 0; q < 3; q++) o.nor[a * 3 + q] = float(way[q]), o.col[a * size + q] = color[q];
-      const double own = told(pos, v[k], v[(k + 1) % 3], v[(k + 2) % 3], way[0], way[1], way[2], f.paint);
+      const double own = told(pos, v[k], v[(k + 1) % 3], v[(k + 2) % 3], way[0], way[1], way[2], !f.planes.empty() && f.planes[t / 3] ? 0 : f.paint);
       o.uv[a * 2] = f.glow ? (*f.glow)[t / 3] : float(shaped(pos, v[k], v[(k + 1) % 3], v[(k + 2) % 3], way[0], way[1], way[2], own)), o.uv[a * 2 + 1] = float(own);
       if (looks) for (int i = 0; i < S; i++) {
         const Floats *m = moved[i], *h = hues[i];

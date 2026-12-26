@@ -13,7 +13,7 @@ const rnd = (n: number) => ((s) => s - Math.floor(s))(Math.sin(n * 127.1 + 11.3)
 /** A sheet of uneven triangles, `at` giving each corner's place and `hue` each triangle's colour from its middle. */
 function patch(nx: number, ny: number, w: number, h: number, at: (x: number, y: number, r: number) => [number, number, number], hue: (x: number, y: number, r: number) => THREE.Color, lit: boolean): THREE.Mesh {
   const pos: number[] = [], col: number[] = [], P = (i: number, j: number): [number, number] => {
-    const k = i * 131 + j * 17, edge = i === 0 || j === 0 || i === nx || j === ny ? 0 : 0.72;
+    const k = i * 131 + j * 17, edge = i === 0 || j === 0 || i === nx || j === ny ? 0 : 0.5; // (more, and some would be turned over and lit from below)
     return [((i + edge * (rnd(k) - 0.5) + (j & 1 ? 0.5 : 0)) / nx - 0.5) * w, ((j + edge * (rnd(k + 0.5) - 0.5)) / ny - 0.5) * h];
   };
   for (let j = 0; j < ny; j++)
@@ -82,14 +82,15 @@ export function stage(name: StageName, scene: THREE.Scene, key: THREE.Directiona
   // behind it, always square to the camera
   const back = patch(84, 60, 13, 8, (x, y) => [x, y + 2.2, -4.2], (x, y, r) => {
     if (!fire) return mix('#a9bcc4', '#2f6ca6', (y + 2.1) / 2.6 + 0.35 * (r - 0.5)).multiplyScalar(0.72 + 0.16 * r);
-    const glow = Math.exp(-((x + 2.4) ** 2) / 0.7 - ((y + 2.6) ** 2) / 1.5), cold = Math.exp(-((x - 1) ** 2) / 1.5 - ((y - 0.2) ** 2) / 3);
-    return mix('#05070c', '#0a1a33', cold).lerp(new THREE.Color('#c0701f'), Math.min(0.9, glow)).multiplyScalar(0.75 + 0.5 * r);
+    const glow = Math.exp(-((x + 2.4) ** 2) / 0.7 - ((y + 2.6) ** 2) / 1.5), cold = Math.exp(-((x - 0.7) ** 2) / 0.9 - ((y - 0.8) ** 2) / 1.3);
+    return mix('#05070c', '#0d2549', cold).lerp(new THREE.Color('#c0701f'), Math.min(0.9, glow)).multiplyScalar(0.75 + 0.5 * r);
   }, false);
   back.renderOrder = -1;
   turn.add(back);
-  turn.add(patch(76, 76, 9, 9, (x, z, r) => [x, 0.02 * (r - 0.5) - 0.012, z], (x, z, r) => {
-    const near = fire ? Math.exp(-((x + 1.6) ** 2) / 0.9 - ((z - 0.4) ** 2) / 2) : 0;
-    return mix(dark, pale, r).lerp(new THREE.Color('#8a4c14'), 0.8 * near).multiplyScalar(fire ? 0.3 + 2.6 * near : 1);
+  // (all but level by a fire that is hardly higher than it: a slope of a few degrees is black there)
+  turn.add(patch(110, 110, 9, 9, (x, z, r) => [x, (fire ? 0.003 : 0.014) * (r - 0.5) - 0.012, z], (x, z, r) => {
+    const near = fire ? Math.exp(-((x + 1.6) ** 2) / 0.9 - ((z - 0.4) ** 2) / 2) : 0, far = fire ? Math.exp(-Math.max(0, -z) / 1.1) : 1;
+    return mix(dark, pale, 0.2 + 0.6 * r).lerp(new THREE.Color('#8a4c14'), 0.8 * near).multiplyScalar(fire ? (0.3 + 2.6 * near) * far : 1);
   }, true));
   const at = (l: THREE.DirectionalLight, x: number, y: number, z: number) => l.position.set(x, y, z).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
   if (fire) {
