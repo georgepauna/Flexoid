@@ -68,26 +68,42 @@ lands. Measured (`npx tsx scripts/dev/plant.ts [speed] [turn °/s]`): a ball tha
 baked through changes of gait and under 1 cm/s planted; 27 against 2 round a bend at a run. What the legs do while the body
 turns is `npx tsx scripts/dev/turn.ts [speed] [turn °/s] [--trace]`: how far each thigh is turned in its socket and
 each foot on its shin, how much the sole of a foot that is down turns in a frame, and how far the end it stands on
-slides. To look at it, a sheet cell takes `"walk": { "speed": 1.2, "turn": 60, "time": 2.3 }`.
+slides. To look at it, a sheet cell takes `"walk": { "speed": 1.2, "turn": 60, "time": 2.3 }`; `"slope": [20, 0]` in it (degrees up ahead and
+up to its left) lays a slope under the figure, `"steps": [0.18, 0.3]` a flight (metres: rise and run).
 
 Limits that keep it a body: a foot is held no further than `leash` from where the clip has it; the hips are let down
 for a foot left behind by `give` at most, and past that the foot is dragged; a foot the clip is *standing* on that has
 been left more than 11 cm behind (the body turned on the spot, a walk faded into a stand) is picked up and put down
 again, one foot at a time. The ground under each foot comes from `Terrain.ground` (the swinging foot looks ahead of its
-toes, so it clears a riser); the hips ride half-way between the two feet's heights and no higher than both legs reach.
+toes, so it clears a riser); who stands has the hips half-way between the two feet's heights and no higher than both legs
+reach.
 Ground further under the floor the clip stands on than a step goes down (`planter.drop`, 0.45 m at 1.75 m) is no
 ground to a foot: it stays where the clip has it (put down there, both legs went straight down into every gap the
 body was over), and whoever moves the character lets it fall.
-What a foot stands on carries it (`Terrain.motion`). With `planter.stairs` set, a foot that comes down is moved along
-the flight so heel and toes are on one tread (`onTread`), eased over a few frames.
+What a foot stands on carries it (`Terrain.motion`).
 
-It reads only the pose (no baked contact track: a blend of two clips has no track of its own), costs two ground lookups
-and two leg solves a frame, does nothing while both feet are where the clip has them, and `on = false` hands the legs
+**On a slope** the sole is laid to the ground, from three to five heights under it (`slope`: straight to within 1.2 cm and
+no steeper than 0.75, otherwise it is an edge or a stone and the sole stays level), and in the air to the ground it comes
+down on. **On steps** a foot that comes down looks along the way it points, up to 20 cm each way, for the nearest place
+where heel, middle and toes are on one level (`tread`), rather one near the height the hips go by than one two steps off.
+It finds treads by the ground alone; `planter.stairs` need not be set. On both, a body on its way carries its hips at the
+height of the ground it went over of late (0.25 s), as evenly as over a floor, and the legs make up the rest: the knee
+gives for the foot above that, and for the one left behind the **heel comes up** about the ball as far as the leg is short
+(`push`, 40 degrees over what the clip does), the toes staying flat. Past that the foot comes along or is let go. A foot
+that has not got to its place yet has no contact, so `contacts` are what bears weight. The body is to be moved evenly:
+along the slope, along `stairsSlope`, and over a single step in a ramp about a stride long, as a capsule that is smoothed
+goes; a root that jumps a whole step in a frame leaves the feet a few frames behind.
+Measured at 20 degrees up, down, across and at a slant, on a flight of 18 by 30 cm and over single steps of 18 cm, with
+`Idle`, `Walk` and `Run`: what bears weight is within 2 cm of the ground on an ordinary, a small and an old body, and
+within 2.5 on a big heavy one over single steps.
+
+It reads only the pose (no baked contact track: a blend of two clips has no track of its own), costs some five ground
+lookups a foot and two leg solves a frame (a slope or a step a few solves more), does nothing while both feet are where the clip has them, and `on = false` hands the legs
 back. The root is taken to be upright with `position.y` at the floor the clip stands on.
 
 ### Stairs
 
-No clip of their own. The game finds the flight under the body (`near`), gives it to the planter, sets
+No clip of their own. The game finds the flight under the body (`near`), sets
 `Locomotion.stride` to a tread a step (`2 * run / (walk speed * walk duration)`), holds the speed to a brisk walk, and
 puts the root on `stairsSlope` (the line through the noses of the treads) so the body rises evenly while the feet go up
 in steps. Up the flight the trunk leans into it (`leanTrunk`). Down is the same thing the other way.

@@ -284,6 +284,24 @@ void feet(List<Scene>& to) {
     Walk w(body, terrain);
     for (int i = 0; i < 240; i++) w.step(w.go.speedOf("Run")), w.f.object->position.y = terrain.ground(0, w.f.object->position.z, INF), w.end(t);
   });
+  each(to, "planted on a slant and over single steps", [](Tale& t, const Str& body) {
+    const Terrain slant{.ground = [](double x, double z, double) { return 0.3 * x + 0.22 * z; }};
+    Walk a(body, slant);
+    for (int i = 0; i < 200; i++) {
+      a.step(i < 30 ? 0 : a.go.speedOf(i < 120 ? "Walk" : "Run"), 0.3);
+      Vec3& at = a.f.object->position;
+      at.y = slant.ground(at.x, at.z, INF);
+      a.end(t);
+    }
+    const auto high = [](double z) { return (z > 1 ? 0.18 : 0) + (z > 2.4 ? 0.18 : 0) - (z > 3.8 ? 0.18 : 0) - (z > 5.2 ? 0.18 : 0); };
+    Walk b(body, {.ground = [=](double, double z, double) { return high(z); }});
+    for (int i = 0; i < 300; i++) {
+      b.step(b.go.speedOf("Walk"));
+      const double z = b.f.object->position.z;
+      b.f.object->position.y = (high(z - 0.3) + high(z - 0.1) + high(z + 0.1) + high(z + 0.3)) / 4;
+      b.end(t);
+    }
+  });
   each(to, "planted on a belt, stopped, let go and put elsewhere", [](Tale& t, const Str& body) {
     Walk w(body, {.ground = [](double x, double, double) { return x > 0.05 ? 0.06 : 0; }, .motion = [](double, double, double z) { return Vec3(0.1, 0, z > 0.05 ? 0.3 : -0.2); }});
     for (int i = 0; i < 360; i++) {

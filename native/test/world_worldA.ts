@@ -241,6 +241,19 @@ function feet(): Scene[] {
       const terrain: Terrain = { ground: (_x, z) => -0.35 * z }, w = new Walk(body, terrain);
       for (let i = 0; i < 240; i++) w.step(w.go.speedOf('Run')), (w.f.object.position.y = terrain.ground(0, w.f.object.position.z)), w.end(t);
     }),
+    // (up at a slant, walking and running; then steps a stride apart, up and down, that nobody told it of)
+    ...each('planted on a slant and over single steps', (t, body) => {
+      const slant: Terrain = { ground: (x, z) => 0.3 * x + 0.22 * z }, a = new Walk(body, slant);
+      for (let i = 0; i < 200; i++) a.step(i < 30 ? 0 : a.go.speedOf(i < 120 ? 'Walk' : 'Run'), 0.3), (a.f.object.position.y = slant.ground(a.f.object.position.x, a.f.object.position.z)), a.end(t);
+      const high = (z: number) => (z > 1 ? 0.18 : 0) + (z > 2.4 ? 0.18 : 0) - (z > 3.8 ? 0.18 : 0) - (z > 5.2 ? 0.18 : 0);
+      const b = new Walk(body, { ground: (_x, z) => high(z) });
+      for (let i = 0; i < 300; i++) {
+        b.step(b.go.speedOf('Walk'));
+        const z = b.f.object.position.z;
+        b.f.object.position.y = (high(z - 0.3) + high(z - 0.1) + high(z + 0.1) + high(z + 0.3)) / 4;
+        b.end(t);
+      }
+    }),
     ...each('planted on a belt, stopped, let go and put elsewhere', (t, body) => {
       const w = new Walk(body, { ground: (x) => (x > 0.05 ? 0.06 : 0), motion: (_x, _y, z, out) => out.set(0.1, 0, z > 0.05 ? 0.3 : -0.2) });
       for (let i = 0; i < 360; i++) {

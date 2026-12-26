@@ -143,7 +143,7 @@ interface Cell {
    * `speed` from `at` seconds on (0); `jump`: a jump asked for at so many seconds, that high (metres; 0: its gait's own); `top` as `LocomotionOptions`;
    * `heading`: the way it goes, degrees to the left of the way it faces, or each with the second it is asked for; `free`: with no `Planter`.
    */
-  walk?: { speed?: number; turn?: number; time: number; until?: number; from?: number; at?: number; jump?: [at: number, height: number]; top?: 'leaps' | 'sprint'; heading?: number | [at: number, heading: number][]; free?: boolean };
+  walk?: { speed?: number; turn?: number; time: number; until?: number; from?: number; at?: number; jump?: [at: number, height: number]; top?: 'leaps' | 'sprint'; heading?: number | [at: number, heading: number][]; free?: boolean; slope?: [up: number, aside: number]; steps?: [rise: number, run: number] };
 }
 interface Spec {
   cols: number;
@@ -283,12 +283,13 @@ for (const [i, cell] of spec.cells.entries()) {
       }
     }
     if (cell.walk) {
-      const w = cell.walk, go = new Locomotion(f, { top: w.top }), feet = new Planter(f);
+      const w = cell.walk, go = new Locomotion(f, { top: w.top }), slope = (w.slope ?? [0, 0]).map((a) => Math.tan((a * Math.PI) / 180)), land = (x: number, z: number) => (w.steps ? Math.floor(z / w.steps[1]) * w.steps[0] : z * slope[0] + x * slope[1]), line = (x: number, z: number) => (w.steps ? (z / w.steps[1] - 0.5) * w.steps[0] : land(x, z)), feet = new Planter(f, { ground: land });
+      if (w.steps) go.stride = (2 * w.steps[1] * ((w.speed ?? 0) > 2 ? 2 : 1)) / (go.speedOf((w.speed ?? 0) > 2 ? 'Run' : 'Walk') * CLIP_INFO[(w.speed ?? 0) > 2 ? 'Run' : 'Walk'].duration);
       for (let t = 0, asked = false; t < w.time; t += 1 / 60) {
         if (w.jump && !asked && t >= w.jump[0]) (asked = true), go.jump(w.jump[1] || undefined);
         if (w.heading !== undefined) go.heading = typeof w.heading === 'number' ? w.heading : w.heading.filter(([at]) => t >= at).at(-1)![1];
         const speed = go.update(1 / 60, w.from !== undefined && t < (w.at ?? 0) ? w.from : (w.speed ?? 0));
-        f.object.position.y = go.rise;
+        f.object.position.y = go.rise + line(f.object.position.x, f.object.position.z);
         if (t < (w.until ?? Infinity)) f.object.rotation.y += ((w.turn ?? 0) * Math.PI) / 180 / 60;
         f.object.position.x += (Math.sin(f.object.rotation.y + (go.way * Math.PI) / 180) * speed) / 60;
         f.object.position.z += (Math.cos(f.object.rotation.y + (go.way * Math.PI) / 180) * speed) / 60;
@@ -296,7 +297,18 @@ for (const [i, cell] of spec.cells.entries()) {
         feet.on = !go.airborne;
         if (!w.free) feet.update(1 / 60);
       }
+      if (w.steps) {
+        const [rise, run] = w.steps, z = f.object.position.z, y = f.object.position.y - go.rise, i0 = Math.floor(z / run);
+        for (let i = i0 - 5; i <= i0 + 5; i++) {
+          const box = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.6, run), new THREE.MeshStandardMaterial({ color: '#8f99a3', roughness: 1 }));
+          box.position.set(0, i * rise - y - 0.3, (i + 0.5) * run - z);
+          box.receiveShadow = true;
+          ground.visible = false;
+          scene.add(box);
+        }
+      }
       f.object.position.set(0, go.rise, 0);
+      ground.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-slope[1], 1, -slope[0]).normalize());
     }
     if (cell.doll) {
       const doll = new Ragdoll(f), { blow, velocity, after, up } = cell.doll;

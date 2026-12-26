@@ -11,8 +11,10 @@ namespace fx::world {
  * scene where it came down, by its heel while that carries it and by the ball of the foot once the heel is up, and its
  * sole stays turned as it was put while the body turns over it: the thigh turns in its socket, then the ankle the little
  * it does, and only then the foot comes round, on its ball (or on the heel if the toes are up) with the rest of the sole
- * let up, never flat. The ground under each foot is found (`Terrain`) and the foot put on it, on stairs wholly on a
- * tread, and the hips are let down as far as the longer leg needs. A foot the clip has in the air is the clip's again
+ * let up, never flat. The ground under each foot is found (`Terrain`) and the foot put on it: on steps wholly on a tread,
+ * the nearest one a leg reaches, and on a slope with its sole laid to it. Over both the hips go along as evenly as over a
+ * floor, at the height of the ground gone over of late; the knees give for the foot that is above that, and the heel of the
+ * one behind comes up as far as the leg is short. A foot the clip has in the air is the clip's again
  * within a tenth of a second. A clip with no foot down (a swim, a hang) is left as it is.
  *
  *     Planter feet(flexoid, terrain);
@@ -21,7 +23,7 @@ namespace fx::world {
  *     feet.update(dt);
  *
  * The character's root is taken to be upright and its `position.y` the floor the clip stands on. `on = false` hands the
- * legs back. It costs two ground lookups and two leg solves a frame, and nothing while both feet are where the clip has them.
+ * legs back. It costs some five ground lookups a foot and two leg solves a frame, and no solves while both feet are where the clip has them.
  * (The figure is not copied: it has to outlive this. The terrain is.)
  */
 class Planter {
@@ -37,7 +39,7 @@ class Planter {
    * edge), and whoever moves the character lets it fall.
    */
   double drop = 0.45;
-  /** The flight the feet are being put on, if the game knows of one: each foot comes down wholly on a tread. */
+  /** The flight the feet are being put on, if the game knows of one. They need not be told: each foot finds its own tread by the ground. */
   Opt<Stairs> stairs;
   /** The feet that are down, as contacts: for whoever wants to know (dust, sound, what a thing underfoot does). */
   List<Contact> contacts;
@@ -71,6 +73,16 @@ class Planter {
     double twist = 0;
     /** The leg has no more turn to give and the foot is coming round on the point it stands on, the other end of the sole let up: 0 to 1. */
     double spin = 0;
+    /** How the sole is laid over from level: to the slope it stands on, or is coming down on. */
+    Quat tilt;
+    /** Seconds since it came down. */
+    double since = INF;
+    /** Its leg has run out with the sole flat, on ground that is not level: it goes on over the ball. */
+    bool isShort = false;
+    /** On ground that is not the clip's level floor. */
+    bool rough = false;
+    /** Pushed off further than the clip does, the leg being too short for the place it stands on behind the body: the heel up by so much more, radians. */
+    double push = 0;
     /** From the ankle to the point the foot is held by. */
     Vec3 arm;
     /** A foot let up to be put down again nearer the body: seconds left of that, and where it goes. */
@@ -83,6 +95,8 @@ class Planter {
     Vec3 vel;
     /** The clip has begun to swing it forward though the toes still skim the floor: it is not held. */
     bool swing = false;
+    /** Where the clip had the ankle, the same way. */
+    Vec3 ankle;
     /** Which point `was` is of, and whether it is of the frame before (not of a body just put here). */
     Part point = Part::heel;
     bool known = false;
@@ -97,9 +111,13 @@ class Planter {
   /** How far each leg reaches. */
   V2 reach{1, 1};
   double yaw = 0;
+  /** How high the ground is that the hips go by, over the floor of the clip. */
+  double even = 0;
   /** Where the body stood when the feet were last decided. */
   Vec3 stood;
 
+  Opt<V2> tread(const Vec3& at, const Vec3& way, double back, double fore, double floor) const;
+  Quat slope(const Vec3& heel, const Vec3& ball, double y) const;
   Vec3 heel(const Vec3& ankle, const Vec3& ball) const;
 };
 

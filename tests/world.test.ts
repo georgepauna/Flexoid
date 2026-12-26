@@ -200,6 +200,44 @@ describe('a flexoid in the world', () => {
     }
   });
 
+  it('stands, walks and runs on a slope of 20 degrees and over single steps of 18 cm with what bears weight on the ground', () => {
+    const steep = Math.tan((20 * Math.PI) / 180), edges = [3, 4.4, 5.8, 7.2, 8.6];
+    const level = (z: number) => 0.18 * edges.filter((e) => z >= e).length;
+    const lands: Record<string, { ground: (x: number, z: number) => number; body?: (z: number) => number }> = {
+      up: { ground: (_x, z) => z * steep },
+      down: { ground: (_x, z) => -z * steep },
+      across: { ground: (x) => x * steep },
+      slant: { ground: (x, z) => ((x + z) / Math.SQRT2) * steep },
+      // (over an edge the body goes up in a ramp of a stride's length, as whoever moves a capsule smooths it)
+      steps: { ground: (_x, z) => level(z), body: (z) => { let a = 0; for (let k = -10; k <= 10; k++) a += level(z + k * 0.035) / 21; return a; } },
+    };
+    for (const who of [{}, { age: 'elder' }] as const) for (const [land, { ground, body }] of Object.entries(lands)) for (const clip of ['Idle', 'Walk', 'Run'] as const) {
+      const f = new Flexoid(who), go = new Locomotion(f), feet = new Planter(f, { ground }), root = f.object.position, K = f.rig.K, name = `${JSON.stringify(who)} ${land} ${clip}`;
+      root.z = body ? 2 : 0;
+      let bears = 0, low = 0;
+      for (let i = 0; i < 240; i++) {
+        root.z += go.update(DT, clip === 'Idle' ? 0 : go.speedOf(clip)) * DT;
+        root.y = body ? body(root.z) : ground(0, root.z);
+        f.update(DT);
+        feet.update(DT);
+        f.object.updateMatrixWorld(true);
+        if (i < 60) continue;
+        for (const c of feet.contacts) {
+          // (coming down on its heel its ball is still over the ground; who stands has the whole sole on it)
+          if (c.part !== 'ball' && clip !== 'Idle') continue;
+          // the ball stands as high over the ground, straight out of it, as the joint of the toes does over a level floor
+          const ball = at(f, c.bone === 'LeftFoot' ? 'LeftToes' : 'RightToes');
+          const under = body ? ball.y - ground(0, c.at.z) : (ball.y - ground(ball.x, ball.z)) * c.normal!.y;
+          expect(Math.abs(under - f.rig.joints.LeftToes.y * K), `${name}, frame ${i}: the ball on the ground`).toBeLessThan(0.025);
+          bears++;
+        }
+        low = Math.max(low, -feet.sink);
+      }
+      expect(bears, `${name}: feet that bear weight`).toBeGreaterThan(15);
+      expect(low, `${name}: the hips are not let down far`).toBeLessThan(0.3);
+    }
+  });
+
   it('climbs a ladder with every hand and foot on a rung, and steps off at the top', () => {
     const l: Ladder = { kind: 'ladder', base: new Vector3(1, 0, 2), facing: new Vector3(0, 0, 1), top: 2.8, spacing: 0.28, first: 0.28, width: 0.46, over: 1 };
     expect(rungNear(l, 0.9)).toBe(2);
