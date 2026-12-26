@@ -1,9 +1,9 @@
 import '../src/node';
-import { type Mesh, Ray, type SkinnedMesh, Triangle, Vector3 } from 'three';
+import { type Mesh, MeshStandardMaterial, Ray, type SkinnedMesh, Triangle, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { exportGLB, Flexoid, type FlexoidConfig, type GameArrays, type GameData, type GameOptions, makeProp, packGame, PRESETS, PROP_IDS, propPackData, randomConfig, STYLES, unpackGame } from '../src';
 import { chance, cut } from '../src/facet/cut';
-import { greyed, ungreyed } from '../src/facet/light';
+import { facetLit, greyed, ungreyed } from '../src/facet/light';
 
 const faceted = (c: string | FlexoidConfig): FlexoidConfig => ({ ...(typeof c === 'string' ? PRESETS[c] : c), style: 'faceted' });
 const bake = (who: string | FlexoidConfig, how: GameOptions = {}): GameData => Flexoid.gameData(faceted(who), how, undefined, 'all');
@@ -11,10 +11,10 @@ const LOOK: FlexoidConfig = { parts: { hair: 'bun', top: 'crossrobe', bottom: 'b
 const small = { faceResolution: 64 };
 /** The three corners of each triangle, as places. */
 const sides = (a: GameArrays): Vector3[][] => Array.from({ length: a.index.length / 3 }, (_, t) => [0, 1, 2].map((k) => new Vector3().fromArray(a.position, a.index[t * 3 + k] * 3)));
-/** How long the edges of a triangle usually are, for one that a point of the surface is in. */
-function usual(list: Vector3[][]): number {
+/** How long the edges of a triangle usually are, for one that a point of the surface is in; or what so much of the surface stays under. */
+function usual(list: Vector3[][], of = 0.5): number {
   const all = list.map(([a, b, c]) => [(a.distanceTo(b) + b.distanceTo(c) + c.distanceTo(a)) / 3, new Triangle(a, b, c).getArea()]).sort((x, y) => x[0] - y[0]);
-  let left = all.reduce((sum, x) => sum + x[1], 0) / 2;
+  let left = all.reduce((sum, x) => sum + x[1], 0) * of;
   return all.find((x) => (left -= x[1]) <= 0)![0];
 }
 /** What a build of this look has to be, whatever is worn. */
@@ -60,7 +60,7 @@ describe('the faceted look', () => {
   it('draws a person in triangles one sees: 6 to 10 cm on the clothes, 2 to 3 on the face, with no picture, no line and no gloss', () => {
     const f = new Flexoid(faceted(LOOK), small), mesh = (n: string) => f.object.getObjectByName(n) as SkinnedMesh;
     const of = (n: string) => { const g = mesh(n).geometry, p = g.getAttribute('position').array, i = g.index!.array; return Array.from({ length: i.length / 3 }, (_, t) => [0, 1, 2].map((k) => new Vector3().fromArray(p, i[t * 3 + k] * 3))); };
-    expect(usual(of('top_main'))).toBeGreaterThan(0.055), expect(usual(of('top_main'))).toBeLessThan(0.1);
+    expect(usual(of('top_main'))).toBeGreaterThan(0.055), expect(usual(of('top_main'))).toBeLessThan(0.08), expect(usual(of('top_main'), 0.9)).toBeLessThan(0.107);
     const head = of('body_head').filter(([a]) => a.z > 0.04);
     expect(usual(head)).toBeGreaterThan(0.012), expect(usual(head)).toBeLessThan(0.03);
     f.object.traverse((o) => {
@@ -68,6 +68,14 @@ describe('the faceted look', () => {
       if (m) expect([m.map ?? null, m.normalMap ?? null, m.roughness, m.flatShading], o.name).toEqual([null, null, 1, true]);
     });
     f.dispose();
+  });
+
+  it('holds back what lamps give, and not the sun: the place for it in three\'s own shader is there', () => {
+    const s = { vertexShader: '', fragmentShader: '#include <lights_fragment_begin>', uniforms: {} }, at = (what: string) => s.fragmentShader.indexOf(what);
+    (facetLit(new MeshStandardMaterial()).onBeforeCompile as (s: object) => void)(s);
+    expect(at('float much')).toBeGreaterThan(Math.max(at('spotLights[ i ]'), at('pointLights[ i ]'), 0));
+    for (const sun of ['sunLights[ i ]', 'directionalLights[ i ]']) if (at(sun) >= 0) expect(at('float much')).toBeLessThan(at(sun));
+    expect(at('directionalLights[ i ]')).toBeGreaterThan(0);
   });
 
   it('opens its mouth: the lips, which touch when it is closed, are not sewn together', () => {

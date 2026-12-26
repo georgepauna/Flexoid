@@ -19,6 +19,18 @@ export const ungreyed = (r: number, g: number, b: number): [number, number, numb
 };
 
 /**
+ * What is given back of lamps, as paint would: past so much of what the picture can show it grows with this power only.
+ * White hair by a lamp is white then and has its triangles still, and does not shine by itself.
+ */
+export const HELD = 0.5, SLOW = 0.3;
+const float = (x: number) => x.toFixed(3);
+/** three's own sum over the lights, held where the lamps are in it and the sun is not yet. */
+const LAMPS = ShaderChunk.lights_fragment_begin.replace(/#if \( NUM_(SUN|DIR)_LIGHTS > 0 \) && /, (sun) => `#if defined( RE_Direct ) && defined( TONE_MAPPING )
+	{ vec3 back = reflectedLight.directDiffuse; float much = max( back.r, max( back.g, back.b ) ) * toneMappingExposure / ${float(HELD)}; if ( much > 1.0 ) reflectedLight.directDiffuse = back * pow( much, ${float(SLOW - 1)} ); }
+#endif
+${sun}`);
+
+/**
  * How a triangle of the faceted look takes the light: all of it alike. Its normal is one (`flatShading`), and here the
  * place a lamp's light is worked out for is one as well, that of one of its corners; only what throws a shadow on it
  * may cross it. What glows says how much in the first number of `uv`, which has no picture to name a place on.
@@ -39,7 +51,7 @@ export function facetLit<T extends MeshStandardMaterial>(m: T, told = false): T 
       .replace('vViewPosition = - mvPosition.xyz;', `vViewPosition = - mvPosition.xyz;\n\tvFacet = mvPosition.xyz;${glow ? '\n\tvGlow = uv.x;' : ''}`);
     s.fragmentShader = s.fragmentShader
       .replace('varying vec3 vViewPosition;', `varying vec3 vViewPosition;\nflat varying vec3 vFacet;${glow ? '\nflat varying float vGlow;' : ''}`)
-      .replace('#include <lights_fragment_begin>', '#define vViewPosition ( - vFacet )\n#include <lights_fragment_begin>\n#undef vViewPosition');
+      .replace('#include <lights_fragment_begin>', `#define vViewPosition ( - vFacet )\n${LAMPS}\n#undef vViewPosition`);
     if (!told) s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb = mix( diffuseColor.rgb, vec3( dot( diffuseColor.rgb, vec3( ${LIGHT.join(', ')} ) ) ), ${GREY} ) + ${LEAST};`);
     if (glow) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlow * diffuseColor.rgb;');
   };

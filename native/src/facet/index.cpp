@@ -304,8 +304,8 @@ List<Facets> facets(const List<const GamePiece*>& pieces, double K, const FacetF
         const At at = AT()[geo.skinIndex[v * 4 + k]];
         s += geo.skinWeight[v * 4 + k] * edge[p.key == "body_skin" && at == AtHead ? AtBody : at];
       }
-      if (m.loose[v]) tall[v] = 0.5, s *= 0.95;
-      s *= lerp(0.72, 1.3, (noise(x, y, z, 0.09, i) + 1) / 2);
+      if (m.loose[v]) tall[v] = float(0.72);
+      s *= lerp(0.8, 1.2, (noise(x, y, z, 0.09, i) + 1) / 2);
       const double b = broad[v] / K;
       // (the legs in a skirt are seen when it swings: they are there, and no finer than that asks for)
       if (skirts && !m.loose[v] && !covered.layers[i][v] && under(m, v)) s *= 1.7;

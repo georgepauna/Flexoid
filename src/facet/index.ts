@@ -131,8 +131,8 @@ export function facets(pieces: GamePiece[], K: number, who: FacetFace | null = n
       let s = 0;
       // (skin that goes with the head and is no part of a face or an ear is the neck's)
       for (let k = 0; k < 4; k++) s += m.sw![v * 4 + k] * edge[p.key === 'body_skin' && AT[m.si![v * 4 + k]] === At.head ? At.body : AT[m.si![v * 4 + k]]];
-      if (m.loose![v]) (tall[v] = 0.5), (s *= 0.95);
-      s *= lerp(0.72, 1.3, (noise(pos[v * 3] / K, pos[v * 3 + 1] / K, pos[v * 3 + 2] / K, 0.09, i) + 1) / 2);
+      if (m.loose![v]) (tall[v] = 0.72);
+      s *= lerp(0.8, 1.2, (noise(pos[v * 3] / K, pos[v * 3 + 1] / K, pos[v * 3 + 2] / K, 0.09, i) + 1) / 2);
       const b = breadth[i][v] / K;
       // (the legs in a skirt are seen when it swings: they are there, and no finer than that asks for)
       if (skirts && !m.loose![v] && !covered.layers[i][v] && under(m, v)) s *= 1.7;

@@ -30,6 +30,8 @@ vec3 lampsNear(vec3 at, vec3 n, uint which) {
   }
   return sum;
 }
+/** What is given back of lamps, as paint would: past half of what the picture can show it grows ever more slowly (`HELD` in src/facet/light.ts), so that white hair by a lamp is white and has its triangles still, and does not shine by itself. */
+vec3 held(vec3 c) { float l = max(c.r, max(c.g, c.b)) * flex.tone.x / 0.5; return l > 1.0 ? c * pow(l, -0.7) : c; }
 vec3 unfolded(vec2 e) { e = e * 2.0 - 1.0; vec3 n = vec3(e, 1.0 - abs(e.x) - abs(e.y)); if (n.z < 0.0) n.xy = (1.0 - abs(n.yx)) * vec2(n.x >= 0.0 ? 1.0 : -1.0, n.y >= 0.0 ? 1.0 : -1.0); return normalize(n); }
 void main() {
   One o = ones.of[gl_InstanceIndex];
@@ -49,6 +51,6 @@ void main() {
   if (dot(n, normalize(flex.eye.xyz - outAt)) < -0.1) n = -n;
   outNormal = n, c = max(c, vec3(0.0));
   outSun = vec4(c * flex.sun.rgb * (max(dot(n, flex.sunTo.xyz), 0.0) / 3.14159265 * flexClouds(outAt)), inTint.a);
-  outRound = c * (flexSky(n) * o.steps.w + flexSecond(n) + lampsNear(outAt, n, o.more.x) + (o.laid.x + inFacing.z * 65535.0 * o.laid.z));
+  outRound = c * (flexSky(n) * o.steps.w + flexSecond(n) + (o.laid.x + inFacing.z * 65535.0 * o.laid.z)) + held(c * lampsNear(outAt, n, o.more.x));
   gl_Position = flex.clip * vec4(outAt, 1.0);
 }

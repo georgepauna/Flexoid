@@ -76,16 +76,16 @@ export function stage(name: StageName, scene: THREE.Scene, key: THREE.Directiona
   const at = (l: THREE.DirectionalLight, x: number, y: number, z: number) => l.position.set(x, y, z).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
   if (fire) {
     at(key, -3.6, 1.5, 1.15);
-    key.color.set('#ffbf8a');
-    key.intensity = 3.4;
-    at(rim, 3.2, 2.6, -1.6);
-    rim.color.set('#7ea6f2');
-    rim.intensity = 2.4;
+    key.color.set('#ffd2ac');
+    key.intensity = 3.5;
+    at(rim, 3.6, 2.4, -0.6);
+    rim.color.set('#7d9fe6');
+    rim.intensity = 2.5;
     // (what comes back off the ground and out of the dark)
-    const sky = new THREE.HemisphereLight('#7f93b4', '#6e5340', 0.75);
+    const sky = new THREE.HemisphereLight('#7f90b0', '#5c5048', 0.65);
     scene.add(sky);
-    const fill = new THREE.DirectionalLight('#c3cfe6', 1.05);
-    at(fill, 1.1, 2.4, 4);
+    const fill = new THREE.DirectionalLight('#aabbdc', 0.9);
+    at(fill, 1.5, 2.4, 4);
     scene.add(fill);
     scene.environmentIntensity = 0.05;
   } else {
