@@ -46,7 +46,7 @@ const Q = 11;
 const LONGEST = 1.7;
 /** How much of the weight of one end of an edge may hang elsewhere than the other's: 2 is all of it. Cloth that hangs lies in layers,
  *  and those part where a side of one goes straight from one leg to the other and a side of the next does not. */
-const SPREAD = 1.5, HANGS = 0.55;
+const SPREAD = 0.8, HANGS = 0.55;
 /** A triangle turns by no more than this while its corner is moved (a cosine). */
 const TURN = 0.25;
 /** Corners nearer each other than such a share of the length wanted are as good as one. */

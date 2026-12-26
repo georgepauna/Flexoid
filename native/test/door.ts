@@ -88,12 +88,16 @@ else if (two) {
   for (const l of ofProps(things)) say(l);
   // and every prop there is, thinned as for somebody some way off
   for (const l of ofProps(makeProps(props().map(({ id }) => ({ id })), { levels: [2], atlas: 512 }))) say(l);
-  // one with armour, one with a gun at the hip and goggles, one by chance, and one far off without a face
+  // some of flat triangles, and a style there is none of
+  for (const l of ofProps(makeProps([{ id: 'sword' }, { id: 'longbow' }, { id: 'lantern' }], { levels: [0, 2], style: 'faceted' }))) say(l);
+  say(said(() => makeProps([{ id: 'cup' }], { style: 'paper' })));
+  // one with armour, one with a gun at the hip and goggles, one by chance, one far off without a face, and one of flat triangles
   const asked: [string, string, Making][] = [
     ['Knight', preset('Knight'), {}],
     ['armed', '{"parts":{"belt":"gunbelt","glasses":"goggles","hat":"none"},"body":{"height":1.62}}', { levels: [0, 2], clips: ['Walk'], atlas: 512 }],
     ['anyone', anyone(7, { world: 'classical' }), { levels: [3], things: false }],
     ['still', anyone(12), { levels: [2], face: false }],
+    ['facets', '{"style":"faceted","parts":{"belt":"gunbelt"}}', { levels: [0, 3], clips: ['Walk'] }],
   ];
   for (const [name, config, how] of asked) {
     const p = make(config, how), kept = p.kept;

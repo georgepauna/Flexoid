@@ -183,7 +183,7 @@ Beyond the fingerprints these are compared, with lines both sides make anew each
 | `played` | builds shown again and changed while they walk, other levels, builds made on another thread, each side reading the other's packs | 74 |
 | `world` | scenes: what a figure does in a place (`src/world`), sixty steps a second | 360 |
 | `export` | whole GLB and glTF files, byte for byte | 790 |
-| `facets` | the faceted look: game builds of presets and of people drawn by chance, arms alone, full builds, things and their packs, files | FACETS_LINES |
+| `facets` | the faceted look: game builds of presets and of people drawn by chance, arms alone, full builds, things and their packs, files | 109 |
 | `deep` | every garment worn, ragged and torn, in every variant, at both ends of its sliders, on other bodies and under others | 8,519 |
 
 Animals have a check of their own, `npx tsx native/test/animal-clips.ts dog` (or `all`): every breed, pattern, choice and garment, every clip of every breed, and an animal that is painted anew.

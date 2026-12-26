@@ -1236,7 +1236,7 @@ export class Flexoid extends Figure<ClipName> {
   }
   private faceColors() {
     const real = photoOf(this.style.surface), toon = this.toonPaint;
-    return { ...(real ? { real } : {}), ...(toon ? { toon } : {}), ...(this.headGrid?.hairs ? { hairs: true } : {}), skin: this.resolveColor('@skin'), brows: this.resolveColor('@brows'), mouth: this.resolveColor('@mouth') };
+    return { ...(real ? { real } : {}), ...(toon ? { toon } : {}), ...(this.headGrid?.hairs ? { hairs: true } : {}), ...(this.faceted ? { flat: true } : {}), skin: this.resolveColor('@skin'), brows: this.resolveColor('@brows'), mouth: this.resolveColor('@mouth') };
   }
 
   /**

@@ -596,7 +596,7 @@ for (const [i, cell] of spec.cells.entries()) {
     rim.position.set(-3, 2.5, -3);
     scene.add(rim);
     styleScene(f.getStyle(), { renderer, scene, key, rim, ink });
-    if (spec.stage === 'fire' || spec.stage === 'field') {
+    if (spec.stage && spec.stage !== 'forest') {
       ground.visible = false;
       stage(spec.stage, scene, key, rim, cam);
       if (cell.flame) {

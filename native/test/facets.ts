@@ -45,11 +45,16 @@ function meshes(to: Notes, f: Flexoid): void {
   });
 }
 
+/** What a file says after its nodes, whose turns are only the same to some thirteen places (area `export` has those), and its numbers. */
+function told(glb: Uint8Array): [string, Uint8Array] {
+  const n = 20 + new DataView(glb.buffer).getUint32(12, true), json = new TextDecoder().decode(glb.subarray(20, n)).trimEnd();
+  return [json.slice(json.indexOf('"bufferViews"')), glb.subarray(n + 8)];
+}
 const FILES: [string, ExportOptions][] = [['plain', { animations: 'none' }], ['light', { animations: 'none', merge: true, quantize: true, bones: 'used' }]];
 area('facets', (): Job[] => [
   ...WHO.flatMap((who, i) => ([0, 1, 2, 3] as const).filter((lod) => i < 2 || lod === i % 4).map((lod): Job => [`game ${who} ${lod}`, (to) => build(to, game(who, { lod, face: (lod + i) % 3 > 0 }))])),
   ['game arms', (to) => build(to, game('Outlaw', { only: 'arms' }))],
-  ['game few', (to) => build(to, game('Knight', { lod: 1, triangles: 3000, thing: 200, bones: 'few', face: true }))],
+  ['game few', (to) => build(to, game('Knight', { lod: 1, face: true, triangles: 3000, bones: 'few', thing: 200 }))],
   ['game coloured', (to) => { const d = game('Goth', { lod: 2, channels: true }); build(to, d), to.say('tinted', tintGame(d.opaque, Object.fromEntries(Object.keys(d.opaque.channels ?? {}).map((k, i) => [k, ['#aa2211', '#2f6fb0', '#e8e0c0'][i % 3]])))); }],
   ...Array.from({ length: 24 }, (_, i): Job => [`game anyone ${i}`, (to) => build(to, Flexoid.gameData({ ...randomConfig(7000 + i), style: 'faceted' }, { lod: (i % 4) as 0 | 1 | 2 | 3, face: i % 3 === 0 }, undefined, 'all'))]),
   ...WHO.slice(1, 4).map((who): Job => [`body ${who}`, async (to) => {
@@ -62,7 +67,7 @@ area('facets', (): Job[] => [
   ...(['Outlaw', 'Samurai'] as const).flatMap((who) => [undefined, { lod: 1, face: true } as GameOptions].map((how): Job => [`file ${who}${how ? ' game' : ''}`, async (to) => {
     const f = new Flexoid(styled(who), how ? { game: how } : {});
     if (how) f.hold(makeProp('sword', { surface: STYLES.faceted }), 'R');
-    for (const [name, options] of FILES) to.say(name, new Uint8Array((await exportGLTF(f, { ...options, face: !!how })) as ArrayBuffer));
+    for (const [name, options] of FILES) to.say(name, ...told(new Uint8Array((await exportGLTF(f, { ...options, face: !!how })) as ArrayBuffer)));
   }])),
   ...PROP_IDS.filter((_, i) => i % 9 === 0).map((id): Job => [`thing ${id}`, (to) => {
     const log = new Log();

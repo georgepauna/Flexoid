@@ -1011,7 +1011,7 @@ struct Painted {
 List<Painted>& faceCache() { static thread_local PerThread<List<Painted>> mine; return mine(); }
 
 Str faceKey(const HeadGrid& g, const FaceColors& colors) {
-  return g.key + "|" + colors.skin + "|" + colors.brows + "|" + colors.mouth + "|" + text(colors.real) + (colors.hairs ? "h" : "") + (colors.toon != 0 ? "t" + text(colors.toon) : "");
+  return g.key + "|" + colors.skin + "|" + colors.brows + "|" + colors.mouth + "|" + text(colors.real) + (colors.hairs ? "h" : "") + (colors.toon != 0 ? "t" + text(colors.toon) : "") + (colors.flat ? "f" : "");
 }
 /** A face already painted for this head at `size` or finer (`exact`: at `size`), if there is one. */
 Opt<FaceTextures> cachedFace(const HeadGrid& g, const FaceColors& colors, int size, bool exact = false) {
@@ -1045,7 +1045,7 @@ class FacePainter {
   const int rows = g.rows, cols = g.cols;
   const Anchors& row = g.row;
   const R32 X{g.X}, Y{g.Y}, F{g.F}, SA{g.S}, ang{g.ang}, uc{g.uc}, vr{g.vr}, under{g.under}, hole{g.hole};
-  const double stub = face.stubble == "heavy" ? 0.62 : face.stubble == "light" ? 0.34 : 0;
+  const double stub = (face.stubble == "heavy" ? 0.62 : face.stubble == "light" ? 0.34 : 0) * (colors.flat ? 1.5 : 1);
   const Color skin{colors.skin}, brow{colors.brows}, lipC{colors.mouth};
   std::vector<uint8_t> alb;
   Floats hgt;

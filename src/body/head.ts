@@ -1002,6 +1002,8 @@ export interface FaceColors {
   hairs?: boolean;
   /** Painted as a cartoon's: 1 for flat colour with a clean line, 0.5 for a storybook's soft paint. */
   toon?: number;
+  /** Looked at a triangle at a time (the faceted look): a beard's shadow, which is dots, is as dark as a short beard. */
+  flat?: boolean;
   skin: string;
   brows: string;
   mouth: string;
@@ -1043,7 +1045,7 @@ function warmUp(p: { rows(y0: number, y1: number): void }, size: number): void {
   for (let y = 5; y < size; y += 24) p.rows(y, y + 1);
 }
 
-const faceKey = (g: HeadGrid, colors: FaceColors) => `${g.key}|${colors.skin}|${colors.brows}|${colors.mouth}|${colors.real ?? 0}${colors.hairs ? 'h' : ''}${colors.toon ? 't' + colors.toon : ''}`;
+const faceKey = (g: HeadGrid, colors: FaceColors) => `${g.key}|${colors.skin}|${colors.brows}|${colors.mouth}|${colors.real ?? 0}${colors.hairs ? 'h' : ''}${colors.toon ? 't' + colors.toon : ''}${colors.flat ? 'f' : ''}`;
 /** A face already painted for this head at `size` or finer (`exact`: at `size`), if there is one. */
 function cachedFace(g: HeadGrid, colors: FaceColors, size: number, exact = false): FaceTextures | null {
   const key = faceKey(g, colors);
@@ -1084,7 +1086,7 @@ function facePainter(g: HeadGrid, colors: FaceColors, face: FaceOptions, size: n
   const key = faceKey(g, colors);
   const S = size, SH = size;
   const { rows, cols, X, Y, F, S: SA, ang, row } = g;
-  const stub = face.stubble === 'heavy' ? 0.62 : face.stubble === 'light' ? 0.34 : 0;
+  const stub = (face.stubble === 'heavy' ? 0.62 : face.stubble === 'light' ? 0.34 : 0) * (colors.flat ? 1.5 : 1);
   const skin = new Color(colors.skin);
   const brow = new Color(colors.brows);
   const lipC = new Color(colors.mouth);

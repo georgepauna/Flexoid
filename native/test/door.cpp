@@ -120,17 +120,23 @@ int main(int argc, char** argv) {
   auto shelf = makeProps(every, {.levels = {2}, .atlas = 512});
   if (!shelf) return std::printf("refused: %s\n", shelf.why.c_str()), 1;
   show(*shelf);
+  auto flat = makeProps({{.id = "sword"}, {.id = "longbow"}, {.id = "lantern"}}, {.levels = {0, 2}, .style = "faceted"});
+  if (!flat) return std::printf("refused: %s\n", flat.why.c_str()), 1;
+  show(*flat);
+  std::printf("refused: %s\n", makeProps({{.id = "cup"}}, {.style = "paper"}).why.c_str());
   Chance classical;
   classical.world = "classical";
-  Making plain, armed, far, still;
+  Making plain, armed, far, still, facets;
   armed.levels = {0, 2}, armed.clips = {"Walk"}, armed.atlas = 512;
   far.levels = {3}, far.things = false;
   still.levels = {2}, still.face = false;
+  facets.levels = {0, 3}, facets.clips = {"Walk"};
   const struct { const char* name; std::string config; Making how; } asked[] = {
       {"Knight", *preset("Knight"), plain},
       {"armed", "{\"parts\":{\"belt\":\"gunbelt\",\"glasses\":\"goggles\",\"hat\":\"none\"},\"body\":{\"height\":1.62}}", armed},
       {"anyone", *anyone(7, classical), far},
       {"still", *anyone(12), still},
+      {"facets", "{\"style\":\"faceted\",\"parts\":{\"belt\":\"gunbelt\"}}", facets},
   };
   for (const auto& a : asked) {
     // (made on a thread of its own, as a game does it, and moved on this one)

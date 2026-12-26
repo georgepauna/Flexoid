@@ -33,6 +33,6 @@ export function facetForFile(geometry: BufferGeometry, material: Material): { ge
   g.morphTargetsRelative = geometry.morphTargetsRelative;
   g.setIndex(new BufferAttribute(n > 65535 ? Uint32Array.from({ length: n }, (_, i) => i) : Uint16Array.from({ length: n }, (_, i) => i), 1));
   const plain = new MeshStandardMaterial({ name: from.name, vertexColors: true, roughness: 1, metalness: 0, side: from.side ?? DoubleSide, transparent: from.transparent, opacity: how === 'told' ? 1 : from.opacity, depthWrite: from.depthWrite });
-  plain.userData.kind = from.userData.kind;
+  if (from.userData.kind) plain.userData = { paint: 0, kind: from.userData.kind, wear: 0, uvRepeat: 1 };
   return { geometry: g, material: plain };
 }

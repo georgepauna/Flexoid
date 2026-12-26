@@ -437,7 +437,7 @@ double Flexoid::toonPaint() const {
   return kind == SurfaceKind::flat ? 1 : kind == SurfaceKind::painted ? 0.5 : 0;
 }
 body::FaceColors Flexoid::faceColors() const {
-  return {.real = photoOf(style.surface), .hairs = headGrid && headGrid->hairs, .toon = toonPaint(), .skin = resolveColor("@skin"), .brows = resolveColor("@brows"), .mouth = resolveColor("@mouth")};
+  return {.real = photoOf(style.surface), .hairs = headGrid && headGrid->hairs, .toon = toonPaint(), .flat = faceted(), .skin = resolveColor("@skin"), .brows = resolveColor("@brows"), .mouth = resolveColor("@mouth")};
 }
 
 void Flexoid::setFaceResolution(int px) {
@@ -450,7 +450,7 @@ Later<bool> Flexoid::refineFace(int px, double budget) {
   if (!headGrid || game() || faceted()) return atOnce(false);
   struct Job { body::FaceJob job; body::FaceColors colors; Str key; int ticket; Later<bool> done; };
   const auto j = std::make_shared<Job>(Job{body::faceTexturesSliced(*headGrid, faceColors(), face, px), faceColors(), headGrid->key, ++faceTicket, {}});
-  const auto same = [](const body::FaceColors& a, const body::FaceColors& b) { return a.real == b.real && a.hairs == b.hairs && a.toon == b.toon && a.skin == b.skin && a.brows == b.brows && a.mouth == b.mouth; };
+  const auto same = [](const body::FaceColors& a, const body::FaceColors& b) { return a.real == b.real && a.hairs == b.hairs && a.toon == b.toon && a.flat == b.flat && a.skin == b.skin && a.brows == b.brows && a.mouth == b.mouth; };
   const auto say = [](Job& j, bool v) { j.done.state->value = v, j.done.state->done = true; };
   const auto tick = std::make_shared<std::function<void()>>();
   *tick = [=, this, here = std::weak_ptr(alive), again = std::weak_ptr(tick)] {

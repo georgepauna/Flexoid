@@ -46,9 +46,9 @@ const EDGE: Record<string, [number, number, number, number]> = {
 const BEARD: typeof EDGE.hair = [0.022, 0.0185, 0.022, 0.022], THING: typeof BEARD = [0.036, 0.036, 0.036, 0.036];
 const like = (kind: string): string => (kind === 'skin' || kind === 'eye' ? 'skin' : kind === 'hair' || kind === 'fur' ? 'hair' : kind === 'metal' || kind === 'mail' || kind === 'glass' || kind === 'plastic' || kind === 'glow' ? 'metal' : kind === 'leather' || kind === 'rubber' ? 'leather' : 'cloth');
 /** How far a tone lies off its colour, lighter or darker, and warmer or colder. */
-const TONE: Record<string, [number, number]> = { skin: [0.085, 0.025], hair: [0.24, 0.04], leather: [0.24, 0.05], metal: [0.3, 0.02], cloth: [0.19, 0.045] };
+const TONE: Record<string, [number, number]> = { skin: [0.085, 0.025], hair: [0.24, 0.04], leather: [0.3, 0.07], metal: [0.3, 0.02], cloth: [0.26, 0.07] };
 /** How far a corner stands out of the smooth form or in, for the light to find one triangle and not the next (metres). */
-const CRUMPLE: Record<string, number> = { skin: 0, hair: 0.004, leather: 0.005, metal: 0, cloth: 0.007 };
+const CRUMPLE: Record<string, number> = { skin: 0, hair: 0.004, leather: 0.009, metal: 0, cloth: 0.012 };
 
 /** Smooth noise about 0, from -1 to 1, in cells `h` wide. */
 function noise(x: number, y: number, z: number, h: number, n: number): number {
@@ -191,8 +191,8 @@ export function facets(pieces: GamePiece[], K: number, who: FacetFace | null = n
       // (what goes in under another surface goes in steeply: two that part at a glance would cross in shreds)
       if (covered.layers[i][v] && covered.gap[i][v] < 0.025 * K && !drawn[covered.by[i][v]]) d = Math.min(d, 0) - Math.min(0.008 * K, 0.15 * b);
       else if (rough) d += Math.min(rough, 0.06 * b) * noise(pos[v * 3] / K, pos[v * 3 + 1] / K, pos[v * 3 + 2] / K, 0.05, 7);
-      // (cloth that hangs on cloth that hangs: the two swing, and no two flat sides of theirs swing quite alike)
       const on = covered.under[i].tri[v * TOUCH];
+      // (cloth that hangs on cloth that hangs: the two swing, and no two flat sides of theirs swing quite alike)
       if (m.loose![v] && on >= 0 && field.free[on / 4]) d += 0.007 * K;
       for (let q = 0; q < 3; q++) to[v * 3 + q] += nor[v * 3 + q] * d;
     }

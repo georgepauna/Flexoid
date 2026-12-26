@@ -130,6 +130,8 @@ struct FaceColors {
   bool hairs = false;
   /** Painted as a cartoon's: 1 for flat colour with a clean line, 0.5 for a storybook's soft paint. */
   double toon = 0;
+  /** Looked at a triangle at a time (the faceted look): a beard's shadow, which is dots, is as dark as a short beard. */
+  bool flat = false;
   Str skin, brows, mouth;
 };
 struct FaceTextures {

@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 
 /**
- * Two places for the faceted look to stand in, of the same big triangles: `fire`, at night, with the light of a fire low
- * on the figure's right and cold light from behind on its left; and `field`, by day. For looking at the look only.
+ * Places for the faceted look to stand in, of the same big triangles: `fire`, at night, with the light of a fire low on
+ * the figure's right and cold light from behind on its left; `field`, trodden earth by day, and `meadow`, grass. For
+ * looking at the look only.
  */
-export type StageName = 'fire' | 'field';
+export type StageName = 'fire' | 'field' | 'meadow';
 const rnd = (n: number) => ((s) => s - Math.floor(s))(Math.sin(n * 127.1 + 11.3) * 43758.5453);
 
 /** A sheet of uneven triangles, `at` giving each corner's place and `hue` each triangle's colour from its middle. */
@@ -59,7 +60,7 @@ const mix = (a: string, b: string, t: number) => new THREE.Color(a).lerp(new THR
 
 /** Dress a scene as a place, its lamps too: `key` is the fire or the sun, `rim` what comes from behind. `cam` is where it is looked at from. */
 export function stage(name: StageName, scene: THREE.Scene, key: THREE.DirectionalLight, rim: THREE.DirectionalLight, cam: THREE.PerspectiveCamera): void {
-  const fire = name === 'fire', yaw = Math.atan2(cam.position.x, cam.position.z), turn = new THREE.Group();
+  const fire = name === 'fire', [dark, pale] = fire ? ['#2c2825', '#463b31'] : name === 'field' ? ['#8d7c5c', '#b19d76'] : ['#5f6334', '#8c8a4e'], yaw = Math.atan2(cam.position.x, cam.position.z), turn = new THREE.Group();
   turn.rotation.y = yaw;
   scene.add(turn);
   scene.background = new THREE.Color(fire ? '#05070d' : '#9fb9c9');
@@ -71,7 +72,7 @@ export function stage(name: StageName, scene: THREE.Scene, key: THREE.Directiona
   }, false);
   back.renderOrder = -1;
   turn.add(back);
-  turn.add(patch(44, 44, 9, 9, (x, z, r) => [x, 0.02 * (r - 0.5) - 0.012, z], (_x, _z, r) => mix(fire ? '#2c2825' : '#5f6334', fire ? '#463b31' : '#8c8a4e', r), true));
+  turn.add(patch(44, 44, 9, 9, (x, z, r) => [x, 0.02 * (r - 0.5) - 0.012, z], (_x, _z, r) => mix(dark, pale, r), true));
   const at = (l: THREE.DirectionalLight, x: number, y: number, z: number) => l.position.set(x, y, z).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
   if (fire) {
     at(key, -3.6, 1.5, 1.15);
@@ -94,7 +95,7 @@ export function stage(name: StageName, scene: THREE.Scene, key: THREE.Directiona
     at(rim, 3, 3, -3);
     rim.color.set('#bcd8ff');
     rim.intensity = 0.8;
-    scene.add(new THREE.HemisphereLight('#bcd4ea', '#7f8050', 1.15));
+    scene.add(new THREE.HemisphereLight('#bcd4ea', pale, 1.15));
     scene.environmentIntensity = 0.18;
   }
 }

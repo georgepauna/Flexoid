@@ -37,8 +37,8 @@ struct Stuff {
   /** How far a corner stands out of the smooth form or in, for the light to find one triangle and not the next (metres). */
   double crumple;
 };
-constexpr Stuff SKIN{{0.062, 0.02, 0.0205, 0.032}, {0.085, 0.025}, 0}, HAIR{{0.04, 0.034, 0.03, 0.03}, {0.24, 0.04}, 0.004}, LEATHER{{0.052, 0.034, 0.02, 0.036}, {0.24, 0.05}, 0.005},
-  METAL{{0.045, 0.034, 0.018, 0.034}, {0.3, 0.02}, 0}, CLOTH{{0.069, 0.038, 0.022, 0.038}, {0.19, 0.045}, 0.007};
+constexpr Stuff SKIN{{0.062, 0.02, 0.0205, 0.032}, {0.085, 0.025}, 0}, HAIR{{0.04, 0.034, 0.03, 0.03}, {0.24, 0.04}, 0.004}, LEATHER{{0.052, 0.034, 0.02, 0.036}, {0.3, 0.07}, 0.009},
+  METAL{{0.045, 0.034, 0.018, 0.034}, {0.3, 0.02}, 0}, CLOTH{{0.069, 0.038, 0.022, 0.038}, {0.26, 0.07}, 0.012};
 constexpr std::array<double, 4> BEARD{0.022, 0.0185, 0.022, 0.022}, THING{0.036, 0.036, 0.036, 0.036};
 const Stuff& like(const Str& kind) {
   return kind == "skin" || kind == "eye" ? SKIN : kind == "hair" || kind == "fur" ? HAIR : kind == "metal" || kind == "mail" || kind == "glass" || kind == "plastic" || kind == "glow" ? METAL : kind == "leather" || kind == "rubber" ? LEATHER : CLOTH;

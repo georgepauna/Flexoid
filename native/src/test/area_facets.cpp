@@ -33,6 +33,12 @@ Log arrays(const GameArrays* a) {
   return log;
 }
 template <class T> const GameArrays* some(const Opt<T>& a) { return a ? &*a : nullptr; }
+void tell(Notes& to, const char* name, const std::vector<uint8_t>& glb) {
+  const size_t n = 20 + (glb[12] | glb[13] << 8 | glb[14] << 16 | size_t(glb[15]) << 24);
+  Str json(glb.begin() + 20, glb.begin() + n);
+  json.erase(json.find_last_not_of(' ') + 1);
+  to.say(name, json.substr(json.find("\"bufferViews\"")), std::vector<uint8_t>(glb.begin() + n + 8, glb.end()));
+}
 void build(Notes& to, const GameData& d) {
   to.say("body", arrays(&d.opaque)), to.say("face", arrays(some(d.face))), to.say("glass", arrays(some(d.glass)));
   if (d.things) for (const game::GameThing& t : *d.things) to.say(t.id, arrays(&t.arrays));
@@ -93,8 +99,8 @@ List<Job> area_facets() {
     Flexoid f(styled(who), o);
     const auto sword = props::makeProp("sword", {.surface = STYLES.faceted});
     if (baked) f.hold(sword.get(), Hand::R);
-    to.say("plain", exportGLTF(f, {.animations = List<Str>{}, .face = baked}));
-    to.say("light", exportGLTF(f, {.animations = List<Str>{}, .face = baked, .bones = "used", .merge = true, .quantize = true}));
+    tell(to, "plain", exportGLTF(f, {.animations = List<Str>{}, .face = baked}));
+    tell(to, "light", exportGLTF(f, {.animations = List<Str>{}, .face = baked, .bones = "used", .merge = true, .quantize = true}));
     f.release(Hand::R);
   }));
   const auto& ids = props::PROP_IDS();
