@@ -19,6 +19,7 @@
 #pragma once
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -239,6 +240,8 @@ struct ClipOf {
   std::vector<ClipOther> with;
   /** What of the body `Figure::gesture` takes of it by itself ("L", "R", "both", "head", "upper"), for a clip that reads well over a gait; empty for one that is meant for the whole body. */
   std::string gesture;
+  /** What of the body `Figure::aim` turns while it plays: "barrel", the trunk with the gun or the crossbow in both hands; "trunk", the trunk with both hands on one thing; "L", "R", "both", an arm or both; empty for one that sends nothing off and strikes nothing with a hand. */
+  std::string aims;
   /** The hands that have something in it, the left one first. */
   std::vector<ClipHand> hands;
   /** Every prop it is drawn with, in a hand or beside the figure: what `makeProps` is to be asked for where it is played with `props`. */
@@ -412,6 +415,8 @@ struct Pose {
   std::array<double, 3> eye{};
   /** Where its hips are: a ball about them as wide as `Person::reach` has all of it in. */
   std::array<double, 3> hips{};
+  /** Whether its left foot and its right one bear its weight; known only where it was told of the ground (`Figure::ground`). */
+  std::array<bool, 2> stands{};
 };
 
 /**
@@ -484,6 +489,52 @@ class Figure {
   Answer<bool> lookAt(const std::array<double, 3>& at) const;
   /** Look where it will again. */
   Answer<bool> lookAway() const;
+
+  // What follows is laid over whatever plays, a clip, a gesture or its steps, from the next `update` on until it is called off.
+  // Points are in the figure's own space, as everywhere: a game that has it at `at` and turned by `yaw` turns a place of its world back by that.
+  /**
+   * Turn the head to a point, and keep it there while the point or the figure moves: call it again when either has. It goes 85 degrees
+   * to either side of the chest, 40 up and 46 down, and is there in 0.16 s; what comes to be behind is let go of. `chest`, 0 to 1:
+   * how much the chest helps with what is more than 30 degrees to a side (not while it aims, which has the trunk). The eyes
+   * go to the point too, unless `lookAt` has sent them elsewhere. One that lies turns its head on the ground.
+   */
+  Answer<bool> watch(const std::array<double, 3>& at, double chest = 0) const;
+  Answer<bool> watchOff() const;
+  /**
+   * Aim, by degrees to the left of where it faces and up from the level, or at a point. What of the body goes there the clip says that
+   * has it (`ClipOf::aims`): the barrel of a gun or a crossbow, the arm a spell or a stone leaves, both hands on a bow, the
+   * arm that strikes. While a clip or a gesture is on that has nothing to aim, this only waits: it can stay set through a
+   * fight. Up and down a body aims 40 and 60 degrees with a gun, and further with an arm; to its left 60 and to its
+   * right 15 with a gun, for that is as far as a waist goes: turn the figure to what is further round.
+   */
+  Answer<bool> aim(double yaw, double pitch) const;
+  Answer<bool> aimAt(const std::array<double, 3>& at) const;
+  Answer<bool> aimOff() const;
+  /** By how many degrees the body fell short of the line in the last `update`. */
+  Answer<double> aimShort() const;
+  /**
+   * Bring a hand ("L" or "R") to a point: its wrist, the bone the hand turns on, is there when `weight` is 1, and so much of the
+   * way for less, which is how it is eased in and out. The elbow stays on the side the clip has it, and no joint goes further than
+   * it goes: past the arm's length the arm is straight toward the point.
+   */
+  Answer<bool> reach(const std::string& hand, const std::array<double, 3>& at, double weight = 1) const;
+  Answer<bool> reachOff(const std::string& hand) const;
+  /**
+   * The ground it stands on, wherever it goes: how high it is at a place of the game's world, x and z in metres. `from` is the height
+   * the foot is at that asks: a floor more than a step above that is another storey, or a wall. Asked some ten times an `update`, and
+   * only in there. `place` has to say where the figure is, before every `update`. A foot is then put where the ground is, its
+   * sole laid to a slope, on a flight of stairs wholly on a tread, and stays where it was put; the hips go along evenly.
+   * The game moves the figure as evenly as it wants it to go: over stairs up the line through the middles of the treads, over
+   * one step in a ramp as long as a stride. Its bones stay in the figure's own space.
+   *
+   *     figure.ground([&](double x, double z, double from) { return land.height(x, z); });
+   *     // each frame
+   *     figure.place({x, land.height(x, z), z}, yaw);      // yaw: degrees to the left of +Z, about +Y
+   *     figure.update(dt);
+   */
+  Answer<bool> ground(const std::function<double(double x, double z, double from)>& height) const;
+  Answer<bool> place(const std::array<double, 3>& at, double yaw) const;
+  Answer<bool> groundOff() const;
 
   /** What props there are for it from now on: `Props::kept`. What it has already it keeps. */
   Answer<bool> bring(const std::vector<uint8_t>& kept) const;

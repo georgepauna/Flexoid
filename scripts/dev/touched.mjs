@@ -72,6 +72,7 @@ const AREAS = [
   [/^src\/game\/props\.ts$/, ['game: a pack of props']],
   [/^src\/(game\/arms|world\/firstperson)\.ts$/, ['firstperson']],
   [/^src\/anim\/(fallen|downed|combat|pose)\.ts$/, ['fallen']],
+  [/^native\/test\/flexoid\.ts$|^src\/world\/(aim|look|legs|plant)\.ts$|^src\/anim\/(reach|limits)\.ts$/, ['laid']],
   [/^src\/(world\/aim|anim\/(soldier|downed|view))\.ts$/, ['soldier', 'firstperson', 'limits', 'animation']],
   [/^src\/props\/gundata\.ts$/, ['firstperson', 'soldier']],
   // (what the light door is made of, and what it must not bring along: an import is enough to break that)

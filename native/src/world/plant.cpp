@@ -35,9 +35,9 @@ Planter::Planter(Figure& f, const Terrain& terrain) : terrain(terrain), f(f), hi
 /**
  * Where a foot that comes down at `at` goes instead, so that the whole sole is on one level piece of ground: the way
  * the foot points, or back, a hand's breadth or two; the nearest there is, and rather one the legs reach than one far under
- * the other foot. Nothing on a level floor, and where there is none: a slope, a stone, a tread too short for a foot.
+ * the other foot, and on the way up the one it was already carried over. Nothing on a level floor, and where there is none: a slope, a stone, a tread too short for a foot.
  */
-Opt<V2> Planter::tread(const Vec3& at, const Vec3& way, double back, double fore, double floor) const {
+Opt<V2> Planter::tread(const Vec3& at, const Vec3& way, double back, double fore, double floor, double lift) const {
   const double K = f.rig.K, l = hyp(way.x, way.z);
   if (l < 1e-6) return {};
   const double x = way.x / l, z = way.z / l;
@@ -53,7 +53,7 @@ Opt<V2> Planter::tread(const Vec3& at, const Vec3& way, double back, double fore
     if (abs(s) >= best) break;
     const double g = high(s);
     if (abs(g - high(s - back * K)) > 0.01 * K || abs(g - high(s + fore * K)) > 0.01 * K) continue;
-    const double cost = abs(s) + max(0, abs(g - even) - 0.15 * K);
+    const double cost = abs(s) + max(0, abs(g - even) - 0.15 * K) + (lift > even + 0.05 * K ? max(0, abs(g - lift) - 0.05 * K) : 0);
     if (cost < best) best = cost, spot = {at.x + x * s, at.z + z * s};
   }
   return best > 0 && best < INF ? Opt<V2>(spot) : Opt<V2>();
@@ -89,7 +89,7 @@ Vec3 Planter::heel(const Vec3& ankle, const Vec3& ball) const {
 
 void Planter::reset() {
   for (Foot& foot : feet) {
-    foot.down = foot.swing = foot.known = false;
+    foot.down = foot.swing = foot.left = foot.known = false;
     foot.vel.set(0, 0, 0);
     foot.off.set(0, 0, 0);
     foot.lift = foot.shuffle = foot.twist = foot.rise = foot.spin = foot.push = 0;
@@ -169,11 +169,15 @@ void Planter::update(double dt) {
     // and one that goes ahead of a body on its way is stepping, however low it is: the first step out of a stance, a
     // foot that has still to come back to meet the ground
     const bool step = dt > 0 && foot.known && pivot == foot.point && !still && gone.length() > 0.15 * K * dt && went.dot(gone) > 0.12 * gone.lengthSq();
-    // (in the middle of its way it may pass so low that its heel would count as down for a moment: it is the ankle that tells then)
+    // (in the middle of its way, or as its toes leave the floor, it may be so low that its heel would count as down for a moment: it is the ankle that tells then)
     const Vec3 above = facing(A.clone().sub(P), turned);
-    if (step || (dt > 0 && foot.known && !foot.down && pivot != foot.point && gone.length() > 0.15 * K * dt && above.clone().sub(foot.ankle).dot(gone) > 0.12 * gone.lengthSq())) down = false;
+    if (step || (dt > 0 && foot.known && (!foot.down || !onBall) && pivot != foot.point && gone.length() > 0.15 * K * dt && above.clone().sub(foot.ankle).dot(gone) > 0.12 * gone.lengthSq())) down = false;
     foot.ankle = above;
     if (foot.swing) down = false;
+    // (off the tread it pushed from it does not come down again until the clip has had it in the air: its toes skim the floor a moment longer)
+    if (foot.left && (!(onBall || onHeel) || !on || gone.length() <= 0.15 * K * dt)) foot.left = false;
+    if (foot.left) down = false;
+    else if (foot.down && !down && foot.rough && (onBall || onHeel) && dt > 0 && foot.shuffle <= 0 && gone.length() > 0.15 * K * dt) foot.left = true;
     foot.point = pivot;
     foot.known = true;
     foot.was = local;
@@ -184,8 +188,8 @@ void Planter::update(double dt) {
         else foot.lock = point.clone().add(foot.off);
         if (!foot.down) {
           foot.yaw = turned;
-          // wholly on a tread: the heel is that far behind the ankle, the toes that far ahead of the ball
-          if (const auto spot = on ? tread(foot.lock, T.clone().sub(A).setY(0), pivot == Part::ball ? 0.19 : 0.06, pivot == Part::ball ? 0.07 : 0.2, floor) : Opt<V2>()) {
+          // wholly on a tread: the heel is that far behind the ball, the toes that far ahead of it
+          if (const auto spot = on ? tread(foot.lock, T.clone().sub(A).setY(0), pivot == Part::ball ? 0.19 : 0.01, pivot == Part::ball ? 0.07 : 0.25, floor, foot.lift) : Opt<V2>()) {
             const auto [x, z] = *spot;
             foot.ease.set(foot.lock.x - x, 0, foot.lock.z - z);
             foot.lock.x = x;
@@ -222,7 +226,8 @@ void Planter::update(double dt) {
     if (!laid) foot.tilt.identity();
     // the ground under it, and under where it is going, above the floor the clip stands on. On a slope that is under the point the
     // sole is turned about, in the air as on the ground: it goes along over it as it does over a level floor
-    const double x = (laid ? point.x : A.x) + foot.off.x, z = (laid ? point.z : A.z) + foot.off.z;
+    // (one that is down stands on what is under the point it is held by, though it may still be on its way there)
+    const double x = down ? foot.lock.x : (laid ? point.x : A.x) + foot.off.x, z = down ? foot.lock.z : (laid ? point.z : A.z) + foot.off.z;
     double g = on ? terrain.ground(x, z, floor + 0.5 * K) - floor : 0;
     if (on && !down && !laid) g = max(g, terrain.ground(T.x + foot.off.x + (T.x - A.x) * 0.6, T.z + foot.off.z + (T.z - A.z) * 0.6, floor + 0.5 * K) - floor);
     if (!std::isfinite(g) || g < -drop * K) g = 0;
@@ -304,17 +309,20 @@ void Planter::update(double dt) {
     const auto ends = [&] { contacts.erase(std::remove_if(contacts.begin(), contacts.end(), [&](const Contact& c) { return c.bone == anim::sided(foot.side, LeftFoot); }), contacts.end()); };
     const auto along = [&](double px, double pz) {
       // (never over the edge of what it stands on)
-      if (foot.down && foot.rough && abs(foot.tilt.w) == 1 && abs(terrain.ground(foot.lock.x + px, foot.lock.z + pz, floor + 0.5 * K) - terrain.ground(foot.lock.x, foot.lock.z, floor + 0.5 * K)) > 0.01 * K) return;
+      if (foot.down && foot.rough && abs(foot.tilt.w) == 1 && abs(terrain.ground(foot.lock.x + px, foot.lock.z + pz, floor + 0.5 * K) - terrain.ground(foot.lock.x, foot.lock.z, floor + 0.5 * K)) > 0.01 * K) return false;
       A.x += px;
       A.z += pz;
       foot.off.x += px;
       foot.off.z += pz;
       if (foot.down) foot.lock.x += px, foot.lock.z += pz;
+      return true;
     };
     // (one that has only just come down is on its way still, as the hips are: down a step it gets there with them)
     const bool lands = foot.rough && foot.since < LANDS;
-    foot.isShort = foot.down && foot.rough && !lands && (foot.isShort || (!heels && drag && flat > most + 1e-4));
-    if (drag && !heels && !lands && flat > most + 1e-4 && flat > 1e-6) along((hip.x - A.x) * min(1 - most / flat, 0.3), (hip.z - A.z) * min(1 - most / flat, 0.3));
+    const bool first = foot.rough && !foot.isShort;
+    foot.isShort = foot.down && foot.rough && (foot.isShort || (!lands && !heels && drag && flat > most + 1e-4));
+    // (flat on uneven ground it goes onto its ball first, in the next frame, and is not dragged before that)
+    if (drag && !heels && !lands && !(foot.isShort && first) && flat > most + 1e-4 && flat > 1e-6) along((hip.x - A.x) * min(1 - most / flat, 0.3), (hip.z - A.z) * min(1 - most / flat, 0.3));
     // the body has turned over a foot that is down: the sole stays as it was put; in the air it comes round again
     if (foot.down) foot.twist = atan2(sin(foot.yaw - turned), cos(foot.yaw - turned));
     else {
@@ -349,17 +357,19 @@ void Planter::update(double dt) {
       foot.push = b;
       const Vec3 to = set().to;
       const double far = to.distanceTo(hip) - len;
-      // (and no further than that: from there it comes along, over the ground as that goes;
-      // or, with that far to go, it is let go of: that was the end of its push)
-      if (b == PUSH && far > 0.015 * K && !lands) {
+      // (and no further than that: from there it comes along, over the ground as that goes; or, with that far to go
+      // or the next step in its way, it is let go of: that was the end of its push)
+      const auto letGo = [&] {
         foot.down = false;
-        foot.swing = true;
+        foot.swing = foot.left = true;
         foot.push = 0;
         ends();
-      } else if (b == PUSH && far > 1e-4) {
+      };
+      if (b == PUSH && far > 0.015 * K && !lands) letGo();
+      else if (b == PUSH && far > 1e-4) {
         const Vec3 n = hip.clone().sub(to).setY(0).normalize().multiplyScalar(far * 1.3), up = UP.clone().applyQuaternion(foot.tilt);
-        along(n.x, n.z);
-        A.y -= (up.x * n.x + up.z * n.z) / up.y;
+        if (along(n.x, n.z) || lands) A.y -= (up.x * n.x + up.z * n.z) / up.y;
+        else letGo();
       }
     }
     // what neither the hip nor the ankle had left to give, the foot comes round by: the leg is solved again for the
@@ -408,8 +418,10 @@ void Planter::update(double dt) {
     }
     foot.ballAt = foot.toes->getWorldPosition();
     foot.heelAt = heel(ankle->getWorldPosition(), foot.ballAt);
+    // the knee so far over the toes that they would go into the ground: from here on it stands on the ball
+    if (foot.down && foot.rough && foot.pivot == Part::heel && ball0 - foot.ballAt.clone().sub(foot.lock).dot(UP.clone().applyQuaternion(foot.tilt)) > 0.004 * K) foot.isShort = true;
     // what has not got there yet bears nothing
-    if (foot.down && foot.rough && (foot.pivot == Part::ball ? foot.ballAt.y - ball0 : foot.heelAt.y) - foot.lock.y > 0.02 * K) ends();
+    if (foot.down && foot.rough && ((foot.pivot == Part::ball ? foot.ballAt.y - ball0 : foot.heelAt.y) - foot.lock.y > 0.02 * K || foot.ease.length() > 0.02 * K)) ends();
   }
 }
 

@@ -172,8 +172,8 @@ export interface Pointing extends Aiming {
 const LOST = 120, FOUND = 100;
 /** Seconds before a launch from which the arm goes over to its line, how long it stays on it, and in how many it leaves it again; and how soon it is on it in a clip with no such moment. */
 const HOMES = 0.3, HOLDS = 0.06, LEAVES = 0.35, COMES = 0.25;
-/** Seconds: how soon an aim is laid on and let go of, and how soon it follows one that moves. */
-const EASE = 0.07, FOLLOW = 0.05;
+/** Seconds: how soon an aim is laid on and let go of, and how soon it follows one that has jumped; and degrees a second that it keeps up with. */
+const EASE = 0.07, FOLLOW = 0.05, SWINGS = 180;
 
 /**
  * What a body sends off, or strikes with, aimed at a point or by two angles, whatever clip has it: a crossbow, a bow, a spell, a thrown
@@ -252,9 +252,10 @@ export class Pointer {
     // (a line that is no longer to be followed is let go of from where it was)
     const goes = wants && !this.lost && way === this.way;
     if (goes) {
-      const k = begins ? 1 : e(FOLLOW), yaw = clamp(this.yaw, -90, 90), pitch = clamp(this.pitch, -85, 85);
-      aimer.yaw += (yaw - aimer.yaw) * k;
-      aimer.pitch += (pitch - aimer.pitch) * k;
+      // (what moves no faster than a target does is kept up with; a jump is eased)
+      const k = begins ? 1 : e(FOLLOW), nears = (d: number): number => (Math.abs(d) * k > SWINGS * dt ? d * k : clamp(d, -SWINGS * dt, SWINGS * dt));
+      aimer.yaw += nears(clamp(this.yaw, -90, 90) - aimer.yaw);
+      aimer.pitch += nears(clamp(this.pitch, -85, 85) - aimer.pitch);
     }
     aimer.weight += ((goes ? 1 : 0) - aimer.weight) * e(EASE);
     if (goes ? aimer.weight > 0.999 : aimer.weight < 0.002) aimer.weight = goes ? 1 : 0;

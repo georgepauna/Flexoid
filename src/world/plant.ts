@@ -54,6 +54,8 @@ interface Foot {
   vel: Vector3;
   /** The clip has begun to swing it forward though the toes still skim the floor: it is not held. */
   swing: boolean;
+  /** It has left uneven ground and the clip still has its toes on the floor: it does not come down there again. */
+  left: boolean;
   /** Where the clip had the ankle, the same way. */
   ankle: Vector3;
   /** Which point `was` is of, and whether it is of the frame before (not of a body just put here). */
@@ -153,6 +155,7 @@ export class Planter {
       yaw: 0,
       vel: new Vector3(),
       swing: false,
+      left: false,
       ankle: new Vector3(),
       point: 'heel',
       known: false,
@@ -164,9 +167,9 @@ export class Planter {
   /**
    * Where a foot that comes down at `at` goes instead (`spot`), so that the whole sole is on one level piece of ground: the way
    * the foot points, or back, a hand's breadth or two; the nearest there is, and rather one the legs reach than one far under
-   * the other foot. The same place on a level floor, and where there is none: a slope, a stone, a tread too short for a foot.
+   * the other foot, and on the way up the one it was already carried over. The same place on a level floor, and where there is none: a slope, a stone, a tread too short for a foot.
    */
-  private tread(at: Vector3, way: Vector3, back: number, fore: number, floor: number): boolean {
+  private tread(at: Vector3, way: Vector3, back: number, fore: number, floor: number, lift: number): boolean {
     const K = this.f.rig.K, l = hyp(way.x, way.z);
     if (l < 1e-6) return false;
     const x = way.x / l, z = way.z / l, high = (s: number): number => {
@@ -180,7 +183,7 @@ export class Planter {
       if (Math.abs(s) >= best) break;
       const g = high(s);
       if (!isFinite(g) || Math.abs(g - high(s - back * K)) > 0.01 * K || Math.abs(g - high(s + fore * K)) > 0.01 * K) continue;
-      const cost = Math.abs(s) + Math.max(0, Math.abs(g - this.even) - 0.15 * K);
+      const cost = Math.abs(s) + Math.max(0, Math.abs(g - this.even) - 0.15 * K) + (lift > this.even + 0.05 * K ? Math.max(0, Math.abs(g - lift) - 0.05 * K) : 0);
       if (cost < best) (best = cost), (spot.x = at.x + x * s), (spot.z = at.z + z * s);
     }
     return best > 0 && best < Infinity;
@@ -217,7 +220,7 @@ export class Planter {
   /** Lets go of everything: the next frame starts from where the clip has the feet (after the character was put somewhere else). */
   reset(): void {
     for (const foot of this.feet) {
-      foot.down = foot.swing = foot.known = false;
+      foot.down = foot.swing = foot.left = foot.known = false;
       foot.vel.set(0, 0, 0);
       foot.off.set(0, 0, 0);
       foot.lift = foot.shuffle = foot.twist = foot.rise = foot.spin = foot.push = 0;
@@ -291,11 +294,15 @@ export class Planter {
       // and one that goes ahead of a body on its way is stepping, however low it is: the first step out of a stance, a
       // foot that has still to come back to meet the ground
       const step = dt > 0 && foot.known && pivot === foot.point && !still && gone.length() > 0.15 * K * dt && e.copy(local).sub(foot.was).dot(gone) > 0.12 * gone.lengthSq();
-      // (in the middle of its way it may pass so low that its heel would count as down for a moment: it is the ankle that tells then)
+      // (in the middle of its way, or as its toes leave the floor, it may be so low that its heel would count as down for a moment: it is the ankle that tells then)
       e.copy(A).sub(P).applyAxisAngle(UP, -yaw);
-      if (step || (dt > 0 && foot.known && !foot.down && pivot !== foot.point && gone.length() > 0.15 * K * dt && by.copy(e).sub(foot.ankle).dot(gone) > 0.12 * gone.lengthSq())) down = false;
+      if (step || (dt > 0 && foot.known && (!foot.down || !ball) && pivot !== foot.point && gone.length() > 0.15 * K * dt && by.copy(e).sub(foot.ankle).dot(gone) > 0.12 * gone.lengthSq())) down = false;
       foot.ankle.copy(e);
       if (foot.swing) down = false;
+      // (off the tread it pushed from it does not come down again until the clip has had it in the air: its toes skim the floor a moment longer)
+      if (foot.left && (!(ball || heel) || !this.on || gone.length() <= 0.15 * K * dt)) foot.left = false;
+      if (foot.left) down = false;
+      else if (foot.down && !down && foot.rough && (ball || heel) && dt > 0 && foot.shuffle <= 0 && gone.length() > 0.15 * K * dt) foot.left = true;
       foot.point = pivot;
       foot.known = true;
       foot.was.copy(local);
@@ -306,8 +313,8 @@ export class Planter {
           else foot.lock.copy(point).add(foot.off);
           if (!foot.down) {
             foot.yaw = yaw;
-            // wholly on a tread: the heel is that far behind the ankle, the toes that far ahead of the ball
-            if (this.on && this.tread(foot.lock, d.copy(T).sub(A).setY(0), pivot === 'ball' ? 0.19 : 0.06, pivot === 'ball' ? 0.07 : 0.2, floor)) {
+            // wholly on a tread: the heel is that far behind the ball, the toes that far ahead of it
+            if (this.on && this.tread(foot.lock, d.copy(T).sub(A).setY(0), pivot === 'ball' ? 0.19 : 0.01, pivot === 'ball' ? 0.07 : 0.25, floor, foot.lift)) {
               foot.ease.set(foot.lock.x - spot.x, 0, foot.lock.z - spot.z);
               foot.lock.x = spot.x;
               foot.lock.z = spot.z;
@@ -346,7 +353,8 @@ export class Planter {
       if (!laid) foot.tilt.identity();
       // the ground under it, and under where it is going, above the floor the clip stands on. On a slope that is under the point the
       // sole is turned about, in the air as on the ground: it goes along over it as it does over a level floor
-      const x = (laid ? point.x : A.x) + foot.off.x, z = (laid ? point.z : A.z) + foot.off.z;
+      // (one that is down stands on what is under the point it is held by, though it may still be on its way there)
+      const x = down ? foot.lock.x : (laid ? point.x : A.x) + foot.off.x, z = down ? foot.lock.z : (laid ? point.z : A.z) + foot.off.z;
       let g = this.on ? this.terrain.ground(x, z, floor + 0.5 * K) - floor : 0;
       if (this.on && !down && !laid) g = Math.max(g, this.terrain.ground(T.x + foot.off.x + (T.x - A.x) * 0.6, T.z + foot.off.z + (T.z - A.z) * 0.6, floor + 0.5 * K) - floor);
       if (!isFinite(g) || g < -this.drop * K) g = 0;
@@ -423,19 +431,22 @@ export class Planter {
       upper.getWorldPosition(hip);
       const len = this.reach[foot.side === 'L' ? 0 : 1], dy = A.y - hip.y, flat = hyp(A.x - hip.x, A.z - hip.z), most = Math.sqrt(Math.max(len * len - dy * dy, 0));
       const heels = foot.down && foot.pivot === 'ball' && foot.rough;
-      const along = (px: number, pz: number): void => {
+      const along = (px: number, pz: number): boolean => {
         // (never over the edge of what it stands on)
-        if (foot.down && foot.rough && Math.abs(foot.tilt.w) === 1 && Math.abs(this.terrain.ground(foot.lock.x + px, foot.lock.z + pz, floor + 0.5 * K) - this.terrain.ground(foot.lock.x, foot.lock.z, floor + 0.5 * K)) > 0.01 * K) return;
+        if (foot.down && foot.rough && Math.abs(foot.tilt.w) === 1 && Math.abs(this.terrain.ground(foot.lock.x + px, foot.lock.z + pz, floor + 0.5 * K) - this.terrain.ground(foot.lock.x, foot.lock.z, floor + 0.5 * K)) > 0.01 * K) return false;
         A.x += px;
         A.z += pz;
         foot.off.x += px;
         foot.off.z += pz;
         if (foot.down) (foot.lock.x += px), (foot.lock.z += pz);
+        return true;
       };
       // (one that has only just come down is on its way still, as the hips are: down a step it gets there with them)
       const lands = foot.rough && foot.since < LANDS;
-      foot.short = foot.down && foot.rough && !lands && (foot.short || (!heels && drag && flat > most + 1e-4));
-      if (drag && !heels && !lands && flat > most + 1e-4 && flat > 1e-6) along((hip.x - A.x) * Math.min(1 - most / flat, 0.3), (hip.z - A.z) * Math.min(1 - most / flat, 0.3));
+      const first = foot.rough && !foot.short;
+      foot.short = foot.down && foot.rough && (foot.short || (!lands && !heels && drag && flat > most + 1e-4));
+      // (flat on uneven ground it goes onto its ball first, in the next frame, and is not dragged before that)
+      if (drag && !heels && !lands && !(foot.short && first) && flat > most + 1e-4 && flat > 1e-6) along((hip.x - A.x) * Math.min(1 - most / flat, 0.3), (hip.z - A.z) * Math.min(1 - most / flat, 0.3));
       // the body has turned over a foot that is down: the sole stays as it was put; in the air it comes round again
       if (foot.down) foot.twist = Math.atan2(Math.sin(foot.yaw - yaw), Math.cos(foot.yaw - yaw));
       else {
@@ -475,18 +486,20 @@ export class Planter {
           foot.push = b;
           turned(T);
           const far = T.distanceTo(hip) - len;
-          // (and no further than that: from there it comes along, over the ground as that goes;
-          // or, with that far to go, it is let go of: that was the end of its push)
-          if (b === PUSH && far > 0.015 * K && !lands) {
+          // (and no further than that: from there it comes along, over the ground as that goes; or, with that far to go
+          // or the next step in its way, it is let go of: that was the end of its push)
+          const letGo = (): void => {
             foot.down = false;
-            foot.swing = true;
+            foot.swing = foot.left = true;
             foot.push = 0;
             this.contacts.splice(this.contacts.indexOf(foot.contact), 1);
-          } else if (b === PUSH && far > 1e-4) {
+          };
+          if (b === PUSH && far > 0.015 * K && !lands) letGo();
+          else if (b === PUSH && far > 1e-4) {
             n.copy(hip).sub(T).setY(0).normalize().multiplyScalar(far * 1.3);
             v.set(0, 1, 0).applyQuaternion(foot.tilt);
-            along(n.x, n.z);
-            A.y -= (v.x * n.x + v.z * n.z) / v.y;
+            if (along(n.x, n.z) || lands) A.y -= (v.x * n.x + v.z * n.z) / v.y;
+            else letGo();
           }
         }
       }
@@ -528,8 +541,10 @@ export class Planter {
       }
       foot.toes.getWorldPosition(foot.ballAt);
       this.heel(ankle.getWorldPosition(A), foot.ballAt, foot.heelAt);
+      // the knee so far over the toes that they would go into the ground: from here on it stands on the ball
+      if (foot.down && foot.rough && foot.pivot === 'heel' && ball0 - e.copy(foot.ballAt).sub(foot.lock).dot(v.set(0, 1, 0).applyQuaternion(foot.tilt)) > 0.004 * K) foot.short = true;
       // what has not got there yet bears nothing
-      if (foot.down && foot.rough && (foot.pivot === 'ball' ? foot.ballAt.y - ball0 : foot.heelAt.y) - foot.lock.y > 0.02 * K) this.contacts.splice(this.contacts.indexOf(foot.contact), 1);
+      if (foot.down && foot.rough && ((foot.pivot === 'ball' ? foot.ballAt.y - ball0 : foot.heelAt.y) - foot.lock.y > 0.02 * K || foot.ease.length() > 0.02 * K)) this.contacts.splice(this.contacts.indexOf(foot.contact), 1);
     }
   }
 }

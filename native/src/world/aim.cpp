@@ -30,8 +30,8 @@ Quat along(double yaw, double pitch) {
 constexpr double LOST = 120, FOUND = 100;
 /** Seconds before a launch from which the arm goes over to its line, how long it stays on it, and in how many it leaves it again; and how soon it is on it in a clip with no such moment. */
 constexpr double HOMES = 0.3, HOLDS = 0.06, LEAVES = 0.35, COMES = 0.25;
-/** Seconds: how soon an aim is laid on and let go of, and how soon it follows one that moves. */
-constexpr double EASE = 0.07, FOLLOW = 0.05;
+/** Seconds: how soon an aim is laid on and let go of, and how soon it follows one that has jumped; and degrees a second that it keeps up with. */
+constexpr double EASE = 0.07, FOLLOW = 0.05, SWINGS = 180;
 
 }  // namespace
 
@@ -178,9 +178,11 @@ void Pointer::update(double dt) {
   // (a line that is no longer to be followed is let go of from where it was)
   const bool goes = wants && !lost && now == way;
   if (goes) {
-    const double k = begins ? 1 : e(FOLLOW), y = clamp(yaw, -90, 90), p = clamp(pitch, -85, 85);
-    aimer.yaw += (y - aimer.yaw) * k;
-    aimer.pitch += (p - aimer.pitch) * k;
+    // (what moves no faster than a target does is kept up with; a jump is eased)
+    const double k = begins ? 1 : e(FOLLOW);
+    const auto nears = [&](double d) { return abs(d) * k > SWINGS * dt ? d * k : clamp(d, -SWINGS * dt, SWINGS * dt); };
+    aimer.yaw += nears(clamp(yaw, -90, 90) - aimer.yaw);
+    aimer.pitch += nears(clamp(pitch, -85, 85) - aimer.pitch);
   }
   aimer.weight += ((goes ? 1 : 0) - aimer.weight) * e(EASE);
   if (goes ? aimer.weight > 0.999 : aimer.weight < 0.002) aimer.weight = goes ? 1 : 0;

@@ -95,6 +95,8 @@ class Planter {
     Vec3 vel;
     /** The clip has begun to swing it forward though the toes still skim the floor: it is not held. */
     bool swing = false;
+    /** It has left uneven ground and the clip still has its toes on the floor: it does not come down there again. */
+    bool left = false;
     /** Where the clip had the ankle, the same way. */
     Vec3 ankle;
     /** Which point `was` is of, and whether it is of the frame before (not of a body just put here). */
@@ -116,7 +118,7 @@ class Planter {
   /** Where the body stood when the feet were last decided. */
   Vec3 stood;
 
-  Opt<V2> tread(const Vec3& at, const Vec3& way, double back, double fore, double floor) const;
+  Opt<V2> tread(const Vec3& at, const Vec3& way, double back, double fore, double floor, double lift) const;
   Quat slope(const Vec3& heel, const Vec3& ball, double y) const;
   Vec3 heel(const Vec3& ankle, const Vec3& ball) const;
 };

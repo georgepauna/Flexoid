@@ -147,6 +147,16 @@ else if (two) {
     say(said(() => f.play('Drink', { props: true }))), step(5), say(said(() => gaits({ idle: 'Guard', leaps: true })));
     for (const [v, way, n, how] of going) say(said(() => f.go(v, way, how))), step(n), say(said(() => f.going()));
     say(said(() => f.gesture('Throw'))), step(20), say(said(() => f.play('Hit'))), step(10), say(said(() => f.going())), say(said(() => f.go(2, 120))), step(20);
+    // the head to a point, with the eyes and without, and with the chest; what plays aimed, by angles and at a point, over a gait too; a hand sent
+    say(said(() => f.play('Idle'))), say(said(() => f.watch([2, 1.6, 1]))), step(20), say(said(() => f.lookAt([0, 1.5, 3]))), step(10), say(said(() => f.watch([-2, 0.9, 0.6], 1))), step(20), say(said(() => f.lookAway())), step(10);
+    say(said(() => f.aim(10, 35))), say(said(() => f.play('Cast'))), step(30), say(said(() => f.play('Walk'))), say(said(() => f.gesture('AimCrossbow'))), step(20), say(said(() => f.aimAt([-0.4, 0.2, 2]))), step(20), say(said(() => f.aimShort())), say(said(() => f.watchOff())), say(said(() => f.aimOff())), step(20);
+    say(said(() => f.letGo())), say(said(() => f.reach('R', [-0.3, 1.1, 0.35]))), say(said(() => f.reach('L', [0.3, 1.3, 0.3], 0.5))), step(10), say(said(() => f.pause())), step(10), say(said(() => f.reachOff('R'))), step(10), say(said(() => f.resume())), say(said(() => f.reachOff('L'))), step(10);
+    say(said(() => f.watch([0, NaN, 1]))), say(said(() => f.watch([0, 1, 1], 2))), say(said(() => f.aim(NaN, 0))), say(said(() => f.reach('R', [0, 1, 1], -1))), say(said(() => f.place([0, 0, 0], NaN)));
+    // over a slope at a slant, up steps, put elsewhere, and off the ground again
+    const land = (x: number, z: number): number => (z < 3 ? 0.3 * z + 0.1 * x : 0.9 + 0.1 * x + 0.18 * Math.floor((z - 3) / 0.6));
+    say(said(() => f.ground(land))), say(said(() => f.go(2)));
+    for (let i = 0; i < 90; i++) say(said(() => f.place([0.3, i < 60 ? land(0.3, i / 15) : 0, i < 60 ? i / 15 : 0], i < 60 ? 10 : 90))), step(1), i % 6 || say(`pose ${ofPose(f.pose())}`);
+    say(said(() => f.groundOff())), step(10), say(said(() => f.watch([1, 1, 1]))), say(said(() => f.reach('R', [-0.3, 1.1, 0.35]))), say(said(() => f.ground(land))), step(10);
     f.stop(), step(10);
     // and the next one of the same person, who has what the first one read
     const g = new Figure(kept, 6), on = (n: number): void => { for (let i = 0; i < n; i++) g.update(1 / 30); say(`pose ${ofPose(g.pose())}`); };

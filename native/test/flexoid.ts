@@ -13,6 +13,10 @@ import { type ClipProp, type ClipWish, Flexoid } from '../../src/Flexoid';
 import type { GameArrays, GameData, GameOptions } from '../../src/game/data';
 import { packGame, unpackGame } from '../../src/game/pack';
 import { DRAW, packProps, type PropAsk, propHand, PropPack, propPackData, type PropPackData, unpackProps } from '../../src/game/props';
+import { reachClear, reachEnd, reachTo } from '../../src/anim/reach';
+import { aimWay, Pointer } from '../../src/world/aim';
+import { Watcher } from '../../src/world/look';
+import { Planter } from '../../src/world/plant';
 import { FACING_WAYS } from '../../src/anim/facing';
 import { handSize } from '../../src/hold';
 import { Locomotion } from '../../src/locomotion';
@@ -202,6 +206,8 @@ export interface ClipOf {
   /** For one half of an act of two: whom it is done with. */
   with: ClipOther[];
   gesture: string;
+  /** What of the body `Figure.aim` turns while it plays; empty for one that sends nothing off and strikes nothing with a hand. */
+  aims: string;
   /** The hands that have something in it, the left one first. */
   hands: ClipHand[];
   /** Every prop it is drawn with, in a hand or beside the figure: what `makeProps` is to be asked for where it is played with `props`. */
@@ -213,7 +219,7 @@ function propsOf(name: ClipName): string[] {
   return [...new Set(all.flatMap((id) => (id ? [id as string] : [])))];
 }
 export function clips(): ClipOf[] {
-  return Flexoid.animations.map((name) => { const c = CLIP_INFO[name]; return { name, group: c.group, label: c.label, seconds: c.duration, loop: c.loop, speed: c.speed ?? 0, heading: c.heading ?? 0, travels: c.speed ? (c.travels ?? c.duration) : 0, turn: c.turn ?? 0, marks: (c.marks ?? []).map((m) => ({ kind: m.kind, bone: m.bone, at: m.t })), from: c.from ?? '', into: c.into ?? '', holds: !!c.holds, ends: [...(c.ends ?? [0, 0, 0])], loopFrom: c.loops?.[0] ?? 0, loopTo: c.loops?.[1] ?? 0, with: (c.with ?? []).map(({ clip, left, ahead, yaw }) => ({ clip, left, ahead, yaw })), gesture: c.gesture ?? '', hands: (['L', 'R'] as const).flatMap((hand) => { const use = c.hands?.[hand]; return use ? [{ hand, prop: use.prop ?? '', also: [...(use.also ?? [])] }] : []; }), props: propsOf(name) }; });
+  return Flexoid.animations.map((name) => { const c = CLIP_INFO[name]; return { name, group: c.group, label: c.label, seconds: c.duration, loop: c.loop, speed: c.speed ?? 0, heading: c.heading ?? 0, travels: c.speed ? (c.travels ?? c.duration) : 0, turn: c.turn ?? 0, marks: (c.marks ?? []).map((m) => ({ kind: m.kind, bone: m.bone, at: m.t })), from: c.from ?? '', into: c.into ?? '', holds: !!c.holds, ends: [...(c.ends ?? [0, 0, 0])], loopFrom: c.loops?.[0] ?? 0, loopTo: c.loops?.[1] ?? 0, with: (c.with ?? []).map(({ clip, left, ahead, yaw }) => ({ clip, left, ahead, yaw })), gesture: c.gesture ?? '', aims: aimWay(name) ?? '', hands: (['L', 'R'] as const).flatMap((hand) => { const use = c.hands?.[hand]; return use ? [{ hand, prop: use.prop ?? '', also: [...(use.also ?? [])] }] : []; }), props: propsOf(name) }; });
 }
 /** The expressions a face can wear, by name. */
 export function expressions(): string[] {
@@ -428,6 +434,8 @@ export interface Pose {
   eye: [number, number, number];
   /** Where its hips are: a ball about them as wide as `Person.reach` has all of it in. */
   hips: [number, number, number];
+  /** Whether its left foot and its right one bear its weight; known only where it was told of the ground. */
+  stands: [boolean, boolean];
 }
 
 /** Refuses what is no part of the body for a gesture. */
@@ -452,6 +460,11 @@ interface Wants {
 const alike = (a: Object3D, b: Object3D): boolean => a.name === b.name && !a.userData.mirrored === !b.userData.mirrored;
 
 /** A figure that moves: its clips, its face, its hands. Every one is of the thread it was made on; several of the same person can be made from one `kept`. */
+const UP = new Vector3(0, 1, 0);
+const pointOf = (at: [number, number, number]): Vector3 => {
+  if (!at.every(Number.isFinite)) throw new Error('a point is three numbers, in metres');
+  return new Vector3(...at);
+};
 export class Figure {
   private readonly who: Flexoid;
   private readonly head: Mesh | null;
@@ -470,6 +483,15 @@ export class Figure {
   private goes = false;
   private now = false;
   private want = 0;
+  /** What is laid over the clips: its feet on the ground, what it aims at, what it watches, and where its hands are sent. */
+  private feet: Planter | null = null;
+  private aims: Pointer | null = null;
+  private eye: Watcher | null = null;
+  private readonly sent: Record<'L' | 'R', { at: Vector3; weight: number } | null> = { L: null, R: null };
+  /** Where it is in the game's world, and turned how far; and whether its eyes were sent somewhere of their own. */
+  private readonly at = new Vector3();
+  private yaw = 0;
+  private looks = false;
 
   /** `kept`: what `make` gave with the person. `seed`: what its blinks and glances come of, another for every figure of a scene. */
   constructor(kept: Uint8Array, seed: number = 1) {
@@ -526,6 +548,8 @@ export class Figure {
   /** Everything stops, and it stands as it was made. */
   stop(): void {
     this.stand();
+    this.feet?.reset(), this.aims?.release(), this.eye?.release();
+    for (const h of ['L', 'R'] as const) if (this.sent[h]) (this.sent[h] = null), reachEnd(this.who, h);
     this.who.stop();
     this.over(this.acts);
   }
@@ -567,11 +591,64 @@ export class Figure {
   }
   /** Look at a point in its own space, with the eyes. */
   lookAt(at: [number, number, number]): void {
+    this.looks = true;
     this.who.expression.lookAt(new Vector3(at[0], at[1], at[2]));
   }
   /** Look where it will again. */
   lookAway(): void {
-    this.who.expression.lookAt(null);
+    this.looks = false;
+    this.who.expression.lookAt(this.eye?.on ?? null);
+  }
+  /** Turn the head to a point, and the chest with it as much as that is to help; the eyes too, unless they were sent elsewhere. */
+  watch(at: [number, number, number], chest: number = 0): void {
+    if (!(chest >= 0 && chest <= 1)) throw new Error('the chest helps from 0 to 1');
+    const to = pointOf(at);
+    this.eye ??= new Watcher(this.who);
+    (this.eye.on = to), (this.eye.chest = chest);
+    if (!this.looks) this.who.expression.lookAt(to);
+  }
+  watchOff(): void {
+    if (!this.eye) return;
+    this.eye.on = null;
+    if (!this.looks) this.who.expression.lookAt(null);
+  }
+  /** Aim what plays, by degrees to its left and up, or at a point. */
+  aim(yaw: number, pitch: number): void {
+    if (!(Number.isFinite(yaw) && Number.isFinite(pitch))) throw new Error('an aim is so many degrees to the left, and so many up');
+    const a = (this.aims ??= new Pointer(this.who));
+    (a.at = null), (a.on = true), (a.yaw = yaw), (a.pitch = pitch);
+  }
+  aimAt(at: [number, number, number]): void {
+    (this.aims ??= new Pointer(this.who)).at = pointOf(at);
+  }
+  aimOff(): void {
+    if (this.aims) (this.aims.on = false), (this.aims.at = null);
+  }
+  aimShort(): number {
+    return this.aims?.short ?? 0;
+  }
+  /** Bring a hand to a point, so much of the way. */
+  reach(hand: 'L' | 'R', at: [number, number, number], weight: number = 1): void {
+    if (!(weight >= 0 && weight <= 1)) throw new Error('a hand goes from 0 to 1 of the way');
+    this.sent[hand] = { at: pointOf(at), weight };
+  }
+  reachOff(hand: 'L' | 'R'): void {
+    if (this.sent[hand]) (this.sent[hand] = null), reachEnd(this.who, hand);
+  }
+  /** The ground it stands on, and where it is on it. */
+  ground(height: (x: number, z: number, from: number) => number): void {
+    this.feet ??= new Planter(this.who);
+    this.feet.terrain = { ground: height };
+    this.feet.on = true;
+  }
+  place(at: [number, number, number], yaw: number): void {
+    const to = pointOf(at);
+    if (!Number.isFinite(yaw)) throw new Error('it is turned so many degrees to its left');
+    if (this.feet && to.distanceTo(this.at) > 1.5) this.feet.reset();
+    this.at.copy(to), (this.yaw = yaw);
+  }
+  groundOff(): void {
+    if (this.feet) this.feet.on = false;
   }
   /** What props there are for it from now on: `Props.kept`. */
   bring(kept: Uint8Array): void {
@@ -680,6 +757,7 @@ export class Figure {
   update(dt: number): Mark[] {
     this.passed = [];
     if (this.goes) this.legs!.update(dt, this.want, this.now);
+    for (const h of ['L', 'R'] as const) if (this.sent[h]) reachClear(this.who, h);
     this.who.update(dt);
     // (what a clip takes up or leaves is in the hand or stands, as the clip has it now)
     if (this.acts.length) {
@@ -689,6 +767,16 @@ export class Figure {
       for (const a of this.acts) for (const p of a.props) this.who.propAt(p, a.by ? a.by.time : this.who.clipTime);
       this.tidy();
     }
+    // the legs on the ground (it is out in the world only for that), the arms and the trunk on their aim, the head, and the hands last
+    const root = this.who.object;
+    if (this.feet) {
+      root.position.copy(this.at), root.quaternion.setFromAxisAngle(UP, (this.yaw * Math.PI) / 180);
+      this.feet.update(dt);
+      root.position.set(0, 0, 0), root.quaternion.identity();
+    }
+    this.aims?.update(dt);
+    if (this.eye) (this.eye.over = (this.aims?.aimer.weight ?? 0) > 0), this.eye.update(dt);
+    for (const h of ['L', 'R'] as const) { const s = this.sent[h]; if (s) reachTo(this.who, h, s.at, s.weight, { wrist: true }); }
     return this.passed;
   }
   /** As it stands now. */
@@ -710,9 +798,10 @@ export class Figure {
     const props = this.has.flatMap((h) => placed(h.object, h.of));
     const grips = new Float32Array(24);
     (['L', 'R'] as const).forEach((h, i) => rows((who.holding(h) ?? who.grips[h]).matrixWorld.elements, grips, i * 12));
+    const on = (b: string): boolean => !!this.feet?.contacts.some((c) => c.bone === b);
     who.eyePoint(_v, false);
     const eye: Pose['eye'] = [_v.x, _v.y, _v.z];
     _v.setFromMatrixPosition(who.bones.Hips.matrixWorld);
-    return { bones: all, face, things, props, grips, eye, hips: [_v.x, _v.y, _v.z] };
+    return { bones: all, face, things, props, grips, eye, hips: [_v.x, _v.y, _v.z], stands: [on('LeftFoot'), on('RightFoot')] };
   }
 }

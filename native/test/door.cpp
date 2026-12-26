@@ -5,6 +5,7 @@
 #include "flexoid.h"
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <thread>
@@ -234,6 +235,21 @@ int main(int argc, char** argv) {
     said(f.play("Drink", with())), step(5), said(gaits({.idle = "Guard", .leaps = true}));
     for (const auto& [v, way, n, how] : going) said(f.go(v, way, how)), step(n), said(f.going());
     said(f.gesture("Throw")), step(20), said(f.play("Hit")), step(10), said(f.going()), said(f.go(2, 120)), step(20);
+    // the head to a point, with the eyes and without, and with the chest; what plays aimed, by angles and at a point, over a gait too; a hand sent
+    said(f.play("Idle")), said(f.watch({2, 1.6, 1})), step(20), said(f.lookAt({0, 1.5, 3})), step(10), said(f.watch({-2, 0.9, 0.6}, 1)), step(20), said(f.lookAway()), step(10);
+    said(f.aim(10, 35)), said(f.play("Cast")), step(30), said(f.play("Walk")), said(f.gesture("AimCrossbow")), step(20), said(f.aimAt({-0.4, 0.2, 2})), step(20), said(f.aimShort()), said(f.watchOff()), said(f.aimOff()), step(20);
+    said(f.letGo()), said(f.reach("R", {-0.3, 1.1, 0.35})), said(f.reach("L", {0.3, 1.3, 0.3}, 0.5)), step(10), whether(f.pause()), step(10), said(f.reachOff("R")), step(10), whether(f.resume()), said(f.reachOff("L")), step(10);
+    const double none = std::nan("");
+    said(f.watch({0, none, 1})), said(f.watch({0, 1, 1}, 2)), said(f.aim(none, 0)), said(f.reach("R", {0, 1, 1}, -1)), said(f.place({0, 0, 0}, none));
+    // over a slope at a slant, up steps, put elsewhere, and off the ground again
+    const auto land = [](double x, double z, double = 0) { return z < 3 ? 0.3 * z + 0.1 * x : 0.9 + 0.1 * x + 0.18 * std::floor((z - 3) / 0.6); };
+    said(f.ground(land)), said(f.go(2));
+    for (int i = 0; i < 90; i++) {
+      const double z = i / 15.0;
+      said(i < 60 ? f.place({0.3, land(0.3, z), z}, 10) : f.place({0.3, 0, 0}, 90)), step(1);
+      if (i % 6 == 0) show(*f.pose());
+    }
+    said(f.groundOff()), step(10), said(f.watch({1, 1, 1})), said(f.reach("R", {-0.3, 1.1, 0.35})), said(f.ground(land)), step(10);
     f.stop(), step(10);
     // and the next one of the same person, who has what the first one read
     const auto next = Figure::make(kept, 6);
