@@ -1,0 +1,12 @@
+{
+  "parts": {
+    "hair": "curls",
+    "beard": "full",
+    "top": {"id": "crossrobe", "colors": {"main": "#5f2826", "trim": "#4d1f1e", "sash": "#4a1c1b", "under": "#33292a"}},
+    "bottom": "briefs"
+  },
+  "build": "average",
+  "frame": "masculine",
+  "age": 72,
+  "colors": {"skin": "#566a7c", "eyes": "#e8921c", "hair": "#d9d6cc"}
+}

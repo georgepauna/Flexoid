@@ -9,7 +9,7 @@ picture was drawn and looked at, and names the renderer: **three.js** is WebGL i
 ## In short
 
 - `style: 'faceted'` makes any person of the library out of big flat triangles, in TypeScript and in C++, which make the
-  same meshes to the last bit. All six people and both close-ups of the references are drawn beside them below.
+  same meshes to the last bit. The four people of the references, in their six pictures and two close-ups, are drawn beside them below.
 - Each triangle is painted, not plain: a slope, often a crease along one side, fine short dabs, and on cloth and leather a net of smaller triangles laid over it, which a pixel reads
   from one small picture that the code draws once for all.
 - Cloth that hangs falls in folds, in the tones of even triangles: skirts, the tails of coats, wide sleeves, capes. A sash is wound and knotted. A blade is ground in a few long flat sides, each of one tone.
@@ -20,8 +20,47 @@ picture was drawn and looked at, and names the renderer: **three.js** is WebGL i
 
 ## Ready to be looked at elsewhere
 
-**b6529a9 is ready to be measured on a real card and on a handheld**: it passed the whole test suite (59 files, 1,109 tests), and today's looks are the same in it, line for line.
-The state after it, with what the eighth note asks for, is still to have its whole suite; its shaders are the same and its triangles nearly so (the woman has 59 more of 10,538 at level 0, the man none), so what is measured on b6529a9 holds for it.
+**fe4a751 is ready to be measured on a real card and on a handheld**: it passed the whole test suite (59 files, 1,110 tests), and C++ and Node make the same of `facets`, `props` and `door`. Commits after it that touch only `docs/` change nothing of that.
+
+### The people of the sheets as files
+
+`people/` has their configurations, which `view` and a game read, and `sheets/` the specs the sheets were drawn from, which `scripts/shot.cjs` reads. **They are four people, not six**: the woman of sheet 02 is that of 03, 08 and 09 as well, and the man of 05 is the man of 04 without his scabbard, which is why he has
+a file of his own. (This report spoke of six people in two places; that was wrong.)
+
+| File in `people/` | Sheets | Clip and moment of the sheet, for `view` | Triangles at levels 0 to 3 |
+|---|---|---|---|
+| `02-woman.json` | 02, 03, 08, 09 | `--clip Idle --after 0.5` (both are what `view` does unasked) | 10,597 / 6,789 / 3,550 / 1,884 |
+| `04-man.json` | 04, 09 | the same | 13,798 / 8,033 / 4,304 / 2,247 |
+| `05-man-cutting.json` | 05 | `--clip GreatSlash --after 0.75 --props` (`--props` gives him the sword) | 13,712 at level 0, with the sword |
+| `06-old-man.json` | 06 | `--clip HoldTorch --after 0.5` | 10,132 / 6,530 / 3,138 / 1,771 |
+| `07-heavy-set-woman.json` | 07 | `--clip HandsOnHips --after 1` | 13,422 / 7,542 / 4,252 / 2,299 |
+
+The man has 288, 288, 185 and 74 more than in the table under "Triangles": the sword in his scabbard, which is a thing of its own as it can be drawn.
+
+In Vulkan, from the top of the repository, once `npm run native` or CMake has built `view`:
+
+```bash
+native/build/bin/view out.png --who @docs/looks/faceted/people/02-woman.json --style faceted --levels 0,1,2,3 --level 0
+native/build/bin/view out.png --who @docs/looks/faceted/people/05-man-cutting.json --style faceted --clip GreatSlash --after 0.75 --props --levels 0,1,2,3 --level 0
+```
+
+**The files name no style, so `--style faceted` has to be said**; `--style inked` draws the same person in today's look. (With a style in the file `--style` would be passed over without a word.) `--hour 0 --lamp` is midnight by one lamp, `--level` 0 to 3 the level whatever the size, `--turn` turns them, in radians. Several people stand in a row: `--who @a.json,@b.json`.
+`view` has neither the firelight of the sheets nor the flame over the old man's hand: both are of the stage in `demo/stage.ts`. A sheet itself is drawn in three.js, with the dev server running:
+
+```bash
+node scripts/shot.cjs docs/looks/faceted/sheets/02-woman-front.json out.png
+```
+
+Tried: all five files in Vulkan with the clips named here, and two of the eight sheets from these files, which come out the same as those in `results/` to the last pixel.
+
+## Its ninth note (on fe4a751), received 2026-12-26
+
+It accepts the look by eye, and asks for the measurement next and no more drawing. Of what it names:
+
+1. **The files of the people**: above.
+2. **The blade** is right in its sides and brighter and plainer than what is round it; a little of the sky's and the ground's colour in its sides would seat it. Not done in fe4a751. It is a matter of the colours of some twenty triangles, not of shaders or of how many there are, so it can come after without spoiling what is measured.
+3. **Arms and hands in 02**: the pose of the clip, as said under the eighth note, and left. The same woman in today's look was drawn beside her: she stands the same.
+4. **If the corners turn out dear on the handheld**, the lamps and the sky move to the pixel, as said below. What to look at in the table for that: the time by a lamp beside the time without, and the crowd at level 3, where there are most corners to a pixel.
 
 ## Its eighth note (on b6529a9), received 2026-12-26
 
@@ -45,7 +84,7 @@ That is a processor, and a handheld may well say otherwise. If it does, the lamp
 *A table of numbers in a shader, read with a reckoned place, was refused by a driver.* There is none in `facet.vert`, `facet.frag` and `paint.glsl`: what would be one, the nets, is a picture, and which of its four channels is read is picked by a product and not by a place. What is read by place are the frame's own
 buffers (bones, lamps, figures), as in today's looks.
 
-**How many triangles one person is**, beside today's look (corners behind the stroke; all six people are under "Triangles" below):
+**How many triangles one person is**, beside today's look (corners behind the stroke; the other three people of the references are under "Triangles" below):
 
 | | | Level 0 | Level 1 | Level 2 | Level 3 |
 |---|---|---|---|---|---|

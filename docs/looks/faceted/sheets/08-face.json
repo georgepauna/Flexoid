@@ -1,0 +1,31 @@
+{
+  "cols": 1,
+  "w": 1536,
+  "h": 1536,
+  "styled": true,
+  "stage": "fire",
+  "cells": [
+    {
+      "config": {
+        "parts": {
+          "hair": {"id": "bun", "shape": {"line": -0.4}},
+          "top": {"id": "crossrobe", "colors": {"main": "#5f4735", "trim": "#4f3a2b", "sash": "#651f19", "under": "#4a3a30"}},
+          "bottom": "briefs",
+          "boots": {"id": "lowshoes", "colors": {"main": "#4a3222"}}
+        },
+        "build": "slim",
+        "frame": "feminine",
+        "age": 30,
+        "colors": {"skin": "#566f83", "eyes": "#e8921c", "hair": "#241f1d"},
+        "body": {"cheeks": 1.1, "chest": 0.94, "hips": 0.9, "shoulders": 0.95},
+        "face": {"eyes": "narrow", "mouth": "neutral", "brows": "soft", "lashes": "full"}
+      },
+      "anim": "Idle",
+      "time": 0.5,
+      "style": "faceted",
+      "dist": 0.36,
+      "y": 0.935,
+      "yaw": 12
+    }
+  ]
+}

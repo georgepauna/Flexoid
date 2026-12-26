@@ -1,0 +1,16 @@
+{
+  "parts": {
+    "hair": "tousled",
+    "beard": "moustache",
+    "top": {"id": "asymcoat", "colors": {"main": "#4a3a2e", "trim": "#3a2c22", "buckle": "#8d8a84"}},
+    "bottom": {"id": "trailtrousers", "colors": {"main": "#3c3129"}},
+    "boots": {"id": "cuffedboots", "colors": {"main": "#3e2c1f", "cuff": "#543c29"}},
+    "harness": {"id": "baldric", "colors": {"main": "#33241a", "edge": "#241a12", "metal": "#8d8a84"}},
+    "belt": {"id": "swordbelt", "colors": {"main": "#33241a", "metal": "#8d8a84"}}
+  },
+  "build": "athletic",
+  "frame": "masculine",
+  "age": 35,
+  "colors": {"skin": "#b98261", "eyes": "#6b4a2a", "hair": "#33251c"},
+  "face": {"stubble": "heavy", "brows": "thick", "eyes": "narrow"}
+}

@@ -1,0 +1,31 @@
+{
+  "cols": 1,
+  "w": 1024,
+  "h": 1536,
+  "styled": true,
+  "stage": "field",
+  "cells": [
+    {
+      "config": {
+        "parts": {
+          "hair": "sidebraid",
+          "top": {"id": "shirt", "colors": {"main": "#2f4d74", "trim": "#2a466b"}},
+          "bottom": {"id": "longskirt", "colors": {"main": "#2c4a72", "band": "#22395a"}},
+          "harness": {"id": "smithapron", "colors": {"main": "#5a3c26", "tie": "#3a271a", "metal": "#a39c90"}},
+          "boots": {"id": "cuffedboots", "colors": {"main": "#4a3524", "cuff": "#4a3524"}}
+        },
+        "build": "heavy",
+        "frame": "feminine",
+        "age": 42,
+        "colors": {"skin": "#d9a27e", "eyes": "#5a7a94", "hair": "#c9a052"},
+        "body": {"waist": 1.25, "hips": 1.15, "belly": 0.06, "chest": 1.1, "arms": 1.25, "cheeks": 1.35}
+      },
+      "anim": "HandsOnHips",
+      "time": 1,
+      "style": "faceted",
+      "dist": 2.1,
+      "y": 0.5,
+      "yaw": 15
+    }
+  ]
+}
