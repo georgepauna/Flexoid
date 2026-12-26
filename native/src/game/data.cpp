@@ -15,7 +15,8 @@ GameSettings gameSettings(const GameOptions& o, double detail, bool faceted) {
   else if (lod == 3) set.triangles = 2500, set.atlas = 256, set.thing = 120, set.smallest = 0.03;
   // (a third of the picture is arms, but only a tenth of the figure is: half the side holds them as finely, and in one picture)
   if (arms && lod == 0) set.atlas = 1024, set.sharp = false;
-  if (faceted) set.triangles = 0, set.thing = 0, set.atlas = 4, set.lines = Lines::None, set.sharp = false, set.detail = detail;
+  // (a flat triangle hides nothing: a knight of fewer than 3,500 has no helmet left)
+  if (faceted) set.triangles = std::array{0, 8000, 5000, 3500}[lod], set.thing = 0, set.atlas = 4, set.lines = Lines::None, set.sharp = false, set.detail = detail;
   const auto over = [](auto& to, const auto& given) { if (given) to = *given; };
   over(set.triangles, o.triangles), over(set.tolerance, o.tolerance), over(set.atlas, o.atlas), over(set.bones, o.bones), over(set.detail, o.detail);
   over(set.lines, o.lines), over(set.sharp, o.sharp), over(set.face, o.face), over(set.thing, o.thing), over(set.smallest, o.smallest), over(set.hatch, o.hatch);

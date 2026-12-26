@@ -241,8 +241,8 @@ List<Facets> facets(const List<const GamePiece*>& pieces, double K, const FacetF
       };
       const double wide = across(R, C, C, 1), long_ = across(C, R, 1, C), narrow = min(wide, long_);
       std::fill(broad.begin() + base, broad.begin() + base + R * C, float(narrow));
-      // (a line drawn on something, and what is no bigger than a grain of rice)
-      if (narrow < (coarse > 1 && p->key != "body_brow" ? 0.0105 * coarse : 0.007) * K) lines.insert(id);
+      // (a line drawn on something, and what is no bigger than a grain of rice; a ring in an ear is thin, and hangs)
+      if (!startsWith(p->key, "ears_") && narrow < (coarse > 1 && p->key != "body_brow" ? 0.0105 * coarse : 0.007) * K) lines.insert(id);
     }
     const Doubles& small = p->sink->small;
     for (size_t k = 0; k < small.size(); k += 2) if (small[k + 1] < opts.smallest) lines.insert(piece[g[size_t(small[k]) * 3]]);

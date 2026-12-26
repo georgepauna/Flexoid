@@ -39,7 +39,8 @@ Job animal(int i) {
   config.size = 0.8 + r() * 0.5;
   config.seed = i;
   config.detail = 0.3 + r() * 0.3;
-  config.style = of(STYLE_NAMES);
+  // (the styles of the dial: the faceted look, the last of them, has prints of its own)
+  config.style = of(List<Str>(STYLE_NAMES.begin(), STYLE_NAMES.end() - 1));
   config.worn = floor(r() * 4);
   // (which of them first, and then how far each)
   const auto some = [&](const auto& all) {

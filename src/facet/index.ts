@@ -96,8 +96,8 @@ export function facets(pieces: GamePiece[], K: number, who: FacetFace | null = n
       };
       const wide = across(R, C, C, 1), long = across(C, R, 1, C), narrow = Math.min(wide, long);
       breadth[i].fill(narrow, base, base + R * C);
-      // (a line drawn on something, and what is no bigger than a grain of rice)
-      if (narrow < (coarse > 1 && p.key !== 'body_brow' ? 0.0105 * coarse : 0.007) * K) lines.add(id);
+      // (a line drawn on something, and what is no bigger than a grain of rice; a ring in an ear is thin, and hangs)
+      if (!p.key.startsWith('ears_') && narrow < (coarse > 1 && p.key !== 'body_brow' ? 0.0105 * coarse : 0.007) * K) lines.add(id);
     }
     for (let k = 0; k < p.sink.small.length; k += 2) if (p.sink.small[k + 1] < smallest) lines.add(piece[g[p.sink.small[k] * 3]]);
     const loose = new Uint8Array(nv);

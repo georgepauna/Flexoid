@@ -51,7 +51,7 @@ npm run build:preview                      # the page (demo/preview, /preview.ht
 
 ## Style and originality
 
-The look is a hand-inked comic style: chunky readable shapes, panels, straps, visible seams, exaggerated proportions and poses, flat lighting with inked textures and an outline pass. Smooth featureless "balloon" surfaces are the thing to avoid.
+The look is a hand-inked comic style: chunky readable shapes, panels, straps, visible seams, exaggerated proportions and poses, flat lighting with inked textures and an outline pass. Smooth featureless "balloon" surfaces are the thing to avoid. Beside the dial of styles stands `faceted` (`src/facet`): the same people cut into big flat triangles. Nothing is modelled for it, so look at a new part in it too (`"style": "faceted"` in a sheet cell).
 
 Every design is an original, generic archetype (a space suit, a gambeson, a parka, a wasteland raider). Do not recreate a specific existing character, costume, logo or brand, whatever the reference that set the style.
 

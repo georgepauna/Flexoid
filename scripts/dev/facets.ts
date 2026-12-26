@@ -1,5 +1,5 @@
 /**
- * Every part in the faceted look: `npx tsx scripts/dev/facets.ts [--jobs 3] [--sheets dir]`. Figures are dressed from every slot at
+ * Every part in the faceted look: `npx tsx scripts/dev/facets.ts [--jobs 3] [--slots ears,hip] [--sheets dir]`. Figures are dressed from every slot at
  * once, so that some hundred of them wear the whole catalogue; a part of which nothing is left, or whose mesh is broken, is
  * built again by itself and named if it still is. It ends in `no faults`, or in how many there are. `--sheets` writes the
  * specs of contact sheets with the same figures on them, for scripts/shot.cjs.
@@ -11,9 +11,10 @@ import type { SkinnedMesh } from 'three';
 import { Flexoid, type FlexoidConfig, listParts, SLOTS, type SlotId } from '../../src';
 
 const arg = (name: string) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? undefined : process.argv[i + 1]; };
-const all = Object.fromEntries(SLOTS.map((s) => [s, listParts(s).map((p) => p.id)])) as Record<SlotId, string[]>, many = Math.max(...SLOTS.map((s) => all[s].length));
+const wanted = SLOTS.filter((s) => !arg('slots') || arg('slots')!.split(',').includes(s));
+const all = Object.fromEntries(wanted.map((s) => [s, listParts(s).map((p) => p.id)])) as Record<SlotId, string[]>, many = Math.max(...wanted.map((s) => all[s].length));
 // (a slot of few parts is gone through again and again; each starts somewhere else, so that the same two do not always meet)
-const figure = (i: number): FlexoidConfig => ({ style: 'faceted', frame: i & 1 ? 'feminine' : 'masculine', parts: Object.fromEntries(SLOTS.flatMap((s, k) => (all[s].length && (i < all[s].length || (i + k) % 3 === 0) ? [[s, all[s][i % all[s].length]]] : []))) } as FlexoidConfig);
+const figure = (i: number): FlexoidConfig => ({ style: 'faceted', missing: { leg: 'L', hand: 'R' }, frame: i & 1 ? 'feminine' : 'masculine', parts: Object.fromEntries(wanted.flatMap((s, k) => (all[s].length && (i < all[s].length || (i + k) % 3 === 0) ? [[s, all[s][i % all[s].length]]] : []))) } as FlexoidConfig);
 
 /** What is wrong with each part of a figure, by its slot. */
 function faults(config: FlexoidConfig): Record<string, string> {
@@ -50,8 +51,8 @@ if (process.send) {
     let next = 0, going = n;
     const t = Date.now();
     for (let j = 0; j < n; j++) {
-      const p = fork(process.argv[1], [], { execArgv: process.execArgv });
-      const give = () => (next < many ? p.send(next++) : (p.kill(), --going || (console.log([...found].sort().join('\n')), console.log(`${SLOTS.reduce((s, k) => s + all[k].length, 0)} parts on ${many} figures in ${((Date.now() - t) / 1000).toFixed(0)} s: ${found.size ? `${found.size} faults` : 'no faults'}`))));
+      const p = fork(process.argv[1], process.argv.slice(2), { execArgv: process.execArgv });
+      const give = () => (next < many ? p.send(next++) : (p.kill(), --going || (console.log([...found].sort().join('\n')), console.log(`${wanted.reduce((s, k) => s + all[k].length, 0)} parts on ${many} figures in ${((Date.now() - t) / 1000).toFixed(0)} s: ${found.size ? `${found.size} faults` : 'no faults'}`))));
       p.on('message', (said: string[]) => { for (const x of said) found.add(x); give(); });
       give();
     }

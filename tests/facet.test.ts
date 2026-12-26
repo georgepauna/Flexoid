@@ -77,12 +77,13 @@ describe('the faceted look', () => {
       for (const a of [d.opaque, d.face, d.glass]) if (a) sound(a, `Knight at ${lod}`);
       expect(d.opaque.position.length / 3).toBeLessThan(1.12 * (d.opaque.index.length / 3));
     }
-    expect(n[0]).toBeLessThan(22000);
-    for (let i = 1; i < 4; i++) expect(n[i] / n[i - 1]).toBeLessThan(0.8);
+    // (no more of them at a level than any other look has, but in the crowd, where fewer would leave this one without a helmet)
+    [22000, 8000, 5000, 3500].forEach((most, lod) => expect(n[lod]).toBeLessThanOrEqual(most));
+    for (let i = 1; i < 4; i++) expect(n[i] / n[i - 1]).toBeLessThan(0.85);
     const again = unpackGame(packGame(all[2]));
     expect(again.faceted).toBe(true);
     expect(again.opaque).toEqual(all[2].opaque);
-    expect(packGame(bake('Knight', { lod: 2 }))).toEqual(packGame(all[2]));
+    expect(packGame(bake('Knight', { lod: 2, face: false }))).toEqual(packGame(all[2]));
   });
 
   it('has everything that is worn in it, for people drawn by chance', () => {

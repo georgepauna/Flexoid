@@ -111,7 +111,7 @@ export interface GameOptions {
 /** Side of the face's square in an atlas with bands: 0.31 of the atlas, and half of one of 256 px, where 80 px is too few for eyes and a mouth. */
 export const faceSquare = (atlas: number) => Math.round(atlas * (atlas <= 256 ? 0.5 : 0.3125));
 
-/** Every option filled in: the level's set, then what was given. `detail` is the character's own; `faceted`: of that look, which has triangles by their size and a budget only where one is given. */
+/** Every option filled in: the level's set, then what was given. `detail` is the character's own; `faceted`: of that look, which has triangles by their size and makes them bigger where that is over the budget. */
 export function gameSettings(o: GameOptions, detail = 1, faceted = false): Required<GameOptions> {
   const lod = o.lod ?? (o.only === 'arms' ? 0 : 1);
   const set: Required<GameOptions> =
@@ -120,7 +120,8 @@ export function gameSettings(o: GameOptions, detail = 1, faceted = false): Requi
       : { lod, triangles: [8000, 5000, 2500][lod - 1], tolerance: Infinity, atlas: [1024, 512, 256][lod - 1], bones: 'all', detail: 0.5, lines: false, sharp: false, face: false, thing: [400, 250, 120][lod - 1], smallest: [0.004, 0.012, 0.03][lod - 1], hatch: 1, oneSurface: {}, channels: false, only: 'all' };
   // (a third of the picture is arms, but only a tenth of the figure is: half the side holds them as finely, and in one picture)
   if (o.only === 'arms' && lod === 0) (set.atlas = 1024), (set.sharp = false);
-  if (faceted) Object.assign(set, { triangles: 0, thing: 0, atlas: 4, lines: false, sharp: false, detail });
+  // (a flat triangle hides nothing: a knight of fewer than 3,500 has no helmet left)
+  if (faceted) Object.assign(set, { triangles: [0, 8000, 5000, 3500][lod], thing: 0, atlas: 4, lines: false, sharp: false, detail });
   for (const k of Object.keys(o) as (keyof GameOptions)[]) if (o[k] !== undefined) (set as Record<string, unknown>)[k] = o[k];
   return set;
 }
