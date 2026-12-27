@@ -1,4 +1,5 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
+import { hyp } from '../core/math';
 import type { Hand } from '../hold';
 import { propSpots } from '../props';
 import { handClear, handEnd, handTo } from './legs';
@@ -80,7 +81,7 @@ export class Load {
       const ax = h.own.x - from.x, az = h.own.z - from.z, bx = h.at.x - mid.x, bz = h.at.z - mid.z;
       (c += h.weight * (ax * bx + az * bz)), (s += h.weight * (az * bx - ax * bz));
     }
-    if (Math.hypot(s, c) < 1e-4) for (const h of has) (s += h.weight * h.ahead.x), (c += h.weight * h.ahead.z);
+    if (hyp(s, c) < 1e-4) for (const h of has) (s += h.weight * h.ahead.x), (c += h.weight * h.ahead.z);
     const yaw = Math.atan2(s, c), cy = Math.cos(yaw), sy = Math.sin(yaw);
     // and how it slopes, along and across: by least squares, and none in a direction nobody holds it along
     let zz = 0, zy = 0, xx = 0, xy = 0;

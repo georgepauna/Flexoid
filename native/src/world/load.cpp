@@ -1,4 +1,5 @@
 #include "load.h"
+#include "../core/math.h"
 #include "../props/index.h"
 #include "legs.h"
 
@@ -60,8 +61,8 @@ const Mat4& Load::update() {
     const double ax = h.own.x - from.x, az = h.own.z - from.z, bx = h.at.x - mid.x, bz = h.at.z - mid.z;
     c += h.weight * (ax * bx + az * bz), s += h.weight * (az * bx - ax * bz);
   }
-  if (std::hypot(s, c) < 1e-4) for (const Has& h : has) s += h.weight * h.ahead.x, c += h.weight * h.ahead.z;
-  const double yaw = std::atan2(s, c), cy = std::cos(yaw), sy = std::sin(yaw);
+  if (hyp(s, c) < 1e-4) for (const Has& h : has) s += h.weight * h.ahead.x, c += h.weight * h.ahead.z;
+  const double yaw = atan2(s, c), cy = cos(yaw), sy = sin(yaw);
   // and how it slopes, along and across: by least squares, and none in a direction nobody holds it along
   double zz = 0, zy = 0, xx = 0, xy = 0;
   if (!of.hangs) for (const Has& h : has) {

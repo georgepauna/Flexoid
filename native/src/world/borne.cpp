@@ -75,7 +75,7 @@ void Borne::update() {
   Object3D& root = *who.object;
   const Vec3 from = root.position;
   const Quat yaw0 = root.quaternion;
-  root.quaternion.setFromAxisAngle(UP, std::atan2(ahead.x, ahead.z) + g * way->yaw * DEG);
+  root.quaternion.setFromAxisAngle(UP, atan2(ahead.x, ahead.z) + g * way->yaw * DEG);
   root.position = by.object->getWorldPosition();
   root.updateWorldMatrix(true, true);
   Vec3 to;
@@ -92,7 +92,7 @@ void Borne::update() {
   root.position.add(to);
   if (weight < 1) root.position = Vec3().lerpVectors(from, root.position, weight), root.quaternion = Quat().slerpQuaternions(yaw0, root.quaternion, weight);
   root.updateWorldMatrix(true, true);
-  at = root.position, yaw = 2 * std::atan2(root.quaternion.y, root.quaternion.w) / DEG;
+  at = root.position, yaw = 2 * atan2(root.quaternion.y, root.quaternion.w) / DEG;
   const auto side = [&](Hand h) { return flip ? (h == Hand::L ? Hand::R : Hand::L) : h; };
   for (const auto& l : way->held) theirs->hands->hold(side(l.hand), own(l.spot), weight, &who);
   for (const auto& l : way->holds) mine.hold(side(l.hand), other(l.spot), weight, &by);
