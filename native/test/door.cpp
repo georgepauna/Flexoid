@@ -93,6 +93,9 @@ static void said(const Answer<double>& a) {
   std::printf("%s\n", s.substr(i, s.find_first_of(",}", i) - i).c_str());
 }
 static void said(const Answer<Stood>& a) { a ? std::printf("%s\n", json(*a).c_str()) : std::printf("refused: %s\n", a.why.c_str()); }
+static void said(const Answer<Load>& a) { a ? std::printf("done\n") : std::printf("refused: %s\n", a.why.c_str()); }
+/** Four places, as `toFixed` writes them. */
+static std::string fixed(double v) { char s[32]; std::snprintf(s, sizeof s, "%.4f", v); return s; }
 static void said(const Answer<Gone>& a) { a ? std::printf("%s\n", json(*a).c_str()) : std::printf("refused: %s\n", a.why.c_str()); }
 static void said(const Answer<std::vector<std::string>>& a) {
   if (!a) { std::printf("refused: %s\n", a.why.c_str()); return; }
@@ -255,6 +258,7 @@ int main(int argc, char** argv) {
   std::printf("facetPicture %zu %s\n", picture->size(), some.c_str());
   const auto all = clips();
   for (const ClipOf& c : *all) std::printf("clip %s\n", json(c).c_str());
+  for (const CarryOf& c : *carries()) std::printf("carry %s\n", json(c).c_str());
   for (const char* how : {"light", "heavy", "down", "dead"}) for (const double from : {-400.0, -180.0, -135.0, -134.5, -90.0, -45.0, 0.0, 45.5, 90.0, 135.0, 200.0, 630.0}) std::printf("struck %s\n", json(*struckFrom(from, how)).c_str());
   std::printf("refused: %s\n", struckFrom(0, "hard").why.c_str());
   // bodies among each other: two that brush, slide past and run into each other, a crowd that thins, and who sees them coming
@@ -481,6 +485,46 @@ int main(int argc, char** argv) {
     said(h.play("Lie")), h.place({0, 0.45, 0}, 0), f.place({0.6, 0, -0.1}, -90), said(f.play("Kneel")), said(f.touch("R", h, "hand", "L", 1, 0)), said(f.touch("L", h, "forehead")), both(24), said(f.touchOff("L")), said(f.touchOff("R")), both(8);
     said(f.touch("R", h, "elbow")), said(f.touch("R", h, "hand", "M")), said(f.touch("R", f, "hand")), said(f.touch("R", h, "hand", "L", 2)), said(f.touch("R", h, "hand", "L", 1, -1));
     said(f.touch("L", h, "shoulder")), both(8), said(f.bend(-9, 5, 14, -6)), both(8), said(f.watch({2, 1.5, 0}, 1)), both(8), said(f.play("Cast")), said(f.aim(20, 5)), both(16), said(f.bend(0)), both(8), said(f.bend(std::nan(""))), said(f.bend(4, 0, 9)), both(8), f.stop(), both(8);
+    // the one before is carried by this one, every way there is, on the one side and the other; and two of them have a thing between them
+    const auto borne = [&](int k) {
+      for (int i = 1; i <= k; i++) {
+        f.place({0.02 * i, 0, 0.03 * i}, 40 + i), f.update(1 / 30.0), g.place({0.02 * i, 0, 1 + 0.03 * i}, 40 + i), g.update(1 / 30.0), h.update(1 / 30.0);
+        if (i % 8) continue;
+        const Stood a = *h.carriedAt();
+        const auto s = *h.carriedShort();
+        std::printf("borne %s %s %s %s short %s %s %s %s ", fixed(a.at[0]).c_str(), fixed(a.at[1]).c_str(), fixed(a.at[2]).c_str(), fixed(a.yaw).c_str(), fixed(s[0]).c_str(), fixed(s[1]).c_str(), fixed(s[2]).c_str(), fixed(s[3]).c_str()), show(*h.pose()), show(*f.pose());
+      }
+    };
+    h.stop(), h.place({1, 0, 0}, 0);
+    for (const CarryOf& c : *carries()) {
+      const bool mirror = c.how == "arm" || c.how == "beside", pair = !c.also.empty();
+      Playing now;
+      now.fade = 0;
+      Gesturing hold;
+      said(f.letGo()), said(f.play(c.by == "Sit" ? "Sit" : "Walk", now));
+      if (pair) said(f.gesture(c.by, hold)), said(g.gesture(c.also, hold));
+      else if (c.by != "Sit") hold.mirror = mirror, said(f.gesture(c.by, hold));
+      now.mirror = mirror;
+      said(h.play(c.clip, now)), said(h.carriedBy(f, c.how, c.how == "lap" ? 0.5 : 1, pair ? &g : nullptr)), borne(16);
+    }
+    said(h.carriedBy(f, "nose")), said(h.carriedBy(h, "lap")), said(h.carriedBy(f, "lap", 2)), said(h.carriedOff()), borne(8), h.stop(), f.stop();
+    said(h.play("Walk")), said(f.play("Walk"));
+    for (const std::string what : {"stretcher", "bucket", ""}) {
+      const Load load = what.empty() ? *Load::make({{{-0.2, 0, 0}, {0, 0, 1}}, {{0.2, 0, 0}, {0, 0, 2}}}) : *Load::make(what);
+      if (what == "stretcher") said(load.by(0, f, "R", "shoulder")), said(load.by(1, f, "L")), said(load.by(2, h, "R", "hand", 0.7)), said(load.by(3, h, "L"));
+      else said(load.by(0, f, "L")), said(load.by(1, h, "R"));
+      for (int i = 1; i <= 16; i++) {
+        f.place({0, 0, 0.03 * i}, 0), h.place(what == "stretcher" ? std::array<double, 3>{0, 0.1, 2.2 + 0.03 * i} : std::array<double, 3>{0.7, 0, 0.03 * i}, 0), f.update(1 / 30.0), h.update(1 / 30.0);
+        const auto at = *load.update();
+        if (i % 8) continue;
+        std::printf("load");
+        for (const float v : at) std::printf(" %s", fixed(v).c_str());
+        std::printf(" short %s %s ", fixed(*load.shortBy(0)).c_str(), fixed(*load.shortBy(1)).c_str()), show(*f.pose()), show(*h.pose());
+      }
+      said(load.by(7, f, "R")), said(load.by(0, f, "R", "head")), said(load.leave(0)), said(load.leave(1));
+    }
+    said(Load::make("sword")), said(Load::make(std::vector<Handle>{}));
+    f.stop(), h.stop();
     // (and one who is gone while a hand is on them: nothing of theirs is touched again)
     f.with(h), f.touch("R", h, "hand"), f.play("Walk"), h.play("Walk"), h.update(1 / 30.0), f.update(1 / 30.0);
     h = Figure(), f.update(1 / 30.0), f.stop();

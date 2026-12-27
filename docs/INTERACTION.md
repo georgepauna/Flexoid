@@ -238,6 +238,26 @@ stand as the clips are drawn for.
 `npx tsx scripts/dev/touch.ts HelpUpGive HelpUpTake 1.6 1.9` prints how far each hand is off its spot, and without heights which spot is nearest,
 which is what a new row of `TOUCHES` is written from. In a sheet, `beside` with `"touch": true` draws the two with their hands sent.
 
+### Somebody carried, and a thing between several (`Borne`, `src/world/borne.ts`; `Load`, `src/world/load.ts`)
+
+`Borne` belongs to the one who is carried. `BORNE_WAYS` says for each way which clip they play and what the bearer does (a clip, or a gesture over
+their steps), which spots of the one lie on which of the other (`on`: the height, and the place across), which come up against which (`mine`, `theirs`,
+`out`, `gap`: as near as the two bodies let each other), and whose hands then go where. So it is one table for every size: a child sits as far out on
+the thigh as its back is thick, and a tall one lies lower in the same arms. It moves the root alone, never leans it, and goes by the bearer's bones as the
+clip has them, before any hand of the last frame. Order: the bearers' `update`, the one who is carried, `borne.update()`. The clips are written
+for the bearer's left arm or right shoulder; with the clip of the one who is carried mirrored all of it is on the other side.
+
+Two bearers: the one behind has them under the arms (`BearShoulders`), the other goes `TWO_APART` (1 m) ahead with the legs (`BearLegs`), and it is the
+first the body hangs from.
+
+`Load` has handles in the thing's own space, and each is in somebody's hand or on a shoulder (`by`). The thing goes where they have it by least squares:
+the middle of the handles to the middle of the hands, turned as they stand round it, sloping as they are high; one that `hangs` stays plumb. Then each hand
+goes to its handle, so what does not fit (a short one beside a tall one, a step out of time) is in the arms and not in the thing. A `weight` takes a
+handle or lets it go over some frames. `loadOf('stretcher')` is a bier too: four with `BearPole` over a walk, on the `'shoulder'`.
+
+`npx tsx scripts/dev/borne.ts arm lap` prints how deep the two are in each other and how far the hands are off, for several sizes. In a sheet `beside`
+with `"borne": "arm"` draws it, `second` the other bearer, and a cell with `load` a thing between several.
+
 ### Balance (`Balancer`, `src/world/balance.ts`)
 
 What a body makes of being struck, blown at or dropped. It moves nothing and plays nothing: it says what happens and

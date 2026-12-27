@@ -45,6 +45,7 @@ import { TRADE_CLIPS, TRADE_MARKS, TRADE_PARTS, TRADE_PLACES } from './trades';
 import { BABY_BORNE, HEARTH_CLIPS, HEARTH_MARKS, HEARTH_PARTS, HEARTH_PLACES } from './hearth';
 import { TOSSED, WORKED, WORKED_CLIPS, WORKED_MARKS, WORKED_PARTS, WORKED_PLACES } from './worked';
 import { AFIELD, AFIELD_MARKS } from './afield';
+import { BORNE_CLIPS } from './borne';
 import { COMPANY_CLIPS, COMPANY_MARKS, COMPANY_PARTS, COMPANY_PLACES } from './company';
 import { SOLDIER, SOLDIER_MARKS } from './soldier';
 import { DOWNED, DOWNED_MARKS } from './downed';
@@ -354,7 +355,7 @@ const BASICS: Record<string, ClipDef> = {
   },
 };
 
-const DEFS: Record<string, ClipDef> = { ...BASICS, ...GAITS, ...AFOOT, ...FACING, ...STORY, ...MOVES, ...SOCIAL, ...CHORES, ...COMBAT, ...WEAPONS, ...STRIKES, ...AHEAD, ...SKIRMISH, ...DODGES, ...HURT, ...FALLEN, ...YIELDING, ...STARVED, ...PARTS, ...SPELLS, ...WEAKNESS, ...STANDARDS, ...GATHERING, ...HANDLE, ...POCKETS, ...VIEW, ...SOLDIER, ...DOWNED, ...ROPED, ...WORKED_CLIPS, ...AFIELD, ...COMPANY_CLIPS, ...HEARTH_CLIPS, ...TRADE_CLIPS, ...RITE_CLIPS, ...ARTS_CLIPS, ...ALOFT_CLIPS, ...GREETING_CLIPS, ...PASTIME_CLIPS };
+const DEFS: Record<string, ClipDef> = { ...BASICS, ...GAITS, ...AFOOT, ...FACING, ...STORY, ...MOVES, ...SOCIAL, ...CHORES, ...COMBAT, ...WEAPONS, ...STRIKES, ...AHEAD, ...SKIRMISH, ...DODGES, ...HURT, ...FALLEN, ...YIELDING, ...STARVED, ...PARTS, ...SPELLS, ...WEAKNESS, ...STANDARDS, ...GATHERING, ...HANDLE, ...POCKETS, ...VIEW, ...SOLDIER, ...DOWNED, ...ROPED, ...WORKED_CLIPS, ...AFIELD, ...COMPANY_CLIPS, ...BORNE_CLIPS, ...HEARTH_CLIPS, ...TRADE_CLIPS, ...RITE_CLIPS, ...ARTS_CLIPS, ...ALOFT_CLIPS, ...GREETING_CLIPS, ...PASTIME_CLIPS };
 
 export type ClipName =
   | 'TPose' | 'Idle' | 'Sit' | 'Crouch' | 'Kneel' | 'KneelBoth' | 'Squat' | 'SitKnees' | 'SitFloorCross' | 'Faint' | 'Hide' | 'Wake' | 'SearchBody' | 'Cuff' | 'Cuffed' | 'Drag' | 'Dragged' | 'TieBoot' | 'KickBall' | 'Wash' | 'Sleep' | 'Lie' | 'SitGround' | 'Lean' | 'ArmsCrossed' | 'HandsOnHips' | 'Wait' | 'CheckWatch' | 'Stretch' | 'Meditate' | 'Stand' | 'StandEasy' | 'HandsClasped' | 'AtEase' | 'Captive' | 'SitDown' | 'StandUp'
@@ -364,6 +365,7 @@ export type ClipName =
   | 'Dance' | 'Cheer' | 'Think' | 'LookAround' | 'Laugh' | 'Sad' | 'Angry' | 'Startled' | 'Cry' | 'Facepalm' | 'Yawn' | 'Scared' | 'Shiver' | 'Tired' | 'Flex' | 'Taunt' | 'Defeat' | 'HandsUp'
   | 'ClimbRope' | 'Rappel' | 'ZipLine' | 'Parachute' | 'Ski' | 'Skate' | 'Dive' | 'RidePillion' | 'Mount' | 'Dismount' | 'DriveCart'
   | 'Waltz' | 'WaltzFollow' | 'RingDance' | 'FolkDance' | 'Auction' | 'MimeWall' | 'Fold' | 'Shear' | 'Dress' | 'CarryBody' | 'CarriedBody'
+  | 'SitLap' | 'OnArm' | 'HoldChild' | 'InArms' | 'BearInArms' | 'BorneByTwo' | 'BearShoulders' | 'LeanOn' | 'PropUp' | 'BearLegs' | 'BearPole'
   | 'Iron' | 'Spin' | 'Knit' | 'Comb' | 'Shave' | 'RingBell' | 'Cradle' | 'Stamp' | 'PaintPicture' | 'SipTea' | 'GrindQuern' | 'WashClothes' | 'Dust'
   | 'Churn' | 'Plough' | 'Winnow' | 'Bore' | 'Plane' | 'File' | 'Weave' | 'ThrowPot' | 'Pan' | 'SetTrap' | 'Atlatl' | 'Falcon' | 'Pole' | 'Steer'
   | 'Couch' | 'ShoulderFire' | 'SwingCenser' | 'CastLots' | 'Shake' | 'HoldRegalia'
@@ -1065,14 +1067,16 @@ const GESTURES: [ClipName, GesturePart][] = [
   // cloth wound round one's own arm or side on the way, a hurt body held together, a cast that does not come
   ...over('upper', 'BandageArmReady', 'BandageArmHold', 'BandageArmEnd', 'BandageSideReady', 'BandageSideHold', 'BandageSideEnd', 'HoldStiff', 'CastFails', 'CastStaffFails'),
   ...over('L', 'HoldSide'),
-  ...over('R', 'BannerShoulder'),
+  ...over('R', 'BannerShoulder', 'BearPole'),
+  // (whoever carries somebody goes as the load has the trunk)
+  ...over('upper', 'HoldChild', 'BearInArms', 'BearShoulders', 'BearLegs', 'LeanOn', 'PropUp'),
   // a light blow gives the chest and the head a jolt and the legs go on with what they do
   ...over('upper', 'Hit', 'HitBehind', 'HitSide', 'HitHead'),
   ...over('upper', 'AimGun', 'FireGun', 'ThrowGun', 'RadioGun'),
   ...over('upper', 'Spyglass', 'ReadGauge', 'Swig', 'Examine', 'Binoculars', 'ReadCompass'),
   // and with the arm that goes into a pocket or a bag; what was taken out is held up in one hand as the walk goes on
   ...over('upper', 'PocketTake', 'PocketPut', 'BackPocketTake', 'BackPocketPut', 'BreastPocketTake', 'BreastPocketPut', 'CoatPocketTake', 'CoatPocketPut', 'PouchTake', 'PouchPut', 'BagTake', 'BagPut', 'PackTake', 'PackPut'),
-  ...over('both', 'Cradle', 'SipTea', 'CarryArms', 'Talk', 'TalkLow', 'TalkClasped', 'Listen', 'Argue', 'Shrug', 'Clap', 'Phone', 'Cheer', 'Think', 'Angry', 'Yawn', 'Taunt', 'Flex', 'Scared', 'Cry', 'Eat', 'Read', 'Throw', 'Catch', 'Guard', 'Block', 'AimPistol', 'FirePistol', 'TakeNotes', 'GlovesOff'),
+  ...over('both', 'BearStretcher', 'Cradle', 'SipTea', 'CarryArms', 'Talk', 'TalkLow', 'TalkClasped', 'Listen', 'Argue', 'Shrug', 'Clap', 'Phone', 'Cheer', 'Think', 'Angry', 'Yawn', 'Taunt', 'Flex', 'Scared', 'Cry', 'Eat', 'Read', 'Throw', 'Catch', 'Guard', 'Block', 'AimPistol', 'FirePistol', 'TakeNotes', 'GlovesOff'),
   ...over('head', 'Nod', 'ShakeHead'),
 ];
 for (const [name, part] of GESTURES) DEFS[name].gesture = part;

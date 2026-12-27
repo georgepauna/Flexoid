@@ -1,4 +1,4 @@
-# clips: made by scripts/dev/fingerprints.ts of src 5f01cc5c24c9 and changes not committed, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
+# clips: made by scripts/dev/fingerprints.ts of src 8000439dd19e and changes not committed, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
 usual TPose tracks:b383a444c320 keys:e3a35de58356 times:37002d00fdd6 values:00ff88a2608e
 usual Idle tracks:b383a444c320 keys:dedb5f707e64 times:98eaffe3df66 values:38837b0c76a2
 usual Jump tracks:b383a444c320 keys:4482a7bc9359 times:d0559d51f819 values:b52929fa612f
@@ -645,6 +645,17 @@ usual Dress tracks:b383a444c320 keys:4c44b828d4fd times:7fae3f464433 values:0ab4
 usual MimeWall tracks:b383a444c320 keys:467df747d2ff times:4058da0e592e values:ad4644fc9aeb
 usual Fold tracks:b383a444c320 keys:c2a4302ebccb times:54994079fe34 values:99e9224df219
 usual Shear tracks:c9212fdb82b0 keys:dea2ab7cc819 times:0e6fbc0e4ac5 values:7b2d60102f6b
+usual SitLap tracks:b383a444c320 keys:f3dbc43273e6 times:4faa635cf79f values:79ccecbe48f8
+usual OnArm tracks:b383a444c320 keys:86e281064123 times:809b8fa25096 values:ecadbe40290d
+usual HoldChild tracks:b383a444c320 keys:4d4b4afa6f40 times:6951af4920fd values:7a31989d5ea3
+usual InArms tracks:b383a444c320 keys:323b4d967cc6 times:4b68691c24f3 values:8dd3adf91021
+usual BearInArms tracks:b383a444c320 keys:9883d20c3048 times:a8d3c3b16f8e values:1d5e04f83236
+usual BorneByTwo tracks:b383a444c320 keys:a8e856e8ee11 times:3d80fc0579fd values:8501af7c348e
+usual BearShoulders tracks:b383a444c320 keys:c41060a142a4 times:1385fa3ee168 values:f9407f660f85
+usual LeanOn tracks:b383a444c320 keys:a9706e236099 times:b6a90ac6e715 values:9cb4e4179488
+usual PropUp tracks:b383a444c320 keys:e48a23c82b3b times:4cae96f16b20 values:dd4ff145f5c2
+usual BearLegs tracks:b383a444c320 keys:8541528a9167 times:b9f98350a12b values:3e921f873ee9
+usual BearPole tracks:b383a444c320 keys:bb34573d40f9 times:8259256664bb values:651dbeb76457
 usual Iron tracks:c9212fdb82b0 keys:e00c605de1ae times:a2413abc6cb9 values:3adeba63ec5a
 usual Spin tracks:df198b429a20 keys:caecd9711b2a times:8458c0fdcfff values:e44471e106f0
 usual Knit tracks:071142e4562f keys:e26018ffbf1b times:def7f7adf825 values:55a8e7039f42
@@ -1363,6 +1374,17 @@ child Dress tracks:b383a444c320 keys:e4273dcaacd5 times:825deb2fc464 values:7695
 child MimeWall tracks:b383a444c320 keys:5acf68cae4c5 times:0e8fc45bb7cc values:48657a754fbd
 child Fold tracks:b383a444c320 keys:cabb305c1629 times:a62f91dbd733 values:08610f63e097
 child Shear tracks:c9212fdb82b0 keys:292b7a37ebc2 times:01107a67a008 values:abd9bd338fd7
+child SitLap tracks:b383a444c320 keys:f7ecdee87ae8 times:1521d3de2010 values:45ce75a32563
+child OnArm tracks:b383a444c320 keys:803868bd6454 times:05ba4f903243 values:2d0919b3d619
+child HoldChild tracks:b383a444c320 keys:6bbfa3d4091c times:ffe3ecf41353 values:048ac2101d6a
+child InArms tracks:b383a444c320 keys:b7f200ff88fb times:d4390f880389 values:8fa97abe9061
+child BearInArms tracks:b383a444c320 keys:d4268019f9d6 times:e6410aeca624 values:6cc0f51af300
+child BorneByTwo tracks:b383a444c320 keys:9c7e7553bcc7 times:6329f26edd79 values:c29343a9c87d
+child BearShoulders tracks:b383a444c320 keys:2639897cd700 times:a8d08559d07c values:59ebbd20e232
+child LeanOn tracks:b383a444c320 keys:e3308ddacc06 times:b4540e15e9e3 values:5266215fd2b8
+child PropUp tracks:b383a444c320 keys:1c7590cc1e0d times:be819ca6746e values:c488ecdbe0fb
+child BearLegs tracks:b383a444c320 keys:a07f47cd81a4 times:83503e1e9a86 values:03a9d14ed524
+child BearPole tracks:b383a444c320 keys:6b75786f6558 times:862b7702e3f5 values:237a97e5b185
 child Iron tracks:c9212fdb82b0 keys:2eaaf6aaf482 times:226610a4f54a values:3807695bdf30
 child Spin tracks:df198b429a20 keys:acc9deea0317 times:09d64b527c82 values:9a1c1d1c2155
 child Knit tracks:071142e4562f keys:9fceeae4b4de times:0160d65e19e3 values:2c9f107b4538

@@ -43,6 +43,7 @@ There are no keyframe files. A clip is a function that describes a pose at a tim
 | `src/anim/aloft.ts` | what is done without weight, in a jet harness and at a panel (`ALOFT`): afloat, pushed off a wall, in magnet boots, hovering and dashing, come out of a beam, held in a field, cross-legged off the floor, a ship's panel, a screen on the forearm |
 | `src/anim/greetings.ts` | greetings by age (`GREETINGS`; `CLASPED` and `BUMPED` say how far apart the two stand): the open hand held up, forearms clasped, a deep bow with a sweep of the arm, a hat tipped, fists bumped, two fingers from the brow |
 | `src/anim/afield.ts` | ropes and riders and snow: up a rope and down it, along a line, under a parachute, skis, skates, into the water, onto a horse and off it, behind its rider, on the box of a cart |
+| `src/anim/borne.ts` | somebody carried and whoever carries them: a child on a lap or an arm, one who lies in two arms or is borne by two, one who goes on another's shoulder, a pole on a shoulder. Where the two bodies come together is `src/world/borne.ts` |
 | `src/anim/company.ts` | with others and before them: a waltz (`WALTZ`: how far apart the two stand and the beat), a ring, a folk dance, an auction, a mime's wall; linen folded, a sheep shorn |
 | `src/anim/view.ts` | one's own hands before one's own eyes (group `View`): the gun posed as a thing, frame by frame in metres from between the eyes, and the hands sent to where they are on it (`handOn`), for whichever gun `Workplace.gun` names; what the gun's parts do meanwhile (`works`) |
 | `src/anim/soldier.ts` | the same guns in the hands of a whole figure: held on a target with the hips ahead, leant out of cover, blind over it, a throw and a radio with the other hand, a door kicked in or blown |
@@ -55,7 +56,7 @@ There are no keyframe files. A clip is a function that describes a pose at a tim
 | `src/anim/motion.ts` | and for judging them: `clipMotion` (what a clip does with the weight), `LIMITS`, `HELD_UP`, `weightFaults` |
 | `src/carry.ts`, `src/anim/carry.ts` | the carry points (names, what they say of themselves, their mirror images); where a clip takes its thing from on one body (`clipCarry`, `usualCarry`) |
 
-All sets are merged into one table in `clips.ts` (`DEFS`); 717 clips and the T-pose, in nine groups: `Basics`, `Move`, `Traverse`, `Talk`, `Feel`, `Act`, `Work`, `Fight`, `Ranged`.
+All sets are merged into one table in `clips.ts` (`DEFS`); 728 clips and the T-pose, in nine groups: `Basics`, `Move`, `Traverse`, `Talk`, `Feel`, `Act`, `Work`, `Fight`, `Ranged`.
 
 ## A clip
 

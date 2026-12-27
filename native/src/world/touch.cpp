@@ -392,6 +392,12 @@ void Toucher::part() {
   for (const Hand hand : {Hand::L, Hand::R}) if (met[hand]) handEnd(*met[hand]->of, met[hand]->hand), met[hand] = {};
 }
 
+void Toucher::clear() {
+  if (leant) leanTrunk(who, who.object, back, aside), leant = false;
+  part();
+  for (const Hand hand : {Hand::L, Hand::R}) if (on[hand]) handClear(who, hand);
+}
+
 void Toucher::release() {
   held = {};
   part();

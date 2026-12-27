@@ -12,6 +12,7 @@
 #include "carry.h"
 #include "chores.h"
 #include "combat.h"
+#include "borne.h"
 #include "company.h"
 #include "downed.h"
 #include "face.h"
@@ -957,14 +958,16 @@ const std::pair<const char*, List<const char*>> GESTURES[] = {
   // cloth wound round one's own arm or side on the way, a hurt body held together, a cast that does not come
   {"upper", {"BandageArmReady", "BandageArmHold", "BandageArmEnd", "BandageSideReady", "BandageSideHold", "BandageSideEnd", "HoldStiff", "CastFails", "CastStaffFails"}},
   {"L", {"HoldSide"}},
-  {"R", {"BannerShoulder"}},
+  {"R", {"BannerShoulder", "BearPole"}},
+  // (whoever carries somebody goes as the load has the trunk)
+  {"upper", {"HoldChild", "BearInArms", "BearShoulders", "BearLegs", "LeanOn", "PropUp"}},
   // a light blow gives the chest and the head a jolt and the legs go on with what they do
   {"upper", {"Hit", "HitBehind", "HitSide", "HitHead"}},
   {"upper", {"AimGun", "FireGun", "ThrowGun", "RadioGun"}},
   {"upper", {"Spyglass", "ReadGauge", "Swig", "Examine", "Binoculars", "ReadCompass"}},
   // and with the arm that goes into a pocket or a bag; what was taken out is held up in one hand as the walk goes on
   {"upper", {"PocketTake", "PocketPut", "BackPocketTake", "BackPocketPut", "BreastPocketTake", "BreastPocketPut", "CoatPocketTake", "CoatPocketPut", "PouchTake", "PouchPut", "BagTake", "BagPut", "PackTake", "PackPut"}},
-  {"both", {"Cradle", "SipTea", "CarryArms", "Talk", "TalkLow", "TalkClasped", "Listen", "Argue", "Shrug", "Clap", "Phone", "Cheer", "Think", "Angry", "Yawn", "Taunt", "Flex", "Scared", "Cry", "Eat", "Read", "Throw", "Catch", "Guard", "Block", "AimPistol", "FirePistol", "TakeNotes", "GlovesOff"}},
+  {"both", {"BearStretcher", "Cradle", "SipTea", "CarryArms", "Talk", "TalkLow", "TalkClasped", "Listen", "Argue", "Shrug", "Clap", "Phone", "Cheer", "Think", "Angry", "Yawn", "Taunt", "Flex", "Scared", "Cry", "Eat", "Read", "Throw", "Catch", "Guard", "Block", "AimPistol", "FirePistol", "TakeNotes", "GlovesOff"}},
   {"head", {"Nod", "ShakeHead"}},
 };
 
@@ -1062,7 +1065,7 @@ Named<ClipDef> filed() {
   all.take({{"Wave", wave()}, {"Dance", dance()}, {"Sit", sit()}, {"Attack", attack()}});
   all["Cheer"] = cheer();
   all["Bow"] = bow();
-  for (const auto table : {GAITS, AFOOT, FACING, STORY, MOVES, SOCIAL, CHORES, COMBAT, WEAPONS, STRIKES, AHEAD, SKIRMISH, DODGES, HURT, FALLEN, YIELDING, STARVED, PARTS, SPELLS, WEAKNESS, STANDARDS, GATHERING, HANDLE, POCKETS, VIEW, SOLDIER, DOWNED, ROPED, WORKED_CLIPS, AFIELD, COMPANY_CLIPS, HEARTH_CLIPS, TRADE_CLIPS, RITE_CLIPS, ARTS_CLIPS, ALOFT_CLIPS, GREETING_CLIPS, PASTIME_CLIPS}) all.take(table());
+  for (const auto table : {GAITS, AFOOT, FACING, STORY, MOVES, SOCIAL, CHORES, COMBAT, WEAPONS, STRIKES, AHEAD, SKIRMISH, DODGES, HURT, FALLEN, YIELDING, STARVED, PARTS, SPELLS, WEAKNESS, STANDARDS, GATHERING, HANDLE, POCKETS, VIEW, SOLDIER, DOWNED, ROPED, WORKED_CLIPS, AFIELD, COMPANY_CLIPS, BORNE_CLIPS, HEARTH_CLIPS, TRADE_CLIPS, RITE_CLIPS, ARTS_CLIPS, ALOFT_CLIPS, GREETING_CLIPS, PASTIME_CLIPS}) all.take(table());
 
   for (const auto& [name, cut] : CUT_AT()) {
     const ClipDef* part = PARTS().find(name + "Strike");

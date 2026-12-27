@@ -86,6 +86,8 @@ class Toucher {
   void update();
   /** Gives both hands back to the clip. */
   void release();
+  /** Gives the arms and the trunk back to the clips until the next `update`, for whoever wants to know how the figure is by itself. */
+  void clear();
 
  private:
   struct Held { BodySpot spot; double weight = 1; Flexoid* of = nullptr; double meet = 0; bool palm = true, over = true; };

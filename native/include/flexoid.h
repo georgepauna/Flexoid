@@ -608,6 +608,23 @@ struct Stood {
   std::array<double, 3> at{};
   double yaw = 0;
 };
+/** A way in which somebody is carried by somebody else (`Figure::carriedBy`). */
+struct CarryOf {
+  /** "lap", "arm", "arms", "shoulder", "two" or "beside". */
+  std::string how;
+  /** What the one who is carried plays, and what whoever carries them does: a clip, or a gesture over their steps. */
+  std::string clip;
+  std::string by;
+  /** The same for the second of two who carry, and how far ahead of the first that one goes, metres. */
+  std::string also;
+  double ahead = 0;
+};
+Answer<std::vector<CarryOf>> carries();
+/** Where a thing is taken hold of, and which way the handle runs there: in its own space, metres (`Load`). */
+struct Handle {
+  std::array<double, 3> at{};
+  std::array<double, 3> along{0, 1, 0};
+};
 /** Over the ground, for whoever moves a figure. */
 struct Gone {
   /** Metres a second. */
@@ -813,6 +830,26 @@ class Figure {
   /** How far that hand was from its spot in the last `update`, in metres: they stand too far apart, or one is too tall for the other. */
   Answer<double> touchShort(const std::string& hand) const;
   /**
+   * Be carried by somebody, whatever the size of either: on a "lap", on an "arm", in both "arms", over the "shoulder", by "two" (`also`
+   * is the one who goes ahead with the legs), or go "beside" them, an arm over their shoulders. The game plays the clips that
+   * `carries` names; this puts the one who is carried where the other's body has room for them, and lays the hands of both on each
+   * other. `weight` 0 to 1 is how much of the way it is from where `place` has it, which is how somebody is taken up and set down.
+   * Whoever carries is told by `place` where they stand and is updated first, the one who is carried after them; `carriedAt` then
+   * says where that one is to be drawn, and the bearers' `pose` is taken after that `update` as well. It holds until `carriedOff`.
+   *
+   *     child.play("OnArm"), mother.play("Walk"), mother.gesture("HoldChild");
+   *     child.carriedBy(mother, "arm");
+   *     // each frame
+   *     mother.place(there, yaw), mother.update(dt), child.update(dt);
+   *     const auto at = child.carriedAt();
+   */
+  Answer<bool> carriedBy(const Figure& by, const std::string& how, double weight = 1, const Figure* also = nullptr) const;
+  Answer<bool> carriedOff() const;
+  /** Where it is, carried or not: as the last `update` left it, or as `place` has it. */
+  Answer<Stood> carriedAt() const;
+  /** How far the hands were from their places in the last `update`, metres: its own left and right, and the bearer's. One is too tall for the other. */
+  Answer<std::array<double, 4>> carriedShort() const;
+  /**
    * The ground it stands on, wherever it goes: how high it is at a place of the game's world, x and z in metres. `from` is the height
    * the foot is at that asks: a floor more than a step above that is another storey, or a wall. Asked some ten times an `update`, and
    * only in there. `place` has to say where the figure is, before every `update`. A foot is then put where the ground is, its
@@ -865,6 +902,7 @@ class Figure {
   struct Inside;
   std::shared_ptr<Inside> in;
   Inside& inside() const;
+  friend class Load;
 };
 
 // ---- animals -----------------------------------------------------------------------------------------------------------
@@ -1160,6 +1198,35 @@ class Footing {
   std::shared_ptr<Inside> in;
 };
 
+/**
+ * A thing between several who carry it: it is where their hands have it, all of them taken together, and then each hand goes to its
+ * own handle. A tall one and a small one bear it aslant, and up a hill it rises with whoever goes ahead. The game draws it where `update` says.
+ *
+ *     const auto bier = Load::make("stretcher");           // or Load::make({handles}) for a thing of the game's own
+ *     bier->by(0, a, "R", "shoulder"), bier->by(1, b, "L", "shoulder"), bier->by(2, c, "R", "shoulder"), bier->by(3, d, "L", "shoulder");
+ *     // each frame, once all four are told by `place` where they are and have been updated; their `pose` is taken after this
+ *     const auto rows = bier->update();
+ */
+class Load {
+ public:
+  /** One of the library's props: the "stretcher" by the ends of its poles (0 behind right, 1 behind left, 2 ahead right, 3 ahead left; ahead is the way it goes), the "bucket" by its bail for two (0, 1). */
+  static Answer<Load> make(const std::string& prop);
+  /** Anything else, by its handles, those behind first; `up` is its own way up, and one that `hangs` stays plumb whoever holds it higher. */
+  static Answer<Load> make(const std::vector<Handle>& handles, const std::array<double, 3>& up = {0, 1, 0}, bool hangs = false);
+  std::vector<Handle> handles() const;
+  /** Somebody has a handle in a hand ("L" or "R"), "hand", or the pole on that shoulder with the hand on it, "shoulder". `weight` 0 to 1 is how much it is theirs, which is how it is taken and let go. */
+  Answer<bool> by(int handle, const Figure& who, const std::string& hand, const std::string& how = "hand", double weight = 1) const;
+  Answer<bool> leave(int handle) const;
+  /** Where it is in the game's world, three rows of four as in `Placed::at`. While nobody has it, it stays where it was. */
+  Answer<std::array<float, 12>> update() const;
+  /** How far the hand at a handle was from it in the last `update`, metres. */
+  Answer<double> shortBy(int handle) const;
+
+ private:
+  struct Inside;
+  std::shared_ptr<Inside> in;
+};
+
 // ---- as JSON -----------------------------------------------------------------------------------------------------------
 
 /**
@@ -1205,6 +1272,8 @@ std::string json(const Mark& o);
 std::string json(const Placed& o);
 std::string json(const Wind& o);
 std::string json(const Stood& o);
+std::string json(const CarryOf& o);
+std::string json(const Handle& o);
 std::string json(const Pose& o);
 std::string json(const SliderOf& o);
 std::string json(const ChoiceOf& o);

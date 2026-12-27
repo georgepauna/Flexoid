@@ -239,6 +239,13 @@ export class Toucher {
     return this;
   }
 
+  /** Gives the arms and the trunk back to the clips until the next `update`, for whoever wants to know how the figure is by itself. */
+  clear(): void {
+    if (this.leant) leanTrunk(this.who, this.who.object, this.back, this.aside), (this.leant = false);
+    this.part();
+    for (const hand of ['L', 'R'] as const) if (this.on[hand]) handClear(this.who, hand);
+  }
+
   /** The clips' own touches at this moment, with how much of each there is. */
   private touches(): { touch: Touch; weight: number }[] {
     const { who, other } = this, mine = who.playing && TOUCHES[who.playing], rows = mine && other?.playing ? mine[other.playing] : undefined, t = who.clipTime;

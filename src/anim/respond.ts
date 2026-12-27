@@ -126,6 +126,8 @@ const ROWS: Record<ClipName, Row[]> = {
   Bat: at(2.5, evade('Dodge'), struck('Hit')),
   Throw: at(3, join('Catch', (when('Throw', 'launch') ?? 0) + 0.25 - (when('Catch', 'reach') ?? 0)), evade('Dodge', 0), struck('Hit')),
   Chop: [], ChopLog: [], Mine: [], Dig: [], Hammer: [], Chisel: [], Fish: [], Gather: [], Water: [], Repair: [],
+  // (whoever carries, and whoever is carried: where the one is in the other's hold is worked out from both bodies, `src/world/borne.ts`)
+  SitLap: [], OnArm: [], HoldChild: [], InArms: [], BearInArms: [], BorneByTwo: [], BearShoulders: [], LeanOn: [], PropUp: [], BearLegs: [], BearPole: [],
   ClimbRope: [], Rappel: [], ZipLine: [], Parachute: [], Ski: [], Skate: [], Dive: [], RidePillion: [], Mount: [], Dismount: [], DriveCart: [],
   Waltz: at(WALTZ.apart, join('WaltzFollow', 0)), WaltzFollow: at(WALTZ.apart, join('Waltz', 0)), CarryBody: at(SLUNG_OVER, join('CarriedBody', 0)), CarriedBody: at(SLUNG_OVER, join('CarryBody', 0)), Dress: [], RingDance: [], FolkDance: at(1.6, answer('FolkDance', 0), answer('Clap', 0.4), answer('Laugh', 0.6)),
   Auction: at(3, answer('Nod', 1), answer('ShakeHead', 1.4), answer('Think', 0.5)), MimeWall: at(2, answer('Laugh', 1), answer('Clap', 1.5)), Fold: [], Shear: [],

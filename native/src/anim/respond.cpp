@@ -177,6 +177,8 @@ void handling(Written& r) {
   r["WaltzFollow"] = at(WALTZ.apart, {join("Waltz", 0)});
   r["CarryBody"] = at(SLUNG_OVER, {join("CarriedBody", 0)});
   r["CarriedBody"] = at(SLUNG_OVER, {join("CarryBody", 0)});
+  // (whoever carries, and whoever is carried: where the one is in the other's hold is worked out from both bodies, `world/borne.h`)
+  r.none({"SitLap", "OnArm", "HoldChild", "InArms", "BearInArms", "BorneByTwo", "BearShoulders", "LeanOn", "PropUp", "BearLegs", "BearPole"});
   r.none({"Dress", "RingDance"});
   r["FolkDance"] = at(1.6, {answer("FolkDance", 0), answer("Clap", 0.4), answer("Laugh", 0.6)});
   r["Auction"] = at(3, {answer("Nod", 1), answer("ShakeHead", 1.4), answer("Think", 0.5)});

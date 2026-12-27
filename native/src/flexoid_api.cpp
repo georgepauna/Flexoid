@@ -26,7 +26,9 @@
 #include "userdata.h"
 #include "world/aim.h"
 #include "world/balance.h"
+#include "world/borne.h"
 #include "world/legs.h"
+#include "world/load.h"
 #include "world/look.h"
 #include "world/plant.h"
 #include "world/room.h"
@@ -516,6 +518,20 @@ const char* aimsOf(const Str& clip) {
   return "";
 }
 }  // namespace
+Answer<std::vector<CarryOf>> carries() {
+  return asked([] {
+    std::vector<CarryOf> all;
+    for (const auto& [how, w] : fx::world::BORNE_WAYS()) {
+      CarryOf c{.how = how, .clip = w.clip, .by = w.by};
+      if (!w.also.empty()) {
+        const fx::anim::ClipOther& o = fx::anim::CLIP_INFO().at(w.by).with[0];
+        c.also = o.clip, c.ahead = o.ahead;
+      }
+      all.push_back(c);
+    }
+    return all;
+  });
+}
 Answer<std::vector<ClipOf>> clips() {
   return asked([] {
     std::vector<ClipOf> all;
@@ -614,6 +630,11 @@ struct Figure::Inside {
   std::weak_ptr<Inside> beside;
   struct Known { std::weak_ptr<Inside> in; const fx::Flexoid* who; };
   std::vector<Known> known;
+  /** Who carries it, one or two of them, on what way; and where that has it, once an `update` has found out. */
+  std::unique_ptr<fx::world::Borne> borne;
+  std::vector<Known> bearers;
+  bool walks = false;
+  std::optional<Stood> lies;
   /** Where it is in the game's world, and turned how far; and whether its eyes were sent somewhere of their own. */
   fx::Vec3 at;
   double yaw = 0;
@@ -735,12 +756,11 @@ struct Figure::Inside {
   }
   /** The legs on the ground, the arms and the trunk on their aim, the head to what it watches, and the hands last, from where all that has the shoulders. */
   void lay(double dt) {
-    fx::Object3D& root = *who->object;
-    if (feet) {
+    if (feet && (!borne || walks)) {
       // (the feet stay where they are in the world, and the bones are the figure's: it is there only for as long as this takes)
-      root.position = at, root.quaternion.setFromAxisAngle({0, 1, 0}, yaw * fx::PI / 180);
+      out(true);
       feet->update(dt);
-      root.position = {}, root.quaternion.identity();
+      out(false);
     }
     // (the trunk leans under all that the arms and the head do; the shoulders on top of what an aim or a head that turns has made of them)
     if (bent) fx::world::leanTrunk(*who, who->object, bent->back, bent->aside);
@@ -749,6 +769,7 @@ struct Figure::Inside {
     if (eye) eye->over = aims, eye->update(dt);
     if (bent) fx::world::turnChest(*who, who->object, bent->turn, bent->lean, aims || (eye && eye->chestYaw != 0));
     if (hands) touch();
+    if (borne) lie();
     bool any = false;
     for (const fx::Hand h : {fx::Hand::L, fx::Hand::R}) if (sent[h]) fx::anim::reachTo(*who, h, sent[h]->at, sent[h]->weight, {.wrist = true}), any = true;
     if (any) who->turnShoulders();
@@ -774,17 +795,39 @@ struct Figure::Inside {
     for (const Known& k : known) all.push_back(k.in.lock());
     hands->other = with ? with->who.get() : nullptr;
     hands->back = bent ? bent->back : 0, hands->aside = bent ? bent->aside : 0;
-    const auto stand = [](const Inside* f, bool out) {
-      fx::Object3D& root = *f->who->object;
-      root.position = out ? f->at : fx::Vec3();
-      if (out) root.quaternion.setFromAxisAngle({0, 1, 0}, f->yaw * fx::PI / 180);
-      else root.quaternion.identity();
-    };
-    for (const bool out : {true, false}) {
-      stand(this, out);
-      for (const auto& f : all) stand(f.get(), out);
-      if (out) hands->update();
+    for (const bool there : {true, false}) {
+      out(there);
+      for (const auto& f : all) f->out(there);
+      if (there) hands->update();
     }
+  }
+  /** Its body out in the game's world, where it stands or is carried, and home again: for whoever has to know two of them beside each other. */
+  void out(bool there) const {
+    fx::Object3D& root = *who->object;
+    const fx::Vec3 to = lies ? fx::Vec3(lies->at) : at;
+    root.position = there ? to : fx::Vec3();
+    if (there) root.quaternion.setFromAxisAngle({0, 1, 0}, (lies ? lies->yaw : yaw) * fx::PI / 180);
+    else root.quaternion.identity();
+  }
+  /** It is where whoever carries it has it. Without them it is where it was put. */
+  void lie() {
+    std::vector<std::shared_ptr<Inside>> all;
+    for (const Known& k : bearers) if (const auto f = k.in.lock()) all.push_back(f); else borne->gone(k.who);
+    std::erase_if(bearers, [](const Known& k) { return k.in.expired(); });
+    lies = {};
+    if (!*borne) return;
+    out(true);
+    for (const auto& f : all) f->out(true);
+    borne->update();
+    lies = Stood{borne->at.toArray(), borne->yaw};
+    out(false);
+    for (const auto& f : all) f->out(false);
+  }
+  /** Nobody carries it any more. */
+  void down() {
+    if (!borne) return;
+    for (const Known& k : bearers) if (k.in.expired()) borne->gone(k.who);
+    borne->off(), borne.reset(), bearers.clear(), lies = {};
   }
   /** Nothing is laid over the clips any more but the ground, which stays where it is. */
   void bare() {
@@ -792,6 +835,7 @@ struct Figure::Inside {
     if (aim) aim->release();
     if (eye) eye->release();
     if (std::exchange(bent, {})) fx::world::leanTrunk(*who, who->object, 0), fx::world::turnChest(*who, who->object, 0);
+    down();
     if (hands) gone(), hands->back = hands->aside = 0, hands->release(), hands.reset(), beside.reset(), known.clear();
     for (const fx::Hand h : {fx::Hand::L, fx::Hand::R}) if (std::exchange(sent[h], {})) fx::anim::reachEnd(*who, h);
     who->turnShoulders();
@@ -1108,6 +1152,37 @@ Answer<double> Figure::touchShort(const std::string& hand) const {
     return me.hands ? me.hands->shortBy[h] : 0;
   });
 }
+Answer<bool> Figure::carriedBy(const Figure& by, const std::string& how, double weight, const Figure* also) const {
+  return asked([&] {
+    Inside& me = inside();
+    Inside& them = by.inside();
+    Inside* const second = also ? &also->inside() : nullptr;
+    if (&them == &me || second == &me || second == &them) throw Refused("a figure is carried by somebody else, not by itself");
+    if (!(weight >= 0 && weight <= 1)) throw Refused("somebody is carried from 0 to 1");
+    if (!fx::world::BORNE_WAYS().find(how)) throw Refused("nobody is carried \"" + how + "\"");
+    if (!me.borne) me.borne = std::make_unique<fx::world::Borne>(*me.who);
+    for (const Inside::Known& k : me.bearers) if (k.in.expired()) me.borne->gone(k.who);
+    me.borne->on(*them.who, how, weight, second ? second->who.get() : nullptr);
+    me.walks = how == "beside";
+    me.bearers = {{by.in, them.who.get()}};
+    if (second) me.bearers.push_back({also->in, second->who.get()});
+  });
+}
+Answer<bool> Figure::carriedOff() const {
+  return asked([&] { inside().down(); });
+}
+Answer<Stood> Figure::carriedAt() const {
+  return asked([&] {
+    const Inside& in = inside();
+    return in.lies.value_or(Stood{in.at.toArray(), in.yaw});
+  });
+}
+Answer<std::array<double, 4>> Figure::carriedShort() const {
+  return asked([&] {
+    const Inside& in = inside();
+    return in.lies ? in.borne->shortBy() : std::array<double, 4>{};
+  });
+}
 Answer<bool> Figure::ground(const std::function<double(double, double, double)>& height) const {
   return asked([&] {
     Inside& in = inside();
@@ -1331,6 +1406,85 @@ Answer<std::array<double, 3>> steer(const Body& me, const std::vector<Body>& oth
     fx::List<const fx::world::Room*> all;
     for (const auto& r : rooms) all.push_back(&r);
     return three(fx::world::steer(roomOf(me), all, pointOf(want), care, ahead));
+  });
+}
+
+struct Load::Inside {
+  fx::world::Load load;
+  std::vector<Handle> handles;
+  /** Whoever has a handle, by its number. They may be gone before it is. */
+  struct Has { std::weak_ptr<Figure::Inside> in; const fx::Flexoid* who; };
+  std::map<int, Has> has;
+  explicit Inside(const fx::world::LoadOf& of) : load(of) {
+    for (const fx::world::Handle& h : of.handles) handles.push_back({h.at.toArray(), h.along.toArray()});
+  }
+  void tidy() {
+    std::erase_if(has, [&](const auto& h) { return h.second.in.expired() && (load.gone(h.second.who), true); });
+  }
+  int known(int handle) const {
+    if (handle < 0 || handle >= int(handles.size())) throw Refused("it has no such handle: they are numbered from 0");
+    return handle;
+  }
+};
+Answer<Load> Load::make(const std::string& prop) {
+  return asked([&] {
+    Load out;
+    out.in = std::make_shared<Inside>(fx::world::loadOf(prop));
+    return out;
+  });
+}
+Answer<Load> Load::make(const std::vector<Handle>& handles, const std::array<double, 3>& up, bool hangs) {
+  return asked([&] {
+    if (handles.empty()) throw Refused("a thing is carried by its handles: it has none");
+    fx::world::LoadOf of{.up = pointOf(up), .hangs = hangs};
+    if (of.up.lengthSq() < 1e-12) throw Refused("up is some way");
+    for (const Handle& h : handles) {
+      of.handles.push_back({pointOf(h.at), pointOf(h.along).normalize()});
+      if (of.handles.back().along.lengthSq() < 0.5) throw Refused("a handle runs some way");
+    }
+    Load out;
+    out.in = std::make_shared<Inside>(of);
+    return out;
+  });
+}
+std::vector<Handle> Load::handles() const {
+  return in ? in->handles : std::vector<Handle>{};
+}
+Answer<bool> Load::by(int handle, const Figure& who, const std::string& hand, const std::string& how, double weight) const {
+  return asked([&] {
+    if (!in) throw Refused("there is no load here: Load::make gives one");
+    const auto& them = who.inside();
+    if (how != "hand" && how != "shoulder") throw Refused("a handle is had in the \"hand\" or on the \"shoulder\"");
+    if (!(weight >= 0 && weight <= 1)) throw Refused("a handle is somebody's from 0 to 1");
+    in->known(handle), in->tidy();
+    in->load.by(handle, *them.who, handOf(hand), how == "shoulder", weight);
+    in->has[handle] = {who.in, them.who.get()};
+  });
+}
+Answer<bool> Load::leave(int handle) const {
+  return asked([&] {
+    if (!in) throw Refused("there is no load here: Load::make gives one");
+    in->known(handle), in->tidy();
+    in->load.leave(handle), in->has.erase(handle);
+  });
+}
+Answer<std::array<float, 12>> Load::update() const {
+  return asked([&] {
+    if (!in) throw Refused("there is no load here: Load::make gives one");
+    in->tidy();
+    for (const auto& [i, h] : in->has) h.in.lock()->out(true);
+    in->load.update();
+    for (const auto& [i, h] : in->has) h.in.lock()->out(false);
+    std::array<float, 12> at{};
+    rows(in->load.matrix, at.data());
+    return at;
+  });
+}
+Answer<double> Load::shortBy(int handle) const {
+  return asked([&] {
+    if (!in) throw Refused("there is no load here: Load::make gives one");
+    const auto s = in->load.shortBy.find(in->known(handle));
+    return s == in->load.shortBy.end() ? 0 : s->second;
   });
 }
 
@@ -1600,6 +1754,8 @@ template <> constexpr auto FIELDS<Going> = std::tuple(field("idle", &Going::idle
 template <> constexpr auto FIELDS<Gone> = std::tuple(field("speed", &Gone::speed), field("heading", &Gone::heading));
 template <> constexpr auto FIELDS<Mark> = std::tuple(field("kind", &Mark::kind), field("bone", &Mark::bone), field("clip", &Mark::clip), field("at", &Mark::at));
 template <> constexpr auto FIELDS<Placed> = std::tuple(field("id", &Placed::id), field("shown", &Placed::shown), field("at", &Placed::at), field("shapes", &Placed::shapes, true), field("cloth", &Placed::cloth));
+template <> constexpr auto FIELDS<CarryOf> = std::tuple(field("how", &CarryOf::how), field("clip", &CarryOf::clip), field("by", &CarryOf::by), field("also", &CarryOf::also), field("ahead", &CarryOf::ahead));
+template <> constexpr auto FIELDS<Handle> = std::tuple(field("at", &Handle::at), field("along", &Handle::along));
 template <> constexpr auto FIELDS<Stood> = std::tuple(field("at", &Stood::at), field("yaw", &Stood::yaw));
 template <> constexpr auto FIELDS<Wind> = std::tuple(field("speed", &Wind::speed), field("heading", &Wind::heading));
 template <> constexpr auto FIELDS<Props> = std::tuple(field("levels", &Props::levels), field("lying", &Props::lying), field("standing", &Props::standing), field("kept", &Props::kept));
@@ -1687,6 +1843,8 @@ std::string json(const Person& o) { return fx::stringify(o); }
 std::string json(const Patch& o) { return fx::stringify(o); }
 std::string json(const Patched& o) { return fx::stringify(o); }
 std::string json(const Stood& o) { return fx::stringify(o); }
+std::string json(const CarryOf& o) { return fx::stringify(o); }
+std::string json(const Handle& o) { return fx::stringify(o); }
 std::string json(const Chance& o) { return fx::stringify(o); }
 std::string json(const Moment& o) { return fx::stringify(o); }
 std::string json(const ClipHand& o) { return fx::stringify(o); }

@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { BearingName, BoneName, CarryId, Cast, CLIP_INFO, ClipProp, cordsOf, HandledKind, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, Hologram, HologramOptions, PaintHold, PaintHoldOptions, handPads, HandShape, type Hurt, type Patch, PRESETS, InkRenderer, Ragdoll, recolor, Cloth, Locomotion, Planter, PropId, SLEEVED , woundsOf, Workplace } from '../src';
 import { flame, stage, StageName } from './stage';
 import { forest } from './forest';
-import { Pointer, reachTo, Watcher, REVIVE, spotOf, Toucher, type BodySpotName, Aimer, blow, FirstPerson, makeProp, PROP_IDS, propPart, propSpots, PropPack, propPackData, styleScene } from '../src';
+import { Load, loadOf, Borne, type BorneWay, Pointer, reachTo, Watcher, REVIVE, spotOf, Toucher, type BodySpotName, Aimer, blow, FirstPerson, makeProp, PROP_IDS, propPart, propSpots, PropPack, propPackData, styleScene } from '../src';
 import { clutter, furniture, KINDS, PROPS, SETS } from './props';
 
 /** The palm of a hand turned up and its fingers half open, wherever the clip has brought the arm. */
@@ -82,8 +82,10 @@ interface Cell {
   work?: Workplace;
   /** A second figure facing this one from `apart` metres ahead, as `RESPONSES` stands the two: in its own clip at the cell's `time` (or its own), with the clip's things, told `work` if its clip is done at a place. */
   with?: { config?: FlexoidConfig | string; anim: ClipName; apart: number; yaw?: number; time?: number; work?: Workplace };
-  /** The other of a clip for two, where the cell's clip says that one stands (`ClipInfo.with`), in its own clip at the cell's `time`, with that clip's things; `touch`: the hands of each on the body of the other (`Toucher`). `at`: it stands there instead (to the left, ahead, turned to the left), `time`: so far into its clip; `lay`: hands laid on a spot, the first one's or (`by: 'them'`) the other's. */
-  beside?: { config?: FlexoidConfig | string; anim: ClipName; touch?: boolean; at?: [left: number, ahead: number, yaw: number]; high?: number; time?: number; lay?: { by?: 'them'; hand: 'L' | 'R'; on: BodySpotName; side?: 'L' | 'R'; weight?: number; meet?: number }[] };
+  /** A thing that several carry (`Load`), the cell's own one not among them: who has which handle, where they stand and what they play; `lies`: who lies on it; `second` of `beside.borne` two stands `ahead` too. */
+  load?: { prop: 'stretcher' | 'bucket'; lies?: FlexoidConfig; bearers: { config?: FlexoidConfig; anim: ClipName; over?: ClipName; mirror?: boolean; time?: number; at: [left: number, up: number, ahead: number, yaw: number]; has: [handle: number, hand: 'L' | 'R', how?: 'hand' | 'shoulder'][] }[] };
+  /** The other of a clip for two, where the cell's clip says that one stands (`ClipInfo.with`), in its own clip at the cell's `time`, with that clip's things; `touch`: the hands of each on the body of the other (`Toucher`). `at`: it stands there instead (to the left, ahead, turned to the left), `time`: so far into its clip; `lay`: hands laid on a spot, the first one's or (`by: 'them'`) the other's; `borne`: carried by the first one, that way (`Borne`). */
+  beside?: { config?: FlexoidConfig | string; anim: ClipName; touch?: boolean; at?: [left: number, ahead: number, yaw: number]; high?: number; time?: number; borne?: BorneWay; second?: { config?: FlexoidConfig; ahead: number }; lay?: { by?: 'them'; hand: 'L' | 'R'; on: BodySpotName; side?: 'L' | 'R'; weight?: number; meet?: number }[] };
   /**
    * The moving face, held still: `mouth` and `eyes` 0..1, an expression by name (`as`, and how much of it), where the
    * eyes look (`look`, each -1..1: to the character's left, up), single shapes by hand (`shapes`), the face the
@@ -412,6 +414,11 @@ for (const [i, cell] of spec.cells.entries()) {
     o.object.rotation.y = (by.yaw * Math.PI) / 180;
     o.play(cell.beside.anim, { fade: 0 });
     o.update(cell.beside.time ?? cell.time ?? 0);
+    if (cell.beside.borne) {
+      const s = cell.beside.second && new Flexoid(cell.beside.second.config ?? {});
+      if (s) s.object.position.z = cell.beside.second!.ahead, s.play('Idle', { fade: 0 }), s.gesture('BearLegs', { fade: 0 }), s.update(1), scene.add(s.object);
+      new Borne(o).on(f, cell.beside.borne, 1, s ?? null).update();
+    }
     if (cell.beside.touch) new Toucher(f, o).update(), new Toucher(o, f).update();
     if (cell.beside.lay) {
       const mine = new Toucher(f, o), theirs = new Toucher(o, f);
@@ -420,6 +427,26 @@ for (const [i, cell] of spec.cells.entries()) {
     }
     for (const p of o.propsFor(cell.beside.anim)) o.propAt(p, cell.time ?? 0);
     scene.add(o.object);
+  }
+  if (cell.load) {
+    f.object.visible = false;
+    const load = new Load(loadOf(cell.load.prop));
+    for (const b of cell.load.bearers) {
+      const o = new Flexoid(b.config ?? {});
+      o.object.position.set(b.at[0], b.at[1], b.at[2]), (o.object.rotation.y = (b.at[3] * Math.PI) / 180);
+      o.play(b.anim, { fade: 0, mirror: b.mirror });
+      if (b.over) o.gesture(b.over, { fade: 0, mirror: b.mirror });
+      o.update(b.time ?? 0), scene.add(o.object);
+      for (const [i, hand, how] of b.has) load.by(i, o, hand, how);
+    }
+    const thing = makeProp(cell.load.prop);
+    thing.matrixAutoUpdate = false, thing.matrix.copy(load.update()), scene.add(thing);
+    if (cell.load.lies) {
+      const o = new Flexoid(cell.load.lies), [x, y, z] = propSpots(cell.load.prop)!.lies ?? [0, 0, 0];
+      // (as it lies in `Lie`: its back on the ground, its head behind)
+      o.play('Lie', { fade: 0 }), o.update(0.5);
+      o.object.matrixAutoUpdate = false, o.object.matrix.copy(thing.matrix).multiply(new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1, 0)).setPosition(x, y, z)), scene.add(o.object);
+    }
   }
   if (cell.with) {
     const o = new Flexoid(typeof cell.with.config === 'string' ? PRESETS[cell.with.config] : (cell.with.config ?? {}));

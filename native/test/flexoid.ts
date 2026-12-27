@@ -23,6 +23,8 @@ import { Balancer } from '../../src/world/balance';
 import { leanTrunk, turnChest } from '../../src/world/legs';
 import { type Met as Meets, Rooms, steer as steerRound } from '../../src/world/room';
 import type { Room } from '../../src/world/contact';
+import { Borne, BORNE_WAYS, type BorneWay } from '../../src/world/borne';
+import { Load as Lifted, loadOf } from '../../src/world/load';
 import { type BodySpotName, spotOf, Toucher } from '../../src/world/touch';
 import { FACING_WAYS } from '../../src/anim/facing';
 import { handSize } from '../../src/hold';
@@ -413,6 +415,58 @@ export function steer(me: Body, others: Body[], want: number[], care = 1, ahead 
   const rooms = others.filter((b) => !b.away).map(roomOf);
   return three(steerRound(roomOf(me), rooms, pointOf(want as [number, number, number]), care, ahead));
 }
+/** The ways to be carried by somebody else. */
+export function carries(): { how: string; clip: string; by: string; also: string; ahead: number }[] {
+  return Object.entries(BORNE_WAYS).map(([how, w]) => {
+    const o = w.also?.length ? CLIP_INFO[w.by].with![0] : null;
+    return { how, clip: w.clip, by: w.by, also: o?.clip ?? '', ahead: o?.ahead ?? 0 };
+  });
+}
+/** A thing between several who carry it. */
+export class Load {
+  private readonly load: Lifted;
+  private readonly has = new Map<number, Figure>();
+  constructor(of: string | { at: [number, number, number]; along: [number, number, number] }[], up: [number, number, number] = [0, 1, 0], hangs = false) {
+    if (typeof of === 'string') {
+      if (of !== 'stretcher' && of !== 'bucket') throw new Error(`nothing says how several carry "${of}"`);
+      this.load = new Lifted(loadOf(of));
+      return;
+    }
+    if (!of.length) throw new Error('a thing is carried by its handles: it has none');
+    if (pointOf(up).lengthSq() < 1e-12) throw new Error('up is some way');
+    this.load = new Lifted({ handles: of.map((h) => {
+      const at = pointOf(h.at).toArray(), along = pointOf(h.along).normalize();
+      if (along.lengthSq() < 0.5) throw new Error('a handle runs some way');
+      return { at, along: along.toArray() };
+    }), up, hangs });
+  }
+  private known(handle: number): number {
+    if (!this.load.of.handles[handle]) throw new Error('it has no such handle: they are numbered from 0');
+    return handle;
+  }
+  by(handle: number, who: Figure, hand: 'L' | 'R', how: string = 'hand', weight = 1): void {
+    if (how !== 'hand' && how !== 'shoulder') throw new Error('a handle is had in the "hand" or on the "shoulder"');
+    if (!(weight >= 0 && weight <= 1)) throw new Error("a handle is somebody's from 0 to 1");
+    this.known(handle);
+    if (hand !== 'L' && hand !== 'R') throw new Error(`a hand is "L" or "R", not "${hand as string}"`);
+    this.load.by(handle, who.out(false), hand, how, weight), this.has.set(handle, who);
+  }
+  leave(handle: number): void {
+    this.load.leave(this.known(handle)), this.has.delete(handle);
+  }
+  update(): Float32Array {
+    for (const f of this.has.values()) f.out(true);
+    this.load.update();
+    for (const f of this.has.values()) f.out(false);
+    const at = new Float32Array(12);
+    rows(this.load.matrix.elements, at, 0);
+    return at;
+  }
+  shortBy(handle: number): number {
+    return this.load.short.get(this.known(handle)) ?? 0;
+  }
+}
+
 export class Footing {
   private readonly body: Balancer;
   constructor(height = 1.75, mass?: number) {
@@ -764,6 +818,11 @@ export class Figure {
   private hands: Toucher | null = null;
   private bent: { back: number; aside: number; turn: number; lean: number } | null = null;
   private beside: Figure | null = null;
+  /** Who carries it, one or two of them; and where that has it, once an `update` has found out. */
+  private borne: Borne | null = null;
+  private bearers: Figure[] = [];
+  private walks = false;
+  private lies: { at: [number, number, number]; yaw: number } | null = null;
   private readonly laid: Record<'L' | 'R', Figure | null> = { L: null, R: null };
   /** Where it is in the game's world, and turned how far; and whether its eyes were sent somewhere of their own. */
   private readonly at = new Vector3();
@@ -850,6 +909,7 @@ export class Figure {
     this.feet?.reset(), this.aims?.release(), this.eye?.release();
     if (this.bent) (this.bent = null), leanTrunk(this.who, this.who.object, 0), turnChest(this.who, this.who.object, 0);
     if (this.hands) this.hands.back = this.hands.aside = 0;
+    this.carriedOff();
     this.hands?.release(), (this.hands = this.beside = this.laid.L = this.laid.R = null);
     for (const h of ['L', 'R'] as const) if (this.sent[h]) (this.sent[h] = null), reachEnd(this.who, h);
     this.who.stop();
@@ -966,6 +1026,30 @@ export class Figure {
   }
   touchShort(hand: 'L' | 'R'): number {
     return this.hands?.short[hand] ?? 0;
+  }
+  /** Be carried by somebody: `carries` names the ways. Those who carry are updated first. */
+  carriedBy(by: Figure, how: string, weight: number = 1, also: Figure | null = null): void {
+    if (by === this || also === this || also === by) throw new Error('a figure is carried by somebody else, not by itself');
+    if (!(weight >= 0 && weight <= 1)) throw new Error('somebody is carried from 0 to 1');
+    if (!Object.hasOwn(BORNE_WAYS, how)) throw new Error(`nobody is carried "${how}"`);
+    (this.borne ??= new Borne(this.who)).on(by.who, how as BorneWay, weight, also?.who ?? null);
+    (this.walks = how === 'beside'), (this.bearers = also ? [by, also] : [by]);
+  }
+  carriedOff(): void {
+    this.borne?.off(), (this.borne = this.lies = null), (this.bearers = []);
+  }
+  carriedAt(): { at: [number, number, number]; yaw: number } {
+    return this.lies ?? { at: this.at.toArray(), yaw: this.yaw };
+  }
+  carriedShort(): [number, number, number, number] {
+    return this.lies ? this.borne!.short : [0, 0, 0, 0];
+  }
+  /** Its body out in the game's world, where it stands or is carried, and home again. */
+  out(there: boolean): Flexoid {
+    const root = this.who.object;
+    if (there) root.position.fromArray(this.lies?.at ?? this.at.toArray()), root.quaternion.setFromAxisAngle(UP, ((this.lies?.yaw ?? this.yaw) * Math.PI) / 180);
+    else root.position.set(0, 0, 0), root.quaternion.identity();
+    return this.who;
   }
   /** The ground it stands on, and where it is on it. */
   ground(height: (x: number, z: number, from: number) => number): void {
@@ -1117,11 +1201,7 @@ export class Figure {
     }
     // the legs on the ground (it is out in the world only for that), the arms and the trunk on their aim, the head, and the hands last
     const root = this.who.object;
-    if (this.feet) {
-      root.position.copy(this.at), root.quaternion.setFromAxisAngle(UP, (this.yaw * Math.PI) / 180);
-      this.feet.update(dt);
-      root.position.set(0, 0, 0), root.quaternion.identity();
-    }
+    if (this.feet && (!this.borne || this.walks)) this.out(true), this.feet.update(dt), this.out(false);
     const { bent } = this;
     if (bent) leanTrunk(this.who, root, bent.back, bent.aside);
     this.aims?.update(dt);
@@ -1133,9 +1213,16 @@ export class Figure {
       this.hands.other = this.beside?.who ?? null;
       (this.hands.back = bent?.back ?? 0), (this.hands.aside = bent?.aside ?? 0);
       const all = [this, this.beside, this.laid.L, this.laid.R];
-      for (const f of all) if (f) f.who.object.position.copy(f.at), f.who.object.quaternion.setFromAxisAngle(UP, (f.yaw * Math.PI) / 180);
+      for (const f of all) f?.out(true);
       this.hands.update();
-      for (const f of all) if (f) f.who.object.position.set(0, 0, 0), f.who.object.quaternion.identity();
+      for (const f of all) f?.out(false);
+    }
+    if (this.borne) {
+      this.lies = null;
+      for (const f of [this, ...this.bearers]) f.out(true);
+      this.borne.update();
+      this.lies = { at: this.borne.at.toArray(), yaw: this.borne.yaw };
+      for (const f of [this, ...this.bearers]) f.out(false);
     }
     for (const h of ['L', 'R'] as const) { const s = this.sent[h]; if (s) reachTo(this.who, h, s.at, s.weight, { wrist: true }); }
     return this.passed;

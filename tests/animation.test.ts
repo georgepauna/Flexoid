@@ -1810,7 +1810,7 @@ describe('the moments of a clip', () => {
 
   it('put a footfall where a foot comes down, and nowhere else', () => {
     // lying, sitting, in the water, in the air or on a ladder there is no floor to come down on
-    const NO_FLOOR: ClipName[] = ['Float', 'PushOff', 'JetHover', 'JetDash', 'Stasis', 'Levitate', 'ClimbRope', 'Rappel', 'ZipLine', 'Parachute', 'Dive', 'Mount', 'Dismount', 'SitFloorCross', 'RidePillion', 'DriveCart', 'CarriedBody', 'Dragged', 'Sleep', 'Lie', 'Sit', 'SitGround', 'Meditate', 'Crouch', 'Kneel', 'Drive', 'Ride', 'Cycle', 'Crawl', 'Swim', 'Tread', 'Hang', 'Fly', 'Fall', 'Climb', 'Mantle', 'Die', 'Knockdown', 'KnockdownFront', 'KnockdownSide', 'Slain', 'Faint', 'Fallen', 'FallenFront', 'FallenSide', 'GetUp', 'DropProne', 'RiseProne', 'Gather'];
+    const NO_FLOOR: ClipName[] = ['Float', 'PushOff', 'JetHover', 'JetDash', 'Stasis', 'Levitate', 'ClimbRope', 'Rappel', 'ZipLine', 'Parachute', 'Dive', 'Mount', 'Dismount', 'SitFloorCross', 'RidePillion', 'DriveCart', 'CarriedBody', 'SitLap', 'OnArm', 'InArms', 'BorneByTwo', 'Dragged', 'Sleep', 'Lie', 'Sit', 'SitGround', 'Meditate', 'Crouch', 'Kneel', 'Drive', 'Ride', 'Cycle', 'Crawl', 'Swim', 'Tread', 'Hang', 'Fly', 'Fall', 'Climb', 'Mantle', 'Die', 'Knockdown', 'KnockdownFront', 'KnockdownSide', 'Slain', 'Faint', 'Fallen', 'FallenFront', 'FallenSide', 'GetUp', 'DropProne', 'RiseProne', 'Gather'];
     for (const name of Flexoid.animations) {
       if (name === 'TPose' || NO_FLOOR.includes(name)) continue;
       const info = CLIP_INFO[name];

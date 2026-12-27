@@ -617,6 +617,17 @@ void fromAfar(Named<FaceRows>& f) {
   f["Dress"] = over(1, {{0, "calm"}, {0.1, "focus", {.amount = 0.4, .look = V2{0, -0.7}}}, {0.27, "wince", {.amount = 0.4, .blink = true}}, {0.42, "calm", {.look = V2{0, 0.1}}}, {0.5, "focus", {.amount = 0.4, .look = V2{0, -0.7}}}, {0.82, "content", {.look = V2{0, 0.1}}}});
   f["CarryBody"] = over(2, {{0, "effort", {.amount = 0.6}}, {0.7, "puff", {.amount = 0.5}}, {1.2, "focus", {.amount = 0.6, .look = V2{0.3, 0}}}, {1.6, "puff", {.amount = 0.6}}});
   f["CarriedBody"] = over(1, {{0, "asleep"}, {0.5, "dazed", {.amount = 0.4}}});
+  f["SitLap"] = over(1, {{0, "content", {.amount = 0.7}}, {0.12, "curious", {.amount = 0.6, .look = V2{-0.4, -0.1}}}, {0.39, "smile", {.amount = 0.7, .look = V2{0.4, 0.4}}}, {0.61, "content", {.look = V2{0, -0.4}}}, {0.83, "calm", {.blink = true}}});
+  f["OnArm"] = over(1, {{0, "content", {.amount = 0.6}}, {0.11, "curious", {.amount = 0.6, .look = V2{0.5, 0.1}}}, {0.43, "fond", {.amount = 0.7, .look = V2{-0.2, 0.3}}}, {0.7, "interest", {.amount = 0.5, .look = V2{0.4, -0.1}}}});
+  f["HoldChild"] = over(1, {{0, "calm", {.look = V2{0.1, 0}}}, {0.18, "fond", {.look = V2{0.6, -0.1}}}, {0.6, "smile", {.amount = 0.5, .look = V2{0, 0}}}, {0.85, "calm", {.blink = true}}});
+  f["InArms"] = over(1, {{0, "asleep"}});
+  f["BearInArms"] = over(1, {{0, "effort", {.amount = 0.4}}, {0.16, "worried", {.amount = 0.7, .look = V2{-0.4, -0.6}}}, {0.58, "focus", {.amount = 0.5, .look = V2{0, 0}}}, {0.84, "breath", {.amount = 0.4, .blink = true}}});
+  f["BorneByTwo"] = over(1, {{0, "asleep"}});
+  f["BearShoulders"] = over(1, {{0, "effort", {.amount = 0.5, .look = V2{0.2, -0.3}}}, {0.4, "breath", {.amount = 0.5, .look = V2{0, -0.7}}}, {0.7, "focus", {.amount = 0.6, .look = V2{0.2, 0}}}});
+  f["LeanOn"] = over(1, {{0, "weary", {.look = V2{0, -0.7}}}, {0.35, "wince", {.amount = 0.6, .look = V2{0, -0.6}}}, {0.55, "weary", {.look = V2{0.1, -0.5}, .blink = true}}, {0.8, "breath", {.amount = 0.5, .look = V2{0, -0.7}}}});
+  f["BearLegs"] = over(1, {{0, "effort", {.amount = 0.5}}, {0.45, "breath", {.amount = 0.5, .look = V2{0.2, -0.2}}}, {0.7, "focus", {.amount = 0.6}}});
+  f["BearPole"] = over(1, {{0, "effort", {.amount = 0.4, .look = V2{0, -0.2}}}, {0.24, "calm", {.look = V2{0.2, -0.4}}}, {0.6, "breath", {.amount = 0.4}}, {0.8, "focus", {.amount = 0.5, .blink = true}}});
+  f["PropUp"] = over(1, {{0, "focus", {.amount = 0.5}}, {0.22, "worried", {.amount = 0.6, .look = V2{-0.6, -0.1}}}, {0.57, "effort", {.amount = 0.4, .look = V2{0, 0}}}, {0.8, "calm", {.blink = true}}});
   f["MimeWall"] = over(1, {{0, "puzzled"}, {0.3, "amazed", {.amount = 0.7, .look = V2{0, 0.5}}}, {0.55, "wary", {.look = V2{-0.4, 0}}}, {0.8, "alarm", {.amount = 0.5}}});
   f["Fold"] = {{0, "calm", {.look = V2{0.2, -0.7}}}, {1.5, "focus", {.look = V2{0, -0.7}}}, {3.5, "content", {.look = V2{0, -0.5}}}};
   f["Shear"] = over(2, {{0, "focus", {.look = V2{0, -0.7}, .dart = 0}}, {0.6, "effort", {.amount = 0.5, .look = V2{0, -0.7}, .dart = 0}}, {1.55, "breath", {.amount = 0.4, .look = V2{0, -0.6}}}});
