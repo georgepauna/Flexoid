@@ -16,6 +16,8 @@ inline constexpr struct { HelpPlace back{0.68, -0.14, -90}, front{-0.68, 0.69, 9
 struct Leg { double down, fwd = 0, out = 0, pitch = 0; };
 /** A foot placed from the hips of a body however that lies, along its own axes; its pitch and yaw are counted from there as well (`FootPose.along`). After `p.hips`. */
 FootPose legOf(const Pose& p, Hand side, const Leg& leg);
+/** A place in metres whoever plays it, for a reach of that side. */
+V3 spot(const Pose& p, Hand side, const V3& v);
 /** Flat on the back: `b` the breath, `up` how far the head and the shoulders are lifted, `look` where the head is turned (degrees to the left), `hurt` the right hand gone to the side that hurts. */
 void onBack(Pose& p, double b = 0, double up = 0, double look = 28, double hurt = 0);
 

@@ -824,7 +824,7 @@ double hangs(const APose& p, const A& a) { return -0.62 * formOn(p).S.dome - (sw
 
 OwnClips clips() {
   // (one with a house on its back does not spring at anybody, and nothing turns it over in half a second)
-  OwnClips all = none({"Trot", "Canter", "Jump", "SitDown", "Sit", "StandUp", "LungeReady", "LungeHold", "LungeStrike", "Stagger", "KnockedDown", "Held", "DieRunning"});
+  OwnClips all = none({"Trot", "Canter", "Jump", "SitDown", "Sit", "StandUp", "LungeReady", "LungeHold", "LungeStrike", "SpringBack", "Dazed", "Stagger", "KnockedDown", "Held", "DieRunning"});
   all.take({
     {"Idle", clip("Stand about", "stand", 7, true, [](APose& p, double t, double u, const A& a) {
       stands(p, a, u * 2);

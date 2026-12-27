@@ -4,7 +4,7 @@
 // [--line 1.1] [--outline 2] [--hollows 0.6] [--close 8] [--style cartoon] [--check] [--frames 60] [--card 0]
 // [--gesture FireCrossbow] [--go 1.4] [--slope 20 | --steps 0.18,0.3] [--aim 0,35 | --aim x,y,z] [--watch x,y,z] [--reach R,x,y,z]`
 // `--props` plays the clip with what it was drawn with, `--prefer` with other props that do as well; `--take` puts one into the right hand
-// and one into the left, `--lay` lays some on the ground before them, `--set` stands some upright to their left, as one is left that was set down;
+// and one into the left (`sword~1;sword~2`: the first of them has the one, the next the other, each dyed by that name), `--lay` lays some on the ground before them, `--set` stands some upright to their left, as one is left that was set down;
 // `--wind` blows so many metres a second, to so many degrees left of +Z, and moves what cloth they carry; `--dye` colours a prop.
 // `--who @mine.json` draws the configuration in that file.
 // `--level` draws them at that level, however large they are in the picture. `--direct` leaves out the finish and has the look's colours
@@ -19,7 +19,10 @@
 // `--aim` turns what they send off by degrees to the left and up, or at a point; `--watch` turns their heads to one, `--reach` brings a hand to one.
 // Points are metres from where the middle one of them has got to.
 // `--who animal/sheep/ram` is an animal, by its kind and, if it matters, its breed: it takes `--clip`, or what `--does Eat,Walk` has for it, each
-// of the animals the next, and `--watch`; `--apart 1.6` has all of them stand so many metres from one another.
+// of the animals the next, and `--watch`; `animal/deer/stripped` has been skinned; `--apart 1.6` has all of them stand so many metres from one another.
+// `--story Walk:0.6,flinch/90:0.5,Walk:0.4` is a strip: the first of `--who` over and over, each a tenth of a second (`--every`) further on in that,
+// `--cells` of them side by side and moved as far as the clip goes. `Clip:seconds:pace` plays it at another pace, `flinch/90` has an animal struck from
+// there and go on, `is/badly` be that badly off. It says how far any bone gets in one sixtieth of a second in each part of it, and as each comes in.
 // `--who Knight*2,animal/boar*5` is a crowd of two and five that goes on, with nobody left out of the picture; `--meanwhile animal/horse` has one more made
 // on a thread of its own while the frames go by, puts it down before them, and says how long the frames were before that, during it, and as it came.
 #include "../flex/flex_finish.h"
@@ -127,6 +130,45 @@ template <class F> static std::vector<float> slopes(const std::vector<V3>& middl
   return o;
 }
 
+/** A part of a story (`--story`): a clip and how long, or something that befalls an animal. */
+struct Part { std::string what; double seconds = 1, pace = 1; };
+/** Somebody taken so many seconds into a story, a sixtieth at a time as a game would: where that brings them from where they stood, and the most any bone moves in a step of each part, in it and as it comes in. */
+template <class Who> static bool tell(const std::vector<Part>& story, double until, const std::vector<flexoid::ClipOf>& clips, const std::vector<V3>& middles, float turn, const Who& who, V3& at, std::vector<std::array<double, 2>>& jumps) {
+  std::vector<V3> was;
+  double t = 0, pace = 1;
+  for (const Part& p : story) {
+    if (t >= until - 1e-6) break;
+    if (const size_t cut = p.what.find('/'); cut == std::string::npos) {
+      pace = p.pace;
+      if (const auto played = who.play(p.what, {.speed = p.pace}); !played) { std::fprintf(stderr, "%s\n", played.why.c_str()); return false; }
+    } else if constexpr (std::is_same_v<Who, flexoid::Animal>) {
+      if (p.what.starts_with("flinch/")) who.flinch(std::atof(p.what.c_str() + cut + 1));
+      else who.condition(p.what.substr(cut + 1));
+    }
+    std::array<double, 2> most{};
+    for (int k = 0, n = (int)std::lround(p.seconds * 60); k < n && t < until - 1e-6; k++, t += 1 / 60.0) {
+      std::string now = p.what;
+      if constexpr (std::is_same_v<Who, flexoid::Animal>) now = *who.playing();
+      if (const auto c = std::find_if(clips.begin(), clips.end(), [&](const flexoid::ClipOf& c) { return c.name == now; }); c != clips.end() && (c->travels <= 0 || *who.time() < c->travels)) {
+        const float way = turn + (float)(c->heading * 3.14159265 / 180);
+        at = at + V3{std::sin(way), 0, std::cos(way)} * (float)(c->speed * pace / 60);
+      }
+      who.update(1 / 60.0);
+      const flexoid::Pose pose = *who.pose();
+      std::vector<V3> is;
+      for (size_t b = 0; b < pose.bones.size() / 12; b++) {
+        const V3 q = middles[std::min(b, middles.size() - 1)];
+        const float* m = &pose.bones[b * 12];
+        is.push_back({m[0] * q.x + m[1] * q.y + m[2] * q.z + m[3], m[4] * q.x + m[5] * q.y + m[6] * q.z + m[7], m[8] * q.x + m[9] * q.y + m[10] * q.z + m[11]});
+        if (!was.empty()) most[k == 0] = std::max(most[k == 0], (double)length(is[b] - was[b]));
+      }
+      was = std::move(is);
+    }
+    jumps.push_back(most);
+  }
+  return true;
+}
+
 int main(int argc, char** argv) {
   std::string out = argc > 1 ? argv[1] : "view.png", quality = "medium", clip = "Idle", face, style;
   uint32_t W = 1600, H = 900, which = ~0u;
@@ -138,13 +180,17 @@ int main(int argc, char** argv) {
   bool with = false, lamp = false, validate = false, shapes = false, looked = false, plain = false, direct = false, looks = false;
   Look look;
   V3 eye, at, to;
-  std::vector<std::string> who, prefer, take, lay, sets, dyes, does, hurt;
+  std::vector<std::string> who, prefer, lay, sets, dyes, does, hurt;
   flexoid::Wind wind;
   std::string state;
   std::optional<double> struck;
   std::vector<size_t> many;
   std::string meanwhile;
+  std::vector<std::vector<std::string>> takes;
   float apart = 1.1f;
+  std::vector<Part> story;
+  int cells = 12;
+  double every = 0.1;
   std::string gesture;
   double go = -1;
   Land land;
@@ -194,7 +240,7 @@ int main(int argc, char** argv) {
     else if (k == "--hurt") hurt = parts(v);
     else if (k == "--state") state = v;
     else if (k == "--struck") struck = std::atof(v);
-    else if (k == "--take") take = parts(v, ',', true);
+    else if (k == "--take") { for (const auto& s : parts(v, ';')) takes.push_back(parts(s, ',', true)); }
     else if (k == "--lay") lay = parts(v);
     else if (k == "--set") sets = parts(v);
     else if (k == "--dye") dyes = parts(v);
@@ -203,6 +249,9 @@ int main(int argc, char** argv) {
     else if (k == "--meanwhile") meanwhile = v;
     else if (k == "--apart") apart = (float)std::atof(v);
     else if (k == "--gesture") gesture = v;
+    else if (k == "--cells") cells = std::max(1, std::atoi(v));
+    else if (k == "--every") every = std::atof(v);
+    else if (k == "--story") { for (const auto& s : parts(v)) { const auto p = parts(s, ':'); story.push_back({p[0], p.size() > 1 ? std::atof(p[1].c_str()) : 1, p.size() > 2 ? std::atof(p[2].c_str()) : 1}); } }
     else if (k == "--go") go = std::atof(v);
     else if (k == "--slope") land.steep = std::tan((float)std::atof(v) * 3.14159265f / 180);
     else if (k == "--steps") std::sscanf(v, "%f,%f", &land.rise, &land.deep);
@@ -353,7 +402,7 @@ int main(int argc, char** argv) {
         size_t k;
         { std::lock_guard<std::mutex> l(m); if (next == who.size()) break; k = next++; }
         if (const auto word = parts(who[k], '/'); word[0] == "animal" && word.size() > 1) {
-          std::string c = "{\"species\":\"" + word[1] + "\"" + (word.size() > 2 ? ",\"breed\":\"" + word[2] + "\"" : "") + (style.empty() ? "" : ",\"style\":\"" + style + "\"") + "}";
+          std::string c = "{\"species\":\"" + word[1] + "\"" + (word.back() == "stripped" ? ",\"stripped\":true" : "") + (word.size() > 2 && word[2] != "stripped" ? ",\"breed\":\"" + word[2] + "\"" : "") + (style.empty() ? "" : ",\"style\":\"" + style + "\"") + "}";
           flexoid::Making how;
           how.levels = levels;
           auto p = flexoid::makeAnimal(c, how);
@@ -376,6 +425,7 @@ int main(int argc, char** argv) {
         if (!style.empty()) c.insert(1, "\"style\":\"" + style + "\"" + (c == "{}" ? "" : ","));
         flexoid::Making how;
         how.levels = levels, how.clips = {clip};
+        for (const Part& p : story) how.clips.push_back(p.what);
         if (!gesture.empty()) how.clips.push_back(gesture);
         if (go >= 0) for (const std::string& name : *flexoid::gaits()) how.clips.push_back(name);
         auto p = flexoid::make(c, how);
@@ -394,14 +444,15 @@ int main(int argc, char** argv) {
   flexoid::Props things;
   {
     std::vector<flexoid::Prop> of;
-    const auto add = [&](const std::string& id) { if (std::none_of(of.begin(), of.end(), [&](const flexoid::Prop& p) { return p.id == id; })) of.push_back({.id = id}); };
-    for (const auto* l : {&prefer, &take, &lay, &sets}) for (const std::string& id : *l) if (!id.empty()) add(id);
+    const auto add = [&](const std::string& id) { if (std::none_of(of.begin(), of.end(), [&](const flexoid::Prop& p) { return p.key == id; })) of.push_back({.id = id.substr(0, id.find('~')), .key = id}); };
+    for (const auto* l : {&prefer, &lay, &sets}) for (const std::string& id : *l) add(id);
+    for (const auto& l : takes) for (const std::string& id : l) if (!id.empty()) add(id);
     if (with) for (const flexoid::ClipOf& c : *flexoid::clips()) if (c.name == clip || c.name == gesture) for (const std::string& id : c.props) add(id);
     // (a colour as banner/main=#7a1f2a)
     for (const std::string& s : dyes) {
       const size_t a = s.find('/'), b = s.find('=');
       if (a == std::string::npos || b == std::string::npos || b < a) { std::fprintf(stderr, "a colour of a prop is told as banner/main=#7a1f2a\n"); return 2; }
-      for (flexoid::Prop& p : of) if (p.id == s.substr(0, a)) p.colors.push_back({s.substr(a + 1, b - a - 1), s.substr(b + 1)});
+      for (flexoid::Prop& p : of) if (p.key == s.substr(0, a)) p.colors.push_back({s.substr(a + 1, b - a - 1), s.substr(b + 1)});
     }
     if (!of.empty()) {
       const auto t = Clock::now();
@@ -420,6 +471,7 @@ int main(int argc, char** argv) {
     const auto t1 = Clock::now();
     flexoid::ViewOptions options;
     if (!roster.empty()) options.people = (int)roster.size() + 1;
+    if (!story.empty()) options.people = std::max(options.people, cells + 1);
     if (wears) options.surface = &flexoid::SURFACED, options.surfaceBytes = sizeof(Scorch);
     flexoid::View people(gpu, stage, target, options);
     std::printf("pipelines %.0f ms\n", ms(t1));
@@ -459,14 +511,24 @@ int main(int argc, char** argv) {
     const std::vector<uint8_t> bagKept = things.kept;
     const auto standing = things.standing;
     const flexoid::View::Kind bag = things.levels.empty() ? 0 : people.add(std::move(things));
-    const size_t n = crowd ? (size_t)crowd : kinds.size();
+    const size_t n = !story.empty() ? (size_t)cells : crowd ? (size_t)crowd : kinds.size();
     const int across = crowd ? std::max(1, (int)std::ceil(std::sqrt(n * 1.8))) : (int)n;
     for (size_t i = 0; i < n; i++) {
-      const size_t kind = roster.empty() ? i % kinds.size() : roster[i];
+      const size_t kind = !story.empty() ? 0 : roster.empty() ? i % kinds.size() : roster[i];
       const V3 where{((int)i % across - (across - 1) / 2.0f) * apart, 0, -(float)((int)i / across) * 1.45f * apart};
       if (names[kind].starts_with("animal/")) {
         const auto a = flexoid::Animal::make(kept[kind]);
         if (!a) { std::fprintf(stderr, "%s\n", a.why.c_str()); return 1; }
+        if (!story.empty()) {
+          V3 now = where;
+          std::vector<std::array<double, 2>> jumps;
+          if (!state.empty()) a->condition(state);
+          if (!tell(story, (double)i * every, *a->clips(), bones[kind], turn, *a, now, jumps)) return 1;
+          all.push_back({people.stand(kinds[kind], stood(now, turn)), {}, *a, now});
+          if (!wounded(i)) return 1;
+          if (i + 1 == n) for (size_t k = 0; k < jumps.size(); k++) std::printf("%s: a bone gets %.1f cm in a step at the most, %.1f as it comes in\n", story[k].what.c_str(), 100 * jumps[k][0], 100 * jumps[k][1]);
+          continue;
+        }
         flexoid::AnimalPlaying how;
         how.at = crowd ? i * 0.13 : 0;
         // (in a crowd of several kinds each does what it can of what is asked, and the rest go on with the clip of all)
@@ -483,12 +545,22 @@ int main(int argc, char** argv) {
       }
       auto f = flexoid::Figure::make(kept[kind], (double)i + 1);
       if (!f) { std::fprintf(stderr, "%s\n", f.why.c_str()); return 1; }
+      if (!story.empty()) {
+        V3 now = where;
+        std::vector<std::array<double, 2>> jumps;
+        if (!tell(story, (double)i * every, *flexoid::clips(), bones[kind], turn, *f, now, jumps)) return 1;
+        all.push_back({people.stand(kinds[kind], stood(now, turn)), *f, {}, now});
+        if (!wounded(i)) return 1;
+        if (i + 1 == n) for (size_t k = 0; k < jumps.size(); k++) std::printf("%s: a bone gets %.1f cm in a step at the most, %.1f as it comes in\n", story[k].what.c_str(), 100 * jumps[k][0], 100 * jumps[k][1]);
+        continue;
+      }
       flexoid::Playing how;
       how.at = crowd ? i * 0.13 : 0;
       if (with) how.props = true, how.prefer = prefer;
       if (bag) f->bring(bagKept);
       const auto played = f->play(clip, how);
       if (!played) { std::fprintf(stderr, "%s\n", played.why.c_str()); return 1; }
+      const std::vector<std::string> take = takes.empty() ? std::vector<std::string>{} : takes[i % takes.size()];
       for (size_t j = 0; j < take.size() && j < 2; j++) if (take[j].empty()) continue; else if (const auto had = f->take(take[j], j ? "L" : "R"); !had) { std::fprintf(stderr, "%s\n", had.why.c_str()); return 1; }
       if (!face.empty()) f->express(face, 1, true);
       // (a point as somebody sees it who stands at `where` and is turned)

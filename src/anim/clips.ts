@@ -377,7 +377,7 @@ export type ClipName =
   | 'ChopReady' | 'ChopEnd' | 'MineReady' | 'MineEnd' | 'GatherReady' | 'GatherEnd' | 'SkinReady' | 'Skin' | 'SkinEnd'
   | 'CastReady' | 'CastHold' | 'CastRelease' | 'CastHighReady' | 'CastHighHold' | 'CastHighRelease' | 'CastStaffReady' | 'CastStaffHold' | 'CastStaffRelease' | 'CastBroken' | 'BannerShoulder' | 'BannerSet' | 'BannerTake' | 'KneelArmedReady' | 'KneelArmedHold' | 'KneelArmedEnd' | 'Fainted' | 'FaintWalk' | 'RiseWeak' | 'WeakStand' | 'WeakWalk' | 'HurtStand' | 'HurtWalk' | 'HoldStiff' | 'HoldSide' | 'HungryIdle' | 'CastFails' | 'CastStaffFails' | 'BandageArmReady' | 'BandageArmHold' | 'BandageArmEnd' | 'BandageSideReady' | 'BandageSideHold' | 'BandageSideEnd' | 'BandageThighReady' | 'BandageThighHold' | 'BandageThighEnd' | 'TendHold' | 'StitchHold' | 'TendStandHold' | 'LieStill' | 'HoldStill' | 'ChargeLow' | 'ChargeMid' | 'ChargeFull' | 'ChargeRelease' | 'CastGroundReady' | 'CastGroundHold' | 'CastGroundRelease' | 'WardReady' | 'WardHold' | 'WardEnd' | 'MendReady' | 'MendHold' | 'MendEnd' | 'MendStandReady' | 'MendStandHold' | 'MendStandEnd'
   | 'Yield' | 'YieldHold' | 'YieldHard' | 'YieldAfraid' | 'YieldBound' | 'YieldKept' | 'BindHands' | 'YieldRise' | 'FleeRun' | 'FleeCaught'
-  | 'StarvedIdle' | 'StarvedWalk' | 'StarvedRun' | 'StarvedGrab' | 'StarvedBite' | 'StarvedBiteReady' | 'StarvedBiteHold' | 'StarvedBiteStrike' | 'StarvedEatDown' | 'StarvedEat' | 'StarvedEatUp' | 'StarvedReturn' | 'StarvedDazed'
+  | 'StarvedIdle' | 'StarvedWalk' | 'StarvedRun' | 'StarvedGrab' | 'StarvedGrabReady' | 'StarvedGrabHold' | 'StarvedGrabStrike' | 'StarvedBite' | 'StarvedBiteReady' | 'StarvedBiteHold' | 'StarvedBiteStrike' | 'StarvedEatDown' | 'StarvedEat' | 'StarvedEatUp' | 'StarvedReturn' | 'StarvedDazed' | 'KneesUp' | 'HandUpGive' | 'HandUpTake'
   | 'Attack' | 'Guard' | 'Punch' | 'Kick' | 'Block' | 'Hit' | 'HitHead' | 'HitGut' | 'HitBehind' | 'HitSide' | 'Rooted' | 'Dazed' | 'WoundedStand' | 'KnockedBack' | 'PulledIn' | 'Die' | 'Slash' | 'CutAcross' | 'CutBack' | 'CutDown' | 'HewAcross' | 'HewBack' | 'HewDown' | 'StaffSweep' | 'StaffButt' | 'StaffDown' | 'BladeParry' | 'Riposte' | 'ReverseStab' | 'BackStab' | 'TwinCut' | 'Stab' | 'Smash' | 'GreatSlash' | 'Parry' | 'Uppercut' | 'Roundhouse' | 'Knockdown' | 'GetUp' | 'GetUpFront' | 'KnockdownFront' | 'KnockdownSide' | 'Fallen' | 'FallenFront' | 'FallenSide' | 'GetUpSide' | 'HelpUpGive' | 'HelpUpTake' | 'HelpUpTakeFront' | 'HelpUpTakeSide' | 'Slain' | 'Stunned' | 'Stumble' | 'StaggerSide' | 'Shove' | 'Stagger' | 'Duck' | 'Tackle' | 'ShieldGuard' | 'ShieldBlock' | 'ShieldBash' | 'Lunge' | 'SpearThrust' | 'SpearGuard' | 'StaffStrike' | 'Crack'
   | 'RaiseShield' | 'BraceShield' | 'AimCrossbow' | 'ShootCrossbow' | 'PlantShield' | 'AimBehind' | 'ShootBehind' | 'TakeUpShield' | 'SlingQuick' | 'Lob' | 'SetSnare'
   | 'CutQuick' | 'HewQuick' | 'StaffQuick' | 'StabQuick' | 'PunchQuick' | 'CastQuick' | 'BurstQuick' | 'ChannelQuick'
@@ -1111,9 +1111,10 @@ const JOINS: Partial<Record<ClipName, { both?: ClipName[]; into?: ClipName[]; fr
   YieldHold: { into: ['Yield'], from: ['YieldBound', 'YieldRise'] },
   YieldKept: { into: ['YieldBound'] },
   StarvedIdle: { both: ['StarvedGrab', 'StarvedBite'], into: ['StarvedEatUp'], from: ['StarvedEatDown'] },
+  StarvedGrabHold: { into: ['StarvedGrabReady'], from: ['StarvedGrabStrike'] },
   StarvedBiteHold: { into: ['StarvedBiteReady'], from: ['StarvedBiteStrike'] },
   StarvedEat: { into: ['StarvedEatDown'], from: ['StarvedEatUp', 'StarvedReturn'] },
-  StarvedDazed: { into: ['StarvedReturn'] },
+  StarvedDazed: { into: ['StarvedReturn'], from: ['KneesUp', 'HandUpTake'] },
   ...Object.fromEntries(['Smash', 'GreatSlash', 'Lunge', 'SpearThrust', 'ShieldBash', 'Tackle', 'Throw', 'Shoot'].map((n) => [`${n}Hold`, { into: [`${n}Ready`], from: [`${n}Strike`] }])),
   CastHold: { into: ['CastReady'], from: ['CastRelease', 'CastBroken'] },
   CastHighHold: { into: ['CastHighReady'], from: ['CastHighRelease'] },

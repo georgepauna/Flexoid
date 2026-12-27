@@ -457,7 +457,7 @@ const barks = [0.22, 0.62, 1.0, 1.36, 1.72];
 
 const CLIPS: Record<string, AnimalClip | null> = {
   // (it has its own `Attack`: what fights on legs does not go on a belly)
-  ...none('Trot', 'Canter', 'Jump', 'EatStart', 'EatEnd', 'Drink', 'BiteReady', 'BiteHold', 'BiteStrike', 'LungeReady', 'LungeHold', 'LungeStrike', 'Guard', 'Stagger', 'KnockedDown', 'Held', 'DieRunning'),
+  ...none('Trot', 'Canter', 'Jump', 'EatStart', 'EatEnd', 'Drink', 'BiteReady', 'BiteHold', 'BiteStrike', 'LungeReady', 'LungeHold', 'LungeStrike', 'Guard', 'SpringBack', 'Dazed', 'Stagger', 'KnockedDown', 'Held', 'DieRunning'),
   Idle: clip('Lie about', 'stand', 6, true, (p, t, u, a) => {
     ashore(p, a, u * 2);
     const l = LOOK(t, [[0, 0], [1.1, 14], [2.4, 11], [3.3, -16], [4.7, -12], [6, 0]]);
