@@ -40,7 +40,7 @@ To be drawn with `native/build/bin/view` once it is built (`--story`, `--cells`,
 
 `scuttler`, a small six-legged monster of which there are many, and `src/animals/clips/swarm.ts`: a bite in three parts, a run of about 4 m a second, `Halt`, `Scramble` over a low thing, `Flee`, and two deaths of under half a second that leave it flat. TypeScript only; drawn and looked at in every look and at the three levels.
 
-- Still to do: two breeds jump a little faster in `BiteStrike` than `animal-check.ts` allows (0.40 leg lengths in a step); the C++ of both files and their lines in `native/src/leaves.txt`; `AREAS` in `scripts/dev/touched.mjs`; the README's table, the page's pictures, fingerprints; 24 of one build drawn and timed.
+- `animal-check.ts scuttler --all` finds no faults. Still to do: the C++ of both files and their lines in `native/src/leaves.txt`; `AREAS` in `scripts/dev/touched.mjs`; the README's table, the page's pictures, fingerprints; 24 of one build drawn and timed.
 
 ### `wip/blows-in-a-row`: parked
 
