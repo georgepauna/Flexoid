@@ -1,5 +1,6 @@
 #include "game.h"
 
+#include "../core/flat.h"
 #include "../core/math.h"
 #include "../game/arms.h"
 #include "light.h"
@@ -86,7 +87,7 @@ GameData FacetBuilds::at(const GameSettings& opts) {
       moved[k] = &m->position;
       if (looks && !m->color.empty()) hues[k] = &m->color;
     }
-    std::unordered_map<int, uint32_t> at;
+    Flat<uint32_t> at(tri.size() / 4);
     const int first = o.count();
     const auto put = [&](int v) {
       const uint32_t n = o.count();
@@ -102,8 +103,9 @@ GameData FacetBuilds::at(const GameSettings& opts) {
       const std::array<int, 3> v{tri[t], tri[t + 1], tri[t + 2]};
       std::array<uint32_t, 3> n{};
       for (int c = 0; c < 3; c++) {
-        const auto had = at.find(v[c]);
-        n[c] = had != at.end() ? had->second : at[v[c]] = put(v[c]);
+        const auto [had, fresh] = at.put(v[c], 0);
+        if (fresh) had = put(v[c]);
+        n[c] = had;
       }
       // the corner that says it: one that says nothing yet, or another in the same place
       int k = !o.owned[n[0]] ? 0 : !o.owned[n[1]] ? 1 : !o.owned[n[2]] ? 2 : -1;

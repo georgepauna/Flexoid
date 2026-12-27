@@ -1,5 +1,7 @@
 #include "cut.h"
 
+#include "../core/flat.h"
+
 namespace fx::facet {
 namespace {
 
@@ -167,18 +169,25 @@ struct Cutter::Work {
   Round& round;
   const bool runs;
   V3 n{};
-  /** By corner: the stamp of what was last worked out for it, where it would go, whether that is still what would come out, and a mark for walks round it. */
+  /** By corner: the stamp of what was last worked out for it, where it would go and at what cost, and a mark for walks round it. */
   List<int> stamp, onto, mark;
+  Doubles cost;
+  /**
+   * By corner, how much of that holds for as long as the triangles on it do: nothing, where a way was left out that had
+   * been tried; all of it; or all of it, there being no line that holds at the corner and no other way as good, so that
+   * where one corner round it takes the place of another only those two need be looked at.
+   */
+  enum : uint8_t { NOT, SURE, CLEAR };
   List<uint8_t> sure;
   int tick = 0;
   Heap heap;
   /** A corner beside another: on how many triangles of its, the region of the last, and whether two differ. */
   struct Near { int v, many, region; bool mixed; bool held() const { return many != 2 || mixed; } };
   List<Near> near;
-  List<int> list;
-  List<double> longs;
+  List<int> list, kinds, thirds;
+  Doubles longs;
 
-  explicit Work(Stage& of, bool runs) : s(of), at(of.at), err(of.err), T(of.T), R(of.R), round(of.round), runs(runs), stamp(at.size()), onto(at.size(), -1), mark(at.size()), sure(at.size()), near(16) {}
+  explicit Work(Stage& of, bool runs) : s(of), at(of.at), err(of.err), T(of.T), R(of.R), round(of.round), runs(runs), stamp(at.size()), onto(at.size(), -1), mark(at.size()), cost(at.size()), sure(at.size()), near(16) {}
 
   bool on(int t, int v) const { return T[t * 3] == v || T[t * 3 + 1] == v || T[t * 3 + 2] == v; }
 
@@ -276,40 +285,57 @@ struct Cutter::Work {
     return s;
   }
 
+  /** What it costs to draw `u` onto `v`; INF where that is more than `most`. */
+  double price(int u, int v, double most) const {
+    const Corner &a = at[u], &b = at[v];
+    const double s = (double(a.size) + b.size) / 2, way = far2(a, b);
+    // (too far by more than the last bits of a root and a quotient can be out)
+    if (way > most * s * s * (1 + 1e-9)) return INF;
+    const double l = sqrt(way) / s, g = a.give < b.give ? a.give : b.give;
+    double p = l * l;
+    if (p > most) return INF;
+    p += off(u, v) / (g * g);
+    if (p > most) return INF;
+    const double apart = spread(u, v) / loose(u);
+    p += apart * apart;
+    return p > most ? INF : p;
+  }
   /**
    * Where a corner would best go, and what that costs: of the ways dearer than `past`, those up to that being tried and
    * found not to fit. (Whether one fits is asked when it is its turn: most never have one.)
    */
   void weigh(int u, double past = -1) {
-    const Corner& a = at[u];
     stamp[u]++;
     onto[u] = -1;
-    sure[u] = past < 0;
-    if (a.pin || !round.many(u)) return;
+    sure[u] = past < 0 ? SURE : NOT;
+    if (at[u].pin || !round.many(u)) return;
     const int many = look(u);
     int lines = 0;
     for (int i = 0; i < many; i++) lines += near[i].held();
     // on one line it goes along it; where lines meet or end it stays
     if (lines && lines != 2) return;
     double best = 1;
+    bool other = false;
     for (int i = 0; i < many; i++) {
       if (lines && !near[i].held()) continue;
-      const int v = near[i].v;
-      const Corner& b = at[v];
-      const double s = (double(a.size) + b.size) / 2, far = far2(a, b);
-      // (too far by more than the last bits of a root and a quotient can be out)
-      if (far > best * s * s * (1 + 1e-9)) continue;
-      const double l = sqrt(far) / s, g = a.give < b.give ? a.give : b.give;
-      double p = l * l;
-      if (p >= best) continue;
-      p += off(u, v) / (g * g);
-      if (p >= best) continue;
-      const double apart = spread(u, v) / loose(u);
-      p += apart * apart;
-      if (p >= best || p <= past) continue;
-      best = p, onto[u] = v;
+      const double p = price(u, near[i].v, best);
+      if (p >= best) { if (p == best) other = true; continue; }
+      if (p <= past) continue;
+      best = p, onto[u] = near[i].v, other = false;
     }
+    cost[u] = best;
+    if (past < 0 && !lines && !other) sure[u] = CLEAR;
     if (onto[u] >= 0) heap.push({best, u, stamp[u]});
+  }
+  /** The same once `v` is where `was` was among those round `u`, which all else about it stays with; `new_`: and was not there before. */
+  void weighed(int u, int was, int v, bool new_) {
+    if (sure[u] != CLEAR || onto[u] == was) return weigh(u);
+    if (!new_) return;
+    const double p = price(u, v, cost[u]);
+    if (p > cost[u]) return;
+    if (p == cost[u]) return weigh(u);
+    onto[u] = v, cost[u] = p;
+    heap.push({p, u, ++stamp[u]});
   }
 
   bool fits(int u, int v) {
@@ -359,12 +385,21 @@ struct Cutter::Work {
     return true;
   }
 
-  /** On to triangles so many times bigger. */
-  void step(double times, List<int>& pairs) {
+  /** On to triangles so many times bigger. `of`: by corner of the mesh the stretch it is in. */
+  void step(double times, const List<int>& of, List<int>& pairs) {
     if (times != 1) for (Corner& c : at) c.size = float(c.size * times), c.give = float(c.give * (times * times));
     s.further *= times;
+    // one stretch after another: none knows of the next, and what one takes up is soon at hand
     const int nv = int(at.size());
-    for (int v = 0; v < nv; v++) weigh(v);
+    List<int> from, order(nv);
+    for (const Corner& c : at) { const size_t k = size_t(of[c.who]) + 1; if (k >= from.size()) from.resize(k + 1); from[k]++; }
+    for (size_t k = 1; k < from.size(); k++) from[k] += from[k - 1];
+    List<int> to = from;
+    for (int v = 0; v < nv; v++) order[to[of[at[v].who]]++] = v;
+    for (size_t k = 1; k < from.size(); k++) if (from[k] > from[k - 1]) stretch(order.data() + from[k - 1], order.data() + from[k], pairs);
+  }
+  void stretch(const int* first, const int* last, List<int>& pairs) {
+    for (; first != last; first++) weigh(*first);
     while (!heap.of.empty()) {
       const auto [p, u, when] = heap.of[0];
       const bool fresh = when == stamp[u];
@@ -377,12 +412,16 @@ struct Cutter::Work {
       }
       list.assign(round.begin(u), round.end(u));
       round.at[u].many = 0;
+      const int beside = ++tick, both = ++tick;
+      // (two that go may lie on the same three corners: then one beside `u` alone may have been beside `v` all along)
+      size_t gone = 0;
+      thirds.clear();
       for (const int t : list) {
         const bool dies = on(t, v);
-        // (what was worked out for a corner stands for as long as the triangles on it do)
+        gone += dies;
         for (int k = 0; k < 3; k++) {
           int& c = T[t * 3 + k];
-          sure[c] = 0;
+          if (c != u && mark[c] != both) { mark[c] = dies ? both : beside; if (dies && c != v) thirds.push_back(c); }
           if (dies) { if (c != u) round.drop(c, t); }
           else if (c == u) c = v;
         }
@@ -393,20 +432,30 @@ struct Cutter::Work {
       for (int k = 0; k < Q; k++) E[k] += F[k];
       pairs.push_back(at[u].who), pairs.push_back(at[v].who);
       weigh(v);
-      list.clear();
+      // (what was worked out for a corner stands for as long as the triangles on it do)
+      list.clear(), kinds.clear();
       const int now = ++tick;
-      for (const int *t = round.begin(v), *e = round.end(v); t != e; t++) for (int k = 0; k < 3; k++) if (const int c = T[*t * 3 + k]; c != v && mark[c] != now) mark[c] = now, list.push_back(c);
-      for (const int c : list) if (!sure[c]) weigh(c);
+      for (const int *t = round.begin(v), *e = round.end(v); t != e; t++) for (int k = 0; k < 3; k++) if (const int c = T[*t * 3 + k]; c != v && mark[c] != now) list.push_back(c), kinds.push_back(mark[c]), mark[c] = now;
+      for (size_t i = 0; i < list.size(); i++) {
+        if (kinds[i] == beside || kinds[i] == both) { if (gone == thirds.size()) weighed(list[i], u, v, kinds[i] == beside); else weigh(list[i]); }
+        else if (sure[list[i]] == NOT) weigh(list[i]);
+      }
+      // (one that held to them by a triangle that has gone, and by no other, is looked at when something next to it goes)
+      for (const int c : thirds) if (mark[c] != now) sure[c] = NOT;
     }
   }
 
   /** Two triangles that lie nearly in one plane are parted along whichever way makes the better two; and corners go to the middle of those round them, where that is wanted. */
   void even(bool evens) {
     const int nv = int(at.size()), nt = int(R.size());
+    // when a triangle was last looked at, and when last something changed at a corner: what stayed as it was stays as it is
+    List<int> seen(nt), changed(nv, 1);
+    int when = 1;
     for (int pass = 0; pass < (evens ? 5 : 3); pass++) {
       int turned = 0;
       for (int t = 0; t < nt; t++) {
-        if (R[t] < 0) continue;
+        if (R[t] < 0 || (changed[T[t * 3]] <= seen[t] && changed[T[t * 3 + 1]] <= seen[t] && changed[T[t * 3 + 2]] <= seen[t])) continue;
+        seen[t] = when;
         for (int k = 0; k < 3; k++) {
           const int a = T[t * 3 + k], b = T[t * 3 + (k + 1) % 3], c = T[t * 3 + (k + 2) % 3];
           if (held(a, b)) continue;
@@ -426,6 +475,8 @@ struct Cutter::Work {
           T[o * 3] = d, T[o * 3 + 1] = b, T[o * 3 + 2] = c;
           round.drop(b, t), round.drop(a, o);
           round.add(d, t), round.add(c, o);
+          when++;
+          for (const int v : {a, b, c, d}) changed[v] = when;
           turned++;
           break;
         }
@@ -451,7 +502,9 @@ struct Cutter::Work {
           if (away * k > EVEN * c.size) k = (EVEN * c.size) / away;
         }
         for (int q = 0; q < 3; q++) c.p[q] = float(was[q] + to[q] * k);
-        if (least(v) <= had) for (int q = 0; q < 3; q++) c.p[q] = was[q];
+        if (least(v) <= had) { for (int q = 0; q < 3; q++) c.p[q] = was[q]; continue; }
+        when++, changed[v] = when;
+        for (int i = 0; i < many; i++) changed[near[i].v] = when;
       }
     }
   }
@@ -462,13 +515,12 @@ Cutter::Cutter(const Whole& whole) : m(whole), N(whole.nor), sums(whole.sums) {
   const int nv = int(pos.size() / 3), parts = m.parts;
   // corners that lie in one place are one, unless they come apart
   same.resize(nv);
-  std::unordered_map<int64_t, int> first;
-  first.reserve(nv);
+  Flat<int> first(nv);
   const auto cell = [](double x) { return int64_t(min(131071, max(0, floor(x * 2e4 + 65536.5)))); };
   for (int v = 0; v < nv; v++) {
     const int64_t key = ((cell(pos[v * 3]) * 131072 + cell(pos[v * 3 + 1])) * 131072 + cell(pos[v * 3 + 2])) * 4 + (m.apart.empty() ? 0 : m.apart[v]);
-    const auto [found, fresh] = first.try_emplace(key, v);
-    const int at = same[v] = found->second;
+    const auto [found, fresh] = first.put(key, v);
+    const int at = same[v] = found;
     if (fresh) continue;
     for (int k = 0; k < 3; k++) N[at * 3 + k] = float(double(N[at * 3 + k]) + N[v * 3 + k]);
     for (int k = 0; k < parts; k++) sums[at * parts + k] += sums[v * parts + k];
@@ -500,11 +552,15 @@ Cutter::~Cutter() = default;
 void Cutter::begin(Stage& s, const Said& said, const List<uint8_t>& mine) const {
   const int nv = int(same.size());
   List<int> to(nv, -1);
+  const auto has = [&](size_t t) { return !said.out[id[t]] && mine[of[T[t * 3]]]; };
+  size_t many = 0, corners = 0;
+  for (size_t t = 0; t < R.size(); t++) if (has(t)) { many++; for (int k = 0; k < 3; k++) corners += std::exchange(to[T[t * 3 + k]], 0) < 0; }
+  s.R.reserve(many), s.id.reserve(many), s.T.reserve(many * 3), s.at.reserve(corners);
   for (size_t t = 0; t < R.size(); t++) {
+    if (!has(t)) continue;
     const int* const c = T.data() + t * 3;
-    if (said.out[id[t]] || !mine[of[c[0]]]) continue;
     s.R.push_back(R[t]), s.id.push_back(id[t]);
-    for (int k = 0; k < 3; k++) s.T.push_back(c[k]), to[c[k]] = 0;
+    s.T.insert(s.T.end(), c, c + 3);
   }
   for (int v = 0; v < nv; v++) {
     if (to[v] < 0) continue;
@@ -557,7 +613,7 @@ Pieces Cutter::to(const Wanted& how) {
     for (size_t k = next; k <= how.steps.size(); k++) {
       const auto pairs = std::make_shared<Gone>();
       pairs->before = std::move(stage.gone);
-      Work(stage, !m.runs.empty()).step(k ? how.steps[k - 1] : 1, pairs->pairs);
+      Work(stage, !m.runs.empty()).step(k ? how.steps[k - 1] : 1, of, pairs->pairs);
       stage.gone = pairs;
       stage = stage.packed(of, mine);
       kept.push_back({Doubles(how.steps.begin(), how.steps.begin() + k), mine, said, std::make_shared<const Stage>(stage)});

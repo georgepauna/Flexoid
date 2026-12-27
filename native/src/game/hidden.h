@@ -51,10 +51,35 @@ class Field {
   List<int> tPiece;
   /** Per triangle, side by side for the rays: its first corner, the way to the other two, its normal (as long as twice its area) and how steeply at least a ray has to meet it. */
   Doubles geo;
+  /** Per triangle a ball that it lies in, its middle and the square of how far it goes: a ray that passes by that need not be held against the triangle, and most do. */
+  List<std::array<float, 4>> ball;
   List<int> seen;
   int stamp = 0;
   double h;
   int cell(double x, int a) const { return static_cast<int>(min(double(n[a] - 1), max(0.0, floor((x - lo[a]) / h)))); }
+  /** Whether a ray passes by the ball round a triangle. `per`: one through the square of how long its way is. */
+  static bool wide(const std::array<float, 4>& o, double ox, double oy, double oz, double dx, double dy, double dz, double per) {
+    const double x = o[0] - ox, y = o[1] - oy, z = o[2] - oz, along = x * dx + y * dy + z * dz;
+    return x * x + y * y + z * z - along * along * per > o[3];
+  }
+  /** A ray against one triangle: what `cast` says of it; whether that was enough. */
+  template <class Hit> bool against(int t, double ox, double oy, double oz, double dx, double dy, double dz, double far, Hit& hit) const {
+    const double* g = geo.data() + size_t(t) * GEO;
+    const double gx = g[9], gy = g[10], gz = g[11];
+    const double run = gx * dx + gy * dy + gz * dz, lim = g[12];
+    if (run < lim && run > -lim) return false;  // grazing: says nothing
+    const double tx = ox - g[0], ty = oy - g[1], tz = oz - g[2];
+    const double dist = -(tx * gx + ty * gy + tz * gz) / run;
+    if (dist < -1e-5 || dist > far) return false;
+    // where on the plane of the triangle that is
+    const double vx = dy * tz - dz * ty, vy = dz * tx - dx * tz, vz = dx * ty - dy * tx;
+    const double u = (vx * g[6] + vy * g[7] + vz * g[8]) / run;
+    if (u < -1e-4 || u > 1.0001) return false;
+    const double w = -(vx * g[3] + vy * g[4] + vz * g[5]) / run;
+    if (w < -1e-4 || u + w > 1.0001) return false;
+    if constexpr (std::is_same_v<decltype(hit(0, 0.0, true, 0, 0.0, 0.0)), bool>) return hit(tPiece[t], dist, run > 0, t * 4, u, w);
+    else return hit(tPiece[t], dist, run > 0, t * 4, u, w), false;
+  }
 
  public:
   /** Per triangle: its mesh and three vertices. */
@@ -63,25 +88,31 @@ class Field {
   List<uint8_t> free;
   bool ok = false;
 
-  Field(const List<CoverMesh>& meshes, double h);
+  /** `only`: by piece whether a ray can meet it at all; the rest is only counted. */
+  Field(const List<CoverMesh>& meshes, double h, const List<uint8_t>* only = nullptr);
 
   /**
    * Every triangle of another piece that the ray from `o` along `d` meets up to
    * `far` away: its piece, the distance, whether it is met from behind (it
    * faces the way the ray goes), its place in `tri`, and where on it: the
    * shares of its second and third corner. `hit(int piece, double t, bool behind, int tri, double u, double w)`;
-   * where that gives back a truth, the ray ends with the first `true`.
+   * where that gives back a truth, the ray ends with the first `true`. `me`: the piece whose own triangles are passed over,
+   * or whether those of a piece are, as a function of it. What is nearer than `from` need not be told.
+   * `enough(double at)`: asked before what is further off than `at`; the ray ends there if so.
    */
-  template <class Hit> void cast(double ox, double oy, double oz, double dx, double dy, double dz, double far, int me, Hit&& hit) {
+  template <class Me, class Hit, class Enough = std::nullptr_t> void cast(double ox, double oy, double oz, double dx, double dy, double dz, double far, Me&& me, Hit&& hit, Enough&& enough = nullptr) {
     if (!ok) return;
+    const auto passed = [&](int piece) { if constexpr (std::is_convertible_v<Me, int>) return piece == me; else return me(piece); };
     const int nx = n[0], ny = n[1], nz = n[2];
     const double lx = lo[0], ly = lo[1], lz = lo[2];
     const int now = ++stamp;
+    const double per = 1 / either(dx * dx + dy * dy + dz * dz, 1);
     // from cell to cell along the ray: how far off the next wall is each way, and how far apart they are
     int X = static_cast<int>(floor((ox - lx) / h)), Y = static_cast<int>(floor((oy - ly) / h)), Z = static_cast<int>(floor((oz - lz) / h));
     double toX = dx != 0 ? (lx + (dx > 0 ? X + 1 : X) * h - ox) / dx : INF, toY = dy != 0 ? (ly + (dy > 0 ? Y + 1 : Y) * h - oy) / dy : INF, toZ = dz != 0 ? (lz + (dz > 0 ? Z + 1 : Z) * h - oz) / dz : INF;
     const double onX = abs(h / dx), onY = abs(h / dy), onZ = abs(h / dz);
     for (double at = 0; at <= far;) {
+      if constexpr (!std::is_same_v<std::decay_t<Enough>, std::nullptr_t>) if (enough(at)) return;
       const int cell = X < 0 || Y < 0 || Z < 0 || X >= nx || Y >= ny || Z >= nz ? -1 : X + nx * (Y + ny * Z);
       if (toX <= toY && toX <= toZ) at = toX, toX += onX, X += dx > 0 ? 1 : -1;
       else if (toY <= toZ) at = toY, toY += onY, Y += dy > 0 ? 1 : -1;
@@ -90,27 +121,69 @@ class Field {
       for (int k = start[cell], e = start[cell + 1]; k < e;) {
         const auto [t, next] = bucket[k];
         // (most of what is round a corner is of its own piece)
-        if (tPiece[t] == me) { k = next; continue; }
+        if (passed(tPiece[t])) { k = next; continue; }
         k++;
-        if (seen[t] == now) continue;
+        if (wide(ball[t], ox, oy, oz, dx, dy, dz, per) || seen[t] == now) continue;
         seen[t] = now;
-        const double* g = geo.data() + size_t(t) * GEO;
-        const double gx = g[9], gy = g[10], gz = g[11];
-        const double run = gx * dx + gy * dy + gz * dz, lim = g[12];
-        if (run < lim && run > -lim) continue;  // grazing: says nothing
-        const double tx = ox - g[0], ty = oy - g[1], tz = oz - g[2];
-        const double dist = -(tx * gx + ty * gy + tz * gz) / run;
-        if (dist < -1e-5 || dist > far) continue;
-        // where on the plane of the triangle that is
-        const double vx = dy * tz - dz * ty, vy = dz * tx - dx * tz, vz = dx * ty - dy * tx;
-        const double u = (vx * g[6] + vy * g[7] + vz * g[8]) / run;
-        if (u < -1e-4 || u > 1.0001) continue;
-        const double w = -(vx * g[3] + vy * g[4] + vz * g[5]) / run;
-        if (w < -1e-4 || u + w > 1.0001) continue;
-        if constexpr (std::is_same_v<decltype(hit(0, 0.0, true, 0, 0.0, 0.0)), bool>) { if (hit(tPiece[t], dist, run > 0, t * 4, u, w)) return; }
-        else hit(tPiece[t], dist, run > 0, t * 4, u, w);
+        if (against(t, ox, oy, oz, dx, dy, dz, far, hit)) return;
       }
     }
+  }
+
+  /** Some triangles, for rays that all go by the same few: their balls side by side, four at a time, from `at` on. */
+  struct Few {
+    V3 at{};
+    List<int> of;
+    std::vector<std::array<std::array<float, 4>, 4>> balls;
+  };
+  /** The triangles in a box that are not of a piece passed over, for rays that stay in it: `among` them is quicker than one `cast` after another. */
+  template <class Me> void gather(const V3& low, const V3& high, Me&& passed, Few& out) {
+    out.of.clear(), out.balls.clear();
+    if (!ok) return;
+    out.at = low;
+    const int now = ++stamp;
+    std::array<int, 3> a{}, b{};
+    for (int k = 0; k < 3; k++) a[k] = cell(low[k], k), b[k] = cell(high[k], k);
+    for (int z = a[2]; z <= b[2]; z++) for (int y = a[1]; y <= b[1]; y++) for (int k = start[a[0] + n[0] * (y + n[1] * z)], e = start[b[0] + n[0] * (y + n[1] * z) + 1]; k < e;) {
+      const auto [t, next] = bucket[k];
+      if (passed(tPiece[t])) { k = next; continue; }
+      k++;
+      if (std::exchange(seen[t], now) == now) continue;
+      const auto& o = ball[t];
+      double off = 0;
+      for (int q = 0; q < 3; q++) { const double d = max(0.0, max(low[q] - o[q], o[q] - high[q])); off += d * d; }
+      if (off > o[3]) continue;
+      const size_t i = out.of.size() & 3;
+      if (!i) for (auto& row : out.balls.emplace_back()) row = {0, 0, 0, -1};
+      auto& four = out.balls.back();
+      for (int q = 0; q < 3; q++) four[q][i] = float(o[q] - low[q]);
+      four[3][i] = o[3];
+      out.of.push_back(t);
+    }
+  }
+  template <class Hit> void among(const Few& some, double ox, double oy, double oz, double dx, double dy, double dz, double far, Hit&& hit) const {
+    const float per = float(1 / either(dx * dx + dy * dy + dz * dz, 1)), px = float(ox - some.at[0]), py = float(oy - some.at[1]), pz = float(oz - some.at[2]), qx = float(dx), qy = float(dy), qz = float(dz);
+    for (size_t i = 0; i < some.of.size(); i += 4) {
+      const auto& [X, Y, Z, R] = some.balls[i / 4];
+      std::array<float, 4> by;
+      for (int k = 0; k < 4; k++) {
+        const float x = X[k] - px, y = Y[k] - py, z = Z[k] - pz, along = x * qx + y * qy + z * qz;
+        by[k] = x * x + y * y + z * z - along * along * per - R[k];
+      }
+      for (size_t k = 0; k < 4 && i + k < some.of.size(); k++) if (by[k] <= 0 && against(some.of[i + k], ox, oy, oz, dx, dy, dz, far, hit)) return;
+    }
+  }
+
+  /** Whether a ray meets a triangle well inside it, and where: what `cast` would say of it. */
+  struct Hit { double t; bool behind, met; };
+  Hit meets(int t, double ox, double oy, double oz, double dx, double dy, double dz) const {
+    const double* g = geo.data() + size_t(t) * GEO;
+    const double run = g[9] * dx + g[10] * dy + g[11] * dz;
+    if (run < g[12] && run > -g[12]) return {0, false, false};
+    const double tx = ox - g[0], ty = oy - g[1], tz = oz - g[2], dist = -(tx * g[9] + ty * g[10] + tz * g[11]) / run;
+    const double vx = dy * tz - dz * ty, vy = dz * tx - dx * tz, vz = dx * ty - dy * tx;
+    const double u = (vx * g[6] + vy * g[7] + vz * g[8]) / run, w = -(vx * g[3] + vy * g[4] + vz * g[5]) / run;
+    return {dist, run > 0, u > 1e-9 && w > 1e-9 && u + w < 1 - 1e-9};
   }
 };
 
@@ -121,6 +194,18 @@ using PieceSet = std::unordered_set<int>;
  * surface: a fifth of their vertices have one within `touch` along the normal.
  */
 PieceSet lyingOn(Field& field, const List<CoverMesh>& meshes, const PieceSet& thin, double touch, double share = 0.2);
+/** The same, for whoever asks it again of others: what lies under a corner is looked for once. */
+class Lying {
+  Field& field;
+  const List<CoverMesh>& meshes;
+  double touch;
+  /** By corner, all meshes behind one another: where in one list the pieces under it begin, how many of them first; -1 where nobody has looked. */
+  List<int> at, pool;
+
+ public:
+  Lying(Field& field, const List<CoverMesh>& meshes, double touch) : field(field), meshes(meshes), touch(touch) {}
+  PieceSet of(const PieceSet& thin, double share = 0.2);
+};
 
 struct Touch {
   List<int> tri;
@@ -188,6 +273,8 @@ class Covers {
   const CoverResult& without(const PieceSet& skip);
   /** What was found last. */
   const CoverResult& result() const;
+  /** How often what is said of a mesh was worked out: as long as that is the same, so is what is said. */
+  int turn(int mesh) const;
 
  private:
   friend CoverResult findCovered(Field&, const List<CoverMesh>&, double, V2, const PieceSet&, double);

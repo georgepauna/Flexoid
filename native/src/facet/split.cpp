@@ -1,5 +1,6 @@
 #include "split.h"
 
+#include "../core/flat.h"
 #include "../core/math.h"
 
 namespace fx::facet {
@@ -11,24 +12,26 @@ Dense split(const std::shared_ptr<const Geometry>& given, Doubles most) {
   List<int> ends, from, ix(g.index.begin(), g.index.end());
   const auto apart = [&](int a, int b) { return hyp(p[a * 3] - p[b * 3], p[a * 3 + 1] - p[b * 3 + 1], p[a * 3 + 2] - p[b * 3 + 2]); };
   for (int round = 0; round < 12; round++) {
-    std::unordered_map<int64_t, int> made;
+    // (each edge that is parted is so between two corners that are there when the round begins)
+    Flat<int> made(from.size());
     const int64_t n = int64_t(p.size() / 3);
     List<int> out;
+    out.reserve(ix.size() * 2);
     // the corner an edge is parted at, or -1 where it is short enough
     const auto parted = [&](int a, int b) {
       if (apart(a, b) <= min(most[a], most[b])) return -1;
       const int64_t key = a < b ? a * n + b : b * n + a;
-      if (const auto was = made.find(key); was != made.end()) return was->second;
+      if (const int* const was = made.find(key)) return *was;
       // (the same place from either end, and for two edges that lie on each other, which is a seam)
       const double d = either(either(p[a * 3] - p[b * 3], p[a * 3 + 1] - p[b * 3 + 1]), p[a * 3 + 2] - p[b * 3 + 2]);
       const int u = d < 0 ? a : b, v = d < 0 ? b : a, at = int(p.size() / 3);
       const double k = 0.36 + 0.28 * chance(p[u * 3] + p[v * 3], p[u * 3 + 1] + p[v * 3 + 1], p[u * 3 + 2] + p[v * 3 + 2], 3);
       for (int q = 0; q < 3; q++) p.push_back(p[u * 3 + q] + (p[v * 3 + q] - p[u * 3 + q]) * k);
       ends.push_back(u), ends.push_back(v), share.push_back(k), from.push_back(u < old ? u : int(from[u - old])), most.push_back(double(most[u]));
-      made.emplace(key, at);
+      made.put(key, at);
       return at;
     };
-    const auto add = [&](std::initializer_list<int> of) { out.insert(out.end(), of); };
+    const auto add = [&](std::initializer_list<int> of) { for (const int v : of) out.push_back(v); };
     for (size_t t = 0; t < ix.size(); t += 3) {
       const std::array<int, 3> v{ix[t], ix[t + 1], ix[t + 2]};
       std::array<int, 3> m{};
