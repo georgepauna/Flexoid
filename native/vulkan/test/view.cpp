@@ -1,10 +1,11 @@
 // Draws people without a window, writes the picture and says how long it took: what the renderer is looked at with, on a desk
 // and on a phone. `view out.png [--quality medium] [--size 1600x900] [--who Knight,anyone/7,@mine.json]… [--crowd 60] [--levels 1,2,3] [--level 2]
-// [--clip Walk] [--props] [--prefer longbow] [--take sword,shield] [--lay cup,whip] [--face smile] [--after 0.6] [--look x,y,z] [--turn 0.4] [--eye x,y,z --at x,y,z] [--fov 30] [--hour 12] [--lamp] [--plain] [--direct]
+// [--clip Walk] [--props] [--prefer longbow] [--take sword,shield] [--lay cup,whip] [--set banner,bucket] [--dye banner/main=#7a1f2a] [--wind 5,90] [--face smile] [--after 0.6] [--look x,y,z] [--turn 0.4] [--eye x,y,z --at x,y,z] [--fov 30] [--hour 12] [--lamp] [--plain] [--direct]
 // [--line 1.1] [--outline 2] [--hollows 0.6] [--close 8] [--style cartoon] [--check] [--frames 60] [--card 0]
 // [--gesture FireCrossbow] [--go 1.4] [--slope 20 | --steps 0.18,0.3] [--aim 0,35 | --aim x,y,z] [--watch x,y,z] [--reach R,x,y,z]`
 // `--props` plays the clip with what it was drawn with, `--prefer` with other props that do as well; `--take` puts one into the right hand
-// and one into the left, `--lay` lays some on the ground before them.
+// and one into the left, `--lay` lays some on the ground before them, `--set` stands some upright to their left, as one is left that was set down;
+// `--wind` blows so many metres a second, to so many degrees left of +Z, and moves what cloth they carry; `--dye` colours a prop.
 // `--who @mine.json` draws the configuration in that file.
 // `--level` draws them at that level, however large they are in the picture. `--direct` leaves out the finish and has the look's colours
 // all the same; `--plain` shows light as three.js does.
@@ -137,7 +138,8 @@ int main(int argc, char** argv) {
   bool with = false, lamp = false, validate = false, shapes = false, looked = false, plain = false, direct = false, looks = false;
   Look look;
   V3 eye, at, to;
-  std::vector<std::string> who, prefer, take, lay, does, hurt;
+  std::vector<std::string> who, prefer, take, lay, sets, dyes, does, hurt;
+  flexoid::Wind wind;
   std::string state;
   std::optional<double> struck;
   std::vector<size_t> many;
@@ -194,6 +196,9 @@ int main(int argc, char** argv) {
     else if (k == "--struck") struck = std::atof(v);
     else if (k == "--take") take = parts(v, ',', true);
     else if (k == "--lay") lay = parts(v);
+    else if (k == "--set") sets = parts(v);
+    else if (k == "--dye") dyes = parts(v);
+    else if (k == "--wind") { const auto n = numbers(v); wind = {.speed = n.empty() ? 1 : n[0], .heading = n.size() > 1 ? n[1] : 0}; }
     else if (k == "--does") does = parts(v);
     else if (k == "--meanwhile") meanwhile = v;
     else if (k == "--apart") apart = (float)std::atof(v);
@@ -390,8 +395,14 @@ int main(int argc, char** argv) {
   {
     std::vector<flexoid::Prop> of;
     const auto add = [&](const std::string& id) { if (std::none_of(of.begin(), of.end(), [&](const flexoid::Prop& p) { return p.id == id; })) of.push_back({.id = id}); };
-    for (const auto* l : {&prefer, &take, &lay}) for (const std::string& id : *l) if (!id.empty()) add(id);
+    for (const auto* l : {&prefer, &take, &lay, &sets}) for (const std::string& id : *l) if (!id.empty()) add(id);
     if (with) for (const flexoid::ClipOf& c : *flexoid::clips()) if (c.name == clip || c.name == gesture) for (const std::string& id : c.props) add(id);
+    // (a colour as banner/main=#7a1f2a)
+    for (const std::string& s : dyes) {
+      const size_t a = s.find('/'), b = s.find('=');
+      if (a == std::string::npos || b == std::string::npos || b < a) { std::fprintf(stderr, "a colour of a prop is told as banner/main=#7a1f2a\n"); return 2; }
+      for (flexoid::Prop& p : of) if (p.id == s.substr(0, a)) p.colors.push_back({s.substr(a + 1, b - a - 1), s.substr(b + 1)});
+    }
     if (!of.empty()) {
       const auto t = Clock::now();
       flexoid::Making how;
@@ -446,6 +457,7 @@ int main(int argc, char** argv) {
     float high = 0;
     for (auto& [name, p] : made) names.push_back(name), high = std::max(high, (float)p.height), kept.push_back(p.kept), bones.push_back(middles(p)), kinds.push_back(people.add(std::move(p)));
     const std::vector<uint8_t> bagKept = things.kept;
+    const auto standing = things.standing;
     const flexoid::View::Kind bag = things.levels.empty() ? 0 : people.add(std::move(things));
     const size_t n = crowd ? (size_t)crowd : kinds.size();
     const int across = crowd ? std::max(1, (int)std::ceil(std::sqrt(n * 1.8))) : (int)n;
@@ -482,6 +494,7 @@ int main(int argc, char** argv) {
       // (a point as somebody sees it who stands at `where` and is turned)
       const auto own = [&](double x, double y, double z) { x -= where.x, z -= where.z; return std::array<double, 3>{x * std::cos(turn) - z * std::sin(turn), y, x * std::sin(turn) + z * std::cos(turn)}; };
       if (looks) f->lookAt(own(to.x, to.y, to.z));
+      f->wind(wind);
       if (go >= 0) f->go(go);
       if (!gesture.empty()) {
         flexoid::Gesturing g;
@@ -515,6 +528,11 @@ int main(int argc, char** argv) {
     for (size_t i = 0; i < lay.size(); i++) {
       const auto one = people.stand(bag, lay[i], stood({((float)i - (float)(lay.size() - 1) / 2.0f) * 0.6f, 0.05f, 0.9f}, 1.2f));
       if (wears && wear.props) people.wear(one, &scorch, wear);
+    }
+    // (in the ground or on it, to the figures' left, in the wind)
+    for (size_t i = 0; i < sets.size(); i++) {
+      const auto one = people.stand(bag, sets[i], stood({0.75f + (float)i * 0.6f, 0, 0.2f}, turn));
+      if (const auto as = flexoid::alone(standing, sets[i], {wind.speed, wind.heading - turn * 180 / 3.14159265}, after)) people.pose(one, *as);
     }
     if (!looked) { const float wide = std::max(across * apart, high * 1.15f * W / H); at = {0, high * 0.52f, 0}, eye = at + V3{0, high * (crowd ? 0.9f : 0.06f), wide / 2 / std::tan(fov * 3.14159265f / 360) / ((float)W / H) + 0.3f}; }
     // (the camera has come along with the one in the middle)

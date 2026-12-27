@@ -21,6 +21,8 @@
 #include "yielding.h"
 #include "parts.h"
 #include "spells.h"
+#include "weak.h"
+#include "standard.h"
 #include "going.h"
 #include "greetings.h"
 #include "handle.h"
@@ -327,6 +329,7 @@ Named<HandUses> held() {
   each(List<Str>{"BladeParry", "Riposte"}, {.R = also(handle("blade, or a club with something to it"), ONE_HANDED)});
   each(List<Str>{"CarryReversed", "ReverseStab"}, {.R = of("dagger", handle("dagger, the other way up: its blade out of the fist past the little finger"), {"flintknife", "skinningknife", "throwknife"})});
   each(List<Str>{"CutAcross", "CutBack", "CutDown"}, {.R = also(handle("one-handed weapon"), ONE_HANDED)});
+  each(List<Str>{"KneelArmedReady", "KneelArmedHold", "KneelArmedEnd"}, {.R = of("sword", handle("one-handed weapon, its point let down to the ground"), List<Str>(ONE_HANDED.begin() + 1, ONE_HANDED.end()))});
   each(List<Str>{"CutQuick"}, {.R = also(handle("one-handed weapon"), ONE_HANDED)});
   each(List<Str>{"StabQuick"}, {.R = also(handle("dagger, or any one-handed weapon with a point"), ONE_HANDED)});
   each(List<Str>{"PunchQuick"}, {.R = also(handle("the fist: bare, or in iron"), {"knuckledusters"})});
@@ -381,6 +384,9 @@ Named<HandUses> held() {
     {"Strum", {.L = of("lyre", handle("lyre, by the nearer of its two arms: upright against the left of the chest, its strings towards the palm"), {"smallharp"}), .R = second("the strings, plucked with the fingertips")}},
     {"WandCast", {.R = of("wand", handle("wand, by its grip: its tip 27 cm out past the thumb, pointed where the spell goes"), {"pointer"})}},
     {"Umbrella", {.R = of("umbrella", handle("umbrella, by its handle before the chest: the canopy 80 cm up the shaft, over the head"), {"parasol"})}},
+    {"BannerShoulder", {.R = of("banner", handle("a banner or a flag by its pole, 70 cm of that under the fist: over the right shoulder"), {"flag", "ritetorch"})}},
+    {"BannerSet", {.L = since(0.45, until(STANDARD.set.left, second("the pole, 29 cm higher"))), .R = until(STANDARD.set.right, of("banner", handle("a banner by its pole, the lower of two fists: its foot 0.7 m under it")))}},
+    {"BannerTake", {.L = since(STANDARD.take.left, until(1.7, second("the pole, 29 cm higher"))), .R = since(STANDARD.take.right, of("banner", handle("a banner that stands in the ground, by its pole, the lower of two fists")))}},
     {"CarryBlade", {.R = also(handle("one-handed weapon, drawn and low"), ONE_HANDED)}},
     {"CarryShield", {.L = of("shield", handle("shield, by the bar behind its boss: on its arm, the board out to that side"), {"scutum", "kiteshield", "riotshield", "hideshield", "signshield", "buckler", "pavise"})}},
     {"CarryStaff", {.R = of("staff", handle("staff or pole arm, upright at the side, its foot off the ground"), {"wizardstaff", "spear", "trident", "halberd", "glaive", "javelin", "harpoon", "stabspear", "totemstaff", "boathook"})}},
@@ -650,7 +656,10 @@ Named<HandUses> held() {
     }
     all[name + "Ready"] = ready, all[name + "Hold"] = hold, all[name + "Strike"] = strike;
   }
-  for (const char* name : {"CastStaffReady", "CastStaffHold", "CastStaffRelease"}) all[name] = {.R = of("wizardstaff", handle("staff as tall as a man, a little over half-way up: its foot on the ground"))};
+  for (const char* name : {"BandageArmReady", "BandageArmHold", "BandageArmEnd", "BandageSideReady", "BandageSideHold", "BandageSideEnd", "BandageThighReady", "BandageThighHold", "BandageThighEnd", "TendHold", "TendStandHold"})
+    all[name] = {.L = fixed("its other end, or the arm it goes round"), .R = of("bandage", item("a roll of linen, wound off as the hand goes round"))};
+  all["StitchHold"] = {.L = fixed("the edges of the wound, held together"), .R = of("needle", item("needle, pinched, its point to the wound: in, and drawn out to the right"), {"tweezers"})};
+  for (const char* name : {"CastStaffFails", "CastStaffReady", "CastStaffHold", "CastStaffRelease"}) all[name] = {.R = of("wizardstaff", handle("staff as tall as a man, a little over half-way up: its foot on the ground"))};
   return all;
 }
 
@@ -668,7 +677,7 @@ Named<List<ClipPlace>> workplaces() {
     {"Snip", {{.thing = "table: the cloth on it, where the cut begins; it goes 0.2 m on from there, away from the cutter", .at = {-0.06, 0.9, 0.28}}}},
   };
   for (const char* name : {"ChopLog", "Stir", "Slice", "Wipe"}) all[name] = WORKPLACES().at(name)({});
-  for (const auto more : {SKIRMISH_PLACES, WORKED_PLACES, HEARTH_PLACES, TRADE_PLACES, RITE_PLACES, ARTS_PLACES, ALOFT_PLACES, PASTIME_PLACES, GREETING_PLACES, COMPANY_PLACES}) all.take(more());
+  for (const auto more : {SKIRMISH_PLACES, STANDARD_PLACES, WORKED_PLACES, HEARTH_PLACES, TRADE_PLACES, RITE_PLACES, ARTS_PLACES, ALOFT_PLACES, PASTIME_PLACES, GREETING_PLACES, COMPANY_PLACES}) all.take(more());
   return all.take({
     {"DriveCart", {{.thing = "the harness: the ring the rein on the left goes through, on its way to the bit", .at = ROPE_ENDS.ring, .end = "near"}, {.thing = "the same, on the right", .at = across(ROPE_ENDS.ring), .end = "off"}}},
     {"HangWash", {{.thing = "washing line: where the piece is hung", .at = {0, 1.62, 0.38}}, {.thing = "basket, on something knee high: where the next piece is taken from", .at = {0.2, 0.8, 0.36}}}},
@@ -724,7 +733,6 @@ Named<List<List<ClipMark>>> marked() {
     {"Balance", {stepL(0), stepR(1.2)}},
     {"Wounded", {stepL(0), stepR(0.75)}},
     {"Skip", {stepL(0), stepL(0.44), stepR(0.55), stepR(0.99)}},
-    {"Faint", {land(2.32)}},
     {"Drunk", {stepL(0), stepR(0.6), stepL(1.2), stepR(1.8)}},
     {"TieBoot", {stepR(0.6, 4.15)}},
     {"KickBall", {kick(0.5), stepR(0.97)}},
@@ -938,6 +946,10 @@ const std::pair<const char*, List<const char*>> GESTURES[] = {
   {"upper", {"AimCrossbow", "ShootCrossbow", "SlingQuick", "Lob"}},
   {"upper", {"CutQuick", "HewQuick", "StaffQuick", "StabQuick", "PunchQuick", "CastQuick", "BurstQuick", "ChannelQuick"}},
   {"upper", {"ChargeLow", "ChargeMid", "ChargeFull", "ChargeRelease", "WardReady", "WardHold", "WardEnd"}},
+  // cloth wound round one's own arm or side on the way, a hurt body held together, a cast that does not come
+  {"upper", {"BandageArmReady", "BandageArmHold", "BandageArmEnd", "BandageSideReady", "BandageSideHold", "BandageSideEnd", "HoldStiff", "CastFails", "CastStaffFails"}},
+  {"L", {"HoldSide"}},
+  {"R", {"BannerShoulder"}},
   // a light blow gives the chest and the head a jolt and the legs go on with what they do
   {"upper", {"Hit", "HitBehind", "HitSide", "HitHead"}},
   {"upper", {"AimGun", "FireGun", "ThrowGun", "RadioGun"}},
@@ -997,10 +1009,18 @@ const std::pair<const char*, Joins> JOINS[] = {
   {"CastHighHold", {.into = {"CastHighReady"}, .from = {"CastHighRelease"}}},
   {"CastStaffHold", {.into = {"CastStaffReady"}, .from = {"CastStaffRelease"}}},
   {"CastGroundHold", {.into = {"CastGroundReady"}, .from = {"CastGroundRelease"}}},
-  {"ChargeFull", {.into = {"ChargeLow", "ChargeMid"}, .from = {"ChargeRelease"}}},
+  {"ChargeFull", {.from = {"ChargeRelease"}}},
   {"WardHold", {.into = {"WardReady"}, .from = {"WardEnd"}}},
-  {"MendHold", {.into = {"MendReady"}, .from = {"MendEnd"}}},
-  {"MendStandHold", {.into = {"MendStandReady"}, .from = {"MendStandEnd"}}},
+  {"MendHold", {.both = {"TendHold", "StitchHold"}, .into = {"MendReady"}, .from = {"MendEnd"}}},
+  {"MendStandHold", {.both = {"TendStandHold"}, .into = {"MendStandReady"}, .from = {"MendStandEnd"}}},
+  {"BannerShoulder", {.into = {"BannerTake"}, .from = {"BannerSet"}}},
+  {"KneelArmedHold", {.into = {"KneelArmedReady"}, .from = {"KneelArmedEnd"}}},
+  {"Fainted", {.into = {"Faint", "FaintWalk"}, .from = {"RiseWeak"}}},
+  {"WeakStand", {.into = {"RiseWeak"}}},
+  {"WeakWalk", {.from = {"FaintWalk"}}},
+  {"BandageArmHold", {.into = {"BandageArmReady"}, .from = {"BandageArmEnd"}}},
+  {"BandageSideHold", {.into = {"BandageSideReady"}, .from = {"BandageSideEnd"}}},
+  {"BandageThighHold", {.into = {"BandageThighReady"}, .from = {"BandageThighEnd"}}},
   {"Sleep", {.from = {"Wake"}}},
   {"CarryShoulder", {.into = {"ShoulderSack"}, .from = {"SetDownSack"}}},
   {"CarryHung", {.into = {"TakeUpPail"}, .from = {"SetDownPail"}}},
@@ -1029,7 +1049,7 @@ Named<ClipDef> filed() {
   all.take({{"Wave", wave()}, {"Dance", dance()}, {"Sit", sit()}, {"Attack", attack()}});
   all["Cheer"] = cheer();
   all["Bow"] = bow();
-  for (const auto table : {GAITS, AFOOT, FACING, STORY, MOVES, SOCIAL, CHORES, COMBAT, WEAPONS, STRIKES, AHEAD, SKIRMISH, DODGES, HURT, FALLEN, YIELDING, STARVED, PARTS, SPELLS, HANDLE, POCKETS, VIEW, SOLDIER, DOWNED, ROPED, WORKED_CLIPS, AFIELD, COMPANY_CLIPS, HEARTH_CLIPS, TRADE_CLIPS, RITE_CLIPS, ARTS_CLIPS, ALOFT_CLIPS, GREETING_CLIPS, PASTIME_CLIPS}) all.take(table());
+  for (const auto table : {GAITS, AFOOT, FACING, STORY, MOVES, SOCIAL, CHORES, COMBAT, WEAPONS, STRIKES, AHEAD, SKIRMISH, DODGES, HURT, FALLEN, YIELDING, STARVED, PARTS, SPELLS, WEAKNESS, STANDARDS, HANDLE, POCKETS, VIEW, SOLDIER, DOWNED, ROPED, WORKED_CLIPS, AFIELD, COMPANY_CLIPS, HEARTH_CLIPS, TRADE_CLIPS, RITE_CLIPS, ARTS_CLIPS, ALOFT_CLIPS, GREETING_CLIPS, PASTIME_CLIPS}) all.take(table());
 
   for (const auto& [name, cut] : CUT_AT()) {
     const ClipDef* part = PARTS().find(name + "Strike");
@@ -1049,7 +1069,7 @@ Named<ClipDef> filed() {
   for (const char* name : {"Dig", "Pour", "PourJug", "CarryHung", "CarryCrook", "Spyglass", "Binoculars", "Photograph", "Swig", "CarryArms"}) of(name).sized = true;
   for (const char* name : {"Spyglass", "Binoculars", "Photograph", "Facepalm"}) of(name).toEye = true;
 
-  for (const auto table : {SKIRMISH_MARKS, AHEAD_MARKS, DODGE_MARKS, HURT_MARKS, FALLEN_MARKS, YIELDING_MARKS, STARVED_MARKS, PARTS_MARKS, SPELLS_MARKS, VIEW_MARKS, SOLDIER_MARKS, DOWNED_MARKS, WORKED_MARKS, AFIELD_MARKS, COMPANY_MARKS, HEARTH_MARKS, TRADE_MARKS, RITE_MARKS, ARTS_MARKS, ALOFT_MARKS, GREETING_MARKS, PASTIME_MARKS}) each(table(), [](ClipDef& d, const List<ClipMark>& marks) { d.marks = marks; });
+  for (const auto table : {SKIRMISH_MARKS, AHEAD_MARKS, DODGE_MARKS, HURT_MARKS, FALLEN_MARKS, YIELDING_MARKS, STARVED_MARKS, PARTS_MARKS, SPELLS_MARKS, WEAKNESS_MARKS, STANDARD_MARKS, VIEW_MARKS, SOLDIER_MARKS, DOWNED_MARKS, WORKED_MARKS, AFIELD_MARKS, COMPANY_MARKS, HEARTH_MARKS, TRADE_MARKS, RITE_MARKS, ARTS_MARKS, ALOFT_MARKS, GREETING_MARKS, PASTIME_MARKS}) each(table(), [](ClipDef& d, const List<ClipMark>& marks) { d.marks = marks; });
   each(marked(), [](ClipDef& d, const List<List<ClipMark>>& marks) {
     d.marks.clear();
     for (const auto& m : marks) d.marks.insert(d.marks.end(), m.begin(), m.end());

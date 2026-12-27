@@ -5,7 +5,7 @@
 // A mesh, a picture and a pose are told as a mark of their bytes, all else as JSON.
 import '../../src/node';
 import fs from 'node:fs';
-import { Animal, animals, anyone, bones, clips, Crowd, expressions, faceShapes, facetPicture, Figure, Footing, gaits, type Going, type Level, make, makeAnimal, makeProps, type Making, patched, type Patched, type Person, type Placed, type Playing, type Pose, preset, presets, type Prop, props, type Props, steer, struckFrom, themes, type Workplace, worlds, wounds } from './flexoid';
+import { alone, Animal, animals, anyone, bones, clips, Crowd, expressions, faceShapes, facetPicture, Figure, Footing, gaits, type Going, type Level, make, makeAnimal, makeProps, type Making, patched, type Patched, type Person, type Placed, type Playing, type Pose, preset, presets, type Prop, props, type Props, steer, struckFrom, themes, type Workplace, worlds, wounds } from './flexoid';
 import { type Patch, PATCH_KINDS, PATCH_SITES } from '../../src/patch';
 import type { Piece } from './tight';
 
@@ -38,7 +38,7 @@ const ofLevels = (levels: Level[]): string[] => {
 const ofPerson = (p: Person): string[] => [...ofLevels(p.levels), `kept ${kept(p.kept)}`, JSON.stringify({ ...p, kept: [] })];
 const ofPlaced = (all: Placed[]): string => all.map((t) => `${mark(t.at)} ${mark(t.shapes)}`).join(' ');
 const bare = (all: Placed[]): object[] => all.map((t) => ({ ...t, at: [], shapes: [] }));
-const ofProps = (p: Props): string[] => [...ofLevels(p.levels), `kept ${kept(p.kept)} ${ofPlaced(p.lying)}`, JSON.stringify({ ...p, kept: [], lying: bare(p.lying) })];
+const ofProps = (p: Props): string[] => [...ofLevels(p.levels), `kept ${kept(p.kept)} ${ofPlaced(p.lying)} ${ofPlaced(p.standing)}`, JSON.stringify({ ...p, kept: [], lying: bare(p.lying), standing: bare(p.standing) })];
 const ofPose = (p: Pose): string => {
   const m = `${mark(p.bones)} ${mark(p.face)} ${ofPlaced(p.things)} ${ofPlaced(p.props)} ${mark(p.grips)}${p.places?.length ? ` ${ofPlaced(p.places)}` : ''}`;
   return `${m} ${JSON.stringify({ ...p, bones: [], face: [], grips: [], things: bare(p.things), props: bare(p.props), ...(p.places ? { places: bare(p.places) } : {}) })}`;
@@ -101,8 +101,8 @@ function beasts(every: boolean): void {
   for (const [config, how] of asked) {
     const p = makeAnimal(config, how), kept = p.kept;
     say(`animal ${config}`);
-    for (const l of ofPerson(p)) say(l);
     for (const { level } of p.levels) for (const list of [wounds('badly', true, 3), wounds('badly', false, 4), everywhere()]) say(ofPatched(patched(p, level, list)));
+    for (const l of ofPerson(p)) say(l);
     const a = new Animal(kept), list = a.clips(), step = (n: number): void => { for (let i = 1; i <= n; i++) { const m = a.update(1 / 30); if (m.length) say(`marks ${JSON.stringify({ m })}`); if (i % 10 === 0) say(`pose ${ofPose(a.pose())}`); } };
     for (const c of list) say(`clip ${JSON.stringify(c)}`);
     say(`bones ${a.bones().join()}`), say(`body ${JSON.stringify(a.body())}`), say(`pose ${ofPose(a.pose())}`), step(1);
@@ -263,5 +263,15 @@ else if (two) {
     say(said(() => f.touch('R', h, 'elbow'))), say(said(() => f.touch('R', h, 'hand', 'M' as 'L'))), say(said(() => f.touch('R', f, 'hand'))), say(said(() => f.touch('R', h, 'hand', 'L', 2))), say(said(() => f.touch('R', h, 'hand', 'L', 1, -1)));
     say(said(() => f.touch('L', h, 'shoulder'))), both(8), say(said(() => f.bend(-9, 5, 14, -6))), both(8), say(said(() => f.watch([2, 1.5, 0], 1))), both(8), say(said(() => f.play('Cast'))), say(said(() => f.aim(20, 5))), both(16), say(said(() => f.bend(0))), both(8), say(said(() => f.bend(NaN))), say(said(() => f.bend(4, 0, 9))), both(8), f.stop(), both(8);
   }
+  // a banner in two colours of the game's: borne, over a walk too, set down and left standing in the wind, and had again
+  const flags = makeProps([{ id: 'banner', colors: [{ channel: 'main', color: '#7a1f2a' }, { channel: 'paint', color: '#e8d8a0' }] }, { id: 'bucket' }, { id: 'banner', key: 'far', whole: true }], { levels: [1] });
+  for (const l of ofProps(flags)) say(l);
+  const b = new Figure(last!, 9), go = (n: number): void => { for (let i = 1; i <= n; i++) { const m = b.update(1 / 30); if (m.length) say(`marks ${JSON.stringify({ m })}`); if (i % 5 === 0) say(`pose ${ofPose(b.pose())}`); } };
+  say(said(() => b.bring(flags.kept))), say(said(() => b.play('BannerShoulder', { props: true }))), go(20), say(said(() => b.wind({ speed: 8, heading: 90 }))), b.place([2, 0, 1], 30), go(20);
+  say(said(() => b.play('Walk'))), say(said(() => b.gesture('BannerShoulder', { props: true }))), go(20), say(said(() => b.letGo())), say(said(() => b.play('BannerSet', { props: true }))), go(50), say(said(() => b.standsAt('banner'))), go(45), say(said(() => b.standsAt('banner'))), say(said(() => b.play('Walk'))), go(20), say(said(() => b.standsAt('banner')));
+  for (let i = 0; i < 12; i++) say(`pose ${ofPose(alone(flags.standing, 'banner', { speed: i, heading: 40 * i }, i * 0.37))}`);
+  say(`pose ${ofPose(alone(flags.standing, 'bucket'))}`), say(`pose ${ofPose(alone(flags.lying, 'far', { speed: 5 }, 1))}`);
+  say(said(() => b.play('BannerTake', { props: true }))), go(80), say(said(() => b.wind({ speed: -1 }))), say(said(() => b.wind({ heading: NaN })));
+  say(said(() => alone(flags.standing, 'cup'))), say(said(() => alone(flags.standing, 'bucket', {}, NaN)));
   beasts(false);
 }

@@ -4,6 +4,7 @@
 #include "field.h"
 #include "house.h"
 #include "road.h"
+#include "wind.h"
 
 // What an adventure asks for that a house and a farm do not: a mage's things, a healer's, a purse, a stone to throw.
 
@@ -268,7 +269,7 @@ void bring_props_quest() {
   reg({
     .id = "banner",
     .label = "Banner",
-    .about = "A standard on a pole 2.2 m long with a spear point: a cloth of two colours hangs from a cross bar, its lower edge cut in three tails. The fist has the pole 70 cm above its foot, and holds it up before the shoulder. `HoldTorch` (preferred).",
+    .about = "A standard on a pole 2.2 m long with a spear point: a cloth of two colours hangs from a cross bar, its lower edge cut in three tails. The fist has the pole 70 cm above its foot, and holds it up before the shoulder; the cloth moves in the wind (`blow`). `HoldTorch` (preferred), `BannerShoulder`; `BannerSet` stands it in the ground and `BannerTake` has it out again.",
     .kind = "tool",
     .filed = filed("ancient medieval-steam wasteland"),
     .channels = {{"handle", {.label = "Pole", .color = "#6e4a2a", .kind = "plastic"}}, {"main", {.label = "Field", .color = "#a3262a", .kind = "cloth"}}, {"paint", {.label = "Stripe", .color = "#e3c65a", .kind = "cloth"}}, {"trim", {.label = "Point & fittings", .color = "#b8923f", .kind = "metal"}}},
@@ -280,20 +281,22 @@ void bring_props_quest() {
       collar(d.m("trim"), d.sk, r + 0.003, TOP - 0.01, 0.02);
       cyl(d.m("handle"), xf({0, TOP - 0.06, 0}, {0, 0, 90 * DEG}), 0.008, 0.008, W + 0.06, d.sk, 6);
       for (int s : {-1, 1}) ball(d.m("trim"), xf({s * (W / 2 + 0.035), TOP - 0.06, 0}, {0, 0, 0}, 0.012), d.sk, {.rows = 4, .cols = 6});
-      // the cloth: hung in soft folds, a stripe down its middle, three tails (two on a torn one)
-      const auto fold = [](double x) { return 0.012 + 0.014 * sin(x * 22); };
-      const auto strip = [&](Sink& sink, double x0, double x1, double y0, double y1, double lift = 0) {
-        const int n = 6;
-        for (int i = 0; i < n; i++) {
-          const double a = x0 + ((x1 - x0) * i) / n, b = x0 + ((x1 - x0) * (i + 1)) / n, mx = (a + b) / 2;
-          box(sink, xf({mx, (y0 + y1) / 2, fold(mx) + lift}, {0, atan2(fold(a) - fold(b), b - a), 0}), {b - a + 0.002, y1 - y0, 0.003}, d.sk);
-        }
+      // the cloth: hung before the pole in soft folds, a stripe down its middle, three tails (two on a torn one); in strips that go down
+      // in steps, for the wind to have it (`wind.h`)
+      const auto fold = [](double x) { return 0.027 + 0.012 * sin(x * 22); };
+      const auto strip = [&](Sink& sink, double x0, double x1, double y0, double y1, int rows) {
+        const double mx = (x0 + x1) / 2, a = atan2(fold(x1) - fold(x0), x1 - x0);
+        List<Vec3> pts;
+        for (int i = 0; i <= rows; i++) pts.push_back({mx, lerp(y1, y0, double(i) / rows), (fold(x0) + fold(x1)) / 2});
+        sweep(sink, pts, Girth(0.0015, (x1 - x0) / 2 / cos(a) + 0.0008), d.sk, {.cols = 4, .caps = true, .up = {-sin(a), 0, cos(a)}});
       };
-      const double y1 = TOP - 0.068, y0 = y1 - H;
-      strip(d.m("main"), -W / 2, W / 2, y0, y1);
-      for (int side : {-1, 1}) strip(d.m("paint"), -0.06, 0.06, y0, y1, side * 0.0022);
-      for (int k : d.worn >= 3 ? List<int>{-1, 1} : List<int>{-1, 0, 1}) strip(k == 0 ? d.m("paint") : d.m("main"), k * (W / 3) - W / 6 + 0.012, k * (W / 3) + W / 6 - 0.012, y0 - 0.14, y0);
+      const double y1 = BANNER.bar - 0.008, y0 = y1 - H, at[] = {-W / 2, -0.14, -0.06, 0.06, 0.14, W / 2}, w = W / 6 - 0.012;
+      for (int i = 0; i < 5; i++) strip(d.m(i == 2 ? "paint" : "main"), at[i], at[i + 1], y0, y1, 6);
+      if (d.worn < 3) strip(d.m("paint"), -w, w, y0 - 0.14, y0, 2);
+      for (const double x : {-W / 3, W / 3}) strip(d.m("main"), x - w, x, y0 - 0.14, y0, 2), strip(d.m("main"), x, x + w, y0 - 0.14, y0, 2);
     },
+    .moves = hanging({"main", "paint"}, BANNER.bar, BANNER.drop),
+    .spots = [](const SpotsFor&) -> Spots { return {{"foot", {0, BANNER.in - BANNER.foot, 0}}, {"up", {0, 1, 0}}}; },
   });
 
   reg({

@@ -2737,41 +2737,6 @@ export const STORY: Record<string, ClipDef> = {
     },
   },
 
-  Faint: {
-    label: 'Faint',
-    group: 'Feel',
-    duration: 3.4,
-    loop: false,
-    holds: true,
-    fn: (() => {
-      const fall = curve([[0, 0], [1.2, 0], [1.5, 0.07], [2.0, 0.55], [2.32, 0.97], [2.46, 1.02], [2.66, 1], [3.4, 1]]);
-      const buckle = curve([[0, 0], [1.15, 0], [1.6, 1], [2.1, 0.6], [2.5, 0], [3.4, 0]]);
-      const brow = curve([[0, 0], [0.2, 0], [0.7, 1], [1.15, 1], [1.5, 0], [3.4, 0]]);
-      const LAID: ArmPose = { raise: -46, swing: -14, elbow: 22, twist: 34 };
-      const LOOSE: ArmPose = { raise: -58, swing: 16, elbow: 38, twist: 10 };
-      return (p: Pose, t: number) => {
-        const k = clamp(fall(t), 0, 1.02), bk = buckle(t), up = clamp(brow(t), 0, 1);
-        const lie = smoothstep(0.3, 1, k);
-        // the swaying before it: round and wider until the knees go
-        const sway = smoothstep(0.2, 1.2, t) * (1 - smoothstep(1.2, 1.7, t));
-        const sx = sway * sin(t * 3.6), sz = sway * cos(t * 3.6);
-        // a hand to the brow, the eyes go up, the body sways, and then nothing holds it: the knees fold, it sinks and goes over on its back
-        p.hips(0.025 * sx + 0.02 * bk, -0.03 * up - 0.97 * k - 0.16 * bk * (1 - k), 0.015 * sz - 0.5 * k, -88 * Math.pow(Math.min(k, 1), 1.3) + 14 * bk * (1 - k) - 2 * sz, 0, 2.5 * sx);
-        p.spine(-4 * up * (1 - k) - 10 * bk * (1 - k), 0, -3 * sx);
-        p.head(-14 * up * (1 - lie) - 10 * bk * (1 - k) + 20 * pulse(t, 2.1, 2.28, 2.36, 2.5) + 6 * settle(t - 2.4, 2.5, 6), -30 * lie, 6 * sx * (1 - lie));
-        const armL = mixArm(mixArm(REST, LOOSE, clamp(bk * 1.3, 0, 1)), LAID, smoothstep(0.6, 1, clamp(fall(t - 0.1), 0, 1)));
-        const armR = mixArm(mixArm(REST, LOOSE, clamp(bk * 1.3, 0, 1)), LAID, smoothstep(0.6, 1, clamp(fall(t - 0.2), 0, 1)));
-        p.arm('L', armL);
-        p.arm('R', { ...armR, raise: (armR.raise ?? 0) + 16 * lie, elbow: (armR.elbow ?? 0) + 50 * lie });
-        p.reach('R', { at: [0.02, 0.105, 0.085], space: 'mouth', elbow: [0.9, -0.5, 0.2], roll: 60, mix: up });
-        p.fingers('both', 0.3);
-        // the legs fall to the right as they go
-        p.foot('L', { x: lerp(0.06, -0.02, lie), z: lerp(0.02, 0.6, lie), pitch: lerp(0, -60, lie), yaw: lerp(14, -10, lie) });
-        p.foot('R', { x: lerp(-0.06, -0.2, lie), z: lerp(-0.02, 0.46, lie), pitch: lerp(0, -40, lie), yaw: lerp(14, 52, lie) });
-      };
-    })(),
-  },
-
   Sneeze: {
     label: 'Sneeze',
     group: 'Feel',

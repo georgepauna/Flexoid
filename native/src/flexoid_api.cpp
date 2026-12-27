@@ -18,6 +18,7 @@
 #include "locomotion.h"
 #include "patch.h"
 #include "presets.h"
+#include "props/wind.h"
 #include "random.h"
 #include "reach.h"
 #include "style.h"
@@ -287,7 +288,7 @@ void placed(fx::Object3D* object, const PropPackData& d, std::vector<Placed>& ou
     const fx::Cord* cord = rope.def ? fx::cordOf(object, rope.name) : nullptr;
     const auto names = shapesOf(p, part);
     Placed& is = out.emplace_back();
-    is.id = part.empty() ? key : key + "/" + part, is.shown = true;
+    is.id = part.empty() ? key : key + "/" + part, is.shown = true, is.cloth = fx::includes(names, fx::props::CLOTH[0]);
     for (const fx::Object3D* x = o; x; x = x->parent) is.shown = is.shown && x->visible;
     if (!cord) {
       is.at.resize(12), rows(m->matrixWorld, is.at.data());
@@ -303,6 +304,14 @@ void placed(fx::Object3D* object, const PropPackData& d, std::vector<Placed>& ou
     for (size_t i = 0; i < R.size(); i += 12) for (int r = 0; r < 3; r++) for (int c = 0; c < 4; c++) is.at[i + r * 4 + c] = float(M[r] * R[i + c] + M[4 + r] * R[i + 4 + c] + M[8 + r] * R[i + 8 + c] + (c == 3 ? M[12 + r] : 0));
     is.shapes.assign(names.size(), float(cord->open));
   });
+}
+/** How a prop is turned to stand on its foot, and where that is on it; one with nothing to stand on as it is. */
+std::pair<fx::Quat, fx::Vec3> uprightOf(const Entry& p) {
+  const auto spots = fx::props::propSpots(p.id, {.hand = p.hand, .body = p.body});
+  const fx::V3 *foot = spots ? spots->find("foot") : nullptr, *up = spots ? spots->find("up") : nullptr;
+  std::pair<fx::Quat, fx::Vec3> out;
+  if (foot && up) out.first.setFromUnitVectors(fx::Vec3((*up)[0], (*up)[1], (*up)[2]), {0, 1, 0}), out.second = fx::Vec3((*foot)[0], (*foot)[1], (*foot)[2]);
+  return out;
 }
 /** A rope without its mesh has one vertex a bone: where its rings are is what `Cord::rows` tells. */
 GameArrays laid(const GameArrays& a, const fx::props::PropCord& def) {
@@ -361,6 +370,10 @@ Props propsMade(const std::vector<Prop>& of, const Making& how) {
       const auto o = pack.make(p.key);
       o->updateMatrixWorld(true);
       placed(o.get(), first, out.lying);
+      const auto [turn, foot] = uprightOf(p);
+      o->quaternion = turn, o->position = fx::Vec3(-foot.x, -foot.y, -foot.z).applyQuaternion(turn);
+      o->updateMatrixWorld(true);
+      placed(o.get(), first, out.standing);
     }
   }
   for (size_t i = 0; i < all.size(); i++)
@@ -490,6 +503,24 @@ Answer<std::vector<PropOf>> props() {
     return all;
   });
 }
+fx::props::Wind windOf(const Wind& w) {
+  if (!(w.speed >= 0 && std::isfinite(w.speed) && std::isfinite(w.heading))) throw Refused("a wind has a speed of 0 or more, and a way it blows to");
+  return {.speed = w.speed, .heading = w.heading};
+}
+Answer<Pose> alone(const std::vector<Placed>& all, const std::string& key, const Wind& wind, double time) {
+  return asked([&] {
+    const fx::props::Wind w = windOf(wind);
+    if (!std::isfinite(time)) throw Refused("a time is a number of seconds");
+    Pose out;
+    for (const Placed& p : all) if (p.id == key || (p.id.size() > key.size() && p.id[key.size()] == '/' && p.id.starts_with(key))) out.props.push_back(p);
+    if (out.props.empty()) throw Refused("there is no prop \"" + key + "\" among them");
+    for (Placed& p : out.props) if (p.cloth) {
+      const fx::V3 much = fx::props::flownAt({p.at[2], p.at[6], p.at[10]}, w, time);
+      for (size_t i = 0; i < 3; i++) p.shapes[p.shapes.size() - 3 + i] = float(much[i]);
+    }
+    return out;
+  });
+}
 Answer<Props> makeProps(const std::vector<Prop>& of, const Making& how) {
   return asked([&] { return propsMade(of, how); });
 }
@@ -527,6 +558,9 @@ struct Figure::Inside {
   fx::Vec3 at;
   double yaw = 0;
   bool looks = false;
+  /** The wind where it is, and how long that has blown: another moment of it for every figure. */
+  fx::props::Wind wind;
+  double aired = 0;
   /** The mesh its face is moved by, where it moves. */
   std::shared_ptr<fx::Mesh> head;
   /** What was passed since the last `update`. */
@@ -1077,6 +1111,25 @@ Answer<bool> Figure::work(const std::string& prop, const std::string& part, doub
   });
 }
 
+Answer<Stood> Figure::standsAt(const std::string& prop) const {
+  return asked([&] {
+    Inside& in = inside();
+    in.tidy();
+    for (const Inside::Has& h : in.has) if (h.object->name == prop) {
+      const auto [turn, foot] = uprightOf(whichOf(h.of->data, prop).first);
+      in.round->updateMatrixWorld(true);
+      const fx::Quat faces = fx::Quat().setFromAxisAngle({0, 1, 0}, in.yaw * fx::PI / 180);
+      const fx::Vec3 ahead = fx::Vec3(0, 0, 1).applyQuaternion(fx::Quat(turn).invert()).transformDirection(h.object->matrixWorld);
+      const fx::Vec3 at = fx::Vec3(foot).applyMatrix4(h.object->matrixWorld).applyQuaternion(faces).add(in.at);
+      return Stood{at.toArray(), fx::atan2(ahead.x, ahead.z) * 180 / fx::PI + in.yaw};
+    }
+    throw Refused("it has no prop \"" + prop + "\"");
+  });
+}
+Answer<bool> Figure::wind(const Wind& wind) const {
+  return asked([&] { inside().wind = windOf(wind); });
+}
+
 Answer<std::vector<Mark>> Figure::update(double dt) const {
   return asked([&] {
     Inside& in = inside();
@@ -1085,6 +1138,7 @@ Answer<std::vector<Mark>> Figure::update(double dt) const {
     // (on a clip that stands still the arms are still where they were sent)
     for (const fx::Hand h : {fx::Hand::L, fx::Hand::R}) if (in.sent[h]) fx::anim::reachClear(*in.who, h);
     in.who->update(dt);
+    in.aired += dt;
     in.go();
     in.lay(dt);
     return std::exchange(in.passed, {});
@@ -1111,7 +1165,7 @@ Answer<Pose> Figure::pose() const {
       rows(o->matrixWorld, p.at.data());
     }
     in.tidy();
-    for (const Inside::Has& h : in.has) placed(h.object.get(), h.of->data, out.props);
+    for (const Inside::Has& h : in.has) fx::props::blow(h.object.get(), {.speed = in.wind.speed, .heading = in.wind.heading - in.yaw}, in.aired + 1.7 * who.seed.value_or(0)), placed(h.object.get(), h.of->data, out.props);
     out.grips.resize(24);
     for (const fx::Hand h : {fx::Hand::L, fx::Hand::R}) {
       const fx::Object3D* has = who.holding(h);
@@ -1461,8 +1515,10 @@ template <> constexpr auto FIELDS<Gesturing> = std::tuple(field("fade", &Gesturi
 template <> constexpr auto FIELDS<Going> = std::tuple(field("idle", &Going::idle), field("leaps", &Going::leaps), field("now", &Going::now));
 template <> constexpr auto FIELDS<Gone> = std::tuple(field("speed", &Gone::speed), field("heading", &Gone::heading));
 template <> constexpr auto FIELDS<Mark> = std::tuple(field("kind", &Mark::kind), field("bone", &Mark::bone), field("clip", &Mark::clip), field("at", &Mark::at));
-template <> constexpr auto FIELDS<Placed> = std::tuple(field("id", &Placed::id), field("shown", &Placed::shown), field("at", &Placed::at), field("shapes", &Placed::shapes, true));
-template <> constexpr auto FIELDS<Props> = std::tuple(field("levels", &Props::levels), field("lying", &Props::lying), field("kept", &Props::kept));
+template <> constexpr auto FIELDS<Placed> = std::tuple(field("id", &Placed::id), field("shown", &Placed::shown), field("at", &Placed::at), field("shapes", &Placed::shapes, true), field("cloth", &Placed::cloth));
+template <> constexpr auto FIELDS<Stood> = std::tuple(field("at", &Stood::at), field("yaw", &Stood::yaw));
+template <> constexpr auto FIELDS<Wind> = std::tuple(field("speed", &Wind::speed), field("heading", &Wind::heading));
+template <> constexpr auto FIELDS<Props> = std::tuple(field("levels", &Props::levels), field("lying", &Props::lying), field("standing", &Props::standing), field("kept", &Props::kept));
 template <> constexpr auto FIELDS<Pose> = std::tuple(field("bones", &Pose::bones), field("face", &Pose::face), field("things", &Pose::things), field("props", &Pose::props), field("places", &Pose::places, true), field("grips", &Pose::grips), field("eye", &Pose::eye), field("hips", &Pose::hips), field("stands", &Pose::stands));
 template <> constexpr auto FIELDS<SliderOf> = std::tuple(field("name", &SliderOf::name), field("label", &SliderOf::label), field("min", &SliderOf::min), field("max", &SliderOf::max), field("usual", &SliderOf::usual));
 template <> constexpr auto FIELDS<ChoiceOf> = std::tuple(field("name", &ChoiceOf::name), field("label", &ChoiceOf::label), field("values", &ChoiceOf::values));
@@ -1546,6 +1602,7 @@ std::string json(const Level& o) { return fx::stringify(o); }
 std::string json(const Person& o) { return fx::stringify(o); }
 std::string json(const Patch& o) { return fx::stringify(o); }
 std::string json(const Patched& o) { return fx::stringify(o); }
+std::string json(const Stood& o) { return fx::stringify(o); }
 std::string json(const Chance& o) { return fx::stringify(o); }
 std::string json(const Moment& o) { return fx::stringify(o); }
 std::string json(const ClipHand& o) { return fx::stringify(o); }

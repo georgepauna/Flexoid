@@ -3,6 +3,9 @@
 
 namespace fx::props {
 
+/** The banner, along its pole from the fist: its foot, how much of that is in the ground where it stands, the bar the cloth hangs from, and how far that comes down. */
+inline constexpr struct { double foot = 0.7, in = 0.2, bar = 1.36, drop = 0.768; } BANNER;
+
 /** The binoculars: how far past the grip the eyepieces end, how far in from the barrel that is held the eyepiece of that side is, and where the middle of that eyepiece is (what `Binoculars` puts to the eye). */
 inline constexpr struct { double eye = 0.066, inset = 0.022; V3 face{0.022, 0.066, 0}; } BINOCULARS;
 

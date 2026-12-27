@@ -55,6 +55,7 @@ export { CHAINSAW, DRILL, JACKHAMMER } from './craft';
 export { FLAIL } from './field';
 export { BARROW, BIKE } from './loads';
 export { bound, PISTOL, RIFLE } from './arms';
+export { blow, CALM, CLOTH, flown, flownAt, type Wind } from './wind';
 export { MAGNIFIER, SYRINGE } from './study';
 export { BINOCULARS, FIDDLE, HANDDRUM, LUTE, SCALES, TOBACCOPIPE, WHISTLE } from './quest';
 export { EXTINGUISHER } from './road';

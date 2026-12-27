@@ -23,6 +23,8 @@ import { STARVED, STARVED_MARKS } from './starved';
 import { YIELDING, YIELDING_MARKS } from './yielding';
 import { CUT_AT, PARTS, PARTS_MARKS } from './parts';
 import { SPELLS, SPELLS_MARKS } from './spells';
+import { WEAKNESS, WEAKNESS_MARKS } from './weak';
+import { STANDARD, STANDARD_MARKS, STANDARD_PLACES, STANDARDS } from './standard';
 import { HURT, HURT_MARKS } from './hurt';
 import { AHEAD, AHEAD_MARKS } from './ahead';
 import { SKIRMISH, SKIRMISH_MARKS, SKIRMISH_PLACES, SKIRMISHED } from './skirmish';
@@ -351,7 +353,7 @@ const BASICS: Record<string, ClipDef> = {
   },
 };
 
-const DEFS: Record<string, ClipDef> = { ...BASICS, ...GAITS, ...AFOOT, ...FACING, ...STORY, ...MOVES, ...SOCIAL, ...CHORES, ...COMBAT, ...WEAPONS, ...STRIKES, ...AHEAD, ...SKIRMISH, ...DODGES, ...HURT, ...FALLEN, ...YIELDING, ...STARVED, ...PARTS, ...SPELLS, ...HANDLE, ...POCKETS, ...VIEW, ...SOLDIER, ...DOWNED, ...ROPED, ...WORKED_CLIPS, ...AFIELD, ...COMPANY_CLIPS, ...HEARTH_CLIPS, ...TRADE_CLIPS, ...RITE_CLIPS, ...ARTS_CLIPS, ...ALOFT_CLIPS, ...GREETING_CLIPS, ...PASTIME_CLIPS };
+const DEFS: Record<string, ClipDef> = { ...BASICS, ...GAITS, ...AFOOT, ...FACING, ...STORY, ...MOVES, ...SOCIAL, ...CHORES, ...COMBAT, ...WEAPONS, ...STRIKES, ...AHEAD, ...SKIRMISH, ...DODGES, ...HURT, ...FALLEN, ...YIELDING, ...STARVED, ...PARTS, ...SPELLS, ...WEAKNESS, ...STANDARDS, ...HANDLE, ...POCKETS, ...VIEW, ...SOLDIER, ...DOWNED, ...ROPED, ...WORKED_CLIPS, ...AFIELD, ...COMPANY_CLIPS, ...HEARTH_CLIPS, ...TRADE_CLIPS, ...RITE_CLIPS, ...ARTS_CLIPS, ...ALOFT_CLIPS, ...GREETING_CLIPS, ...PASTIME_CLIPS };
 
 export type ClipName =
   | 'TPose' | 'Idle' | 'Sit' | 'Crouch' | 'Kneel' | 'KneelBoth' | 'Squat' | 'SitKnees' | 'SitFloorCross' | 'Faint' | 'Hide' | 'Wake' | 'SearchBody' | 'Cuff' | 'Cuffed' | 'Drag' | 'Dragged' | 'TieBoot' | 'KickBall' | 'Wash' | 'Sleep' | 'Lie' | 'SitGround' | 'Lean' | 'ArmsCrossed' | 'HandsOnHips' | 'Wait' | 'CheckWatch' | 'Stretch' | 'Meditate' | 'Stand' | 'StandEasy' | 'HandsClasped' | 'AtEase' | 'Captive' | 'SitDown' | 'StandUp'
@@ -371,7 +373,7 @@ export type ClipName =
   | 'SwapCell' | 'SetBeacon' | 'Dribble' | 'Juggle' | 'Announce' | 'Weigh' | 'FanSelf' | 'Pet' | 'Haggle' | 'Lecture' | 'Deal' | 'Grind' | 'Drum' | 'Fiddle' | 'PlayLute' | 'Smoke' | 'Conduct' | 'PresentArms' | 'ReadMap' | 'Paint' | 'Sow' | 'Haul' | 'Plant' | 'Preach' | 'Weld' | 'Fry' | 'RollDough' | 'Cycle' | 'Curl' | 'Bat' | 'Measure' | 'Pitch' | 'Milk' | 'HangWash' | 'Snip' | 'Pump' | 'Thresh' | 'Lay' | 'Jackhammer' | 'Chainsaw' | 'Drill' | 'Row' | 'Wring' | 'Forge' | 'Sew' | 'ShowPapers' | 'Photograph' | 'Sing' | 'Jeer' | 'PickFruit' | 'Feed' | 'CarryTray' | 'BlowHorn' | 'BlowDart' | 'BlowWhistle' | 'PlayPipe' | 'Greet' | 'Kowtow' | 'Knead' | 'ScrubFloor' | 'WaveFlag' | 'BearStandard' | 'Toast' | 'RollDice' | 'Bless' | 'PickUp' | 'Lift' | 'Interact' | 'Give' | 'Take' | 'Drink' | 'Pour' | 'PourJug' | 'PourOut' | 'OfferCup' | 'Throw' | 'Eat' | 'Read' | 'Type' | 'Catch' | 'Search' | 'Drive' | 'Ride' | 'GlovesOff'
   | 'Chop' | 'Mine' | 'Dig' | 'Hammer' | 'Chisel' | 'Fish' | 'Gather' | 'Water' | 'Spray' | 'StrikeLight' | 'Repair' | 'Stir' | 'Slice' | 'Sweep' | 'Wipe' | 'Write' | 'TakeNotes' | 'Lever' | 'Spyglass' | 'ReadGauge' | 'Swig' | 'Prune' | 'CarryHung' | 'CarryCrook' | 'SetDownPail' | 'TakeUpPail' | 'CarryShoulder' | 'CarryArms' | 'ShoulderSack' | 'SetDownSack' | 'TugSack' | 'HoldTorch' | 'RaiseLantern' | 'Umbrella' | 'Strum' | 'WandCast' | 'Knock' | 'PressButton' | 'Swipe' | 'PullLever' | 'WarmHands' | 'Pray' | 'TellBeads' | 'Shout' | 'Whisper' | 'Count' | 'Curtsy' | 'Whistle' | 'Attention' | 'Sneeze' | 'Cough' | 'Examine' | 'Inject' | 'BowDeep' | 'HandOnHeart' | 'FistSalute' | 'CountFingers' | 'Peek' | 'OpenDoor' | 'Binoculars' | 'ReadCompass' | 'Text' | 'Hoe' | 'Mow' | 'Saw' | 'Paddle' | 'Reap' | 'Lead' | 'Lasso' | 'ThrowHook' | 'Hose' | 'CastNet' | 'ChopLog'
   | 'SmashReady' | 'SmashHold' | 'SmashStrike' | 'GreatSlashReady' | 'GreatSlashHold' | 'GreatSlashStrike' | 'LungeReady' | 'LungeHold' | 'LungeStrike' | 'SpearThrustReady' | 'SpearThrustHold' | 'SpearThrustStrike' | 'ShieldBashReady' | 'ShieldBashHold' | 'ShieldBashStrike' | 'TackleReady' | 'TackleHold' | 'TackleStrike' | 'ThrowReady' | 'ThrowHold' | 'ThrowStrike' | 'ShootReady' | 'ShootHold' | 'ShootStrike'
-  | 'CastReady' | 'CastHold' | 'CastRelease' | 'CastHighReady' | 'CastHighHold' | 'CastHighRelease' | 'CastStaffReady' | 'CastStaffHold' | 'CastStaffRelease' | 'CastBroken' | 'ChargeLow' | 'ChargeMid' | 'ChargeFull' | 'ChargeRelease' | 'CastGroundReady' | 'CastGroundHold' | 'CastGroundRelease' | 'WardReady' | 'WardHold' | 'WardEnd' | 'MendReady' | 'MendHold' | 'MendEnd' | 'MendStandReady' | 'MendStandHold' | 'MendStandEnd'
+  | 'CastReady' | 'CastHold' | 'CastRelease' | 'CastHighReady' | 'CastHighHold' | 'CastHighRelease' | 'CastStaffReady' | 'CastStaffHold' | 'CastStaffRelease' | 'CastBroken' | 'BannerShoulder' | 'BannerSet' | 'BannerTake' | 'KneelArmedReady' | 'KneelArmedHold' | 'KneelArmedEnd' | 'Fainted' | 'FaintWalk' | 'RiseWeak' | 'WeakStand' | 'WeakWalk' | 'HurtStand' | 'HurtWalk' | 'HoldStiff' | 'HoldSide' | 'HungryIdle' | 'CastFails' | 'CastStaffFails' | 'BandageArmReady' | 'BandageArmHold' | 'BandageArmEnd' | 'BandageSideReady' | 'BandageSideHold' | 'BandageSideEnd' | 'BandageThighReady' | 'BandageThighHold' | 'BandageThighEnd' | 'TendHold' | 'StitchHold' | 'TendStandHold' | 'LieStill' | 'HoldStill' | 'ChargeLow' | 'ChargeMid' | 'ChargeFull' | 'ChargeRelease' | 'CastGroundReady' | 'CastGroundHold' | 'CastGroundRelease' | 'WardReady' | 'WardHold' | 'WardEnd' | 'MendReady' | 'MendHold' | 'MendEnd' | 'MendStandReady' | 'MendStandHold' | 'MendStandEnd'
   | 'Yield' | 'YieldHold' | 'YieldHard' | 'YieldAfraid' | 'YieldBound' | 'YieldKept' | 'BindHands' | 'YieldRise' | 'FleeRun' | 'FleeCaught'
   | 'StarvedIdle' | 'StarvedWalk' | 'StarvedRun' | 'StarvedGrab' | 'StarvedBite' | 'StarvedBiteReady' | 'StarvedBiteHold' | 'StarvedBiteStrike' | 'StarvedEatDown' | 'StarvedEat' | 'StarvedEatUp' | 'StarvedReturn' | 'StarvedDazed'
   | 'Attack' | 'Guard' | 'Punch' | 'Kick' | 'Block' | 'Hit' | 'HitHead' | 'HitGut' | 'HitBehind' | 'HitSide' | 'Rooted' | 'Dazed' | 'WoundedStand' | 'KnockedBack' | 'PulledIn' | 'Die' | 'Slash' | 'CutAcross' | 'CutBack' | 'CutDown' | 'HewAcross' | 'HewBack' | 'HewDown' | 'StaffSweep' | 'StaffButt' | 'StaffDown' | 'BladeParry' | 'Riposte' | 'ReverseStab' | 'BackStab' | 'TwinCut' | 'Stab' | 'Smash' | 'GreatSlash' | 'Parry' | 'Uppercut' | 'Roundhouse' | 'Knockdown' | 'GetUp' | 'GetUpFront' | 'KnockdownFront' | 'KnockdownSide' | 'Fallen' | 'FallenFront' | 'FallenSide' | 'GetUpSide' | 'HelpUpGive' | 'HelpUpTake' | 'HelpUpTakeFront' | 'HelpUpTakeSide' | 'Slain' | 'Stunned' | 'Stumble' | 'StaggerSide' | 'Shove' | 'Stagger' | 'Duck' | 'Tackle' | 'ShieldGuard' | 'ShieldBlock' | 'ShieldBash' | 'Lunge' | 'SpearThrust' | 'SpearGuard' | 'StaffStrike' | 'Crack'
@@ -464,6 +466,10 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   Strum: { L: of('lyre', handle('lyre, by the nearer of its two arms: upright against the left of the chest, its strings towards the palm'), 'smallharp'), R: second('the strings, plucked with the fingertips') },
   WandCast: { R: of('wand', handle('wand, by its grip: its tip 27 cm out past the thumb, pointed where the spell goes'), 'pointer') },
   Umbrella: { R: of('umbrella', handle('umbrella, by its handle before the chest: the canopy 80 cm up the shaft, over the head'), 'parasol') },
+  BannerShoulder: { R: of('banner', handle('a banner or a flag by its pole, 70 cm of that under the fist: over the right shoulder'), 'flag', 'ritetorch') },
+  BannerSet: { R: { ...of('banner', handle('a banner by its pole, the lower of two fists: its foot 0.7 m under it')), to: STANDARD.set.right }, L: { ...second('the pole, 29 cm higher'), from: 0.45, to: STANDARD.set.left } },
+  BannerTake: { R: { ...of('banner', handle('a banner that stands in the ground, by its pole, the lower of two fists')), from: STANDARD.take.right }, L: { ...second('the pole, 29 cm higher'), from: STANDARD.take.left, to: 1.7 } },
+  ...Object.fromEntries((['KneelArmedReady', 'KneelArmedHold', 'KneelArmedEnd'] as const).map((n) => [n, { R: of('sword', handle('one-handed weapon, its point let down to the ground'), ...ONE_HANDED.slice(1)) }])),
   CarryBlade: { R: { ...handle('one-handed weapon, drawn and low'), also: ONE_HANDED } },
   CarryShield: { L: of('shield', handle('shield, by the bar behind its boss: on its arm, the board out to that side'), 'scutum', 'kiteshield', 'riotshield', 'hideshield', 'signshield', 'buckler', 'pavise') },
   CarryStaff: { R: of('staff', handle('staff or pole arm, upright at the side, its foot off the ground'), 'wizardstaff', 'spear', 'trident', 'halberd', 'glaive', 'javelin', 'harpoon', 'stabspear', 'totemstaff', 'boathook') },
@@ -731,7 +737,9 @@ for (const [name, cut] of Object.entries(CUT_AT)) {
   const cutOf = ({ from = 0, to, ...use }: HandUse, part: string): HandUse => ({ ...use, ...(part === 'Ready' && from > 0 ? { from } : {}), ...(part === 'Strike' && to !== undefined ? { to: Math.round((to - cut) * 1000) / 1000 } : {}) });
   for (const part of ['Ready', 'Hold', 'Strike'] as const) HELD[`${name}${part}` as ClipName] = Object.fromEntries(Object.entries(HELD[name as ClipName]!).map(([hand, use]) => [hand, cutOf(use!, part)]));
 }
-for (const name of ['CastStaffReady', 'CastStaffHold', 'CastStaffRelease'] as const) HELD[name] = { R: of('wizardstaff', handle('staff as tall as a man, a little over half-way up: its foot on the ground')) };
+for (const name of ['BandageArmReady', 'BandageArmHold', 'BandageArmEnd', 'BandageSideReady', 'BandageSideHold', 'BandageSideEnd', 'BandageThighReady', 'BandageThighHold', 'BandageThighEnd', 'TendHold', 'TendStandHold'] as const) HELD[name] = { R: of('bandage', item('a roll of linen, wound off as the hand goes round')), L: fixed('its other end, or the arm it goes round') };
+HELD.StitchHold = { R: of('needle', item('needle, pinched, its point to the wound: in, and drawn out to the right'), 'tweezers'), L: fixed('the edges of the wound, held together') };
+for (const name of ['CastStaffFails', 'CastStaffReady', 'CastStaffHold', 'CastStaffRelease'] as const) HELD[name] = { R: of('wizardstaff', handle('staff as tall as a man, a little over half-way up: its foot on the ground')) };
 for (const [name, hands] of Object.entries(HELD)) DEFS[name].hands = hands;
 
 // what the work of a house is done at: things with their own size, in metres from the figure's place (to its left, up, ahead)
@@ -748,6 +756,7 @@ const WORKPLACES: Partial<Record<ClipName, ClipPlace[]>> = {
   Lay: [{ thing: 'wall: the top of the course that is laid on', at: [0, 0.9, 0.46] }],
   Snip: [{ thing: 'table: the cloth on it, where the cut begins; it goes 0.2 m on from there, away from the cutter', at: [-0.06, 0.9, 0.28] }],
   ...SKIRMISH_PLACES,
+  ...STANDARD_PLACES,
   ...WORKED_PLACES,
   ...HEARTH_PLACES,
   ...TRADE_PLACES,
@@ -827,7 +836,6 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   Balance: [stepL(0), stepR(1.2)],
   Wounded: [stepL(0), stepR(0.75)],
   Skip: [stepL(0), stepL(0.44), stepR(0.55), stepR(0.99)],
-  Faint: [land(2.32)],
   Drunk: [stepL(0), stepR(0.6), stepL(1.2), stepR(1.8)],
   TieBoot: [stepR(0.6, 4.15)],
   KickBall: [kick(0.5), stepR(0.97)],
@@ -1007,7 +1015,7 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   ReloadPistol: [reachL(0.45), releaseL(0.95)], // a hand to the belt for the magazine, and the magazine home
   Reload: [reachL(0.45), releaseL(0.85)], // a hand to the belt for the magazine, and the magazine home
 };
-for (const [name, marks] of Object.entries({ ...SKIRMISH_MARKS, ...AHEAD_MARKS, ...DODGE_MARKS, ...HURT_MARKS, ...FALLEN_MARKS, ...YIELDING_MARKS, ...STARVED_MARKS, ...PARTS_MARKS, ...SPELLS_MARKS, ...VIEW_MARKS, ...SOLDIER_MARKS, ...DOWNED_MARKS, ...WORKED_MARKS, ...AFIELD_MARKS, ...COMPANY_MARKS, ...HEARTH_MARKS, ...TRADE_MARKS, ...RITE_MARKS, ...ARTS_MARKS, ...ALOFT_MARKS, ...GREETING_MARKS, ...PASTIME_MARKS })) DEFS[name].marks = marks;
+for (const [name, marks] of Object.entries({ ...SKIRMISH_MARKS, ...AHEAD_MARKS, ...DODGE_MARKS, ...HURT_MARKS, ...FALLEN_MARKS, ...YIELDING_MARKS, ...STARVED_MARKS, ...PARTS_MARKS, ...SPELLS_MARKS, ...WEAKNESS_MARKS, ...STANDARD_MARKS, ...VIEW_MARKS, ...SOLDIER_MARKS, ...DOWNED_MARKS, ...WORKED_MARKS, ...AFIELD_MARKS, ...COMPANY_MARKS, ...HEARTH_MARKS, ...TRADE_MARKS, ...RITE_MARKS, ...ARTS_MARKS, ...ALOFT_MARKS, ...GREETING_MARKS, ...PASTIME_MARKS })) DEFS[name].marks = marks;
 for (const [name, marks] of Object.entries(MARKS)) DEFS[name].marks = marks.flat().sort((a, b) => a.t - b.t);
 
 /** What the seated clips sit on. Where that is depends on the body: `bakeClip` works it out for each (`clip.userData.contacts`). */
@@ -1045,6 +1053,10 @@ const GESTURES: [ClipName, GesturePart][] = [
   ...over('upper', 'AimCrossbow', 'ShootCrossbow', 'SlingQuick', 'Lob'),
   ...over('upper', 'CutQuick', 'HewQuick', 'StaffQuick', 'StabQuick', 'PunchQuick', 'CastQuick', 'BurstQuick', 'ChannelQuick'),
   ...over('upper', 'ChargeLow', 'ChargeMid', 'ChargeFull', 'ChargeRelease', 'WardReady', 'WardHold', 'WardEnd'),
+  // cloth wound round one's own arm or side on the way, a hurt body held together, a cast that does not come
+  ...over('upper', 'BandageArmReady', 'BandageArmHold', 'BandageArmEnd', 'BandageSideReady', 'BandageSideHold', 'BandageSideEnd', 'HoldStiff', 'CastFails', 'CastStaffFails'),
+  ...over('L', 'HoldSide'),
+  ...over('R', 'BannerShoulder'),
   // a light blow gives the chest and the head a jolt and the legs go on with what they do
   ...over('upper', 'Hit', 'HitBehind', 'HitSide', 'HitHead'),
   ...over('upper', 'AimGun', 'FireGun', 'ThrowGun', 'RadioGun'),
@@ -1098,10 +1110,16 @@ const JOINS: Partial<Record<ClipName, { both?: ClipName[]; into?: ClipName[]; fr
   CastHighHold: { into: ['CastHighReady'], from: ['CastHighRelease'] },
   CastStaffHold: { into: ['CastStaffReady'], from: ['CastStaffRelease'] },
   CastGroundHold: { into: ['CastGroundReady'], from: ['CastGroundRelease'] },
-  ChargeFull: { into: ['ChargeLow', 'ChargeMid'], from: ['ChargeRelease'] },
+  ChargeFull: { from: ['ChargeRelease'] },
   WardHold: { into: ['WardReady'], from: ['WardEnd'] },
-  MendHold: { into: ['MendReady'], from: ['MendEnd'] },
-  MendStandHold: { into: ['MendStandReady'], from: ['MendStandEnd'] },
+  MendHold: { into: ['MendReady'], from: ['MendEnd'], both: ['TendHold', 'StitchHold'] },
+  MendStandHold: { into: ['MendStandReady'], from: ['MendStandEnd'], both: ['TendStandHold'] },
+  BannerShoulder: { from: ['BannerSet'], into: ['BannerTake'] },
+  KneelArmedHold: { into: ['KneelArmedReady'], from: ['KneelArmedEnd'] },
+  Fainted: { into: ['Faint', 'FaintWalk'], from: ['RiseWeak'] },
+  WeakStand: { into: ['RiseWeak'] },
+  WeakWalk: { from: ['FaintWalk'] },
+  ...Object.fromEntries(['Arm', 'Side', 'Thigh'].map((n) => [`Bandage${n}Hold`, { into: [`Bandage${n}Ready`], from: [`Bandage${n}End`] }])),
   Sleep: { from: ['Wake'] },
   CarryShoulder: { into: ['ShoulderSack'], from: ['SetDownSack'] },
   CarryHung: { into: ['TakeUpPail'], from: ['SetDownPail'] },

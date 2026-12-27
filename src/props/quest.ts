@@ -1,12 +1,13 @@
 import { Matrix4, Vector3 } from 'three';
 import { sweep } from '../core/builder';
-import { clamp, DEG, smoothstep, TAU } from '../core/math';
+import { clamp, DEG, lerp, smoothstep, TAU } from '../core/math';
 import { ball, box, cyl, lathe, xf } from '../core/prims';
 import { cut, EDGE, FLAT, onPalm, PALM, reg, ring, rod } from './base';
 import { collar } from './field';
 import { bound } from './arms';
 import { BOTTLE, hung } from './house';
 import { grip } from './road';
+import { hanging } from './wind';
 import { filed } from '../parts/worlds';
 
 // What an adventure asks for that a house and a farm do not: a mage's things, a healer's, a purse, a stone to throw.
@@ -232,10 +233,12 @@ reg({
   },
 });
 
+/** The banner, along its pole from the fist: its foot, how much of that is in the ground where it stands, the bar the cloth hangs from, and how far that comes down. */
+export const BANNER = { foot: 0.7, in: 0.2, bar: 1.36, drop: 0.768 };
 reg({
   id: 'banner',
   label: 'Banner',
-  about: 'A standard on a pole 2.2 m long with a spear point: a cloth of two colours hangs from a cross bar, its lower edge cut in three tails. The fist has the pole 70 cm above its foot, and holds it up before the shoulder. `HoldTorch` (preferred).',
+  about: 'A standard on a pole 2.2 m long with a spear point: a cloth of two colours hangs from a cross bar, its lower edge cut in three tails. The fist has the pole 70 cm above its foot, and holds it up before the shoulder; the cloth moves in the wind (`blow`). `HoldTorch` (preferred), `BannerShoulder`; `BannerSet` stands it in the ground and `BannerTake` has it out again.',
   kind: 'tool',
   ...filed('ancient medieval-steam wasteland'),
   channels: { handle: { label: 'Pole', color: '#6e4a2a', kind: 'plastic' }, main: { label: 'Field', color: '#a3262a', kind: 'cloth' }, paint: { label: 'Stripe', color: '#e3c65a', kind: 'cloth' }, trim: { label: 'Point & fittings', color: '#b8923f', kind: 'metal' } },
@@ -247,21 +250,21 @@ reg({
     collar(m('trim'), sk, r + 0.003, TOP - 0.01, 0.02);
     cyl(m('handle'), xf([0, TOP - 0.06, 0], [0, 0, 90 * DEG]), 0.008, 0.008, W + 0.06, sk, 6);
     for (const s of [-1, 1]) ball(m('trim'), xf([s * (W / 2 + 0.035), TOP - 0.06, 0], [0, 0, 0], 0.012), sk, { rows: 4, cols: 6 });
-    // the cloth: hung in soft folds, a stripe down its middle, three tails (two on a torn one)
-    const fold = (x: number) => 0.012 + 0.014 * Math.sin(x * 22);
-    const strip = (sink: Parameters<typeof box>[0], x0: number, x1: number, y0: number, y1: number, lift = 0) => {
-      const n = 6;
-      for (let i = 0; i < n; i++) {
-        const a = x0 + ((x1 - x0) * i) / n, b = x0 + ((x1 - x0) * (i + 1)) / n, mx = (a + b) / 2;
-        box(sink, xf([mx, (y0 + y1) / 2, fold(mx) + lift], [0, Math.atan2(fold(a) - fold(b), b - a), 0]), [b - a + 0.002, y1 - y0, 0.003], sk);
-      }
+    // the cloth: hung before the pole in soft folds, a stripe down its middle, three tails (two on a torn one); in strips that go down
+    // in steps, for the wind to have it (`wind.ts`)
+    const fold = (x: number) => 0.027 + 0.012 * Math.sin(x * 22);
+    const strip = (sink: Parameters<typeof box>[0], x0: number, x1: number, y0: number, y1: number, rows: number) => {
+      const mx = (x0 + x1) / 2, a = Math.atan2(fold(x1) - fold(x0), x1 - x0);
+      sweep(sink, Array.from({ length: rows + 1 }, (_, i) => new Vector3(mx, lerp(y1, y0, i / rows), (fold(x0) + fold(x1)) / 2)), (): [number, number] => [0.0015, (x1 - x0) / 2 / Math.cos(a) + 0.0008], sk, { cols: 4, up: new Vector3(-Math.sin(a), 0, Math.cos(a)), caps: true });
     };
-    const y1 = TOP - 0.068, y0 = y1 - H;
-    strip(m('main'), -W / 2, W / 2, y0, y1);
-    for (const side of [-1, 1]) strip(m('paint'), -0.06, 0.06, y0, y1, side * 0.0022);
-    const tails = worn >= 3 ? [-1, 1] : [-1, 0, 1];
-    for (const k of tails) strip(k === 0 ? m('paint') : m('main'), k * (W / 3) - W / 6 + 0.012, k * (W / 3) + W / 6 - 0.012, y0 - 0.14, y0);
+    const y1 = BANNER.bar - 0.008, y0 = y1 - H, at = [-W / 2, -0.14, -0.06, 0.06, 0.14, W / 2];
+    for (let i = 0; i < 5; i++) strip(m(i === 2 ? 'paint' : 'main'), at[i], at[i + 1], y0, y1, 6);
+    const w = W / 6 - 0.012;
+    if (worn < 3) strip(m('paint'), -w, w, y0 - 0.14, y0, 2);
+    for (const x of [-W / 3, W / 3]) strip(m('main'), x - w, x, y0 - 0.14, y0, 2), strip(m('main'), x, x + w, y0 - 0.14, y0, 2);
   },
+  moves: hanging(['main', 'paint'], BANNER.bar, BANNER.drop),
+  spots: () => ({ foot: [0, BANNER.in - BANNER.foot, 0], up: [0, 1, 0] }),
 });
 
 /** The binoculars: how far past the grip the eyepieces end, how far in from the barrel that is held the eyepiece of that side is, and where the middle of that eyepiece is (what `Binoculars` puts to the eye). */

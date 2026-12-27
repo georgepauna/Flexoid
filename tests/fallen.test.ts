@@ -103,17 +103,23 @@ describe('helped up by another', () => {
 
   it('says of each where the other one stands, the one way as the other', () => {
     let n = 0;
+    const anybody: string[] = [];
     for (const name of Flexoid.animations) for (const o of CLIP_INFO[name].with ?? []) {
+      const back = CLIP_INFO[o.clip as ClipName].with?.find((x) => x.clip === name)!;
+      // (somebody who only lies or stands there is no part of it, and says nothing)
+      if (!back) { anybody.push(`${name} ${o.clip}`); continue; }
       n++;
-      const back = CLIP_INFO[o.clip as ClipName].with!.find((x) => x.clip === name)!, c = Math.cos((o.yaw * Math.PI) / 180), s = Math.sin((o.yaw * Math.PI) / 180);
+      const c = Math.cos((o.yaw * Math.PI) / 180), s = Math.sin((o.yaw * Math.PI) / 180);
       // from the other one's spot, by the way they face, one is back where one began
       expect(o.left + back.left * c + back.ahead * s, `${name} and ${o.clip}`).toBeCloseTo(0, 6);
       expect(o.ahead - back.left * s + back.ahead * c, `${name} and ${o.clip}`).toBeCloseTo(0, 6);
       expect(Math.cos(((o.yaw + back.yaw) * Math.PI) / 180)).toBeCloseTo(1, 9);
       // (of those that go on together to the end; somebody cuffed stands there cuffed for a while yet)
-      if (!name.startsWith('Cuff')) expect(CLIP_INFO[o.clip as ClipName].duration).toBe(CLIP_INFO[name].duration);
+      // (and one loop goes round beside another as it likes)
+      if (!name.startsWith('Cuff') && !(CLIP_INFO[name].loop && CLIP_INFO[o.clip as ClipName].loop)) expect(CLIP_INFO[o.clip as ClipName].duration).toBe(CLIP_INFO[name].duration);
     }
-    expect(n).toBe(14);
+    expect(n).toBe(20);
+    expect(anybody.sort()).toEqual([...['MendEnd', 'MendHold', 'MendReady'].map((c) => `${c} Fallen`), ...['MendStandEnd', 'MendStandHold', 'MendStandReady'].map((c) => `${c} Idle`), 'StitchHold Fallen', 'TendHold Fallen', 'TendStandHold Idle']);
     expect(CLIP_INFO.ReviveTake.with).toEqual([{ clip: 'ReviveGive', ...REVIVE }]);
     const f = new Flexoid({}, { game: { lod: 3 } }), told = f.getClip('HelpUpTakeSide', true).userData.with;
     expect(told).toEqual([{ clip: 'HelpUpGive', left: -HELP_UP.side.left, ahead: HELP_UP.side.ahead, yaw: -HELP_UP.side.yaw }]);

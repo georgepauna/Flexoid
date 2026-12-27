@@ -24,7 +24,7 @@ const HIP = 0.1;
  * A foot placed from the hips of a body however that lies, along its own axes: `down` (1 is a straight leg), `fwd`, `out`; its
  * pitch and yaw are counted from there as well (`FootPose.along`). After `p.hips`.
  */
-function legOf(p: Pose, side: 'L' | 'R', leg: { down: number; fwd?: number; out?: number; pitch?: number; yaw?: number }): Required<FootPose> {
+export function legOf(p: Pose, side: 'L' | 'R', leg: { down: number; fwd?: number; out?: number; pitch?: number; yaw?: number }): Required<FootPose> {
   const s = side === 'L' ? 1 : -1;
   _hip.set(s * (HIP + (leg.out ?? 0)), -leg.down, leg.fwd ?? 0).applyQuaternion(p.q.Hips).add(p.hipsOffset);
   return { x: _hip.x - s * HIP, y: 1 + _hip.y, z: _hip.z, pitch: leg.pitch ?? 0, yaw: leg.yaw ?? 0, free: 1, knee: 0, along: 1 };
@@ -32,7 +32,7 @@ function legOf(p: Pose, side: 'L' | 'R', leg: { down: number; fwd?: number; out?
 
 // ---- how they lie ----------------------------------------------------------------
 /** Flat on the back, as `Knockdown` and `Die` leave a body: `b` the breath, `up` how far the head and the shoulders are lifted, `look` where the head is turned (degrees to the left), `hurt` the right hand gone to the side that hurts. */
-function onBack(p: Pose, b = 0, up = 0, look = 28, hurt = 0): void {
+export function onBack(p: Pose, b = 0, up = 0, look = 28, hurt = 0): void {
   p.hips(0, -1, -0.5, -88, 0, 0);
   p.spine(13 * up - 1.2 * b, 0, 0);
   p.head(34 * up, look, 0);

@@ -100,11 +100,11 @@ const WARD = 0.18;
 /** Where the one lies who is mended (on the back, `Fallen`), from the one who mends: metres at 1.75 m to the left and ahead, and turned so far to the left; the breast is straight ahead then. */
 export const MENDED = { left: 0.559, ahead: 0.262, yaw: 130 };
 /** And where the one who mends kneels, from the one who lies. */
-export const MENDS = { left: 0.56, ahead: -0.26, yaw: -130 };
+export const MENDS = { left: 0.5600219, ahead: -0.2598085, yaw: -130 };
 /** Standing before one who stands: as far, face to face. */
-const FACED = 0.66;
+export const STOOD = 0.66;
 /** Down on both knees over somebody: `kneel` how far down, `lean` how far over them, `on` the hands on the breast, `w` a slow wave, `press` how far they sink with it. */
-function mends(p: Pose, kneel: number, lean: number, on: number, w = 0, press = 0): void {
+export function mends(p: Pose, kneel: number, lean: number, on: number, w = 0, press = 0): void {
   p.hips(0, lerp(-0.03, -0.5, kneel), 0.02 * kneel - 0.02 * lean, 2 + 10 * kneel + 25 * lean + 0.8 * w, 0, 0);
   p.spine(12 * kneel + 22 * lean + 1.2 * w, 1.5 * w, 0);
   p.head(14 * kneel - 9 * lean, 0, 3 * w * on);
@@ -116,22 +116,22 @@ function mends(p: Pose, kneel: number, lean: number, on: number, w = 0, press = 
   p.fingers('both', lerp(0.45, 0.1, on));
 }
 /** The knees put down one after the other, and taken up again: `r` and `l` how far back each foot has gone, `on` the right one set out ahead to rise over. */
-function knelt(p: Pose, r: number, l: number, ry = 0, ly = 0, on = 0): void {
+export function knelt(p: Pose, r: number, l: number, ry = 0, ly = 0, on = 0): void {
   p.foot('R', { x: -0.07, z: -0.02 - 0.63 * r + 0.26 * on, y: 0.06 * ry, pitch: 75 * r, yaw: lerp(14, -3, r) });
   p.foot('L', { x: 0.07, z: 0.02 - 0.67 * l, y: 0.06 * ly, pitch: 75 * l, yaw: lerp(18, -3, l) });
 }
 /** Before one who stands: a palm to the breast and the other under it, turned up; the head bowed over them. */
-function lays(p: Pose, on: number, w = 0, press = 0): void {
+export function lays(p: Pose, on: number, w = 0, press = 0): void {
   stand(p);
   p.hips(0, -0.034 - 0.012 * on, 0.02 * on, 2 + 3 * on, 0.8 * w, 0);
   p.spine(3 + 7 * on + 0.8 * w, 2 * w, 0);
   p.head(13 * on, -2 * w, 4 * w * on);
   p.arm('R', { ...REST, wrist: [-46 * on, 0, 0], shrug: 4 * on }).arm('L', { ...REST, wrist: [-20 * on, 0, 0], shrug: 2 * on });
-  p.reach('R', { at: spot(p, 'R', [-0.05, 1.23, FACED - 0.19 + 0.012 * press]), space: 'world', elbow: [1, -0.7, 0], roll: -60, mix: on });
-  p.reach('L', { at: spot(p, 'L', [0.06, 1.06, FACED - 0.24 + 0.012 * press]), space: 'world', elbow: [0.8, -1, 0], roll: 92, mix: on });
+  p.reach('R', { at: spot(p, 'R', [-0.05, 1.23, STOOD - 0.19 + 0.012 * press]), space: 'world', elbow: [1, -0.7, 0], roll: -60, mix: on });
+  p.reach('L', { at: spot(p, 'L', [0.06, 1.06, STOOD - 0.24 + 0.012 * press]), space: 'world', elbow: [0.8, -1, 0], roll: 92, mix: on });
   p.fingers('both', lerp(0.45, 0.12, on));
 }
-const waves = (t: number): [number, number] => [Math.sin((TAU * t) / HELD), 0.5 - 0.5 * Math.cos((TAU * 2 * t) / HELD)];
+export const waves = (t: number): [number, number] => [Math.sin((TAU * t) / HELD), 0.5 - 0.5 * Math.cos((TAU * 2 * t) / HELD)];
 
 export const SPELLS: Record<string, ClipDef> = (() => {
   const spell = (label: string, duration: number, more: Partial<ClipDef>, fn: ClipDef['fn']): ClipDef => ({ label, group: 'Ranged', duration, loop: false, body: 0, ...more, fn });
@@ -173,9 +173,9 @@ export const SPELLS: Record<string, ClipDef> = (() => {
       p.hipsOffset.z += 0.11 * pulse(t, 0.6, 0.94, 1.1, 1.5);
       knelt(p, r, l, 2 * pulse(t, 0.4, 0.52, 0.6, 0.72) + 0.5 * pulse(t, 1.36, 1.44, 1.48, 1.56), pulse(t, 0.98, 1.1, 1.16, 1.28), on);
     }),
-    MendStandReady: spell('Mend one who stands: hands laid on', 0.7, { group: 'Act', holds: true, sized: true, with: [{ clip: 'Idle', left: 0, ahead: FACED, yaw: 180 }] }, (p, t) => lays(p, smoothstep(0.02, 0.62, t))),
-    MendStandHold: spell('Mend one who stands', HELD, { group: 'Act', loop: true, sized: true, with: [{ clip: 'Idle', left: 0, ahead: FACED, yaw: 180 }] }, (p, t) => { const [w, b] = waves(t); lays(p, 1, w, b); }),
-    MendStandEnd: spell('Mend one who stands: hands taken back', 0.8, { group: 'Act', sized: true, with: [{ clip: 'Idle', left: 0, ahead: FACED, yaw: 180 }] }, (p, t) => lays(p, 1 - smoothstep(0.04, 0.72, t))),
+    MendStandReady: spell('Mend one who stands: hands laid on', 0.7, { group: 'Act', holds: true, sized: true, with: [{ clip: 'Idle', left: 0, ahead: STOOD, yaw: 180 }] }, (p, t) => lays(p, smoothstep(0.02, 0.62, t))),
+    MendStandHold: spell('Mend one who stands', HELD, { group: 'Act', loop: true, sized: true, with: [{ clip: 'Idle', left: 0, ahead: STOOD, yaw: 180 }] }, (p, t) => { const [w, b] = waves(t); lays(p, 1, w, b); }),
+    MendStandEnd: spell('Mend one who stands: hands taken back', 0.8, { group: 'Act', sized: true, with: [{ clip: 'Idle', left: 0, ahead: STOOD, yaw: 180 }] }, (p, t) => lays(p, 1 - smoothstep(0.04, 0.72, t))),
   };
 })();
 
