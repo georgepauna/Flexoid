@@ -121,9 +121,48 @@ What is done:
 - A ray that only asks whether there is something ends at the first that is, and passes over the triangles of its own piece in one stride.
 - Tones, tucks and the lifting of layers are done once a level, when it is known how it is cut, and not in every round.
 
-**How far that is, and what stands in the way.** Three levels together are within the aim for the woman and nearly for most others, but not for the Knight; one level alone is at two and a half to three and a half times. There nothing can be shared between levels, and the
-whole way has to be gone for the 1,900 triangles of level 3: of the woman's 940 ms at level 3 alone, 200 are the body drawn at full fineness, 163 her garments, 200 the first cut, 100 what covers what and 60 how big a triangle is to be where. Her limit there is 432. So steps 3 and 4 are needed
-for it in full, and more of the search for covers; whether they are enough is said after them.
+**Step 3: the cut itself, the rays and what is asked for in memory** (all 2,402 the same).
+
+`make`, in ms, the best of seven runs, with today's look *as it was when this began* built once more and timed in turn with the rest, so that all had the same machine. (The best and not the middle: this machine is shared, and the middle of the same build went from 1,460 to 1,885 within the hour, the best by a few in a hundred.
+The numbers further up are middles and so a little higher.) "Times" is the last column but one against today's look as it was.
+
+| `make`, in ms | Today's look as it was | Today's look now | Faceted after step 3 | after step 4 | Times |
+|---|---|---|---|---|---|
+| **The woman, levels 1 to 3 together** | 919 | 787 | 904 | **765** | **0.83** |
+| four of her at once / eight | 967 / 1,960 | 822 / 1,671 | 963 / 1,945 | 854 / 1,643 | 0.88 / 0.84 |
+| **The Knight, levels 1 to 3 together** | 1,087 | 929 | 1,456 | **1,403** | **1.29** |
+| four of him at once / eight | 1,118 / 2,323 | 967 / 1,992 | 1,520 / 3,123 | 1,463 / 3,023 | 1.31 / 1.30 |
+| The woman, level 1 / 2 / 3 alone | 368 / 325 / 292 | 315 / 275 / 247 | 770 / 759 / 747 | 649 / 629 / 623 | 1.8 / 1.9 / 2.1 |
+| eight of her at once | 802 / 719 / 640 | 697 / 619 / 547 | 1,643 / 1,633 / 1,582 | 1,362 / 1,347 / 1,332 | 1.7 / 1.9 / 2.1 |
+| The Knight, level 1 / 2 / 3 alone | 424 / 386 / 343 | 371 / 326 / 294 | 1,106 / 1,083 / 909 | 1,041 / 1,034 / 863 | 2.5 / 2.7 / 2.5 |
+| eight of him at once | 943 / 835 / 775 | 837 / 725 / 668 | 2,384 / 2,321 / 1,995 | 2,282 / 2,238 / 1,889 | 2.4 / 2.7 / 2.4 |
+| Astronaut / Gambler / Monk, 1 to 3 | 856 / 942 / 810 | 763 / 779 / 717 | 1,021 / 845 / 1,026 | 894 / 723 / 934 | 1.04 / 0.77 / 1.15 |
+| Ranger / Wizard, 1 to 3 | 981 / 1,196 | 848 / 918 | 1,034 / 1,086 | 989 / 1,041 | 1.01 / 0.87 |
+
+(Four cores: eight at once take twice as long as four. Step 4 speeds today's look up too, and its files are the same as well. Against today's look *as it is now* the Knight is at 1.51 and the woman at 0.97.)
+
+| Counted, levels 1 to 3 together | Woman, today as it was | faceted, after steps 1 and 2 | now | Knight, today as it was | faceted, after steps 1 and 2 | now |
+|---|---|---|---|---|---|---|
+| Allocations | 138,461 | 180,587 | 100,909 | 174,101 | 351,647 | 164,922 |
+| of so many MB in all | 316 | 314 | 267 | 370 | 562 | 480 |
+
+What is done in it:
+
+- **The cut.** Where a corner goes into its neighbour, those round it had all their edges priced again; now only the edge that is new to each, unless it had been the best one that went. What hangs together is cut to its end before the next thing is begun, so that what the work goes over is small. The passes
+  that turn edges look a second time only where something has turned.
+- **Lists.** What is found by a number (corners in one place, edges that are parted, points in a cell) stands in one stretch of memory (`core/flat.h`) in place of a piece of the heap for each; corners and triangles are counted before they are laid down.
+- **Rays.** A triangle has a ball round it, and most are passed over by that alone. Which corner lies further in than the strip along the edge of a cover is asked again only near what has become bare or is no longer.
+- **Lifting.** The triangles that lie near one under which something lies are gathered once for all its 10 to 45 points, in place of a ray through the grid for each; and a point on a side that had room is not asked again for the triangle on the other side of it.
+- What follows for a mesh from what covers it is worked out again only when that has changed for this mesh.
+
+**A store of its own for each figure** was not needed for what it was meant to cure here: with one figure at a time nothing is fetched from the system any more once a first one is made (seven page faults in a whole Knight), and four at once take 1.04 times as long as one, as in today's look. Whether the handheld, whose allocator
+is another, still loses there is for its own numbers to say: a Knight has fewer allocations now than in today's look.
+
+**Step 4: neck and shoulders** (all 2,402 the same). The join is asked of every corner of the body and of most garments. It is now told from bounds first: how far a corner is from the ring it is held against can change by no more than the corner itself moves, so most are decided without the angle, the powers and the roots;
+those a hair's breadth from the line are reckoned in full as before. And what one garment has worked out of the same join, the next one takes. It takes 140 of 904 ms from the woman, who has all of her body drawn, and 50 from the Knight.
+
+**How far that is.** Three levels together: the woman and the other five are well within 1.3, **the Knight is on the line** (1.29, and 1.31 with four at once), so on another machine he may be over it. **One level alone is at 1.8 to 2.7 times and will not come to 1.3 by this way:** whichever level is asked for, the whole person is drawn at full fineness, looked over for what covers
+what and cut down to the size of level 0 first, and that is most of the work: of the woman's 650 ms at level 3 alone, 270 are the drawing, 100 the covers and 160 the cut, where today's look needs 292 for everything. That could only be shortened by beginning from a coarser person further off, which is another file.
 
 The version in TypeScript still goes the long way and gives the same. It follows when the one in C++ has settled.
 
