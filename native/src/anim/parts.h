@@ -13,6 +13,11 @@ const Named<ClipDef>& PARTS();
 const Named<double>& CUT_AT();
 const Named<List<ClipMark>>& PARTS_MARKS();
 
+/** What goes on in a body that holds a blow back: a breath through the mouth, the weight let onto one leg and the other, a shake that comes and goes. Nothing of it at the ends of the loop. */
+void tense(Pose& p, double t, double much = 1);
+/** The left foot out ahead for a spell and home again: how far it is, and how high. */
+void stance(Pose& p, double k, double y, double far_ = 0.2);
+
 struct Cut {
   Str label;
   /** The whole blow. */

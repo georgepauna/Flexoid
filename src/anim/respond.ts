@@ -188,6 +188,8 @@ const ROWS: Record<ClipName, Row[]> = {
   ShieldBashReady: [], ShieldBashHold: [], ShieldBashStrike: at(0.8, struck('Stagger'), struck('Knockdown'), guard('Block'), evade('Dodge')), TackleReady: [], TackleHold: [], TackleStrike: at(0.95, struck('Knockdown', 'Hips'), struck('Stagger', 'Hips'), evade('Dodge')),
   ThrowReady: [], ThrowHold: [], ThrowStrike: at(3, struck('Hit'), evade('Dodge')), ShootReady: [], ShootHold: [], ShootStrike: shot(5),
   CastReady: [], CastHold: [], CastRelease: shot(4), CastHighReady: [], CastHighHold: [], CastHighRelease: shot(4), CastStaffReady: [], CastStaffHold: [], CastStaffRelease: shot(4), CastBroken: [],
+  ChargeLow: [], ChargeMid: [], ChargeFull: [], ChargeRelease: shot(4), CastGroundReady: [], CastGroundHold: [], CastGroundRelease: shot(6), WardReady: [], WardHold: [], WardEnd: [],
+  MendReady: [], MendHold: [], MendEnd: [], MendStandReady: [], MendStandHold: [], MendStandEnd: at(0.66, answer('Nod', 0.5)),
   CarryBlade: [], CarryReversed: [], CarryShield: [], RaiseShield: [], BraceShield: [], PlantShield: [], TakeUpShield: [], SetSnare: [], CarryStaff: [], CarryGreat: [], CarryCrossbow: [], ShieldGuard: [], SpearGuard: [], ShieldBlock: [], HoldTorch: [], RaiseLantern: [], Umbrella: [], Strum: [],
   StaffStrike: armed(1.9, duck),
   Crack: at(2.6, struck('Hit'), struck('HitHead', 'Head'), answer('Startled', 1), answer('Scared', 1), evade('Dodge'), duck),
