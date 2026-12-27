@@ -4,22 +4,15 @@ Written on 2026-12-27, at the end of a stretch of work, for whoever goes on. `do
 
 ## In `main`
 
-The last landing brought wounds and bandages on a figure that is made, animals for a C++ game (three levels, `makeAnimal`, `Animal`, the renderer), work at a bench of any height, and the thirteen clips of the starved ones. All tests passed, and every group of the comparison between TypeScript and C++.
+The last landing brought, for heads and hair: a bald head that goes over into its neck without a step, a staff on the back that leans clear of a robe, plaits in a soft line, no lock of long hair that stands off; and in C++ a first figure of somebody on another thread that costs no more than the second (7 to 20 ms before, under 1 ms now). The one before it brought wounds and bandages on a figure that is made, animals for a C++ game (three levels, `makeAnimal`, `Animal`, the renderer), work at a bench of any height, and the thirteen clips of the starved ones. All tests passed for both, and every group of the comparison between TypeScript and C++.
+
+Known of the last one: at levels 1 and 2 of the inked, realistic and semirealistic looks a soft crease stays where the skull meets the neck. Other things on the back (a bow, a guitar, a shield, a lute) sink up to 7 cm into a robe over wide hips.
 
 ## On branches
 
 None of these is broken. They are kept from `main` by one rule: nothing goes there before the full tests and the full comparison have passed on it.
 
-### `wip/look-landing`: small, first
-
-On top of `look/faceted` (which has `main` in it): the first figure of somebody on another thread costs no more than the second (C++, 7 to 20 ms before, under 1 ms now); a bald head goes over into its neck without a step; a staff on the back leans clear of a robe; plaits hang in a soft line and no lock of long hair stands off.
-
-- Passed: fingerprints, the build, and the groups `facets`, `people`, `chance`, `parts` of the comparison.
-- Still to run: the groups `deep`, `door`, `played`, `clips motion hands world`, `export`, `definitions words`, `animals props`; then `npm test`.
-- Known: at levels 1 and 2 of the inked, realistic and semirealistic looks a soft crease stays where the skull meets the neck. Other things on the back (a bow, a guitar, a shield, a lute) sink up to 7 cm into a robe over wide hips.
-- Then: measure the look on a handheld. Four of forty figures each: the Knight at level 1 as he is (9,514 triangles), without the cuffs of his gauntlets and with bare hands (9,368), without cape and shield (7,785), and a woman of 6,789. Is the first dearer than the third by more than its triangles are? If so, the budget of 8,000 wants holding more tightly.
-
-### `wip/fight-landing`: large, on top of the one before
+### `wip/fight-landing`: large, on top of `main`
 
 One commit for each subject, so that it can be landed in pieces, in this order:
 
@@ -30,7 +23,7 @@ One commit for each subject, so that it can be landed in pieces, in this order:
 5. **Gathering and work** with a begin and an end, an animal without its hide, a flask to throw and a healer's case.
 6. **What the first monsters lacked**: `SpringBack`, `Dazed`, a charge of any length, the starved one's grab in three parts and the ways up from `StarvedDazed`; stories in the test viewer (`--story`).
 
-- Passed, on the branches 1 to 5 were put together from: the comparison in the groups `clips motion hands`, `animals`, `props`, `words`, `door`, and `definitions` after a repair of the test itself. Of the tests only single files have run (clips, things in hands, falls, spells, the weak ones, animals in a fight); `npm test` as a whole has not run on any of it. The type checker and the C++ compiler's syntax check pass on everything.
+- Passed, on the branches 1 to 5 were put together from: the comparison in the groups `clips motion hands`, `animals`, `props`, `words`, `door`, and `definitions` after a repair of the test itself. Of the tests only single files have run (clips, things in hands, falls, spells, the weak ones, animals in a fight); `npm test` as a whole has not run on any of it. On the branch as it is now four test files have passed (`carry`, `fallen`, `starved`, `weak`: 68 tests), and the type checker and the C++ compiler's syntax check pass on everything.
 - **Not yet**: it has never been built or compared as the whole it is now. Number 6 has never been built in C++ at all, only checked for syntax.
 - Next: build it, run every group, run `npm test`, then draw what is listed under "To be drawn".
 
@@ -40,7 +33,7 @@ To be drawn with `native/build/bin/view` once it is built (`--story`, `--cells`,
 
 `scuttler`, a small six-legged monster of which there are many, and `src/animals/clips/swarm.ts`: a bite in three parts, a run of about 4 m a second, `Halt`, `Scramble` over a low thing, `Flee`, and two deaths of under half a second that leave it flat. TypeScript only; drawn and looked at in every look and at the three levels.
 
-- Still to do: two breeds jump a little faster in `BiteStrike` than `animal-check.ts` allows (0.40 leg lengths in a step); the C++ of both files and their lines in `native/src/leaves.txt`; `AREAS` in `scripts/dev/touched.mjs`; the README's table, the page's pictures, fingerprints; 24 of one build drawn and timed.
+- `animal-check.ts scuttler --all` finds no faults. Still to do: the C++ of both files and their lines in `native/src/leaves.txt`; `AREAS` in `scripts/dev/touched.mjs`; the README's table, the page's pictures, fingerprints; 24 of one build drawn and timed.
 
 ### `wip/blows-in-a-row`: parked
 
@@ -50,7 +43,7 @@ A one-handed chain of three blows that flow into one another, TypeScript only, f
 
 In this order, as far as anybody has asked:
 
-1. **How dear animals are on a handheld**: a crowd of 46 animals beside eight people, against sixty people in the same sitting; what making one costs, on a PC and on the handheld. On a PC: 28 draws, 108,846 triangles, 0.32 ms of the card, 0.33 ms for the poses; a boar is made in about 0.33 s.
+1. **How dear animals are on a handheld**: a crowd of 46 animals beside eight people, against sixty people in the same sitting; what making one costs, on a PC and on the handheld. On a PC: 28 draws, 108,846 triangles, 0.32 ms of the card, 0.33 ms for the poses; a boar is made in about 0.33 s. In the same sitting the look `faceted`: forty figures each of the Knight at level 1 as he is (9,514 triangles), without the cuffs of his gauntlets and with bare hands (9,368), without cape and shield (7,785), and a woman of 6,789. Is the first dearer than the third by more than its triangles are? Then the budget of 8,000 wants holding more tightly.
 2. **A flyer** for a fight: circling with the head on what it watches, a dive in three parts that ends on the ground, a strike with the feet from a hover, a fall when it is struck. A bird, a bat and four legs with wings exist.
 3. **The same picture for the same pose**: a call on the view that forgets which level each figure was last drawn at, and whatever else it keeps from earlier frames. Something besides the level is kept (seen at about 16 m, strongest at the arms); what it is has not been found.
 4. **A long robe on one knee**: in `Kneel` the hem is a board from the front foot to the foot behind. An idea that needs no new bone: on the kneeling side let the front of the hem turn forward and lie on the ground; behind, take the hem up the shin so that it ends short of the ankle (`hangCloth` in `src/anim/clips.ts` and `native/src/anim/clips.cpp`).
