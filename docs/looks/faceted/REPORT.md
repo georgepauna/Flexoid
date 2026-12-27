@@ -230,6 +230,29 @@ Not measured here, but by the session that has one, with `make` of `main` (d1c27
 
 All 1,618 lines of finished people that were compared there, in every look, are the same as before.
 
+### Level 1 alone: two steps that are cheap, neither built
+
+Asked for since level 1 is what a game waits for before a person can be shown. Where its time goes, here, on a machine that was busy (so the shares count and not the milliseconds): of the woman's 646 (today's look 327), the drawing of body and garments at full fineness 217 (today's 69), what covers what 95 with 21 for its grid (59 for both), the cut 146, layers 35, the rest 130 as in today's look.
+Of the Knight's 995 (354): drawing 141, what covers what 300, the cut 310, layers 73, the rest 170.
+
+**(a) Give level 1 out as soon as it is there, before levels 2 and 3 are made.** `make` returns all of them at the end. Level 1 is done first already, and the others go on from it, so a call that hands over each level when it is ready would have the woman standing there after 581 of her 652 ms on the handheld and the Knight after 866 of 1,116. **The file stays as it is.** A change of the call and of nothing else, for every look.
+It saves the wait for levels 2 and 3 and nothing of level 1 itself.
+
+**(b) Draw the person at levels 1 to 3 as today's look draws them for those levels**, half as finely, and cut from that; level 0 stays at full fineness. **This is another file at levels 1 to 3.** It is one number (`detail` in `gameSettings`, 0.5 in place of the person's own), tried in a throw-away tree, the middle one of five runs in ms:
+
+| | Level 1 alone, now | drawn at 0.75 | at 0.5 | Levels 1 to 3, now | at 0.75 | at 0.5 |
+|---|---|---|---|---|---|---|
+| The woman | 589 | 493 | **435** | 639 | 651 | 529 |
+| The Knight | 924 | 767 | 879 | 1,301 | 1,115 | 1,187 |
+| The person with long hair | 705 | 621 | 522 | 754 | 797 | 647 |
+
+![Level 1, in pairs: as it is now, and drawn half as finely](results/22-level-1-drawn-coarser-a-trial.jpg)
+
+So a quarter less for a person in cloth, and little for the Knight, whose time is in rays and in the cut of many small pieces; between 0.75 and 0.5 his times say no more than the machine's ups and downs. What looks other: the triangles fall otherwise, no fewer of them (7,391 for 6,789, 9,470 for 8,534) and no worse to my eye, from 3 m and from 1 m.
+What it takes away: level 1 is no longer cut out of level 0, so a game that uses both sees a little more change where one takes over, and one that asks for all four draws a person twice.
+
+**Proposed:** (a) in any case. (b) only with the change of the file that is coming anyway, and after the four people of the sheets and some thirty by chance have been looked at in it.
+
 ### The version in TypeScript
 
 It has the same steps now (8fea443: `Cuttings`, `Cutter`, `Wanted.steps`, `Covers`, `FacetBuilds`) and gives the same bytes. In Node, levels 1 to 3 together, in ms, once each on a busy machine: the Knight 41,300 and now about 9,000, the Samurai 23,300 and about 5,600, the Survivor 26,700 and about 7,800, the Fairy 29,100 and about 7,900, the Goth 10,800 and about 5,300, a person by chance 3,000 to 11,100 and 2,400 to 4,800.
@@ -520,6 +543,7 @@ smaller than any here.
 | `16-parts.jpg` | one of the 22 sheets every part was looked at on | three.js |
 | `17-faces-that-move.jpg` | rage, laughter, a shout, tears, no expression, a smile | three.js |
 | `18-long-hair-before-and-after.jpg`, `19-dark-cloth-before-and-after.jpg` | the two faults seen in a game, 8fea443 above and mended below | Vulkan |
+| `22-level-1-drawn-coarser-a-trial.jpg` | level 1 as it is and drawn half as finely, a trial | Vulkan |
 | `21-animals-a-trial.jpg` | twelve animals as they are and cut, for the plan | a script, plain light |
 | `20-long-cuts-before-and-after.jpg` | the eight cuts whose long hair hangs otherwise now | three.js, a plain drawing of the triangles |
 
