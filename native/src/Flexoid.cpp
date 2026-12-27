@@ -73,7 +73,7 @@ std::shared_ptr<const Trunk> shared(Trunk t) { return std::make_shared<const Tru
 
 Flexoid::Flexoid(const FlexoidConfig& config, const Options& options) : Flexoid(config, options, For::figure) {}
 
-Flexoid::Flexoid(const FlexoidConfig& config, const Options& opts, For wanted) : Figure("Flexoid"), wanted(wanted) {
+Flexoid::Flexoid(const FlexoidConfig& config, const Options& opts, For wanted, int begins) : Figure("Flexoid"), wanted(wanted) {
   sharing = opts.share && opts.data;
   if (opts.worker && opts.game.empty()) throw Refused("A worker makes game builds: pass `game` as well (the full build changes in place)");
   if (opts.data && opts.game.empty()) throw Refused("A build that is given is a game build: pass `game` as it was made with");
@@ -81,30 +81,52 @@ Flexoid::Flexoid(const FlexoidConfig& config, const Options& opts, For wanted) :
   const auto takeOut = [&](const CarryId& id) { if (!includes(out, id)) out.push_back(id); };
   if (opts.out) for (const CarryId& id : *opts.out) takeOut(id);
   else if (opts.data && opts.data->things) for (const auto& t : *opts.data->things) takeOut(t.id);
-  given = opts.data;
-  if (!opts.game.empty()) {
-    // (one that does not say what it was made from is taken as it is: whoever gives it says so with the configuration)
-    List<const GameData*> builds;
-    if (opts.data) {
-      builds.push_back(opts.data.get());
-      for (const GameData& d : opts.data->further) builds.push_back(&d);
-    }
-    if (builds.size() > opts.game.size()) throw Refused("`game` as a list names every level of the character: one set of options at least, and one for each build given");
-    for (size_t i = 0; i < opts.game.size(); i++) {
-      const GameData* build = i < builds.size() ? builds[i] : nullptr;
-      // (a build that has the face shapes is not made again for them)
-      game::GameOptions game = opts.game[i];
-      if (build && build->face) game.face = true;
-      const game::GameSettings set = game::gameSettings(game);
-      // the face is painted at the size of its square in the atlas, or at the size a build given was made with
-      const int face = opts.faceResolution ? *opts.faceResolution : build && build->source ? build->source->face : set.sharp ? std::min(1024, set.atlas / 2) : game::faceSquare(set.atlas);
-      ladder.push_back({std::move(game), face});
-    }
-    faceSize = ladder[0].face;
-    for (size_t i = 1; i < builds.size(); i++) parked[int(i)] = {.data = std::shared_ptr<const GameData>(opts.data, builds[i]), .meshes = {}, .baked = {}, .share = sharing};
-  } else if (opts.faceResolution && *opts.faceResolution) faceSize = *opts.faceResolution;
+  if (!opts.game.empty()) rungs(opts.game, opts.data, opts.faceResolution, begins);
+  else if (opts.faceResolution && *opts.faceResolution) faceSize = *opts.faceResolution;
   worker = opts.worker;
   configure(config);
+  build();
+}
+
+/** The levels it can be shown at, and the finished build of it that is to be shown first, if there is one. */
+void Flexoid::rungs(const List<game::GameOptions>& list, const std::shared_ptr<const GameData>& data, Opt<int> faceResolution, int begins) {
+  // (one that does not say what it was made from is taken as it is: whoever gives it says so with the configuration)
+  List<const GameData*> builds;
+  if (data) {
+    builds.push_back(data.get());
+    for (const GameData& d : data->further) builds.push_back(&d);
+  }
+  if (builds.size() > list.size()) throw Refused("`game` as a list names every level of the character: one set of options at least, and one for each build given");
+  given = data;
+  ladder.clear();
+  for (size_t i = 0; i < list.size(); i++) {
+    const GameData* build = i < builds.size() ? builds[i] : nullptr;
+    // (a build that has the face shapes is not made again for them)
+    game::GameOptions game = list[i];
+    if (build && build->face) game.face = true;
+    const game::GameSettings set = game::gameSettings(game);
+    // the face is painted at the size of its square in the atlas, or at the size a build given was made with
+    const int face = faceResolution ? *faceResolution : build && build->source ? build->source->face : set.sharp ? std::min(1024, set.atlas / 2) : game::faceSquare(set.atlas);
+    ladder.push_back({std::move(game), face});
+  }
+  at = begins;
+  faceSize = ladder[begins].face;
+  parked.clear();
+  for (size_t i = 1; i < builds.size(); i++) parked[int(i)] = {.data = std::shared_ptr<const GameData>(data, builds[i]), .meshes = {}, .baked = {}, .share = sharing};
+}
+
+void Flexoid::setGameData(const std::shared_ptr<const GameData>& data) {
+  if (worker) throw Refused("The builds of a character with a worker are made there: setConfig asks for one");
+  if (ladder.empty()) throw Refused("A build that is given is a game build: only a character made with `game` can be shown as one");
+  const auto builds = game::levelsOf(*data);
+  const game::GameSource& from = *builds[0]->source;
+  // (one that this build keeps nothing for is put away by `refreshThings`)
+  for (const CarryId& id : from.out) if (!includes(out, id)) out.push_back(id);
+  List<game::GameOptions> list;
+  for (const GameData* d : builds) list.push_back(d->source->game);
+  forget();
+  rungs(list, data);
+  configure(from.config);
   build();
 }
 
@@ -144,15 +166,16 @@ void Flexoid::configure(const FlexoidConfig& config) {
 Flexoid::Maker::Maker(List<game::GameOptions> game, Opt<int> faceResolution, Out out, List<ClipWish> clips) : game(game.empty() ? List<game::GameOptions>(1) : std::move(game)), face(faceResolution), out(std::move(out)), clips(std::move(clips)) {}
 Flexoid::Maker::~Maker() = default;
 
-GameData Flexoid::Maker::make(const FlexoidConfig& config) {
+GameData Flexoid::Maker::make(const FlexoidConfig& config, List<int> which) {
+  if (which.empty()) for (size_t i = 0; i < game.size(); i++) which.push_back(int(i));
   // 'all': every thing the outfit keeps as an object of its own, as a game that has them drawn and put away wants them
   const For first = out.all ? For::kept : For::data;
   // (one that is refused half way is no beginning for the next)
   std::unique_ptr<Flexoid> f = std::move(last);
-  if (!f) f.reset(new Flexoid(config, {.faceResolution = face, .game = game, .out = out.all ? List<CarryId>() : out.ids}, first));
+  if (!f) f.reset(new Flexoid(config, {.faceResolution = face, .game = game, .out = out.all ? List<CarryId>() : out.ids}, first, which[0]));
   else {
     if (out.all) f->out.clear();
-    f->wanted = first, f->at = 0, f->faceSize = f->ladder[0].face;
+    f->wanted = first, f->at = which[0], f->faceSize = f->ladder[which[0]].face;
     f->configure(config);
     f->rebuild();
   }
@@ -164,8 +187,8 @@ GameData Flexoid::Maker::make(const FlexoidConfig& config) {
   // (nobody else has seen what was built)
   const auto made = [&] { return std::move(*std::const_pointer_cast<GameData>(std::exchange(f->data, nullptr))); };
   GameData data = made();
-  for (size_t i = 1; i < f->ladder.size(); i++) {
-    f->setLevel(int(i));
+  for (size_t i = 1; i < which.size(); i++) {
+    f->setLevel(which[i]);
     data.further.push_back(made());
   }
   if (!clips.empty()) data.clips = f->clipData(clips);

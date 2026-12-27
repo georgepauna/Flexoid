@@ -10,7 +10,7 @@ import { cordBones, cordOf } from '../../src/cord';
 import { BONE_NAMES } from '../../src/core/bones';
 import { FACE_NAMES, FACE_SHAPES, type FaceName } from '../../src/expression';
 import { netPicture } from '../../src/facet/net';
-import { type ClipProp, type ClipWish, Flexoid } from '../../src/Flexoid';
+import { type ClipProp, type ClipWish, Flexoid, type GameMaker } from '../../src/Flexoid';
 import type { GameArrays, GameData, GameOptions } from '../../src/game/data';
 import { packGame, unpackGame } from '../../src/game/pack';
 import { DRAW, packProps, type PropAsk, propHand, PropPack, propPackData, type PropPackData, unpackProps } from '../../src/game/props';
@@ -159,7 +159,24 @@ const clipsOf = ({ clips = [], bothWays = [], worked = [] }: Making): ClipWish[]
 
 /** Everything of a figure in one call, from its configuration as JSON (`{}` is anybody). The same configuration gives the same figure wherever it is asked for, to the last bit. It takes seconds: call it on a thread of its own; as many are made at once as there are threads. */
 export function make(config: string, how: Making = {}): Person {
-  const asked = optionsOf(how), data = Flexoid.gameData(JSON.parse(config) as FlexoidConfig, asked, undefined, how.things === false ? [] : 'all', clipsOf(how));
+  const asked = optionsOf(how);
+  return personOf(Flexoid.gameData(JSON.parse(config) as FlexoidConfig, asked, undefined, how.things === false ? [] : 'all', clipsOf(how)), asked);
+}
+/** Makes somebody who is changed again and again: each time the very person `make` gives, but what is as it was is not made again. */
+export class Maker {
+  private readonly asked: GameOptions[];
+  private readonly who: GameMaker;
+  constructor(how: Making = {}) {
+    this.asked = optionsOf(how), this.who = Flexoid.maker(this.asked, undefined, how.things === false ? [] : 'all', clipsOf(how));
+  }
+  /** `levels`: some of those it was given alone, in the order they are wanted; all of them, unless given. */
+  make(config: string, levels: number[] = []): Person {
+    const which = [...new Set(levels.map((l) => { const i = this.asked.findIndex((o) => o.lod === l); if (i < 0) throw new Error(`this maker was not given level ${l}`); return i; }))];
+    return personOf(this.who.make(JSON.parse(config) as FlexoidConfig, which.length ? which : undefined), which.length ? which.map((i) => this.asked[i]) : this.asked);
+  }
+}
+/** All of a person out of their game build. `asked`: what each of its levels was made with. */
+function personOf(data: GameData, asked: GameOptions[]): Person {
   const all = [data, ...(data.further ?? [])], whole = data.source!.config;
   // (measured on the first level, which is the finest)
   const shown = Flexoid.fromGameData(data);
@@ -564,7 +581,7 @@ const pointOf = (at: [number, number, number]): Vector3 => {
 };
 export class Figure {
   private readonly who: Flexoid;
-  private readonly head: Mesh | null;
+  private head: Mesh | null = null;
   private passed: Mark[] = [];
   /** What stands for the game's own in a hand that is closed on it. */
   private readonly theirs = { L: new Object3D(), R: new Object3D() };
@@ -596,9 +613,17 @@ export class Figure {
     this.who.seed = seed;
     this.round.add(this.who.object);
     this.who.onMark = (m, clip) => { this.passed.push({ kind: m.kind, bone: m.bone, clip, at: m.t }); };
+    this.findHead();
+  }
+  private findHead(): void {
     let head: Mesh | null = null;
     this.who.object.traverse((o: Object3D) => { const m = o as Mesh; if (m.isMesh && m.morphTargetInfluences && !head) head = m; });
     this.head = head;
+  }
+  /** Be somebody else from now on, who was made meanwhile (`Person.kept`): whatever plays goes on from the moment it is at. */
+  change(kept: Uint8Array): void {
+    this.who.setGameData(unpackGame(kept));
+    this.findHead(), this.tidy();
   }
 
   /** Play a clip of the library's in place of the one before; how many seconds it takes. */

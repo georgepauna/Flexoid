@@ -153,10 +153,10 @@ fx::List<fx::ClipWish> wishesOf(const Making& how) {
   return all;
 }
 
-Person madeOf(const std::string& config, const Making& how) {
-  const auto clips = wishesOf(how);
-  const fx::List<GameOptions> wanted = optionsOf(how);
-  const auto data = std::make_shared<GameData>(fx::Flexoid::gameData(fx::configOf(config), wanted, {}, how.things.value_or(true) ? fx::Flexoid::ALL_OUT : fx::Flexoid::Out{}, clips));
+fx::Flexoid::Out outOf(const Making& how) { return how.things.value_or(true) ? fx::Flexoid::ALL_OUT : fx::Flexoid::Out{}; }
+/** All of a person out of their game build. `wanted`: what each of its levels was made with. */
+Person personOf(GameData made, const fx::List<GameOptions>& wanted) {
+  const auto data = std::make_shared<GameData>(std::move(made));
   const fx::FlexoidConfig& whole = data->source->config;
   constexpr const char* SURFACES[] = {"real", "painted", "inked", "flat", "faceted"};
   Person out;
@@ -179,6 +179,12 @@ Person madeOf(const std::string& config, const Making& how) {
   out.levels.push_back(levelOf(*data, *wanted[0].lod, stiff));
   for (size_t i = 0; i < data->further.size(); i++) out.levels.push_back(levelOf(data->further[i], *wanted[i + 1].lod, stiff));
   return out;
+}
+
+Person madeOf(const std::string& config, const Making& how) {
+  const auto clips = wishesOf(how);
+  const fx::List<GameOptions> wanted = optionsOf(how);
+  return personOf(fx::Flexoid::gameData(fx::configOf(config), wanted, {}, outOf(how), clips), wanted);
 }
 
 // ---- wounds and bandages ---------------------------------------------------------
@@ -385,6 +391,30 @@ void partly(const std::string& part) {
 Answer<Person> make(const std::string& config, const Making& how) {
   return asked([&] { return madeOf(config, how); });
 }
+/** (its list of clips and levels is read with the first person, so that what is wrong in it is said there) */
+struct Maker::Inside {
+  Making how;
+  fx::List<GameOptions> wanted;
+  std::unique_ptr<fx::Flexoid::Maker> who;
+};
+Maker::Maker(const Making& how) : in(std::make_shared<Inside>(Inside{how, {}, nullptr})) {}
+Answer<Person> Maker::make(const std::string& config, const std::vector<double>& levels) const {
+  return asked([&] {
+    Inside& m = *in;
+    if (!m.who) {
+      const auto clips = wishesOf(m.how);
+      m.wanted = optionsOf(m.how), m.who = std::make_unique<fx::Flexoid::Maker>(m.wanted, std::nullopt, outOf(m.how), clips);
+    }
+    fx::List<int> which;
+    fx::List<GameOptions> of;
+    for (const double l : levels) {
+      const auto at = std::find_if(m.wanted.begin(), m.wanted.end(), [&](const GameOptions& o) { return *o.lod == l; });
+      if (at == m.wanted.end()) throw Refused("this maker was not given level " + fx::text(l));
+      if (const int i = int(at - m.wanted.begin()); !fx::includes(which, i)) which.push_back(i), of.push_back(*at);
+    }
+    return personOf(m.who->make(fx::configOf(config), which), which.empty() ? m.wanted : of);
+  });
+}
 Answer<Patched> patched(const Person& person, double level, const std::vector<Patch>& patches) {
   return asked([&] { return patchedOf(person, level, patches); });
 }
@@ -513,6 +543,12 @@ struct Figure::Inside {
   std::shared_ptr<fx::Mesh> head;
   /** What was passed since the last `update`. */
   std::vector<Mark> passed;
+  void findHead() {
+    head = nullptr;
+    who->object->traverse([this](fx::Object3D* o) {
+      if (auto* m = dynamic_cast<fx::Mesh*>(o); m && !m->morphTargetInfluences.empty() && !head) head = std::static_pointer_cast<fx::Mesh>(m->shared_from_this());
+    });
+  }
   /** What stands for the game's own in a hand that is closed on it. */
   fx::anim::PerHand<std::shared_ptr<fx::Object3D>> theirs{std::make_shared<fx::Object3D>(), std::make_shared<fx::Object3D>()};
 
@@ -710,10 +746,15 @@ Answer<Figure> Figure::make(const std::vector<uint8_t>& kept, double seed) {
     in.who->seed = seed;
     in.round->add(in.who->object);
     in.who->onMark = [&in](const fx::anim::ClipMark& m, const Str& clip) { in.passed.push_back({m.kind, fx::boneName(m.bone), clip, m.t}); };
-    in.who->object->traverse([&in](fx::Object3D* o) {
-      if (auto* m = dynamic_cast<fx::Mesh*>(o); m && !m->morphTargetInfluences.empty() && !in.head) in.head = std::static_pointer_cast<fx::Mesh>(m->shared_from_this());
-    });
+    in.findHead();
     return out;
+  });
+}
+Answer<bool> Figure::change(const std::vector<uint8_t>& kept) const {
+  return asked([&] {
+    Inside& in = inside();
+    in.who->setGameData(readOnce<GameData>(kept, [](const auto& bytes) { return fx::game::unpackGame(bytes); }));
+    in.findHead(), in.tidy();
   });
 }
 

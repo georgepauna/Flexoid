@@ -93,6 +93,14 @@ class View {
   Kind add(Person p);
   /** Takes props over (`makeProps`). */
   Kind add(Props p);
+  /**
+   * A person is somebody else from now on (`Maker`), and so is everybody of that kind who stands: other hair, another colour, another body.
+   * Whoever it was is drawn until all that is seen of the new one is on the card, with their wounds cut anew, so that nothing is ever missing.
+   * False for what is no person. Several may be handed over quicker than they are sent: the last is always seen.
+   */
+  bool change(Kind k, Person p);
+  /** Whether the next frame still has whoever it was before. Where this says no is the moment for `Figure::change`: then body and pose change in one frame. */
+  bool changing(Kind k) const;
   /** Lets it go, and every figure of it that stands; of props, those that stand, and what figures had of them. */
   void forget(Kind k);
 

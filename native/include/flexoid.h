@@ -198,6 +198,31 @@ struct Person {
  */
 Answer<Person> make(const std::string& config, const Making& how = {});
 
+/**
+ * Makes somebody who is changed again and again, by a player who goes through hair, faces and colours: each time the very person `make`
+ * gives for the same words, but what is as it was is not made again. Another colour, or another cut of hair, is there in a part of the time.
+ *
+ *     const flexoid::Maker maker;                                  // on a thread of the game's
+ *     auto first = maker.make(config);                             // … and then, for every change
+ *     auto soon = maker.make(changed, {1});                        // the level that is seen, first
+ *     // in the thread that draws: the figure goes on where it is, and the one before is seen until the new one can be
+ *     figure->change(soon->kept), people.change(knight, std::move(*soon));
+ *     auto all = maker.make(changed);                              // … and all of them, which go on from that
+ *
+ * It keeps what it has drawn, some megabytes, until it is let go, and may be used on any thread, but on one at a time. A copy is the same maker again.
+ */
+class Maker {
+ public:
+  /** `how`: as `make` takes it, for everybody it makes. */
+  explicit Maker(const Making& how = {});
+  /** `levels`: some of those it was given alone, in the order they are wanted; all of them, unless given. */
+  Answer<Person> make(const std::string& config, const std::vector<double>& levels = {}) const;
+
+ private:
+  struct Inside;
+  std::shared_ptr<Inside> in;
+};
+
 // ---- wounds and bandages -----------------------------------------------------------------------------------------------
 
 /** A wound or a bandage on somebody who is already made. */
@@ -560,6 +585,13 @@ class Figure {
   /** One that was not made by `make` is no figure, and has only refusals for an answer. */
   Figure() = default;
   explicit operator bool() const { return in != nullptr; }
+
+  /**
+   * Be somebody else from now on, who was made meanwhile (`Person::kept`): mostly the same one with other hair, another face or another colour (`Maker`).
+   * Whatever plays goes on from the moment it is at, with its gestures, its face, what it holds and where it stands. For another body
+   * the clips are baked anew, some milliseconds each, unless they came with the person. `View::change` is the same for what is drawn.
+   */
+  Answer<bool> change(const std::vector<uint8_t>& kept) const;
 
   /** Play a clip of the library's in place of the one before; how many seconds it takes. */
   Answer<double> play(const std::string& clip, const Playing& how = {}) const;

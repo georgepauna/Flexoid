@@ -30,4 +30,28 @@ describe('somebody who is changed', () => {
     maker.make(c);
     expect(Buffer.compare(packGame(maker.make({ ...c, style: 'faceted' })), packGame(Flexoid.gameData({ ...c, style: 'faceted' }, levels)))).toBe(0);
   });
+
+  it('gives the level that is seen first, and the others after it', () => {
+    const levels: GameOptions[] = [{ lod: 2, face: true }, { lod: 3 }], maker = Flexoid.maker(levels), c: FlexoidConfig = { ...PRESETS.Outlaw, colors: { skin: '#5a7387' } };
+    maker.make(PRESETS.Outlaw);
+    expect(Buffer.compare(packGame(maker.make(c, [1])), packGame(Flexoid.gameData(c, levels[1])))).toBe(0);
+    expect(Buffer.compare(packGame(maker.make(c)), packGame(Flexoid.gameData(c, levels)))).toBe(0);
+    expect(Buffer.compare(packGame(maker.make(c, [1, 0])), packGame(Flexoid.gameData(c, [levels[1], levels[0]])))).toBe(0);
+  });
+
+  it('goes on in the clip as the one with other hair, and as one with another body', () => {
+    const maker = Flexoid.maker([{ lod: 3, face: true }], undefined, 'all'), c = PRESETS.Outlaw, hair: FlexoidConfig = { ...c, parts: { ...c.parts, hat: null, hair: 'ponytail' } };
+    const f = Flexoid.fromGameData(maker.make(c)), same = Flexoid.fromGameData(maker.make(c)), all = [f, same], where = (x: Flexoid): number[] => (x.object.updateMatrixWorld(true), x.skeleton.bones.flatMap((b) => [...b.matrixWorld.elements]));
+    for (const x of all) x.play('Walk'), x.gesture('Wave'), x.express('angry'), x.update(0.4);
+    f.setGameData(maker.make(hair));
+    expect(where(f)).toEqual(where(same));
+    for (const x of all) x.update(0.1);
+    expect(where(f)).toEqual(where(same));
+    expect(f.clipTime).toBe(same.clipTime);
+    expect(f.toJSON().parts!.hat ?? null).toBe(null);
+    f.setGameData(maker.make({ ...hair, body: { ...hair.body, height: 1.5 } }));
+    f.update(0.1), same.update(0.1);
+    expect(f.clipTime).toBeCloseTo(same.clipTime, 9);
+    expect(where(f)).not.toEqual(where(same));
+  });
 });

@@ -19,6 +19,9 @@
 // of the animals the next, and `--watch`; `--apart 1.6` has all of them stand so many metres from one another.
 // `--who Knight*2,animal/boar*5` is a crowd of two and five that goes on, with nobody left out of the picture; `--meanwhile animal/horse` has one more made
 // on a thread of its own while the frames go by, puts it down before them, and says how long the frames were before that, during it, and as it came.
+// `--mirror top:shirt,bottom:trousers` is one person in these who is changed while they are looked at: ten skins, ten colours of hair, eight of eyes, ten faces and
+// sixteen cuts of hair, each asked for `--pace 100` milliseconds after the one before or as soon as that is seen. It says how long each took to be made and to be
+// seen, and how long the frames were; who it was in the end is written beside the picture (`out.png.json`), to be drawn anew with `--who @out.png.json`.
 #include "../flex/flex_finish.h"
 #include "../flexoid_view.h"
 #include "scorch.h"
@@ -138,6 +141,9 @@ int main(int argc, char** argv) {
   std::vector<std::string> who, prefer, take, lay, does, hurt;
   std::vector<size_t> many;
   std::string meanwhile;
+  std::vector<std::string> worn;
+  bool mirror = false;
+  double pace = 100;
   float apart = 1.1f;
   std::string gesture;
   double go = -1;
@@ -189,6 +195,8 @@ int main(int argc, char** argv) {
     else if (k == "--lay") lay = parts(v);
     else if (k == "--does") does = parts(v);
     else if (k == "--meanwhile") meanwhile = v;
+    else if (k == "--mirror") worn = parts(v), mirror = true;
+    else if (k == "--pace") pace = std::atof(v);
     else if (k == "--apart") apart = (float)std::atof(v);
     else if (k == "--gesture") gesture = v;
     else if (k == "--go") go = std::atof(v);
@@ -329,6 +337,32 @@ int main(int argc, char** argv) {
   p.vertex = gpu.shader(SPV(ground_vert)), p.fragment = target.ink ? gpu.shader(SPV(ground_ink_frag)) : gpu.shader(SPV(ground_frag)), p.writes = true, p.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
   const VkPipeline groundPipe = p.make(gpu);
 
+  // ---- who is changed at a mirror, one thing after another
+  struct Changed { int what; std::string config; };
+  std::vector<Changed> changes;
+  if (mirror) {
+    std::string clothes, skin = "#e0ac7e", tint = "#3a2a1e", eyes = "#4a6b8a", features = "\"jaw\":1", look_ = "\"mouth\":\"neutral\"", cut = "short";
+    for (const std::string& w : worn) if (const auto of = parts(w, ':'); of.size() == 2) clothes += "\"" + of[0] + "\":\"" + of[1] + "\",";
+    const auto now = [&](int what) {
+      changes.push_back({what, "{\"parts\":{" + clothes + "\"hair\":\"" + cut + "\"},\"colors\":{\"skin\":\"" + skin + "\",\"hair\":\"" + tint + "\",\"eyes\":\"" + eyes + "\"},\"body\":{" + features + "},\"face\":{" + look_ + "}}"});
+    };
+    now(-1);
+    for (const char* c : {"#f6d3b3", "#efc19a", "#d99e6c", "#c98f68", "#a86f48", "#8a5636", "#6b4028", "#4f2e1e", "#7a9a5a", "#5a7387"}) skin = c, now(0);
+    for (const char* c : {"#14100e", "#5a3a22", "#8a5a30", "#c08a48", "#e8cf90", "#a83a20", "#d8d4cc", "#30508a", "#2f7a4a", "#b04a8a"}) tint = c, now(1);
+    for (const char* c : {"#2a1a10", "#5a3a20", "#6a8a4a", "#3a7a6a", "#7a9ab8", "#9a9a9a", "#c08a20", "#8a3a8a"}) eyes = c, now(2);
+    const char* const brows[] = {"soft", "thin", "thick", "angry", "worried"};
+    const char* const lids[] = {"round", "tall", "sleepy", "narrow"};
+    for (int i = 0; i < 10; i++) {
+      char b[160], l[120];
+      std::snprintf(b, sizeof b, "\"jaw\":%.2f,\"noseSize\":%.2f,\"noseLength\":%.2f", 0.85 + 0.03 * ((i * 7) % 10), 0.8 + 0.05 * ((i * 3) % 10), 0.85 + 0.04 * i), std::snprintf(l, sizeof l, "\"brows\":\"%s\",\"eyes\":\"%s\"", brows[i % 5], lids[i % 4]);
+      features = b, look_ = l, now(3);
+    }
+    for (const char* c : {"buzz", "tousled", "quiff", "spiky", "mohawk", "afro", "ponytail", "bun", "pigtails", "braid", "bob", "long", "undercut", "curls", "locs", "sidepart"}) cut = c, now(4);
+    if (!style.empty()) for (Changed& c : changes) c.config.insert(1, "\"style\":\"" + style + "\",");
+    who = {changes[0].config}, crowd = 0;
+    if (FILE* f = std::fopen((out + ".json").c_str(), "wb")) std::fputs(changes.back().config.c_str(), f), std::fclose(f);
+  }
+
   // ---- people, each on a thread of its own
   const auto t0 = Clock::now();
   std::vector<std::pair<std::string, flexoid::Person>> made(who.size());
@@ -356,12 +390,13 @@ int main(int argc, char** argv) {
           for (int b; (b = std::fgetc(f)) != EOF;) c += (char)b;
           std::fclose(f);
           c.erase(0, c.find('{'));
-        } else {
+        } else if (who[k][0] == '{') c = who[k];
+        else {
           const auto config = !who[k].compare(0, 7, "anyone/") ? flexoid::anyone(std::atof(who[k].c_str() + 7)) : flexoid::preset(who[k]);
           if (!config) { std::fprintf(stderr, "%s\n", config.why.c_str()); continue; }
           c = *config;
         }
-        if (!style.empty()) c.insert(1, "\"style\":\"" + style + "\"" + (c == "{}" ? "" : ","));
+        if (!style.empty() && !mirror) c.insert(1, "\"style\":\"" + style + "\"" + (c == "{}" ? "" : ","));
         flexoid::Making how;
         how.levels = levels, how.clips = {clip};
         if (!gesture.empty()) how.clips.push_back(gesture);
@@ -550,7 +585,45 @@ int main(int argc, char** argv) {
     // (one more, made meanwhile: a third of the frames before it, all it takes, and a third after it has come)
     std::vector<double> whole[3], busy[3];
     std::thread maker;
-    std::atomic<int> stage_{meanwhile.empty() ? 3 : 0};
+    // (4: somebody is being changed)
+    std::atomic<int> stage_{mirror ? 4 : meanwhile.empty() ? 3 : 0};
+    // (the one at the mirror: what is asked for, a thread that makes it, and what each kind of change took: to be made, to be seen since it was asked for, and what taking it over cost this thread)
+    struct Took { std::vector<double> made, read, seen, over; } tookOf[5];
+    std::vector<double> usual, during;
+    std::thread changer;
+    std::atomic<int> at_{0};
+    size_t next = 0;
+    int gaps = 0;
+    flexoid::Person other;
+    std::vector<uint8_t> otherKept;
+    flexoid::Figure warm;
+    bool sending = false;
+    double madeIn = 0, readIn = 0;
+    Clock::time_point askedAt = Clock::now(), lastFrame = Clock::now();
+    if (mirror) {
+      changer = std::thread([&] {
+        flexoid::Making how;
+        how.levels = levels, how.clips = {clip};
+        const flexoid::Maker maker(how);
+        // (what a game does as its mirror is come to: whoever stands there is made once by the one who is to change them)
+        (void)maker.make(changes[0].config);
+        at_ = 1;
+        for (;;) {
+          while (at_ == 1) std::this_thread::sleep_for(std::chrono::microseconds(200));
+          if (at_ == 9) break;
+          const auto t = Clock::now();
+          auto p = maker.make(changes[next].config);
+          madeIn = ms(t);
+          if (!p) { std::fprintf(stderr, "%s\n", p.why.c_str()); std::exit(1); }
+          other = std::move(*p), otherKept = other.kept;
+          // (read here, so that the figure which takes it over need not)
+          const auto r = Clock::now();
+          warm = *flexoid::Figure::make(otherKept), readIn = ms(r), at_ = 3;
+          while (at_ == 3) std::this_thread::sleep_for(std::chrono::microseconds(200));
+        }
+        flexoid::leave();
+      });
+    }
     flexoid::Person more;
     Stands comes;
     double added[3]{};
@@ -588,6 +661,19 @@ int main(int argc, char** argv) {
       const int part = meanwhile.empty() ? -1 : stage_ == 3 ? 2 : stage_ >= 1 ? 1 : 0;
       for (Stands& x : all) if (crowd) step(x, x.at), people.move(x.one, stood(placed(x.at), turn)), people.pose(x.one, x.pose());
       else if (!count) people.pose(x.one, x.pose());
+      bool shown_ = false, busyNow = false;
+      if (mirror && stage_ == 4 && left < frames) {
+        busyNow = next > 0;
+        if (at_ == 1 && next > 0 && !sending && next + 1 >= changes.size()) at_ = 9, changer.join(), stage_ = 3;
+        else if (at_ == 1 && !sending && (!next ? usual.size() >= 60 : ms(askedAt) >= pace)) next++, askedAt = Clock::now(), at_ = 2;
+        else if (at_ == 3 && !sending) { const auto t = Clock::now(); people.change(kinds[0], std::move(other)), sending = true; tookOf[changes[next].what].over.push_back(ms(t)); }
+        else if (sending && !people.changing(kinds[0])) {
+          const auto t = Clock::now();
+          if (const auto done = all[0].figure.change(otherKept); !done) { std::fprintf(stderr, "%s\n", done.why.c_str()); return 1; }
+          people.pose(all[0].one, all[0].pose());
+          tookOf[changes[next].what].over.back() += ms(t), shown_ = true;
+        }
+      }
       const auto c0t = Clock::now();
       stage.begin(cmd, f), people.prepare(cmd);
       const auto c1t = Clock::now();
@@ -632,6 +718,11 @@ int main(int argc, char** argv) {
       su.commandBufferCount = 1, su.pCommandBuffers = &cmd;
       check(vkQueueSubmit(queue, 1, &su, fences[s]), "a frame");
       d = people.drawing();
+      if (mirror && left < frames && stage_ == 4) {
+        (busyNow ? during : usual).push_back(ms(lastFrame)), gaps += d.seen != all.size();
+        if (shown_) { Took& t = tookOf[changes[next].what]; t.seen.push_back(ms(askedAt)), t.made.push_back(madeIn), t.read.push_back(readIn), sending = false, at_ = 1; }
+      }
+      lastFrame = Clock::now();
       if (!d.coming && !d.laying) { if (left == frames) ready = ms(t1); if (left == frames || stage_ == 3) left--; }
       else if (ms(t1) > 60000) { std::fprintf(stderr, "it never got ready\n"); return 1; }
     }
@@ -645,6 +736,13 @@ int main(int argc, char** argv) {
       std::printf("%s, made in %.0f ms on a thread of its own; the processor's part of a frame, the usual one and the longest:", meanwhile.c_str(), took);
       for (int i = 0; i < 3; i++) std::printf("%s %s %.2f and %.2f ms (card %.2f and %.2f, %zu frames)", i ? ";" : "", when[i], mid(whole[i]), whole[i].empty() ? 0 : *std::max_element(whole[i].begin(), whole[i].end()), mid(busy[i]), busy[i].empty() ? 0 : *std::max_element(busy[i].begin(), busy[i].end()), whole[i].size());
       std::printf("\nas it came: %.2f ms to put it there, %.2f to look round and send it, %.2f to record\n", added[0], added[1], added[2]);
+    }
+    if (mirror) {
+      const auto most = [](const std::vector<double>& v) { return v.empty() ? 0 : *std::max_element(v.begin(), v.end()); };
+      const char* const what[] = {"skin", "colour of hair", "colour of eyes", "face", "cut of hair"};
+      std::printf("one who is changed, each the usual one and the longest, in ms:\n");
+      for (int i = 0; i < 5; i++) { const Took& t = tookOf[i]; std::printf("  %-15s %2zu  made %7.1f %7.1f  read %5.1f %5.1f  taken over %5.2f %5.2f  seen after %7.1f %7.1f\n", what[i], t.seen.size(), mid(t.made), most(t.made), mid(t.read), most(t.read), mid(t.over), most(t.over), mid(t.seen), most(t.seen)); }
+      std::printf("  from frame to frame %.2f and %.2f before it, %.2f and %.2f meanwhile (%zu frames, %d without anybody)\n", mid(usual), most(usual), mid(during), most(during), during.size(), gaps);
     }
     if (d.apart) std::printf("%u of %u props that nobody has are seen\n", d.apartSeen, d.apart);
     png(out.c_str(), back.memory.at, W, H);

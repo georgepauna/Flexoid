@@ -183,7 +183,8 @@ class Flexoid : public Figure {
     /** What is given with every build: as `gameData` takes it. */
     explicit Maker(List<game::GameOptions> game = {}, Opt<int> faceResolution = {}, Out out = {}, List<ClipWish> clips = {});
     ~Maker();
-    game::GameData make(const FlexoidConfig& config);
+    /** `which`: some of the levels alone, by their places in the list the maker was given, in the order they are wanted: the one that is seen first. The others can be asked for after it, and go on from it. */
+    game::GameData make(const FlexoidConfig& config, List<int> which = {});
 
    private:
     List<game::GameOptions> game;
@@ -230,6 +231,12 @@ class Flexoid : public Figure {
 
   /** Replace the whole look. Missing sections fall back to defaults. */
   void setConfig(const FlexoidConfig& config);
+  /**
+   * Become somebody else, or the same one with something changed, whose game build is already made (`gameData`, a `Maker`): it is
+   * shown as it is and nothing is built. What plays goes on from the moment it is at, with the gestures, the face, and what is held; where the body is
+   * another one the clips are baked for that. Its levels are those of the build, the first shown.
+   */
+  void setGameData(const std::shared_ptr<const game::GameData>& data);
   /**
    * Make this someone else: an age, a build, a frame, a kind of face, or several at once. The sliders go to what
    * such a person starts from (with a new kind of face alone, only those of the face: the body stays as it was set),
@@ -576,7 +583,8 @@ class Flexoid : public Figure {
   /** How fine what is in `built` was drawn, where that is for game builds. */
   Str drawnWay;
 
-  Flexoid(const FlexoidConfig& config, const Options& options, For wanted);
+  Flexoid(const FlexoidConfig& config, const Options& options, For wanted, int begins = 0);
+  void rungs(const List<game::GameOptions>& list, const std::shared_ptr<const game::GameData>& given, Opt<int> faceResolution = {}, int begins = 0);
 
   void configure(const FlexoidConfig& config);
   void restyle(const Opt<StyleOption>& style);

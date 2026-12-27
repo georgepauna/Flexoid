@@ -5,7 +5,7 @@
 // A mesh, a picture and a pose are told as a mark of their bytes, all else as JSON.
 import '../../src/node';
 import fs from 'node:fs';
-import { Animal, animals, anyone, bones, clips, expressions, faceShapes, facetPicture, Figure, gaits, type Going, type Level, make, makeAnimal, makeProps, type Making, patched, type Patched, type Person, type Placed, type Playing, type Pose, preset, presets, type Prop, props, type Props, struckFrom, themes, type Workplace, worlds, wounds } from './flexoid';
+import { Animal, animals, anyone, bones, clips, expressions, faceShapes, facetPicture, Figure, gaits, Maker, type Going, type Level, make, makeAnimal, makeProps, type Making, patched, type Patched, type Person, type Placed, type Playing, type Pose, preset, presets, type Prop, props, type Props, struckFrom, themes, type Workplace, worlds, wounds } from './flexoid';
 import { type Patch, PATCH_KINDS, PATCH_SITES } from '../../src/patch';
 import type { Piece } from './tight';
 
@@ -214,6 +214,28 @@ else if (two) {
     // and the next one of the same person, who has what the first one read
     const g = new Figure(kept, 6), on = (n: number): void => { for (let i = 0; i < n; i++) g.update(1 / 30); say(`pose ${ofPose(g.pose())}`); };
     say(said(() => g.play('Walk'))), on(5), say(said(() => g.gesture('Wave', { mirror: true }))), on(10), say(said(() => g.play('Throw', { mirror: true }))), on(10);
+  }
+  // somebody who is changed while they walk, wave and pull a face, with a blade in the hand: skin, hair, the features, another body without a belt, another look; some levels alone; and what cannot be
+  const others: [string, number[]][] = [
+    ['{"parts":{"top":"shirt","bottom":"trousers","belt":"gunbelt","hat":"cowboy","hair":"ponytail"}}', []],
+    ['{"parts":{"top":"shirt","bottom":"trousers","belt":"gunbelt","hat":"cowboy","hair":"ponytail"},"colors":{"skin":"#5a7387"}}', [3]],
+    ['{"parts":{"top":"shirt","bottom":"trousers","belt":"gunbelt","hair":"long"},"colors":{"skin":"#5a7387"}}', []],
+    ['{"parts":{"top":"shirt","bottom":"trousers","belt":"gunbelt","hair":"long"},"colors":{"skin":"#5a7387"},"body":{"noseSize":1.3,"jaw":1.2},"face":{"brows":"thick","lines":"aged"}}', [3, 1, 3]],
+    ['{"parts":{"top":"shirt","bottom":"trousers","hair":"long"},"body":{"height":1.6}}', [3]],
+    ['{"parts":{"top":"shirt","bottom":"trousers","hair":"long"},"body":{"height":1.6},"style":"faceted"}', [3]],
+  ];
+  {
+    const maker = new Maker({ levels: [1, 3], clips: ['Walk'] });
+    let f!: Figure;
+    const step = (n: number): void => { for (let i = 1; i <= n; i++) { const m = f.update(1 / 30); if (m.length) say(`marks ${JSON.stringify({ m })}`); if (i % 5 === 0) say(`pose ${ofPose(f.pose())}`); } };
+    for (const [who, levels] of others) {
+      const p = maker.make(who, levels), kept = p.kept;
+      for (const l of ofPerson(p)) say(l);
+      if (f) say(said(() => f.change(kept)));
+      else f = new Figure(kept, 3), say(said(() => f.bring(bag))), say(said(() => f.play('Walk'))), say(said(() => f.take('red', 'L'))), say(said(() => f.gesture('Wave'))), say(said(() => f.express('angry', 0.8)));
+      step(10), say(said(() => f.time()));
+    }
+    say(said(() => maker.make('{}', [2]))), say(said(() => new Maker({ clips: ['Nothing'] }).make('{}')));
   }
   beasts(false);
 }

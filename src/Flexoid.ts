@@ -146,6 +146,8 @@ export interface ClipProp {
  * nobody to look at it; 'kept', no more than what its outfit keeps, and where.
  */
 let wanted: 'levels' | 'kept' | null = null;
+/** The level somebody is made at first, where that is not the first of the list (`Flexoid.maker`). */
+let begins = 0;
 
 /** What a slot, or the body, was built from last, and what came of it. */
 interface Built {
@@ -165,7 +167,8 @@ interface Built {
 
 /** Makes the game builds of somebody who is changed in between (`Flexoid.maker`). */
 export interface GameMaker {
-  make(config: FlexoidConfig): GameData;
+  /** `which`: some of the levels alone, by their places in the list the maker was given, in the order they are wanted: the one that is seen first. The others can be asked for after it, and go on from it. */
+  make(config: FlexoidConfig, which?: number[]): GameData;
   dispose(): void;
 }
 
@@ -179,9 +182,9 @@ export interface GameMaker {
  */
 export class Flexoid extends Figure<ClipName> {
   private person: Person = {};
-  private body: BodyParams;
-  private palette: Palette;
-  private face: FaceOptions;
+  private body!: BodyParams;
+  private palette!: Palette;
+  private face!: FaceOptions;
   private condition: Condition = 'pristine';
   private faceSize = 1024;
   private faceTicket = 0;
@@ -280,37 +283,49 @@ export class Flexoid extends Figure<ClipName> {
     if (opts.data && !opts.game) throw new Error('A build that is given is a game build: pass `game` as it was made with');
     // the kept things that are out from the first build on: what a worker is told of the character it builds for
     for (const id of opts.out ?? opts.data?.things?.map((t) => t.id as CarryId) ?? []) this.out.add(id);
-    this.given = opts.data ?? null;
-    if (opts.game) {
-      const list = Array.isArray(opts.game) ? opts.game : [opts.game === true ? {} : opts.game];
-      const builds = opts.data ? [opts.data, ...(opts.data.further ?? [])] : [];
-      if (!list.length || builds.length > list.length) throw new Error('`game` as a list names every level of the character: one set of options at least, and one for each build given');
-      this.ladder = list.map((g, i) => {
-        // (a build that has the face shapes is not made again for them)
-        const game = { ...g, ...(builds[i]?.face ? { face: true } : {}) };
-        const set = gameSettings(game);
-        // the face is painted at the size of its square in the atlas, or at the size a build given was made with
-        return { game, face: opts.faceResolution ?? builds[i]?.source?.face ?? (set.sharp ? Math.min(1024, set.atlas / 2) : faceSquare(set.atlas)) };
-      });
-      this.faceSize = this.ladder[0].face;
-      builds.slice(1).forEach((data, i) => this.parked.set(i + 1, { data, share: this.sharing }));
-    } else if (opts.faceResolution) this.faceSize = opts.faceResolution;
-    this.person = personOf(config);
-    this.caricature = config.caricature === true;
-    this.restyle(config.style);
-    this.body = resolveBody(config.body, personBody(this.person), this.caricature);
-    this.palette = { ...DEFAULT_PALETTE, ...personColors(this.person), ...config.colors };
-    this.face = { ...DEFAULT_FACE, ...personFace(this.person), ...config.face };
-    this.detail = config.detail ?? 1;
-    this.condition = config.condition ?? 'pristine';
-    this.leftHanded = config.leftHanded === true;
-    this.missing = cleanMissing(config.missing);
-    this.applyParts(config.parts ?? {});
+    if (opts.game) this.rungs(Array.isArray(opts.game) ? opts.game : [opts.game === true ? {} : opts.game], opts.data ?? null, opts.faceResolution);
+    else if (opts.faceResolution) this.faceSize = opts.faceResolution;
+    this.configure(config);
     if (opts.worker) {
       this.worker = opts.worker;
       this.worker.addEventListener('message', this.onBuilt);
     }
     this.build();
+  }
+
+  /** The levels it can be shown at, and the finished build of it that is to be shown first, if there is one. */
+  private rungs(list: GameOptions[], given: GameData | null, faceResolution?: number): void {
+    const builds = given ? [given, ...(given.further ?? [])] : [];
+    if (!list.length || builds.length > list.length) throw new Error('`game` as a list names every level of the character: one set of options at least, and one for each build given');
+    this.given = given;
+    this.ladder = list.map((g, i) => {
+      // (a build that has the face shapes is not made again for them)
+      const game = { ...g, ...(builds[i]?.face ? { face: true } : {}) };
+      const set = gameSettings(game);
+      // the face is painted at the size of its square in the atlas, or at the size a build given was made with
+      return { game, face: faceResolution ?? builds[i]?.source?.face ?? (set.sharp ? Math.min(1024, set.atlas / 2) : faceSquare(set.atlas)) };
+    });
+    this.at = begins;
+    this.faceSize = this.ladder[begins].face;
+    this.parked.clear();
+    builds.slice(1).forEach((data, i) => this.parked.set(i + 1, { data, share: this.sharing }));
+  }
+
+  /**
+   * Become somebody else, or the same one with something changed, whose game build is already made (`Flexoid.gameData`, a
+   * `maker`): it is shown as it is and nothing is built. What plays goes on from the moment it is at, with the gestures, the face, and what is held;
+   * where the body is another one the clips are baked for that. Its levels are those of the build, the first shown.
+   */
+  setGameData(data: GameData): this {
+    if (this.worker) throw new Error('The builds of a character with a worker are made there: setConfig asks for one');
+    if (!this.ladder.length) throw new Error('A build that is given is a game build: only a character made with `game` can be shown as one');
+    const builds = levelsOf(data), from = builds[0].source;
+    // (one that this build keeps nothing for is put away by `refreshThings`)
+    for (const id of from.out as CarryId[]) this.out.add(id);
+    this.forget();
+    this.rungs(builds.map((d) => d.source.game), data);
+    this.configure(from.config);
+    return this.build();
   }
 
   /**
@@ -335,17 +350,17 @@ export class Flexoid extends Figure<ClipName> {
   static maker(game: GameOptions | GameOptions[] | boolean = true, faceResolution?: number, out: CarryId[] | 'all' = [], clips: ClipWish[] = []): GameMaker {
     let last: Flexoid | null = null;
     return {
-      make(config) {
+      make(config, which) {
         // (one that is refused half way is no beginning for the next)
         let f = last;
         last = null;
-        wanted = out === 'all' ? 'kept' : 'levels';
+        wanted = out === 'all' ? 'kept' : 'levels', begins = which?.[0] ?? 0;
         try {
           if (!f) f = new Flexoid(config, { game: game || true, faceResolution, out: out === 'all' ? [] : out });
           else {
             if (out === 'all') f.out.clear();
-            f.at = 0;
-            f.faceSize = f.ladder[0].face;
+            f.at = begins;
+            f.faceSize = f.ladder[begins].face;
             f.setConfig(config);
           }
           const of = f;
@@ -356,12 +371,13 @@ export class Flexoid extends Figure<ClipName> {
             of.rebuild();
           }
           const data = of.data!;
-          if (of.ladder.length > 1) data.further = of.ladder.slice(1).map((_, i) => of.setLevel(i + 1).data!);
+          const more = (which ?? of.ladder.map((_, i) => i)).slice(1);
+          if (more.length) data.further = more.map((i) => of.setLevel(i).data!);
           if (clips.length) data.clips = of.clipData(clips);
           last = of;
           return data;
         } finally {
-          wanted = null;
+          wanted = null, begins = 0;
         }
       },
       dispose() {
@@ -404,6 +420,10 @@ export class Flexoid extends Figure<ClipName> {
 
   /** Replace the whole look. Missing sections fall back to defaults. */
   setConfig(config: FlexoidConfig): this {
+    this.configure(config);
+    return this.rebuild();
+  }
+  private configure(config: FlexoidConfig): void {
     this.person = personOf(config);
     this.caricature = config.caricature === true;
     this.restyle(config.style);
@@ -416,7 +436,6 @@ export class Flexoid extends Figure<ClipName> {
     this.missing = cleanMissing(config.missing);
     this.parts = {};
     this.applyParts(config.parts ?? {});
-    return this.rebuild();
   }
 
   /**

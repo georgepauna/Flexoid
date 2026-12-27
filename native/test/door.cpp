@@ -399,5 +399,36 @@ int main(int argc, char** argv) {
     left.mirror = other.mirror = true;
     said(g.play("Walk")), on(5), said(g.gesture("Wave", left)), on(10), said(g.play("Throw", other)), on(10);
   }
+  // somebody who is changed while they walk, wave and pull a face, with a blade in the hand: skin, hair, the features, another body without a belt, another look; some levels alone; and what cannot be
+  const std::pair<const char*, std::vector<double>> others[] = {
+      {"{\"parts\":{\"top\":\"shirt\",\"bottom\":\"trousers\",\"belt\":\"gunbelt\",\"hat\":\"cowboy\",\"hair\":\"ponytail\"}}", {}},
+      {"{\"parts\":{\"top\":\"shirt\",\"bottom\":\"trousers\",\"belt\":\"gunbelt\",\"hat\":\"cowboy\",\"hair\":\"ponytail\"},\"colors\":{\"skin\":\"#5a7387\"}}", {3}},
+      {"{\"parts\":{\"top\":\"shirt\",\"bottom\":\"trousers\",\"belt\":\"gunbelt\",\"hair\":\"long\"},\"colors\":{\"skin\":\"#5a7387\"}}", {}},
+      {"{\"parts\":{\"top\":\"shirt\",\"bottom\":\"trousers\",\"belt\":\"gunbelt\",\"hair\":\"long\"},\"colors\":{\"skin\":\"#5a7387\"},\"body\":{\"noseSize\":1.3,\"jaw\":1.2},\"face\":{\"brows\":\"thick\",\"lines\":\"aged\"}}", {3, 1, 3}},
+      {"{\"parts\":{\"top\":\"shirt\",\"bottom\":\"trousers\",\"hair\":\"long\"},\"body\":{\"height\":1.6}}", {3}},
+      {"{\"parts\":{\"top\":\"shirt\",\"bottom\":\"trousers\",\"hair\":\"long\"},\"body\":{\"height\":1.6},\"style\":\"faceted\"}", {3}},
+  };
+  {
+    const Maker maker({.levels = {1, 3}, .clips = {"Walk"}});
+    Figure f;
+    const auto step = [&](int n) {
+      for (int i = 1; i <= n; i++) {
+        std::string s;
+        for (const Mark& x : *f.update(1 / 30.0)) s += (s.empty() ? "" : ",") + json(x);
+        if (!s.empty()) std::printf("marks {\"m\":[%s]}\n", s.c_str());
+        if (i % 5 == 0) show(*f.pose());
+      }
+    };
+    for (const auto& [who, levels] : others) {
+      auto p = maker.make(who, levels);
+      if (!p) { std::printf("refused: %s\n", p.why.c_str()); continue; }
+      const auto kept = p->kept;
+      show(*p);
+      if (f) said(f.change(kept));
+      else f = *Figure::make(kept, 3), said(f.bring(bag)), said(f.play("Walk")), said(f.take("red", "L")), said(f.gesture("Wave")), said(f.express("angry", 0.8));
+      step(10), said(f.time());
+    }
+    std::printf("refused: %s\n", maker.make("{}", {2}).why.c_str()), std::printf("refused: %s\n", Maker({.clips = {"Nothing"}}).make("{}").why.c_str());
+  }
   return beasts(false);
 }
