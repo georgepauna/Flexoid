@@ -168,6 +168,52 @@ what and cut down to the size of level 0 first, and that is most of the work: of
 of one that draws with `View` and never calls it, the first `View::add` of somebody faceted draws it, not the frame that sends them. It takes 65 ms here in place of 97, and all its bytes are the same (in Node too: the comparison of the two libraries has it). `SHARED.md` says it with the other calls. The numbers above are of a program that has it already, so they
 have not changed; the first person of a program is so much sooner there. Seen drawn: a person of the look beside one of today's, with `View` and without the call.
 
+**What steps 1 to 3 cost: memory while people are made.** What is kept between the levels of a figure lies there until its last one is made. The most a program had at one time (levels 1 to 3, all of the program counted):
+
+| At once | Woman, today as it was | today now | faceted before step 1 | now | Knight, today as it was | today now | faceted before step 1 | now |
+|---|---|---|---|---|---|---|---|---|
+| one | 116 MB | 112 | 131 | 147 | 128 MB | 116 | 179 | 208 |
+| four | 299 | 277 | 352 | 426 | 343 | 299 | 505 | 668 |
+| eight | 543 | 501 | 637 | 779 | 592 | 542 | 939 | **1,259** |
+
+It is given back when the figure is made. Where that is too much, make four at once and not eight: with four cores it takes no longer. No one thing holds it (of the 130 MB a Knight has in use at the end, 45 are there once he is drawn and his broad triangles are divided, 20 are what the cut is made ready with, 20 what covers what, and the rest the stages of the cut and the levels that are done), and nothing has been done about it yet.
+
+### Two questions, answered by counts; nothing of this is built
+
+**(a) A player changes something of their own person at a mirror. What could be kept, and how long would it take then?** Counted with a throw-away build that says of every piece what it is drawn, covered, sized and cut from, and how long each takes: what goes in the same comes out the same. Shares of a whole `make` of levels 1 to 3 (the woman 765 ms, the Knight 1,403);
+"without helmet" is the same Knight bare-headed.
+
+| What changes | Woman | Knight | What has to be done again |
+|---|---|---|---|
+| The colour of a garment | 1 % (7 ms) | 0.5 % (7 ms) | laying the levels out |
+| The colour of skin, eyes or hair, stubble | 4 % (31) | 2 % (33) | painting the face (20), the tones of the head, laying out |
+| The hair: another line of it | 28 % (215) | – | the hair, what it covers (head, ears, neck, shoulders), the order of layers there |
+| The hair: long, ponytail, short | 42, 33, 37 % (255 to 320) | without helmet: 37, 32 % (450 to 520) | the same, and more of the shoulders under long hair |
+| One garment: a belt on | 16 % (125) | – | the belt and what is under it |
+| the cape off | – | 42 % (590) | shield, back and all the cape had covered |
+| gloves on / off | 57 % (430) | 43 % (600) | the gloves, the whole body (its hands are under them) |
+| other boots | 49 % (375) | 53 % (740) | the boots, the body, the hem of what goes into them |
+| another top | 90 % (690) | 86 % (1,200) | nearly everything lies on it, under it or against it |
+| The face: how it looks (brows, mouth) | 40 % (305) | 34 % (475) | the head, but with it the whole body, which is drawn in one go |
+| The face: its form (`features`, the jaw) | 63 and 80 % (480, 610) | 61 and 63 % (860, 890) | head, neck and whatever sits on them: hair, hat, collar, cape |
+| Its build: the shoulders / the height | 73 / 100 % | 70 / 100 % | every garment is drawn on the body; nothing stays |
+
+How a face *moves* needs no `make`: that is `Pose::face`. What it would take:
+
+- **`make` that goes on from a person** (a call of its own, or a thing a game holds while the mirror is open): the figure is kept between two makes. The library knows already which part has to be drawn again (`Ctx::reads`: the figure on the page redraws only those); a game build draws all of them each time.
+- **Covers that take a piece in** as they now let one go (`Covers::without`): asked again are only the corners near what changed: a quarter to two fifths of them for hair or a face, four fifths and more for a top.
+- **Chance that goes by the name of a piece and not by its place among them.** How big triangles are here and there, and the tone of each, is by chance from the number of the piece. A bun has a band and short hair has none: so every piece behind it has another number, and only 7 in a hundred triangles would be cut the same. **This changes the file, once, for everybody:** other triangles by the same rules (not drawn yet, so not seen). The table counts with it. Without it, it holds only for a change that leaves the number of pieces as it is.
+- To have a change of the face quicker still: head and body drawn each by itself (80 to 120 ms of those numbers are the body). And for a person over their budget, as the Knight is: the last step is reckoned from how many triangles there are too many, so a few more on the head cut everything on by a hair's breadth more; that is some 30 ms, or a step rounded to whole twentieths, which would change the file of those people.
+- **Room:** 70 MB for the woman and 120 for the Knight, 120 for the middle one of 150 people by chance and 220 at the most, for as long as the mirror is open. It is for one person, not for a crowd.
+
+Colours alone are by far the best bargain: they need the finished levels and the paint of the face, hardly any room, and no change of the file.
+
+**(b) Can two people share the pieces of the same garment or the same hair?** Not as people are made now. A garment is drawn *on a body*, every corner of it, and what is cut from it goes by where those corners lie. Of 150 people by chance (`anyone`), **not one piece was the same in two of them**. Of the 442 presets, some of which have the same body, 10 % of the triangles were drawn the same as in an
+earlier one, mostly boots (19 %) and bodies (16 %), and 2.4 % were seen and sized the same as well, which is what it takes to share the cut. What two of them do share more often is the net, as many corners joined the same way: 17 % of the triangles of the people by chance, 30 % of the presets'. So a garment could be cut once on a middle body, and each wearer take that list of triangles with corners of
+its own. It would save a part of the cut (a third of the woman's time) on a sixth of the triangles, about a twentieth, for triangles that fit no body quite: not worth it.
+
+What does pay for a place full of people: **people who are one body.** Somebody who differs from a person that is there only in colours costs 1 to 4 % of a `make`, one with other hair about a third, by the same mechanism as the mirror. A game that wants forty townspeople gets them soonest from eight that are made whole and thirty-two that are those in other colours and other hair.
+
 The version in TypeScript still goes the long way and gives the same. It follows when the one in C++ has settled.
 
 ## Ready to be looked at elsewhere
