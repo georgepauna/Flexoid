@@ -312,6 +312,7 @@ What is still dark is meant: the palm, the root of the thumb and a narrow joint,
 
 **What it costs:** nothing to make (the Knight, three levels, on a quiet machine: 1,403 ms where it was 1,439; the powered gauntlets 676 for 683). The gloves have fewer triangles: a person in nothing but gauntlets and briefs 5,753 for 6,155 at level 1, 2,406 for 2,844 at level 2, 1,162 for 1,221 at level 3.
 **The Knight has more at level 1, 9,514 for 8,534**, and fewer at 2 and 3 (4,721 for 5,137, 2,966 for 3,041): of cape, shield, armour and hands together they come to the budget of 8,000 for a level, above which everything is cut coarser by a step, and now it takes one step less. So near that edge a small change moves the whole figure; that is as it was.
+What that costs to draw on a handheld cannot be measured here. For whoever has one, with the numbers of `view`: the Knight at level 1 as they are (9,514 triangles) beside the same person without the gauntlets' cuff and hands bare (9,368), without cape and shield (7,785), and the woman of sheet 02 (6,789), forty of each. If the first is dearer than the third by more than its triangles are, the budget is worth being held more tightly.
 
 A test holds it (the farthest corner of a hand is of a plate, and of the fingers' surface less than 0.3 is glove); without the mend it fails, the leather 1 cm further out than any plate.
 Seen in Vulkan, at levels 0 to 3, at rest and with bent fingers. C++ and Node are the same (`facets`, `parts`, `chance`, `people`: 1,588 lines).
@@ -687,6 +688,10 @@ measured it on a graphics card or on a handheld.**
 At `medium` today's look does not get level 0 however near somebody is, for the size of its picture; this one does.
 
 ## Today's looks
+
+**On 685fa81** (long hair, dark cloth, plated hands): props, animals, people, people by chance and parts give the same as `main` at d1c2733, run with the same Node, 2,107 lines and none differs. C++ and Node are the same in every area of `npm run native` but `deep`, which was not run: all others on 68b133a, and `facets`, `parts`, `chance`, `people` again on 685fa81. The whole suite passes (65 files, 1,171 tests) and the type checker is clean.
+
+Before that:
 
 They are the same as at the commit this branch started from. The fingerprints of props, animals, people by chance and parts,
 and the digest of whole figures, have been compared and not one line differs (3,087 lines). The C++ library was compared with Node area by area
