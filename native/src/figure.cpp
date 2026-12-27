@@ -274,9 +274,8 @@ Bearing& Figure::bearing() {
 }
 
 void Figure::express(const Opt<FaceName>& face, const ExpressOptions& opts) {
-  Expression& e = expression();
-  e.face = face;
-  e.amount = opts.amount;
+  if (face) expression().wear({{*face, opts.amount}}, opts.over);
+  else expression().wear({}, opts.over);
   if (!opts.body) return;
   bearing().follow = *opts.body != 0;
   bearing().much = *opts.body;

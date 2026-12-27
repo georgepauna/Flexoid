@@ -27,6 +27,12 @@ class Watcher {
 
   explicit Watcher(Figure& f) : f(f) {}
 
+  /**
+   * Looks somewhere else, or nowhere (none), over so many seconds: the eyes at once (`expression().lookAt(point, false, true)`), the head and the
+   * neck a moment later, the chest last, and all of them there at the end of it. A point that only moves a little is the same look, so
+   * it can be said every frame.
+   */
+  void turn(const Opt<Vec3>& to, double over);
   /** After `flexoid.update(dt)`, every frame. */
   void update(double dt);
   /** Gives the head and the chest back to the clip at once. */
@@ -37,6 +43,10 @@ class Watcher {
   /** The way the clip has the head, in the figure's own frame. */
   Opt<Quat> kept;
   bool lost = false;
+  /** A look that is on its way, in the time it was given: from where the head and the chest were. */
+  struct Way { double t, over, yaw, down, chest; };
+  Opt<Way> way;
+  double neck = 0;
 };
 
 }  // namespace fx::world

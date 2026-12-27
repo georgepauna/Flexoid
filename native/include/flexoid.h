@@ -594,6 +594,12 @@ struct Gesturing {
   std::vector<std::string> prefer;
 };
 
+/** A face to wear, and how much of it, 0 to 1 (`Figure::wear`). */
+struct Worn {
+  std::string face;
+  double amount = 1;
+};
+
 /** How it is to go about on foot (`Figure::go`). */
 struct Going {
   /** The clip it stands in where it does not go: "Idle", unless given. */
@@ -757,8 +763,13 @@ class Figure {
 
   /** Wear an expression whatever plays, so much of it (0 to 1), and with the body too if `body`. */
   Answer<bool> express(const std::string& face, double amount = 1, bool body = false) const;
-  /** Wear what the clip asks for again. */
-  Answer<bool> atEase() const;
+  /**
+   * Wear one face or several at once, each with its amount, and take so many seconds to get there: `wear({{"grief", 0.8}, {"angry", 0.3}}, 4)`
+   * comes over four seconds, evenly from the face there is, and the same however long a frame is. Said once. The body stays as `express` left it.
+   */
+  Answer<bool> wear(const std::vector<Worn>& faces, double seconds = 0) const;
+  /** Wear what the clip asks for again: soon, or in so many seconds. */
+  Answer<bool> atEase(double seconds = 0) const;
   /** Say something: the mouth works at it, for so many seconds, or as long as it takes. How long that is. */
   Answer<double> say(const std::string& text, const std::optional<double>& seconds = {}) const;
   /** Speak without words, for as long as this is on. */
@@ -775,9 +786,11 @@ class Figure {
    * to either side of the chest, 40 up and 46 down, and is there in 0.16 s; what comes to be behind is let go of. `chest`, 0 to 1:
    * how much the chest helps with what is more than 30 degrees to a side (not while it aims, which has the trunk). The eyes
    * go to the point too, unless `lookAt` has sent them elsewhere. One that lies turns its head on the ground.
+   * `seconds`: a look that takes its time. The eyes are there first, the head and the neck come after them and the chest last, and all are
+   * there when it is over. Another point more than 30 cm off is another look, and one that moves less is still the same, so this may be said every frame.
    */
-  Answer<bool> watch(const std::array<double, 3>& at, double chest = 0) const;
-  Answer<bool> watchOff() const;
+  Answer<bool> watch(const std::array<double, 3>& at, double chest = 0, double seconds = 0) const;
+  Answer<bool> watchOff(double seconds = 0) const;
   /**
    * Aim, by degrees to the left of where it faces and up from the level, or at a point. What of the body goes there the clip says that
    * has it (`ClipOf::aims`): the barrel of a gun or a crossbow, the arm a spell or a stone leaves, both hands on a bow, the

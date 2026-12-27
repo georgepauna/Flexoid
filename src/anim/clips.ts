@@ -46,6 +46,7 @@ import { BABY_BORNE, HEARTH_CLIPS, HEARTH_MARKS, HEARTH_PARTS, HEARTH_PLACES } f
 import { TOSSED, WORKED, WORKED_CLIPS, WORKED_MARKS, WORKED_PARTS, WORKED_PLACES } from './worked';
 import { AFIELD, AFIELD_MARKS } from './afield';
 import { BORNE_CLIPS } from './borne';
+import { LAID, QUIET_CLIPS, TAKEN } from './quiet';
 import { COMPANY_CLIPS, COMPANY_MARKS, COMPANY_PARTS, COMPANY_PLACES } from './company';
 import { SOLDIER, SOLDIER_MARKS } from './soldier';
 import { DOWNED, DOWNED_MARKS } from './downed';
@@ -355,7 +356,7 @@ const BASICS: Record<string, ClipDef> = {
   },
 };
 
-const DEFS: Record<string, ClipDef> = { ...BASICS, ...GAITS, ...AFOOT, ...FACING, ...STORY, ...MOVES, ...SOCIAL, ...CHORES, ...COMBAT, ...WEAPONS, ...STRIKES, ...AHEAD, ...SKIRMISH, ...DODGES, ...HURT, ...FALLEN, ...YIELDING, ...STARVED, ...PARTS, ...SPELLS, ...WEAKNESS, ...STANDARDS, ...GATHERING, ...HANDLE, ...POCKETS, ...VIEW, ...SOLDIER, ...DOWNED, ...ROPED, ...WORKED_CLIPS, ...AFIELD, ...COMPANY_CLIPS, ...BORNE_CLIPS, ...HEARTH_CLIPS, ...TRADE_CLIPS, ...RITE_CLIPS, ...ARTS_CLIPS, ...ALOFT_CLIPS, ...GREETING_CLIPS, ...PASTIME_CLIPS };
+const DEFS: Record<string, ClipDef> = { ...BASICS, ...GAITS, ...AFOOT, ...FACING, ...STORY, ...MOVES, ...SOCIAL, ...CHORES, ...COMBAT, ...WEAPONS, ...STRIKES, ...AHEAD, ...SKIRMISH, ...DODGES, ...HURT, ...FALLEN, ...YIELDING, ...STARVED, ...PARTS, ...SPELLS, ...WEAKNESS, ...STANDARDS, ...GATHERING, ...HANDLE, ...POCKETS, ...VIEW, ...SOLDIER, ...DOWNED, ...ROPED, ...WORKED_CLIPS, ...AFIELD, ...COMPANY_CLIPS, ...BORNE_CLIPS, ...QUIET_CLIPS, ...HEARTH_CLIPS, ...TRADE_CLIPS, ...RITE_CLIPS, ...ARTS_CLIPS, ...ALOFT_CLIPS, ...GREETING_CLIPS, ...PASTIME_CLIPS };
 
 export type ClipName =
   | 'TPose' | 'Idle' | 'Sit' | 'Crouch' | 'Kneel' | 'KneelBoth' | 'Squat' | 'SitKnees' | 'SitFloorCross' | 'Faint' | 'Hide' | 'Wake' | 'SearchBody' | 'Cuff' | 'Cuffed' | 'Drag' | 'Dragged' | 'TieBoot' | 'KickBall' | 'Wash' | 'Sleep' | 'Lie' | 'SitGround' | 'Lean' | 'ArmsCrossed' | 'HandsOnHips' | 'Wait' | 'CheckWatch' | 'Stretch' | 'Meditate' | 'Stand' | 'StandEasy' | 'HandsClasped' | 'AtEase' | 'Captive' | 'SitDown' | 'StandUp'
@@ -366,6 +367,7 @@ export type ClipName =
   | 'ClimbRope' | 'Rappel' | 'ZipLine' | 'Parachute' | 'Ski' | 'Skate' | 'Dive' | 'RidePillion' | 'Mount' | 'Dismount' | 'DriveCart'
   | 'Waltz' | 'WaltzFollow' | 'RingDance' | 'FolkDance' | 'Auction' | 'MimeWall' | 'Fold' | 'Shear' | 'Dress' | 'CarryBody' | 'CarriedBody'
   | 'SitLap' | 'OnArm' | 'HoldChild' | 'InArms' | 'BearInArms' | 'BorneByTwo' | 'BearShoulders' | 'LeanOn' | 'PropUp' | 'BearLegs' | 'BearPole'
+  | 'StandGrave' | 'SitCold' | 'LieSick' | 'LastBreath' | 'SitBedside' | 'LowerRope' | 'PileStone' | 'TakeSlow' | 'EatHungry' | 'WalkLaden' | 'PlayGround'
   | 'Iron' | 'Spin' | 'Knit' | 'Comb' | 'Shave' | 'RingBell' | 'Cradle' | 'Stamp' | 'PaintPicture' | 'SipTea' | 'GrindQuern' | 'WashClothes' | 'Dust'
   | 'Churn' | 'Plough' | 'Winnow' | 'Bore' | 'Plane' | 'File' | 'Weave' | 'ThrowPot' | 'Pan' | 'SetTrap' | 'Atlatl' | 'Falcon' | 'Pole' | 'Steer'
   | 'Couch' | 'ShoulderFire' | 'SwingCenser' | 'CastLots' | 'Shake' | 'HoldRegalia'
@@ -529,6 +531,11 @@ const HELD: Partial<Record<ClipName, ClipInfo['hands']>> = {
   Reap: { R: of('sickle', handle('sickle, its blade out past the thumb and hooked round the stalks')), L: fixed('the stalks, a bunch of them gathered in the fist at the height of the knee') },
   Paint: { R: of('wallbrush', handle('wall brush, its hairs out past the thumb: down into the can, then flat on a wall half a metre ahead'), 'paintroller', 'squeegee'), L: { ...of('paintcan', handle('paint can, by its bail: it hangs from the fist before the left hip')), hangs: true } },
   Sow: { L: { ...of('seedbag', handle('seed bag, by its strap: it hangs from the fist before the left hip')), hangs: true }, R: fixed('the seed: a handful out of the bag, flung wide') },
+  LowerRope: { R: fixed('a rope that goes out ahead and down (from 93 cm up and 20 cm ahead, at the belly, to 72 cm up and 47 cm ahead), let out hand over hand 17 cm a second'), L: fixed('the rope, half a round after the other hand') },
+  PileStone: { R: { ...of('stone', item('a stone as big as a fist or two, taken up from the ground at the right and laid on the mound', LAID.on, 3.8)), also: ['brick'] }, L: second('the stone, as it is laid down') },
+  TakeSlow: { R: { ...of('loaf', item('what is held out, taken from under: 44 cm ahead of the breast', TAKEN.on)), also: ['apple', 'bowl', 'waterskin'] }, L: second('it too, from the breast on') },
+  EatHungry: { R: { ...of('loaf', item('bread, in both hands')), mouth: true, also: ['apple'] }, L: second('the bread') },
+  WalkLaden: both(fixed('the straps of the load on the back, at the breast')),
   Haul: { R: fixed('a rope that runs down from ahead and above (through 1.2 m up, 0.38 m ahead) to the belly: taken hand over hand'), L: fixed('the rope, half a round after the other hand') },
   Plant: { L: fixed('a seedling, by its stem: brought from a tray at the left and held upright in its hole, 0.4 m ahead'), R: { ...fixed('the earth, drawn in round the stem and pressed down; or a small tool that does it'), also: ['dibber', 'handfork', 'trowel'] } },
   Weld: { R: of('weldtorch', handle('welding torch, by its grip: the nozzle turned down to a seam on a bench, 0.9 m up and 0.44 m ahead'), 'plasmacutter', 'solderingiron', 'anglegrinder'), L: fixed('the work on the bench, held flat') },
@@ -861,6 +868,7 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   StrafeRight: [stepR(0), stepL(0.4)],
   TurnLeft: [stepL(0.38), stepR(0.72)],
   TurnRight: [stepR(0.38), stepL(0.72)],
+  WalkLaden: [stepL(0), stepR(0.65)],
   Limp: [stepL(0), stepR(0.81)],
   Shamble: [stepL(0)], // the other foot is dragged
   Jump: [leap(0.7), land(1.16)],
@@ -921,6 +929,8 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   ShowPapers: [reach(0.7)], // it is up where it can be read, until 2.3
   PickFruit: [reach(1.3)],
   Take: [reach(0.5)],
+  TakeSlow: [reach(TAKEN.on)],
+  PileStone: [reach(LAID.on), release(3.8)],
   Throw: [stepL(0.57), launch(0.58), stepL(1.2)],
   Bat: [stepL(1.18), strike(1.36)], // the front foot down, and the bat through the ball
   RollDice: [launch(1.12)],
@@ -1034,6 +1044,8 @@ const SEATS: Partial<Record<ClipName, SeatInfo>> = {
   Sit: { on: 'chair', thing: 'chair, bench, crate or low wall, with a back or without' },
   Drive: { on: 'chair', thing: 'driving seat, with an upright wheel before the chest and a pedal under the right foot', wheel: true },
   SitGround: { on: 'ground', thing: 'the floor, both hands on it behind the hips' },
+  SitCold: { on: 'ground', thing: 'the bare ground, the knees drawn up and the arms folded on them' },
+  SitBedside: { on: 'chair', thing: 'the edge of a bed, somebody in it with their head to the left: a hand on it behind the hips' },
   SitFloorCross: { on: 'ground', thing: 'the floor, the shins crossed before the seat' },
   Write: { on: 'chair', thing: 'chair at a desk or a table whose top is just under the hands, the paper under the right one', desk: [-0.03, 0.74, 0.36] },
   Knit: { on: 'chair', thing: 'chair, bench or doorstep' },
@@ -1076,7 +1088,7 @@ const GESTURES: [ClipName, GesturePart][] = [
   ...over('upper', 'Spyglass', 'ReadGauge', 'Swig', 'Examine', 'Binoculars', 'ReadCompass'),
   // and with the arm that goes into a pocket or a bag; what was taken out is held up in one hand as the walk goes on
   ...over('upper', 'PocketTake', 'PocketPut', 'BackPocketTake', 'BackPocketPut', 'BreastPocketTake', 'BreastPocketPut', 'CoatPocketTake', 'CoatPocketPut', 'PouchTake', 'PouchPut', 'BagTake', 'BagPut', 'PackTake', 'PackPut'),
-  ...over('both', 'Cradle', 'SipTea', 'CarryArms', 'Talk', 'TalkLow', 'TalkClasped', 'Listen', 'Argue', 'Shrug', 'Clap', 'Phone', 'Cheer', 'Think', 'Angry', 'Yawn', 'Taunt', 'Flex', 'Scared', 'Cry', 'Eat', 'Read', 'Throw', 'Catch', 'Guard', 'Block', 'AimPistol', 'FirePistol', 'TakeNotes', 'GlovesOff'),
+  ...over('both', 'EatHungry', 'Cradle', 'SipTea', 'CarryArms', 'Talk', 'TalkLow', 'TalkClasped', 'Listen', 'Argue', 'Shrug', 'Clap', 'Phone', 'Cheer', 'Think', 'Angry', 'Yawn', 'Taunt', 'Flex', 'Scared', 'Cry', 'Eat', 'Read', 'Throw', 'Catch', 'Guard', 'Block', 'AimPistol', 'FirePistol', 'TakeNotes', 'GlovesOff'),
   ...over('head', 'Nod', 'ShakeHead'),
 ];
 for (const [name, part] of GESTURES) DEFS[name].gesture = part;

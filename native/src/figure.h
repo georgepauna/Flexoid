@@ -67,6 +67,8 @@ struct ExpressOptions {
   double amount = 1;
   /** Whether the body goes with it: 1, or more or less of it, 0 for not at all; left out, it stays as it was told last. */
   Opt<double> body = {};
+  /** The seconds the face takes to come (`Expression::wear`, which also wears two at once). */
+  double over = 0;
 };
 
 using ActionPtr = std::shared_ptr<AnimationAction>;

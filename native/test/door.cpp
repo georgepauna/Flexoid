@@ -388,6 +388,8 @@ int main(int argc, char** argv) {
     const auto now = f.pose();
     if (!now->things.empty()) said(f.take(now->things[0].id)), step(10), said(f.putBack("R", now->things[0].id));
     said(f.play("Run", run)), step(20), said(f.time());
+    said(f.wear({{"grief", 0.8}, {"angry", 0.3}}, 1)), step(20), said(f.wear({{"smile"}}, 0.5)), step(10), said(f.atEase(0.8)), step(30);
+    said(f.wear({{"grief"}, {"nohow"}})), said(f.wear({{"grief", 2}})), said(f.wear({{"grief"}}, -1)), said(f.atEase(-1));
     said(f.take("nowhere")), said(f.play("Nothing")), said(f.express("nohow"));
     // a blow whose speed is changed at its mark, one that waits, and gestures that do both
     whether(f.pace(2)), whether(f.pause()), whether(f.resume()), whether(f.paceGesture(2));
@@ -424,6 +426,8 @@ int main(int argc, char** argv) {
     said(f.aim(10, 35)), said(f.play("Cast")), step(30), said(f.play("Walk")), said(f.gesture("AimCrossbow")), step(20), said(f.aimAt({-0.4, 0.2, 2})), step(20), said(f.aimShort()), said(f.watchOff()), said(f.aimOff()), step(20);
     said(f.letGo()), said(f.reach("R", {-0.3, 1.1, 0.35})), said(f.reach("L", {0.3, 1.3, 0.3}, 0.5)), step(10), whether(f.pause()), step(10), said(f.reachOff("R")), step(10), whether(f.resume()), said(f.reachOff("L")), step(10);
     const double none = std::nan("");
+    said(f.watch({1.5, 1.5, 0.9}, 0.5, 1)), step(12), said(f.watch({1.5, 1.45, 0.95}, 0.5, 1)), step(50), said(f.watch({-1, 1.2, 1}, 0, 0.6)), step(30), said(f.watchOff(0.7)), step(50);
+    said(f.watch({0, 1, 1}, 0, -1)), said(f.watchOff(-1));
     said(f.watch({0, none, 1})), said(f.watch({0, 1, 1}, 2)), said(f.aim(none, 0)), said(f.reach("R", {0, 1, 1}, -1)), said(f.place({0, 0, 0}, none));
     // at benches: those it was baked for and others, one that is out of reach, what cannot be told, and as it was drawn again
     const auto at = [&](const char* clip, const Workplace& place) {

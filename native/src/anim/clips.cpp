@@ -13,6 +13,7 @@
 #include "chores.h"
 #include "combat.h"
 #include "borne.h"
+#include "quiet.h"
 #include "company.h"
 #include "downed.h"
 #include "face.h"
@@ -441,6 +442,11 @@ Named<HandUses> held() {
     {"Reap", {.L = fixed("the stalks, a bunch of them gathered in the fist at the height of the knee"), .R = of("sickle", handle("sickle, its blade out past the thumb and hooked round the stalks"))}},
     {"Paint", {.L = hung(of("paintcan", handle("paint can, by its bail: it hangs from the fist before the left hip"))), .R = of("wallbrush", handle("wall brush, its hairs out past the thumb: down into the can, then flat on a wall half a metre ahead"), {"paintroller", "squeegee"})}},
     {"Sow", {.L = hung(of("seedbag", handle("seed bag, by its strap: it hangs from the fist before the left hip"))), .R = fixed("the seed: a handful out of the bag, flung wide")}},
+    {"LowerRope", {.L = fixed("the rope, half a round after the other hand"), .R = fixed("a rope that goes out ahead and down (from 93 cm up and 20 cm ahead, at the belly, to 72 cm up and 47 cm ahead), let out hand over hand 17 cm a second")}},
+    {"PileStone", {.L = second("the stone, as it is laid down"), .R = of("stone", item("a stone as big as a fist or two, taken up from the ground at the right and laid on the mound", LAID.on, 3.8), {"brick"})}},
+    {"TakeSlow", {.L = second("it too, from the breast on"), .R = of("loaf", item("what is held out, taken from under: 44 cm ahead of the breast", TAKEN.on), {"apple", "bowl", "waterskin"})}},
+    {"EatHungry", {.L = second("the bread"), .R = of("loaf", drunk(item("bread, in both hands")), {"apple"})}},
+    {"WalkLaden", bothHave(fixed("the straps of the load on the back, at the breast"))},
     {"Haul", {.L = fixed("the rope, half a round after the other hand"), .R = fixed("a rope that runs down from ahead and above (through 1.2 m up, 0.38 m ahead) to the belly: taken hand over hand")}},
     {"Plant", {.L = fixed("a seedling, by its stem: brought from a tray at the left and held upright in its hole, 0.4 m ahead"), .R = also(fixed("the earth, drawn in round the stem and pressed down; or a small tool that does it"), {"dibber", "handfork", "trowel"})}},
     {"Weld", {.L = fixed("the work on the bench, held flat"), .R = of("weldtorch", handle("welding torch, by its grip: the nozzle turned down to a seam on a bench, 0.9 m up and 0.44 m ahead"), {"plasmacutter", "solderingiron", "anglegrinder"})}},
@@ -756,6 +762,7 @@ Named<List<List<ClipMark>>> marked() {
     {"StrafeRight", {stepR(0), stepL(0.4)}},
     {"TurnLeft", {stepL(0.38), stepR(0.72)}},
     {"TurnRight", {stepR(0.38), stepL(0.72)}},
+    {"WalkLaden", {stepL(0), stepR(0.65)}},
     {"Limp", {stepL(0), stepR(0.81)}},
     {"Shamble", {stepL(0)}},  // the other foot is dragged
     {"Jump", {leap(0.7), land(1.16)}},
@@ -815,6 +822,8 @@ Named<List<List<ClipMark>>> marked() {
     {"ShowPapers", {reach(0.7)}},  // it is up where it can be read, until 2.3
     {"PickFruit", {reach(1.3)}},
     {"Take", {reach(0.5)}},
+    {"TakeSlow", {reach(TAKEN.on)}},
+    {"PileStone", {reach(LAID.on), release(3.8)}},
     {"Throw", {stepL(0.57), launch(0.58), stepL(1.2)}},
     {"Bat", {stepL(1.18), strike(1.36)}},  // the front foot down, and the bat through the ball
     {"RollDice", {launch(1.12)}},
@@ -926,6 +935,8 @@ Named<List<List<ClipMark>>> marked() {
 const Named<SeatInfo> SEATS = {
   {"Sit", {.on = "chair", .thing = "chair, bench, crate or low wall, with a back or without"}},
   {"Drive", {.on = "chair", .thing = "driving seat, with an upright wheel before the chest and a pedal under the right foot", .wheel = true}},
+  {"SitCold", {.on = "ground", .thing = "the bare ground, the knees drawn up and the arms folded on them"}},
+  {"SitBedside", {.on = "chair", .thing = "the edge of a bed, somebody in it with their head to the left: a hand on it behind the hips"}},
   {"SitGround", {.on = "ground", .thing = "the floor, both hands on it behind the hips"}},
   {"SitFloorCross", {.on = "ground", .thing = "the floor, the shins crossed before the seat"}},
   {"Write", {.on = "chair", .thing = "chair at a desk or a table whose top is just under the hands, the paper under the right one", .desk = V3{-0.03, 0.74, 0.36}}},
@@ -967,7 +978,7 @@ const std::pair<const char*, List<const char*>> GESTURES[] = {
   {"upper", {"Spyglass", "ReadGauge", "Swig", "Examine", "Binoculars", "ReadCompass"}},
   // and with the arm that goes into a pocket or a bag; what was taken out is held up in one hand as the walk goes on
   {"upper", {"PocketTake", "PocketPut", "BackPocketTake", "BackPocketPut", "BreastPocketTake", "BreastPocketPut", "CoatPocketTake", "CoatPocketPut", "PouchTake", "PouchPut", "BagTake", "BagPut", "PackTake", "PackPut"}},
-  {"both", {"Cradle", "SipTea", "CarryArms", "Talk", "TalkLow", "TalkClasped", "Listen", "Argue", "Shrug", "Clap", "Phone", "Cheer", "Think", "Angry", "Yawn", "Taunt", "Flex", "Scared", "Cry", "Eat", "Read", "Throw", "Catch", "Guard", "Block", "AimPistol", "FirePistol", "TakeNotes", "GlovesOff"}},
+  {"both", {"EatHungry", "Cradle", "SipTea", "CarryArms", "Talk", "TalkLow", "TalkClasped", "Listen", "Argue", "Shrug", "Clap", "Phone", "Cheer", "Think", "Angry", "Yawn", "Taunt", "Flex", "Scared", "Cry", "Eat", "Read", "Throw", "Catch", "Guard", "Block", "AimPistol", "FirePistol", "TakeNotes", "GlovesOff"}},
   {"head", {"Nod", "ShakeHead"}},
 };
 
@@ -1065,7 +1076,7 @@ Named<ClipDef> filed() {
   all.take({{"Wave", wave()}, {"Dance", dance()}, {"Sit", sit()}, {"Attack", attack()}});
   all["Cheer"] = cheer();
   all["Bow"] = bow();
-  for (const auto table : {GAITS, AFOOT, FACING, STORY, MOVES, SOCIAL, CHORES, COMBAT, WEAPONS, STRIKES, AHEAD, SKIRMISH, DODGES, HURT, FALLEN, YIELDING, STARVED, PARTS, SPELLS, WEAKNESS, STANDARDS, GATHERING, HANDLE, POCKETS, VIEW, SOLDIER, DOWNED, ROPED, WORKED_CLIPS, AFIELD, COMPANY_CLIPS, BORNE_CLIPS, HEARTH_CLIPS, TRADE_CLIPS, RITE_CLIPS, ARTS_CLIPS, ALOFT_CLIPS, GREETING_CLIPS, PASTIME_CLIPS}) all.take(table());
+  for (const auto table : {GAITS, AFOOT, FACING, STORY, MOVES, SOCIAL, CHORES, COMBAT, WEAPONS, STRIKES, AHEAD, SKIRMISH, DODGES, HURT, FALLEN, YIELDING, STARVED, PARTS, SPELLS, WEAKNESS, STANDARDS, GATHERING, HANDLE, POCKETS, VIEW, SOLDIER, DOWNED, ROPED, WORKED_CLIPS, AFIELD, COMPANY_CLIPS, BORNE_CLIPS, QUIET_CLIPS, HEARTH_CLIPS, TRADE_CLIPS, RITE_CLIPS, ARTS_CLIPS, ALOFT_CLIPS, GREETING_CLIPS, PASTIME_CLIPS}) all.take(table());
 
   for (const auto& [name, cut] : CUT_AT()) {
     const ClipDef* part = PARTS().find(name + "Strike");

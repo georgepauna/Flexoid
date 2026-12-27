@@ -492,12 +492,12 @@ export abstract class Figure<Name extends string = string> {
    * Wear an expression whatever plays (`null`: the clip's own again), as `expression.face` does, and say in the same
    * breath whether the body goes with it: `body: true` and it takes up the bearing and the motions of that
    * expression (a bowed head with `ashamed`, a start with `startled`), a number for more or less of them, and
-   * left out the body stays as it was told last.
+   * left out the body stays as it was told last. `over`: the seconds the face takes to come (`expression.wear`, which
+   * also wears two at once).
    */
-  express(face: FaceName | null, opts: { amount?: number; body?: boolean | number } = {}): void {
+  express(face: FaceName | null, opts: { amount?: number; body?: boolean | number; over?: number } = {}): void {
     const e = this.expression;
-    e.face = face;
-    e.amount = opts.amount ?? 1;
+    e.wear(face ? [{ face, amount: opts.amount }] : [], opts.over);
     if (opts.body === undefined) return;
     this.bearing.follow = !!opts.body;
     this.bearing.much = typeof opts.body === 'number' ? opts.body : 1;

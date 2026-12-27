@@ -190,16 +190,24 @@ void turnChest(const Legged& f, const Framed& root, double yaw, double aside, bo
   madeOf(chest, was);
 }
 
-void turnHead(const Legged& f, const Framed& root, double yaw, double down) {
-  Object3D* head = f.getBone(Head);
-  clipsOwn(head);
-  if (yaw == 0 && down == 0) return forget(head);
+void turnHead(const Legged& f, const Framed& root, double yaw, double down, double share) {
+  Object3D *head = f.getBone(Head), *neck = f.getBone(Neck);
+  clipsOwn(head), clipsOwn(neck);
+  if (yaw == 0 && down == 0) return forget(head), forget(neck);
   const Vec3 up = way(root, 1), right = way(root, 0);
+  Quat tilt = about(up, yaw).multiply(about(right, down));
+  if (share > 0) {
+    Quat part = about(up, share * yaw).multiply(about(right, share * down));
+    const Quat was = neck->quaternion;
+    neck->parent->updateWorldMatrix(true, false);
+    turnBone(neck, part);
+    madeOf(neck, was);
+    tilt.multiply(part.invert());
+  }
   const Quat was = head->quaternion;
-  const Quat tilt = about(up, yaw).multiply(about(right, down));
   head->parent->updateWorldMatrix(true, false);
   turnBone(head, tilt);
-  within(f.getBone(Neck), head, anim::clampNeck);
+  within(neck, head, anim::clampNeck);
   madeOf(head, was);
 }
 

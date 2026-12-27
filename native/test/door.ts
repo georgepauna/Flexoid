@@ -206,6 +206,8 @@ else if (two) {
     say(said(() => f.atEase())), say(said(() => f.lookAway())), say(said(() => f.letGo())), say(said(() => f.talk(true)));
     for (const t of f.pose().things.slice(0, 1)) say(said(() => f.take(t.id))), step(10), say(said(() => f.putBack('R', t.id)));
     say(said(() => f.play('Run', { speed: 1.2, at: 0.1 }))), step(20), say(said(() => f.time()));
+    say(said(() => f.wear([{ face: 'grief', amount: 0.8 }, { face: 'angry', amount: 0.3 }], 1))), step(20), say(said(() => f.wear([{ face: 'smile' }], 0.5))), step(10), say(said(() => f.atEase(0.8))), step(30);
+    say(said(() => f.wear([{ face: 'grief' }, { face: 'nohow' }]))), say(said(() => f.wear([{ face: 'grief', amount: 2 }]))), say(said(() => f.wear([{ face: 'grief' }], -1))), say(said(() => f.atEase(-1)));
     say(said(() => f.take('nowhere'))), say(said(() => f.play('Nothing'))), say(said(() => f.express('nohow')));
     // a blow whose speed is changed at its mark, one that waits, and gestures that do both
     say(said(() => f.pace(2))), say(said(() => f.pause())), say(said(() => f.resume())), say(said(() => f.paceGesture(2)));
@@ -235,6 +237,8 @@ else if (two) {
     say(said(() => f.play('Idle'))), say(said(() => f.watch([2, 1.6, 1]))), step(20), say(said(() => f.lookAt([0, 1.5, 3]))), step(10), say(said(() => f.watch([-2, 0.9, 0.6], 1))), step(20), say(said(() => f.lookAway())), step(10);
     say(said(() => f.aim(10, 35))), say(said(() => f.play('Cast'))), step(30), say(said(() => f.play('Walk'))), say(said(() => f.gesture('AimCrossbow'))), step(20), say(said(() => f.aimAt([-0.4, 0.2, 2]))), step(20), say(said(() => f.aimShort())), say(said(() => f.watchOff())), say(said(() => f.aimOff())), step(20);
     say(said(() => f.letGo())), say(said(() => f.reach('R', [-0.3, 1.1, 0.35]))), say(said(() => f.reach('L', [0.3, 1.3, 0.3], 0.5))), step(10), say(said(() => f.pause())), step(10), say(said(() => f.reachOff('R'))), step(10), say(said(() => f.resume())), say(said(() => f.reachOff('L'))), step(10);
+    say(said(() => f.watch([1.5, 1.5, 0.9], 0.5, 1))), step(12), say(said(() => f.watch([1.5, 1.45, 0.95], 0.5, 1))), step(50), say(said(() => f.watch([-1, 1.2, 1], 0, 0.6))), step(30), say(said(() => f.watchOff(0.7))), step(50);
+    say(said(() => f.watch([0, 1, 1], 0, -1))), say(said(() => f.watchOff(-1)));
     say(said(() => f.watch([0, NaN, 1]))), say(said(() => f.watch([0, 1, 1], 2))), say(said(() => f.aim(NaN, 0))), say(said(() => f.reach('R', [0, 1, 1], -1))), say(said(() => f.place([0, 0, 0], NaN)));
     // at benches: those it was baked for and others, one that is out of reach, what cannot be told, and as it was drawn again
     const at = (clip: string, place: Workplace): void => { const x = said(() => ({ at: f.workAt(clip, place) })); say(x.startsWith('refused') ? x : `works ${x}`); };

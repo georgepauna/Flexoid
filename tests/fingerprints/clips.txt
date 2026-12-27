@@ -1,4 +1,4 @@
-# clips: made by scripts/dev/fingerprints.ts of src 8000439dd19e and changes not committed, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
+# clips: made by scripts/dev/fingerprints.ts of src 844b53cb7f3b and changes not committed, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
 usual TPose tracks:b383a444c320 keys:e3a35de58356 times:37002d00fdd6 values:00ff88a2608e
 usual Idle tracks:b383a444c320 keys:dedb5f707e64 times:98eaffe3df66 values:38837b0c76a2
 usual Jump tracks:b383a444c320 keys:4482a7bc9359 times:d0559d51f819 values:b52929fa612f
@@ -656,6 +656,17 @@ usual LeanOn tracks:b383a444c320 keys:a9706e236099 times:b6a90ac6e715 values:9cb
 usual PropUp tracks:b383a444c320 keys:e48a23c82b3b times:4cae96f16b20 values:dd4ff145f5c2
 usual BearLegs tracks:b383a444c320 keys:8541528a9167 times:b9f98350a12b values:3e921f873ee9
 usual BearPole tracks:b383a444c320 keys:bb34573d40f9 times:8259256664bb values:651dbeb76457
+usual StandGrave tracks:b383a444c320 keys:e41b20f55b58 times:6d3d19d4df92 values:4b3c84ef7853
+usual SitCold tracks:b383a444c320 keys:6a7a52fceb80 times:48933323127b values:ab00bdc8fcfc
+usual LieSick tracks:b383a444c320 keys:9d42f1296699 times:bcd9ab7b022b values:208924494c34
+usual LastBreath tracks:b383a444c320 keys:211fdbda67d5 times:d1e2916c0e00 values:2c4c21903744
+usual SitBedside tracks:b383a444c320 keys:c2878701b44c times:e3c7d2f2b883 values:652d47dac61b
+usual LowerRope tracks:b383a444c320 keys:af3b1710d491 times:68b569bca5cb values:81c64c308b8e
+usual PileStone tracks:b383a444c320 keys:a69f7ed38381 times:f628a59ca1fe values:ba1b831a2c06
+usual TakeSlow tracks:b383a444c320 keys:f96a7f06d451 times:2e8de58bdb6b values:8871c88704f2
+usual EatHungry tracks:b383a444c320 keys:969168160899 times:08a25f6f9c28 values:bf74edb4df97
+usual WalkLaden tracks:b383a444c320 keys:86f97953950d times:52519a72ce4b values:9a146aa26d77
+usual PlayGround tracks:b383a444c320 keys:a9950c939f6a times:69b13dd11b48 values:77d79ce0eb18
 usual Iron tracks:c9212fdb82b0 keys:e00c605de1ae times:a2413abc6cb9 values:3adeba63ec5a
 usual Spin tracks:df198b429a20 keys:caecd9711b2a times:8458c0fdcfff values:e44471e106f0
 usual Knit tracks:071142e4562f keys:e26018ffbf1b times:def7f7adf825 values:55a8e7039f42
@@ -1385,6 +1396,17 @@ child LeanOn tracks:b383a444c320 keys:e3308ddacc06 times:b4540e15e9e3 values:526
 child PropUp tracks:b383a444c320 keys:1c7590cc1e0d times:be819ca6746e values:c488ecdbe0fb
 child BearLegs tracks:b383a444c320 keys:a07f47cd81a4 times:83503e1e9a86 values:03a9d14ed524
 child BearPole tracks:b383a444c320 keys:6b75786f6558 times:862b7702e3f5 values:237a97e5b185
+child StandGrave tracks:b383a444c320 keys:dcdac0479f39 times:9bdb89c5407c values:9a6e2e00ce07
+child SitCold tracks:b383a444c320 keys:cca40ec3a73a times:e9bcddb096c5 values:d07527e47593
+child LieSick tracks:b383a444c320 keys:cdc7287d4920 times:9ae8e682faef values:f804d28497e0
+child LastBreath tracks:b383a444c320 keys:2b745590aa57 times:96c15de9000a values:26902df321e9
+child SitBedside tracks:b383a444c320 keys:cb32d199feb3 times:f36e90637853 values:460ae895b1f9
+child LowerRope tracks:b383a444c320 keys:e9d6dee54213 times:c15d764e0b4d values:4387583969ae
+child PileStone tracks:b383a444c320 keys:ba2f482bbf93 times:183b91b9a4a3 values:e6f61bba7d1a
+child TakeSlow tracks:b383a444c320 keys:7d5a3faaafe1 times:a9a01cade8cd values:a57df9602305
+child EatHungry tracks:b383a444c320 keys:059565712928 times:be5ebaa11de8 values:594d92a774c0
+child WalkLaden tracks:b383a444c320 keys:68299351cd89 times:d66dee166a24 values:943e22d0674d
+child PlayGround tracks:b383a444c320 keys:d82dc33e5481 times:cebfa3e037a1 values:8336d850481a
 child Iron tracks:c9212fdb82b0 keys:2eaaf6aaf482 times:226610a4f54a values:3807695bdf30
 child Spin tracks:df198b429a20 keys:acc9deea0317 times:09d64b527c82 values:9a1c1d1c2155
 child Knit tracks:071142e4562f keys:9fceeae4b4de times:0160d65e19e3 values:2c9f107b4538

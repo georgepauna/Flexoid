@@ -89,9 +89,10 @@ interface Cell {
   /**
    * The moving face, held still: `mouth` and `eyes` 0..1, an expression by name (`as`, and how much of it), where the
    * eyes look (`look`, each -1..1: to the character's left, up), single shapes by hand (`shapes`), the face the
-   * cell's clip asks for at the cell's time (`act`), or a line and how many seconds into it (`say`).
+   * cell's clip asks for at the cell's time (`act`), a line and how many seconds into it (`say`), or
+   * faces that come in their own time, so far into it (`wear`).
    */
-  face?: { mouth?: number; eyes?: number; as?: FaceName; amount?: number; side?: 'L' | 'R'; look?: [number, number]; shapes?: Partial<Record<FaceShape, number>>; mood?: FaceName; act?: boolean | number; say?: [string, number] };
+  face?: { mouth?: number; eyes?: number; as?: FaceName; amount?: number; side?: 'L' | 'R'; look?: [number, number]; shapes?: Partial<Record<FaceShape, number>>; mood?: FaceName; act?: boolean | number; say?: [string, number]; wear?: [{ face: FaceName; amount?: number }[], over: number, at: number] };
   /**
    * An expression with the body language that goes with it (`BODY_LANGUAGE`), settled: `express: 'ashamed'`. Or a
    * bearing alone (`bearing: 'slump'`). `side` as the face's.
@@ -111,6 +112,8 @@ interface Cell {
   /** What the clip sends off or strikes with put on a line (`Pointer`), the head turned to a place (`Watcher`), degrees to its left and up; and a hand to a point in the figure's space. */
   point?: [yaw: number, pitch: number];
   watch?: [yaw: number, pitch: number, chest?: number];
+  /** The `watch` as a look that takes its time (`Watcher.turn`), so many seconds, seen so far into it. */
+  turns?: [over: number, at: number];
   reach?: Partial<Record<'L' | 'R', [number, number, number]>>;
   /** With `eyes`: the gun in its hands, worked as the clip works it (`FirstPerson`), seen by the camera that carries the view. `yaw` and `pitch` then say nothing. `thing`: what the clip handles beside it. */
   gun?: PropId;
@@ -490,6 +493,11 @@ for (const [i, cell] of spec.cells.entries()) {
     face.acting = cell.face.act !== undefined && cell.face.act !== false;
     if (cell.face.act !== undefined && cell.face.act !== false && cell.anim) face.act(cell.glb ? (window as any).__gltf.animations[0] : f.getClip(cell.anim), cell.time ?? 0, CLIP_INFO[cell.anim].loop, cell.face.act === true ? 0 : cell.face.act);
     face.settle();
+    if (cell.face.wear) {
+      const [faces, over, at] = cell.face.wear;
+      face.wear(faces, over);
+      for (let t = 0; t < at; t += 1 / 60) face.update(1 / 60);
+    }
     // in the middle of a line: its words, and how far into it
     if (cell.face.say) {
       face.say(cell.face.say[0]);
@@ -604,8 +612,15 @@ for (const [i, cell] of spec.cells.entries()) {
     const w = new Watcher(f), [y, p, chest = 0] = cell.watch, D = Math.PI / 180;
     w.on = f.eyePoint(new THREE.Vector3()).add(new THREE.Vector3(Math.sin(y * D) * Math.cos(p * D), Math.sin(p * D), Math.cos(y * D) * Math.cos(p * D)).multiplyScalar(4));
     w.chest = chest;
-    for (let i = 0; i < 3; i++) w.update(1);
-    f.expression.lookAt(w.on);
+    if (cell.turns) {
+      const to = w.on, [over, at] = cell.turns;
+      (w.on = null), (f.expression.wandering = f.expression.blinking = false);
+      w.turn(to, over), f.expression.lookAt(to, false, true);
+      for (let t = 0; t < at; t += 1 / 60) f.expression.update(1 / 60), w.update(1 / 60);
+    } else {
+      for (let i = 0; i < 3; i++) w.update(1);
+      f.expression.lookAt(w.on);
+    }
   }
   for (const [hand, at] of Object.entries(cell.reach ?? {}) as ['L' | 'R', [number, number, number]][]) reachTo(f, hand, f.object.localToWorld(new THREE.Vector3(...at)), 1, { wrist: true });
   if (cell.lone) {

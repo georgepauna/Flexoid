@@ -1028,8 +1028,23 @@ Answer<bool> Figure::express(const std::string& face, double amount, bool body) 
     who.express(face, {.amount = amount, .body = body ? 1 : 0});
   });
 }
-Answer<bool> Figure::atEase() const {
-  return asked([&] { inside().who->express({}, {.body = 0}); });
+Answer<bool> Figure::wear(const std::vector<Worn>& faces, double seconds) const {
+  return asked([&] {
+    fx::List<fx::Expression::Worn> all;
+    if (!(seconds >= 0)) throw Refused("a face takes 0 seconds or more to come");
+    for (const Worn& w : faces) {
+      if (!fx::includes(fx::FACE_NAMES(), w.face)) throw Refused("there is no expression \"" + w.face + "\"");
+      if (!(w.amount >= 0 && w.amount <= 1)) throw Refused("a face is worn from 0 to 1");
+      all.push_back({w.face, w.amount});
+    }
+    inside().who->expression().wear(all, seconds);
+  });
+}
+Answer<bool> Figure::atEase(double seconds) const {
+  return asked([&] {
+    if (!(seconds >= 0)) throw Refused("a face takes 0 seconds or more to come");
+    inside().who->express({}, {.body = 0, .over = seconds});
+  });
 }
 Answer<double> Figure::say(const std::string& text, const std::optional<double>& seconds) const {
   return asked([&] { return inside().who->expression().say(text, seconds); });
@@ -1052,21 +1067,23 @@ Answer<bool> Figure::lookAway() const {
   });
 }
 
-Answer<bool> Figure::watch(const std::array<double, 3>& at, double chest) const {
+Answer<bool> Figure::watch(const std::array<double, 3>& at, double chest, double seconds) const {
   return asked([&] {
     Inside& in = inside();
     if (!(chest >= 0 && chest <= 1)) throw Refused("the chest helps from 0 to 1");
+    if (!(seconds >= 0)) throw Refused("a look takes 0 seconds or more");
     const fx::Vec3 to = pointOf(at);
     if (!in.eye) in.eye = std::make_unique<fx::world::Watcher>(*in.who);
-    in.eye->on = to, in.eye->chest = chest;
-    if (!in.looks) in.who->expression().lookAt(to);
+    in.eye->turn(to, seconds), in.eye->chest = chest;
+    if (!in.looks) in.who->expression().lookAt(to, false, seconds > 0);
   });
 }
-Answer<bool> Figure::watchOff() const {
+Answer<bool> Figure::watchOff(double seconds) const {
   return asked([&] {
     Inside& in = inside();
+    if (!(seconds >= 0)) throw Refused("a look takes 0 seconds or more");
     if (!in.eye) return;
-    in.eye->on.reset();
+    in.eye->turn({}, seconds);
     if (!in.looks) in.who->expression().lookAt({});
   });
 }

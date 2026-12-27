@@ -308,6 +308,8 @@ An `Aimer` that asks the clip what to turn (`aimWay`): the **barrel** of what li
 
 `watcher.on` is a point in the scene. The head turns about the way the body lies, so somebody on their back looks around too, and what the clip does with the head goes on over it for a moment: a nod stays a nod. The limits are from the chest (85 to a side, 40 up, 46 down); past 128 the thing is behind and let go of until it is back within 110. `chest` lets the chest take half of what is over 30. After a `Planter` and a `Pointer`.
 
+`watcher.turn(point, seconds)` is a look that takes its time, for a picture that is held on a face. The eyes go at once (`expression.lookAt(point, false, true)`: past their reach they wait in the corner), the head follows 0.15 s behind them at the most and gives 0.4 of its way to the neck, the chest starts as much later again, and all of them are there at the end, from standing still to standing still. A point less than 30 cm from the last is the same look, so it can be said every frame; `turn(null, seconds)` goes back to the clip in the same way.
+
 ### Rag doll (`Ragdoll`, `src/world/ragdoll.ts`)
 
 A flexoid that is out is handed to a small physics of its own. Eighteen points sit on the rig's joints (hips, chest,

@@ -495,9 +495,16 @@ double Expression::say(const Str& text, Opt<double> seconds) {
   return len;
 }
 
-void Expression::lookAt(const Opt<Vec3>& point, bool firm) {
+void Expression::wear(const List<Worn>& faces, double over) {
+  face = faces.empty() ? Opt<FaceName>() : Opt<FaceName>(faces[0].face), amount = faces.empty() ? 1 : faces[0].amount;
+  also.clear(), way.reset();
+  for (size_t i = 1; i < faces.size(); i++) also.push_back({faces[i].face, clamp(faces[i].amount, 0, 1)});
+  if (over > 0) way = Way{worn, 0, over};
+}
+
+void Expression::lookAt(const Opt<Vec3>& point, bool firm, bool far) {
   target = point;
-  this->firm = firm;
+  this->firm = firm, this->far = far;
 }
 
 void Expression::act(const ActedClip& clip, double time, bool loop, Opt<double> round) {
@@ -528,14 +535,28 @@ void Expression::update(double dt, bool now) {
   const FaceName name = face ? *face : cue ? cue->face : FaceName("neutral");
   const double much = clamp(face ? amount : cue ? cue->amount.value_or(1) : 1, 0, 1);
   const Mix &ask = EXPRESSIONS().at(name), &rest = EXPRESSIONS().at(mood);
-  const double held = name == "neutral" ? 0 : much;
+  const double own = name == "neutral" ? 0 : much;
+  double held = own;
+  if (face) for (const Worn& a : also) held += a.face == "neutral" ? 0 : a.amount;
+  held = min(1, held);
+  // (one that was given its time goes evenly from the face there was)
+  if (now) way.reset();
+  if (way) way->t += dt;
+  const double k0 = way ? clamp(way->t / way->over, 0, 1) : 1, come = way ? k0 * k0 * k0 * (10 - 15 * k0 + 6 * k0 * k0) : 1;
   const double tau = face || !cue ? 0.08 : cue->ease.value_or(0.08);
   for (int k = 0; k < MIXED; k++) {
     const S from = side == Side::R ? other(mixed(k)) : mixed(k);
-    const double goal = ask[from] * held + rest[from] * (1 - held), was = worn[k];
+    double sum = ask[from] * own;
+    if (face) for (const Worn& a : also) sum += EXPRESSIONS().at(a.face)[from] * a.amount;
+    const double goal = sum + rest[from] * (1 - held), was = way ? way->from[k] : worn[k];
+    if (way) {
+      worn[k] = static_cast<float>(was + (goal - was) * come);
+      continue;
+    }
     // (a face lets go more slowly than it takes hold)
     worn[k] = static_cast<float>(now ? goal : was + (goal - was) * (1 - exp(-dt / (goal > was ? tau : 1.8 * tau + 0.05))));
   }
+  if (way && way->t >= way->over) way.reset();
   const auto worn = [&](S s) { return this->worn[s == S::irisSmall ? HEAD_SHAPE_COUNT : static_cast<int>(s)] + shapes[s]; };
 
   // ---- words: a syllable is one opening of the mouth; a few of them, then the lips rest ----
@@ -607,22 +628,22 @@ void Expression::update(double dt, bool now) {
     const double yaw = atan2(v.x, v.z), pitch = atan2(v.y, hyp(v.x, v.z));
     const double x = yaw / GAZE.side, y = pitch / (pitch > 0 ? GAZE.up : GAZE.down);
     // (a point they cannot reach is let go, and taken up again once it is well within reach)
-    z.lost = max(abs(x), abs(y)) > (z.lost ? 1.15 : 1.6);
+    z.lost = !far && max(abs(x), abs(y)) > (z.lost ? 1.15 : 1.6);
     if (!z.lost) tx = x, ty = y, hold = true;
   }
   const double dart = cue && cue->dart ? *cue->dart : glance ? glance->dart.value_or(1) : 1;
-  const V2* own = !hold && !sent && glance && glance->look ? &*glance->look : nullptr;
+  const V2* aside = !hold && !sent && glance && glance->look ? &*glance->look : nullptr;
   // (eyes that an expression sends off go there as it begins)
   if (z.of != name) {
     z.of = name, z.away = true;
-    if (own) z.wait = max(z.wait, 0.7);
+    if (aside) z.wait = max(z.wait, 0.7);
   }
-  if (own && z.away) tx += (side == Side::R ? -1 : 1) * (*own)[0] * held, ty += (*own)[1] * held;
+  if (aside && z.away) tx += (side == Side::R ? -1 : 1) * (*aside)[0] * held * come, ty += (*aside)[1] * held * come;
   if (wandering && dart > 0) {
     z.wait -= dt * (hold ? 0.6 : 1) * max(0.5, dart);
     if (z.wait <= 0) {
       // and come back now and then to whoever is there
-      if (own) z.away = rand() < glance->hold.value_or(0.75);
+      if (aside) z.away = rand() < glance->hold.value_or(0.75);
       // mostly back to where they were looking, or near it; now and then well aside
       const double r = rand(), far = (hold ? 0.12 : r < 0.4 ? 0 : r < 0.85 ? 0.3 : 0.7) * min(1.5, dart), a = rand() * 2 * PI;
       z.ox = far * cos(a);

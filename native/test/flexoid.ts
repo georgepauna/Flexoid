@@ -940,8 +940,18 @@ export class Figure {
     this.who.express(face as FaceName, { amount, body });
   }
   /** Wear what the clip asks for again. */
-  atEase(): void {
-    this.who.express(null, { body: false });
+  atEase(seconds: number = 0): void {
+    if (!(seconds >= 0)) throw new Error('a face takes 0 seconds or more to come');
+    this.who.express(null, { body: false, over: seconds });
+  }
+  /** Wear one face or several at once, and take so many seconds to get there. */
+  wear(faces: { face: string; amount?: number }[], seconds: number = 0): void {
+    if (!(seconds >= 0)) throw new Error('a face takes 0 seconds or more to come');
+    for (const { face, amount = 1 } of faces) {
+      if (!(FACE_NAMES as string[]).includes(face)) throw new Error(`there is no expression "${face}"`);
+      if (!(amount >= 0 && amount <= 1)) throw new Error('a face is worn from 0 to 1');
+    }
+    this.who.expression.wear(faces as { face: FaceName; amount?: number }[], seconds);
   }
   /** Say something: the mouth works at it, for so many seconds, or as long as it takes. How long that is. */
   say(text: string, seconds?: number): number {
@@ -962,16 +972,18 @@ export class Figure {
     this.who.expression.lookAt(this.eye?.on ?? null);
   }
   /** Turn the head to a point, and the chest with it as much as that is to help; the eyes too, unless they were sent elsewhere. */
-  watch(at: [number, number, number], chest: number = 0): void {
+  watch(at: [number, number, number], chest: number = 0, seconds: number = 0): void {
     if (!(chest >= 0 && chest <= 1)) throw new Error('the chest helps from 0 to 1');
+    if (!(seconds >= 0)) throw new Error('a look takes 0 seconds or more');
     const to = pointOf(at);
     this.eye ??= new Watcher(this.who);
-    (this.eye.on = to), (this.eye.chest = chest);
-    if (!this.looks) this.who.expression.lookAt(to);
+    this.eye.turn(to, seconds), (this.eye.chest = chest);
+    if (!this.looks) this.who.expression.lookAt(to, false, seconds > 0);
   }
-  watchOff(): void {
+  watchOff(seconds: number = 0): void {
+    if (!(seconds >= 0)) throw new Error('a look takes 0 seconds or more');
     if (!this.eye) return;
-    this.eye.on = null;
+    this.eye.turn(null, seconds);
     if (!this.looks) this.who.expression.lookAt(null);
   }
   /** Aim what plays, by degrees to its left and up, or at a point. */

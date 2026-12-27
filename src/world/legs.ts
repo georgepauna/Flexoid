@@ -217,19 +217,28 @@ export function turnChest(f: Legged, root: Framed, yaw: number, aside = 0, over 
   madeOf(chest, chestWas);
 }
 
-/** Turns the head over what the clip has made of it, to look at someone: `yaw` degrees to the body's left, `down` degrees. As `turnChest`. */
-export function turnHead(f: Legged, root: Framed, yaw: number, down = 0): void {
-  const head = f.getBone('Head');
-  clipsOwn(head);
-  if (!yaw && !down) return void forget(head);
+/** Turns the head over what the clip has made of it, to look at someone: `yaw` degrees to the body's left, `down` degrees. As `turnChest`. `share`: how much of that is the neck's, 0 to 1. */
+export function turnHead(f: Legged, root: Framed, yaw: number, down = 0, share = 0): void {
+  const head = f.getBone('Head'), neck = f.getBone('Neck');
+  clipsOwn(head), clipsOwn(neck);
+  if (!yaw && !down) return forget(head), forget(neck);
   const m = root.matrixWorld.elements;
   up.set(m[4], m[5], m[6]).normalize();
   right.set(m[0], m[1], m[2]).normalize();
+  const turned = (k: number) => new Quaternion().setFromAxisAngle(up, (k * yaw * Math.PI) / 180).multiply(q.setFromAxisAngle(right, (k * down * Math.PI) / 180));
+  tilt.copy(turned(1));
+  if (share > 0) {
+    const part = turned(share);
+    chestWas.copy(neck.quaternion);
+    neck.parent!.updateWorldMatrix(true, false);
+    turnBone(neck, part);
+    madeOf(neck, chestWas);
+    tilt.multiply(part.invert());
+  }
   chestWas.copy(head.quaternion);
-  tilt.setFromAxisAngle(up, (yaw * Math.PI) / 180).multiply(q.setFromAxisAngle(right, (down * Math.PI) / 180));
   head.parent!.updateWorldMatrix(true, false);
   turnBone(head, tilt);
-  within(f.getBone('Neck'), head, clampNeck);
+  within(neck, head, clampNeck);
   madeOf(head, chestWas);
 }
 

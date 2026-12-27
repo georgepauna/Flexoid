@@ -92,7 +92,7 @@ const AREAS = [
   [/^src\/(play|cel|ink|paint|hologram|cull|reach|letters|hold|handling|expression|bearing|carry|style|person)\.ts$|^src\/game\/(data|lend|pack)\.ts$|^src\/core\/face\.ts$|^src\/anim\/(pose|limits|gait|fit|manner|reach)\.ts$|^src\/world\/legs\.ts$/, ['play']],
   [/^src\/game\/(?!(props|arms)\.ts)|^src\/worker\.ts$/, ['game', 'export: export', 'limbs: a limb missing: is a game build']],
   // clips, and what is laid over them
-  [/^src\/anim\/(clips|chores|combat|moves|social|story|pose|fit|motion|gait|going|manner|afoot|facing|bodily|living|worked|afield|borne|company|hearth|trades|rites|arts|aloft|greetings|strikes|ahead|skirmish|dodges|hurt|fallen|yielding|starved|parts|spells|weak|standard)\.ts$/, ['style: the style of a character', 'animation', 'limits', 'face: the face a clip asks for', 'cloth: cloth that hangs from the hips, where the thighs are lifted under it', 'carry: things kept on the body: goes into a place on one side']],
+  [/^src\/anim\/(clips|chores|combat|moves|social|story|pose|fit|motion|gait|going|manner|afoot|facing|bodily|living|worked|afield|borne|quiet|company|hearth|trades|rites|arts|aloft|greetings|strikes|ahead|skirmish|dodges|hurt|fallen|yielding|starved|parts|spells|weak|standard)\.ts$/, ['style: the style of a character', 'animation', 'limits', 'face: the face a clip asks for', 'cloth: cloth that hangs from the hips, where the thighs are lifted under it', 'carry: things kept on the body: goes into a place on one side']],
   [/^src\/anim\/aid\.ts$|^scripts\/dev\/aid\.ts$/, ['limbs: a limb missing']],
   [/^src\/anim\/contact\.ts$/, ['animation: somewhere to sit', 'animation: the moments of a clip']],
   [/^src\/anim\/face\.ts$/, ['face']],
@@ -110,6 +110,7 @@ const AREAS = [
   [/^src\/world\/(perform|shots|solids)\.ts$/, ['perform']],
   [/^src\/world\/legs\.ts$/, ['world', 'limits', 'perform: an arm that reaches as an arm does', 'perform: flexoids that act']],
   [/^src\/world\/(plant|contact|climb|carry)\.ts$|^scripts\/dev\/carrybox\.ts$/, ['world', 'limits: what a body bends to: what is laid over a clip']],
+  [/^src\/(anim\/quiet|world\/(look|legs)|expression)\.ts$/, ['quiet']],
   [/^src\/(world\/(borne|load|touch|legs)|anim\/borne)\.ts$|^scripts\/dev\/borne\.ts$/, ['borne']],
   [/^src\/world\/touch\.ts$|^src\/anim\/(fallen|yielding|afoot|afield)\.ts$/, ['touch']],
   [/^src\/world\/room\.ts$/, ['room', 'perform: flexoids that act: two who are sent']],

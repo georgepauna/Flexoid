@@ -77,8 +77,8 @@ inline void leanTrunk(const Legged& f, const Framed& root, double back, double a
  * laid on the chest in this frame already (an `Aimer`), which stays.
  */
 void turnChest(const Legged& f, const Framed& root, double yaw, double aside = 0, bool over = false);
-/** Turns the head over what the clip has made of it, to look at someone: `yaw` degrees to the body's left, `down` degrees. As `turnChest`. */
-void turnHead(const Legged& f, const Framed& root, double yaw, double down = 0);
+/** Turns the head over what the clip has made of it, to look at someone: `yaw` degrees to the body's left, `down` degrees. As `turnChest`. `share`: how much of that is the neck's, 0 to 1. */
+void turnHead(const Legged& f, const Framed& root, double yaw, double down = 0, double share = 0);
 
 /** How a hand is to be where `handTo` sends it: as for `reachTo` (`anim/reach.h`), and what only `handTo` minds. */
 struct HandHow {

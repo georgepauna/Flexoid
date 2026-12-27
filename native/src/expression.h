@@ -182,6 +182,10 @@ class Expression {
   Opt<FaceName> face;
   /** How much of `face`, 0 to 1. */
   double amount = 1;
+  /** A face, and how much of it, 0 to 1. */
+  struct Worn { FaceName face; double amount = 1; };
+  /** Faces worn beside `face`, each with its own amount (`wear`). */
+  List<Worn> also;
   /** A person's own resting face: what shows where nothing else is asked, and under what is asked in part. */
   FaceName mood = "neutral";
   /** Wear what the playing clip asks for (`act`). Off, a clip plays with the face it finds. */
@@ -216,6 +220,12 @@ class Expression {
   /** Blink now. */
   void blink();
   /**
+   * Wear several faces at once, each with its amount (0 to 1: they are added up, so half a grief and half an anger are one face), or none
+   * (the clip's own again), and take so many seconds to get there: grief that comes over four of them, evenly from the face there is
+   * now, however long a frame is. Said once; 0 is the usual quick change.
+   */
+  void wear(const List<Worn>& faces, double over = 0);
+  /**
    * Say a line without a voice: the mouth makes the shape of each sound of the text in turn (open for an a, round for
    * an o, shut for an m, at rest at a comma), over `seconds`, or at an ordinary pace. Gives back how long that takes,
    * for whoever times the scene by it. `say("")` breaks off. It is the mouth alone: an expression stays on the face
@@ -227,9 +237,10 @@ class Expression {
   /**
    * Keep the eyes on a point of the scene (world space), as far as they turn: past that they give up and look ahead.
    * None lets go. The head is the clip's business; this is the eyes alone. Where the playing clip sends the eyes
-   * somewhere itself (down to a pocket, along a line of print) the clip has them, unless `firm`.
+   * somewhere itself (down to a pocket, along a line of print) the clip has them, unless `firm`. `far`: past their reach they
+   * wait in the corner for the head that comes after them (`Watcher::turn`).
    */
-  void lookAt(const Opt<Vec3>& point, bool firm = false);
+  void lookAt(const Opt<Vec3>& point, bool firm = false, bool far = false);
   /**
    * What the playing clip asks of the face at this moment: hand over the clip and the time it is at. `Flexoid.update` does this for the clip it plays.
    * A loop's face may take several rounds of the clip (`FaceTrack.rounds`): they are counted here as the time comes
@@ -258,7 +269,10 @@ class Expression {
   struct { const void* clip = nullptr; double time = 0, round = 0; } playing;
   struct { double x = 0, y = 0, ox = 0, oy = 0, wait = 0.5; bool lost = false, away = true; FaceName of; } gaze;
   Opt<Vec3> target;
-  bool firm = false;
+  bool firm = false, far = false;
+  /** A face that is on its way, in the time it was given. */
+  struct Way { std::array<float, HEAD_SHAPE_COUNT + 1> from; double t, over; };
+  Opt<Way> way;
   Object3D* head = nullptr;
   void show();
 };

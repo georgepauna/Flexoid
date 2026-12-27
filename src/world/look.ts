@@ -19,6 +19,10 @@ const LOST = 128, FOUND = 110;
 const HELPS = { from: 30, share: 0.5, most: 32 };
 /** Seconds: the head is nine tenths of the way in 0.16 of them, the chest takes twice as long, and what the clip does with the head counts as where it looks once it has gone on for a while: a nod and a shake stay a nod and a shake. */
 const HEAD = 0.07, CHEST = 0.14, KEPT = 0.16;
+/** A look that takes its time: the eyes are off this much of it before the head is (seconds at the most), the chest as much again after that; the neck has its share of it. A point that jumps further than `ANEW` metres is another look. */
+const LEAD = { share: 0.15, most: 0.15 }, NECK = 0.4, ANEW = 0.3;
+/** From standing still to standing still. */
+const eased = (k: number): number => ((k = clamp(k, 0, 1)), k * k * k * (10 - 15 * k + 6 * k * k));
 
 const at = new Vector3(), from = new Vector3(), now = new Quaternion(), root = new Quaternion(), back = new Quaternion();
 /** `v` on its way to `to`, in about `over` seconds. */
@@ -51,15 +55,29 @@ export class Watcher {
   private kept: Quaternion | null = null;
   private readonly frame = new Matrix4();
   private lost = false;
+  /** A look that is on its way, in the time it was given: from where the head and the chest were. */
+  private way: { t: number; over: number; yaw: number; down: number; chest: number } | null = null;
+  private neck = 0;
 
   constructor(private f: Watching) {}
+
+  /**
+   * Looks somewhere else, or nowhere (null), over so many seconds: the eyes at once (`expression.lookAt(point, false, true)`), the head and the
+   * neck a moment later, the chest last, and all of them there at the end of it. A point that only moves a little is the same look, so
+   * it can be said every frame.
+   */
+  turn(to: Vector3 | null, over: number): void {
+    const anew = to ? !this.on || this.on.distanceTo(to) > ANEW : !!this.on;
+    this.on = to;
+    if (anew) (this.way = over > 0 ? { t: 0, over, yaw: this.yaw, down: this.down, chest: this.chestYaw } : null), (this.neck = over > 0 ? NECK : this.neck);
+  }
 
   /** After `flexoid.update(dt)`, every frame. */
   update(dt: number): void {
     const { f } = this, head = f.getBone('Head'), chest = f.getBone('Chest');
-    if (!this.on && !this.yaw && !this.down && !this.chestYaw) return void (this.kept = null);
+    if (!this.on && !this.yaw && !this.down && !this.chestYaw) return void ((this.kept = this.way = null), (this.neck = 0));
     if (!this.over) clipsOwn(chest);
-    clipsOwn(head);
+    clipsOwn(f.getBone('Neck')), clipsOwn(head);
     f.object.updateWorldMatrix(true, true);
     f.object.getWorldQuaternion(root);
     head.getWorldQuaternion(now).premultiply(back.copy(root).invert());
@@ -79,6 +97,7 @@ export class Watcher {
       this.kept.slerp(now, 1 - Math.exp(-dt / KEPT));
       seen();
       if (!this.lost && (this.yaw || this.down)) (this.yaw += around(to - yaw)), (this.down += down - low);
+      if (!this.lost && this.way) (this.way.yaw += around(to - yaw)), (this.way.down += down - low);
     }
     seen();
     back.copy(root).multiply(this.kept);
@@ -94,20 +113,30 @@ export class Watcher {
       }
     }
     // the head is there first, and comes back on the chest as that gets round under it
-    this.chestYaw = near(this.chestYaw, turn, CHEST, dt);
-    this.yaw = near(this.yaw, clamp(to - this.chestYaw, Math.min(0, -SIDE - side), Math.max(0, SIDE - side)), HEAD, dt);
-    this.down = near(this.down, clamp(down, -UP, DOWN), HEAD, dt);
+    const w = this.way, yaw = (): number => clamp(to - this.chestYaw, Math.min(0, -SIDE - side), Math.max(0, SIDE - side)), low = clamp(down, -UP, DOWN);
+    if (w) {
+      w.t += dt;
+      const lead = Math.min(LEAD.share * w.over, LEAD.most), k = eased((w.t - lead) / (w.over - lead)), after = eased((w.t - 2 * lead) / (w.over - 2 * lead));
+      this.chestYaw = w.chest + (turn - w.chest) * after;
+      this.yaw = w.yaw + (yaw() - w.yaw) * k;
+      this.down = w.down + (low - w.down) * k;
+      if (w.t >= w.over) this.way = null;
+    } else {
+      this.chestYaw = near(this.chestYaw, turn, CHEST, dt);
+      this.yaw = near(this.yaw, yaw(), HEAD, dt);
+      this.down = near(this.down, low, HEAD, dt);
+    }
     // (about the way the head looks from: one that lies turns about its own length)
     const about = { matrixWorld: this.frame };
     turnChest(f, about, this.chestYaw, 0, this.over);
-    turnHead(f, about, this.yaw, this.down);
+    turnHead(f, about, this.yaw, this.down, this.neck);
   }
 
   /** Gives the head and the chest back to the clip at once. */
   release(): void {
-    this.on = this.kept = null;
-    this.yaw = this.down = this.chestYaw = 0;
+    this.on = this.kept = this.way = null;
+    this.yaw = this.down = this.chestYaw = this.neck = 0;
     this.lost = false;
-    for (const b of ['Chest', 'Head'] as const) forget(this.f.getBone(b));
+    for (const b of ['Chest', 'Neck', 'Head'] as const) forget(this.f.getBone(b));
   }
 }

@@ -482,6 +482,8 @@ export class Expression {
   face: FaceName | null = null;
   /** How much of `face`, 0 to 1. */
   amount = 1;
+  /** Faces worn beside `face`, each with its own amount (`wear`). */
+  also: { face: FaceName; amount: number }[] = [];
   /** A person's own resting face: what shows where nothing else is asked, and under what is asked in part. */
   mood: FaceName = 'neutral';
   /** Wear what the playing clip asks for (`act`). Off, a clip plays with the face it finds. */
@@ -516,6 +518,9 @@ export class Expression {
   private gaze = { x: 0, y: 0, ox: 0, oy: 0, wait: 0.5, lost: 0, away: true, of: '' };
   private target: Vector3 | null = null;
   private firm = false;
+  private far = false;
+  /** A face that is on its way, in the time it was given. */
+  private way: { from: Float32Array; t: number; over: number } | null = null;
   private head: Object3D | null = null;
 
   constructor(
@@ -554,6 +559,17 @@ export class Expression {
     this.show();
   }
 
+  /**
+   * Wear several faces at once, each with its amount (0 to 1: they are added up, so half a grief and half an anger are one face), or none
+   * (the clip's own again), and take so many seconds to get there: grief that comes over four of them, evenly from the face there is
+   * now, however long a frame is. Said once; 0 is the usual quick change.
+   */
+  wear(faces: { face: FaceName; amount?: number }[], over = 0): void {
+    (this.face = faces[0]?.face ?? null), (this.amount = faces[0]?.amount ?? 1);
+    this.also = faces.slice(1).map((f) => ({ face: f.face, amount: clamp(f.amount ?? 1, 0, 1) }));
+    this.way = over > 0 ? { from: this.worn.slice(), t: 0, over } : null;
+  }
+
   /** What is on the face now: the mouth and the lids as `mouth`, `eyes` and blinks have them, every shape as it is shown, and where the eyes look. */
   readonly shown = { mouth: 0, eyes: 0, look: { x: 0, y: 0 }, shapes: Object.fromEntries(FACE_SHAPES.map((n) => [n, 0])) as Record<FaceShape, number> };
 
@@ -565,7 +581,8 @@ export class Expression {
   /**
    * Keep the eyes on a point of the scene (world space), as far as they turn: past that they give up and look ahead.
    * `null` lets go. The head is the clip's business; this is the eyes alone. Where the playing clip sends the eyes
-   * somewhere itself (down to a pocket, along a line of print) the clip has them, unless `firm`.
+   * somewhere itself (down to a pocket, along a line of print) the clip has them, unless `firm`. `far`: past their reach they
+   * wait in the corner for the head that comes after them (`Watcher.turn`).
    */
   /**
    * Say a line without a voice: the mouth makes the shape of each sound of the text in turn (open for an a, round for
@@ -585,9 +602,10 @@ export class Expression {
     return !!this.line;
   }
 
-  lookAt(point: Vector3 | null, firm = false): void {
+  lookAt(point: Vector3 | null, firm = false, far = false): void {
     this.target = point ? (this.target ?? new Vector3()).copy(point) : null;
     this.firm = firm;
+    this.far = far;
   }
 
   /**
@@ -618,13 +636,23 @@ export class Expression {
     if (!this.on && !now) return;
     // ---- the expression: the one held, else the clip's, over the mood ----
     const cue = this.cue, name = this.face ?? cue?.face ?? 'neutral', much = clamp(this.face ? this.amount : (cue?.amount ?? 1), 0, 1);
-    const ask = EXPRESSIONS[name] as Mix, rest = EXPRESSIONS[this.mood] as Mix, held = name === 'neutral' ? 0 : much;
+    const ask = EXPRESSIONS[name] as Mix, rest = EXPRESSIONS[this.mood] as Mix, own = name === 'neutral' ? 0 : much;
+    const also = this.face ? this.also : [], held = Math.min(1, also.reduce((n, a) => n + (a.face === 'neutral' ? 0 : a.amount), own));
+    // (one that was given its time goes evenly from the face there was)
+    const way = now ? (this.way = null) : this.way;
+    if (way) way.t += dt;
+    const k0 = way ? clamp(way.t / way.over, 0, 1) : 1, come = way ? k0 * k0 * k0 * (10 - 15 * k0 + 6 * k0 * k0) : 1;
     const tau = this.face ? 0.08 : (cue?.ease ?? 0.08);
     for (let k = 0; k < MIX.length; k++) {
-      const from = MIX[this.side === 'R' ? OTHER[k] : k], goal = (ask[from] ?? 0) * held + (rest[from] ?? 0) * (1 - held);
+      const from = MIX[this.side === 'R' ? OTHER[k] : k], goal = also.reduce((n, a) => n + ((EXPRESSIONS[a.face] as Mix)[from] ?? 0) * a.amount, (ask[from] ?? 0) * own) + (rest[from] ?? 0) * (1 - held);
+      if (way) {
+        this.worn[k] = way.from[k] + (goal - way.from[k]) * come;
+        continue;
+      }
       // (a face lets go more slowly than it takes hold)
       this.worn[k] = now ? goal : this.worn[k] + (goal - this.worn[k]) * (1 - Math.exp(-dt / (goal > this.worn[k] ? tau : 1.8 * tau + 0.05)));
     }
+    if (way && way.t >= way.over) this.way = null;
     const worn = (n: keyof Mix) => this.worn[MIX.indexOf(n)] + (this.shapes[n] ?? 0);
 
     // ---- words: a syllable is one opening of the mouth; a few of them, then the lips rest ----
@@ -692,18 +720,18 @@ export class Expression {
       const yaw = Math.atan2(_v.x, _v.z), pitch = Math.atan2(_v.y, hyp(_v.x, _v.z));
       const x = yaw / GAZE.side, y = pitch / (pitch > 0 ? GAZE.up : GAZE.down);
       // (a point they cannot reach is let go, and taken up again once it is well within reach)
-      z.lost = Math.max(Math.abs(x), Math.abs(y)) > (z.lost ? 1.15 : 1.6) ? 1 : 0;
+      z.lost = !this.far && Math.max(Math.abs(x), Math.abs(y)) > (z.lost ? 1.15 : 1.6) ? 1 : 0;
       if (!z.lost) (tx = x), (ty = y), (hold = true);
     }
-    const dart = cue?.dart ?? glance?.dart ?? 1, own = hold || cue?.look ? undefined : glance?.look;
+    const dart = cue?.dart ?? glance?.dart ?? 1, aside = hold || cue?.look ? undefined : glance?.look;
     // (eyes that an expression sends off go there as it begins)
-    if (z.of !== name) (z.of = name), (z.away = true), own && (z.wait = Math.max(z.wait, 0.7));
-    if (own && z.away) (tx += (this.side === 'R' ? -1 : 1) * own[0] * held), (ty += own[1] * held);
+    if (z.of !== name) (z.of = name), (z.away = true), aside && (z.wait = Math.max(z.wait, 0.7));
+    if (aside && z.away) (tx += (this.side === 'R' ? -1 : 1) * aside[0] * held * come), (ty += aside[1] * held * come);
     if (this.wandering && dart > 0) {
       z.wait -= dt * (hold ? 0.6 : 1) * Math.max(0.5, dart);
       if (z.wait <= 0) {
         // and come back now and then to whoever is there
-        if (own) z.away = this.rand() < (glance?.hold ?? 0.75);
+        if (aside) z.away = this.rand() < (glance?.hold ?? 0.75);
         // mostly back to where they were looking, or near it; now and then well aside
         const r = this.rand(), far = (hold ? 0.12 : r < 0.4 ? 0 : r < 0.85 ? 0.3 : 0.7) * Math.min(1.5, dart), a = this.rand() * 2 * Math.PI;
         z.ox = far * Math.cos(a);
