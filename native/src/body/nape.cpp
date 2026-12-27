@@ -15,7 +15,9 @@ constexpr double LAST = 0.92;
 /** How far up it may land: a little over the end of the torso's tube, which stands inside the skull there. */
 constexpr double HIGH = 1.15;
 /** What a column goes on under the head's skin. */
-constexpr double TUCK = 0.005;
+constexpr double TUCK = 0.016;
+/** How near the head the neck's normal begins to be the head's, by head size; and how far to each side the way the head faces is felt for. */
+constexpr double NEAR_HEAD = 0.007, FELT = 0.0015;
 /** From where a column was measured, what is found there says nothing further off than this. */
 constexpr double AROUND = 0.03;
 
@@ -154,17 +156,17 @@ class Known {
 /** What `napeBlend` keeps: the head as a field, and where each column of the neck lands on it. */
 struct Blend {
   const Tube &torso, &skull;
-  double headY, hs, natural, from, top, lo, side, under;
+  double headY, hs, natural, from, top, lo, side, under, near, back;
   RingField field;
   int N, steps;
   Doubles ends;
 
   Blend(Ctx& c, double from)
       : torso(c.t.torso), skull(c.t.head), headY(c.d.headY), hs(c.d.hs), natural(c.natural), from(from), top(0.045 * hs), lo(skull.sOf(0) - top),
-        side(napeSide(c)), under(0.011 * natural), field(skull, 0.05 * hs), N(natural ? 288 : 72), steps(natural ? 60 : 20) {}
+        side(napeSide(c)), under(0.011 * natural), near(lerp(NEAR_HEAD, 0.022, natural) * hs), back(lerp(1, 0.55, natural)), field(skull, 0.05 * hs), N(natural ? 288 : 72), steps(natural ? 60 : 20) {}
 
   /** How far from the head the neck begins to turn out to it, by the way it faces. */
-  double reach(double dz) const { return hs * (0.001 + max(side * smoothstep(0.8, 0.02, dz), dz > 0 ? under : 0) + 0.007 * smoothstep(0.1, -0.75, dz)); }
+  double reach(double dz) const { return hs * (0.001 + max(side * smoothstep(0.8, 0.02, dz), dz > 0 ? under : 0) + 0.007 * smoothstep(0.1, -0.75, dz)) * lerp(1, back, smoothstep(0.4, -0.2, dz)); }
 
   // the height at which each column's arc lands on the head: where a point as far out as the arc goes is on its skin
   Doubles land() {
@@ -282,7 +284,7 @@ struct Blend {
     bare(q, theta, end - 0.0025 / torso.length);
     warp(q);
     p.addScaledVector(q.sub(p).normalize(), -TUCK * over);
-    p.addScaledVector(Vec3(p.x, p.y - headY - 0.07 * hs, p.z).normalize(), -0.0015 * over);
+    p.addScaledVector(Vec3(p.x, p.y - headY - 0.07 * hs, p.z).normalize(), -0.006 * over * over);
   }
 
   void place(Vec3& p, double theta, double tt, const NapeBare& bare) {
@@ -308,6 +310,18 @@ struct Blend {
     for (float& x : s) x = float(x * (1 - w));
     s[Head] = float(s[Head] + w);
   }
+
+  double light(Vec3& n, const Vec3& p) {
+    if (p.y < lo) return 0;
+    const auto& [x, y, z] = p;
+    const double off = field(p), w = 1 - smoothstep(0, near, off);
+    if (w <= 0) return 0;
+    const Vec3 q = Vec3(field(Vec3(x + FELT, y, z)) - field(Vec3(x - FELT, y, z)), field(Vec3(x, y + FELT, z)) - field(Vec3(x, y - FELT, z)), field(Vec3(x, y, z + FELT)) - field(Vec3(x, y, z - FELT))).normalize();
+    // (what goes in under the head's skin has turned there, and its own normal says nothing: there it goes by the way out)
+    const double k = w * (off > 0 ? smoothstep(0.64, 0.88, n.dot(q)) : smoothstep(0.45, 0.65, (x * q.x + (z - CZ) * q.z) / either(hyp(x, z - CZ), 1)));
+    n.lerp(q, k).normalize();
+    return k;
+  }
 };
 
 }  // namespace
@@ -322,6 +336,7 @@ Nape napeBlend(Ctx& c, double from) {
   return {
     .place = [=](Vec3& p, double theta, double tt, const NapeBare& bare) { blend->place(p, theta, tt, bare); },
     .skin = [=](Skin& s, const Vec3& p) { blend->skin(s, p); },
+    .light = [=](Vec3& n, const Vec3& p) { return blend->light(n, p); },
   };
 }
 

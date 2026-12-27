@@ -31,6 +31,8 @@ export class Sink {
   ownShade = false;
   /** How light a vertex is painted, over what its hollows and ridges give it (by vertex; 1 where nothing is said): the parting between two locks of hair. */
   tones: number[] = [];
+  /** Vertices whose hollows and ridges are not painted, and how much of them is not (0..1): where a skin tucks in under another, and it shows no fold. */
+  even: [number, number][] = [];
   /** Every grid drawn into this sink, as (first vertex, rows, columns) triples: what the game build thins row by row. */
   grids: number[] = [];
   /** Hair drawn into it is combed out into finer strands (`strand`). */
@@ -666,9 +668,9 @@ export const rigid = (() => {
  * undersides of things sit in shadow. It is what a texture painter would put
  * in by hand, and it stays with the mesh in an export (COLOR_0).
  *
- * Positions are in reference metres. `amount` scales the whole effect.
+ * Positions are in reference metres. `amount` scales the whole effect. `even`: `Sink.even`.
  */
-export function paintShading(pos: ArrayLike<number>, nor: ArrayLike<number>, idx: ArrayLike<number>, nv: number, amount = 1, relief = 1): Float32Array {
+export function paintShading(pos: ArrayLike<number>, nor: ArrayLike<number>, idx: ArrayLike<number>, nv: number, amount = 1, relief = 1, even: readonly [number, number][] = []): Float32Array {
   const col = new Float32Array(nv * 3).fill(1);
   if (amount <= 0 || !idx.length) return col;
   // weld vertices that share a place, so shading runs across UV seams and hard edges
@@ -723,6 +725,7 @@ export function paintShading(pos: ArrayLike<number>, nor: ArrayLike<number>, idx
     // curvature in 1/m, capped so slivers do not shout
     if (cnt[w]) cur[w] = Math.max(-160, Math.min(160, sum[w] / cnt[w]));
   }
+  for (const [i, k] of even) cur[weld[i]] *= 1 - k;
   const smooth = (src: Float32Array, times: number): Float32Array => {
     let a = src;
     const acc = new Float32Array(nw);
@@ -812,7 +815,7 @@ export class MeshBuilder {
       geometry.setAttribute('uv', new BufferAttribute(uv, 2));
       const amount = paint ? paint(channel) : 0;
       if (amount > 0) {
-        const col = paintShading(s.pos, s.nor, s.idx, nv, amount, s.relief);
+        const col = paintShading(s.pos, s.nor, s.idx, nv, amount, s.relief, s.even);
         // (only what is hair or whisker has a tone: the list has gaps, and `forEach` would only skip them in JavaScript)
         for (let i = 0; i < s.tones.length; i++) {
           const v: number | undefined = s.tones[i];

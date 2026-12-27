@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, DataTexture, Euler, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Color, DataTexture, Euler, Matrix4, MeshStandardMaterial, Quaternion, Triangle, Vector3 } from 'three';
 import { BONE_COUNT, BONE_DEFS, BONE_INDEX, BONE_NAMES, BoneName, HANG_BONES, TURN_BONES } from '../core/bones';
 import { armTurn } from '../core/turn';
 import { Sew, Sink } from '../core/builder';
@@ -9,7 +9,7 @@ import { boundsOf, Lie, thin } from './simplify';
 import { armPieces, closeArms } from './arms';
 import { faceSquare, GameArrays, GameBuild, GameChannel, GameData, gameMeshes, GameOptions, gameSettings, GLOW } from './data';
 import { hatched } from '../textures';
-import { clamp, smoothstep, hyp } from '../core/math';
+import { clamp, lerp, smoothstep, hyp } from '../core/math';
 
 /**
  * The game build: the whole character as one skinned mesh with one texture
@@ -138,6 +138,37 @@ interface Strip {
   /** Atlas row of the first whole tile, and how many tiles deep the band is. */
   y: number;
   deep: number;
+}
+
+interface Lit { pos: ArrayLike<number>; nor: Float32Array; col: Float32Array | null }
+/**
+ * Of two surfaces that run into each other and are not one, `a` takes its facing and its shade from `b` where they are
+ * less than `near` apart. Each was thinned by itself, and what is left of the one is not lit there as what is left of
+ * the other: across the back of a bald head was a step.
+ */
+export function meetLight(a: Lit & { kept: Uint8Array }, b: Lit & { idx: ArrayLike<number> }, near: number): void {
+  const { pos: P, nor, col, kept } = a, { pos: Q, idx } = b, p = new Vector3(), t = new Triangle(), q = new Vector3(), w = new Vector3(), n = new Vector3();
+  let low = Infinity;
+  for (const v of idx as Uint32Array) low = Math.min(low, Q[v * 3 + 1]);
+  for (let v = 0; v < kept.length; v++) {
+    if (!kept[v] || P[v * 3 + 1] < low - near) continue;
+    p.fromArray(P, v * 3);
+    let best = near * near, at = -1, inside = false;
+    for (let k = 0; k < idx.length; k += 3) {
+      t.a.fromArray(Q, idx[k] * 3), t.b.fromArray(Q, idx[k + 1] * 3), t.c.fromArray(Q, idx[k + 2] * 3);
+      const d = t.closestPointToPoint(p, q).distanceToSquared(p);
+      if (d < best && t.getBarycoord(q, n)) (best = d), (at = k), w.copy(n), (inside = t.getNormal(n).dot(q.sub(p)) > 0);
+    }
+    if (at < 0) continue;
+    const of = (from: ArrayLike<number>, e: number) => from[idx[at] * 3 + e] * w.x + from[idx[at + 1] * 3 + e] * w.y + from[idx[at + 2] * 3 + e] * w.z;
+    n.set(of(b.nor, 0), of(b.nor, 1), of(b.nor, 2)).normalize();
+    // (the edge of the jaw stays an edge)
+    const k = (1 - smoothstep(0.3 * near, near, Math.sqrt(best))) * smoothstep(0.64, 0.88, n.x * nor[v * 3] + n.y * nor[v * 3 + 1] + n.z * nor[v * 3 + 2]);
+    if (k <= 0) continue;
+    // (and the shade, but no darker from what is under this one, where nobody sees it)
+    if (col && b.col && (inside || of(b.col, 1) > col[v * 3 + 1])) for (let e = 0; e < 3; e++) col[v * 3 + e] = lerp(col[v * 3 + e], of(b.col, e), k);
+    q.fromArray(nor, v * 3).lerp(n, k).normalize().toArray(nor, v * 3);
+  }
 }
 
 /**
@@ -595,13 +626,15 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     // cloth under the bands of a leg wrap).
     // An eyeball stays where it is: it lies in a hollow of the head made for it, in front of the hollow's floor and behind
     // the lids, and has no place in the order of layers (lifted clear of the floor it comes out through the lids).
-    const still = (i: number) => used[i].key === 'body_eye';
+    const still = (i: number) => used[i].key === 'body_eye', one = (key: string) => key === 'body_skin' || key === 'body_head';
     const tuck = cover.map((c, i) => {
       const down = new Float32Array(c.pos.length / 3), far = covered.gap[i], by = covered.by[i], at = covered.at[i], { kept, seen, rim } = marks[i];
       if (!coarse || !c.solid) return down;
       const p = c.pos, n = look[i].nor;
       for (let v = 0; v < down.length; v++) {
         if (!kept[v] || by[v] < 0 || (seen[v] && !rim[v])) continue;
+        // (the neck goes in under the head by its own form, as a whole: corner by corner there are steps in it behind the ears)
+        if (one(used[i].key) && one(used[by[v]].key)) continue;
         // what sheathes a thing has the thing in it: the leather under a scabbard's throat stays as wide as the blade
         if (cares[i][gridOf[c.piece[v] * 2 + 1]] > 1) continue;
         // the room wanted: as far as this surface may have come up here, or its cover down
@@ -722,6 +755,13 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
           }
         }
       });
+
+    // the neck goes in under the head, and the two are not sewn: where they meet it takes its light from the head as that is now
+    const head = used.findIndex((p) => p.key === 'body_head'), neck = used.findIndex((p) => p.key === 'body_skin');
+    if (coarse && head >= 0 && neck >= 0) {
+      const at = (i: number) => Float32Array.from(cover[i].pos, (x, k) => x + look[i].nor[k] * lift[i][(k / 3) | 0]);
+      meetLight({ pos: at(neck), kept: marks[neck].kept, ...look[neck] }, { pos: at(head), idx: thinned.idx[head], ...look[head] }, 0.02 * K);
+    }
 
     return { idx: thinned.idx, lift, look, hidden: hiddenCount, worst: thinned.worst };
   };

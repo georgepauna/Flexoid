@@ -68,6 +68,13 @@ struct Spread {
   Floats nor;
 };
 /**
+ * Of two surfaces that run into each other and are not one, `a` takes its facing and its shade from `b` where they are
+ * less than `near` apart. Each was thinned by itself, and what is left of the one is not lit there as what is left of
+ * the other: across the back of a bald head was a step. `kept`: of `a`, which corners are left; `idx`: the triangles of `b`.
+ */
+void meetLight(const Floats& posA, Spread& a, const List<uint8_t>& kept, const Floats& posB, const Spread& b, const List<int>& idx, double near);
+
+/**
  * Colours and normals for a thinned piece. A vertex that stays stands for the
  * rows and columns taken out beside it. Left with its own shade, a sleeve
  * thinned to two rings of vertices, one in the shadow of each cuff, is dark

@@ -143,10 +143,14 @@ export function buildBody(c: Ctx, face: FaceOptions, covers: Cover[]): HeadGrid 
     on.to -= weld(sink, ring, on.from, on.to, under, !sewn);
     for (let k = 0; k < 3; k++) sink.nor[again * 3 + k] = sink.nor[ring[0] * 3 + k];
   };
-  const trunk = { from: sink.idx.length, to: 0 };
+  const trunk = { from: sink.idx.length, to: 0 }, first = sink.pos.length;
   const legsDone = joined ? low.trunk(sink, torsoSpans[0][1], legEnd('L', legSpans.L[0][1]), legEnd('R', legSpans.R[0][1])) : 0;
   for (const [from, to] of joined ? torsoSpans.slice(1) : torsoSpans) c.loft(skin, 'torso', { from, to, rows: torsoRows, warp: torsoWarp, cols: 88, skin: (s, _k, _th, _t, p) => torsoWeights(s, p) });
   trunk.to = sink.idx.length;
+  for (let i = first; i < sink.pos.length; i += 3) {
+    const k = nape.light(_n.fromArray(sink.nor, i), _p.fromArray(sink.pos, i));
+    if (k > 0) _n.toArray(sink.nor, i), sink.even.push([i / 3, k]);
+  }
   // an arm whose root is on show starts exactly where it comes out of the torso
   /** The rows the torso is drawn with between two heights, where all of that stretch is on show. */
   const torsoGrid = (y0: number, y1: number): number[] | null => {

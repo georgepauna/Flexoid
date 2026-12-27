@@ -12,9 +12,11 @@ const LAST = 0.92;
 /** How far up it may land: a little over the end of the torso's tube, which stands inside the skull there. */
 const HIGH = 1.15;
 /** What a column goes on under the head's skin. */
-const TUCK = 0.005;
+const TUCK = 0.016;
 /** From where a column was measured, what is found there says nothing further off than this. */
 const AROUND = 0.03;
+/** How near the head the neck's normal begins to be the head's, by head size; and how far to each side the way the head faces is felt for. */
+const NEAR = 0.007, EPS = 0.0015;
 /** How far off `RingField.about` may be, and more. */
 const HAIR = 1e-9;
 
@@ -26,6 +28,8 @@ export interface Nape {
   place(p: Vector3, theta: number, t: number, bare: (p: Vector3, theta: number, t: number) => void): void;
   /** Give the skin there to the head, the more so the nearer it is. */
   skin(s: Skin, p: Vector3): void;
+  /** Turn the neck's normal `n` at `p` to the head's as it comes to it: the arc lands at a slant, and a bald head would have a step across its back in the light. The edge of the jaw stays. Gives how much it did so (0..1). */
+  light(n: Vector3, p: Vector3): number;
 }
 
 /** How wide the arc is under the ear, by head size: a slender neck under a wide jaw, a child's most of all, has further to go. */
@@ -47,8 +51,9 @@ function blend(c: Ctx, from: number): Nape {
   const lo = t.head.sOf(0) - top;
   /** How far from the head the neck begins to turn out to it, by the way it faces. */
   const side = napeSide(c);
-  const under = 0.011 * c.natural;
-  const reach = (dz: number) => hs * (0.001 + Math.max(side * smoothstep(0.8, 0.02, dz), dz > 0 ? under : 0) + 0.007 * smoothstep(0.1, -0.75, dz));
+  const under = 0.011 * c.natural, near = lerp(NEAR, 0.022, c.natural) * hs;
+  const back = lerp(1, 0.55, c.natural);
+  const reach = (dz: number) => hs * (0.001 + Math.max(side * smoothstep(0.8, 0.02, dz), dz > 0 ? under : 0) + 0.007 * smoothstep(0.1, -0.75, dz)) * lerp(1, back, smoothstep(0.4, -0.2, dz));
   // the height at which each column's arc lands on the head: where a point as far out as the arc goes is on its skin
   const N = c.natural ? 288 : 72, torso = t.torso;
   const steps = c.natural ? 60 : 20;
@@ -160,7 +165,7 @@ function blend(c: Ctx, from: number): Nape {
       bare(q0, theta, end - 0.0025 / torso.length);
       warp(q0);
       p.addScaledVector(q0.sub(p).normalize(), -TUCK * over);
-      p.addScaledVector(q0.set(p.x, p.y - d.headY - 0.07 * hs, p.z).normalize(), -0.0015 * over);
+      p.addScaledVector(q0.set(p.x, p.y - d.headY - 0.07 * hs, p.z).normalize(), -0.006 * over * over);
   };
   const p1 = new Vector3(), p2 = new Vector3(), sum = new Vector3();
   return {
@@ -184,6 +189,16 @@ function blend(c: Ctx, from: number): Nape {
       if (w <= 0) return;
       for (let i = 0; i < s.length; i++) s[i] *= 1 - w;
       s[BONE_INDEX.Head] += w;
+    },
+    light(n, p) {
+      if (p.y < lo) return 0;
+      const { x, y, z } = p, off = field.at(x, y, z), w = 1 - smoothstep(0, near, off);
+      if (w <= 0) return 0;
+      q0.set(field.at(x + EPS, y, z) - field.at(x - EPS, y, z), field.at(x, y + EPS, z) - field.at(x, y - EPS, z), field.at(x, y, z + EPS) - field.at(x, y, z - EPS)).normalize();
+      // (what goes in under the head's skin has turned there, and its own normal says nothing: there it goes by the way out)
+      const k = w * (off > 0 ? smoothstep(0.64, 0.88, n.dot(q0)) : smoothstep(0.45, 0.65, (x * q0.x + (z - cz) * q0.z) / (hyp(x, z - cz) || 1)));
+      n.lerp(q0, k).normalize();
+      return k;
     },
   };
 }

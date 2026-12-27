@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Box3, BufferAttribute, MeshStandardMaterial, SkinnedMesh, Vector3 } from 'three';
+import { Box3, BufferAttribute, DoubleSide, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Raycaster, SkinnedMesh, Vector3 } from 'three';
 import '../src/node';
 import * as FLEXOID from '../src/index';
 import { AGES, BODY_PARAMS, BONE_NAMES, buildRig, BUILDS, DEFAULT_BODY, describeCatalogue, EVERYDAY_PRESETS, FACE_OPTIONS, FEATURES, findClashes, Flexoid, FlexoidConfig, FRAMES, getPart, PartDef, personBody, personFace, PRESET_GROUPS, PRESETS, randomConfig, randomFace, randomFeatures, randomPerson, resolveBody, SKIN_TONES, sliderRange, SlotId, SLOTS, THEMES, validateConfig, WALKS } from '../src';
@@ -331,6 +331,35 @@ describe('people', () => {
     const thick = at({ arms: 1.7 });
     expect(thick.cap).toBeGreaterThan(usual.cap + 0.01);
     expect(thick.cap).toBeLessThan(usual.cap * 1.3);
+  });
+
+  it('runs the neck into the back of a bald head without a step, in form and in light', () => {
+    for (const frame of FRAMES) for (const style of ['inked', 'realistic', 'faceted'] as const) {
+      const who = `${frame}, ${style}`, f = new Flexoid({ frame, style, parts: {} });
+      f.play('TPose', { fade: 0 }), f.update(0);
+      const K = f.rig.K, hs = f.rig.dims.hs * K, top = f.rig.joints.Head.y * K + 0.15 * hs, ray = new Raycaster();
+      const all: Mesh[] = [];
+      f.object.traverse((o) => { const m = o as Mesh; if (m.isMesh && (m.name === 'body_skin' || m.name === 'body_head')) all.push(Object.assign(new Mesh(m.geometry, new MeshBasicMaterial({ side: DoubleSide })), { name: m.name })); });
+      for (const x of [-0.03, 0, 0.03]) {
+        // what is seen from behind, from the middle of the skull down to the neck
+        const seen: { name: string; z: number; n: Vector3; light: number }[] = [];
+        for (let y = top; y > top - 0.25 * hs; y -= 0.002 * K) {
+          ray.set(new Vector3(x * hs, y, -1), new Vector3(0, 0, 1));
+          const [i] = ray.intersectObjects(all, false);
+          const at = (name: string) => { const a = (i.object as Mesh).geometry.getAttribute(name), v = new Vector3(), w = i.barycoord!; return [i.face!.a, i.face!.b, i.face!.c].reduce((s, k, q) => s.addScaledVector(v.fromBufferAttribute(a, k), w.getComponent(q)), new Vector3()); };
+          seen.push({ name: i.object.name, z: i.point.z, n: at('normal').normalize(), light: at('color').y });
+        }
+        const join = seen.findIndex((s) => s.name === 'body_skin');
+        expect(join, `${who}: the skull is over the neck`).toBeGreaterThan(20);
+        if (style !== 'faceted') expect(seen.slice(join).every((s) => s.name === 'body_skin'), `${who}: one line between them`).toBe(true);
+        const [a, b] = [seen[join - 1], seen[join]];
+        expect(Math.abs(a.z - b.z) / hs, `${who}: no ledge`).toBeLessThan(style === 'faceted' ? 0.012 : 0.004);
+        if (style === 'faceted') continue;
+        expect(MathUtils.radToDeg(a.n.angleTo(b.n)), `${who}: it faces the same way`).toBeLessThan(14);
+        expect(Math.abs(a.light - b.light), `${who}: and is as light`).toBeLessThan(0.06);
+      }
+      f.dispose();
+    }
   });
 
   it('draws a face no harder than it is, and a woman\'s lashes full', () => {

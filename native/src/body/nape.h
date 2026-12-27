@@ -26,6 +26,8 @@ struct Nape {
   Fn<void(Vec3& p, double theta, double t, const NapeBare& bare)> place;
   /** Give the skin there to the head, the more so the nearer it is. */
   Fn<void(Skin& s, const Vec3& p)> skin;
+  /** Turn the neck's normal `n` at `p` to the head's as it comes to it: the arc lands at a slant, and a bald head would have a step across its back in the light. The edge of the jaw stays. Gives how much it did so (0..1). */
+  Fn<double(Vec3& n, const Vec3& p)> light;
 };
 
 /** How wide the arc is under the ear, by head size: a slender neck under a wide jaw, a child's most of all, has further to go. */

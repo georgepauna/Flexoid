@@ -679,7 +679,8 @@ void Cuttings::Own::look(int i) {
     if (m.loose[v] && r.hung[v] < 0) r.hung[v] = overhung(i, v);
     const int by = covered.by[i][v], hangs = m.loose[v] ? r.hung[v] : 0;
     const bool close = covered.layers[i][v] && covered.gap[i][v] < 0.025 * K && !of[by].drawn;
-    if (hangs || close) below[v] = 1;
+    // (the neck goes in under the skull, which stays: or there is a gap at the back of a bald head)
+    if (hangs || (close && !(p.key == "body_head" && of[by].p->key == "body_skin"))) below[v] = 1;
     clad[v] = uint16_t(hangs ? hangs : close && !m.loose[v] && meshes[by].kin != m.kin && of[by].cloth ? by + 1 : 0);
   }
   const auto poke = [&](int v, int by) {

@@ -498,7 +498,7 @@ const Skin& rigid(Bone bone) {
   return all[bone];
 }
 
-Floats paintShading(const double* pos, const double* nor, const List<int>& idx, int nv, double amount, double relief) {
+Floats paintShading(const double* pos, const double* nor, const List<int>& idx, int nv, double amount, double relief, const List<std::pair<int, double>>& even) {
   Floats col(nv * 3, 1.0f);
   if (amount <= 0 || idx.empty()) return col;
   // weld vertices that share a place, so shading runs across UV seams and hard edges
@@ -550,6 +550,7 @@ Floats paintShading(const double* pos, const double* nor, const List<int>& idx, 
     // curvature in 1/m, capped so slivers do not shout
     if (cnt[w]) cur[w] = float(max(-160.0, min(160.0, double(sum[w]) / cnt[w])));
   }
+  for (const auto& [i, k] : even) cur[weld[i]] = float(cur[weld[i]] * (1 - k));
   const auto smooth = [&](Floats a, int times) {
     Floats acc(nw), b(nw);
     for (int k = 0; k < times; k++) {
@@ -631,7 +632,7 @@ List<Built> MeshBuilder::build(double scale, const Fn<double(const Str&)>& uvRep
     if (rep != 1) for (size_t i = 0; i < g.uv.size(); i += 2) if (g.uv[i] < HAIRS - 4) g.uv[i] = float(double(g.uv[i]) * rep), g.uv[i + 1] = float(double(g.uv[i + 1]) * rep);
     const double amount = paint ? paint(channel) : 0;
     if (amount > 0) {
-      g.color = paintShading(s.pos.data(), s.nor.data(), s.idx, nv, amount, s.relief);
+      g.color = paintShading(s.pos.data(), s.nor.data(), s.idx, nv, amount, s.relief, s.even);
       // (only what is hair or whisker has a tone)
       for (size_t i = 0; i < s.tones.size(); i++) {
         const double v = s.tones[i];

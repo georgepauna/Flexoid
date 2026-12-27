@@ -285,9 +285,10 @@ export function buildRig(input?: Partial<BodyParams>, real = 0): Rig {
       k(nbY, [0, nbY, -0.008], sym(0.0635 * nw, 0.0492, 0.069), 2),
       k(nmY, [0, nmY, -0.008], sym(0.0582 * nw, 0.0465, 0.0683), 2),
       k(nmY + 0.24 * (neckTop - nmY), [0, nmY + 0.24 * (neckTop - nmY), -0.0085], sym(lerp(0.0552 * nw, 0.057 * nk * lerp(1, nw, 0.8), 0.25), lerp(0.0448, 0.0495, real), 0.068), 2),
-      k(neckTop, [0, neckTop, -0.011], sym(0.057 * nk * lerp(1, nw, 0.8), lerp(0.04, 0.0535, real) * nk, 0.07 * nk), 2),
+      // (a person's skull stands out less behind than the comic's: the neck goes in under it, or it would run on up past it)
+      k(neckTop, [0, neckTop, -0.011], sym(lerp(0.057, 0.053, real) * nk * lerp(1, nw, 0.8), lerp(0.04, 0.0535, real) * nk, lerp(0.07, 0.058, real) * nk), 2),
       // carries on up inside the skull, so the nape has no ledge
-      k(chinY + 0.46 * hh, [0, chinY + 0.46 * hh, 0], sym(0.062 * nk * lerp(1, nw, 0.5), lerp(0.04, 0.0535, real) * nk, 0.076 * nk), 2),
+      k(chinY + 0.46 * hh, [0, chinY + 0.46 * hh, 0], sym(lerp(0.062, 0.047, real) * nk * lerp(1, nw, 0.5), lerp(0.04, 0.0535, real) * nk, lerp(0.076, 0.056, real) * nk), 2),
     ],
     { crotch: hipY - 0.105, hips: hipY, belt: hipY + 0.075, waist: spineY, ribs: chestY - 0.02, chest: hipY + 0.39, shoulder: shoulderY + 0.002, collar: shoulderY + 0.038, neckBase: nbY, neckMid: nmY, neckTop: headY },
     (y, out) => {

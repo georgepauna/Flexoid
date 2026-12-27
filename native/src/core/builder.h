@@ -35,6 +35,8 @@ class Sink {
   bool uniqueUV = false;
   /** How much of the painted shading in hollows and on ridges this mesh takes (`paintShading`): under 1 for one that paints its own. */
   double relief = 1;
+  /** Vertices whose hollows and ridges are not painted, and how much of them is not (0..1): where a skin tucks in under another, and it shows no fold. */
+  List<std::pair<int, double>> even;
   /** The contact shadows between the pieces of a figure do not fall from this mesh on itself (`shadeOcclusion`): a face, which has its own paint under a nose and a brow. */
   bool ownShade = false;
   /** How light a vertex is painted, over what its hollows and ridges give it (by vertex; NaN where nothing is said, `tone`): the parting between two locks of hair. */
@@ -232,7 +234,7 @@ const Skin& rigid(Bone bone);
  *
  * Positions are in reference metres. `amount` scales the whole effect.
  */
-Floats paintShading(const double* pos, const double* nor, const List<int>& idx, int nv, double amount = 1, double relief = 1);
+Floats paintShading(const double* pos, const double* nor, const List<int>& idx, int nv, double amount = 1, double relief = 1, const List<std::pair<int, double>>& even = {});
 
 /** What one channel of a part comes to: its geometry, and the sink it was drawn into. */
 struct Built {

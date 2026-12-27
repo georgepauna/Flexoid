@@ -442,6 +442,7 @@ Bake::Laid Bake::lay(List<const GamePiece*> used, double target, double each, co
   // cloth under the bands of a leg wrap).
   // An eyeball stays where it is: it lies in a hollow of the head made for it, in front of the hollow's floor and behind
   // the lids, and has no place in the order of layers (lifted clear of the floor it comes out through the lids).
+  const auto one = [](const Str& key) { return key == "body_skin" || key == "body_head"; };
   List<Floats> tuck(N);
   for (int i = 0; i < N; i++) {
     const CoverMesh& c = cover[i];
@@ -453,6 +454,8 @@ Bake::Laid Bake::lay(List<const GamePiece*> used, double target, double each, co
     const auto& [kept, seen, rim] = marks[i];
     for (int v = 0; v < int(down.size()); v++) {
       if (!kept[v] || by[v] < 0 || (seen[v] && !rim[v])) continue;
+      // (the neck goes in under the head by its own form, as a whole: corner by corner there are steps in it behind the ears)
+      if (one(used[i]->key) && one(used[by[v]]->key)) continue;
       // what sheathes a thing has the thing in it: the leather under a scabbard's throat stays as wide as the blade
       if (const int g = gridOf[c.piece[v] * 2 + 1]; g >= 0 && cares[i][g] > 1) continue;
       // the room wanted: as far as this surface may have come up here, or its cover down
@@ -603,6 +606,16 @@ Bake::Laid Bake::lay(List<const GamePiece*> used, double target, double each, co
         }
       }
     }
+  // the neck goes in under the head, and the two are not sewn: where they meet it takes its light from the head as that is now
+  const auto find = [&](std::string_view key) { for (int i = 0; i < N; i++) if (used[i]->key == key) return i; return -1; };
+  if (const int head = find("body_head"), neck = find("body_skin"); coarse && head >= 0 && neck >= 0) {
+    const auto at = [&](int i) {
+      Floats p = *cover[i].pos;
+      for (size_t k = 0; k < p.size(); k++) p[k] = float(double(p[k]) + double(look[i].nor[k]) * lift[i][k / 3]);
+      return p;
+    };
+    meetLight(at(neck), look[neck], marks[neck].kept, at(head), look[head], laid.idx[head], 0.02 * K);
+  }
   laid.list = std::move(used);
   return laid;
 }
@@ -1082,6 +1095,67 @@ void hang(List<uint8_t>& ats, List<uint8_t>& much, const Floats& pos, const List
   }
   share[most] += left;
   for (int b = 0; b < 4; b++) ats.push_back(static_cast<uint8_t>(share[b] ? bone[b] : 0)), much.push_back(static_cast<uint8_t>(share[b]));
+}
+
+/** The point of a triangle nearest to `p`, as three.js has it. */
+static Vec3 nearestOn(const Vec3& a, const Vec3& b, const Vec3& c, const Vec3& p) {
+  const Vec3 ab = b - a, ac = c - a, ap = p - a;
+  const double d1 = ab.dot(ap), d2 = ac.dot(ap);
+  if (d1 <= 0 && d2 <= 0) return a;
+  const Vec3 bp = p - b;
+  const double d3 = ab.dot(bp), d4 = ac.dot(bp);
+  if (d3 >= 0 && d4 <= d3) return b;
+  const double vc = d1 * d4 - d3 * d2;
+  if (vc <= 0 && d1 >= 0 && d3 <= 0 && d1 - d3 > 0) return Vec3(a).addScaledVector(ab, d1 / (d1 - d3));
+  const Vec3 cp = p - c;
+  const double d5 = ab.dot(cp), d6 = ac.dot(cp);
+  if (d6 >= 0 && d5 <= d6) return c;
+  const double vb = d5 * d2 - d1 * d6;
+  if (vb <= 0 && d2 >= 0 && d6 <= 0) return Vec3(a).addScaledVector(ac, d2 / (d2 - d6));
+  const double va = d3 * d6 - d5 * d4;
+  if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) return Vec3(b).addScaledVector(c - b, (d4 - d3) / ((d4 - d3) + (d5 - d6)));
+  const double denom = 1 / (va + vb + vc);
+  return Vec3(a).addScaledVector(ab, vb * denom).addScaledVector(ac, vc * denom);
+}
+
+void meetLight(const Floats& P, Spread& a, const List<uint8_t>& kept, const Floats& Q, const Spread& b, const List<int>& idx, double near) {
+  const auto corner = [](const Floats& f, int v) { return Vec3(f[v * 3], f[v * 3 + 1], f[v * 3 + 2]); };
+  double low = INF;
+  for (const int v : idx) low = min(low, double(Q[v * 3 + 1]));
+  for (int v = 0; v < int(kept.size()); v++) {
+    if (!kept[v] || P[v * 3 + 1] < low - near) continue;
+    const Vec3 p = corner(P, v);
+    double best = near * near;
+    int at = -1;
+    bool inside = false;
+    Vec3 w;
+    for (size_t k = 0; k < idx.size(); k += 3) {
+      const Vec3 A = corner(Q, idx[k]), B = corner(Q, idx[k + 1]), C = corner(Q, idx[k + 2]), q = nearestOn(A, B, C, p);
+      const double d = q.distanceToSquared(p);
+      if (!(d < best)) continue;
+      // where in the triangle that is
+      const Vec3 v0 = C - A, v1 = B - A, v2 = q - A;
+      const double d00 = v0.dot(v0), d01 = v0.dot(v1), d02 = v0.dot(v2), d11 = v1.dot(v1), d12 = v1.dot(v2), denom = d00 * d11 - d01 * d01;
+      if (denom == 0) continue;
+      const double inv = 1 / denom, u = (d11 * d02 - d01 * d12) * inv, t = (d00 * d12 - d01 * d02) * inv;
+      best = d, at = int(k), w = Vec3(1 - u - t, t, u);
+      Vec3 n = (C - B).cross(A - B);
+      const double l = n.dot(n);
+      n = l > 0 ? n.multiplyScalar(1 / sqrt(l)) : Vec3();
+      inside = n.dot(q - p) > 0;
+    }
+    if (at < 0) continue;
+    const auto of = [&](const Floats& from, int e) { return from[idx[at] * 3 + e] * w.x + from[idx[at + 1] * 3 + e] * w.y + from[idx[at + 2] * 3 + e] * w.z; };
+    const Vec3 n = Vec3(of(b.nor, 0), of(b.nor, 1), of(b.nor, 2)).normalize();
+    // (the edge of the jaw stays an edge)
+    const double k = (1 - smoothstep(0.3 * near, near, sqrt(best))) * smoothstep(0.64, 0.88, n.x * a.nor[v * 3] + n.y * a.nor[v * 3 + 1] + n.z * a.nor[v * 3 + 2]);
+    if (k <= 0) continue;
+    // (and the shade, but no darker from what is under this one, where nobody sees it)
+    if (a.col && b.col && (inside || of(*b.col, 1) > (*a.col)[v * 3 + 1]))
+      for (int e = 0; e < 3; e++) (*a.col)[v * 3 + e] = float(lerp((*a.col)[v * 3 + e], of(*b.col, e), k));
+    const Vec3 q = corner(a.nor, v).lerp(n, k).normalize();
+    a.nor[v * 3] = float(q.x), a.nor[v * 3 + 1] = float(q.y), a.nor[v * 3 + 2] = float(q.z);
+  }
 }
 
 Spread spread(const Floats* col, const Floats& nor, const Floats& pos, const List<int>& grids, const List<uint8_t>& kept, const List<uint8_t>& seen, const List<uint8_t>& down) {

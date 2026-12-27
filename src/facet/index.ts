@@ -343,7 +343,8 @@ export class Cuttings {
     for (let v = 0; v < nv; v++) {
       if (loose[v] && hung[v] < 0) hung[v] = this.overhung(m, v);
       const by = covered.by[i][v], hangs = loose[v] ? hung[v] : 0, close = covered.layers[i][v] && covered.gap[i][v] < 0.025 * K && !of[by].drawn;
-      below[v] = hangs || close ? 1 : 0;
+      // (the neck goes in under the skull, which stays: or there is a gap at the back of a bald head)
+      below[v] = hangs || (close && !(p.key === 'body_head' && of[by].p.key === 'body_skin')) ? 1 : 0;
       clad[v] = hangs || (close && !loose[v] && meshes[by].kin !== m.kin && of[by].cloth ? by + 1 : 0);
       any ||= clad[v] > 0;
     }

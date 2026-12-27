@@ -463,10 +463,16 @@ HeadGrid buildBody(Ctx& c, const FaceOptions& face, const List<Cover>& covers) {
     return row;
   };
   Stretch trunk{corners(), 0};
+  const size_t first = sink.pos.size();
   const double legsDone = joined ? low.trunk(sink, torsoSpans[0][1], legEnd(Side::L, legSpans.L[0][1]), legEnd(Side::R, legSpans.R[0][1])) : 0;
   for (size_t i = joined ? 1 : 0; i < torsoSpans.size(); i++)
     c.loft(skin, t.torso, {.from = torsoSpans[i][0], .to = torsoSpans[i][1], .rows = torsoRows, .cols = 88, .warp = torsoWarp, .skin = [&](Skin& s, double, double, double, const Vec3& p) { torsoWeights(s, p); }});
   trunk.to = corners();
+  for (size_t i = first; i < sink.pos.size(); i += 3) {
+    Vec3 n(sink.nor[i], sink.nor[i + 1], sink.nor[i + 2]);
+    const double k = nape.light(n, Vec3(sink.pos[i], sink.pos[i + 1], sink.pos[i + 2]));
+    if (k > 0) sink.nor[i] = n.x, sink.nor[i + 1] = n.y, sink.nor[i + 2] = n.z, sink.even.emplace_back(int(i / 3), k);
+  }
   // an arm whose root is on show starts exactly where it comes out of the torso
   /** The rows the torso is drawn with between two heights, where all of that stretch is on show. */
   const auto torsoGrid = [&](double y0, double y1) -> Opt<Doubles> {
