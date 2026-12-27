@@ -5,7 +5,7 @@ import { addGrid, sweep } from '../../core/builder';
 import { clamp, hash, lerp, smoothstep, TAU } from '../../core/math';
 import { ball, box, facing, lathe } from '../../core/prims';
 import { barb, feather, scales, scallops, tufts } from '../birds';
-import { carried, lie, QUADRUPED, sit } from '../clips/quadruped';
+import { carried, HUNTING, lie, QUADRUPED, sit } from '../clips/quadruped';
 import { aloft, BEAT, beast, beat, between, blade, clip, feathered, FLIGHT, folded, gem, HIGH, hoop, laid, limbs, neckWay, rigOf, round, SHOWS, slung, stud, tailAt, upon, WINGED, WingPlan, wingBones, wings } from '../fabled';
 import type { Flesh } from '../flesh';
 import { curve, Kit, RingPoint, v3 } from '../kit';
@@ -557,7 +557,7 @@ const OWN: Record<string, AnimalClip> = {
 const grazed = (n: string, c: AnimalClip): AnimalClip => /^(Eat|EatStart|EatEnd|Drink|Sniff)$/.test(n)
   ? upon(c, (p, _t, _u, a) => { const k = (p.muzzle?.k ?? 0) * smoothstep(1.35, 0.85, a.body.neck ?? 1); p.shift('F', { ahead: 0.05 * k, out: 0.09 * k, splay: 24 * k }); p.up -= 13 * k; p.y -= 0.17 * k; p.z -= 0.05 * k; })
   : /^(Sit|SitDown|StandUp)$/.test(n) ? upon(c, (p, t) => { const k = n === 'Sit' ? 1 : n === 'SitDown' ? ramp(t, 0, 0.5) : 1 - ramp(t, 0.4, 1); p.tail({ up: 15 * k, curl: 22 * k }); }) : c;
-const CLIPS: Record<string, AnimalClip | null> = { ...Object.fromEntries(Object.entries({ ...QUADRUPED, ...(fights(['Bite', 'Lunge', 'Leap']) as Record<string, AnimalClip>), ...WINGED, ...FLIGHT, ...SHOWS }).map(([n, c]) => [n, shut(grazed(n, c))])), ...OWN };
+const CLIPS: Record<string, AnimalClip | null> = { ...Object.fromEntries(Object.entries({ ...QUADRUPED, ...HUNTING, ...(fights(['Bite', 'Lunge', 'Leap']) as Record<string, AnimalClip>), ...WINGED, ...FLIGHT, ...SHOWS }).map(([n, c]) => [n, shut(grazed(n, c))])), ...OWN };
 
 /** The others have the voices of their other halves, and what goes with those. */
 const LIONS: Record<string, AnimalClip | null> = {
@@ -902,6 +902,6 @@ registerSpecies({
   fine: (_x, y, z, k) => (z > k.j('Head')[2] - 0.03 && y > k.j('Head')[1] - 0.06 ? 1.8 : 1),
   clips: CLIPS,
   manner: { bow: 0.6, tail: 0, wag: 7, wagRate: 0.35, graze: 46 },
-  gaits: { walk: { tip: 12, curl: 28 }, trot: { tip: 13, curl: 34 }, canter: { tip: 14, curl: 34 }, gallop: { tip: 16, curl: 38 }, stalk: { tip: 8, curl: 22 } },
+  gaits: { walk: { tip: 12, curl: 28 }, trot: { tip: 13, curl: 34 }, canter: { tip: 14, curl: 34 }, gallop: { tip: 16, curl: 38 }, slink: { tip: 11, curl: 30 }, stalk: { tip: 8, curl: 22 } },
   wear: GEAR,
 });

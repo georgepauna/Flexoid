@@ -96,7 +96,7 @@ function beasts(every: boolean): void {
     // (one that loses a horn and slabs of its back, and kicks behind it)
     ['{"species":"deer","stripped":true}', { levels: [1, 3], clips: ['Die', 'Dead'] }],
     ['{"species":"gatebreaker"}', { levels: [2], clips: ['Idle', 'Walk', 'WalkBadly', 'KickHold', 'KickStrike', 'SweepStrike', 'Die', 'Dead'] }],
-    ['{"species":"palejaw","breed":"lead","pattern":"cold"}', { levels: [2], clips: ['Idle', 'Run', 'PackHowl', 'LeapStrike', 'DieRunning'] }],
+    ['{"species":"palejaw","breed":"lead","pattern":"cold"}', { levels: [2], clips: ['Idle', 'Run', 'SneakFast', 'PackHowl', 'LeapStrike', 'DieRunning'] }],
     ...['crab', 'butterfly', 'octopus', 'snake', 'fish', 'chicken'].map((s): [string, Making] => [`{"species":"${s}"}`, { levels: [1, 3], clips: ['Idle', 'Attack', 'Die'].filter((c) => animals().find((a) => a.species === s)!.clips.includes(c)) }]),
   ];
   for (const [config, how] of asked) {

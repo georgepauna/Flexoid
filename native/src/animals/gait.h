@@ -48,7 +48,7 @@ struct Gait {
   Gait with(const Gait& o) const { Gait g = *this; return g.take(o); }
 };
 
-/** walk, trot, pace, canter, gallop, bound, stalk, tripod, ripple */
+/** walk, trot, pace, canter, gallop, bound, stalk, slink, tripod, ripple */
 const Rec<Gait>& GAITS();
 /**
  * More of them, for whoever goes in none of these ways (`Object.assign(GAITS, …)`): one of a name that is there takes its

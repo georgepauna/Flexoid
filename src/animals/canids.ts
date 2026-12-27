@@ -3,7 +3,7 @@ import type { Skin } from '../core/bones';
 import { addGrid, sweep } from '../core/builder';
 import { clamp, hash, lerp, TAU } from '../core/math';
 import type { Flesh } from './flesh';
-import { carried, QUADRUPED, sit } from './clips/quadruped';
+import { carried, HUNTING, QUADRUPED, sit } from './clips/quadruped';
 import { ball, facing, lathe, sheet } from '../core/prims';
 import { curve, EyeOptions, Kit, RingPoint, v3, turned } from './kit';
 import { noise, Spot } from './paint';
@@ -349,6 +349,7 @@ export function canidClips(tail: TailWays): Record<string, AnimalClip> {
   // (halfway down the tail is lifted over the ground)
   const seat = (p: APose, k: number, a: ClipContext) => { tailSeat(p, k, tail, a); p.tail({ up: 9 * Math.sin(Math.PI * k) }); }, laid = (p: APose, k: number, round = 34) => { p.tail({ up: tail.lie * k, curl: tail.curl * k }); wind(p, round * k, (tail.lie + tail.curl * 0.5) * k); };
   return {
+    ...HUNTING,
     SitDown: over('SitDown', (p, t, _u, a) => seat(p, ramp(t, 0.1, 0.9), a)),
     Sit: over('Sit', (p, _t, _u, a) => seat(p, 1, a)),
     StandUp: over('StandUp', (p, t, _u, a) => seat(p, 1 - ramp(t, 0, 0.75), a)),

@@ -509,6 +509,7 @@ OwnClips clips() {
   // (all of the plan's as well, for the riders' sake; and a place for what only some of them do)
   OwnClips all;
   for (const auto& [name, c] : QUADRUPED()) all[name] = c;
+  all["SneakFast"] = HUNTING()["SneakFast"];
   all.take(CURLED());
   all.take(SITTING());
   all.take({
@@ -735,7 +736,7 @@ void bounce(APose& p, double u, const Gait& g, const Bound& o) {
 }
 OwnClips HOPPING() {
   return {
-    {"Trot", std::nullopt},
+    {"Trot", std::nullopt}, {"SneakFast", std::nullopt},
     {"Canter", clip("Hop along", "move", "canter", true, [](APose& p, double, double u, const A& a) {
       carried(p, a, 0.5);
       bounce(p, u, a.gaits["canter"], {.fly = 0.28, .arch = 19, .pitch = 10, .hind = 0.32, .fore = 0.22, .deep = 0.02, .roll = 0.12, .trail = 0.42, .lift = {0.24, 0.2}});
@@ -1066,6 +1067,7 @@ SpeciesDef possum() {
     .gaits = {
       {"walk", {.sway = 0.045, .roll = 4.4, .bend = 9}},
       {"trot", {.time = 1.0, .stride = 1.9, .flex = {55, 18}, .curl = 44, .roll = 3.4, .bend = 6}},
+      {"slink", {.time = 1, .stride = 1.7, .ahead = {0.05, -0.12}, .carry = -0.2}},
       {"canter", {.time = 0.98, .stride = 2.4, .flex = {55, 22}, .curl = 44, .arch = {.much = 12, .at = 0}}},
       {"gallop", {.time = 0.88, .stride = 3.3, .flex = {50, 28}, .curl = 46, .bob = {.much = 0.11, .times = 1, .at = 0.88}, .arch = {.much = 20, .at = 0.93}}},
     },

@@ -248,7 +248,8 @@ void guard(APose& p, const A& a, double k, const Watch& o = {}) {
 double heading(double t) { return keys(t, {{0, 0}, {0.5, 0}, {0.68, 44}, {1.75, 41}, {1.9, 58}, {2.6, 56}, {2.86, -14}, {3.75, -12}, {3.93, -50}, {4.9, -47}, {5.02, -38}, {5.6, -40}, {5.86, 4}, {7.9, 0}, {8, 0}}); }
 
 OwnClips clips() {
-  OwnClips all = CURLED();
+  OwnClips all{{"SneakFast", HUNTING()["SneakFast"]}};
+  all.take(CURLED());
   all.take(SITTING());
   all.take({
     {"Jump", JUMP()},
@@ -669,6 +670,7 @@ SpeciesDef meerkat() {
     .gaits = {
       {"walk", {.sway = 0.035, .roll = 3, .bend = 7}},
       {"trot", {.time = 0.9, .stride = 2, .flex = {55, 18}, .curl = 44, .roll = 2.4, .bend = 4}},
+      {"slink", {.time = 0.85, .stride = 1.7, .ahead = {0.05, -0.12}, .carry = -0.24}},
       {"canter", {.time = 0.9, .stride = 2.6, .flex = {55, 22}, .curl = 44, .arch = {.much = 16, .at = 0}}},
       {"gallop", {.time = 0.8, .stride = 3.6, .flex = {50, 28}, .curl = 46, .bob = {.much = 0.12, .times = 1, .at = 0.88}, .arch = {.much = 26, .at = 0.93}}},
     },

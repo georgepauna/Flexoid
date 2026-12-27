@@ -174,7 +174,8 @@ void parts(Kit& k) {
 using A = ClipContext;
 
 OwnClips clips() {
-  OwnClips all = standing("Stand up and look");
+  OwnClips all{{"SneakFast", HUNTING()["SneakFast"]}};
+  all.take(standing("Stand up and look"));
   all.take(SITTING());
   all.take(CURLED());
   // (on its way down a long snout would be in the ground before the head is level with it)
@@ -498,6 +499,7 @@ SpeciesDef raccoon() {
     .gaits = {
       {"walk", {.roll = 3.2, .bend = 7}},
       {"trot", {.time = 0.95, .stride = 2, .flex = {60, 20}, .curl = 46}},
+      {"slink", {.time = 0.9, .stride = 1.7, .ahead = {0.05, -0.12}, .carry = -0.23}},
       {"canter", {.time = 0.85, .stride = 2.6, .flex = {60, 24}, .curl = 46, .arch = {.much = 12, .at = 0}}},
       {"gallop", {.time = 0.74, .stride = 3.6, .flex = {55, 30}, .curl = 50, .arch = {.much = 24, .at = 0.93}}},
       {"tiptoe", {.time = 1.7, .stride = 1.1, .down = 0.6, .beats = {{"HL", 0}, {"HR", 0.5}, {"FL", 0.25}, {"FR", 0.75}}, .lift = {0, 0.24}, .flex = {0, 14}, .curl = 24, .tip = 24, .bob = {.much = 0.035, .times = 2, .at = 0.3}, .sway = 0.05, .roll = 3, .bend = 4, .nod = {.much = 0, .times = 1, .at = 0}}},

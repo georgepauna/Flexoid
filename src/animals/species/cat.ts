@@ -1,5 +1,5 @@
 import { turned } from '../kit';
-import { carried, graze, lean, lie, QUADRUPED } from '../clips/quadruped';
+import { carried, graze, HUNTING, lean, lie, QUADRUPED } from '../clips/quadruped';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import type { Skin } from '../../core/bones';
 import { addGrid, sweep } from '../../core/builder';
@@ -151,6 +151,7 @@ const bristle = (p: APose, k: number): void => void p.scales.set('Tail1', [1 + 0
 const reach = (p: APose, id: 'FL' | 'FR', k: number, o: { up: number; ahead: number; out?: number; flex?: number; curl?: number }): APose => p.leg(id, { flat: 1 - ramp(k, 0, 0.35), up: p.legs[id].up + o.up * k, ahead: p.legs[id].ahead + o.ahead * k, out: p.legs[id].out + (o.out ?? 0) * k, flex: (o.flex ?? 40) * k, curl: (o.curl ?? 30) * k });
 
 const CLIPS: Record<string, AnimalClip> = {
+  ...HUNTING,
   Idle: clip('Stand', 'stand', 6, true, (p, t, u, a) => {
     carried(p, a);
     const s = wave(u);
@@ -857,6 +858,7 @@ registerSpecies({
     trot: { time: 1, out: -0.03, flex: [60, 22] },
     canter: { time: 0.86, flex: [60, 30], arch: { much: 18, at: 0 } },
     gallop: { time: 0.79, stride: 4.9, flex: [52, 36], arch: { much: 46, at: 0.93 }, bob: { much: 0.1, times: 1, at: 0.88 } },
+    slink: { time: 0.98, out: -0.03 },
     stalk: { time: 3.4, stride: 1.05, carry: -0.36, out: -0.04 },
   },
 

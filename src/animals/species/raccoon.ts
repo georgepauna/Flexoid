@@ -1,4 +1,4 @@
-import { carried, down, QUADRUPED } from '../clips/quadruped';
+import { carried, down, HUNTING, QUADRUPED } from '../clips/quadruped';
 import { stride } from '../gait';
 import { APose, blinks, hold, keys, ramp, wave } from '../pose';
 import { Matrix4, Vector3 } from 'three';
@@ -58,6 +58,7 @@ const made = (t: Traits) => build(t, MAKE), brush = (t: Traits) => (t.body.brush
 /** The burglar's stoop: up on its toes with the knees bent. */
 const stooped = (p: APose, k: number): APose => p.ears({ back: 16 * k });
 const CLIPS: Record<string, AnimalClip | null> = {
+  ...HUNTING,
   ...standing('Stand up and look'),
   ...SITTING,
   ...CURLED,
@@ -206,7 +207,7 @@ registerSpecies({
   lidShut: 100,
   channels: PROWL_CHANNELS,
   manner: { neck: 0, head: -4, tail: 0, tailRun: 14, wag: 5, wagRate: 0.4, graze: 58, low: true, tempo: 1.1 },
-  gaits: { walk: { roll: 3.2, bend: 7 }, trot: { time: 0.95, stride: 2, flex: [60, 20], curl: 46 }, canter: { time: 0.85, stride: 2.6, flex: [60, 24], curl: 46, arch: { much: 12, at: 0 } }, gallop: { time: 0.74, stride: 3.6, flex: [55, 30], curl: 50, arch: { much: 24, at: 0.93 } }, tiptoe: { time: 1.7, stride: 1.1, down: 0.6, beats: { HL: 0, HR: 0.5, FL: 0.25, FR: 0.75 }, lift: [0, 0.24], flex: [0, 14], curl: 24, tip: 24, bob: { much: 0.035, times: 2, at: 0.3 }, sway: 0.05, roll: 3, bend: 4, nod: { much: 0, times: 1, at: 0 } } },
+  gaits: { walk: { roll: 3.2, bend: 7 }, trot: { time: 0.95, stride: 2, flex: [60, 20], curl: 46 }, slink: { time: 0.9, stride: 1.7, ahead: [0.05, -0.12], carry: -0.23 }, canter: { time: 0.85, stride: 2.6, flex: [60, 24], curl: 46, arch: { much: 12, at: 0 } }, gallop: { time: 0.74, stride: 3.6, flex: [55, 30], curl: 50, arch: { much: 24, at: 0.93 } }, tiptoe: { time: 1.7, stride: 1.1, down: 0.6, beats: { HL: 0, HR: 0.5, FL: 0.25, FR: 0.75 }, lift: [0, 0.24], flex: [0, 14], curl: 24, tip: 24, bob: { much: 0.035, times: 2, at: 0.3 }, sway: 0.05, roll: 3, bend: 4, nod: { much: 0, times: 1, at: 0 } } },
   clips: CLIPS,
 
   skeleton: (t) => bones(made(t)),

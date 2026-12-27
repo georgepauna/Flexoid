@@ -1,4 +1,4 @@
-import { carried, QUADRUPED } from '../clips/quadruped';
+import { carried, HUNTING, QUADRUPED } from '../clips/quadruped';
 import { APose, blinks, hold, keys, wave, waterline } from '../pose';
 import { Matrix4, Vector3 } from 'three';
 import { sweep } from '../../core/builder';
@@ -102,6 +102,7 @@ function onBelly(p: APose, a: ClipContext, at: (side: 1 | -1) => V3, curl = 40):
   for (const [id, g] of [['FL', 1], ['FR', -1]] as const) { const [x, y, z] = at(g); reach(p, a, id, now.at('Chest', [x * g * a.L, s[1] - y * a.L, s[2] + z * a.L]), 1, { curl }); }
 }
 const CLIPS: Record<string, AnimalClip | null> = {
+  ...HUNTING,
   ...standing('Periscope', 8),
   ...CURLED,
   Jump: JUMP,
@@ -281,7 +282,7 @@ registerSpecies({
   lidShut: 100,
   channels: PROWL_CHANNELS,
   manner: { neck: 0, head: -4, tail: 0, tailRun: 10, wag: 5, wagRate: 0.4, graze: 50, low: true, tempo: 1.1 },
-  gaits: { walk: { roll: 3.4, bend: 8 }, trot: { time: 1.0, stride: 1.95, flex: [55, 18], curl: 44, roll: 3 }, canter: { time: 0.95, stride: 2.6, flex: [55, 22], curl: 44, arch: { much: 10, at: 0 } }, gallop: { time: 0.85, stride: 3.6, flex: [50, 28], curl: 46, arch: { much: 18, at: 0.93 }, bob: { much: 0.11, times: 1, at: 0.88 } } },
+  gaits: { walk: { roll: 3.4, bend: 8 }, trot: { time: 1.0, stride: 1.95, flex: [55, 18], curl: 44, roll: 3 }, slink: { time: 1, stride: 1.7, ahead: [0.05, -0.12], carry: -0.2 }, canter: { time: 0.95, stride: 2.6, flex: [55, 22], curl: 44, arch: { much: 10, at: 0 } }, gallop: { time: 0.85, stride: 3.6, flex: [50, 28], curl: 46, arch: { much: 18, at: 0.93 }, bob: { much: 0.11, times: 1, at: 0.88 } } },
   clips: CLIPS,
 
   skeleton: (t) => bones(made(t)),

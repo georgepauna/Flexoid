@@ -1,4 +1,4 @@
-import { carried, down, graze, QUADRUPED } from '../clips/quadruped';
+import { carried, down, graze, HUNTING, QUADRUPED } from '../clips/quadruped';
 import { stride } from '../gait';
 import { lean, path, pulse, riseOf, sole, step, tilt, within } from '../hoppers';
 import { APose, blinks, hold, keys, ramp, wave } from '../pose';
@@ -198,6 +198,7 @@ const begging = (p: APose, a: ClipContext, k: number, o: { up?: number; ahead?: 
 };
 
 const CLIPS: Record<string, AnimalClip | null> = {
+  ...HUNTING,
   ...CURLED,
   ...SITTING,
   Jump: JUMP,
@@ -412,7 +413,7 @@ function bounce(p: APose, u: number, g: { time: number; stride: number }, o: { f
   within(p, 'F');
 }
 const HOPPING: Record<string, AnimalClip | null> = {
-  Trot: null,
+  Trot: null, SneakFast: null,
   Canter: clip('Hop along', 'move', 'canter', true, (p, _t, u, a) => {
     carried(p, a, 0.5);
     bounce(p, u, a.gaits.canter, { fly: 0.28, arch: 19, pitch: 10, hind: 0.32, fore: 0.22, deep: 0.02, roll: 0.12, trail: 0.42, lift: [0.24, 0.2] });
@@ -484,7 +485,7 @@ registerSpecies({
   lidShut: 104,
   channels: { ...PROWL_CHANNELS, youngEar: { kind: 'leather', color: 'dark' }, youngEye: { kind: 'eye', color: 'eyes' }, youngGlint: { kind: 'glow', color: '#ffffff', ink: false }, youngNose: { kind: 'rubber', color: 'nose' } },
   manner: { neck: 0, head: -4, tail: 0, tailRun: 10, wag: 5, wagRate: 0.4, graze: 50, low: true, tempo: 1.1 },
-  gaits: { walk: { roll: 4.4, bend: 9, sway: 0.045 }, trot: { time: 1.0, stride: 1.9, flex: [55, 18], curl: 44, roll: 3.4, bend: 6 }, canter: { time: 0.98, stride: 2.4, flex: [55, 22], curl: 44, arch: { much: 12, at: 0 } }, gallop: { time: 0.88, stride: 3.3, flex: [50, 28], curl: 46, arch: { much: 20, at: 0.93 }, bob: { much: 0.11, times: 1, at: 0.88 } } },
+  gaits: { walk: { roll: 4.4, bend: 9, sway: 0.045 }, trot: { time: 1.0, stride: 1.9, flex: [55, 18], curl: 44, roll: 3.4, bend: 6 }, slink: { time: 1, stride: 1.7, ahead: [0.05, -0.12], carry: -0.2 }, canter: { time: 0.98, stride: 2.4, flex: [55, 22], curl: 44, arch: { much: 12, at: 0 } }, gallop: { time: 0.88, stride: 3.3, flex: [50, 28], curl: 46, arch: { much: 20, at: 0.93 }, bob: { much: 0.11, times: 1, at: 0.88 } } },
   clips: { ...ridden({ ...QUADRUPED, ...CLIPS }), Call: ridden({ Call: CALLS.opossum }).Call },
 
   skeleton(t) {

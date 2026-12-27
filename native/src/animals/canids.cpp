@@ -389,6 +389,7 @@ OwnClips canidClips(const TailWays& tail) {
   const auto seat = [tail](APose& p, double k, A a) { tailSeat(p, k, tail, a); p.tail({.up = 9 * sin(PI * k)}); };
   const auto laid = [tail](APose& p, double k, double round = 34) { p.tail({.up = tail.lie * k, .curl = tail.curl * k}); wind(p, round * k, (tail.lie + tail.curl * 0.5) * k); };
   return {
+    {"SneakFast", HUNTING()["SneakFast"]},
     {"SitDown", over("SitDown", [=](APose& p, double t, double, A a) { seat(p, ramp(t, 0.1, 0.9), a); })},
     {"Sit", over("Sit", [=](APose& p, double, double, A a) { seat(p, 1, a); })},
     {"StandUp", over("StandUp", [=](APose& p, double t, double, A a) { seat(p, 1 - ramp(t, 0, 0.75), a); })},

@@ -202,7 +202,7 @@ static int beasts(bool every) {
     asked.push_back({R"({"species":"wolf"})", {.levels = {3}, .clips = {"Idle", "Walk", "Run", "Attack", "Hurt", "Die", "IdleHurt", "IdleBadly", "WalkBadly", "LungeReady", "LungeHold", "LungeStrike", "StepLeft", "Dead"}}});
     asked.push_back({R"({"species":"deer","stripped":true})", {.levels = {1, 3}, .clips = {"Die", "Dead"}}});
     asked.push_back({R"({"species":"gatebreaker"})", {.levels = {2}, .clips = {"Idle", "Walk", "WalkBadly", "KickHold", "KickStrike", "SweepStrike", "Die", "Dead"}}});
-    asked.push_back({R"({"species":"palejaw","breed":"lead","pattern":"cold"})", {.levels = {2}, .clips = {"Idle", "Run", "PackHowl", "LeapStrike", "DieRunning"}}});
+    asked.push_back({R"({"species":"palejaw","breed":"lead","pattern":"cold"})", {.levels = {2}, .clips = {"Idle", "Run", "SneakFast", "PackHowl", "LeapStrike", "DieRunning"}}});
     for (const char* s : {"crab", "butterfly", "octopus", "snake", "fish", "chicken"}) {
       Making how{.levels = {1, 3}};
       const auto& has = std::find_if(kinds->begin(), kinds->end(), [&](const AnimalOf& a) { return a.species == s; })->clips;

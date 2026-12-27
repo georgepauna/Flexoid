@@ -1,4 +1,4 @@
-import { carried, lie, QUADRUPED, sit, wag, frame, low } from '../clips/quadruped';
+import { carried, HUNTING, lie, QUADRUPED, sit, wag, frame, low } from '../clips/quadruped';
 import { Matrix4, Vector3 } from 'three';
 import type { Skin } from '../../core/bones';
 import { addGrid, sweep } from '../../core/builder';
@@ -503,6 +503,7 @@ function clips(): Record<string, AnimalClip> {
     // what is a leap for a greyhound is a hop for a dachshund
     Jump: after('Jump', (p) => { p.up *= 0.25 + 0.75 * frame(p).leggy; }),
     Attack: after('Attack', (p) => { p.up *= frame(p).leggy; }),
+    ...HUNTING,
     Run: { ...QUADRUPED.Run, fn: (p, t, u, a) => {
       // (a long back that bends and rocks as a greyhound's does throws short legs further than they are long)
       const g = a.gaits.gallop, soft = frame(p).leggy ** 1.5, less = (o?: { much: number; at: number }) => o && { ...o, much: o.much * soft };

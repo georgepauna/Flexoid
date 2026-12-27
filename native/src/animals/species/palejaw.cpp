@@ -294,7 +294,7 @@ SpeciesDef palejaw() {
       {"yearling", {.label = "Yearling", .about = "Half grown and hunting already: all leg, narrow in the chest, with paws and ears it has yet to grow into, and hardly a quill.", .size = 0.74, .body = {{"legs", 1.13}, {"trunk", 0.9}, {"bulk", 0.76}, {"neck", 0.92}, {"head", 1.06}, {"ears", 1.65}, {"paws", 1.36}, {"tail", 0.8}, {"quills", 0.36}, {"fur", 0.75}}, .colors = {{"coat", "#a08462"}, {"dark", "#54433a"}, {"bone", "#e9dcc0"}, {"flag", "#b8693c"}, {"quill", "#6a5344"}}}},
       {"lead", {.label = "Lead", .about = "The one the others follow: a head taller, heavy in the neck, with horns swept back from the brow, a mane of pale quills and an old scar.", .size = 1.4, .body = {{"legs", 0.95}, {"bulk", 1.32}, {"neck", 0.96}, {"head", 1.1}, {"ears", 0.78}, {"paws", 1.12}, {"quills", 1.55}, {"fur", 1.1}}, .options = {{"crest", "mane"}, {"horns", "swept"}, {"scar", "across"}}, .colors = {{"coat", "#3f383a"}, {"dark", "#1d191b"}, {"flag", "#b04a28"}, {"quill", "#d9cba8"}}, .clips = leap()}},
       {"young", {.label = "Young", .about = "Round and woolly, all head and paws. It keeps behind the others and runs.", .size = 0.52, .body = {{"legs", 0.86}, {"trunk", 0.82}, {"bulk", 1.18}, {"neck", 0.72}, {"head", 1.32}, {"ears", 1.3}, {"paws", 1.38}, {"tail", 0.6}, {"quills", 0}, {"fur", 1.45}}, .colors = {{"coat", "#b59a76"}, {"dark", "#6b5646"}, {"bone", "#f1e7d0"}, {"flag", "#c07a48"}}, .manner = {.bow = 0.7},
-        .clips = {{"DieRunning", over("DieRunning", [](APose& p, double t) { for (const char* id : {"FL", "FR"}) p.legs[id].free *= 1 - 0.8 * hold(t, 0.2, 0.34, 0.5, 0.75); })}}, .gaits = {{"gallop", {.stride = 4, .flex = {50, 34}, .curl = 48, .tip = 30}}}}},
+        .clips = {{"DieRunning", over("DieRunning", [](APose& p, double t) { for (const char* id : {"FL", "FR"}) p.legs[id].free *= 1 - 0.8 * hold(t, 0.2, 0.34, 0.5, 0.75); })}}, .gaits = {{"gallop", {.stride = 4, .flex = {50, 34}, .curl = 48, .tip = 30}}, {"slink", {.curl = 18, .carry = -0.36}}}}},
     },
     .skeleton = skeleton,
     .jawOpen = 9,
@@ -306,7 +306,7 @@ SpeciesDef palejaw() {
     .channels = {{"eyeWhite", {"eye", "#2a1d18"}}, {"quill", {"leather", "quill"}}, {"tongue", {"skin", "gum"}}, {"chill", {"skin", "cold"}}, {"claw", {"leather", "#26201e"}}},
     .fine = [](double, double y, double z, Kit& k) { return z > k.j("Head")[2] - 0.02 && y > k.j("Head")[1] - 0.12 ? 2.0 : 1.0; },
     .manner = {.neck = -6, .head = -4, .tail = 8, .tailRun = 14, .wag = 4, .wagRate = 0.3, .graze = 62, .bow = 0.92},
-    .gaits = {{"gallop", {.stride = 4.75}}, {"trot", {.stride = 2.4}}},
+    .gaits = {{"gallop", {.stride = 4.75}}, {"trot", {.stride = 2.4}}, {"slink", {.stride = 2.08, .lift = {0.11, 0.12}, .flex = {100, 16}, .curl = 30, .carry = -0.46}}},
     .clips = clips(),
   };
 }

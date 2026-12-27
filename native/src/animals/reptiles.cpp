@@ -506,6 +506,15 @@ const Clips& SPRAWL() {
       wind(p, u, w);
       p.blink(0.2);
     })},
+    // (as `HUNTING` has it for those that stand over their feet)
+    {"SneakFast", clip("Creep up fast", "move", "slink", true, [](APose& p, double, double u, const A& a) {
+      ease(p, a, 0.6);
+      stride(p, a.gaits["slink"], u);
+      rest(p, a, 0.55);
+      Winding w = windOf(p).walk;
+      w.tail = orElse(w.tail, 20) * 0.8;
+      wind(p, u, w);
+    })},
     {"Jump", clip("Leap", "move", 1.2, false, [](APose& p, double t, double, const A& a) {
       ease(p, a, 1);
       const double c = hold(t, 0, 0.28, 0.32, 0.46), v = clamp((t - 0.42) / 0.36, 0, 1), rise = 4 * v * (1 - v), air = hold(t, 0.4, 0.48, 0.72, 0.8), land = hold(t, 0.74, 0.86, 0.92, 1.2);

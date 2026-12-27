@@ -59,6 +59,26 @@ void sit(APose& p, double k, const A& a) {
   p.tail({.up = -8 * k});
   if (orElse(a.manner.low, false)) low(p, k);
 }
+const Clips& HUNTING() {
+  // how steeply the neck goes up to the head as the animal is modelled, degrees
+  static const auto steep = [](const APose& p) {
+    const auto& s = p.skel;
+    const Vec3 &n = s.at[s.index[s.roles.neck.empty() ? s.roles.head : s.roles.neck[0]]], &h = s.at[s.index[s.roles.head]];
+    return (atan2(h.y - n.y, h.z - n.z) * 180) / PI;
+  };
+  static const Clips all{
+    {"SneakFast", clipOf("Creep up fast", "move", "slink", true, [](APose& p, double, double u, const A& a) {
+      carried(p, a, 0.5);
+      p.neck({.up = -(M(a).neck + 32 + 0.6 * steep(p))});
+      stride(p, a.gaits["slink"], u);
+      p.level(1);
+      p.head({.up = 3 - M(a).head});
+      p.ears({.back = 14});
+      p.tail({.up = -10 - 0.4 * M(a).tailRun, .wave = 3, .at = u, .turns = 0.5});
+    }, {})},
+  };
+  return all;
+}
 const Clips& QUADRUPED() {
   constexpr auto clip = clipOf;
   static const Clips all{

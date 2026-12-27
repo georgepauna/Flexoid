@@ -447,7 +447,7 @@ void parts(Kit& k) {
 /** (A panda sits like a person at once.) */
 OwnClips clips() {
   OwnClips all = URSID_CLIPS();
-  for (const char* name : {"SitUpright", "Rear", "Hibernate"}) all[name] = {};
+  for (const char* name : {"SneakFast", "SitUpright", "Rear", "Hibernate"}) all[name] = {};
   all["Wave"]->into = "Sit";
   return all.take(sitting(64)).take(BAMBOO());
 }

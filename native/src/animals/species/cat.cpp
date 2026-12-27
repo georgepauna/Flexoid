@@ -11,7 +11,7 @@ namespace fx::animals {
 
 namespace {
 
-using quadruped_clips::carried, quadruped_clips::graze, quadruped_clips::lean, quadruped_clips::lie, quadruped_clips::QUADRUPED;
+using quadruped_clips::carried, quadruped_clips::graze, quadruped_clips::HUNTING, quadruped_clips::lean, quadruped_clips::lie, quadruped_clips::QUADRUPED;
 
 /** A shorthair's bones as it stands, 1 unit = half a metre: 23 cm at the withers. */
 const QuadJoints& JOINTS() {
@@ -214,6 +214,7 @@ using A = ClipContext;
 /** Standing about, going, eating, resting. */
 OwnClips days() {
   return {
+    {"SneakFast", HUNTING()["SneakFast"]},
     {"Idle", clipOf("Stand", "stand", 6, true, [](APose& p, double t, double u, const A& a) {
       carried(p, a);
       const double s = wave(u);
@@ -1503,6 +1504,7 @@ SpeciesDef cat() {
       {"trot", {.time = 1, .flex = {60, 22}, .out = -0.03}},
       {"canter", {.time = 0.86, .flex = {60, 30}, .arch = {18, 0}}},
       {"gallop", {.time = 0.79, .stride = 4.9, .flex = {52, 36}, .bob = {0.1, 1, 0.88}, .arch = {46, 0.93}}},
+      {"slink", {.time = 0.98, .out = -0.03}},
       {"stalk", {.time = 3.4, .stride = 1.05, .out = -0.04, .carry = -0.36}},
     },
     .clips = clips(),

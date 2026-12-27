@@ -1,4 +1,4 @@
-import { carried, graze, QUADRUPED } from '../clips/quadruped';
+import { carried, graze, HUNTING, QUADRUPED } from '../clips/quadruped';
 import { APose, blinks, hold, keys, ramp, wave } from '../pose';
 import { Matrix4, Vector3 } from 'three';
 import { sweep } from '../../core/builder';
@@ -218,7 +218,7 @@ const OWN: Record<string, AnimalClip | null> = {
     p.blink(0.16);
   }),
 };
-const CLIPS: Record<string, AnimalClip | null> = { ...QUADRUPED, ...OWN };
+const CLIPS: Record<string, AnimalClip | null> = { ...QUADRUPED, ...HUNTING, ...OWN };
 const CALLS: Record<string, AnimalClip> = {
   meerkat: call({ label: 'Murmur to the others', beats: [[0.25, 0.14], [0.5, 0.12], [0.95, 0.24]], gape: 10, up: 7, jerk: 2, ears: -6, end: 1.2 }),
   sentinel: call({ label: 'Sing the watchman\'s song', beats: beats(6, 0.3, 0.46, 0.2), gape: 13, up: 24, jerk: 3, ears: -8, end: 2.8 }),
@@ -259,7 +259,7 @@ registerSpecies({
   lidShut: 104,
   channels: { ...PROWL_CHANNELS },
   manner: { neck: 3, head: -3, tail: 0, tailRun: 46, wag: 3, wagRate: 0.3, graze: 52, low: true, tempo: 1.15 },
-  gaits: { walk: { roll: 3, bend: 7, sway: 0.035 }, trot: { time: 0.9, stride: 2, flex: [55, 18], curl: 44, roll: 2.4, bend: 4 }, canter: { time: 0.9, stride: 2.6, flex: [55, 22], curl: 44, arch: { much: 16, at: 0 } }, gallop: { time: 0.8, stride: 3.6, flex: [50, 28], curl: 46, arch: { much: 26, at: 0.93 }, bob: { much: 0.12, times: 1, at: 0.88 } } },
+  gaits: { walk: { roll: 3, bend: 7, sway: 0.035 }, trot: { time: 0.9, stride: 2, flex: [55, 18], curl: 44, roll: 2.4, bend: 4 }, slink: { time: 0.85, stride: 1.7, ahead: [0.05, -0.12], carry: -0.24 }, canter: { time: 0.9, stride: 2.6, flex: [55, 22], curl: 44, arch: { much: 16, at: 0 } }, gallop: { time: 0.8, stride: 3.6, flex: [50, 28], curl: 46, arch: { much: 26, at: 0.93 }, bob: { much: 0.12, times: 1, at: 0.88 } } },
   clips: { ...CLIPS, Call: CALLS.meerkat },
 
   skeleton: (t) => bones(made(t)),

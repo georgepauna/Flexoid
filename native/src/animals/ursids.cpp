@@ -10,7 +10,7 @@
 
 namespace fx::animals::ursids {
 
-using quadruped_clips::carried, quadruped_clips::QUADRUPED;
+using quadruped_clips::carried, quadruped_clips::HUNTING, quadruped_clips::QUADRUPED;
 using A = ClipContext;
 
 const Rec<SliderDef>& URSID_SLIDERS() {
@@ -839,7 +839,9 @@ OwnClips ownClips() {
 const OwnClips& URSID_CLIPS() {
   static const OwnClips all = [] {
     OwnClips out;
-    for (const auto& [name, clip] : QUADRUPED()) {
+    Clips plan = QUADRUPED();
+    plan.take(HUNTING());
+    for (const auto& [name, clip] : plan) {
       if (name == "Stand") continue;
       out.emplace_back(name, clip.with({.fn = [fn = clip.fn, attack = name == "Attack", die = name == "Die"](APose& p, double t, double u, const A& a) {
         fn(p, t, u, a);
@@ -896,6 +898,7 @@ const Named<Gait>& URSID_GAITS() {
     {"trot", {.time = 0.86, .stride = 2.1, .down = 0.46, .lift = {0.24, 0.18}, .tip = 30, .out = -0.03, .sway = 0.03, .roll = 3.4, .bend = 5}},
     {"canter", {.time = 0.62, .stride = 2.7, .tip = 32, .arch = {.much = 12, .at = 0}, .roll = 2.5}},
     {"gallop", {.time = 0.52, .stride = 3.6, .flex = {52, 26}, .curl = 55, .tip = 36, .bob = {.much = 0.085, .times = 1, .at = 0.88}, .pitch = {.much = 8, .at = 0.14}, .arch = {.much = 26, .at = 0.93}}},
+    {"slink", {.time = 0.82, .carry = -0.3}},
     {"stalk", {.stride = 1.05, .carry = -0.16}},
     {"upright", {.time = 1.15, .stride = 0.86, .down = 0.64, .beats = {{"HL", 0}, {"HR", 0.5}, {"FL", 0.5}, {"FR", 0}}, .lift = 0.15, .flex = {0, 4}, .curl = 20, .tip = 20, .bob = {.much = 0.025, .times = 2, .at = 0.3}, .sway = 0.1, .roll = 6, .bend = 3}},
   };

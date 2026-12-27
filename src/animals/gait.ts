@@ -38,7 +38,7 @@ export interface Gait {
   nod?: { much: number; times: number; at: number };
 }
 
-export const GAITS: Record<'walk' | 'trot' | 'pace' | 'canter' | 'gallop' | 'bound' | 'stalk' | 'tripod' | 'ripple', Gait> = {
+export const GAITS: Record<'walk' | 'trot' | 'pace' | 'canter' | 'gallop' | 'bound' | 'stalk' | 'slink' | 'tripod' | 'ripple', Gait> = {
   walk: { time: 1.15, stride: 1.5, down: 0.64, beats: { HL: 0, FL: 0.25, HR: 0.5, FR: 0.75, L: 0, R: 0.5 }, lift: [0.15, 0.12], flex: [55, 14], curl: 40, tip: 30, bob: { much: 0.018, times: 2, at: 0.12 }, sway: 0.03, roll: 2.4, bend: 5, nod: { much: 4, times: 2, at: 0.05 } },
   trot: { time: 0.72, stride: 2.2, down: 0.42, beats: { HL: 0, FR: 0.01, HR: 0.5, FL: 0.51, L: 0, R: 0.5 }, lift: [0.26, 0.2], flex: [75, 22], curl: 60, tip: 36, carry: -0.02, bob: { much: 0.045, times: 2, at: 0.46 }, sway: 0.012, roll: 1.6, bend: 3, nod: { much: 1.5, times: 2, at: 0.4 } },
   pace: { time: 0.8, stride: 2.1, down: 0.5, beats: { HL: 0, FL: 0.04, HR: 0.5, FR: 0.54, L: 0, R: 0.5 }, lift: [0.2, 0.16], flex: [55, 18], curl: 50, tip: 32, bob: { much: 0.03, times: 2, at: 0.4 }, sway: 0.07, roll: 5, bend: 2, nod: { much: 3, times: 2, at: 0.3 } },
@@ -46,6 +46,8 @@ export const GAITS: Record<'walk' | 'trot' | 'pace' | 'canter' | 'gallop' | 'bou
   gallop: { time: 0.42, stride: 4.2, down: 0.21, beats: { HL: 0, HR: 0.1, FR: 0.46, FL: 0.56, L: 0, R: 0.4 }, lift: [0.42, 0.34], ahead: [0.04, 0.1], flex: [70, 40], curl: 70, tip: 45, carry: -0.055, bob: { much: 0.075, times: 1, at: 0.88 }, pitch: { much: 7, at: 0.14 }, arch: { much: 26, at: 0.93 }, roll: 1, nod: { much: 9, times: 1, at: 0.66 } },
   bound: { time: 0.5, stride: 3.4, down: 0.24, beats: { HL: 0, HR: 0.02, FL: 0.48, FR: 0.55, L: 0, R: 0 }, lift: [0.34, 0.3], ahead: [0.05, 0.12], flex: [80, 30], curl: 60, tip: 45, bob: { much: 0.14, times: 1, at: 0.36 }, pitch: { much: 13, at: 0.16 }, arch: { much: 34, at: 0.9 }, nod: { much: 8, times: 1, at: 0.6 } },
   stalk: { time: 2.2, stride: 1.15, down: 0.74, beats: { HL: 0, FL: 0.25, HR: 0.5, FR: 0.75, L: 0, R: 0.5 }, lift: [0.17, 0.12], flex: [50, 10], curl: 35, tip: 16, carry: -0.24, bob: { much: 0.01, times: 2, at: 0.1 }, sway: 0.03, roll: 4, bend: 8, nod: { much: 1, times: 2, at: 0 } },
+  // lower than a stalk and nearly as fast as a trot: long flat steps one foot after the other, never all four off the ground, and the trunk rides level over them
+  slink: { time: 0.66, stride: 1.9, down: 0.54, beats: { HL: 0, FL: 0.2, HR: 0.5, FR: 0.7, L: 0, R: 0.5 }, lift: [0.15, 0.13], ahead: [0.05, 0.03], flex: [62, 16], curl: 50, tip: 26, carry: -0.42, bob: { much: 0.008, times: 2, at: 0.1 }, sway: 0.015, roll: 2.5, bend: 5, nod: { much: 0.8, times: 2, at: 0 } },
   // three legs at a time, as an insect goes; and one after the other along each side, as a spider's and a centipede's do
   tripod: { time: 0.5, stride: 1.1, down: 0.54, beats: { L1: 0, R2: 0, L3: 0, R1: 0.5, L2: 0.5, R3: 0.5 }, lift: 0.16, curl: 10, tip: 0, bob: { much: 0.012, times: 2, at: 0.25 }, roll: 1.2, bend: 1 },
   ripple: { time: 0.6, stride: 1, down: 0.62, beats: { L1: 0, R2: 0.06, L3: 0.12, R4: 0.18, R1: 0.5, L2: 0.56, R3: 0.62, L4: 0.68 }, lift: 0.18, curl: 8, tip: 0, bob: { much: 0.012, times: 2, at: 0.25 }, roll: 0.8, bend: 0.8 },

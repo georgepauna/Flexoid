@@ -50,6 +50,24 @@ export function sit(p: APose, k: number, a: ClipContext): void {
 }
 const clip = (label: string, kind: ClipKind, length: number | string, loop: boolean, fn: AnimalClip['fn'], more: Partial<AnimalClip> = {}): AnimalClip => ({ label, kind, length, loop, fn, ...more });
 
+/** How steeply the neck goes up to the head as the animal is modelled, degrees. */
+const steep = (p: APose): number => { const { roles, at, index } = p.skel, n = at[index[roles.neck[0] ?? roles.head]], h = at[index[roles.head]]; return (Math.atan2(h.y - n.y, h.z - n.z) * 180) / Math.PI; };
+/**
+ * What one that hunts has besides: a creep for getting nearer in a hurry, lower than `Sneak` and nearly as fast as `Trot`, the head
+ * no higher than the back where the neck allows it, and held still on whoever it is after. Put among the clips of a species that hunts on four legs.
+ */
+export const HUNTING: Record<string, AnimalClip> = {
+  SneakFast: clip('Creep up fast', 'move', 'slink', true, (p, _t, u, a) => {
+    carried(p, a, 0.5);
+    p.neck({ up: -(M(a).neck + 32 + 0.6 * steep(p)) });
+    stride(p, a.gaits.slink, u);
+    p.level(1);
+    p.head({ up: 3 - M(a).head });
+    p.ears({ back: 14 });
+    p.tail({ up: -10 - 0.4 * M(a).tailRun, wave: 3, at: u, turns: 0.5 });
+  }),
+};
+
 export const QUADRUPED: Record<string, AnimalClip> = {
   Stand: clip('Stand as modelled', 'stand', 1, true, () => {}),
   Idle: clip('Stand', 'stand', 6, true, (p, t, u, a) => {

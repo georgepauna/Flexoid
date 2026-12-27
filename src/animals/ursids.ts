@@ -3,7 +3,7 @@ import type { Skin } from '../core/bones';
 import { type Sink, sweep } from '../core/builder';
 import { lerp, smoothstep } from '../core/math';
 import { sheet } from '../core/prims';
-import { carried, QUADRUPED } from './clips/quadruped';
+import { carried, HUNTING, QUADRUPED } from './clips/quadruped';
 import type { Flesh } from './flesh';
 import { Gait, stride } from './gait';
 import { curve, type Kit, type RingPoint } from './kit';
@@ -442,7 +442,7 @@ function roar(p: APose, t: number, k: number): void {
 
 /** The plan's clips on flat soles, and what every one of them does its own way. */
 export const URSID_CLIPS: Record<string, AnimalClip> = {
-  ...Object.fromEntries(Object.entries(QUADRUPED).filter(([n]) => n !== 'Stand').map(([n, c]) => [n, { ...c, fn: (p, t, u, a) => { c.fn(p, t, u, a); soles(p); if (n === 'Attack') within(p, a); if (n === 'Die') p.shift('H', { up: 0.12 * hold(t, 0.25, 0.5, 0.75, 1) }); } } as AnimalClip])),
+  ...Object.fromEntries(Object.entries({ ...QUADRUPED, ...HUNTING }).filter(([n]) => n !== 'Stand').map(([n, c]) => [n, { ...c, fn: (p, t, u, a) => { c.fn(p, t, u, a); soles(p); if (n === 'Attack') within(p, a); if (n === 'Die') p.shift('H', { up: 0.12 * hold(t, 0.25, 0.5, 0.75, 1) }); } } as AnimalClip])),
   Call: own('Roar', 'voice', 2, false, (p, t, _u, a) => {
     carried(p, a);
     const w = hold(t, 0, 0.35, 0.42, 0.62), k = hold(t, 0.42, 0.6, 1.4, 1.8);
@@ -686,6 +686,7 @@ export const URSID_GAITS: Record<string, Partial<Gait>> = {
   trot: { time: 0.86, stride: 2.1, down: 0.46, lift: [0.24, 0.18], roll: 3.4, sway: 0.03, bend: 5, tip: 30, out: -0.03 },
   canter: { stride: 2.7, time: 0.62, roll: 2.5, arch: { much: 12, at: 0 }, tip: 32 },
   gallop: { stride: 3.6, time: 0.52, flex: [52, 26], curl: 55, arch: { much: 26, at: 0.93 }, bob: { much: 0.085, times: 1, at: 0.88 }, tip: 36, pitch: { much: 8, at: 0.14 } },
+  slink: { time: 0.82, carry: -0.3 },
   stalk: { carry: -0.16, stride: 1.05 },
   upright: { time: 1.15, stride: 0.86, down: 0.64, lift: 0.15, tip: 20, flex: [0, 4], curl: 20, sway: 0.1, roll: 6, bend: 3, bob: { much: 0.025, times: 2, at: 0.3 }, beats: { HL: 0, HR: 0.5, FL: 0.5, FR: 0 } },
 };

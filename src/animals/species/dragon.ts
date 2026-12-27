@@ -5,7 +5,7 @@ import { addGrid, sweep } from '../../core/builder';
 import { clamp, hash, lerp, smoothstep, TAU } from '../../core/math';
 import { ball, box, facing, lathe } from '../../core/prims';
 import { barb } from '../birds';
-import { carried, lie } from '../clips/quadruped';
+import { carried, HUNTING, lie } from '../clips/quadruped';
 import { aloft, BEAT, beast, blade, clip, FLIGHT, folded, gem, HIGH, hoop, laid, limbs, neckWay, rigOf, round, seat, SHOWS, slung, small, stood, stud, swims, tagged, tailAt, webbed, WINGED, wingless, WingPlan, wingBones, wings } from '../fabled';
 import type { Flesh, TubeKey } from '../flesh';
 import { curve, Kit, RingPoint, turned, v3 } from '../kit';
@@ -582,7 +582,7 @@ function blaze(p: APose, k: number, t: number): void {
   p.turn('Tongue', 14);
 }
 const CLIPS: Record<string, AnimalClip | null> = {
-  ...WINGED, ...FLIGHT, ...SHOWS, ...fights(['Bite', 'Lunge', 'Leap', 'Spit']),
+  ...HUNTING, ...WINGED, ...FLIGHT, ...SHOWS, ...fights(['Bite', 'Lunge', 'Leap', 'Spit']),
   Call: clip('Roar', 'voice', 4, false, (p, t, _u, a) => {
     carried(p, a);
     // a breath in with the neck drawn back, then the whole length of it thrown out and shaken; a grunt after
@@ -1058,5 +1058,5 @@ registerSpecies({
   wear: GEAR,
   manner: { neck: 0, tail: 0, wag: 5, wagRate: 0.3, tempo: 0.9, graze: 68 },
   // (long toes: a heel that comes up high would drive the claws into the ground)
-  gaits: { walk: { stride: 1.38, carry: -0.03, tip: 12, curl: 26 }, trot: { stride: 1.95, carry: -0.06, tip: 13, curl: 34 }, canter: { stride: 2.6, carry: -0.07, tip: 14, curl: 34 }, gallop: { stride: 3.9, carry: -0.09, tip: 15, curl: 38 }, stalk: { tip: 8, curl: 22 } },
+  gaits: { walk: { stride: 1.38, carry: -0.03, tip: 12, curl: 26 }, trot: { stride: 1.95, carry: -0.06, tip: 13, curl: 34 }, canter: { stride: 2.6, carry: -0.07, tip: 14, curl: 34 }, gallop: { stride: 3.9, carry: -0.09, tip: 15, curl: 38 }, slink: { time: 0.75, tip: 11, curl: 28 }, stalk: { tip: 8, curl: 22 } },
 });

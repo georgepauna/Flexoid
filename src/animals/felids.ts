@@ -4,7 +4,7 @@ import { clamp, hash, lerp, smoothstep } from '../core/math';
 import type { Skin } from '../core/bones';
 import { addGrid, sweep } from '../core/builder';
 import { ball, facing } from '../core/prims';
-import { carried, down, lean, lie, QUADRUPED, sit } from './clips/quadruped';
+import { carried, down, HUNTING, lean, lie, QUADRUPED, sit } from './clips/quadruped';
 import type { Flesh } from './flesh';
 import { Gait, stride } from './gait';
 import { curve, Kit, RingPoint } from './kit';
@@ -497,6 +497,7 @@ export const CAT_GAITS: Record<string, Partial<Gait>> = {
   trot: { stride: 2.1, lift: [0.22, 0.17], carry: -0.04 },
   canter: { stride: 3.1, arch: { much: 15, at: 0 }, carry: -0.05 },
   gallop: { stride: 4.6, arch: { much: 34, at: 0.93 }, carry: -0.08, lift: [0.38, 0.29], flex: [51, 24] },
+  slink: { time: 0.7, flex: [66, 18], curl: 54 },
   stalk: { time: 2.4, stride: 1.1, down: 0.76, lift: [0.15, 0.1], flex: [56, 12], curl: 46, tip: 14, carry: -0.36, bob: { much: 0.006, times: 2, at: 0.1 }, sway: 0.03, roll: 3.4, bend: 7, nod: { much: 0, times: 2, at: 0 } },
   sprint: { time: 0.42, stride: 6, down: 0.14, beats: { HL: 0, HR: 0.07, FR: 0.45, FL: 0.54 }, lift: [0.42, 0.32], ahead: [0.05, 0.05], flex: [42, 28], curl: 50, tip: 40, carry: -0.07, bob: { much: 0.07, times: 1, at: 0.88 }, sway: 0, roll: 0.6, bend: 0, pitch: { much: 7, at: 0.14 }, arch: { much: 46, at: 0.92 }, nod: { much: 6, times: 1, at: 0.66 } },
 };
@@ -938,7 +939,7 @@ function lounge(p: APose, a: ClipContext, k: number, s: number): void {
 /** Every clip of a big cat: the plan's and its own, with the blades moving in all of them. */
 export const CAT_CLIPS: Record<string, AnimalClip> = Object.fromEntries(Object.entries({ ...QUADRUPED, ...OWN }).map(([n, c]) => [n, n === 'Stand' ? c : withBlades(c)]));
 /** What the big ones do besides, to somebody. */
-export const bigCat = (): Record<string, AnimalClip> => Object.fromEntries(Object.entries(fights(['Bite', 'Lunge', 'Leap'])).map(([n, c]) => [n, withBlades(c!)]));
+export const bigCat = (): Record<string, AnimalClip> => Object.fromEntries(Object.entries({ ...HUNTING, ...fights(['Bite', 'Lunge', 'Leap']) }).map(([n, c]) => [n, withBlades(c!)]));
 export function withBlades(c: AnimalClip): AnimalClip {
   return { ...c, fn: (p, t, u, a) => {
     c.fn(p, t, u, a);

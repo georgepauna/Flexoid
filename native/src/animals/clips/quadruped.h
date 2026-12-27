@@ -15,5 +15,7 @@ double low(APose& p, double k);
 void sit(APose& p, double k, const ClipContext& a);
 
 const Clips& QUADRUPED();
+/** What one that hunts on four legs has besides: `SneakFast`, a creep for getting nearer in a hurry. */
+const Clips& HUNTING();
 
 }  // namespace fx::animals::quadruped_clips

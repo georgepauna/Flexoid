@@ -273,5 +273,5 @@ registerSpecies({
   fine: (_x, y, z, k) => (z > k.j('Head')[2] && y > k.j('Head')[1] - 0.1 ? 2.4 : 1),
   // (a panda sits like a person at once)
   wear: WEAR,
-  clips: { ...URSID_CLIPS, SitUpright: null, Rear: null, Hibernate: null, Wave: { ...URSID_CLIPS.Wave, into: 'Sit' }, ...sitting(64), ...BAMBOO },
+  clips: { ...URSID_CLIPS, SneakFast: null, SitUpright: null, Rear: null, Hibernate: null, Wave: { ...URSID_CLIPS.Wave, into: 'Sit' }, ...sitting(64), ...BAMBOO },
 });

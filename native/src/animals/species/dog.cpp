@@ -542,6 +542,7 @@ OwnClips clips() {
     // what is a leap for a greyhound is a hop for a dachshund
     {"Jump", after("Jump", [](APose& p) { p.up *= 0.25 + 0.75 * frame(p).leggy; })},
     {"Attack", after("Attack", [](APose& p) { p.up *= frame(p).leggy; })},
+    {"SneakFast", HUNTING()["SneakFast"]},
     {"Run", QUADRUPED()["Run"].with({.fn = [](APose& p, double t, double u, const A& a) {
       // (a long back that bends and rocks as a greyhound's does throws short legs further than they are long)
       Rec<Gait> gaits = a.gaits;

@@ -260,7 +260,8 @@ void onBelly(APose& p, const A& a, const V3& at, double curl) {
 }
 
 OwnClips clips() {
-  OwnClips all = standing("Periscope", 8);
+  OwnClips all{{"SneakFast", HUNTING()["SneakFast"]}};
+  all.take(standing("Periscope", 8));
   all.take(CURLED());
   all.take({
     {"Jump", JUMP()},
@@ -705,6 +706,7 @@ SpeciesDef badger() {
     .gaits = {
       {"walk", {.roll = 3.4, .bend = 8}},
       {"trot", {.time = 1.0, .stride = 1.95, .flex = {55, 18}, .curl = 44, .roll = 3}},
+      {"slink", {.time = 1, .stride = 1.7, .ahead = {0.05, -0.12}, .carry = -0.2}},
       {"canter", {.time = 0.95, .stride = 2.6, .flex = {55, 22}, .curl = 44, .arch = {.much = 10, .at = 0}}},
       {"gallop", {.time = 0.85, .stride = 3.6, .flex = {50, 28}, .curl = 46, .bob = {.much = 0.11, .times = 1, .at = 0.88}, .arch = {.much = 18, .at = 0.93}}},
     },

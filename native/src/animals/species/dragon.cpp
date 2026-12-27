@@ -1060,8 +1060,8 @@ OwnClips own() {
   };
 }
 OwnClips clips() {
-  Clips base = WINGED();
-  base.take(FLIGHT()).take(SHOWS());
+  Clips base = HUNTING();
+  base.take(WINGED()).take(FLIGHT()).take(SHOWS());
   OwnClips all;
   for (const auto& [n, c] : base) all[n] = c;
   all.take(fights({"Bite", "Lunge", "Leap", "Spit"})).take(own());
@@ -1765,7 +1765,7 @@ SpeciesDef dragon() {
     // (long toes: a heel that comes up high would drive the claws into the ground)
     .gaits = {
       {"walk", {.stride = 1.38, .curl = 26, .tip = 12, .carry = -0.03}}, {"trot", {.stride = 1.95, .curl = 34, .tip = 13, .carry = -0.06}}, {"canter", {.stride = 2.6, .curl = 34, .tip = 14, .carry = -0.07}},
-      {"gallop", {.stride = 3.9, .curl = 38, .tip = 15, .carry = -0.09}}, {"stalk", {.curl = 22, .tip = 8}},
+      {"gallop", {.stride = 3.9, .curl = 38, .tip = 15, .carry = -0.09}}, {"slink", {.time = 0.75, .curl = 28, .tip = 11}}, {"stalk", {.curl = 22, .tip = 8}},
     },
     .clips = clips(),
     .wear = gear(),
