@@ -479,6 +479,7 @@ reg({
     for (const s of [-1, 1]) box(m('main'), xf([0, s * R * 1.05, RISE + 0.052]), [0.012, 0.006, 0.02], sk);
     cyl(m('handle'), xf(), 0.011 * hand, 0.011 * hand, 0.08, sk, 8);
   },
+  spots: () => ({ foot: [0, 0, 0.367], up: [0, 0, -1] }),
 });
 
 /** The lines a sack is drawn on, as it lies on the one who carries it (x to the left, y up, z ahead, from the fist), and the turn into the grip. */

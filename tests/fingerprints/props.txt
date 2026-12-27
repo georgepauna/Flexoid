@@ -1,4 +1,4 @@
-# props: made by scripts/dev/fingerprints.ts of src a51258947859 and changes not committed, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
+# props: made by scripts/dev/fingerprints.ts of src 126eb66083e9, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
 broom handle:8bf7c4023766 head:4f17db520b5f bristle:6c223db5c311 band:90f8542995e6
 spoon main:d481a9335e0c
 knife handle:3435e1ce01b0 blade:1e0ddd83597b
@@ -190,7 +190,7 @@ revolver grip:9c0932a71e4f frame:d47eab078a86 main:032fb3ee160a
 kiteshield main:56f72cf6c9ea trim:6d6fa9a950f2 paint:ac49f9b9a4ee metal:8876b8423eab handle:2f5db3bc6684
 firstaid main:de9b18bf78bc metal:3a0a38ba5cb9 paint:abbf4109d4fb handle:f817a3899bb2
 purse main:fe0ac58e9227 trim:62f554f0cfa4
-banner handle:d210c24da37e trim:3a21cd15ea6f main:722e5a6ce621 paint:222e0c98f7cd
+banner handle:d210c24da37e trim:3a21cd15ea6f main:faf71b3859d5 paint:184da867e209
 binoculars main:efc7382f97c6 trim:287524da693a wrap:f74b1d433976 glass:2668bdfe9de7
 compass main:276e77ee341b face:c34e86496a60 lines:735f96c9a3fe needle:accfe1c10c57 glass:6165d8d69c4e
 sunsymbol handle:7523a8627bad main:f4918ca8a145 glow:921112270277

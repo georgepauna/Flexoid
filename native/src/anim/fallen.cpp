@@ -13,8 +13,7 @@ namespace {
 
 /** How far out of the middle a hip joint is, in leg lengths. */
 constexpr double HIP = 0.1;
-/** A leg along the hips' own axes: `down` (1 is a straight leg), `fwd`, `out`, and the foot's pitch from there. */
-struct Leg { double down, fwd = 0, out = 0, pitch = 0; };
+}  // namespace
 /**
  * A foot placed from the hips of a body however that lies, along its own axes; its pitch and yaw are counted from there as well
  * (`FootPose.along`). After `p.hips`.
@@ -24,6 +23,7 @@ FootPose legOf(const Pose& p, Hand side, const Leg& leg) {
   const Vec3 at = Vec3(s * (HIP + leg.out), -leg.down, leg.fwd).applyQuaternion(p.q[Hips]).add(p.hipsOffset);
   return {.x = at.x - s * HIP, .y = 1 + at.y, .z = at.z, .pitch = leg.pitch, .free = 1, .along = 1};
 }
+namespace {
 /** The legs of one who lies on the side: the under one, the upper one. */
 constexpr Leg UNDER{.down = 0.82, .fwd = 0.22, .out = -0.07, .pitch = 40}, UPPER{.down = 0.66, .fwd = 0.44, .out = -0.1, .pitch = 34};
 FootPose lifted(FootPose foot, double y) {
@@ -32,8 +32,9 @@ FootPose lifted(FootPose foot, double y) {
 }
 
 // ---- how they lie ----------------------------------------------------------------
+}  // namespace
 /** Flat on the back, as `Knockdown` and `Die` leave a body: `b` the breath, `up` how far the head and the shoulders are lifted, `look` where the head is turned (degrees to the left), `hurt` the right hand gone to the side that hurts. */
-void onBack(Pose& p, double b = 0, double up = 0, double look = 28, double hurt = 0) {
+void onBack(Pose& p, double b, double up, double look, double hurt) {
   p.hips(0, -1, -0.5, -88, 0, 0);
   p.spine(13 * up - 1.2 * b, 0, 0);
   p.head(34 * up, look, 0);
@@ -44,6 +45,7 @@ void onBack(Pose& p, double b = 0, double up = 0, double look = 28, double hurt 
   p.foot(L, {.x = 0.1, .z = 0.66, .pitch = -70, .yaw = 34});
   p.foot(R, {.x = -0.13, .z = 0.5, .pitch = -46, .yaw = 42});
 }
+namespace {
 /** On the front, laid out ahead of where the feet stood and stand again, a cheek on the ground, one leg drawn up a little beside the other and the hands by the head. `up` the chest come up on the elbows and the head off the ground, `look` where the face is (degrees to the left), `crawl` the left hand put out ahead. */
 void onFront(Pose& p, double b = 0, double up = 0, double look = 58, double crawl = 0) {
   p.hips(0, -0.95, 1.21, 88, 0, 2);

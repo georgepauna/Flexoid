@@ -12,6 +12,13 @@ namespace fx::anim {
 struct HelpPlace { double left, ahead, yaw; };
 inline constexpr struct { HelpPlace back{0.68, -0.14, -90}, front{-0.68, 0.69, 90}, side{0.14, 0.68, 180}; } HELP_UP;
 
+/** A leg along the hips' own axes: `down` (1 is a straight leg), `fwd`, `out`, and the foot's pitch from there. */
+struct Leg { double down, fwd = 0, out = 0, pitch = 0; };
+/** A foot placed from the hips of a body however that lies, along its own axes; its pitch and yaw are counted from there as well (`FootPose.along`). After `p.hips`. */
+FootPose legOf(const Pose& p, Hand side, const Leg& leg);
+/** Flat on the back: `b` the breath, `up` how far the head and the shoulders are lifted, `look` where the head is turned (degrees to the left), `hurt` the right hand gone to the side that hurts. */
+void onBack(Pose& p, double b = 0, double up = 0, double look = 28, double hurt = 0);
+
 const Named<ClipDef>& FALLEN();
 const Named<List<ClipMark>>& FALLEN_MARKS();
 

@@ -305,6 +305,13 @@ void fighting(Written& r) {
   r["CastGroundRelease"] = shot(6);
   r.none({"WardReady", "WardHold", "WardEnd", "MendReady", "MendHold", "MendEnd", "MendStandReady", "MendStandHold"});
   r["MendStandEnd"] = at(0.66, {answer("Nod", 0.5)});
+  r.none({"BannerShoulder", "BannerTake", "KneelArmedReady", "KneelArmedHold", "KneelArmedEnd"});
+  r["BannerSet"] = at(3, {answer("Cheer", 0.6), answer("Salute", 0.8)});
+  r.none({"Fainted", "FaintWalk", "RiseWeak", "WeakStand", "WeakWalk", "HurtStand", "HurtWalk", "HoldStiff", "HoldSide", "HungryIdle", "CastFails", "CastStaffFails"});
+  r.none({"BandageArmReady", "BandageArmHold", "BandageArmEnd", "BandageSideReady", "BandageSideHold", "BandageSideEnd", "BandageThighReady", "BandageThighHold", "BandageThighEnd"});
+  r.none({"TendHold", "StitchHold"});
+  r["TendStandHold"] = at(0.66, {answer("HoldStill", 0)});
+  r.none({"LieStill", "HoldStill"});
   r.none({"CarryBlade", "CarryReversed", "CarryShield", "RaiseShield", "BraceShield", "PlantShield", "TakeUpShield", "SetSnare", "CarryStaff", "CarryGreat", "CarryCrossbow", "ShieldGuard", "SpearGuard", "ShieldBlock", "HoldTorch", "RaiseLantern", "Umbrella", "Strum"});
   r["StaffStrike"] = armed(1.9, {duck});
   r["Crack"] = at(2.6, {struck("Hit"), struck("HitHead", Head), answer("Startled", 1), answer("Scared", 1), evade("Dodge"), duck});

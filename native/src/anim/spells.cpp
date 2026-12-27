@@ -93,12 +93,9 @@ constexpr double WARD = 0.18;
 
 // ---- hands laid on ----------------------------------------------------------------------------------------------------------------
 
-/** Where the one lies who is mended (on the back, `Fallen`), from the one who mends: metres at 1.75 m to the left and ahead, and turned so far to the left; the breast is straight ahead then. */
-const ClipOther MENDED{"Fallen", 0.559, 0.262, 130};
-/** Standing before one who stands: as far, face to face. */
-constexpr double FACED = 0.66;
+}  // namespace
 /** Down on both knees over somebody: `kneel` how far down, `lean` how far over them, `on` the hands on the breast, `w` a slow wave, `press` how far they sink with it. */
-void mends(Pose& p, double kneel, double lean, double on, double w = 0, double press = 0) {
+void mends(Pose& p, double kneel, double lean, double on, double w, double press) {
   p.hips(0, lerp(-0.03, -0.5, kneel), 0.02 * kneel - 0.02 * lean, 2 + 10 * kneel + 25 * lean + 0.8 * w, 0, 0);
   p.spine(12 * kneel + 22 * lean + 1.2 * w, 1.5 * w, 0);
   p.head(14 * kneel - 9 * lean, 0, 3 * w * on);
@@ -109,23 +106,22 @@ void mends(Pose& p, double kneel, double lean, double on, double w = 0, double p
   }
   p.fingers(both, lerp(0.45, 0.1, on));
 }
-}  // namespace
 void knelt(Pose& p, double r, double l, double ry, double ly, double on) {
   p.foot(R, {.x = -0.07, .y = 0.06 * ry, .z = -0.02 - 0.63 * r + 0.26 * on, .pitch = 75 * r, .yaw = lerp(14, -3, r)});
   p.foot(L, {.x = 0.07, .y = 0.06 * ly, .z = 0.02 - 0.67 * l, .pitch = 75 * l, .yaw = lerp(18, -3, l)});
 }
-namespace {
 /** Before one who stands: a palm to the breast and the other under it, turned up; the head bowed over them. */
-void lays(Pose& p, double on, double w = 0, double press = 0) {
+void lays(Pose& p, double on, double w, double press) {
   stand(p);
   p.hips(0, -0.034 - 0.012 * on, 0.02 * on, 2 + 3 * on, 0.8 * w, 0);
   p.spine(3 + 7 * on + 0.8 * w, 2 * w, 0);
   p.head(13 * on, -2 * w, 4 * w * on);
   p.arm(R, rest({.shrug = 4 * on, .wrist = V3{-46 * on, 0, 0}})).arm(L, rest({.shrug = 2 * on, .wrist = V3{-20 * on, 0, 0}}));
-  p.reach(R, {.at = spot(p, R, {-0.05, 1.23, FACED - 0.19 + 0.012 * press}), .space = "world", .elbow = {1, -0.7, 0}, .roll = -60, .mix = on});
-  p.reach(L, {.at = spot(p, L, {0.06, 1.06, FACED - 0.24 + 0.012 * press}), .space = "world", .elbow = {0.8, -1, 0}, .roll = 92, .mix = on});
+  p.reach(R, {.at = spot(p, R, {-0.05, 1.23, STOOD - 0.19 + 0.012 * press}), .space = "world", .elbow = {1, -0.7, 0}, .roll = -60, .mix = on});
+  p.reach(L, {.at = spot(p, L, {0.06, 1.06, STOOD - 0.24 + 0.012 * press}), .space = "world", .elbow = {0.8, -1, 0}, .roll = 92, .mix = on});
   p.fingers(both, lerp(0.45, 0.12, on));
 }
+namespace {
 struct Waves { double w, b; };
 Waves waves(double t) { return {sin((TAU * t) / HELD), 0.5 - 0.5 * cos((TAU * 2 * t) / HELD)}; }
 
@@ -140,7 +136,7 @@ const Named<ClipDef>& SPELLS() {
   static const Named<ClipDef> defs = [] {
     const Curve rises = curve({{0, 0}, {0.42, 1.04}, {0.5, 1}}), falls = curve({{0, 1}, {0.05, 1.03}, {0.25, 0}, {1.25, 0}}), points = curve({{0, 0}, {0.05, -0.03}, {0.25, 1.03}, {0.38, 1}, {0.7, 0.97}, {1.25, 0}});
     const Curve throwsUp = curve({{0, 0}, {0.13, 0.9}, {WARD, 1.03}, {0.3, 1}});
-    const List<ClipOther> lies{MENDED}, stands{{"Idle", 0, FACED, 180}};
+    const List<ClipOther> lies{{"Fallen", MENDED.left, MENDED.ahead, MENDED.yaw}}, stands{{"Idle", 0, STOOD, 180}};
     return Named<ClipDef>{
       {"ChargeLow", charge("Charge a spell: begun", 0)},
       {"ChargeMid", charge("Charge a spell: half", 1)},

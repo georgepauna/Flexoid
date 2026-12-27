@@ -54,7 +54,8 @@ static std::string marked(std::vector<Placed>& all) {
 }
 static void show(Props& p) {
   show(p.levels);
-  std::printf("kept %s %s\n", kept(p.kept).c_str(), marked(p.lying).c_str());
+  const std::string lying = marked(p.lying), standing = marked(p.standing);
+  std::printf("kept %s %s %s\n", kept(p.kept).c_str(), lying.c_str(), standing.c_str());
   p.kept.clear();
   std::printf("%s\n", json(p).c_str());
 }
@@ -91,6 +92,7 @@ static void said(const Answer<double>& a) {
   const size_t i = s.find(k) + k.size();
   std::printf("%s\n", s.substr(i, s.find_first_of(",}", i) - i).c_str());
 }
+static void said(const Answer<Stood>& a) { a ? std::printf("%s\n", json(*a).c_str()) : std::printf("refused: %s\n", a.why.c_str()); }
 static void said(const Answer<Gone>& a) { a ? std::printf("%s\n", json(*a).c_str()) : std::printf("refused: %s\n", a.why.c_str()); }
 static void said(const Answer<std::vector<std::string>>& a) {
   if (!a) { std::printf("refused: %s\n", a.why.c_str()); return; }
@@ -511,5 +513,21 @@ int main(int argc, char** argv) {
     }
     std::printf("refused: %s\n", maker.make("{}", {2}).why.c_str()), std::printf("refused: %s\n", Maker({.clips = {"Nothing"}}).make("{}").why.c_str());
   }
+  // a banner in two colours of the game's: borne, over a walk too, set down and left standing in the wind, and had again
+  auto flags = makeProps({{.id = "banner", .colors = {{"main", "#7a1f2a"}, {"paint", "#e8d8a0"}}}, {.id = "bucket"}, {.id = "banner", .key = "far", .whole = true}}, {.levels = {1}});
+  if (!flags) return std::printf("refused: %s\n", flags.why.c_str()), 1;
+  const auto kit = flags->kept;
+  const auto standing = flags->standing, lying = flags->lying;
+  show(*flags);
+  const Figure b = *Figure::make(last, 9);
+  const auto go = [&](int n) { for (int i = 1; i <= n; i++) { const auto m = b.update(1 / 30.0); if (!m->empty()) { std::string s; for (const Mark& x : *m) s += (s.empty() ? "" : ",") + json(x); std::printf("marks {\"m\":[%s]}\n", s.c_str()); } if (i % 5 == 0) show(*b.pose()); } };
+  Gesturing borne;
+  borne.props = true;
+  said(b.bring(kit)), said(b.play("BannerShoulder", with())), go(20), said(b.wind({.speed = 8, .heading = 90})), b.place({2, 0, 1}, 30), go(20);
+  said(b.play("Walk")), said(b.gesture("BannerShoulder", borne)), go(20), said(b.letGo()), said(b.play("BannerSet", with())), go(50), said(b.standsAt("banner")), go(45), said(b.standsAt("banner")), said(b.play("Walk")), go(20), said(b.standsAt("banner"));
+  for (int i = 0; i < 12; i++) show(*alone(standing, "banner", {.speed = (double)i, .heading = 40.0 * i}, i * 0.37));
+  show(*alone(standing, "bucket")), show(*alone(lying, "far", {.speed = 5}, 1));
+  said(b.play("BannerTake", with())), go(80), said(b.wind({.speed = -1})), said(b.wind({.heading = NAN}));
+  std::printf("refused: %s\n", alone(standing, "cup").why.c_str()), std::printf("refused: %s\n", alone(standing, "bucket", {}, NAN).why.c_str());
   return beasts(false);
 }

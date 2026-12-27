@@ -65,7 +65,7 @@ describe('spells', () => {
       const [w] = CLIP_INFO[clip].with!, a = tall(mends), b = tall(mended);
       b.object.position.set(w.left, 0, w.ahead), b.object.rotation.y = (w.yaw * Math.PI) / 180;
       for (const t of [0, 0.5, 1, 1.5]) {
-        show(a, clip, t), show(b, w.clip, t);
+        show(a, clip, t), show(b, w.clip as ClipName, t);
         // (the trunk from the lowest ribs to the neck, as a line, and how thick a breast is about it)
         const low = at(b.bones.Spine), high = at(b.bones.Neck), k = (mended / 1.75) * 0.125, line = high.clone().sub(low);
         for (const side of ['Left', 'Right'] as const) {

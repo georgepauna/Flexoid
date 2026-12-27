@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { BearingName, BoneName, CarryId, Cast, CLIP_INFO, ClipProp, cordsOf, HandledKind, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, Hologram, HologramOptions, PaintHold, PaintHoldOptions, handPads, HandShape, type Hurt, type Patch, PRESETS, InkRenderer, Ragdoll, recolor, Cloth, Locomotion, Planter, PropId, SLEEVED , woundsOf, Workplace } from '../src';
 import { flame, stage, StageName } from './stage';
 import { forest } from './forest';
-import { Pointer, reachTo, Watcher, REVIVE, Toucher, Aimer, FirstPerson, makeProp, PROP_IDS, propPart, propSpots, PropPack, propPackData, styleScene } from '../src';
+import { Pointer, reachTo, Watcher, REVIVE, Toucher, Aimer, blow, FirstPerson, makeProp, PROP_IDS, propPart, propSpots, PropPack, propPackData, styleScene } from '../src';
 import { clutter, furniture, KINDS, PROPS, SETS } from './props';
 
 /** The palm of a hand turned up and its fingers half open, wherever the clip has brought the arm. */
@@ -115,6 +115,8 @@ interface Cell {
   handles?: PropId;
   /** A thing of the library's by itself, no figure: its moving parts `at` so much of their way (0..1), `yaw` 0 from its front (+Z), `dist` in its own lengths (1.6). `through`: from its `eye` spot along its sight line instead. */
   lone?: { id: PropId; at?: Record<string, number>; pack?: 1 | 2 | 3 | 'near'; whole?: boolean; through?: boolean };
+  /** The wind in the cloth of every thing there is, `t` seconds on (`blow`). */
+  wind?: { speed: number; heading?: number; t?: number };
   /** Aim at a hand wherever the pose has put it, from this many hand lengths away (`handDist`, default 4), instead of `y` and `dist`; `yaw` and `pitch` are the figure's. */
   hand?: 'L' | 'R';
   /** Aims at the middle of the library's thing in that hand (`props`), from the side it faces (its +Z) wherever the clip has turned it, `handDist` hand lengths away; `yaw` and `pitch` turn from there. With `"hide": "^body|^hair"` and the like for what is in the way. */
@@ -589,6 +591,7 @@ for (const [i, cell] of spec.cells.entries()) {
     const eye = through && propSpots(id)!.eye;
     if (eye) cam.position.fromArray(eye), cam.lookAt(eye[0], eye[1], eye[2] + 1);
   }
+  if (cell.wind) scene.traverse((o) => { if (o.userData.prop) blow(o, cell.wind!, cell.wind!.t ?? 0); });
   if (cell.eyes && (cell.gun || cell.handles)) {
     const view = new FirstPerson(f), near = { lod: 0 as const, atlas: 1024, sharp: false };
     const packed = (id: PropId) => new PropPack(propPackData([{ id, condition: 'pristine' }], near)).make(id)!;

@@ -93,6 +93,7 @@ void bring_props_pastimes() {
       for (double y : {0.32, -0.16}) for (int s : {1, -1}) ball(d.m("metal"), xf(at(s * 0.16, y, 0.008).toArray(), {0, 0, 0}, {0.011, 0.011, 0.006}), d.sk, {.rows = 4, .cols = 9});
     },
     .moves = {{"stay", {.about = "the stay behind it, swung out to the ground", .at = {STAY[0], STAY[1], 0.059}, .turn = V3{22, 0, 0}}}},
+    .spots = [](const SpotsFor&) -> Spots { return {{"foot", {0, -0.63, 0.05}}, {"up", {0, 1, 0}}}; },
   });
 
   reg({

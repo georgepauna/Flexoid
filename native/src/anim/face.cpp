@@ -81,6 +81,34 @@ void standing(Named<FaceRows>& f) {
   f["Wounded"] = {{0, "pain", {.amount = 0.7, .look = V2{0, -0.4}, .ease = 0.15}}, {0.45, "effort", {.amount = 0.6}}, {{"step", -0.05, 1}, "wince", {.amount = 0.9, .ease = 0.05}}, {{"step", 0.3, 1}, "pain", {.amount = 0.8}}};
   f["Skip"] = over(2, {{0, "smile"}, {0.5, "grin", {.amount = 0.8}}, {1, "smile", {.look = V2{0.4, 0.2}}}, {1.5, "whistle", {.amount = 0.6}}});
   f["Faint"] = {{0, "tired", {.ease = 0.2}}, {0.5, "pain", {.amount = 0.4, .look = V2{0, 0.3}}}, {1.0, "ooh", {.amount = 0.5, .look = V2{0, 0.8}, .ease = 0.2}}, {1.4, "out", {.dart = 0, .ease = 0.3}}};
+  f["BannerShoulder"] = {{0, "proud", {.amount = 0.6}}, {2.1, "calm", {.look = V2{-0.4, 0.1}}}, {4.2, "stern", {.amount = 0.6, .look = V2{0.2, 0}}}};
+  f["BannerSet"] = {{0, "focus", {.look = V2{0, -0.4}}}, {{"strike", -0.24}, "effort", {.ease = 0.06}}, {{"strike", 0.12}, "strain", {.ease = 0.08}}, {1.6, "puff"}, {2.1, "proud", {.look = V2{0, 0.6}}}};
+  f["BannerTake"] = {{0, "focus", {.look = V2{0, -0.5}}}, {0.62, "strain", {.ease = 0.1}}, {1.02, "effort", {.ease = 0.06}}, {1.4, "puff", {.amount = 0.6}}, {2.0, "proud", {.amount = 0.6}}};
+  f["KneelArmedReady"] = {{0, "calm", {.look = V2{0, 0.1}}}, {0.4, "stern", {.amount = 0.8, .look = V2{0, 0.2}}}};
+  f["KneelArmedHold"] = {{0, "stern", {.amount = 0.8, .look = V2{0, 0.2}}}, {2.2, "brave", {.look = V2{0, 0.3}}}, {4.4, "calm", {.look = V2{0, 0.2}, .blink = true}}};
+  f["KneelArmedEnd"] = {{0, "stern", {.amount = 0.8, .look = V2{0, 0.2}}}, {0.3, "effort", {.amount = 0.4}}, {0.6, "calm"}};
+  f["Fainted"] = {{0, "out", FIXED}, {3, "asleep", {.amount = 0.8, .dart = 0, .ease = 1}}};
+  f["FaintWalk"] = {{0, "tired", {.look = V2{0, -0.4}}}, {0.5, "dazed", {.amount = 0.8, .look = V2{0, 0.3}}}, {1.25, "out", {.dart = 0, .ease = 0.25}}};
+  f["RiseWeak"] = {{0, "out", FIXED}, {0.35, "dazed", {.ease = 0.3}}, {1.0, "effort", {.amount = 0.6}}, {2.1, "pain", {.amount = 0.5, .look = V2{0, -0.5}}}, {3.1, "effort", {.ease = 0.15}}, {3.8, "tired", {.look = V2{0, -0.4}}}, {4.05, "strain", {.ease = 0.15}}, {5.3, "puff"}, {5.9, "tired", {.look = V2{0, -0.3}}}};
+  f["WeakStand"] = {{0, "tired", {.look = V2{0, -0.4}}}, {1.2, "dazed", {.amount = 0.7, .look = V2{0, 0.2}}}, {3.0, "worried", {.ease = 0.1}}, {3.9, "tired", {.look = V2{0, -0.4}}}, {5.4, "puff", {.amount = 0.6}}};
+  f["WeakWalk"] = over(1, {{0, "tired", {.look = V2{0, -0.4}}}, {0.42, "dazed", {.amount = 0.6, .look = V2{0, 0.1}, .blink = true}}, {0.76, "puff", {.amount = 0.5, .look = V2{0, -0.2}}}});
+  f["HurtStand"] = {{0, "pain", {.amount = 0.5}}, {1.6, "stern", {.amount = 0.8}}, {4.0, "wince", {.ease = 0.06}}, {4.8, "pain", {.amount = 0.7}}, {6.2, "puff", {.amount = 0.6}}};
+  f["HurtWalk"] = {{0, "pain", {.amount = 0.6}}, {0.5, "stern", {.amount = 0.8}}}, f["HoldStiff"] = over(1, {{0, "stern", {.amount = 0.8}}, {0.5, "pain", {.amount = 0.5}}});
+  f["HoldSide"] = {{0, "stern", {.amount = 0.6}}, {0.95, "wince", {.amount = 0.7, .look = V2{0, -0.6}, .ease = 0.08}}, {2.1, "pain", {.amount = 0.4}}, {3.4, "puff", {.amount = 0.4}}};
+  f["HungryIdle"] = {{0, "curious", {.amount = 0.4}}, {1.7, "sad", {.amount = 0.5, .look = V2{0, -0.7}}}, {2.8, "worried", {.amount = 0.6, .look = V2{0, -0.7}}}, {4.6, "hopeful", {.amount = 0.7}}, {6.4, "puff", {.amount = 0.4}}};
+  f["CastFails"] = {{0, "focus", FIXED}, {0.17, "shock", {.dart = 0, .ease = 0.05}}, {0.36, "worried", {.look = V2{0, -0.4}}}}, f["CastStaffFails"] = {{0, "focus", FIXED}, {0.17, "shock", {.dart = 0, .ease = 0.05}}, {0.36, "worried", {.look = V2{0.2, 0}}}};
+  for (const char* n : {"Arm", "Side", "Thigh"}) {
+    const V2 look = n[0] == 'A' ? V2{0.4, -0.5} : V2{0, -0.7};
+    const Str name = Str("Bandage") + n;
+    f[name + "Ready"] = {{0, "pain", {.amount = 0.5, .look = look}}, {0.3, "focus", {.look = look}}};
+    f[name + "Hold"] = over(1, {{0, "focus", {.look = look}}, {0.5, "pain", {.amount = 0.5, .look = look}}});
+    f[name + "End"] = {{0, "effort", {.look = look, .ease = 0.06}}, {0.2, "wince", {.look = look, .ease = 0.06}}, {0.55, "puff"}};
+  }
+  f["TendHold"] = over(1, {{0, "focus", {.look = V2{0, -0.4}}}, {0.54, "worried", {.amount = 0.5, .look = V2{0, -0.4}, .blink = true}}});
+  f["StitchHold"] = over(1, {{0, "focus", {.look = V2{0, -0.5}}}, {0.48, "strain", {.amount = 0.4, .look = V2{0, -0.5}, .blink = true}}});
+  f["TendStandHold"] = over(1, {{0, "focus", {.look = V2{0, -0.4}}}, {0.54, "kind", {.amount = 0.6, .look = V2{0, 0.1}, .blink = true}}});
+  f["LieStill"] = {{0, "pain", {.amount = 0.6}}, {0.68, "wince", {.ease = 0.05}}, {1.4, "pain", {.amount = 0.9}}, {2.95, "wince", {.ease = 0.05}}, {3.7, "puff"}};
+  f["HoldStill"] = {{0, "pain", {.amount = 0.4}}, {0.68, "wince", {.ease = 0.05}}, {1.4, "pain", {.amount = 0.7}}, {2.95, "wince", {.ease = 0.05}}, {3.7, "puff"}};
   f["Hide"] = {{0.45, "fear", {.amount = 0.5, .look = V2{0.7, 0.3}, .dart = 0}}, {1.4, "focus", {.look = V2{0.5, 0.2}, .dart = 0}}, {2.2, "wary", {.look = V2{0, -0.2}}}, {3.05, "focus", {.look = V2{-0.7, 0.3}, .dart = 0, .blink = true}}, {4.4, "fear", {.amount = 0.4, .look = V2{-0.5, 0.2}}}, {5.5, "wary", {.dart = 0.1, .blink = true}}};
   f["Drunk"] = over(2, {{0, "dazed", {.look = V2{0.3, -0.3}, .dart = 0}}, {0.5, "smile", {.amount = 0.6, .look = V2{0.5, 0}}}, {1, "dazed", {.look = V2{-0.4, -0.3}, .dart = 0}}, {1.5, "tired", {.amount = 0.7, .blink = true}}});
   f["Wake"] = {{0, "asleep"}, {0.6, "tired", {.ease = 0.4}}, {1.3, "effort", {.amount = 0.4}}, {2.2, "tired"}, {2.7, "asleep", {.amount = 0.7, .ease = 0.2}}, {3.9, "dazed", {.amount = 0.5}}, {4.3, "calm", {.look = V2{0.5, 0}}}};

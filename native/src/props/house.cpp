@@ -532,6 +532,7 @@ void bring_props_house() {
       for (int s : {-1, 1}) box(d.m("main"), xf({0, s * R * 1.05, RISE + 0.052}), {0.012, 0.006, 0.02}, d.sk);
       cyl(d.m("handle"), xf(), 0.011 * d.hand, 0.011 * d.hand, 0.08, d.sk, 8);
     },
+    .spots = [](const SpotsFor&) -> Spots { return {{"foot", {0, 0, 0.367}}, {"up", {0, 0, -1}}}; },
   });
 
   reg({

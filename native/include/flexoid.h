@@ -485,18 +485,43 @@ struct Placed {
   std::vector<float> at;
   /** How far it is in each of the shapes that bend it, where it has some (a bow's string, a bellows), as `Shapes::of` numbers them. */
   std::vector<float> shapes;
+  /** Whether it has cloth that the wind moves (a banner's): the last three of its `shapes`. */
+  bool cloth = false;
 };
+/** The wind, for what has cloth that moves in it. */
+struct Wind {
+  /** Metres a second: 1 is a day without wind, 5 a breeze, 12 a hard wind. */
+  double speed = 1;
+  /** The way it blows to: degrees to the left of +Z. */
+  double heading = 0;
+};
+struct Pose;
 /** Props that are made. */
 struct Props {
   /** In the order they were asked for: their meshes in `Level::things`, by key, and those of their parts by key and part ("crossbow/bolt"); no `pieces`. */
   std::vector<Level> levels;
   /** How each lies when nobody has it, in its own space: for one that is on the ground or on a wall. */
   std::vector<Placed> lying;
+  /**
+   * How each stands by itself, for one that a figure has set down: upright, with the middle of its foot at the origin; what is driven
+   * into the ground (a banner) goes 20 cm under it. One with nothing to stand on is as in `lying`. `alone` makes a pose of it.
+   */
+  std::vector<Placed> standing;
   /** What `Figure::bring` needs, on whichever thread: some hundred bytes a prop, without meshes and pictures. */
   std::vector<uint8_t> kept;
 };
 /** Props in one call: some milliseconds each. Of `Making` it takes `levels`, `atlas` and `style`. */
 Answer<Props> makeProps(const std::vector<Prop>& of, const Making& how = {});
+/**
+ * A prop that nobody has, as it is at this moment: a pose with that one thing in it, for `View::pose`. `all` is `Props::standing` (or
+ * `lying`). What has no cloth needs this once; a banner once a frame, with the wind and a time that goes on: three numbers are worked
+ * out. The wind is told in the thing's own space: its heading less the way the thing is turned.
+ *
+ *     const auto stands = people.stand(kind, "banner", flex::stood(there, turn));
+ *     // each frame
+ *     people.pose(stands, *flexoid::alone(things->standing, "banner", {.speed = 5, .heading = 90 - turned}, time));
+ */
+Answer<Pose> alone(const std::vector<Placed>& all, const std::string& key, const Wind& wind = {}, double time = 0);
 
 // ---- a figure that moves -----------------------------------------------------------------------------------------------
 
@@ -551,6 +576,11 @@ struct Going {
   std::optional<bool> leaps;
   /** It is moved by the game, at this very speed and this very way, and only the legs are to go with it: else it picks speed up and loses it as a body does. The way may change by any angle at any moment. */
   std::optional<bool> now;
+};
+/** Where a thing stands: the middle of its foot, and degrees to the left of +Z. */
+struct Stood {
+  std::array<double, 3> at{};
+  double yaw = 0;
 };
 /** Over the ground, for whoever moves a figure. */
 struct Gone {
@@ -787,6 +817,14 @@ class Figure {
   Answer<bool> open(const std::string& hand) const;
   /** A part of a prop it has, so much of its way (0 to 1): a crossbow that stays spanned, a lid that is up. A clip that was given its `props` works them itself. Whether the prop has such a part. */
   Answer<bool> work(const std::string& prop, const std::string& part, double much) const;
+  /**
+   * Where a prop it has stands, or would if it were let down as it is: the middle of its foot, and how it is turned, in the game's world where
+   * `place` has said where the figure is. Asked at the `release` of a clip that sets one down (`BannerSet`, `SetDownPail`): one of the
+   * game's own then stands there (`Props::standing`), and takes the place of the clip's.
+   */
+  Answer<Stood> standsAt(const std::string& prop) const;
+  /** The wind where it is, for the cloth of what it carries: from now on. Told in the game's world, where `place` has said how it is turned. Nobody has to: then there is hardly any. */
+  Answer<bool> wind(const Wind& wind) const;
 
   /** So many seconds further: once a frame. What was passed on the way is given back. */
   Answer<std::vector<Mark>> update(double dt) const;
@@ -1134,6 +1172,8 @@ std::string json(const Going& o);
 std::string json(const Gone& o);
 std::string json(const Mark& o);
 std::string json(const Placed& o);
+std::string json(const Wind& o);
+std::string json(const Stood& o);
 std::string json(const Pose& o);
 std::string json(const SliderOf& o);
 std::string json(const ChoiceOf& o);

@@ -47,6 +47,7 @@ reg({
     sweep(part('stay')('wood'), [at(STAY[0], STAY[1], -0.016), at(STAY[0], -0.6, -0.016)], (): [number, number] => [0.014, 0.009], sk, { cols: 6, caps: true }); ball(m('metal'), xf(at(STAY[0], STAY[1], -0.014).toArray(), [0, 0, 0], [0.02, 0.013, 0.016]), sk, { rows: 4, cols: 9 }); for (const y of [0.32, -0.16]) for (const s of [1, -1]) ball(m('metal'), xf(at(s * 0.16, y, 0.008).toArray(), [0, 0, 0], [0.011, 0.011, 0.006]), sk, { rows: 4, cols: 9 });
   },
   moves: { stay: { about: 'the stay behind it, swung out to the ground', at: [STAY[0], STAY[1], 0.059], turn: [22, 0, 0] } },
+  spots: () => ({ foot: [0, -0.63, 0.05], up: [0, 1, 0] }),
 });
 
 reg({

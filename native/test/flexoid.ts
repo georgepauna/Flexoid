@@ -2,7 +2,7 @@
 // door.ts and door.cpp hold against each other. A change there is made here as well. It holds no rules of its own: what a
 // figure is and how it moves, the library decides.
 import '../../src/parts/all';
-import { type AnimationAction, Group, Matrix4, type Mesh, Object3D, type SkinnedMesh, Vector3 } from 'three';
+import { type AnimationAction, Group, Matrix4, type Mesh, Object3D, Quaternion, type SkinnedMesh, Vector3 } from 'three';
 import { CARRY_NAMES, type CarryId } from '../../src/carry';
 import { CLIP_INFO, type ClipName, placesOf } from '../../src/anim/clips';
 import { CONDITIONS, type Condition, type FlexoidConfig } from '../../src/config';
@@ -30,8 +30,9 @@ import { Locomotion } from '../../src/locomotion';
 import { THEMES, type Theme } from '../../src/parts/types';
 import { WORLD_IDS, type WorldId } from '../../src/parts/worlds';
 import { PRESETS } from '../../src/presets';
-import { cordParts, getProp, listProps, type PropId, propPart } from '../../src/props';
+import { blow, cordParts, getProp, listProps, type PropId, propPart, propSpots } from '../../src/props';
 import type { PropCord } from '../../src/props/base';
+import { CLOTH, flownAt } from '../../src/props/wind';
 import { randomConfig } from '../../src/random';
 import { clipTable, coatStyle } from '../../src/animals/Animal';
 import '../../src/animals';
@@ -484,6 +485,13 @@ export interface Placed {
   at: Float32Array;
   /** How far it is in each of the shapes that bend it, where it has some, as `Shapes.of` numbers them. */
   shapes: Float32Array;
+  /** Whether it has cloth that the wind moves: the last three of its `shapes`. */
+  cloth: boolean;
+}
+/** The wind, for what has cloth that moves in it: metres a second, and the way it blows to, degrees to the left of +Z. */
+export interface Wind {
+  speed?: number;
+  heading?: number;
 }
 /** Props that are made. */
 export interface Props {
@@ -491,6 +499,8 @@ export interface Props {
   levels: Level[];
   /** How each lies when nobody has it, in its own space. */
   lying: Placed[];
+  /** How each stands by itself, for one that a figure has set down: upright, with the middle of its foot at the origin. One with nothing to stand on is as in `lying`. */
+  standing: Placed[];
   /** What `Figure.bring` needs. */
   kept: Uint8Array;
 }
@@ -520,19 +530,24 @@ function placed(object: Object3D, d: PropPackData): Placed[] {
     if (!m.isMesh) return;
     let shown = true;
     for (let x: Object3D | null = m; x; x = x.parent) shown &&= x.visible;
-    const part = m.name.slice(key.length + 1), rope = ropeOf(p.id, part), cord = rope && cordOf(object, rope.name), is = { id: part ? `${key}/${part}` : key, shown };
+    const part = m.name.slice(key.length + 1), rope = ropeOf(p.id, part), cord = rope && cordOf(object, rope.name), names = shapesOf(p, part), is = { id: part ? `${key}/${part}` : key, shown, cloth: names.includes(CLOTH[0]) };
     if (!rope || !cord) {
       const at = new Float32Array(12);
       rows(m.matrixWorld.elements, at, 0);
-      return void out.push({ ...is, at, shapes: Float32Array.from(shapesOf(p, part), (name) => { const k: number | undefined = m.morphTargetDictionary?.[name]; return k === undefined ? 0 : m.morphTargetInfluences![k]; }) });
+      return void out.push({ ...is, at, shapes: Float32Array.from(names, (name) => { const k: number | undefined = m.morphTargetDictionary?.[name]; return k === undefined ? 0 : m.morphTargetInfluences![k]; }) });
     }
     const R = cord.rows(rope.spread), at = new Float32Array(R.length), M = object.matrixWorld.elements;
     for (let i = 0; i < R.length; i += 12) for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) at[i + r * 4 + c] = M[r] * R[i + c] + M[4 + r] * R[i + 4 + c] + M[8 + r] * R[i + 8 + c] + (c === 3 ? M[12 + r] : 0);
-    out.push({ ...is, at, shapes: Float32Array.from(shapesOf(p, part), () => cord.open) });
+    out.push({ ...is, at, shapes: Float32Array.from(names, () => cord.open) });
   });
   return out;
 }
 
+/** How a prop is turned to stand on its foot, and where that is on it; one with nothing to stand on as it is. */
+function uprightOf({ id, hand, body }: Pick<PropPackData['props'][number], 'id' | 'hand' | 'body'>): { turn: Quaternion; foot: Vector3 } {
+  const { foot, up } = propSpots(id, { hand, body }) ?? {};
+  return foot && up ? { turn: new Quaternion().setFromUnitVectors(new Vector3(...up), UP), foot: new Vector3(...foot) } : { turn: new Quaternion(), foot: new Vector3() };
+}
 /** Props in one call. Of `Making` it takes `levels`, `atlas` and `style`. */
 export function makeProps(of: Prop[], how: Making = {}): Props {
   if (!of.length) throw new Error('no props are asked for');
@@ -559,14 +574,31 @@ export function makeProps(of: Prop[], how: Making = {}): Props {
   };
   const game = light(first.game);
   game.things = first.game.things?.map((t) => { const [p, part] = whichOf(first, t.id), rope = ropeOf(p.id, part); return { id: t.id, arrays: rope ? laid(t.arrays, rope.def) : few(t.arrays) }; });
-  const kept = packProps({ game, props: first.props }), pack = new PropPack(unpackProps(kept)), lying: Placed[] = [];
-  for (const { key } of first.props) {
+  const kept = packProps({ game, props: first.props }), pack = new PropPack(unpackProps(kept)), lying: Placed[] = [], standing: Placed[] = [];
+  for (const { key, id, hand, body } of first.props) {
     const o = pack.make(key)!;
     o.updateMatrixWorld(true);
     lying.push(...placed(o, first));
+    const { turn, foot } = uprightOf({ id, hand, body });
+    o.quaternion.copy(turn), o.position.set(-foot.x, -foot.y, -foot.z).applyQuaternion(turn);
+    o.updateMatrixWorld(true);
+    standing.push(...placed(o, first));
   }
   const levels = all.map((d, i) => levelOf(d.game, wanted[i].lod!, (id, a) => { const [p, part] = whichOf(d, id), rope = ropeOf(p.id, part); return [rope ? roped(a, rope.def, rope.spread) : a, shapesOf(p, part)]; }));
-  return { levels, lying, kept };
+  return { levels, lying, standing, kept };
+}
+const windOf = ({ speed = 1, heading = 0 }: Wind): { speed: number; heading: number } => {
+  if (!(speed >= 0 && Number.isFinite(speed) && Number.isFinite(heading))) throw new Error('a wind has a speed of 0 or more, and a way it blows to');
+  return { speed, heading };
+};
+/** A prop that nobody has, as it is at this moment: a pose with that one thing in it, out of `Props.standing` or `lying`. The wind is told in the thing's own space. */
+export function alone(all: Placed[], key: string, wind: Wind = {}, time: number = 0): Pose {
+  const w = windOf(wind);
+  if (!Number.isFinite(time)) throw new Error('a time is a number of seconds');
+  const props = all.filter((p) => p.id === key || p.id.startsWith(`${key}/`)).map((p) => ({ ...p, shapes: p.shapes.slice() }));
+  if (!props.length) throw new Error(`there is no prop "${key}" among them`);
+  for (const p of props) if (p.cloth) p.shapes.set(flownAt([p.at[2], p.at[6], p.at[10]], w, time), p.shapes.length - 3);
+  return { bones: new Float32Array(0), face: new Float32Array(0), things: [], props, places: [], grips: new Float32Array(0), eye: [0, 0, 0], hips: [0, 0, 0], stands: [false, false] };
 }
 
 /** How a clip is played. */
@@ -708,6 +740,9 @@ export class Figure {
   private readonly at = new Vector3();
   private yaw = 0;
   private looks = false;
+  /** The wind where it is, and how long that has blown: another moment of it for every figure. */
+  private air = { speed: 1, heading: 0 };
+  private aired = 0;
 
   /** `kept`: what `make` gave with the person. `seed`: what its blinks and glances come of, another for every figure of a scene. */
   constructor(kept: Uint8Array, seed: number = 1) {
@@ -959,6 +994,21 @@ export class Figure {
     return all.map((h) => !!propPart(h.object, part, much)).some((had) => had);
   }
 
+  /** Where a prop it has stands, or would if it were let down as it is, in the game's world: the middle of its foot, and how it is turned. */
+  standsAt(prop: string): { at: [number, number, number]; yaw: number } {
+    this.tidy();
+    const h = this.has.find((x) => x.object.name === prop);
+    if (!h) throw new Error(`it has no prop "${prop}"`);
+    const { turn, foot } = uprightOf(whichOf(h.of, prop)[0]), m = h.object.matrixWorld;
+    this.round.updateMatrixWorld(true);
+    const ahead = new Vector3(0, 0, 1).applyQuaternion(turn.invert()).transformDirection(m);
+    return { at: foot.applyMatrix4(m).applyQuaternion(new Quaternion().setFromAxisAngle(UP, (this.yaw * Math.PI) / 180)).add(this.at).toArray(), yaw: (Math.atan2(ahead.x, ahead.z) * 180) / Math.PI + this.yaw };
+  }
+  /** The wind where it is, for the cloth of what it carries: from now on, told in the game's world. */
+  wind(wind: Wind): void {
+    this.air = windOf(wind);
+  }
+
   /** Which prop of the library's one of its own is, by its key. */
   private idOf(key: string): PropId | null {
     return this.pack?.data.props.find((p) => p.key === key)?.id ?? null;
@@ -1027,6 +1077,7 @@ export class Figure {
     if (this.goes) this.legs!.update(dt, this.want, this.now);
     for (const h of ['L', 'R'] as const) if (this.sent[h]) reachClear(this.who, h);
     this.who.update(dt);
+    this.aired += dt;
     // (what a clip takes up or leaves is in the hand or stands, as the clip has it now)
     if (this.acts.length) {
       const on = this.who.gestureActions;
@@ -1073,9 +1124,10 @@ export class Figure {
       if (!o) continue;
       const at = new Float32Array(12);
       rows(o.matrixWorld.elements, at, 0);
-      things.push({ id, shown: o.visible, at, shapes: new Float32Array(0) });
+      things.push({ id, shown: o.visible, at, shapes: new Float32Array(0), cloth: false });
     }
     this.tidy();
+    for (const h of this.has) blow(h.object, { speed: this.air.speed, heading: this.air.heading - this.yaw }, this.aired + 1.7 * (who.seed ?? 0));
     const props = this.has.flatMap((h) => placed(h.object, h.of));
     const grips = new Float32Array(24);
     (['L', 'R'] as const).forEach((h, i) => rows((who.holding(h) ?? who.grips[h]).matrixWorld.elements, grips, i * 12));
@@ -1201,7 +1253,7 @@ export class Animal {
     const { who } = this, { skeleton } = who, all = new Float32Array(skeleton.bones.length * 12);
     who.object.updateMatrixWorld(true);
     for (let i = 0; i < skeleton.bones.length; i++) rows(_m.multiplyMatrices(skeleton.bones[i].matrixWorld, skeleton.boneInverses[i]).elements, all, i * 12);
-    const places = Object.entries(who.places).map(([id, o]) => { const at = new Float32Array(12); rows(o.matrixWorld.elements, at, 0); return { id, shown: true, at, shapes: new Float32Array(0) }; });
+    const places = Object.entries(who.places).map(([id, o]) => { const at = new Float32Array(12); rows(o.matrixWorld.elements, at, 0); return { id, shown: true, at, shapes: new Float32Array(0), cloth: false }; });
     who.eye(_v);
     const eye: Pose['eye'] = [_v.x, _v.y, _v.z];
     _v.setFromMatrixPosition(skeleton.bones[0].matrixWorld);
