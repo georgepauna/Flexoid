@@ -46,13 +46,15 @@ function tense(p: APose, u: number): void {
   p.tail({ left: 5 * wave(u * 3), wave: 3, at: u * 3 });
   p.ears({ back: 3 * wave(u * 2 + 0.4) });
 }
-/** The three clips of an attack, by its name. */
-export function attack(name: string, d: AttackDef): Record<string, AnimalClip> {
+/** What a plan has under its attacks: how it stands, and what of it is not still while it waits to spring. */
+export interface Stance { stand(p: APose, a: ClipContext): void; tense(p: APose, u: number): void }
+/** The three clips of an attack, by its name; for a plan that is not four-legged with its own `Stance`. */
+export function attack(name: string, d: AttackDef, on: Stance = { stand: carried, tense }): Record<string, AnimalClip> {
   const far = { ...(d.speed === undefined ? {} : { speed: d.speed }), ...(d.travels === undefined ? {} : { travels: d.travels }) };
   return {
-    [`${name}Ready`]: clip(`${d.label}: wound up`, 'fight', d.ready, false, (p, t, _u, a) => (carried(p, a), d.wind(p, ramp(t, 0, d.ready), a)), { into: `${name}Hold`, tempo: false }),
-    [`${name}Hold`]: clip(`${d.label}: held`, 'fight', 2, true, (p, _t, u, a) => (carried(p, a), d.wind(p, 1, a), tense(p, u), d.held?.(p, u, a)), { from: `${name}Ready`, tempo: false }),
-    [`${name}Strike`]: clip(d.label, 'fight', d.length, false, (p, t, _u, a) => (carried(p, a), d.strike(p, t, a)), { from: `${name}Hold`, into: 'Idle', marks: d.marks, tempo: false, blow: { by: d.by, bone: d.bone, weight: d.weight, at: Object.values(d.marks)[0], free: d.free, reach: d.reach, arc: d.arc, ...(d.to === undefined ? {} : { to: d.to }) }, ...far }),
+    [`${name}Ready`]: clip(`${d.label}: wound up`, 'fight', d.ready, false, (p, t, _u, a) => (on.stand(p, a), d.wind(p, ramp(t, 0, d.ready), a)), { into: `${name}Hold`, tempo: false }),
+    [`${name}Hold`]: clip(`${d.label}: held`, 'fight', 2, true, (p, _t, u, a) => (on.stand(p, a), d.wind(p, 1, a), on.tense(p, u), d.held?.(p, u, a)), { from: `${name}Ready`, tempo: false }),
+    [`${name}Strike`]: clip(d.label, 'fight', d.length, false, (p, t, _u, a) => (on.stand(p, a), d.strike(p, t, a)), { from: `${name}Hold`, into: 'Idle', marks: d.marks, tempo: false, blow: { by: d.by, bone: d.bone, weight: d.weight, at: Object.values(d.marks)[0], free: d.free, reach: d.reach, arc: d.arc, ...(d.to === undefined ? {} : { to: d.to }) }, ...far }),
   };
 }
 

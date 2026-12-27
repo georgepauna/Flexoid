@@ -84,3 +84,4 @@ import './eel';
 import './shrimp';
 import './palejaw';
 import './gatebreaker';
+import './scuttler';
