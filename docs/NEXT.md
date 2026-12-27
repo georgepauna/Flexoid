@@ -35,6 +35,10 @@ To be drawn with `native/build/bin/view` once it is built (`--story`, `--cells`,
 
 - `animal-check.ts scuttler --all` finds no faults. Still to do: the C++ of both files and their lines in `native/src/leaves.txt`; `AREAS` in `scripts/dev/touched.mjs`; the README's table, the page's pictures, fingerprints; 24 of one build drawn and timed.
 
+### `wip/kept-scripts`: not to be landed
+
+One-off measuring scripts from `scripts/dev` (pointing, slopes and steps, turning about, blows, casting, animals), kept as they were left: not tested, some written for an older state of the library.
+
 ### `wip/blows-in-a-row`: parked
 
 A one-handed chain of three blows that flow into one another, TypeScript only, from before the present `main`. The game that asked for it has no such chains any more. Worth taking up only if somebody else wants it; otherwise drop it.
