@@ -653,6 +653,8 @@ void wisps(Ctx& c, const Scalp& s) {
 }
 
 bool thinned(const Ctx& c) { return c.headDetail.has_value() || c.facet; }
+/** Hair on a head that is shaped as a real one, whose skull stands out over the neck behind: what hangs there hangs clear of it. */
+static bool skulled(const Ctx& c) { return c.combed || c.facet; }
 
 double lockW(double f) { return (0.45 + 0.55 * smoothstep(0, 0.38, f)) * pow(max(0, 1 - pow(f, 2.6)), 0.9); }
 double lockH(double f) { return (0.7 + 0.3 * smoothstep(0, 0.25, f)) * pow(max(0, 1 - pow(f, 2.5)), 0.7); }
@@ -789,7 +791,7 @@ void curtain(Ctx& c, const Str& channel, const CurtainOpts& o) {
   const Tube& neck = c.t.torso;
   const double neckY = neck.sOf(neck.m("neckBase", 0.01));
   const int rows = 2 * n + 1;
-  const bool strands = c.combed && channel == "main";
+  const bool strands = c.combed && channel == "main", clear = skulled(c) && channel == "main" && o.lies;
   bool outer = true;
   const Skin& hd = c.rigid(Head);
   sheet(
@@ -811,7 +813,7 @@ void curtain(Ctx& c, const Str& channel, const CurtainOpts& o) {
       double g = o.gap(a) * hs;
       if (o.gapTop) g = min(g, lerp(*o.gapTop * hs, g, smoothstep(o.top, o.join ? *o.join : o.top - 0.1, head.tOf(y))));
       // (nor does it stand further out than they do)
-      if (strands && o.lies) g = max(0.004, g - 0.011 * hs * smoothstep(0, 0.2, v));
+      if (clear) g = max(0.004, g - 0.011 * hs * smoothstep(0, 0.2, v));
       const double gap = outer ? g : max(0.002, g - o.thick * hs * edge * (0.35 + 0.65 * smoothstep(0, 0.25, v)));
       const double len = either(hyp(nor.x, nor.z), 1);
       // under the back of the skull the neck stands further out than the head: what hangs there lies on it
@@ -822,7 +824,7 @@ void curtain(Ctx& c, const Str& channel, const CurtainOpts& o) {
       // (what ends above the collar asks nothing about the top, and is not drawn again with it)
       const double low = back * smoothstep(neckY + 0.01, neckY - 0.012, y), flare = napeAt(c, theta, y) + (!o.lies && low > 0 && c.wears("top") ? topLayer(c) * low : 0);
       k.x += flare * cos(theta), k.z += flare * sin(theta);
-      const double out0 = (k.x - p.x) * cos(theta) + (k.z - p.z) * sin(theta), own = smoothstep(-0.012, 0.004, out0) * smoothstep(0, 0.2, v) * (strands && o.lies ? 0.5 : 1);
+      const double out0 = (k.x - p.x) * cos(theta) + (k.z - p.z) * sin(theta), own = smoothstep(-0.012, 0.004, out0) * smoothstep(0, 0.2, v) * (clear ? 0.5 : 1);
       p.x += (k.x - p.x) * own, p.z += (k.z - p.z) * own;
       const double s = 1 - o.curl * smoothstep(0.55, 1, v) * (outer ? 1 : 1.25);
       out.set((p.x + (nor.x / len) * gap) * s, y, cz + (p.z - cz + (nor.z / len) * gap) * s);
@@ -1253,7 +1255,7 @@ Fn<double(double a)> hair::fall(Ctx& c, double top, const Fn<double(double a)>& 
 
 void lieOn(Ctx& c, Vec3& p, double off, bool front) {
   const Tube& torso = c.t.torso;
-  const double k = smoothstep(c.d.shoulderY + 0.07, c.d.shoulderY - 0.01, p.y);
+  const double up = c.facet ? 0.045 : 0, k = smoothstep(c.d.shoulderY + 0.07 + up, c.d.shoulderY - 0.01 + up, p.y);
   if (k <= 0 || (front ? p.z < c.d.headZ : p.z > c.d.headZ + 0.02)) return;
   const double t = torso.tOf(p.y), sgn = front ? 1 : -1;
   const bool left = p.x > 0;
@@ -1271,6 +1273,27 @@ void lieOn(Ctx& c, Vec3& p, double off, bool front) {
   p.z = front ? max(p.z, z) : min(p.z, z);
 }
 
+/** Brings a line that hangs out to one side, from its point `from` on, to where it goes over its own hollows, nearly straight. */
+static void taut(List<Vec3>& C, double x, double z, int from) {
+  const int n = int(C.size());
+  Doubles out;
+  for (const Vec3& p : C) out.push_back(p.x * x + p.z * z);
+  for (int i = from; i < n - 1;) {
+    // the point below that stands furthest out as seen from here, and what is between goes to the line there
+    int to = i + 1;
+    double best = -INF;
+    for (int j = i + 1; j < n; j++) {
+      const double s = (out[j] - out[i]) / max(1e-6, C[i].y - C[j].y);
+      if (s > best) best = s, to = j;
+    }
+    for (int j = i + 1; j < to; j++) {
+      const double more = 0.85 * (out[i] + best * (C[i].y - C[j].y) - out[j]);
+      C[j].x += more * x, C[j].z += more * z;
+    }
+    i = to;
+  }
+}
+
 void hangLock(Ctx& c, const Scalp& s, const HangSpec& o) {
   const Tube& head = c.t.head;
   const double hs = c.d.hs;
@@ -1285,8 +1308,10 @@ void hangLock(Ctx& c, const Scalp& s, const HangSpec& o) {
   List<Vec3> N;
   Doubles hh;
   Vec3 p, nor;
+  // (of locks that are cut into flat sides no two bend at one height, or there would be lines across them all)
+  const double apart = c.facet ? 0.8 * (hash(o.th * 3.1 + 5) - 0.5) : 0;
   for (int i = 0; i <= n; i++) {
-    const double f = double(i) / n;
+    const double f = (i + (i && i < n ? apart : 0)) / n;
     // more of the length is spent where the lock turns over the skull
     const double y = lerp(y0, o.y1, pow(f, 1.25));
     const double tr = head.tOf(y);
@@ -1310,7 +1335,7 @@ void hangLock(Ctx& c, const Scalp& s, const HangSpec& o) {
     const double v = clamp((yTop - y) / max(1e-4, yTop - o.y1), 0, 1);
     const double sc = 1 - o.curl * smoothstep(0.55, 1, v);
     Vec3 m((p.x + (nor.x / len) * g) * sc, y, cz + (p.z - cz + (nor.z / len) * g) * sc);
-    if (c.combed && a > 80) {
+    if (skulled(c) && a > 80) {
       // (under the back of the skull the neck stands further out than the head, and what hangs there lies on it: `curtain`)
       const Tube& neck = c.t.torso;
       const double y0 = neck.sOf(neck.m("neckBase", 0.01));
@@ -1327,6 +1352,8 @@ void hangLock(Ctx& c, const Scalp& s, const HangSpec& o) {
     N.push_back(nor.clone().lerp(Vec3(nor.x / len, 0, nor.z / len), k).normalize());
     hh.push_back(hi);
   }
+  // (hair does not go into the hollow of the neck, but hangs from the skull to the shoulder blades)
+  if (c.facet) taut(C, cos(o.th), sin(o.th), int(std::find_if(C.begin(), C.end(), [&](const Vec3& p) { return p.y < yTop; }) - C.begin()));
   if (o.coil) {
     // (it starts to wind once it is clear of the crown)
     List<Vec3> D;

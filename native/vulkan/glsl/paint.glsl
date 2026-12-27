@@ -54,6 +54,8 @@ float paint() {
   vec4 four = textureLod(net, (inLaid.xy + vec2(dot(inNet.xy, q), dot(inNet.zw, q))) / vec2(512.0, 256.0), log2(pixel * inBrush.z));
   float got = 2.0 * dot(four, vec4(equal(vec4(0.0, 1.0, 2.0, 3.0), vec4(inLaid.z)))) - 1.0;
   float line = inSlope.z * (1.0 - smoothstep(0.0, max(0.0022, 1.6 * pixel), q.y));
-  return 1.0 + much * (dot(q / size - vec2(0.5, 0.29), inSlope.xy) + got + line);
+  // (what is dark by several of them at once is a dark of the colour still, and not black)
+  float all = much * (dot(q / size - vec2(0.5, 0.29), inSlope.xy) + got + line);
+  return all < 0.0 ? 1.0 / (1.0 - all) : 1.0 + all;
 }
 #endif

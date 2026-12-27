@@ -214,7 +214,66 @@ its own. It would save a part of the cut (a third of the woman's time) on a sixt
 
 What does pay for a place full of people: **people who are one body.** Somebody who differs from a person that is there only in colours costs 1 to 4 % of a `make`, one with other hair about a third, by the same mechanism as the mirror. A game that wants forty townspeople gets them soonest from eight that are made whole and thirty-two that are those in other colours and other hair.
 
-The version in TypeScript still goes the long way and gives the same. It follows when the one in C++ has settled.
+### On a handheld
+
+Not measured here, but by the session that has one, with `make` of `main` (d1c2733) and of this branch (809a524, the end of step 5), in ms, the middle one of three, without the time for the one picture:
+
+| | Today's look, before / after | This look, before | after | Times today's as it is now |
+|---|---|---|---|---|
+| The woman, levels 1 to 3 | 772 / 651 | 2,491 | 652 | 1.0 |
+| eight of her at once | 1,656 / 1,483 | 5,529 | 1,422 | 1.0 |
+| The Knight, levels 1 to 3 | 876 / 787 | 6,891 | 1,116 | 1.4 |
+| eight of him at once | 1,992 / 1,844 | 16,971 | 2,532 | 1.4 |
+| The woman, level 1 alone | 356 / 304 | 1,008 | 581 | 1.9 |
+| The Knight, level 1 alone | 377 / 337 | 3,138 | 866 | 2.6 |
+| eight of him at once, level 1 alone | 820 / 747 | 7,520 | 1,933 | 2.6 |
+
+All 1,618 lines of finished people that were compared there, in every look, are the same as before.
+
+### The version in TypeScript
+
+It has the same steps now (8fea443: `Cuttings`, `Cutter`, `Wanted.steps`, `Covers`, `FacetBuilds`) and gives the same bytes. In Node, levels 1 to 3 together, in ms, once each on a busy machine: the Knight 41,300 and now about 9,000, the Samurai 23,300 and about 5,600, the Survivor 26,700 and about 7,800, the Fairy 29,100 and about 7,900, the Goth 10,800 and about 5,300, a person by chance 3,000 to 11,100 and 2,400 to 4,800.
+
+## Long hair from behind, and black triangles on dark cloth (asked for on 8fea443)
+
+Seen in a game, in a person with `hair: 'long'`, a dark red robe and dark breeches. Both were drawn here first as they were described, then mended, and are beside each other below, drawn by the same renderer (Vulkan) with the library before and after.
+
+![Before above, after below: from behind at 1.4, 3 and 10 m (the last enlarged), from the front at 2 m](results/18-long-hair-before-and-after.jpg)
+
+**1. Long hair was read as a face with a beard.** That was not the cut: the hair was drawn so. This look has the skull of a real head, which stands out over the neck, but its hair was still laid for the round head of the others: the sheet of hair under the locks stood out through them behind as a smooth bowl with bands across (the "face"), and the locks went in
+under it, into the hollow of the neck and under the collar, and came out again below (the "beard"). Now:
+
+- the sheet lies under the locks, as it does already in the look that is nearest to a photograph;
+- a lock does not follow the hollow of the neck: it hangs from the skull to the shoulder blades nearly straight, over the collar. From behind, the hair of this person went in by 4.3 cm at the neck; now it is 0.2 at the most;
+- no two locks bend at one height, or there would be lines across them all;
+- of the chance in the tones of hair most is a lock's own now, so it is seen as one from its root to its tip; one triangle of it is turned and set apart from the next by half as much as before.
+
+All 40 cuts were looked at from behind (three.js); eight are drawn otherwise, and all eight had the same fault, some worse than `long`: `bob`, `nilewig`, `long`, `mullet`, `ringlets`, `locs`, `halfup`, `sidecut`. `long` was looked at in Vulkan too: at 1.4, 3 and 10 m and from the front, at levels 0 to 3, in white, brown, red and black; and, before the last two points, on a big and a small body, in armour, with a hat and with a cape.
+
+![The eight cuts, before above and after below, in the order of the list](results/20-long-cuts-before-and-after.jpg)
+
+**2. Single triangles were nearly black.** Not by their tilt, nor by the chance in their tone alone: without either, the darkest twentieth of the skirt stays where it was. It was two things that add up. A triangle in a fold was darkened by the fold and once more by chance (0.44 × 0.7), and then came the paint inside it, whose strength goes by how dark the colour is: on a colour as dark as that, slope,
+dabs and line together took away all the light there was, to 0. Now fold and chance together darken cloth and leather no further than to 0.57 (it was 0.31), and what the paint takes away it takes in shares, so that the darkest dab is a dark of the colour and not black. It is one rule for all cloth, so the darkest triangles of light cloth are less dark as well.
+
+![The robe, a dark brown jerkin and a light robe, from behind and from the front, before above and after below](results/19-dark-cloth-before-and-after.jpg)
+
+| The skirt, as light (linear, of 1) | Behind, 3 m: middle | darkest twentieth under | as a share of the middle | Front: middle | darkest twentieth under | as a share |
+|---|---|---|---|---|---|---|
+| Without a style | 0.0134 | 0.0082 | 0.62 | 0.0653 | 0.0355 | 0.54 |
+| This look, before | 0.0116 | 0.0046 | 0.39 | 0.0508 | 0.0170 | 0.33 |
+| **now** | 0.0118 | 0.0062 | **0.52** | 0.0518 | 0.0241 | **0.47** |
+| now, in a light colour | 0.1111 | 0.0583 | 0.53 | 0.3294 | 0.1496 | 0.45 |
+
+(Another place, light and distance than those in the request, so its 0.0092 and 0.0054 are not among them.) Held against its neighbours, the darkest hundredth of the triangles of the robe had 0.41 of their light and has 0.60; the lightest twentieth has 1.43 where it had 1.46. So the liveliness stays, and dark lies in folds. A test holds both (`tests/facet.test.ts`), and 8fea443 fails it on either.
+
+**The middle tone: is it meant that it is darker?** What is meant is the room, not the darkness. A triangle may be up to 1.45 times its colour, and to have room for that on a light colour the look begins from 0.78 of it (`ROOM`); a person's light and the paintings agree by firelight, where that was set (18.9 of 255 where the painting has 19.0, sheet 02). By day it is too dark: this skirt has 0.88 of today's light from behind and 0.79 from
+the front, and the coat and the red robe by day have 36 and 33 where the paintings have 41 and 42. **With 0.87 in place of 0.78 the skirt has today's middle tone from behind (0.0134) and 0.88 of it from the front**, tried here and drawn, and the share of the darkest stays as it is. It is one number in each library and costs nothing, but it makes
+everything of the look a ninth lighter, skin too, so it is not done unasked. Proposed: with the next change of this look's file, which comes anyway with the quick change at a mirror.
+
+**What it costs to make a person: nothing that could be measured.** The person of the pictures, the woman and the Knight, levels 1 to 3 and level 1 alone, before and after in turn, five times five runs: 1,380 and 1,196 ms, 1,144 and 1,127, 1,993 and 1,917; alone 887 and 1,037, 974 and 975, 1,433 and 1,457 (the middle of the middles; the machine was busy and goes up and down by more than that). The person has 16,066 triangles in all for 16,202.
+Allocations, which do not go up and down: 131,311 for 130,105, 100,991 for 100,907, and the same for the Knight.
+
+The six sheets were drawn anew and stand beside the paintings as before ("The six sheets, measured"): on their cloth the grain is down by a tenth, the step between neighbours by up to 7 in a hundred, and the light is up by 2 to 4.
 
 ## Ready to be looked at elsewhere
 
@@ -426,18 +485,18 @@ is in smaller ones, nine tenths in smaller ones than the second number.
 
 | Sheet | Cloth | Edge | Painting: light / grain / step | Library: light / grain / step |
 |---|---|---|---|---|
-| 02 | robe, front | 5.1 / 6.6 | 19.0 / 2.7 / 6.4 | 18.5 / 2.7 / 7.9 |
-| 03 | robe, side and back | 5.1 / 6.6 | 17.4 / 2.2 / 5.4 | 11.2 / 1.9 / 4.5 |
-| 04 | coat | 5.3 / 6.9 | 15.6 / 3.7 / 5.5 | 8.9 / 2.3 / 5.4 |
-| 05 | coat, by day | 5.3 / 6.9 | 41.3 / 6.2 / 17.4 | 34.7 / 4.4 / 17.3 |
-| 06 | red robe | 5.4 / 7.3 | 41.9 / 4.6 / 13.2 | 31.8 / 3.6 / 11.4 |
-| 07 | apron and skirt | 5.2 / 7.0 | 36.5 / 5.2 / 10.3 | 36.3 / 3.8 / 10.0 |
+| 02 | robe, front | 5.1 / 6.6 | 19.0 / 2.7 / 6.4 | 18.9 / 2.5 / 7.6 |
+| 03 | robe, side and back | 5.1 / 6.6 | 17.4 / 2.2 / 5.4 | 11.6 / 1.7 / 4.3 |
+| 04 | coat | 5.3 / 6.9 | 15.6 / 3.7 / 5.5 | 9.1 / 2.2 / 5.4 |
+| 05 | coat, by day | 5.3 / 6.9 | 41.3 / 6.2 / 17.4 | 35.7 / 4.0 / 17.0 |
+| 06 | red robe | 5.4 / 7.3 | 41.9 / 4.6 / 13.2 | 33.1 / 3.2 / 10.7 |
+| 07 | apron and skirt | 5.2 / 7.0 | 36.5 / 5.2 / 10.3 | 37.7 / 3.4 / 9.3 |
 
-The edges are those of the mesh; the triangles of the nets on it are 2 to 3 cm broad. All of this is of the sheets drawn for the eighth note; the cloth is as it was for the sixth.
+The edges are those of the mesh; the triangles of the nets on it are 2 to 3 cm broad. The library's numbers are of the sheets drawn on 2026-12-27, after dark triangles were mended.
 
-Over a whole sheet, with sky and ground, the grain is 1.3, 1.5, 1.2, 3.8, 3.8 and 3.8 for sheets 02 to 07, less than for the sixth note since the ground is quieter, where the paintings have 1.5, 1.7, 1.7, 4.9, 3.3 and 5.3.
-With the plain triangles it was 0.6 to 0.9. The light of 02 is 16.8 over the whole sheet, the painting's 16.7; on the cloth away from the fire this look is
-darker than the paintings, by a third on the robe from the side and by two fifths on the coat. That is the light of the stage, not the colour of the cloth: by day the coat has 35 where the painting has 41.
+Over a whole sheet, with sky and ground, the grain is 1.2, 1.4, 1.2, 3.6, 3.6 and 3.6 for sheets 02 to 07, less than for the sixth note since the ground is quieter, where the paintings have 1.5, 1.6, 1.7, 4.9, 3.3 and 5.3.
+With the plain triangles it was 0.6 to 0.9. The light of 02 is 16.9 over the whole sheet, the painting's 16.7; on the cloth away from the fire this look is
+darker than the paintings, by a third on the robe from the side and by two fifths on the coat. That is the light of the stage, not the colour of the cloth: by day the coat has 36 where the painting has 41.
 
 **Where it still falls short:** by day the paintings have a third more grain on cloth than this look; it was not aimed at, since the fourth note asks for paint and not for that number. Part of theirs is the tooth of the paper, over everything alike, and
 that would have to be a filter over the picture, which is ruled out. And the painter's smallest triangles, in the folds of the leather, are
@@ -460,8 +519,11 @@ smaller than any here.
 | `15-vulkan-crowd.jpg` | forty of the preset Knight | Vulkan |
 | `16-parts.jpg` | one of the 22 sheets every part was looked at on | three.js |
 | `17-faces-that-move.jpg` | rage, laughter, a shout, tears, no expression, a smile | three.js |
+| `18-long-hair-before-and-after.jpg`, `19-dark-cloth-before-and-after.jpg` | the two faults seen in a game, 8fea443 above and mended below | Vulkan |
+| `21-animals-a-trial.jpg` | twelve animals as they are and cut, for the plan | a script, plain light |
+| `20-long-cuts-before-and-after.jpg` | the eight cuts whose long hair hangs otherwise now | three.js, a plain drawing of the triangles |
 
-In 02 to 09 the reference is on the left and the library on the right. 05 and 14 were drawn anew on 2026-12-26 for the ninth note, 02 to 11 and 13 the same day for the eighth, 12 and 15 to 17 for the sixth.
+In 02 to 09 the reference is on the left and the library on the right. 02 to 07 were drawn anew on 2026-12-27, after dark triangles were mended; 14 on 2026-12-26 for the ninth note, 08 to 11 and 13 the same day for the eighth, 12 and 15 to 17 for the sixth.
 
 ## How it is chosen
 
@@ -474,7 +536,7 @@ In 02 to 09 the reference is on the left and the library on the right. 05 and 14
 |---|---|---|
 | Body, with a person's proportions | done | three.js, Vulkan |
 | Face in planes, eyes that glow where they are light | done | three.js, Vulkan |
-| Hair and beards as shards, a bun, a braid, loose wisps | done | three.js, Vulkan |
+| Hair and beards as shards, a bun, a braid, loose wisps, long locks that hang over the collar | done | three.js: all 40 cuts from behind. Vulkan: a bun, a braid, short and long hair |
 | Clothes and gear; studs and buckles a few triangles each; seams and stitches left out | done | three.js; Vulkan for the people of the references and the Knight |
 | All 932 parts of the 24 slots | done: dressed on 244 figures, none missing or broken (`scripts/dev/facets.ts`), and all the figures looked at with the folds, from the front and from behind. What another garment covered on its figure was measured and not seen | three.js |
 | Things in the hand | done | three.js: ten of the 552 (sword, lantern, book, lute, axe, shield, rifle, basket, broom, flame), and since they are cut finer again a sword, a greatsword, a shield and a lantern. Vulkan: a sword. The others were made, none came out empty, and not looked at |
@@ -492,7 +554,7 @@ In 02 to 09 the reference is on the left and the library on the right. 05 and 14
 | The paint inside a triangle, the nets on cloth and leather | done; the one picture it is read from is drawn by the code, the same to the last byte in both languages | three.js, Vulkan |
 | Folds in the tones; blades | done | three.js: the six sheets, three capes, seven kinds of blade. Vulkan: robes, a coat, a skirt under an apron, the greatsword |
 | The robe's sash, wound and knotted | done | three.js: standing, sitting, running, ragged and torn, on a big and a small body. Vulkan: standing by day and by a lamp, and a run from behind |
-| Animals, dragons and the like | not begun; asked for in this look, they come out in a storybook's soft paint | |
+| Animals, dragons and the like | a plan (`ANIMALS.md`); asked for in this look, they come out in a storybook's soft paint | a trial cut of twelve, drawn by a script that is not in the library |
 
 ## Numbers
 
@@ -590,7 +652,7 @@ The type checker is clean and the whole test suite passes at 33fbc3e (59 files, 
 
 ## Known weak spots
 
-- **Against the references**: by firelight the cloth is darker than the painting's away from the fire (11 of 255 where the robe has 17 from the side); on the robe of sheet 02 the triangles differ a little more (step 7.9 where it has 6.4); less grain by day (above); the man's coat has a smooth
+- **Against the references**: by firelight the cloth is darker than the painting's away from the fire (11 of 255 where the robe has 17 from the side); on the robe of sheet 02 the triangles differ a little more (step 7.6 where it has 6.4); less grain by day (above); the man's coat has a smooth
   collar that stands, where his folds open, and fewer studs; the heavy-set woman is slimmer than the one painted, and the
   man's stubble is a tone of the skin, not hair.
 - The long end of the robe's sash spreads in a run with the skirt it lies on, and may stand off the knee.
@@ -601,20 +663,11 @@ The type checker is clean and the whole test suite passes at 33fbc3e (59 files, 
 
 ## Animals and monsters: what they would take
 
-Not begun. People with horns, tails, wings or claws are people here and come out in the look already. What is in
-`src/animals` (the horse, the dog, the griffin, the dragon) would take:
-
-1. **The cut**, which can be used as it is: an animal's skin is a fine mesh with bone weights, as a person's is. It needs
-   a table of edge lengths of its own, in shares of the animal's size, since a mouse and an elephant are both modelled one unit big.
-2. **The colours**: a coat is a function that gives the colour of any place (`paint`), so a triangle can ask for its own
-   and the painted picture falls away. Spots and stripes smaller than a triangle would need an edge led along them.
-3. **Fur, manes and feathers**: locks are many thin pieces. As with hair they want to be few and broad, which has to be
-   drawn at the source (`k.lock`, `k.shag`), by plan of body. This is most of the work.
-4. **Heads**: what `facePlan` does for a person's lids and lips, for a muzzle and for a beak.
-5. The game build and the C++ twin of all that. The shaders are there.
+A page of its own: **[ANIMALS.md](ANIMALS.md)**, a plan with a survey of the 83 kinds and a trial cut of twelve of them. Nothing of it is built. In three lines: a game gets no animals at all yet, in any look, and that comes first; the cut can be used as it is, and horses, sheep, dogs, dragons and fish come out well by it alone;
+stripes, spots and nets are smaller than a triangle and have to be made coarser, and feathers and tufts broader at the source. People with horns, tails, wings or claws are people here and come out in the look already.
 
 ## Open
 
 - The time to build a person (above).
-- Animals, as above.
+- Animals: what has to be decided first is at the end of `ANIMALS.md`.
 - The name `faceted` is this library's now; the other three libraries need the same one.

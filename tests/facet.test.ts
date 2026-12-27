@@ -256,6 +256,26 @@ describe('the faceted look', () => {
     f.dispose();
   });
 
+  it('lets long hair hang from the skull to the back without a hollow at the neck, and has no triangle of cloth that is black among light ones', () => {
+    const f = new Flexoid(faceted({ frame: 'feminine', parts: { hair: 'long', top: 'robe', bottom: 'breeches' } }), small), hair = faces(f.object, 'hair_main'), high = Math.max(...hair.flat().map((p) => p.y)), hit = new Vector3();
+    // (how far back it stands, from a hand's breadth under the crown down over the collar: never further in than higher up)
+    for (const x of [-0.05, 0, 0.05]) {
+      let far = 0;
+      for (let y = high - 0.06; y > high - 0.36; y -= 0.025) {
+        const ray = new Ray(new Vector3(x, y, -1), new Vector3(0, 0, 1)), back = Math.max(...hair.map(([a, b, c]) => (ray.intersectTriangle(a, b, c, false, hit) ? -hit.z : -9)));
+        expect(back, `at ${x}, ${(high - y).toFixed(3)} under the crown`).toBeGreaterThan(far - 0.012);
+        far = Math.max(far, back);
+      }
+    }
+    const all = faces(f.object, 'top_main'), m = (f.object.getObjectByName('top_main') as SkinnedMesh).geometry, c = m.getAttribute('color').array, light = all.map((_, t) => c[m.index!.array[t * 3 + 2] * 3]), at = new Map<string, number[]>(), key = (p: Vector3) => p.toArray().map((x) => x.toFixed(5)).join();
+    all.forEach((t, k) => t.forEach((p) => at.set(key(p), [...(at.get(key(p)) ?? []), k])));
+    const beside = all.map((t, k) => { const near = [...new Set(t.flatMap((p) => at.get(key(p))!))].filter((x) => x !== k); return near.length > 4 ? (light[k] * near.length) / near.reduce((sum, x) => sum + light[x], 0) : 1; }).sort((x, y) => x - y);
+    expect(beside[Math.floor(0.01 * beside.length)]).toBeGreaterThan(0.52);
+    // (and it is not flat for that)
+    expect(beside[Math.floor(0.95 * beside.length)] / beside[Math.floor(0.05 * beside.length)]).toBeGreaterThan(1.9);
+    f.dispose();
+  });
+
   it('leaves out the lines drawn on a garment, whatever their colour, and not the eyes or the slits that are as black', () => {
     const has = (parts: FlexoidConfig['parts']) => { const f = new Flexoid(faceted({ parts }), small), on = ['top_ink', 'bottom_ink', 'mask_ink', 'hat_ink'].filter((n) => f.object.getObjectByName(n)); f.object.traverse((o) => { const c = (o as Mesh).isMesh && (o as Mesh).geometry.getAttribute('color'); if (c) for (let v = 0; v < c.count; v += 3) if (!(c.getX(v) + c.getY(v) + c.getZ(v) > 0)) throw new Error(`${o.name}: triangle ${v / 3} has no colour`); }); f.dispose(); return on; };
     // (its sleeves hang in folds and have their edges turned in: those have a tone as well)

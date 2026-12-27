@@ -67,6 +67,11 @@ const SOFT = 0.6;
 const TILT: Record<string, number> = { hair: 0.16, leather: 0.18, metal: 0.1, cloth: 0.12 };
 const PAINT: Record<string, number> = { skin: 1, hair: 3, leather: 3, metal: 2, cloth: 3 };
 
+/** How light a triangle of cloth is by its fold and by chance: what both darken is no darker than this makes it, or it would be black, on dark cloth, beside one that is light. */
+const soft = (t: number): number => (t < 0.8 ? 0.8 * Math.pow(t / 0.8, 0.35) : t);
+/** Of the hair of a head the locks are what is seen: less of what sets one triangle apart from the next. */
+const calm = (p: GamePiece): number => (p.key.startsWith('hair') ? 0.5 : 1);
+
 /** A sash, a hem, a belt: how long an edge may be on cloth so broad, for it to be of many triangles as the cloth beside it is. A strap has room for one, and is a row of them, light and dark; what is narrower still is a cord. */
 const sash = (broad: number): number => (broad < 0.013 ? 1 : broad < 0.035 ? 0.036 : Math.max(0.034, 0.5 * broad));
 /** What is carried, by how broad it is: a blade is a row of small ones, a shield is of bigger. */
@@ -445,7 +450,7 @@ export class Cuttings {
 
   /** Where the corners of a piece that was cut go, and the tone of each triangle. */
   private tone(i: number): void {
-    const { K, who, thing, coarse, skin, lip, bands, field } = this, { f, regions, sums } = this.last[i], { p, pos, nor, broad, below, clad, plane, falls } = this.of[i], { tri, pos: to, tone } = f, { planes } = p.sink, m = this.meshes[i], nv = broad.length, face = this.face(p), stuff = like(p.material.userData.kind as string);
+    const { K, who, thing, coarse, skin, lip, bands, field } = this, { f, regions, sums } = this.last[i], { p, pos, nor, broad, below, clad, plane, falls, ways } = this.of[i], { tri, pos: to, tone } = f, { planes } = p.sink, m = this.meshes[i], nv = broad.length, face = this.face(p), stuff = like(p.material.userData.kind as string);
     const swell = new Float64Array(nv), count = new Float64Array(nv);
     for (let t = 0; t < tri.length; t += 3)
       for (let k = 0; k < 3; k++) {
@@ -457,7 +462,7 @@ export class Cuttings {
         }
       }
     // (a thing is stiff and thin, and what lies on it does not move: a millimetre will do. Further off by more, for the sides are longer; the most for bare skin, which is of another colour: cloth that went in so far would come away from the next at its hem)
-    const rough = CRUMPLE[stuff] * K, noise = noises(0.05, 7), tuck = (thing ? 0.0015 : 0.008) * K * (p.key === 'body_skin' ? Math.min(coarse, 2.2) : Math.sqrt(coarse)), under = this.covers.result.under[i].tri;
+    const rough = CRUMPLE[stuff] * calm(p) * K, noise = noises(0.05, 7), tuck = (thing ? 0.0015 : 0.008) * K * (p.key === 'body_skin' ? Math.min(coarse, 2.2) : Math.sqrt(coarse)), under = this.covers.result.under[i].tri;
     for (let v = 0; v < nv; v++) {
       if (!count[v] || plane?.[v]) continue;
       const b = broad[v];
@@ -474,14 +479,18 @@ export class Cuttings {
     // one tone to a triangle
     const [light, warm] = TONE[stuff].map((x) => x / Math.sqrt(coarse)), map = p.material.map as DataTexture | null, paint = p.sink.uniqueUV && map?.image?.data ? map : null, uv = paint ? (f.geometry.getAttribute('uv').array as ArrayLike<number>) : null;
     // (eyes that glow light the lids)
+    const woven = stuff === 'cloth' || stuff === 'leather';
+    // (of hair most of the chance is a lock's own, for it to be seen as one from its root to its tip)
+    const locks = p.key.startsWith('hair') ? new Map(ways.filter(([, , narrow, long]) => long > 2 * narrow).map(([base], n) => [m.piece[base], chance(n, 1, 0, 5) - 0.5])) : null;
     const iris = face ? new Color(who!.eyes).toArray() : [0, 0, 0], halo = face ? 0.26 * glowing(iris) : 0, ball = face?.eye;
     for (let t = 0; t < tri.length; t += 3) {
       const a = tri[t], b = tri[t + 1], c = tri[t + 2], x = (pos[a * 3] + pos[b * 3] + pos[c * 3]) / K, y = (pos[a * 3 + 1] + pos[b * 3 + 1] + pos[c * 3 + 1]) / K, z = (pos[a * 3 + 2] + pos[b * 3 + 2] + pos[c * 3 + 2]) / K;
-      const u = light * (chance(x, y, z, i) - 0.5), l = (1 + u) / (1 - u);
+      const lock = locks?.get(m.piece[a]), u = light * (lock === undefined ? chance(x, y, z, i) - 0.5 : 1.2 * lock + 0.35 * (chance(x, y, z, i) - 0.5)), l = (1 + u) / (1 - u);
       let dim = 0;
       for (let k = 0; k < 3; k++) { const v = tri[t + k]; dim += sums[v * 2] / (sums[v * 2 + 1] || 1) / 3; }
+      const by = l * (falls?.(a, b, c) ?? 1);
       // (a side of a blade has something of what is round it: a bright one of the ground in the sun, a dark one of the sky)
-      const own = regions[t / 3] >= PLANE ? planes[regions[t / 3] - PLANE + 1] : 0, w = own ? lerp(-0.08, 0.12, ss(0.3, 0.8, own)) : warm * (2 * chance(x, y, z, i + 0.5) - 1), s = own ? own * ROOM : (1 - (1 - dim) * 0.6) * l * ROOM * (falls?.(a, b, c) ?? 1);
+      const own = regions[t / 3] >= PLANE ? planes[regions[t / 3] - PLANE + 1] : 0, w = own ? lerp(-0.08, 0.12, ss(0.3, 0.8, own)) : warm * (2 * chance(x, y, z, i + 0.5) - 1), s = own ? own * ROOM : (1 - (1 - dim) * 0.6) * ROOM * (woven ? soft(by) : by);
       tone[t] = s * (1 + w), tone[t + 1] = s, tone[t + 2] = s * (1 - 1.3 * w);
       if (paint) {
         const got = sample(paint, uv!, a, b, c);
@@ -555,7 +564,7 @@ function inside(ix: ArrayLike<number>, p: ArrayLike<number>, edge: Float32Array,
 }
 /** Which way each triangle faces for the light. (What a face shape moves is lit by its flat sides, which are worked out anew as it moves.) */
 function facing({ piece, pos: p, tri, geometry, planes }: Facets, nor: ArrayLike<number>, K: number, coarse: number): Float32Array {
-  const out = new Float32Array(tri.length), soft = geometry.morphAttributes.position?.length ? 0 : SOFT, tilt = (TILT[like(piece.material.userData.kind as string)] ?? 0) / Math.sqrt(coarse);
+  const out = new Float32Array(tri.length), soft = geometry.morphAttributes.position?.length ? 0 : SOFT, tilt = ((TILT[like(piece.material.userData.kind as string)] ?? 0) * calm(piece)) / Math.sqrt(coarse);
   for (let t = 0; t < tri.length; t += 3) {
     const a = tri[t] * 3, b = tri[t + 1] * 3, c = tri[t + 2] * 3;
     const ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2];

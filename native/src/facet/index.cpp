@@ -55,6 +55,11 @@ const Stuff& like(const Str& kind) {
   return kind == "skin" || kind == "eye" ? SKIN : kind == "hair" || kind == "fur" ? HAIR : kind == "metal" || kind == "mail" || kind == "glass" || kind == "plastic" || kind == "glow" ? METAL : kind == "leather" || kind == "rubber" ? LEATHER : CLOTH;
 }
 
+/** How light a triangle of cloth is by its fold and by chance: what both darken is no darker than this makes it, or it would be black, on dark cloth, beside one that is light. */
+double soft(double t) { return t < 0.8 ? 0.8 * pow(t / 0.8, 0.35) : t; }
+/** Of the hair of a head the locks are what is seen: less of what sets one triangle apart from the next. */
+double calm(const GamePiece& p) { return p.key.rfind("hair", 0) == 0 ? 0.5 : 1; }
+
 /** How much of the smooth form there is in the way a triangle faces. Neighbours differ gently so, and a fold is light on one side and dark on the other as it was. */
 constexpr double SOFT = 0.6;
 
@@ -234,7 +239,7 @@ Floats waysOf(const Facets& f, const Floats& nor, double K, double coarse) {
   const Floats& p = f.pos;
   const List<int>& tri = f.tri;
   Floats out(tri.size());
-  const double soft = f.geometry->morphs.empty() ? SOFT : 0, tilt = like(f.piece->material->kind).tilt / sqrt(coarse);
+  const double soft = f.geometry->morphs.empty() ? SOFT : 0, tilt = (like(f.piece->material->kind).tilt * calm(*f.piece)) / sqrt(coarse);
   for (size_t t = 0; t < tri.size(); t += 3) {
     const int a = tri[t] * 3, b = tri[t + 1] * 3, c = tri[t + 2] * 3;
     const double ux = double(p[b]) - p[a], uy = double(p[b + 1]) - p[a + 1], uz = double(p[b + 2]) - p[a + 2], vx = double(p[c]) - p[a], vy = double(p[c + 1]) - p[a + 1], vz = double(p[c + 2]) - p[a + 2];
@@ -839,7 +844,7 @@ List<Facets> Cuttings::Own::done() {
           count[v]++;
         }
       }
-    const double rough = stuff.crumple * K;
+    const double rough = stuff.crumple * calm(p) * K;
     Noise noise{0.05, 7};
     // (a thing is stiff and thin, and what lies on it does not move: a millimetre will do. Further off by more, for the sides are longer; the most for bare skin, which is of another colour: cloth that went in so far would come away from the next at its hem)
     const double tuck = (thing ? 0.0015 : 0.008) * K * (p.key == "body_skin" ? min(coarse, 2.2) : sqrt(coarse));
@@ -860,6 +865,12 @@ List<Facets> Cuttings::Own::done() {
     const double light = stuff.tone[0] / sqrt(coarse), warm = stuff.tone[1] / sqrt(coarse);
     const DataTexture* const paint = p.sink->uniqueUV && mat.map && !mat.map->data.empty() ? mat.map.get() : nullptr;
     f.tone.resize(tri.size());
+    const bool woven = &stuff == &CLOTH || &stuff == &LEATHER;
+    // (of hair most of the chance is a lock's own, for it to be seen as one from its root to its tip)
+    std::unordered_map<int, double> locks;
+    if (p.key.rfind("hair", 0) == 0)
+      for (const Way& w : r.ways)
+        if (w.most > 2 * w.narrow) { const double own = chance(double(locks.size()), 1, 0, 5) - 0.5; locks[m.piece[w.base]] = own; }
     // (eyes that glow light the lids)
     V3 iris{0, 0, 0};
     if (face) { const Color ink(who->eyes); iris = {ink.r, ink.g, ink.b}; }
@@ -868,11 +879,13 @@ List<Facets> Cuttings::Own::done() {
       const int a = tri[t], b = tri[t + 1], c = tri[t + 2];
       const auto mid = [&](int q) { return (double(pos[a * 3 + q]) + pos[b * 3 + q] + pos[c * 3 + q]) / K; };
       const double x = mid(0), y = mid(1), z = mid(2);
-      const double u = light * (chance(x, y, z, i) - 0.5), l = (1 + u) / (1 - u);
+      const auto lock = locks.empty() ? locks.end() : locks.find(m.piece[a]);
+      const double u = light * (lock == locks.end() ? chance(x, y, z, i) - 0.5 : 1.2 * lock->second + 0.35 * (chance(x, y, z, i) - 0.5)), l = (1 + u) / (1 - u);
       double dim = 0;
       for (const int v : {a, b, c}) dim += sums[v * 2] / either(sums[v * 2 + 1], 1) / 3;
+      const double by = l * (falls ? falls(a, b, c) : 1);
       // (a side of a blade has something of what is round it: a bright one of the ground in the sun, a dark one of the sky)
-      const double own = regions[t / 3] >= PLANE ? planes[regions[t / 3] - PLANE + 1] : 0, w = own != 0 ? lerp(-0.08, 0.12, smoothstep(0.3, 0.8, own)) : warm * (2 * chance(x, y, z, i + 0.5) - 1), s = own != 0 ? own * ROOM : (1 - (1 - dim) * 0.6) * l * ROOM * (falls ? falls(a, b, c) : 1);
+      const double own = regions[t / 3] >= PLANE ? planes[regions[t / 3] - PLANE + 1] : 0, w = own != 0 ? lerp(-0.08, 0.12, smoothstep(0.3, 0.8, own)) : warm * (2 * chance(x, y, z, i + 0.5) - 1), s = own != 0 ? own * ROOM : (1 - (1 - dim) * 0.6) * ROOM * (woven ? soft(by) : by);
       f.tone[t] = float(s * (1 + w)), f.tone[t + 1] = float(s), f.tone[t + 2] = float(s * (1 - 1.3 * w));
       if (!paint) continue;
       V3 got = sample(*paint, geo.uv, a, b, c);
