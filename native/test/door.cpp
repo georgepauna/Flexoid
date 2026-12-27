@@ -255,6 +255,46 @@ int main(int argc, char** argv) {
   for (const ClipOf& c : *all) std::printf("clip %s\n", json(c).c_str());
   for (const char* how : {"light", "heavy", "down", "dead"}) for (const double from : {-400.0, -180.0, -135.0, -134.5, -90.0, -45.0, 0.0, 45.5, 90.0, 135.0, 200.0, 630.0}) std::printf("struck %s\n", json(*struckFrom(from, how)).c_str());
   std::printf("refused: %s\n", struckFrom(0, "hard").why.c_str());
+  // bodies among each other: two that brush, slide past and run into each other, a crowd that thins, and who sees them coming
+  for (const double off : {0.52, 0.3, 0.04}) {
+    const Crowd crowd;
+    std::array<double, 3> a{}, b{off, 0, 2.4};
+    for (int i = 0; i < 60; i++) {
+      std::vector<Body> bodies{{.who = 7, .at = a, .going = {0, 0, 1.4}, .yaw = 0, .mass = 90}, {.who = 3, .at = b, .going = {0, 0, -1.8}, .yaw = 180}, {.who = 1, .at = {4, 0, 0}, .planted = true}};
+      if (i < 20) bodies.push_back({.who = 2, .at = {4.3, 0, 0.1}, .mass = 25});
+      const auto all = *crowd.update(1 / 30.0, bodies);
+      a[0] += all[0].push[0], a[2] += all[0].push[2] + (1.4 * all[0].slow) / 30, b[0] += all[1].push[0], b[2] += all[1].push[2] - (1.8 * all[1].slow) / 30;
+      if (i % 6 == 0 || std::any_of(all.begin(), all.end(), [](const Pushed& p) { return !p.met.empty(); })) for (const Pushed& p : all) std::printf("pushed %s\n", json(p).c_str());
+    }
+    std::printf("steers %s\n", json(Carried{*steer({.going = {0, 0, 2}}, {{.at = {off / 2, 0, 2.5}, .going = {0, 0, -1}}, {.at = {0, 0, 1}, .away = true}}, {0, 0, 2}, 0.7)}).c_str());
+  }
+  std::printf("refused: %s\n", Crowd().update(0.1, {{.who = 1}, {.who = 1, .at = {1, 0, 0}}}).why.c_str()), std::printf("refused: %s\n", Crowd().update(0.1, {{.radius = 0}}).why.c_str()), std::printf("refused: %s\n", steer({}, {}, {0, 0, 1}, 2).why.c_str());
+  // and one that is struck, harder and harder, blown at and dropped
+  for (const bool small : {false, true}) {
+    const Footing feet = small ? Footing(1.2, 30) : Footing(1.75);
+    const auto on = [&](int n) {
+      for (int i = 1; i <= n; i++) {
+        const Carried m = *feet.update(1 / 30.0);
+        if (i % 5 == 0) std::printf("carried %s tilt %s %s\n", json(m).c_str(), json(*feet.tilt(30)).c_str(), feet.state().c_str());
+      }
+    };
+    for (const Impact& by : {Impact{"Chest", {0, 0, -1}, 1, 20}, Impact{"Head", {1, 0, 0.2}, 2, 15}, Impact{"Hips", {1, 0, 0}, 3, 30}, Impact{"Spine", {-1, 0, 1}, 2.5, 40}, Impact{"LeftLowerLeg", {1, 0, 0}, 5, 40}}) {
+      const Upset u = *feet.hit(by, 0.7, 30);
+      std::printf("upset %s %s\n", json(u).c_str(), feet.state().c_str()), on(30);
+    }
+    const auto says = [](bool b) { return b ? "true" : "false"; };
+    feet.down();
+    const Upset none = *feet.hit({.dir = {0, 0, 1}, .speed = 9, .mass = 80});
+    std::printf("%s %s\n", json(none).c_str(), says(feet.canRise())), on(60), std::printf("%s\n", says(feet.canRise())), feet.rise(), feet.up();
+    for (int i = 0; i < 60; i++) {
+      feet.shove({3, 0, 1}, 1 / 30.0);
+      if (i % 10 == 0) on(1);
+      feet.update(1 / 30.0);
+      if (i % 15 == 0) std::printf("%s %s\n", feet.state().c_str(), json(*feet.tilt(0)).c_str());
+    }
+    for (const auto& [drop, speed] : {std::pair{0.4, 0.0}, std::pair{1.2, 0.0}, std::pair{2.4, 4.0}, std::pair{5.0, 0.0}}) std::printf("%s\n", feet.land(drop, speed)->c_str());
+    std::printf("refused: %s\n", feet.hit({.bone = "Snout", .dir = {0, 0, 1}}).why.c_str()), std::printf("refused: %s\n", feet.hit({.dir = {0, 0, 1}}, 2).why.c_str());
+  }
   for (const PropOf& p : *props()) std::printf("prop %s\n", json(p).c_str());
   std::printf("refused: %s\n", preset("nobody").why.c_str());
   // what goes into hands: things that bend, ropes, a net, one in a colour of its own, one stiff, and what the clips below are drawn with
@@ -306,6 +346,7 @@ int main(int argc, char** argv) {
       {"still", *anyone(12), still},
       {"facets", "{\"style\":\"faceted\",\"parts\":{\"belt\":\"gunbelt\"}}", facets},
   };
+  std::vector<uint8_t> last;
   for (const auto& a : asked) {
     // (made on a thread of its own, as a game does it, and moved on this one)
     Answer<Person> p;
@@ -410,6 +451,34 @@ int main(int argc, char** argv) {
     Playing other;
     left.mirror = other.mirror = true;
     said(g.play("Walk")), on(5), said(g.gesture("Wave", left)), on(10), said(g.play("Throw", other)), on(10);
+    // two whose hands meet: this one and whoever came before, in the clips for two, hand in hand on a walk, and with one who lies still
+    Figure h = *Figure::make(last.empty() ? kept : last, 7);
+    last = kept;
+    const auto both = [&](int n) {
+      for (int i = 1; i <= n; i++) {
+        h.update(1 / 30.0), f.update(1 / 30.0);
+        if (i % 8 == 0) std::printf("two %.5f %.5f ", *f.touchShort("L"), *f.touchShort("R")), show(*f.pose()), show(*h.pose());
+      }
+    };
+    said(f.with(f)), said(f.with(h));
+    struct Two { const char *clip, *theirs; bool mirror; };
+    const auto list = *clips();
+    for (const Two& t : {Two{"Drag", "Dragged", false}, Two{"HelpUpGive", "HelpUpTakeSide", true}, Two{"Cuff", "Cuffed", false}}) {
+      const auto c = std::find_if(list.begin(), list.end(), [&](const ClipOf& x) { return x.name == t.clip; });
+      const auto w = std::find_if(c->with.begin(), c->with.end(), [&](const auto& x) { return x.clip == t.theirs; });
+      const double s = t.mirror ? -1 : 1;
+      Playing at;
+      at.fade = 0, at.mirror = t.mirror;
+      said(f.play(t.clip, at)), said(h.play(t.theirs, at));
+      f.place({1, 0.2, 2}, 0), h.place({1 + s * w->left, 0.2, 2 + w->ahead}, s * w->yaw), both(std::string(t.clip) == "HelpUpGive" ? 96 : 40);
+    }
+    said(f.withOff()), said(f.play("Walk")), said(h.play("Walk")), f.place({0, 0, 0}, 0), h.place({-0.5, 0, 0}, 0);
+    said(f.touch("R", h, "hand")), both(24), said(f.touch("L", h, "chest", "R", 0.6)), both(8), said(f.touchOff("L")), said(f.touch("R", h, "hand", "L", 0.5)), both(8), said(f.touch("R", h, "hand", "L", 1, 0)), both(8), said(f.touchOff("R")), both(8);
+    said(f.touch("R", h, "elbow")), said(f.touch("R", h, "hand", "M")), said(f.touch("R", f, "hand")), said(f.touch("R", h, "hand", "L", 2)), said(f.touch("R", h, "hand", "L", 1, -1));
+    said(f.touch("L", h, "shoulder")), both(8), said(f.bend(-9, 5, 14, -6)), both(8), said(f.watch({2, 1.5, 0}, 1)), both(8), said(f.play("Cast")), said(f.aim(20, 5)), both(16), said(f.bend(0)), both(8), said(f.bend(std::nan(""))), said(f.bend(4, 0, 9)), both(8), f.stop(), both(8);
+    // (and one who is gone while a hand is on them: nothing of theirs is touched again)
+    f.with(h), f.touch("R", h, "hand"), f.play("Walk"), h.play("Walk"), h.update(1 / 30.0), f.update(1 / 30.0);
+    h = Figure(), f.update(1 / 30.0), f.stop();
   }
   // somebody who is changed while they walk, wave and pull a face, with a blade in the hand: skin, hair, the features, another body without a belt, another look; some levels alone; and what cannot be
   const std::pair<const char*, std::vector<double>> others[] = {

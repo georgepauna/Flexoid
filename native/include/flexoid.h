@@ -407,6 +407,13 @@ struct Struck {
  * with the blow: start it as the other one's `strike` is passed.
  */
 Answer<Struck> struckFrom(double from, const std::string& how = "light");
+/** Something that struck a body: on which bone, which way it was going, how fast (metres a second) and how much of it there is (kilograms; infinity for a wall or the ground). */
+struct Impact {
+  std::string bone = "Chest";
+  std::array<double, 3> dir{};
+  double speed = 0;
+  double mass = 0;
+};
 /** The expressions a face can wear, by name. */
 Answer<std::vector<std::string>> expressions();
 /** The shapes a face is moved by, in the order `Pose::face` and `Shapes::of` number them. */
@@ -718,6 +725,34 @@ class Figure {
   Answer<bool> reach(const std::string& hand, const std::array<double, 3>& at, double weight = 1) const;
   Answer<bool> reachOff(const std::string& hand) const;
   /**
+   * Lean over whatever plays, from now on, in degrees: the trunk from the waist, `back` and `aside` (to its left), and the
+   * shoulders turned to its left (`turn`) and leant to it (`lean`). `Footing::tilt` and `Pushed` say how much; all 0 is upright again.
+   */
+  Answer<bool> bend(double back, double aside = 0, double turn = 0, double lean = 0) const;
+  /**
+   * The one it is with, in a clip for two (`ClipOf::with` says which clips those are, and where the other stands): its hands go where that
+   * one's body really is, however tall and broad either is. Both have to be told by `place` where they stand, and the other
+   * is updated first. Asked for once: it holds until `withOff`, and does nothing while the two are in no such clips.
+   *
+   *     helper.with(fallen);
+   *     // each frame
+   *     fallen.place(there, yaw), helper.place(beside, turned);
+   *     fallen.update(dt), helper.update(dt);
+   */
+  Answer<bool> with(const Figure& other) const;
+  Answer<bool> withOff() const;
+  /**
+   * Lay a hand ("L" or "R") on somebody else, whatever either of them does: on "hand" (hand in hand), "forearm", "upperArm", "shoulder",
+   * "chest", "belly", "back", "head", "cheek", "thigh" or "shin", on their left or on their right. `weight` is how much of the way
+   * it goes, 0 to 1, which is how it is eased in and out. Both are told by `place` where they stand, and the other is updated first.
+   * A hand on a hand that does not get there is met by it, as a child holds up its own: by `meet` metres at most (0: it lies still).
+   * So the other's `pose` is taken after this one's `update` as well.
+   */
+  Answer<bool> touch(const std::string& hand, const Figure& other, const std::string& where, const std::string& side = "L", double weight = 1, double meet = 0.35) const;
+  Answer<bool> touchOff(const std::string& hand) const;
+  /** How far that hand was from its spot in the last `update`, in metres: they stand too far apart, or one is too tall for the other. */
+  Answer<double> touchShort(const std::string& hand) const;
+  /**
    * The ground it stands on, wherever it goes: how high it is at a place of the game's world, x and z in metres. `from` is the height
    * the foot is at that asks: a floor more than a step above that is another storey, or a wall. Asked some ten times an `update`, and
    * only in there. `place` has to say where the figure is, before every `update`. A foot is then put where the ground is, its
@@ -928,6 +963,135 @@ class Animal {
   Inside& inside() const;
 };
 
+// ---- bodies among each other -------------------------------------------------------------------------------------------
+
+/** A body among others: an upright capsule that goes where it is going. `Crowd` and `steer` are arithmetic with these, and need no figure. */
+struct Body {
+  /** Which one it is, by a number of the game's own: `Crowd` knows it again by that. */
+  int who = 0;
+  /** The middle of its feet, and where it means to go, metres a second (not what a push has made of that). */
+  std::array<double, 3> at{};
+  std::array<double, 3> going{};
+  /** Which way it faces, degrees to its left as in `Figure::place`: which shoulder gives way. Left out: the way it goes. */
+  std::optional<double> yaw;
+  double radius = 0.3;
+  double height = 1.75;
+  /** Kilograms: of two the lighter gives way more. Infinity is not moved at all. */
+  double mass = 70;
+  /** It stands its ground, and is pushed like one four times as heavy; it takes no part, as it lies on the ground. */
+  bool planted = false;
+  bool away = false;
+};
+/** Two that met, told to each of them once. */
+struct Met {
+  /** The other one. */
+  int with = 0;
+  /** "brush": the shoulders just touch; "slide": each is pushed aside, and slips past a little slower; "bump": all but head on. */
+  std::string kind;
+  /** How fast they came together, metres a second; where, and which way the other one is. */
+  double speed = 0;
+  std::array<double, 3> at{};
+  std::array<double, 3> normal{};
+  /** What it was for this one: for `Footing::hit`. */
+  Impact impact;
+};
+/** What the others make of a body in this frame. */
+struct Pushed {
+  int who = 0;
+  /** Metres to move it by now, so that no two are in each other. */
+  std::array<double, 3> push{};
+  /** A speed that a bump gives it, metres a second, in that one frame: the game lets it die away. */
+  std::array<double, 3> shove{};
+  /** How much of its own speed it keeps, 0 to 1; and degrees to turn it to its left by, now: two that meet off centre roll round each other. */
+  double slow = 1;
+  double pivot = 0;
+  /** What shows of it, degrees: the last two of `Figure::bend`. */
+  double turn = 0;
+  double lean = 0;
+  std::vector<Met> met;
+};
+/**
+ * Bodies kept out of each other: who gives way, by how much, and who runs into whom. One for a scene, asked once a frame
+ * with everybody who is there; whoever is not named any more is forgotten.
+ *
+ *     Crowd crowd;
+ *     const auto all = crowd.update(dt, bodies);            // in the order of `bodies`
+ *     for (const Pushed& p : *all) { move(p.who, p.push), slowTo(p.who, p.slow), figure(p.who).bend(0, 0, p.turn, p.lean); }
+ */
+class Crowd {
+ public:
+  Crowd();
+  Answer<std::vector<Pushed>> update(double dt, const std::vector<Body>& bodies) const;
+
+ private:
+  struct Inside;
+  std::shared_ptr<Inside> in;
+};
+/**
+ * The way to go for one who sees the others coming: `want`, metres a second, bent round whoever is in the way within `ahead`
+ * seconds, and held back where there is no getting round. `care`: at 1 it passes clear, at a half it brushes, at a third it slides past.
+ */
+Answer<std::array<double, 3>> steer(const Body& me, const std::vector<Body>& others, const std::array<double, 3>& want, double care = 1, double ahead = 1.6);
+
+/** What a body does about a blow. */
+struct Upset {
+  /**
+   * "none": it is down already, or nothing came at it; "lean": taken standing, `Footing::tilt` shows it; "step": a step or two to catch it: play `clip` while
+   * `Footing::update` says how it is carried along; "fall": off its feet, at `velocity`: play a fall (`struckFrom` with "down"), then `Footing::down`.
+   */
+  std::string kind;
+  std::string clip;
+  bool mirror = false;
+  std::array<double, 3> velocity{};
+  /** Seconds it lies before it tries to rise. */
+  double out = 0;
+};
+/** How a body is carried along by what it has not caught yet: metres a second, on top of its own; and whether it takes a step for that now. */
+struct Carried {
+  std::array<double, 3> carry{};
+  bool stepped = false;
+};
+/** How the trunk shows a push: the first two of `Figure::bend`. */
+struct Tilt {
+  double back = 0;
+  double aside = 0;
+};
+/**
+ * A body that keeps its feet, or does not: what blows, a wind and a drop make of it, by its height and weight. It moves nothing and plays
+ * nothing: it says what happens, and the game does it. One for each body; a copy is the same one again.
+ *
+ *     Footing feet(1.75);
+ *     const auto u = feet.hit({.bone = "Chest", .dir = {0, 0, -1}, .speed = 3, .mass = 20}, 0.5, yaw);
+ *     if (u->kind == "step") figure.play(u->clip, {.mirror = u->mirror});
+ *     // each frame
+ *     const auto m = feet.update(dt);                         // move it by m->carry * dt
+ *     const auto t = feet.tilt(yaw); figure.bend(t->back, t->aside);
+ */
+class Footing {
+ public:
+  /** Metres and kilograms; without a mass it has what goes with the height, 70 at 1.75. */
+  explicit Footing(double height = 1.75, std::optional<double> mass = {});
+  /** A blow. `braced`: how set it was for it, 1 standing square, 0 in the air. `yaw`: which way it faces, degrees, for the way the steps go. */
+  Answer<Upset> hit(const Impact& by, double braced = 0.5, std::optional<double> yaw = {}) const;
+  /** A steady push, a wind, metres a second squared, for `dt` seconds. */
+  Answer<bool> shove(const std::array<double, 3>& accel, double dt) const;
+  /** A drop of so many metres, at so much speed over the ground: "none", "knees" (`Land`), "roll" (`Roll`) or "down". */
+  Answer<std::string> land(double drop, double speed = 0) const;
+  Answer<Carried> update(double dt) const;
+  Answer<Tilt> tilt(double yaw) const;
+  /** "steady", "stepping", "falling", "limp" or "rising". */
+  std::string state() const;
+  /** It lies on the ground; whether it has lain for long enough; it gets up; it stands again. */
+  void down() const;
+  bool canRise() const;
+  void rise() const;
+  void up() const;
+
+ private:
+  struct Inside;
+  std::shared_ptr<Inside> in;
+};
+
 // ---- as JSON -----------------------------------------------------------------------------------------------------------
 
 /**
@@ -953,6 +1117,13 @@ std::string json(const ClipOther& o);
 std::string json(const Blow& o);
 std::string json(const ClipOf& o);
 std::string json(const Struck& o);
+std::string json(const Impact& o);
+std::string json(const Body& o);
+std::string json(const Met& o);
+std::string json(const Pushed& o);
+std::string json(const Upset& o);
+std::string json(const Carried& o);
+std::string json(const Tilt& o);
 std::string json(const PropOf& o);
 std::string json(const Coloured& o);
 std::string json(const Prop& o);
@@ -990,6 +1161,13 @@ bool read(const std::string& text, ClipOther& o);
 bool read(const std::string& text, Blow& o);
 bool read(const std::string& text, ClipOf& o);
 bool read(const std::string& text, Struck& o);
+bool read(const std::string& text, Impact& o);
+bool read(const std::string& text, Body& o);
+bool read(const std::string& text, Met& o);
+bool read(const std::string& text, Pushed& o);
+bool read(const std::string& text, Upset& o);
+bool read(const std::string& text, Carried& o);
+bool read(const std::string& text, Tilt& o);
 bool read(const std::string& text, PropOf& o);
 bool read(const std::string& text, Coloured& o);
 bool read(const std::string& text, Prop& o);

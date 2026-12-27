@@ -106,6 +106,7 @@ const AREAS = [
   [/^src\/world\/(perform|shots|solids)\.ts$/, ['perform']],
   [/^src\/world\/legs\.ts$/, ['world', 'limits', 'perform: an arm that reaches as an arm does', 'perform: flexoids that act']],
   [/^src\/world\/(plant|contact|climb|carry)\.ts$|^scripts\/dev\/carrybox\.ts$/, ['world', 'limits: what a body bends to: what is laid over a clip']],
+  [/^src\/world\/touch\.ts$|^src\/anim\/(fallen|yielding|afoot|afield)\.ts$/, ['touch']],
   [/^src\/world\/room\.ts$/, ['room', 'perform: flexoids that act: two who are sent']],
   [/^src\/world\/balance\.ts$/, ['balance']],
   [/^src\/world\/ragdoll\.ts$/, ['ragdoll', 'limits: what a body bends to: a body gone limp', 'cloth: a cape and a hem as cloth: lies down']],

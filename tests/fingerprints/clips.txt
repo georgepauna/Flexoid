@@ -1,4 +1,4 @@
-# clips: made by scripts/dev/fingerprints.ts of src b8d5152460af, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
+# clips: made by scripts/dev/fingerprints.ts of src a842e0f68f23 and changes not committed, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
 usual TPose tracks:b383a444c320 keys:e3a35de58356 times:37002d00fdd6 values:00ff88a2608e
 usual Idle tracks:b383a444c320 keys:dedb5f707e64 times:98eaffe3df66 values:38837b0c76a2
 usual Jump tracks:b383a444c320 keys:4482a7bc9359 times:d0559d51f819 values:b52929fa612f
@@ -37,6 +37,7 @@ usual Carry tracks:b383a444c320 keys:1a88d756e530 times:edd4f9ff5b31 values:2fce
 usual Push tracks:b383a444c320 keys:c05c0314adad times:e7a2f3c7e2a5 values:49e6f4332ae3
 usual Pull tracks:b383a444c320 keys:b70ff9bbc97a times:c179c8a4931b values:7567a61c4093
 usual Drag tracks:b383a444c320 keys:17d11147c925 times:45e1ea6fed52 values:7a7bf7319350
+usual Dragged tracks:b383a444c320 keys:36e8511086e2 times:e553c9d8d615 values:043f05700e97
 usual Limp tracks:b383a444c320 keys:be7761defca8 times:013a166f92b4 values:c2873ac462b7
 usual Wounded tracks:b383a444c320 keys:82056ddea6a4 times:cc788d601a39 values:53120548a135
 usual Shamble tracks:b383a444c320 keys:9fbbc806ebaf times:12168651a03e values:f8e704c98803
@@ -409,7 +410,7 @@ usual Fallen tracks:b383a444c320 keys:bdb4a9913ec9 times:12c05127ea72 values:3a0
 usual FallenFront tracks:b383a444c320 keys:69517729f36f times:3507991c368c values:fce0d73235a1
 usual FallenSide tracks:b383a444c320 keys:898148b00c95 times:711950109f69 values:d51702279c10
 usual Slain tracks:b383a444c320 keys:c0f5c412ae3b times:5723c58f7a62 values:f087cb300d60
-usual HelpUpGive tracks:b383a444c320 keys:595f22cccfe7 times:db9787844495 values:46e92d948ec7
+usual HelpUpGive tracks:b383a444c320 keys:529c670b6509 times:81dd2edfbc6c values:d9af4614f3c2
 usual HelpUpTake tracks:b383a444c320 keys:8c9d28d80439 times:a2437d257f42 values:87739ae2b01a
 usual HelpUpTakeFront tracks:b383a444c320 keys:a69d0958de16 times:a8274f9cc88f values:006d41b1f794
 usual HelpUpTakeSide tracks:b383a444c320 keys:bb40765bf6ad times:6140f3f443f0 values:02aa32598110
@@ -694,6 +695,7 @@ child Carry tracks:b383a444c320 keys:b076d60d848a times:4ca529dac2cb values:f45f
 child Push tracks:b383a444c320 keys:95664914b347 times:68f5f0ad47b2 values:fa3d5b5847fd
 child Pull tracks:b383a444c320 keys:9e9a57c4abd9 times:78338381bda9 values:d2368173ac26
 child Drag tracks:b383a444c320 keys:8ac6d0eb5057 times:2084abe264ea values:0deed4cfdf8c
+child Dragged tracks:b383a444c320 keys:e9a5c1552eec times:7e913b4b0785 values:39a1a98d153f
 child Limp tracks:b383a444c320 keys:64bc6753bb3a times:7a2fbc0c28d9 values:769d4ef1614a
 child Wounded tracks:b383a444c320 keys:85820dfa4483 times:4a324ce6f725 values:e5ff6d7c4092
 child Shamble tracks:b383a444c320 keys:f2cf1389bada times:b5a41d7bddf2 values:6c976b978647
@@ -1066,7 +1068,7 @@ child Fallen tracks:b383a444c320 keys:b98bfb22c6be times:942f787228d3 values:99a
 child FallenFront tracks:b383a444c320 keys:3d245510640d times:d0974c370698 values:2b7c8c554c95
 child FallenSide tracks:b383a444c320 keys:25c9ccd89cbb times:c5b88cc30b6c values:959c8a033d07
 child Slain tracks:b383a444c320 keys:2ad1a339e1cb times:809391d03e1d values:3afc492d89c9
-child HelpUpGive tracks:b383a444c320 keys:2a4d0b9145f7 times:61d59fcf1843 values:b4bf5b38970e
+child HelpUpGive tracks:b383a444c320 keys:a98e9abd7cb8 times:62e91cc5207f values:4a39fc3895a5
 child HelpUpTake tracks:b383a444c320 keys:638770c13a39 times:222ab22ac62f values:20e7e5ad8efc
 child HelpUpTakeFront tracks:b383a444c320 keys:415e4c488cbe times:d0efce28c1fa values:f046f125b38d
 child HelpUpTakeSide tracks:b383a444c320 keys:f74e6adcbd17 times:4798a4bfb444 values:5fac8793abb6

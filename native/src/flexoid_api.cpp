@@ -24,11 +24,15 @@
 #include "tight.h"
 #include "userdata.h"
 #include "world/aim.h"
+#include "world/balance.h"
 #include "world/legs.h"
 #include "world/look.h"
 #include "world/plant.h"
+#include "world/room.h"
+#include "world/touch.h"
 
 #include <mutex>
+#include <set>
 
 namespace fx {
 /** Has every leaf bring its things, in the order of leaves.txt: written as the library is built (CMakeLists.txt, port.py). */
@@ -541,6 +545,14 @@ struct Figure::Inside {
   std::unique_ptr<fx::world::Watcher> eye;
   struct Sent { fx::Vec3 at; double weight; };
   fx::anim::PerHand<std::optional<Sent>> sent;
+  /** How it leans over whatever plays, degrees, from the first time that is said. */
+  struct Bent { double back, aside, turn, lean; };
+  std::optional<Bent> bent;
+  /** Its hands on others: whom it is with in a clip for two, and on whom each hand was laid. They may be gone before it is. */
+  std::unique_ptr<fx::world::Toucher> hands;
+  std::weak_ptr<Inside> beside;
+  struct Laid { std::weak_ptr<Inside> on; bool there = false; };
+  fx::anim::PerHand<Laid> laid;
   /** Where it is in the game's world, and turned how far; and whether its eyes were sent somewhere of their own. */
   fx::Vec3 at;
   double yaw = 0;
@@ -666,17 +678,48 @@ struct Figure::Inside {
       feet->update(dt);
       root.position = {}, root.quaternion.identity();
     }
+    // (the trunk leans under all that the arms and the head do; the shoulders on top of what an aim or a head that turns has made of them)
+    if (bent) fx::world::leanTrunk(*who, who->object, bent->back, bent->aside);
     if (aim) aim->update(dt);
-    if (eye) eye->over = aim && aim->aimer.weight > 0, eye->update(dt);
+    const bool aims = aim && aim->aimer.weight > 0;
+    if (eye) eye->over = aims, eye->update(dt);
+    if (bent) fx::world::turnChest(*who, who->object, bent->turn, bent->lean, aims || (eye && eye->chestYaw != 0));
+    if (hands) touch();
     bool any = false;
     for (const fx::Hand h : {fx::Hand::L, fx::Hand::R}) if (sent[h]) fx::anim::reachTo(*who, h, sent[h]->at, sent[h]->weight, {.wrist = true}), any = true;
     if (any) who->turnShoulders();
+  }
+  /** Of a hand whose other one is no more, nothing of that one is touched again. */
+  void gone() {
+    for (const fx::Hand h : {fx::Hand::L, fx::Hand::R}) if (laid[h].there && laid[h].on.expired()) hands->gone(h), laid[h] = {};
+  }
+  /** The hands on whoever they are on, each body where it stands in the world for as long as this takes. */
+  void touch() {
+    gone();
+    const std::shared_ptr<Inside> with = beside.lock();
+    fx::anim::PerHand<std::shared_ptr<Inside>> on{laid[fx::Hand::L].on.lock(), laid[fx::Hand::R].on.lock()};
+    hands->other = with ? with->who.get() : nullptr;
+    hands->back = bent ? bent->back : 0, hands->aside = bent ? bent->aside : 0;
+    const auto stand = [](const Inside* f, bool out) {
+      if (!f) return;
+      fx::Object3D& root = *f->who->object;
+      root.position = out ? f->at : fx::Vec3();
+      if (out) root.quaternion.setFromAxisAngle({0, 1, 0}, f->yaw * fx::PI / 180);
+      else root.quaternion.identity();
+    };
+    const Inside* all[] = {this, with.get(), on[fx::Hand::L].get(), on[fx::Hand::R].get()};
+    for (const bool out : {true, false}) {
+      for (const Inside* f : all) stand(f, out);
+      if (out) hands->update();
+    }
   }
   /** Nothing is laid over the clips any more but the ground, which stays where it is. */
   void bare() {
     if (feet) feet->reset();
     if (aim) aim->release();
     if (eye) eye->release();
+    if (std::exchange(bent, {})) fx::world::leanTrunk(*who, who->object, 0), fx::world::turnChest(*who, who->object, 0);
+    if (hands) gone(), hands->back = hands->aside = 0, hands->release(), hands.reset(), beside.reset(), laid = {};
     for (const fx::Hand h : {fx::Hand::L, fx::Hand::R}) if (std::exchange(sent[h], {})) fx::anim::reachEnd(*who, h);
     who->turnShoulders();
   }
@@ -947,6 +990,53 @@ Answer<bool> Figure::reachOff(const std::string& hand) const {
     if (std::exchange(in.sent[h], {})) fx::anim::reachEnd(*in.who, h);
   });
 }
+Answer<bool> Figure::bend(double back, double aside, double turn, double lean) const {
+  return asked([&] {
+    for (const double v : {back, aside, turn, lean}) if (!std::isfinite(v)) throw Refused("a body leans so many degrees");
+    inside().bent = Inside::Bent{back, aside, turn, lean};
+  });
+}
+Answer<bool> Figure::with(const Figure& other) const {
+  return asked([&] {
+    Inside& me = inside();
+    if (&other.inside() == &me) throw Refused("a figure is with somebody else, not with itself");
+    if (!me.hands) me.hands = std::make_unique<fx::world::Toucher>(*me.who);
+    me.beside = other.in;
+  });
+}
+Answer<bool> Figure::withOff() const {
+  return asked([&] { inside().beside.reset(); });
+}
+Answer<bool> Figure::touch(const std::string& hand, const Figure& other, const std::string& where, const std::string& side, double weight, double meet) const {
+  return asked([&] {
+    Inside& me = inside();
+    Inside& them = other.inside();
+    if (&them == &me) throw Refused("a figure is with somebody else, not with itself");
+    if (!(weight >= 0 && weight <= 1)) throw Refused("a hand goes from 0 to 1 of the way");
+    if (!(meet >= 0)) throw Refused("a hand comes 0 metres or more to meet another");
+    const fx::Hand h = handOf(hand);
+    const fx::world::BodySpot spot = fx::world::spotOf(where, handOf(side), them.who->rig);
+    if (!me.hands) me.hands = std::make_unique<fx::world::Toucher>(*me.who);
+    me.gone();
+    me.hands->hold(h, spot, weight, them.who.get(), meet);
+    me.laid[h] = {other.in, true};
+  });
+}
+Answer<bool> Figure::touchOff(const std::string& hand) const {
+  return asked([&] {
+    Inside& me = inside();
+    const fx::Hand h = handOf(hand);
+    // (the one it was on is kept: a hand that came to meet this one goes back at the next `update`)
+    if (me.hands) me.gone(), me.hands->letGo(h);
+  });
+}
+Answer<double> Figure::touchShort(const std::string& hand) const {
+  return asked([&] {
+    const Inside& me = inside();
+    const fx::Hand h = handOf(hand);
+    return me.hands ? me.hands->shortBy[h] : 0;
+  });
+}
 Answer<bool> Figure::ground(const std::function<double(double, double, double)>& height) const {
   return asked([&] {
     Inside& in = inside();
@@ -1077,6 +1167,138 @@ Answer<Pose> Figure::pose() const {
   });
 }
 
+// ---- bodies among each other -----------------------------------------------------
+
+namespace {
+double finite(double v, const char* what) {
+  if (!std::isfinite(v)) throw Refused(std::string(what) + " is a number");
+  return v;
+}
+fx::world::Room roomOf(const Body& b) {
+  if (!(b.radius > 0 && b.height > 0 && b.mass > 0)) throw Refused("a body has a radius, a height and a mass");
+  return {.at = pointOf(b.at), .radius = b.radius, .height = b.height, .going = pointOf(b.going), .mass = b.mass};
+}
+std::array<double, 3> three(const fx::Vec3& v) { return {v.x, v.y, v.z}; }
+constexpr double TO_RAD = fx::PI / 180;
+}  // namespace
+struct Crowd::Inside {
+  struct One {
+    fx::world::Room room;
+    std::shared_ptr<fx::world::Met> met;
+    bool here = false;
+  };
+  fx::world::Rooms rooms;
+  std::map<int, std::unique_ptr<One>> all;
+};
+Crowd::Crowd() : in(std::make_shared<Inside>()) {}
+Answer<std::vector<Pushed>> Crowd::update(double dt, const std::vector<Body>& bodies) const {
+  return asked([&] {
+    if (!(dt >= 0 && std::isfinite(dt))) throw Refused("a frame takes 0 seconds or more");
+    // (all of them read before any is put anywhere: a refusal leaves the crowd as it was)
+    std::vector<fx::world::Room> now;
+    std::set<int> seen;
+    for (const Body& b : bodies) {
+      now.push_back(roomOf(b));
+      if (b.yaw) finite(*b.yaw, "the way a body faces");
+      if (!seen.insert(b.who).second) throw Refused("body " + std::to_string(b.who) + " is there twice");
+    }
+    std::erase_if(in->all, [&](const auto& one) { return !seen.count(one.first) && (in->rooms.remove(one.second->met.get()), true); });
+    for (size_t i = 0; i < bodies.size(); i++) {
+      const Body& b = bodies[i];
+      auto& one = in->all[b.who];
+      if (!one) one = std::make_unique<Inside::One>(), one->met = in->rooms.add(one->room);
+      one->room = now[i];
+      fx::world::Met& m = *one->met;
+      m.planted = b.planted, m.away = b.away, m.yaw = {};
+      if (b.yaw) m.yaw = *b.yaw * TO_RAD;
+    }
+    in->rooms.update(dt);
+    const auto whoIs = [&](const fx::world::Met* m) {
+      for (const auto& [who, one] : in->all) if (one->met.get() == m) return who;
+      return -1;
+    };
+    std::vector<Pushed> out;
+    for (const Body& b : bodies) {
+      const fx::world::Met& m = *in->all.at(b.who)->met;
+      Pushed& p = out.emplace_back(Pushed{.who = b.who, .push = three(m.push), .shove = three(m.shove), .slow = m.slow, .pivot = m.pivot / TO_RAD, .turn = m.turn, .lean = m.lean});
+      for (const fx::world::MeetEvent& e : m.events) {
+        Met met{.with = whoIs(e.with), .kind = e.kind == fx::world::Meeting::brush ? "brush" : e.kind == fx::world::Meeting::slide ? "slide" : "bump", .speed = e.speed, .at = three(e.at), .normal = three(e.normal)};
+        met.impact.bone = fx::boneName(e.contact.bone);
+        if (e.contact.blow) met.impact.dir = three(e.contact.blow->dir), met.impact.speed = e.contact.blow->speed, met.impact.mass = e.contact.blow->mass;
+        p.met.push_back(met);
+      }
+    }
+    return out;
+  });
+}
+Answer<std::array<double, 3>> steer(const Body& me, const std::vector<Body>& others, const std::array<double, 3>& want, double care, double ahead) {
+  return asked([&] {
+    if (!(care >= 0 && care <= 1)) throw Refused("one cares from 0 to 1");
+    finite(ahead, "how far ahead one looks");
+    std::vector<fx::world::Room> rooms;
+    for (const Body& b : others) if (!b.away) rooms.push_back(roomOf(b));
+    fx::List<const fx::world::Room*> all;
+    for (const auto& r : rooms) all.push_back(&r);
+    return three(fx::world::steer(roomOf(me), all, pointOf(want), care, ahead));
+  });
+}
+
+struct Footing::Inside {
+  fx::world::Balancer body;
+  explicit Inside(const fx::world::BalancerOptions& o) : body(o) {}
+};
+Footing::Footing(double height, std::optional<double> mass) {
+  // (a constructor has no answer to refuse with: what is no height is that of a grown-up)
+  fx::world::BalancerOptions o;
+  if (height > 0 && std::isfinite(height)) o.height = height;
+  if (mass && *mass > 0) o.mass = *mass;
+  in = std::make_shared<Inside>(o);
+}
+Answer<Upset> Footing::hit(const Impact& by, double braced, std::optional<double> yaw) const {
+  return asked([&] {
+    if (!(by.speed >= 0 && by.mass >= 0)) throw Refused("a blow has a speed and a mass");
+    if (!(braced >= 0 && braced <= 1)) throw Refused("a body is braced from 0 to 1");
+    fx::world::Contact c;
+    c.bone = fx::boneOf(by.bone), c.blow = fx::world::Contact::Blow{pointOf(by.dir), by.speed, by.mass};
+    fx::Opt<double> facing;
+    if (yaw) facing = finite(*yaw, "the way a body faces") * TO_RAD;
+    const auto u = in->body.hit(c, braced, facing);
+    if (!u) return Upset{.kind = "none"};
+    using Kind = fx::world::Upset::Kind;
+    return Upset{.kind = u->kind == Kind::lean ? "lean" : u->kind == Kind::step ? "step" : "fall", .clip = u->clip, .mirror = u->mirror.value_or(false), .velocity = three(u->velocity), .out = u->out};
+  });
+}
+Answer<bool> Footing::shove(const std::array<double, 3>& accel, double dt) const {
+  return asked([&] { in->body.shove(pointOf(accel), finite(dt, "a time")); });
+}
+Answer<std::string> Footing::land(double drop, double speed) const {
+  return asked([&]() -> std::string {
+    using Landing = fx::world::Landing;
+    const Landing l = in->body.land(finite(drop, "a drop"), finite(speed, "a speed"));
+    return l == Landing::none ? "none" : l == Landing::knees ? "knees" : l == Landing::roll ? "roll" : "down";
+  });
+}
+Answer<Carried> Footing::update(double dt) const {
+  return asked([&] {
+    const auto m = in->body.update(finite(dt, "a time"));
+    return Carried{three(m.carry), m.stepped};
+  });
+}
+Answer<Tilt> Footing::tilt(double yaw) const {
+  return asked([&] {
+    const auto t = in->body.tilt(finite(yaw, "the way a body faces") * TO_RAD);
+    return Tilt{t.back, t.aside};
+  });
+}
+std::string Footing::state() const {
+  static const char* const names[] = {"steady", "stepping", "falling", "limp", "rising"};
+  return names[static_cast<int>(in->body.state)];
+}
+void Footing::down() const { in->body.down(); }
+bool Footing::canRise() const { return in->body.canRise(); }
+void Footing::rise() const { in->body.rise(); }
+void Footing::up() const { in->body.up(); }
+
 // ---- animals ---------------------------------------------------------------------
 
 namespace {
@@ -1172,12 +1394,6 @@ Answer<AnimalBody> Animal::body() const {
     return out;
   });
 }
-namespace {
-double finite(double v, const char* what) {
-  if (!std::isfinite(v)) throw Refused(std::string(what) + " is a number");
-  return v;
-}
-}  // namespace
 Answer<bool> Animal::condition(const std::string& how) const {
   return asked([&] {
     constexpr std::string_view WAYS[] = {"whole", "hurt", "badly"};
@@ -1278,6 +1494,13 @@ template <> constexpr auto FIELDS<Blow> = std::tuple(field("by", &Blow::by), fie
 template <> constexpr auto FIELDS<ClipOther> = std::tuple(field("clip", &ClipOther::clip), field("left", &ClipOther::left), field("ahead", &ClipOther::ahead), field("yaw", &ClipOther::yaw));
 template <> constexpr auto FIELDS<ClipOf> = std::tuple(field("name", &ClipOf::name), field("group", &ClipOf::group), field("label", &ClipOf::label), field("seconds", &ClipOf::seconds), field("loop", &ClipOf::loop), field("speed", &ClipOf::speed), field("heading", &ClipOf::heading), field("travels", &ClipOf::travels), field("turn", &ClipOf::turn), field("marks", &ClipOf::marks), field("from", &ClipOf::from), field("into", &ClipOf::into), field("holds", &ClipOf::holds), field("ends", &ClipOf::ends), field("loopFrom", &ClipOf::loopFrom), field("loopTo", &ClipOf::loopTo), field("heights", &ClipOf::heights), field("aheads", &ClipOf::aheads), field("blow", &ClipOf::blow), field("with", &ClipOf::with), field("gesture", &ClipOf::gesture), field("aims", &ClipOf::aims), field("hands", &ClipOf::hands), field("props", &ClipOf::props));
 template <> constexpr auto FIELDS<Struck> = std::tuple(field("clip", &Struck::clip), field("mirror", &Struck::mirror), field("over", &Struck::over), field("side", &Struck::side));
+template <> constexpr auto FIELDS<Impact> = std::tuple(field("bone", &Impact::bone), field("dir", &Impact::dir), field("speed", &Impact::speed), field("mass", &Impact::mass));
+template <> constexpr auto FIELDS<Body> = std::tuple(field("who", &Body::who), field("at", &Body::at), field("going", &Body::going), field("yaw", &Body::yaw), field("radius", &Body::radius), field("height", &Body::height), field("mass", &Body::mass), field("planted", &Body::planted), field("away", &Body::away));
+template <> constexpr auto FIELDS<Met> = std::tuple(field("with", &Met::with), field("kind", &Met::kind), field("speed", &Met::speed), field("at", &Met::at), field("normal", &Met::normal), field("impact", &Met::impact));
+template <> constexpr auto FIELDS<Pushed> = std::tuple(field("who", &Pushed::who), field("push", &Pushed::push), field("shove", &Pushed::shove), field("slow", &Pushed::slow), field("pivot", &Pushed::pivot), field("turn", &Pushed::turn), field("lean", &Pushed::lean), field("met", &Pushed::met));
+template <> constexpr auto FIELDS<Upset> = std::tuple(field("kind", &Upset::kind), field("clip", &Upset::clip), field("mirror", &Upset::mirror), field("velocity", &Upset::velocity), field("out", &Upset::out));
+template <> constexpr auto FIELDS<Carried> = std::tuple(field("carry", &Carried::carry), field("stepped", &Carried::stepped));
+template <> constexpr auto FIELDS<Tilt> = std::tuple(field("back", &Tilt::back), field("aside", &Tilt::aside));
 template <> constexpr auto FIELDS<Playing> = std::tuple(field("fade", &Playing::fade), field("loop", &Playing::loop), field("speed", &Playing::speed), field("at", &Playing::at), field("mirror", &Playing::mirror), field("props", &Playing::props), field("prefer", &Playing::prefer, true));
 template <> constexpr auto FIELDS<Gesturing> = std::tuple(field("fade", &Gesturing::fade), field("loop", &Gesturing::loop), field("speed", &Gesturing::speed), field("part", &Gesturing::part), field("hold", &Gesturing::hold), field("mirror", &Gesturing::mirror), field("props", &Gesturing::props), field("prefer", &Gesturing::prefer, true));
 template <> constexpr auto FIELDS<Going> = std::tuple(field("idle", &Going::idle), field("leaps", &Going::leaps), field("now", &Going::now));
@@ -1375,6 +1598,13 @@ std::string json(const ClipOther& o) { return fx::stringify(o); }
 std::string json(const Blow& o) { return fx::stringify(o); }
 std::string json(const ClipOf& o) { return fx::stringify(o); }
 std::string json(const Struck& o) { return fx::stringify(o); }
+std::string json(const Impact& o) { return fx::stringify(o); }
+std::string json(const Body& o) { return fx::stringify(o); }
+std::string json(const Met& o) { return fx::stringify(o); }
+std::string json(const Pushed& o) { return fx::stringify(o); }
+std::string json(const Upset& o) { return fx::stringify(o); }
+std::string json(const Carried& o) { return fx::stringify(o); }
+std::string json(const Tilt& o) { return fx::stringify(o); }
 std::string json(const PropOf& o) { return fx::stringify(o); }
 std::string json(const Coloured& o) { return fx::stringify(o); }
 std::string json(const Prop& o) { return fx::stringify(o); }
@@ -1412,6 +1642,13 @@ bool read(const std::string& text, ClipOther& o) { return readAs(text, o); }
 bool read(const std::string& text, Blow& o) { return readAs(text, o); }
 bool read(const std::string& text, ClipOf& o) { return readAs(text, o); }
 bool read(const std::string& text, Struck& o) { return readAs(text, o); }
+bool read(const std::string& text, Impact& o) { return readAs(text, o); }
+bool read(const std::string& text, Body& o) { return readAs(text, o); }
+bool read(const std::string& text, Met& o) { return readAs(text, o); }
+bool read(const std::string& text, Pushed& o) { return readAs(text, o); }
+bool read(const std::string& text, Upset& o) { return readAs(text, o); }
+bool read(const std::string& text, Carried& o) { return readAs(text, o); }
+bool read(const std::string& text, Tilt& o) { return readAs(text, o); }
 bool read(const std::string& text, PropOf& o) { return readAs(text, o); }
 bool read(const std::string& text, Coloured& o) { return readAs(text, o); }
 bool read(const std::string& text, Prop& o) { return readAs(text, o); }

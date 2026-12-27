@@ -19,6 +19,11 @@ import { STRUCK, type Struck, type StruckAnswer, struckFrom as answerFrom } from
 import { aimWay, Pointer } from '../../src/world/aim';
 import { Watcher } from '../../src/world/look';
 import { Planter } from '../../src/world/plant';
+import { Balancer } from '../../src/world/balance';
+import { leanTrunk, turnChest } from '../../src/world/legs';
+import { type Met as Meets, Rooms, steer as steerRound } from '../../src/world/room';
+import type { Room } from '../../src/world/contact';
+import { type BodySpotName, spotOf, Toucher } from '../../src/world/touch';
 import { FACING_WAYS } from '../../src/anim/facing';
 import { handSize } from '../../src/hold';
 import { Locomotion } from '../../src/locomotion';
@@ -337,6 +342,89 @@ export function struckFrom(from: number, how = 'light'): StruckAnswer {
   if (!Object.hasOwn(STRUCK, how)) throw new Error(`a blow lands "light", "heavy", "down" or "dead", not "${how}"`);
   return answerFrom(from, how as Struck);
 }
+// ---- bodies among each other: what `Crowd`, `steer` and `Footing` of the door give
+
+export interface Body { who?: number; at?: number[]; going?: number[]; yaw?: number; radius?: number; height?: number; mass?: number; planted?: boolean; away?: boolean }
+export interface Impact { bone?: string; dir?: number[]; speed?: number; mass?: number }
+const TO_RAD = Math.PI / 180, three = (v: Vector3): number[] => [v.x, v.y, v.z];
+const finite = (v: number, what: string): number => { if (!Number.isFinite(v)) throw new Error(`${what} is a number`); return v; };
+const roomOf = ({ at = [0, 0, 0], going = [0, 0, 0], radius = 0.3, height = 1.75, mass = 70 }: Body): Room => {
+  if (!(radius > 0 && height > 0 && mass > 0)) throw new Error('a body has a radius, a height and a mass');
+  return { at: pointOf(at as [number, number, number]), going: pointOf(going as [number, number, number]), radius, height, mass };
+};
+export class Crowd {
+  private readonly rooms = new Rooms();
+  private readonly all = new Map<number, Meets>();
+  update(dt: number, bodies: Body[]): object[] {
+    if (!(dt >= 0 && Number.isFinite(dt))) throw new Error('a frame takes 0 seconds or more');
+    const seen = new Set<number>(), now = bodies.map((b) => {
+      const r = roomOf(b), who = b.who ?? 0;
+      if (b.yaw !== undefined) finite(b.yaw, 'the way a body faces');
+      if (seen.has(who)) throw new Error(`body ${who} is there twice`);
+      return seen.add(who), r;
+    });
+    for (const [who, m] of this.all) if (!seen.has(who)) this.rooms.remove(m), this.all.delete(who);
+    bodies.forEach((b, i) => {
+      const who = b.who ?? 0;
+      if (!this.all.has(who)) this.all.set(who, this.rooms.add(now[i], who));
+      const m = this.all.get(who)!;
+      (m.room = now[i]), (m.planted = !!b.planted), (m.away = !!b.away), (m.yaw = b.yaw === undefined ? undefined : b.yaw * TO_RAD);
+    });
+    this.rooms.update(dt);
+    return bodies.map((b) => {
+      const m = this.all.get(b.who ?? 0)!;
+      return { who: b.who ?? 0, push: three(m.push), shove: three(m.shove), slow: m.slow, pivot: m.pivot / TO_RAD, turn: m.turn, lean: m.lean, met: m.events.map((e) => ({ with: e.with.who, kind: e.kind, speed: e.speed, at: three(e.at), normal: three(e.normal), impact: { bone: e.contact.bone, dir: e.contact.blow ? three(e.contact.blow.dir) : [0, 0, 0], speed: e.contact.blow?.speed ?? 0, mass: e.contact.blow?.mass ?? 0 } })) };
+    });
+  }
+}
+export function steer(me: Body, others: Body[], want: number[], care = 1, ahead = 1.6): number[] {
+  if (!(care >= 0 && care <= 1)) throw new Error('one cares from 0 to 1');
+  finite(ahead, 'how far ahead one looks');
+  const rooms = others.filter((b) => !b.away).map(roomOf);
+  return three(steerRound(roomOf(me), rooms, pointOf(want as [number, number, number]), care, ahead));
+}
+export class Footing {
+  private readonly body: Balancer;
+  constructor(height = 1.75, mass?: number) {
+    this.body = new Balancer({ height: height > 0 && Number.isFinite(height) ? height : 1.75, ...(mass !== undefined && mass > 0 ? { mass } : {}) });
+  }
+  hit({ bone = 'Chest', dir = [0, 0, 0], speed = 0, mass = 0 }: Impact, braced = 0.5, yaw?: number): object {
+    if (!(speed >= 0 && mass >= 0)) throw new Error('a blow has a speed and a mass');
+    if (!(braced >= 0 && braced <= 1)) throw new Error('a body is braced from 0 to 1');
+    if (!(BONE_NAMES as readonly string[]).includes(bone)) throw new Error(`no bone is called ${bone}`);
+    const c = { bone: bone as (typeof BONE_NAMES)[number], at: new Vector3(), blow: { dir: pointOf(dir as [number, number, number]), speed, mass } };
+    const u = this.body.hit(c, braced, yaw === undefined ? undefined : finite(yaw, 'the way a body faces') * TO_RAD);
+    return { kind: u?.kind ?? 'none', clip: u?.kind === 'step' ? u.clip : '', mirror: u?.kind === 'step' && !!u.mirror, velocity: u?.kind === 'fall' ? three(u.velocity) : [0, 0, 0], out: u?.kind === 'fall' ? u.out : 0 };
+  }
+  shove(accel: number[], dt: number): void {
+    this.body.shove(pointOf(accel as [number, number, number]), finite(dt, 'a time'));
+  }
+  land(drop: number, speed = 0): string {
+    return this.body.land(finite(drop, 'a drop'), finite(speed, 'a speed'));
+  }
+  update(dt: number): object {
+    const { carry, stepped } = this.body.update(finite(dt, 'a time'));
+    return { carry: three(carry), stepped };
+  }
+  tilt(yaw: number): { back: number; aside: number } {
+    return this.body.tilt(finite(yaw, 'the way a body faces') * TO_RAD);
+  }
+  state(): string {
+    return this.body.state;
+  }
+  down(): void {
+    this.body.down();
+  }
+  canRise(): boolean {
+    return this.body.canRise;
+  }
+  rise(): void {
+    this.body.rise();
+  }
+  up(): void {
+    this.body.up();
+  }
+}
 /** The expressions a face can wear, by name. */
 export function expressions(): string[] {
   return [...FACE_NAMES];
@@ -612,6 +700,10 @@ export class Figure {
   private aims: Pointer | null = null;
   private eye: Watcher | null = null;
   private readonly sent: Record<'L' | 'R', { at: Vector3; weight: number } | null> = { L: null, R: null };
+  private hands: Toucher | null = null;
+  private bent: { back: number; aside: number; turn: number; lean: number } | null = null;
+  private beside: Figure | null = null;
+  private readonly laid: Record<'L' | 'R', Figure | null> = { L: null, R: null };
   /** Where it is in the game's world, and turned how far; and whether its eyes were sent somewhere of their own. */
   private readonly at = new Vector3();
   private yaw = 0;
@@ -692,6 +784,9 @@ export class Figure {
   stop(): void {
     this.stand();
     this.feet?.reset(), this.aims?.release(), this.eye?.release();
+    if (this.bent) (this.bent = null), leanTrunk(this.who, this.who.object, 0), turnChest(this.who, this.who.object, 0);
+    if (this.hands) this.hands.back = this.hands.aside = 0;
+    this.hands?.release(), (this.hands = this.beside = this.laid.L = this.laid.R = null);
     for (const h of ['L', 'R'] as const) if (this.sent[h]) (this.sent[h] = null), reachEnd(this.who, h);
     this.who.stop();
     this.over(this.acts);
@@ -777,6 +872,36 @@ export class Figure {
   }
   reachOff(hand: 'L' | 'R'): void {
     if (this.sent[hand]) (this.sent[hand] = null), reachEnd(this.who, hand);
+  }
+  /** Lean over whatever plays: the trunk back and to its left, the shoulders turned to its left and leant to it, degrees. */
+  bend(back: number, aside = 0, turn = 0, lean = 0): void {
+    if (![back, aside, turn, lean].every(Number.isFinite)) throw new Error('a body leans so many degrees');
+    this.bent = { back, aside, turn, lean };
+  }
+  /** Whom it is with in a clip for two: its hands go where that one's body is. */
+  with(other: Figure): void {
+    if (other === this) throw new Error('a figure is with somebody else, not with itself');
+    this.hands ??= new Toucher(this.who);
+    this.beside = other;
+  }
+  withOff(): void {
+    this.beside = null;
+  }
+  /** Lay a hand on somebody else, whatever either of them does. */
+  touch(hand: 'L' | 'R', other: Figure, where: string, side: 'L' | 'R' = 'L', weight: number = 1, meet: number = 0.35): void {
+    for (const s of [hand, side]) if (s !== 'L' && s !== 'R') throw new Error(`a hand is "L" or "R", not "${s as string}"`);
+    if (other === this) throw new Error('a figure is with somebody else, not with itself');
+    if (!(weight >= 0 && weight <= 1)) throw new Error('a hand goes from 0 to 1 of the way');
+    if (!(meet >= 0)) throw new Error('a hand comes 0 metres or more to meet another');
+    const spot = spotOf(where as BodySpotName, side, other.who.rig);
+    (this.hands ??= new Toucher(this.who)).hold(hand, spot, weight, other.who, meet);
+    this.laid[hand] = other;
+  }
+  touchOff(hand: 'L' | 'R'): void {
+    this.hands?.letGo(hand);
+  }
+  touchShort(hand: 'L' | 'R'): number {
+    return this.hands?.short[hand] ?? 0;
   }
   /** The ground it stands on, and where it is on it. */
   ground(height: (x: number, z: number, from: number) => number): void {
@@ -917,8 +1042,21 @@ export class Figure {
       this.feet.update(dt);
       root.position.set(0, 0, 0), root.quaternion.identity();
     }
+    const { bent } = this;
+    if (bent) leanTrunk(this.who, root, bent.back, bent.aside);
     this.aims?.update(dt);
-    if (this.eye) (this.eye.over = (this.aims?.aimer.weight ?? 0) > 0), this.eye.update(dt);
+    const aims = (this.aims?.aimer.weight ?? 0) > 0;
+    if (this.eye) (this.eye.over = aims), this.eye.update(dt);
+    if (bent) turnChest(this.who, root, bent.turn, bent.lean, aims || !!this.eye?.chestYaw);
+    if (this.hands) {
+      // (each body where it stands in the world, for as long as this takes)
+      this.hands.other = this.beside?.who ?? null;
+      (this.hands.back = bent?.back ?? 0), (this.hands.aside = bent?.aside ?? 0);
+      const all = [this, this.beside, this.laid.L, this.laid.R];
+      for (const f of all) if (f) f.who.object.position.copy(f.at), f.who.object.quaternion.setFromAxisAngle(UP, (f.yaw * Math.PI) / 180);
+      this.hands.update();
+      for (const f of all) if (f) f.who.object.position.set(0, 0, 0), f.who.object.quaternion.identity();
+    }
     for (const h of ['L', 'R'] as const) { const s = this.sent[h]; if (s) reachTo(this.who, h, s.at, s.weight, { wrist: true }); }
     return this.passed;
   }

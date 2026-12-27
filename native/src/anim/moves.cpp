@@ -282,7 +282,7 @@ void idles(Named<ClipDef>& d) {
       };
     }()};
 
-  d["Cuffed"] = {.label = "Cuffed", .group = "Basics", .duration = 7, .loop = true,
+  d["Cuffed"] = {.label = "Cuffed", .group = "Basics", .duration = 7, .loop = true, .with = {{"Cuff", 0, 0.8, 180}},
     .fn = [] {
       const auto look = looks(7, {{0.9, 18, 9}, {2.3, 0, 0}, {4.8, -14, 4}, {6.2, 0, 0}});
       const auto weight = shifts(7, {{1.2, -0.5}, {4.6, 0.5}});

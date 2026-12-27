@@ -2043,7 +2043,7 @@ void smallDeeds(Named<ClipDef>& d) {
       };
     }()};
 
-  d["Cuff"] = {.label = "Put handcuffs on somebody", .group = "Act", .duration = 3, .loop = false,
+  d["Cuff"] = {.label = "Put handcuffs on somebody", .group = "Act", .duration = 3, .loop = false, .with = {{"Cuffed", 0, 0.8, 180}},
     .fn = [] {
       // the other one stands 80 cm off with the wrists held out low (`Cuffed`): the left hand takes the nearer forearm and
       // holds it, the right brings the cuffs over, claps one ring down on a wrist and the other on the second, and lets go

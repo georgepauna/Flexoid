@@ -5,7 +5,7 @@
 // A mesh, a picture and a pose are told as a mark of their bytes, all else as JSON.
 import '../../src/node';
 import fs from 'node:fs';
-import { Animal, animals, anyone, bones, clips, expressions, faceShapes, facetPicture, Figure, gaits, Maker, type Going, type Level, make, makeAnimal, makeProps, type Making, patched, type Patched, type Person, type Placed, type Playing, type Pose, preset, presets, type Prop, props, type Props, struckFrom, themes, type Workplace, worlds, wounds } from './flexoid';
+import { Animal, animals, anyone, bones, clips, Crowd, expressions, faceShapes, facetPicture, Figure, Footing, gaits, Maker, type Going, type Level, make, makeAnimal, makeProps, type Making, patched, type Patched, type Person, type Placed, type Playing, type Pose, preset, presets, type Prop, props, type Props, steer, struckFrom, themes, type Workplace, worlds, wounds } from './flexoid';
 import { type Patch, PATCH_KINDS, PATCH_SITES } from '../../src/patch';
 import type { Piece } from './tight';
 
@@ -140,6 +140,26 @@ else if (two) {
   for (const c of clips()) say(`clip ${JSON.stringify(c)}`);
   for (const how of ['light', 'heavy', 'down', 'dead']) for (const from of [-400, -180, -135, -134.5, -90, -45, 0, 45.5, 90, 135, 200, 630]) say(`struck ${JSON.stringify(struckFrom(from, how))}`);
   say(said(() => struckFrom(0, 'hard')));
+  // bodies among each other: two that brush, slide past and run into each other, a crowd that thins, and who sees them coming
+  for (const off of [0.52, 0.3, 0.04]) {
+    const crowd = new Crowd(), a = [0, 0, 0], b = [off, 0, 2.4];
+    for (let i = 0; i < 60; i++) {
+      const all = crowd.update(1 / 30, [{ who: 7, at: a, going: [0, 0, 1.4], yaw: 0, mass: 90 }, { who: 3, at: b, going: [0, 0, -1.8], yaw: 180 }, { who: 1, at: [4, 0, 0], planted: true }, ...(i < 20 ? [{ who: 2, at: [4.3, 0, 0.1], mass: 25 }] : [])]) as { push: number[]; slow: number; met: object[] }[];
+      a[0] += all[0].push[0], a[2] += all[0].push[2] + (1.4 * all[0].slow) / 30, b[0] += all[1].push[0], b[2] += all[1].push[2] - (1.8 * all[1].slow) / 30;
+      if (i % 6 === 0 || all.some((p) => p.met.length)) for (const p of all) say(`pushed ${JSON.stringify(p)}`);
+    }
+    say(`steers ${JSON.stringify({ carry: steer({ at: [0, 0, 0], going: [0, 0, 2] }, [{ at: [off / 2, 0, 2.5], going: [0, 0, -1] }, { at: [0, 0, 1], away: true }], [0, 0, 2], 0.7), stepped: false })}`);
+  }
+  say(said(() => new Crowd().update(0.1, [{ who: 1 }, { who: 1, at: [1, 0, 0] }]))), say(said(() => new Crowd().update(0.1, [{ radius: 0 }]))), say(said(() => steer({}, [], [0, 0, 1], 2)));
+  // and one that is struck, harder and harder, blown at and dropped
+  for (const [height, mass] of [[1.75, undefined], [1.2, 30]] as const) {
+    const feet = new Footing(height, mass), on = (n: number): void => { for (let i = 1; i <= n; i++) { const m = feet.update(1 / 30); if (i % 5 === 0) say(`carried ${JSON.stringify(m)} tilt ${JSON.stringify(feet.tilt(30))} ${feet.state()}`); } };
+    for (const [bone, dir, speed, by] of [['Chest', [0, 0, -1], 1, 20], ['Head', [1, 0, 0.2], 2, 15], ['Hips', [1, 0, 0], 3, 30], ['Spine', [-1, 0, 1], 2.5, 40], ['LeftLowerLeg', [1, 0, 0], 5, 40]] as const) say(`upset ${JSON.stringify(feet.hit({ bone, dir: [...dir], speed, mass: by }, 0.7, 30))} ${feet.state()}`), on(30);
+    feet.down(), say(`${JSON.stringify(feet.hit({ dir: [0, 0, 1], speed: 9, mass: 80 }))} ${feet.canRise()}`), on(60), say(`${feet.canRise()}`), feet.rise(), feet.up();
+    for (let i = 0; i < 60; i++) feet.shove([3, 0, 1], 1 / 30), i % 10 || on(1), feet.update(1 / 30), i % 15 || say(`${feet.state()} ${JSON.stringify(feet.tilt(0))}`);
+    for (const [drop, speed] of [[0.4, 0], [1.2, 0], [2.4, 4], [5, 0]]) say(feet.land(drop, speed));
+    say(said(() => feet.hit({ bone: 'Snout', dir: [0, 0, 1] }))), say(said(() => feet.hit({ dir: [0, 0, 1] }, 2)));
+  }
   for (const p of props()) say(`prop ${JSON.stringify(p)}`);
   say(said(() => preset('nobody')));
   // what goes into hands: things that bend, ropes, a net, one in a colour of its own, one stiff, and what the clips below are drawn with
@@ -170,6 +190,7 @@ else if (two) {
     ['still', anyone(12), { levels: [2], face: false }],
     ['facets', '{"style":"faceted","parts":{"belt":"gunbelt"}}', { levels: [0, 3], clips: ['Walk'] }],
   ];
+  let last: Uint8Array | null = null;
   for (const [name, config, how] of asked) {
     const p = make(config, how), kept = p.kept;
     say(`${name} ${config}`);
@@ -228,6 +249,20 @@ else if (two) {
     // and the next one of the same person, who has what the first one read
     const g = new Figure(kept, 6), on = (n: number): void => { for (let i = 0; i < n; i++) g.update(1 / 30); say(`pose ${ofPose(g.pose())}`); };
     say(said(() => g.play('Walk'))), on(5), say(said(() => g.gesture('Wave', { mirror: true }))), on(10), say(said(() => g.play('Throw', { mirror: true }))), on(10);
+    // two whose hands meet: this one and whoever came before, in the clips for two, hand in hand on a walk, and with one who lies still
+    const h = new Figure(last ?? kept, 7), far = (): string => `${f.touchShort('L').toFixed(5)} ${f.touchShort('R').toFixed(5)}`;
+    last = kept;
+    const both = (n: number): void => { for (let i = 1; i <= n; i++) h.update(1 / 30), f.update(1 / 30), i % 8 || say(`two ${far()} pose ${ofPose(f.pose())}`), i % 8 || say(`pose ${ofPose(h.pose())}`); };
+    say(said(() => f.with(f))), say(said(() => f.with(h)));
+    for (const [clip, theirs, mirror] of [['Drag', 'Dragged', false], ['HelpUpGive', 'HelpUpTakeSide', true], ['Cuff', 'Cuffed', false]] as const) {
+      const w = clips().find((c) => c.name === clip)!.with.find((o) => o.clip === theirs)!, s = mirror ? -1 : 1;
+      say(said(() => f.play(clip, { fade: 0, mirror }))), say(said(() => h.play(theirs, { fade: 0, mirror })));
+      f.place([1, 0.2, 2], 0), h.place([1 + s * w.left, 0.2, 2 + w.ahead], s * w.yaw), both(clip === 'HelpUpGive' ? 96 : 40);
+    }
+    say(said(() => f.withOff())), say(said(() => f.play('Walk'))), say(said(() => h.play('Walk'))), f.place([0, 0, 0], 0), h.place([-0.5, 0, 0], 0);
+    say(said(() => f.touch('R', h, 'hand'))), both(24), say(said(() => f.touch('L', h, 'chest', 'R', 0.6))), both(8), say(said(() => f.touchOff('L'))), say(said(() => f.touch('R', h, 'hand', 'L', 0.5))), both(8), say(said(() => f.touch('R', h, 'hand', 'L', 1, 0))), both(8), say(said(() => f.touchOff('R'))), both(8);
+    say(said(() => f.touch('R', h, 'elbow'))), say(said(() => f.touch('R', h, 'hand', 'M' as 'L'))), say(said(() => f.touch('R', f, 'hand'))), say(said(() => f.touch('R', h, 'hand', 'L', 2))), say(said(() => f.touch('R', h, 'hand', 'L', 1, -1)));
+    say(said(() => f.touch('L', h, 'shoulder'))), both(8), say(said(() => f.bend(-9, 5, 14, -6))), both(8), say(said(() => f.watch([2, 1.5, 0], 1))), both(8), say(said(() => f.play('Cast'))), say(said(() => f.aim(20, 5))), both(16), say(said(() => f.bend(0))), both(8), say(said(() => f.bend(NaN))), say(said(() => f.bend(4, 0, 9))), both(8), f.stop(), both(8);
   }
   // somebody who is changed while they walk, wave and pull a face, with a blade in the hand: skin, hair, the features, another body without a belt, another look; some levels alone; and what cannot be
   const others: [string, number[]][] = [

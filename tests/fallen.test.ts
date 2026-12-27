@@ -110,9 +110,10 @@ describe('helped up by another', () => {
       expect(o.left + back.left * c + back.ahead * s, `${name} and ${o.clip}`).toBeCloseTo(0, 6);
       expect(o.ahead - back.left * s + back.ahead * c, `${name} and ${o.clip}`).toBeCloseTo(0, 6);
       expect(Math.cos(((o.yaw + back.yaw) * Math.PI) / 180)).toBeCloseTo(1, 9);
-      expect(CLIP_INFO[o.clip as ClipName].duration).toBe(CLIP_INFO[name].duration);
+      // (of those that go on together to the end; somebody cuffed stands there cuffed for a while yet)
+      if (!name.startsWith('Cuff')) expect(CLIP_INFO[o.clip as ClipName].duration).toBe(CLIP_INFO[name].duration);
     }
-    expect(n).toBe(10);
+    expect(n).toBe(14);
     expect(CLIP_INFO.ReviveTake.with).toEqual([{ clip: 'ReviveGive', ...REVIVE }]);
     const f = new Flexoid({}, { game: { lod: 3 } }), told = f.getClip('HelpUpTakeSide', true).userData.with;
     expect(told).toEqual([{ clip: 'HelpUpGive', left: -HELP_UP.side.left, ahead: HELP_UP.side.ahead, yaw: -HELP_UP.side.yaw }]);
