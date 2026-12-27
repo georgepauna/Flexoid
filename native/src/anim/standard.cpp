@@ -102,7 +102,7 @@ ClipDef sets() {
       p.spine(lerp(1, 2, 1 - lay) + 25 * k, 0, 2 * lay + 7 * low);
       p.head(-2 * lay - 6 * low - 16 * eyes, 4 * lay + 10 * low, 5 * low);
       strides(p, t, {0.12, 0.42}, {2.08, 2.42}, 22 * low);
-      p.grip(R, {.up = pole.up, .fwd = pole.fwd, .mix = 1 - smoothstep(S.right - 0.03, S.right + 0.05, t)}).grip(L, {.up = pole.up, .fwd = V3{-0.45, 0, 0.9}, .mix = smoothstep(0.1, 0.4, t) * (1 - smoothstep(0, 0.2, offL))});
+      p.grip(R, {.up = pole.up, .fwd = pole.fwd, .mix = 1 - smoothstep(S.right, S.right + 0.08, t)}).grip(L, {.up = pole.up, .fwd = V3{-0.45, 0, 0.9}, .mix = smoothstep(0.1, 0.4, t) * (1 - smoothstep(0, 0.2, offL))});
       // (once it has let go the arm is a hanging one again, not the one that bears)
       if (t > S.right) p.arm(R, REST), p.reach(R, {.at = {0.19, -0.2, 0.235}, .space = "body", .mix = 0});
       holds(p, g, pole.up, r * (1 - offR), smoothstep(0.12, 0.45, t) * (1 - offL), offR, offL);
@@ -149,7 +149,7 @@ const Named<ClipDef>& STANDARDS() {
 }
 const Named<List<ClipMark>>& STANDARD_MARKS() {
   static const Named<List<ClipMark>> all{
-    {"BannerSet", {{0.42, "step", LeftFoot}, {S.in, "strike", RightHand}, {S.right, "release", RightHand}, {S.left, "release", LeftHand}, {2.42, "step", LeftFoot}}},
+    {"BannerSet", {{0.42, "step", LeftFoot}, {0.45, "reach", LeftHand}, {S.in, "strike", RightHand}, {S.right, "release", RightHand}, {S.left, "release", LeftHand}, {2.42, "step", LeftFoot}}},
     {"BannerTake", {{0.36, "step", LeftFoot}, {T.left, "reach", LeftHand}, {T.right, "reach", RightHand}, {1.7, "release", LeftHand}, {1.74, "step", LeftFoot}}},
     {"KneelArmedReady", {{0.24, "step", LeftFoot}, {0.54, "step", RightFoot}}},
     {"KneelArmedEnd", {{0.56, "step", RightFoot}, {0.78, "step", LeftFoot}}},

@@ -81,6 +81,7 @@ const AREAS = [
   [/^src\/anim\/(spells|parts|combat|pose|living|fallen)\.ts$/, ['spells']],
   [/^src\/anim\/(weak|spells|parts|fallen|going|pose|living)\.ts$/, ['weak']],
   [/^src\/(anim\/(standard|pose)|props\/(wind|quest|base))\.ts$/, ['standard']],
+  [/^src\/anim\/(gathering|social|handle|spells|moves|pose)\.ts$/, ['gathering']],
   [/^src\/anim\/(chores|social|clips|gait|pose)\.ts$|^src\/(Flexoid|game\/pack)\.ts$/, ['workplace']],
   [/^src\/anim\/(parts|combat|pose|handle|gait)\.ts$|^native\/test\/flexoid\.ts$/, ['inparts']],
   [/^native\/test\/flexoid\.ts$|^src\/world\/(aim|look|legs|plant)\.ts$|^src\/anim\/(reach|limits)\.ts$/, ['laid']],
@@ -102,8 +103,8 @@ const AREAS = [
   [/^src\/anim\/(facing|going|gait|pose|limits)\.ts$|^src\/bearing\.ts$/, ['facing']],
   [/^src\/locomotion\.ts$/, ['facing', 'animation: getting about', 'world', 'perform: a flexoid with nothing under it']],
   // animals (of whichever the change touches: scripts/test.ts has them by their species)
-  [/^src\/animals\/species\/\w+\.ts$/, ['animals', 'animal-game', ...MENAGERIE]],
-  [/^src\/animals\/(?!species\/)|^scripts\/dev\/animal-faults\.ts$|^tests\/animalkit\.ts$/, ['animals', 'animal-game', ...MENAGERIE]],
+  [/^src\/animals\/species\/\w+\.ts$/, ['animals', 'animal-game', 'stripped', ...MENAGERIE]],
+  [/^src\/animals\/(?!species\/)|^scripts\/dev\/animal-faults\.ts$|^tests\/animalkit\.ts$/, ['animals', 'animal-game', 'stripped', ...MENAGERIE]],
   // a flexoid in a place
   [/^src\/world\/(perform|shots|solids)\.ts$/, ['perform']],
   [/^src\/world\/legs\.ts$/, ['world', 'limits', 'perform: an arm that reaches as an arm does', 'perform: flexoids that act']],

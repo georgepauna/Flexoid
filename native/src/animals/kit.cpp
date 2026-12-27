@@ -28,6 +28,9 @@ const Names& HAIR() {
   static const Names all{"lock", "fur", "fluff", "tuft", "mane", "mane1", "mane2", "mane3", "brush", "ruff", "beard", "breech", "bristle", "earFur", "earHair", "crest", "flag", "hairLock", "tassel", "fan", "spine", "tip", "fringe", "hackle"};
   return all;
 }
+}  // namespace
+bool isHair(std::string_view on) { return HAIR().contains(on); }
+namespace {
 const Names& PLUMES() {
   static const Names all{"body", "hackle", "fluff", "saddle", "collar", "head", "crest", "beard", "ruff", "ruffle", "bustle", "aigrette"};
   return all;

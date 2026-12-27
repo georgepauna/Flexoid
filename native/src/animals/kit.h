@@ -195,6 +195,9 @@ class Curve {
 };
 inline Curve curve(const Pts& p) { return Curve(p); }
 
+/** Whether a tag (`Spot.on`) is hair of some kind, or a spine. */
+bool isHair(std::string_view on);
+
 /** What a species and what an animal wears are drawn with: the body as it stands, meshes to draw into, and the usual pieces. */
 class Kit {
  public:

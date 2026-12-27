@@ -97,7 +97,7 @@ export const STANDARDS: Record<string, ClipDef> = {
         p.spine(lerp(1, 2, 1 - lay) + 25 * k, 0, 2 * lay + 7 * low);
         p.head(-2 * lay - 6 * low - 16 * eyes, 4 * lay + 10 * low, 5 * low);
         strides(p, t, [0.12, 0.42], [2.08, 2.42], 22 * low);
-        p.grip('R', { ...upright(lay), mix: 1 - smoothstep(S.right - 0.03, S.right + 0.05, t) }).grip('L', { up: upright(lay).up, fwd: [-0.45, 0, 0.9], mix: smoothstep(0.1, 0.4, t) * (1 - smoothstep(0, 0.2, offL)) });
+        p.grip('R', { ...upright(lay), mix: 1 - smoothstep(S.right, S.right + 0.08, t) }).grip('L', { up: upright(lay).up, fwd: [-0.45, 0, 0.9], mix: smoothstep(0.1, 0.4, t) * (1 - smoothstep(0, 0.2, offL)) });
         // (once it has let go the arm is a hanging one again, not the one that bears)
         if (t > S.right) p.arm('R', REST), p.reach('R', { at: [0.19, -0.2, 0.235], space: 'body', mix: 0 });
         holds(p, g, upright(lay).up, r * (1 - offR), smoothstep(0.12, 0.45, t) * (1 - offL), offR, offL);
@@ -144,7 +144,7 @@ export const STANDARDS: Record<string, ClipDef> = {
 
 const m = (kind: ClipMark['kind'], bone: ClipMark['bone'], ...t: number[]): ClipMark[] => t.map((x) => ({ t: x, kind, bone }));
 export const STANDARD_MARKS: Record<string, ClipMark[]> = {
-  BannerSet: [...m('step', 'LeftFoot', 0.42), ...m('strike', 'RightHand', S.in), ...m('release', 'RightHand', S.right), ...m('release', 'LeftHand', S.left), ...m('step', 'LeftFoot', 2.42)],
+  BannerSet: [...m('step', 'LeftFoot', 0.42), ...m('reach', 'LeftHand', 0.45), ...m('strike', 'RightHand', S.in), ...m('release', 'RightHand', S.right), ...m('release', 'LeftHand', S.left), ...m('step', 'LeftFoot', 2.42)],
   BannerTake: [...m('step', 'LeftFoot', 0.36), ...m('reach', 'LeftHand', T.left), ...m('reach', 'RightHand', T.right), ...m('step', 'LeftFoot', 1.74), ...m('release', 'LeftHand', 1.7)].sort((a, b) => a.t - b.t),
   KneelArmedReady: [...m('step', 'LeftFoot', 0.24), ...m('step', 'RightFoot', 0.54)],
   KneelArmedEnd: [...m('step', 'RightFoot', 0.56), ...m('step', 'LeftFoot', 0.78)],

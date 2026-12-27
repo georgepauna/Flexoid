@@ -16,4 +16,5 @@ export type { LegDef, QuadJoints } from './skel';
 export { Flesh } from './flesh';
 export { Kit } from './kit';
 export { Spot } from './paint';
+export { STRIPPED, strippedAs } from './stripped';
 export { CLIP_PLANS } from './clips';

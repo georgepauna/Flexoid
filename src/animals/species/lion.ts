@@ -275,6 +275,7 @@ registerSpecies({
     if (p.on === 'ear') p.mix(c.dark, 0.9 * edge(noise(p.x, p.y, p.z, 0.02, 3) * 0.1 + 0.3, 0.2, 0.1));
   },
   fur: { len: 0.045, gap: 0.012, much: 0.16, dark: 0.32, light: 0.16 },
+  under: { options: { mane: 'none' } },
   parts(k) {
     const F = formOf(k.traits);
     catParts(k, F);

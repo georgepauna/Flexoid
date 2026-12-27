@@ -302,6 +302,7 @@ SpeciesDef palejaw() {
     .flesh = flesh,
     .paint = paint,
     .parts = parts,
+    .under = {.body = {{"quills", 0}}},
     .channels = {{"eyeWhite", {"eye", "#2a1d18"}}, {"quill", {"leather", "quill"}}, {"tongue", {"skin", "gum"}}, {"chill", {"skin", "cold"}}, {"claw", {"leather", "#26201e"}}},
     .fine = [](double, double y, double z, Kit& k) { return z > k.j("Head")[2] - 0.02 && y > k.j("Head")[1] - 0.12 ? 2.0 : 1.0; },
     .manner = {.neck = -6, .head = -4, .tail = 8, .tailRun = 14, .wag = 4, .wagRate = 0.3, .graze = 62, .bow = 0.92},

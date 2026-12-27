@@ -1359,6 +1359,7 @@ SpeciesDef rhino() {
     .paint = paint,
     .fur = std::nullopt,
     .parts = parts,
+    .under = {.body = {{"hair", 0}}},
     .channels = {{"nail", {"leather", "nail"}}, {"hair", {"hair", "hair"}}},
     .fine = [](double, double y, double z, Kit& k) { return z > k.j("Head")[2] && y > 0 ? 1.7 : 1; },
     .manner = {.neck = 0, .head = 0, .tail = 0, .tailRun = 62, .curl = 0, .wag = 8, .wagRate = 0.4, .graze = 26, .bow = 0.6, .tempo = 0.9},

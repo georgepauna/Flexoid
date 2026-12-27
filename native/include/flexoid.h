@@ -831,7 +831,7 @@ struct ChoiceOf {
   std::string label;
   std::vector<std::string> values;
 };
-/** A kind of animal, and all there is to say of one in its configuration: `{"species", "breed", "size", "body": {slider: number}, "options": {choice: value}, "pattern", "colors": {name: "#rrggbb"}, "wear": {slot: id}, "worn": 0 to 3, "seed", "style"}`. */
+/** A kind of animal, and all there is to say of one in its configuration: `{"species", "breed", "size", "body": {slider: number}, "options": {choice: value}, "pattern", "colors": {name: "#rrggbb"}, "wear": {slot: id}, "worn": 0 to 3, "stripped": true, "seed", "style"}`. */
 struct AnimalOf {
   std::string species;
   std::string label;
@@ -847,6 +847,12 @@ struct AnimalOf {
   std::vector<std::string> colors;
   /** What it can play; a breed may have some of its own besides. */
   std::vector<std::string> clips;
+  /**
+   * What `"stripped": true` makes of it, for a game in which somebody has worked on it: "skinned" (flesh from behind the head to the wrists
+   * and the hocks; colours `flesh`, `fat`, `sinew`), "plucked" (a bird; colour `plucked`), or "" where it changes nothing. It is a body of
+   * its own on the same bones: make it beforehand, let the `Animal` that lies there go on, and draw the other with its pose.
+   */
+  std::string stripped;
 };
 Answer<std::vector<AnimalOf>> animals();
 

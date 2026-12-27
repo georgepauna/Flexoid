@@ -122,7 +122,7 @@ void tell(Told& t, const Str& at, const SpeciesDef& s) {
   clips.take(s.clips);
   In{t, at}("id", s.id)("label", s.label)("about", s.about)("group", s.group)("plan", s.plan)("scale", s.scale)("sliders", s.sliders)("options", s.options)("patterns", s.patterns)
     ("colors", s.colors)("breeds", s.breeds)("jawOpen", s.jawOpen, 0)("lidShut", s.lidShut, 78)("fur", s.fur)("channels", s.channels)("manner", s.manner)
-    ("breaks.hurt", s.breaks.hurt)("breaks.badly", s.breaks.badly)("gaits", s.gaits)("clips", clips)("wear", s.wear)("bare", s.bare)("shapedBy", s.shapedBy);
+    ("breaks.hurt", s.breaks.hurt)("breaks.badly", s.breaks.badly)("gaits", s.gaits)("clips", clips)("wear", s.wear)("bare", s.bare)("under.body", s.under.body)("under.options", s.under.options)("shapedBy", s.shapedBy);
   if (!s.fur) t.put("fur", "none");
   // which clips each breed has in the end
   for (const auto& [name, breed] : s.breeds) {

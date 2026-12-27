@@ -28,6 +28,7 @@ dog.set({ pattern: 'spotted' }); // only painted again; a slider builds it again
 | `canids.ts`, `felids.ts`, `perchers.ts`, `fabled.ts` … | what two or more species of a family share. Look here before drawing a trunk, a mane or a skin wing again |
 | `wear.ts`, `wardrobe/*.ts` | things any animal can wear |
 | `species/<id>.ts` | one animal: skeleton, flesh, paint, parts, breeds, its own clips and things |
+| `stripped.ts` | the look of one that has been skinned or plucked: what grows on it taken off, and the paint of what lies bare |
 | `Animal.ts`, `export.ts` | the class; `exportAnimal(animal, { animations })` for a GLB |
 | `game.ts`, `thin.ts` | `animalLevels(config, [1, 2, 3])`: the same animal as one mesh of 8,000, 4,000 and 2,000 triangles (a quarter of that under half a metre) and one picture, for the native renderer |
 | `figure.ts` | `animalData(animal, clips)`: its bones and baked clips as plain data; `AnimalFigure`: an animal that moves made of that, without a body; it flinches, and goes about hurt |
@@ -126,6 +127,10 @@ Look at the three `Hold` poses of a species side by side, from the side and from
 **One that a whole company fights.** `gatebreaker` is the large one: 2.75 m at the shoulder and 2.5 m from horn to horn. Its attacks are `Jab` at who stands before it, `Kick` at who stands behind it (`blow.to` is 180), and three big ones: `Charge`, a little over two seconds of running that carry it seventeen metres, `Stamp` and `Sweep`. It dies in two moves: on its knees at the mark `knees`, over on its side at `fall`, some four seconds later.
 
 **What breaks off.** `breaks` in a species names bones that are gone once the animal is `hurt`, and more of them once it is `badly` hurt: the gatebreaker loses one horn and two slabs of its back, then the other horn and two slabs more. Give such a piece a bone of its own (`s.bone(…)` in `skeleton`), put it on that bone alone, and draw under it what is to be seen when it has gone: a stump, raw hide. Nothing is built again; the bone is given no size (`AnimalFigure.condition`), and it is there again once the animal is whole. In a sheet, `"state": "hurt"` or `"badly"` in a cell shows it.
+
+## Skinned or plucked
+
+`stripped: true` (`stripped.ts`) is the same animal on the same bones without its hide or its feathers. It goes by names every species uses anyway, so a new one has it for nothing, if it calls its forms what the others do: the hide comes off `trunk`, `neck`, `hump`, `shoulder`, `haunch`, `breast`, `dewlap` and `mane`, and off `foreleg`, `hindleg`, `arm`, `leg`, `thigh` and `shin` down to the wrist or the hock; every form with another name keeps its coat (a shell, a paw, a muzzle, a tail). Hair that is tagged as hair (`HAIR` in `kit.ts`) goes with the place it grows on, and so do the feathers of a body (`~body~…`); the arm of a wing stays. What lies bare is painted in place of the species' own paint, in `flesh`, `fat`, `sinew` and `plucked`, which a breed may say for itself. Where the hair is part of the body and not only of its paint (wool, a mane, quills) the species says in `under` what it is made as then: `under: { body: { wool: 0 } }`. The page of pictures for it: `{"animal": {"species": "deer", "stripped": true}, "clip": "Dead"}` as a cell for `scripts/animals.cjs`.
 
 ## Things it wears
 

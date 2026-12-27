@@ -413,6 +413,7 @@ SpeciesDef pig() {
     .paint = paint,
     .fur = FurLook{.len = 0.03, .gap = 0.021, .much = 0.1, .dark = 0.16, .light = 0.3},
     .parts = parts,
+    .under = {.body = {{"fleece", 0}, {"hair", 0}}},
     .channels = {{"lash", {"hair", "#4b2f29"}}, {"hoof", {"leather", "hoof"}}},
     .fine = [](double, double y, double z, Kit& k) { return z > k.j("Head")[2] && y > k.j("Head")[1] - 0.14 ? 2 : 1; },
     .manner = {.neck = 0, .head = 0, .tail = 0, .tailRun = 4, .wag = 10, .wagRate = 1.5, .graze = 38},

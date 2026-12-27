@@ -1669,6 +1669,7 @@ SpeciesDef elephant() {
     .paint = paint,
     .fur = std::nullopt,
     .parts = parts,
+    .under = {.body = {{"hair", 0}}},
     .channels = {{"tusk", {"plastic", "tusk"}}, {"nail", {"leather", "nail"}}, {"hair", {"hair", "hair"}}},
     .fine = [](double, double y, double z, Kit& k) { return z > k.j("Head")[2] + 0.02 && y > 0 ? 1.6 : 1; },
     .manner = {.neck = 0, .head = 0, .tail = 0, .tailRun = 30, .wag = 9, .wagRate = 0.35, .tempo = 0.85},

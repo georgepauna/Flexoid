@@ -35,7 +35,7 @@ export type PropId =
   // prehistoric.ts
   | 'stoneaxe' | 'flintknife' | 'skinningknife' | 'firesteel' | 'handaxe'
   // quest.ts
-  | 'wand' | 'wizardstaff' | 'spellbook' | 'potion' | 'stone' | 'grenade' | 'revolver' | 'kiteshield' | 'firstaid' | 'purse'
+  | 'wand' | 'wizardstaff' | 'spellbook' | 'potion' | 'stone' | 'grenade' | 'throwflask' | 'revolver' | 'kiteshield' | 'firstaid' | 'healercase' | 'purse'
   // ranged.ts, and what came later to desk.ts and food.ts
   | 'shotgun' | 'huntingrifle' | 'sniperrifle' | 'crossbow' | 'blaster' | 'blastrifle' | 'letter' | 'scroll' | 'map' | 'plate' | 'goblet'
   // later still, into the files of their kinds

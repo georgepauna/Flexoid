@@ -116,7 +116,9 @@ void writeJson(Json& j, const AnimalConfig& c) {
   j.open().field("species", c.species);
   if (!c.breed.empty()) j.field("breed", c.breed);
   j.field("size", c.size).field("body", c.body).field("options", c.options).field("pattern", c.pattern);
-  j.field("colors", c.colors).field("wear", c.wear).field("worn", c.worn).field("seed", c.seed);
+  j.field("colors", c.colors).field("wear", c.wear).field("worn", c.worn);
+  if (c.stripped) j.field("stripped", true);
+  j.field("seed", c.seed);
   if (const auto style = styleJSON(resolveStyle(c.style))) j.field("style", style->v);
   j.field("detail", c.detail).close();
 }
@@ -129,6 +131,7 @@ AnimalConfig animalConfigOf(const JsonValue& json) {
   const auto words = [](const JsonValue* v, Rec<Str>& to) { if (v) for (const auto& [k, x] : v->fields) if (const auto w = x.asString()) to[k] = *w; };
   word("species", c.species), word("breed", c.breed);
   number("size", c.size), number("worn", c.worn), number("seed", c.seed), number("detail", c.detail);
+  if (const JsonValue* v = json.find("stripped")) c.stripped = orElse(v->asBool(), false);
   if (const JsonValue* v = json.find("body")) for (const auto& [k, x] : v->fields) if (const auto n = x.asNumber()) c.body[k] = *n;
   words(json.find("options"), c.options), words(json.find("colors"), c.colors);
   if (const JsonValue* v = json.find("pattern")) c.pattern = v->asString();

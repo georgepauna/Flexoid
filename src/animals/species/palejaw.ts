@@ -195,6 +195,7 @@ registerSpecies({
     if (p.on === 'flag') p.set(c.flag);
   },
 
+  under: { body: { quills: 0 } },
   parts(k) {
     const hs = headOf(k.traits), h = k.local('Head', hs), fur = k.b('fur'), big = k.b('ears'), cold = k.traits.pattern === 'cold';
     eyes(k, { at: h(0.05, 0.046, 0.108), r: 0.0165 * hs, dir: [0.62, 0.02, 1], iris: 0.95, pupil: 0.3, shape: 'slit', lid: 30, slant: -24 });

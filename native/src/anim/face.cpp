@@ -84,6 +84,15 @@ void standing(Named<FaceRows>& f) {
   f["BannerShoulder"] = {{0, "proud", {.amount = 0.6}}, {2.1, "calm", {.look = V2{-0.4, 0.1}}}, {4.2, "stern", {.amount = 0.6, .look = V2{0.2, 0}}}};
   f["BannerSet"] = {{0, "focus", {.look = V2{0, -0.4}}}, {{"strike", -0.24}, "effort", {.ease = 0.06}}, {{"strike", 0.12}, "strain", {.ease = 0.08}}, {1.6, "puff"}, {2.1, "proud", {.look = V2{0, 0.6}}}};
   f["BannerTake"] = {{0, "focus", {.look = V2{0, -0.5}}}, {0.62, "strain", {.ease = 0.1}}, {1.02, "effort", {.ease = 0.06}}, {1.4, "puff", {.amount = 0.6}}, {2.0, "proud", {.amount = 0.6}}};
+  f["ChopReady"] = {{0, "calm", {.look = V2{0.2, -0.2}}}, {0.25, "focus", {.look = V2{0.2, -0.2}, .dart = 0}}};
+  f["ChopEnd"] = {{0, "puff", {.amount = 0.7}}, {0.3, "calm", {.look = V2{0.2, -0.2}, .blink = true}}};
+  f["MineReady"] = {{0, "calm", {.look = V2{0, -0.5}}}, {0.25, "focus", {.look = V2{0, -0.5}, .dart = 0}}};
+  f["MineEnd"] = {{0, "puff"}, {0.35, "calm", {.look = V2{0, -0.4}, .blink = true}}};
+  f["GatherReady"] = {{0, "curious", {.look = V2{0, -0.8}}}, {0.35, "calm", {.look = V2{0, -0.7}}}};
+  f["GatherEnd"] = {{0, "calm", {.look = V2{0, -0.4}}}, {0.3, "smile", {.amount = 0.5}}};
+  f["SkinReady"] = {{0, "calm", {.look = V2{0, -0.7}}}, {0.6, "focus", {.look = V2{0, -0.6}, .dart = 0}}};
+  f["Skin"] = over(1, {{0, "focus", {.look = V2{0, -0.6}, .dart = 0}}, {0.5, "strain", {.amount = 0.45, .look = V2{0, -0.6}}}, {0.75, "ooh", {.amount = 0.3, .look = V2{0.2, -0.6}, .blink = true}}, {0.92, "focus", {.amount = 0.8, .look = V2{0.1, -0.6}, .dart = 0}}});
+  f["SkinEnd"] = {{0, "focus", {.look = V2{0, -0.6}}}, {0.5, "effort", {.amount = 0.4}}, {1.1, "calm"}};
   f["KneelArmedReady"] = {{0, "calm", {.look = V2{0, 0.1}}}, {0.4, "stern", {.amount = 0.8, .look = V2{0, 0.2}}}};
   f["KneelArmedHold"] = {{0, "stern", {.amount = 0.8, .look = V2{0, 0.2}}}, {2.2, "brave", {.look = V2{0, 0.3}}}, {4.4, "calm", {.look = V2{0, 0.2}, .blink = true}}};
   f["KneelArmedEnd"] = {{0, "stern", {.amount = 0.8, .look = V2{0, 0.2}}}, {0.3, "effort", {.amount = 0.4}}, {0.6, "calm"}};

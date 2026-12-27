@@ -91,7 +91,7 @@ Animal& Animal::set(const AnimalConfig& next) {
   const auto formed = [&](const List<Str>& by) { return (next.pattern != c.pattern && includes(by, "pattern")) || (next.seed != c.seed && includes(by, "seed")); };
   bool other = formed(built->def->shapedBy);
   for (const auto& [slot, w] : built->wear()) other = other || (!w.id.empty() && formed(getWear(w.id).shapedBy));
-  const bool shape = !other && next.species == c.species && next.breed == c.breed && next.size == c.size && next.body == c.body && next.options == c.options && next.style == c.style && next.detail == c.detail && next.wear == c.wear && next.worn == c.worn;
+  const bool shape = !other && next.species == c.species && next.breed == c.breed && next.size == c.size && next.body == c.body && next.options == c.options && next.style == c.style && next.detail == c.detail && next.wear == c.wear && next.worn == c.worn && next.stripped == c.stripped;
   if (!shape) {
     const Str was = current;
     const double time = action ? action->time : 0;
@@ -99,6 +99,7 @@ Animal& Animal::set(const AnimalConfig& next) {
     if (!was.empty() && table().has(was)) play(was, {.fade = 0}).time = time, update(0);
   } else {
     Read t = read(next);
+    if (built->bare != Bare::no) underneath(*built->def, t.traits);
     built->config = next;
     // (the body is the same one, and what it told of itself still holds)
     t.traits.told = std::move(built->traits.told);
@@ -164,11 +165,14 @@ Animal::Built::Built(const AnimalConfig& config, Read r, double detail)
 
 void Animal::build(const AnimalConfig& config) {
   Read r = read(config);
+  const Bare bare = config.stripped ? strippedAs(*r.def) : Bare::no;
+  if (bare != Bare::no) underneath(*r.def, r.traits);
   const double detail = clamp(config.detail, 0.2, 2);
   const Style style = coatStyle(config.style);
   clear();
   auto next = std::make_unique<Built>(config, std::move(r), detail);
   Built& b = *next;
+  b.bare = bare;
   const SpeciesDef& def = *b.def;
   Skel& skel = b.skel;
   Flesh& flesh = b.flesh;
@@ -188,6 +192,7 @@ void Animal::build(const AnimalConfig& config) {
   const Atlas& atlas = b.atlas;
   def.parts(kit);
   kit.usual();
+  if (bare != Bare::no) strip(kit, bare);
 
   // what it wears, each thing in meshes of its own
   struct Dress { WearSlot slot; const WearDef* def; MeshBuilder mesh; Rec<Str> colors; };
@@ -341,6 +346,16 @@ Animal::Coarser Animal::coarser(double triangles, int size) const {
   return out;
 }
 
+/** The pen: strokes that lie along the fur, dark ones and a few light ones; a photograph has finer ones and no black. */
+static void pen(Spot& p, const FurLook& f, SurfaceKind kind) {
+  const bool real = kind == SurfaceKind::real;
+  const double soft = kind == SurfaceKind::painted ? 0.45 : real ? 0.5 : 1, small = real ? 0.4 : 1;
+  const double dark = strokes(p, f.len * small, f.gap * small, real ? 0.8 : f.much, 1), light = strokes(p, f.len * 0.8 * small, f.gap * 1.3 * small, real ? 0.6 : f.much * 0.6, 7);
+  // (over 0, and not only other than it: where a coat has no way of its own (`along` NaN) there is no stroke either)
+  if (light > 0) p.mix({1, 0.97, 0.9}, light * f.light * soft);
+  if (dark > 0) p.tone(1 - dark * f.dark * soft);
+}
+
 /** What the coat is painted with: for as long as the animal is as it is. */
 Paint Animal::painter() const {
   const Built& b = *built;
@@ -350,9 +365,13 @@ Paint Animal::painter() const {
   for (const auto& [k, v] : b.colors) c.emplace_back(k, rgb(v));
   const RGB* own = c.find("rim");
   const RGB rim = own ? *own : RGB{0.1, 0.07, 0.06};
-  return [&b, &def, c, rim, kind](Spot& p) {
+  const Bare bare = b.bare;
+  const BareColors under = bare == Bare::no ? BareColors() : bareColors(c);
+  return [&b, &def, c, rim, kind, bare, under](Spot& p) {
+    // (asked first: a coat's paint may lay the place's own measures anew, for its strokes)
+    const double w = bare == Bare::no ? 0 : bareAt(p, b.kit, bare);
     p.set({0.6, 0.6, 0.6});
-    def.paint(p, c, b.traits);
+    if (w < 1) def.paint(p, c, b.traits);
     if (!p.cut.empty()) {
       const RGB* inside = c.find(p.cut);
       if (!inside) inside = CUTS().find(p.cut);
@@ -362,15 +381,8 @@ Paint Animal::painter() const {
       const double d = hypot(p.x - r.at[0], p.y - r.at[1], p.z - r.at[2]) - r.r;
       if (d < r.wide * 1.6) p.mix(rim, 1 - edge(d, r.wide, r.wide * 0.7));
     }
-    if (!def.fur || !p.on.empty() || kind == SurfaceKind::flat) return;
-    // the pen: strokes that lie along the fur, dark ones and a few light ones; a photograph has finer ones and no black
-    const FurLook& f = *def.fur;
-    const bool real = kind == SurfaceKind::real;
-    const double soft = kind == SurfaceKind::painted ? 0.45 : real ? 0.5 : 1, small = real ? 0.4 : 1;
-    const double dark = strokes(p, f.len * small, f.gap * small, real ? 0.8 : f.much, 1), light = strokes(p, f.len * 0.8 * small, f.gap * 1.3 * small, real ? 0.6 : f.much * 0.6, 7);
-    // (over 0, and not only other than it: where a coat has no way of its own (`along` NaN) there is no stroke either)
-    if (light > 0) p.mix({1, 0.97, 0.9}, light * f.light * soft);
-    if (dark > 0) p.tone(1 - dark * f.dark * soft);
+    if (w < 1 && def.fur && p.on.empty() && kind != SurfaceKind::flat) pen(p, *def.fur, kind);
+    if (w > 0) barePaint(p, bare, w, under);
   };
 }
 

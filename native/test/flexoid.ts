@@ -39,6 +39,7 @@ import '../../src/animals';
 import { AnimalFigure, animalData, packAnimal, unpackAnimal } from '../../src/animals/figure';
 import { animalLevels } from '../../src/animals/game';
 import { animalPlaces, woundSize } from '../../src/animals/places';
+import { strippedAs } from '../../src/animals/stripped';
 import { type AnimalConfig, listSpecies } from '../../src/animals/types';
 import { reachOf } from '../../src/reach';
 import { resolveStyle, STYLE_NAMES, type StyleName, surfaceKind } from '../../src/style';
@@ -1125,12 +1126,14 @@ export interface AnimalOf {
   patterns: string[];
   colors: string[];
   clips: string[];
+  /** What `stripped: true` makes of it: 'skinned', 'plucked', or '' where it changes nothing. */
+  stripped: string;
 }
 export function animals(): AnimalOf[] {
   return listSpecies().map((s) => ({
     species: s.id, label: s.label, about: s.about, group: s.group, breeds: Object.keys(s.breeds),
     sliders: Object.entries(s.sliders).map(([name, x]) => ({ name, label: x.label, min: x.min, max: x.max, usual: x.def ?? 1 })), options: Object.entries(s.options ?? {}).map(([name, x]) => ({ name, label: x.label, values: x.values })),
-    patterns: s.patterns ?? [], colors: Object.keys(s.colors), clips: Object.keys(clipTable(s)),
+    patterns: s.patterns ?? [], colors: Object.keys(s.colors), clips: Object.keys(clipTable(s)), stripped: strippedAs(s) ?? '',
   }));
 }
 

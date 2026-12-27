@@ -189,6 +189,7 @@ const ROWS: Record<ClipName, Row[]> = {
   ThrowReady: [], ThrowHold: [], ThrowStrike: at(3, struck('Hit'), evade('Dodge')), ShootReady: [], ShootHold: [], ShootStrike: shot(5),
   CastReady: [], CastHold: [], CastRelease: shot(4), CastHighReady: [], CastHighHold: [], CastHighRelease: shot(4), CastStaffReady: [], CastStaffHold: [], CastStaffRelease: shot(4), CastBroken: [],
   ChargeLow: [], ChargeMid: [], ChargeFull: [], ChargeRelease: shot(4), CastGroundReady: [], CastGroundHold: [], CastGroundRelease: shot(6), WardReady: [], WardHold: [], WardEnd: [],
+  ChopReady: [], ChopEnd: [], MineReady: [], MineEnd: [], GatherReady: [], GatherEnd: [], SkinReady: [], Skin: [], SkinEnd: [],
   BannerShoulder: [], BannerSet: at(3, answer('Cheer', 0.6), answer('Salute', 0.8)), BannerTake: [], KneelArmedReady: [], KneelArmedHold: [], KneelArmedEnd: [],
   Fainted: [], FaintWalk: [], RiseWeak: [], WeakStand: [], WeakWalk: [], HurtStand: [], HurtWalk: [], HoldStiff: [], HoldSide: [], HungryIdle: [], CastFails: [], CastStaffFails: [],
   BandageArmReady: [], BandageArmHold: [], BandageArmEnd: [], BandageSideReady: [], BandageSideHold: [], BandageSideEnd: [], BandageThighReady: [], BandageThighHold: [], BandageThighEnd: [],

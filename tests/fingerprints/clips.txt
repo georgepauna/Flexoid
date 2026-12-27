@@ -1,4 +1,4 @@
-# clips: made by scripts/dev/fingerprints.ts of src b5a98645f023, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
+# clips: made by scripts/dev/fingerprints.ts of src 6c6d6be0f99b and changes not committed, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
 usual TPose tracks:b383a444c320 keys:e3a35de58356 times:37002d00fdd6 values:00ff88a2608e
 usual Idle tracks:b383a444c320 keys:dedb5f707e64 times:98eaffe3df66 values:38837b0c76a2
 usual Jump tracks:b383a444c320 keys:4482a7bc9359 times:d0559d51f819 values:b52929fa612f
@@ -513,6 +513,21 @@ usual StitchHold tracks:b383a444c320 keys:33e8605a3b9b times:c5f78e855d04 values
 usual TendStandHold tracks:b383a444c320 keys:6eab10dcf3b1 times:36d85e1a14f2 values:c4cc09acd6c0
 usual LieStill tracks:b383a444c320 keys:c5f51fc29ccd times:67fe95a694f1 values:f4ac90af6ef9
 usual HoldStill tracks:b383a444c320 keys:afaec03a5574 times:c6f92c85838b values:dae2b0462a8e
+usual BannerShoulder tracks:c9212fdb82b0 keys:f89b75baaed1 times:16e7d22ce65a values:567c478b01a8
+usual BannerSet tracks:071142e4562f keys:743e56193f98 times:a916290cf5ed values:e86bc673900c
+usual BannerTake tracks:071142e4562f keys:44296a352dd7 times:a4579c97e4e7 values:b704cfbc1c56
+usual KneelArmedReady tracks:c9212fdb82b0 keys:5fea843591c4 times:c170cd233c62 values:344ccdabee87
+usual KneelArmedHold tracks:c9212fdb82b0 keys:520953bc6f6e times:6a320ce0fc60 values:2a84c48b1574
+usual KneelArmedEnd tracks:c9212fdb82b0 keys:e9fed443bd06 times:282fe8e4780b values:c9b5b6c31ed0
+usual ChopReady tracks:c9212fdb82b0 keys:8e68a283a927 times:e8cb0eeec044 values:0f5ad087f0f4
+usual ChopEnd tracks:c9212fdb82b0 keys:eb1508584230 times:92877765fc9f values:5afe1c57a724
+usual MineReady tracks:c9212fdb82b0 keys:c28bc5200548 times:22662cbdaeac values:4221c60424c3
+usual MineEnd tracks:c9212fdb82b0 keys:0074fdc03a70 times:dfe3752360b3 values:18656477e7e6
+usual GatherReady tracks:b383a444c320 keys:0e2ce80b35ea times:019c0d6c263b values:63f639629a66
+usual GatherEnd tracks:b383a444c320 keys:267ea87913ab times:a902e5ddf318 values:ecd39339d89f
+usual SkinReady tracks:c9212fdb82b0 keys:b37965daa1b7 times:30404f96eae9 values:38ed47d918e8
+usual Skin tracks:c9212fdb82b0 keys:cf41d9f5b2d0 times:5d4022871c20 values:6f2fced8c979
+usual SkinEnd tracks:c9212fdb82b0 keys:e54beb6b8630 times:54ff6778bdcd values:9c89466a53dd
 usual DrawSword tracks:c9212fdb82b0 keys:5a14dbebc697 times:3f619d2f6e47 values:6d88d6676763
 usual DrawCut tracks:c9212fdb82b0 keys:8cd1f9b6c1ce times:661678ab978a values:12e7117d4bf8
 usual SheatheSword tracks:c9212fdb82b0 keys:e44bd7d94746 times:ab81f8738d11 values:f8d9d6c3f6ee
@@ -1210,6 +1225,21 @@ child StitchHold tracks:b383a444c320 keys:0e9010e1f725 times:6b9dfa7926ee values
 child TendStandHold tracks:b383a444c320 keys:dd62859aed58 times:34e3234b579f values:0ae9c03051a6
 child LieStill tracks:b383a444c320 keys:d53f80e5156a times:d1f4f3938d1a values:dbef799e5d1b
 child HoldStill tracks:b383a444c320 keys:12232fef5699 times:601a9abac205 values:d3aa1ff9db5a
+child BannerShoulder tracks:c9212fdb82b0 keys:211a1b795404 times:db9337a06ede values:7b0ae0a38579
+child BannerSet tracks:071142e4562f keys:d3c4e39a61a8 times:b827d9c83378 values:ea1a28654ba3
+child BannerTake tracks:071142e4562f keys:0fe04dc80ed2 times:f1b6021889f9 values:c109663576ec
+child KneelArmedReady tracks:c9212fdb82b0 keys:29c63e45608f times:2427f2ed365d values:734cc2003960
+child KneelArmedHold tracks:c9212fdb82b0 keys:f794ddf41ac6 times:ba572bc97382 values:c4a31a261d17
+child KneelArmedEnd tracks:c9212fdb82b0 keys:22d3cc1febfe times:423225022a97 values:9ad2801a18aa
+child ChopReady tracks:c9212fdb82b0 keys:0f4a2c20cfbc times:a07b967badf8 values:8c250b4be706
+child ChopEnd tracks:c9212fdb82b0 keys:15d9a78a4cc1 times:ec394716de0d values:0eb13cc8ebb4
+child MineReady tracks:c9212fdb82b0 keys:ec57f120f1ad times:7a6bb2426bec values:2241362646f4
+child MineEnd tracks:c9212fdb82b0 keys:f7626f4f9bc0 times:244621d1589e values:7f26f6b01608
+child GatherReady tracks:b383a444c320 keys:d4e6dac9ec51 times:547dd1adcf7d values:bc97705efa75
+child GatherEnd tracks:b383a444c320 keys:dac5206e6697 times:554796f754d8 values:af424a68d458
+child SkinReady tracks:c9212fdb82b0 keys:547b8cdc38cb times:7f94f26d9272 values:0643db97335a
+child Skin tracks:c9212fdb82b0 keys:39153c0332b5 times:7b9934814798 values:2d2278423dea
+child SkinEnd tracks:c9212fdb82b0 keys:40d6570770d6 times:6eecb0fdc7ff values:d6c11e71f3f5
 child DrawSword tracks:c9212fdb82b0 keys:d246e42a8727 times:3ce36691ab21 values:f7536a1c4e48
 child DrawCut tracks:c9212fdb82b0 keys:9e366f46bc73 times:009e8f6d9fc5 values:4afc6d39c980
 child SheatheSword tracks:c9212fdb82b0 keys:7edece3c6321 times:8bb586ff016b values:aacf7b5a6f64

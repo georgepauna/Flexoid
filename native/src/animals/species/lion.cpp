@@ -419,6 +419,7 @@ SpeciesDef lion() {
     .paint = paint,
     .fur = FurLook{.len = 0.045, .gap = 0.012, .much = 0.16, .dark = 0.32, .light = 0.16},
     .parts = parts,
+    .under = {.options = {{"mane", "none"}}},
     .channels = CAT_CHANNELS(),
     .fine = [](double, double y, double z, Kit& k) { return z > k.j("Head")[2] - 0.02 && y > k.j("Head")[1] - 0.12 ? 2.0 : 1.0; },
     .manner = {.neck = 2, .head = -4, .tail = -4, .tailRun = 30, .wag = 8, .wagRate = 0.4, .graze = 42},

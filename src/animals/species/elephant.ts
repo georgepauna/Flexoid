@@ -1057,6 +1057,7 @@ registerSpecies({
     if (p.on === 'hairLock') p.set(c.coat).mix(c.hair, edge(noise(p.x, p.y, p.z, 0.05, 3), 0.45, 0.1) * 0.6).mix(c.hairLight, 0.55 * edge(noise(p.x, p.y, p.z, 0.04, 9), 0.62, 0.06));
   },
 
+  under: { body: { hair: 0 } },
   parts(k) {
     const hs = headOf(k.traits), h = k.local('Head', hs), head = k.on('Head'), tusks = k.b('tusks'), t = 0.68 + 0.42 * k.b('bulk');
     k.eye({ at: h(0.0965, -0.008, 0.1285), r: 0.0175 * hs, dir: [1, 0.02, 0.62], iris: 0.74, pupil: 0.5, lid: 22, slant: -10 });

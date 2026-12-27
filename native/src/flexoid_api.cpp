@@ -1358,6 +1358,8 @@ Answer<std::vector<AnimalOf>> animals() {
       o.patterns = s->patterns;
       for (const auto& [name, color] : s->colors) o.colors.push_back(name);
       for (const auto& [name, clip] : fx::animals::clipTable(*s)) o.clips.push_back(name);
+      const fx::animals::Bare bare = fx::animals::strippedAs(*s);
+      o.stripped = bare == fx::animals::Bare::skinned ? "skinned" : bare == fx::animals::Bare::plucked ? "plucked" : "";
     }
     return all;
   });
@@ -1522,7 +1524,7 @@ template <> constexpr auto FIELDS<Props> = std::tuple(field("levels", &Props::le
 template <> constexpr auto FIELDS<Pose> = std::tuple(field("bones", &Pose::bones), field("face", &Pose::face), field("things", &Pose::things), field("props", &Pose::props), field("places", &Pose::places, true), field("grips", &Pose::grips), field("eye", &Pose::eye), field("hips", &Pose::hips), field("stands", &Pose::stands));
 template <> constexpr auto FIELDS<SliderOf> = std::tuple(field("name", &SliderOf::name), field("label", &SliderOf::label), field("min", &SliderOf::min), field("max", &SliderOf::max), field("usual", &SliderOf::usual));
 template <> constexpr auto FIELDS<ChoiceOf> = std::tuple(field("name", &ChoiceOf::name), field("label", &ChoiceOf::label), field("values", &ChoiceOf::values));
-template <> constexpr auto FIELDS<AnimalOf> = std::tuple(field("species", &AnimalOf::species), field("label", &AnimalOf::label), field("about", &AnimalOf::about), field("group", &AnimalOf::group), field("breeds", &AnimalOf::breeds), field("sliders", &AnimalOf::sliders), field("options", &AnimalOf::options), field("patterns", &AnimalOf::patterns), field("colors", &AnimalOf::colors), field("clips", &AnimalOf::clips));
+template <> constexpr auto FIELDS<AnimalOf> = std::tuple(field("species", &AnimalOf::species), field("label", &AnimalOf::label), field("about", &AnimalOf::about), field("group", &AnimalOf::group), field("breeds", &AnimalOf::breeds), field("sliders", &AnimalOf::sliders), field("options", &AnimalOf::options), field("patterns", &AnimalOf::patterns), field("colors", &AnimalOf::colors), field("clips", &AnimalOf::clips), field("stripped", &AnimalOf::stripped));
 template <> constexpr auto FIELDS<HitShape> = std::tuple(field("name", &HitShape::name), field("bone", &HitShape::bone), field("index", &HitShape::index), field("from", &HitShape::from), field("to", &HitShape::to), field("radius", &HitShape::radius));
 template <> constexpr auto FIELDS<GaitOf> = std::tuple(field("clip", &GaitOf::clip), field("speed", &GaitOf::speed), field("circle", &GaitOf::circle));
 template <> constexpr auto FIELDS<AnimalBody> = std::tuple(field("height", &AnimalBody::height), field("length", &AnimalBody::length), field("width", &AnimalBody::width), field("bar", &AnimalBody::bar), field("gaits", &AnimalBody::gaits), field("shapes", &AnimalBody::shapes));

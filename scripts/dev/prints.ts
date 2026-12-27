@@ -6,7 +6,8 @@ import '../../src/animals/wear';
 import '../../src/animals/wardrobe';
 import '../../src/animals/species';
 import { Animal } from '../../src/animals/Animal';
-import { type AnimalConfig, getSpecies, listSpecies, wearFor } from '../../src/animals/types';
+import { strippedAs } from '../../src/animals/stripped';
+import { type AnimalConfig, listSpecies, wearFor } from '../../src/animals/types';
 import type { FlexoidConfig } from '../../src/config';
 import { Flexoid } from '../../src/Flexoid';
 import type { GameArrays, GameData } from '../../src/game/data';
@@ -99,6 +100,6 @@ export const AREAS: Record<string, (want?: (name: string) => boolean) => (() => 
     return Flexoid.animations.map((name) => () => { const c = (f ??= new Flexoid(config, { faceResolution: 64 })).clipData([name])[0]; return [line(`${who} ${name}`, { tracks: c.tracks.join(), keys: c.keys, times: c.times, values: c.values })]; });
   }),
   props: () => PROP_IDS.map((id) => () => { const all = propPieces(id); return [`${id} ${all.map((p) => `${p.part ? `${p.part}/` : ''}${p.channel}:${hash(...geometry(p.geometry))}`).join(' ')}`]; }),
-  // the first breed of every kind: its flesh, its coat's picture, every mesh
-  animals: () => listSpecies().map(({ id }) => () => { const breed = Object.keys(getSpecies(id).breeds)[0]; return [beast(`${id} ${breed}`, { species: id, breed, detail: 0.4 })]; }),
+  // the first breed of every kind: its flesh, its coat's picture, every mesh; and that without its hide or its feathers
+  animals: () => listSpecies().flatMap((s) => { const breed = Object.keys(s.breeds)[0]; return [false, ...(strippedAs(s) ? [true] : [])].map((stripped) => () => [beast(`${s.id} ${breed}${stripped ? ' stripped' : ''}`, { species: s.id, breed, detail: 0.4, ...(stripped ? { stripped } : {}) })]); }),
 };

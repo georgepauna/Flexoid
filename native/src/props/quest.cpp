@@ -164,6 +164,32 @@ void bring_props_quest() {
   });
 
   reg({
+    .id = "throwflask",
+    .label = "Throwing flask",
+    .about = "A flask for throwing: a ball of thin glass 7 cm across under a short waxed neck, a cord round it, held round in the fingers as the `ball` is; what is in it is a mesh of its own (`throwflask_glow`). `Throw` (preferred).",
+    .kind = "weapon",
+    .filed = filed("medieval renaissance fantasy"),
+    .channels = {{"main", {.label = "Glass", .color = "#c4d8d0", .kind = "glass", .opacity = 0.45}}, {"glow", {.label = "What is in it", .color = "#7fae3a", .kind = "glass"}}, {"trim", {.label = "Wax & cord", .color = "#8a3b2a", .kind = "leather"}}},
+    .grip = "item",
+    .build = [](const PropDraw& d) {
+      const Mat4 at = xf({0.02, 0, 0.034});
+      const double R = 0.035;
+      const auto round = [](double r, double to, int n, const Line& more) {
+        Line out;
+        for (int i = 0; i <= n; i++) { const double a = lerp(-90, to, double(i) / n) * DEG; out.push_back({r * cos(a), r * sin(a)}); }
+        return joined({out, more});
+      };
+      lathe(d.m("main"), round(R, 66, 7, {{0.013, 0.037}, {0.0125, 0.05}, {0.017, 0.053}, {0.016, 0.057}, {0.009, 0.057}}), at, d.sk, {.cols = 12});
+      // (less in it the older it is)
+      const double top = d.worn >= 3 ? -30 : d.worn >= 2 ? 0 : 34;
+      lathe(d.m("glow"), round(R - 0.003, top, 6, {{0, (R - 0.003) * sin(top * DEG)}}), at, d.sk, {.cols = 10});
+      // the cork under its cap of wax that has run down, and the cord round the neck
+      lathe(d.m("trim"), {{0.0186, 0.046}, {0.0192, 0.056}, {0.0165, 0.065}, {0.008, 0.069}, {0, 0.07}}, at, d.sk, {.cols = 10, .warp = [](Vec3& q, double a) { if (q.y < 0.05) q.y -= 0.005 * (0.5 + 0.5 * sin(a * 3 + 1)); }});
+      if (d.worn < 3) for (double y : {0.0375, 0.041}) lathe(d.m("trim"), {{0.0135, y - 0.002}, {0.0156, y}, {0.0135, y + 0.002}}, at, d.sk, {.cols = 9});
+    },
+  });
+
+  reg({
     .id = "revolver",
     .label = "Revolver",
     .about = "A six-shot revolver with a wooden grip: the grip in the fist, the cylinder over the trigger and the barrel out ahead of the knuckles (+Z), its muzzle where the `pistol` has its own. `AimPistol`, `FirePistol` (preferred).",
@@ -246,6 +272,80 @@ void bring_props_quest() {
       grip(handle, d.m("metal"), d.sk, at, H, DROP, d.hand, 0.05);
     },
     .spots = [](const SpotsFor&) -> Spots { return {{"foot", {0, 0, 0.27}}, {"up", {0, 0, -1}}}; },
+  });
+
+  /** The healer's case: how thick, high and long it is, its boards, and how far its foot is from the fist. */
+  struct Case { double W = 0.12, H = 0.2, L = 0.28, t = 0.01, drop = 0.25; };
+  static constexpr Case CASE;
+  reg({
+    .id = "healercase",
+    .label = "Healer's case",
+    .about = "A healer's case of leather over boards, 28 cm long, a sprig on its face, hung from the fist by the handle on its top: it hangs to +Z, 25 cm from the fist to its foot. Its face falls open to the ground (part `face`) on rolls of bandage, four small bottles and tongs. `CarryHung` (preferred).",
+    .kind = "load",
+    .filed = filed("medieval renaissance steam fantasy"),
+    .channels = {{"main", {.label = "Leather", .color = "#7a4e2f", .kind = "leather"}}, {"trim", {.label = "Edges & straps", .color = "#4b2f20", .kind = "leather"}}, {"metal", {.label = "Clasps", .color = "#b9924a", .kind = "metal"}}, {"paint", {.label = "Sprig", .color = "#dfe3c8", .kind = "plastic"}}, {"inside", {.label = "Lining", .color = "#b7a27c", .kind = "cloth"}}, {"linen", {.label = "Bandages", .color = "#efe6d0", .kind = "cloth"}}, {"bottle", {.label = "Bottles", .color = "#4f7f78", .kind = "glass"}}, {"cork", {.label = "Corks", .color = "#b08a56", .kind = "plastic"}}, {"handle", {.label = "Grip", .color = "#4b2f20", .kind = "leather"}}},
+    .grip = "handle",
+    .thick = 0.025,
+    .hangs = true,
+    .build = [](const PropDraw& d) {
+      const auto [W, H, L, t, drop] = CASE;
+      const Mat4 at = hung(drop);
+      const auto put = [&](const V3& p, const V3& r = {0, 0, 0}, const V3& s = {1, 1, 1}) { return at * xf(p, r, s); };
+      const double deep = W / 2 - t;
+      // the boards: back, foot, top and both ends, lined, with a shelf across
+      box(d.m("main"), put({t / 2 - W / 2, H / 2, 0}), {t, H, L}, d.sk);
+      box(d.m("main"), put({0, t / 2, 0}), {W, t, L}, d.sk);
+      box(d.m("main"), put({0, H - 0.02, 0}), {W, 0.04, L}, d.sk);
+      for (int s : {-1, 1}) box(d.m("main"), put({0, H / 2, s * (L / 2 - t / 2)}), {W, H, t}, d.sk);
+      box(d.m("inside"), put({0.001 - deep, H / 2 - 0.012, 0}), {0.002, H - 0.05, L - 2 * t}, d.sk);
+      box(d.m("inside"), put({-0.004, 0.094, 0}), {W - 2 * t, 0.006, L - 2 * t}, d.sk);
+      // its edges, and two straps over the top and down the back
+      for (int s : {-1, 1}) {
+        for (double y : {0.004, H - 0.004}) box(d.m("trim"), put({0, y, s * (L / 2 - 0.004)}), {W + 0.005, 0.013, 0.013}, d.sk);
+        box(d.m("trim"), put({-W / 2 - 0.0015, H / 2, s * 0.08}), {0.004, H + 0.004, 0.024}, d.sk);
+        box(d.m("trim"), put({0, H + 0.001, s * 0.08}), {W + 0.007, 0.004, 0.024}, d.sk);
+        box(d.m("trim"), put({W / 2 + 0.0015, H - 0.02, s * 0.08}), {0.004, 0.042, 0.024}, d.sk);
+        box(d.m("metal"), put({W / 2 + 0.005, H - 0.036, s * 0.08}), {0.006, 0.016, 0.03}, d.sk);
+      }
+      // on the shelf rolls of bandage, under it the bottles; an old case has given some away
+      const auto roll = [&](double y, double z, double r, double l) {
+        cyl(d.m("linen"), put({0.004, y, z}, {90 * DEG, 0, 0}), r, r, l, d.sk, 10);
+        cyl(d.m("inside"), put({0.004, y, z}, {90 * DEG, 0, 0}), r * 0.4, r * 0.4, l + 0.002, d.sk, 6);
+      };
+      roll(0.116, -0.086, 0.019, 0.06), roll(0.117, 0.078, 0.02, 0.066);
+      if (d.worn < 2) roll(0.114, -0.006, 0.017, 0.056);
+      struct Bottle { double z, h, r; };
+      int i = 0;
+      for (const auto& [z, h, r] : {Bottle{-0.093, 0.05, 0.019}, Bottle{-0.031, 0.042, 0.022}, Bottle{0.031, 0.054, 0.018}, Bottle{0.093, 0.045, 0.021}}) {
+        if (d.worn >= 3 && i++ % 2) continue;
+        lathe(d.m("bottle"), {{0, 0}, {r, 0.001}, {r, h - 0.012}, {0.009, h}, {0.0085, h + 0.01}, {0.011, h + 0.012}, {0, h + 0.012}}, put({0.008, t, z}), d.sk, {.cols = 8});
+        cyl(d.m("cork"), put({0.008, t + h + 0.016, z}), 0.008, 0.007, 0.01, d.sk, 6);
+      }
+      // the face: a board on two hinges at its foot, the sprig outside, inside the tongs in their loops and one roll more
+      const auto f = d.part("face");
+      const double face = H - 0.044, mid = 0.004 + face / 2, x = W / 2 + 0.004;
+      box(f("main"), put({x - 0.005, mid, 0}), {0.011, face, L - 0.004}, d.sk);
+      for (int s : {-1, 1}) {
+        box(f("trim"), put({x + 0.0015, mid, s * 0.08}), {0.004, face - 0.006, 0.024}, d.sk);
+        box(f("trim"), put({x + 0.001, face - 0.004, s * (L / 2 - 0.01)}), {0.005, 0.02, 0.02}, d.sk);
+        box(f("metal"), put({x + 0.002, 0.012, s * 0.045}), {0.005, 0.02, 0.016}, d.sk);
+      }
+      sweep(f("paint"), through(at, {Vec3(x + 0.002, 0.03, 0), Vec3(x + 0.002, 0.07, 0.004), Vec3(x + 0.002, 0.105, -0.002), Vec3(x + 0.002, 0.13, 0)}), 0.0026, d.sk, {.cols = 4, .caps = true});
+      for (double y : {0.062, 0.09, 0.117}) for (int s : {-1, 1}) if (d.worn < 3 || y != 0.09) ball(f("paint"), put({x + 0.0015, y + 0.008, s * 0.017}, {s * -35 * DEG, 0, 0}, {0.002, 0.0062, 0.017}), d.sk, {.rows = 4, .cols = 8});
+      ball(f("paint"), put({x + 0.0015, 0.138, 0}, {0, 0, 0}, {0.002, 0.014, 0.006}), d.sk, {.rows = 4, .cols = 8});
+      box(f("inside"), put({x - 0.0112, mid, 0}), {0.002, face - 0.016, L - 0.03}, d.sk);
+      for (double z : {-0.09, -0.03}) box(f("trim"), put({x - 0.015, 0.09, z}), {0.008, 0.02, 0.005}, d.sk);
+      for (int s : {-1, 1}) {
+        List<Vec3> way;
+        for (const auto& [z, y] : Line{{-0.112, 0}, {-0.06, 0.007}, {-0.01, 0.003}, {0.018, 0.0008}}) way.push_back(Vec3(x - 0.0145, 0.09 + s * y, z).applyMatrix4(at));
+        sweep(f("metal"), way, 0.0018, d.sk, {.cols = 4, .caps = true});
+      }
+      if (d.worn < 3) cyl(f("linen"), put({x - 0.021, 0.066, 0.078}, {90 * DEG, 0, 0}), 0.0105, 0.0105, 0.05, d.sk, 8);
+      Sink& handle = d.m("handle");
+      grip(handle, d.m("metal"), d.sk, at, H, drop, d.hand, 0.05);
+    },
+    .moves = {{"face", {.about = "the face of the case: shut, or fallen open to the ground", .at = {CASE.W / 2 + 0.004, 0, CASE.drop - 0.004}, .turn = V3{0, -90, 0}}}},
+    .spots = [](const SpotsFor&) -> Spots { return {{"foot", {0, 0, CASE.drop}}, {"up", {0, 0, -1}}}; },
   });
 
   reg({
