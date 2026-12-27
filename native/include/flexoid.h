@@ -338,12 +338,29 @@ struct Blow {
   /** Which way it goes, degrees to the left: 0 ahead, 180 at whoever is behind (an animal's `KickStrike`). */
   double to = 0;
 };
-/** The other one of an act of two: the clip they play, begun in the same frame, and where they stand, seen from the one whose clip this is: metres to the left of it and ahead of it (for two of 1.75 m), turned so many degrees to the left of the way it faces. Played the other way round, both of them, `left` and `yaw` are to the right. */
+/** The other one of an act of two: the clip they play, when they begin it, and where they stand, seen from the one whose clip this is: metres to the left of it and ahead of it (for two of 1.75 m), turned so many degrees to the left of the way it faces. Played the other way round, both of them, `left` and `yaw` are to the right. */
 struct ClipOther {
   std::string clip;
   double left = 0;
   double ahead = 0;
   double yaw = 0;
+  /** Seconds from the beginning of this clip to that of theirs; under 0 they begin first. */
+  double after = 0;
+};
+/** What somebody else can do about a clip, who faces the one that plays it. */
+struct ClipAnswer {
+  std::string clip;
+  /** "struck": the blow lands. "guard": it is kept off with the arms. "evade": it meets nothing. "answer": a reply. */
+  std::string as;
+  /** Where a blow lands on them: "Head", "Chest" or "Hips"; else empty. */
+  std::string at;
+  /** How far ahead they stand, metres for two of 1.75 m, and how far once they have answered: nearer, where they walk up as they do. */
+  double ahead = 0;
+  double comes = 0;
+  /** Seconds from the beginning of this clip to that of theirs; under 0 they begin first. */
+  double after = 0;
+  /** Where on this one they lay the hand that reaches: "shoulder", "back"; else empty. */
+  std::string touch;
 };
 /** A clip of the library's: what it is called, how long it is, what happens in it when, what goes before and after it, and how the figure is to be moved while it plays. */
 struct ClipOf {
@@ -386,6 +403,8 @@ struct ClipOf {
   Blow blow;
   /** For one half of an act of two: whom it is done with, one entry for each clip the other may have. */
   std::vector<ClipOther> with;
+  /** What others can do about it: the blow taken, kept off or got away from, the wave waved back. Empty where it is nobody else's business. */
+  std::vector<ClipAnswer> answers;
   /** What of the body `Figure::gesture` takes of it by itself ("L", "R", "both", "head", "upper"), for a clip that reads well over a gait; empty for one that is meant for the whole body. */
   std::string gesture;
   /** What of the body `Figure::aim` turns while it plays: "barrel", the trunk with the gun or the crossbow in both hands; "trunk", the trunk with both hands on one thing; "L", "R", "both", an arm or both; empty for one that sends nothing off and strikes nothing with a hand. */
@@ -769,7 +788,9 @@ class Figure {
   /**
    * The one it is with, in a clip for two (`ClipOf::with` says which clips those are, and where the other stands): its hands go where that
    * one's body really is, however tall and broad either is. Both have to be told by `place` where they stand, and the other
-   * is updated first. Asked for once: it holds until `withOff`, and does nothing while the two are in no such clips.
+   * is updated first. Asked for once: it holds until `withOff`, and does nothing while the two are in no such clips. It is said by the
+   * one whose hands go to the other: who helps, holds or binds, and in a `Give` and `Take` the one who takes. Where both do the same
+   * (`Handshake`, `HighFive`) one of the two says it, and both hands go halfway.
    *
    *     helper.with(fallen);
    *     // each frame
@@ -780,9 +801,11 @@ class Figure {
   Answer<bool> withOff() const;
   /**
    * Lay a hand ("L" or "R") on somebody else, whatever either of them does: on "hand" (hand in hand), "forearm", "upperArm", "shoulder",
-   * "chest", "belly", "back", "head", "cheek", "thigh" or "shin", on their left or on their right. `weight` is how much of the way
+   * "chest", "belly", "back", "head", "forehead", "cheek", "thigh" or "shin", on their left or on their right. It lies there with
+   * its palm, the fingers round what is under them; a hand that is taken is turned to it, palm to palm. `weight` is how much of the way
    * it goes, 0 to 1, which is how it is eased in and out. Both are told by `place` where they stand, and the other is updated first.
-   * A hand on a hand that does not get there is met by it, as a child holds up its own: by `meet` metres at most (0: it lies still).
+   * A hand on a hand that does not get there is met by it, as a child holds up its own: by `meet` metres at most (0: it lies still, and is
+   * taken from the side that faces the one who takes it: how a hand is held at a bed).
    * So the other's `pose` is taken after this one's `update` as well.
    */
   Answer<bool> touch(const std::string& hand, const Figure& other, const std::string& where, const std::string& side = "L", double weight = 1, double meet = 0.35) const;
@@ -1159,6 +1182,7 @@ std::string json(const Chance& o);
 std::string json(const Moment& o);
 std::string json(const ClipHand& o);
 std::string json(const ClipOther& o);
+std::string json(const ClipAnswer& o);
 std::string json(const Blow& o);
 std::string json(const ClipOf& o);
 std::string json(const Struck& o);
@@ -1205,6 +1229,7 @@ bool read(const std::string& text, Chance& o);
 bool read(const std::string& text, Moment& o);
 bool read(const std::string& text, ClipHand& o);
 bool read(const std::string& text, ClipOther& o);
+bool read(const std::string& text, ClipAnswer& o);
 bool read(const std::string& text, Blow& o);
 bool read(const std::string& text, ClipOf& o);
 bool read(const std::string& text, Struck& o);

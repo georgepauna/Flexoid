@@ -531,7 +531,8 @@ Answer<std::vector<ClipOf>> clips() {
         const auto lands = std::find_if(c.marks.begin(), c.marks.end(), [](const auto& m) { return m.kind == "strike" || m.kind == "launch"; });
         o.blow = {.by = c.blow->by, .bone = lands == c.marks.end() ? std::string() : std::string(fx::boneName(lands->bone)), .at = lands == c.marks.end() ? 0 : lands->t, .free = c.blow->free, .reach = c.blow->reach, .arc = c.blow->arc};
       }
-      for (const fx::anim::ClipOther& w : c.with) o.with.push_back({w.clip, w.left, w.ahead, w.yaw});
+      for (const fx::anim::Partner& w : fx::anim::partners(name)) o.with.push_back({w.clip, w.left, w.ahead, w.yaw, w.after});
+      for (const fx::anim::Response& r : fx::anim::RESPONSES().at(name)) if (r.as != "join") o.answers.push_back({.clip = r.clip, .as = r.as, .at = r.at ? std::string(fx::boneName(*r.at)) : std::string(), .ahead = r.apart, .comes = r.comes.value_or(r.apart), .after = r.after, .touch = r.touch});
       for (const fx::Hand h : {fx::Hand::L, fx::Hand::R}) if (const auto& use = c.hands[h]) o.hands.push_back({h == fx::Hand::L ? "L" : "R", use->prop, use->also});
     }
     return all;
@@ -608,11 +609,11 @@ struct Figure::Inside {
   /** How it leans over whatever plays, degrees, from the first time that is said. */
   struct Bent { double back, aside, turn, lean; };
   std::optional<Bent> bent;
-  /** Its hands on others: whom it is with in a clip for two, and on whom each hand was laid. They may be gone before it is. */
+  /** Its hands on others: whom it is with in a clip for two, and everybody those hands go by. They may be gone before it is. */
   std::unique_ptr<fx::world::Toucher> hands;
   std::weak_ptr<Inside> beside;
-  struct Laid { std::weak_ptr<Inside> on; bool there = false; };
-  fx::anim::PerHand<Laid> laid;
+  struct Known { std::weak_ptr<Inside> in; const fx::Flexoid* who; };
+  std::vector<Known> known;
   /** Where it is in the game's world, and turned how far; and whether its eyes were sent somewhere of their own. */
   fx::Vec3 at;
   double yaw = 0;
@@ -752,27 +753,36 @@ struct Figure::Inside {
     for (const fx::Hand h : {fx::Hand::L, fx::Hand::R}) if (sent[h]) fx::anim::reachTo(*who, h, sent[h]->at, sent[h]->weight, {.wrist = true}), any = true;
     if (any) who->turnShoulders();
   }
-  /** Of a hand whose other one is no more, nothing of that one is touched again. */
+  /** Of somebody who is no more nothing is touched again, and whoever the hands no longer go by is forgotten. */
   void gone() {
-    for (const fx::Hand h : {fx::Hand::L, fx::Hand::R}) if (laid[h].there && laid[h].on.expired()) hands->gone(h), laid[h] = {};
+    std::erase_if(known, [&](const Known& k) {
+      if (k.in.expired()) return hands->gone(k.who), true;
+      return !hands->minds(k.who) && k.in.lock() != beside.lock();
+    });
+  }
+  /** Its hands go by somebody from now on. */
+  void knows(const std::shared_ptr<Inside>& them) {
+    if (!hands) hands = std::make_unique<fx::world::Toucher>(*who);
+    gone();
+    if (std::none_of(known.begin(), known.end(), [&](const Known& k) { return k.who == them->who.get(); })) known.push_back({them, them->who.get()});
   }
   /** The hands on whoever they are on, each body where it stands in the world for as long as this takes. */
   void touch() {
     gone();
     const std::shared_ptr<Inside> with = beside.lock();
-    fx::anim::PerHand<std::shared_ptr<Inside>> on{laid[fx::Hand::L].on.lock(), laid[fx::Hand::R].on.lock()};
+    std::vector<std::shared_ptr<Inside>> all;
+    for (const Known& k : known) all.push_back(k.in.lock());
     hands->other = with ? with->who.get() : nullptr;
     hands->back = bent ? bent->back : 0, hands->aside = bent ? bent->aside : 0;
     const auto stand = [](const Inside* f, bool out) {
-      if (!f) return;
       fx::Object3D& root = *f->who->object;
       root.position = out ? f->at : fx::Vec3();
       if (out) root.quaternion.setFromAxisAngle({0, 1, 0}, f->yaw * fx::PI / 180);
       else root.quaternion.identity();
     };
-    const Inside* all[] = {this, with.get(), on[fx::Hand::L].get(), on[fx::Hand::R].get()};
     for (const bool out : {true, false}) {
-      for (const Inside* f : all) stand(f, out);
+      stand(this, out);
+      for (const auto& f : all) stand(f.get(), out);
       if (out) hands->update();
     }
   }
@@ -782,7 +792,7 @@ struct Figure::Inside {
     if (aim) aim->release();
     if (eye) eye->release();
     if (std::exchange(bent, {})) fx::world::leanTrunk(*who, who->object, 0), fx::world::turnChest(*who, who->object, 0);
-    if (hands) gone(), hands->back = hands->aside = 0, hands->release(), hands.reset(), beside.reset(), laid = {};
+    if (hands) gone(), hands->back = hands->aside = 0, hands->release(), hands.reset(), beside.reset(), known.clear();
     for (const fx::Hand h : {fx::Hand::L, fx::Hand::R}) if (std::exchange(sent[h], {})) fx::anim::reachEnd(*who, h);
     who->turnShoulders();
   }
@@ -1063,7 +1073,7 @@ Answer<bool> Figure::with(const Figure& other) const {
   return asked([&] {
     Inside& me = inside();
     if (&other.inside() == &me) throw Refused("a figure is with somebody else, not with itself");
-    if (!me.hands) me.hands = std::make_unique<fx::world::Toucher>(*me.who);
+    me.knows(other.in);
     me.beside = other.in;
   });
 }
@@ -1079,10 +1089,8 @@ Answer<bool> Figure::touch(const std::string& hand, const Figure& other, const s
     if (!(meet >= 0)) throw Refused("a hand comes 0 metres or more to meet another");
     const fx::Hand h = handOf(hand);
     const fx::world::BodySpot spot = fx::world::spotOf(where, handOf(side), them.who->rig);
-    if (!me.hands) me.hands = std::make_unique<fx::world::Toucher>(*me.who);
-    me.gone();
+    me.knows(other.in);
     me.hands->hold(h, spot, weight, them.who.get(), meet);
-    me.laid[h] = {other.in, true};
   });
 }
 Answer<bool> Figure::touchOff(const std::string& hand) const {
@@ -1575,8 +1583,9 @@ template <> constexpr auto FIELDS<PropOf> = std::tuple(field("id", &PropOf::id),
 template <> constexpr auto FIELDS<Coloured> = std::tuple(field("channel", &Coloured::channel), field("color", &Coloured::color));
 template <> constexpr auto FIELDS<Prop> = std::tuple(field("id", &Prop::id), field("key", &Prop::key, true), field("colors", &Prop::colors, true), field("condition", &Prop::condition, true), field("hand", &Prop::hand), field("body", &Prop::body), field("whole", &Prop::whole));
 template <> constexpr auto FIELDS<Blow> = std::tuple(field("by", &Blow::by), field("bone", &Blow::bone), field("weight", &Blow::weight), field("at", &Blow::at), field("free", &Blow::free), field("reach", &Blow::reach), field("arc", &Blow::arc), field("to", &Blow::to));
-template <> constexpr auto FIELDS<ClipOther> = std::tuple(field("clip", &ClipOther::clip), field("left", &ClipOther::left), field("ahead", &ClipOther::ahead), field("yaw", &ClipOther::yaw));
-template <> constexpr auto FIELDS<ClipOf> = std::tuple(field("name", &ClipOf::name), field("group", &ClipOf::group), field("label", &ClipOf::label), field("seconds", &ClipOf::seconds), field("loop", &ClipOf::loop), field("speed", &ClipOf::speed), field("heading", &ClipOf::heading), field("travels", &ClipOf::travels), field("turn", &ClipOf::turn), field("marks", &ClipOf::marks), field("from", &ClipOf::from), field("into", &ClipOf::into), field("holds", &ClipOf::holds), field("ends", &ClipOf::ends), field("loopFrom", &ClipOf::loopFrom), field("loopTo", &ClipOf::loopTo), field("heights", &ClipOf::heights), field("aheads", &ClipOf::aheads), field("blow", &ClipOf::blow), field("with", &ClipOf::with), field("gesture", &ClipOf::gesture), field("aims", &ClipOf::aims), field("hands", &ClipOf::hands), field("props", &ClipOf::props));
+template <> constexpr auto FIELDS<ClipOther> = std::tuple(field("clip", &ClipOther::clip), field("left", &ClipOther::left), field("ahead", &ClipOther::ahead), field("yaw", &ClipOther::yaw), field("after", &ClipOther::after));
+template <> constexpr auto FIELDS<ClipAnswer> = std::tuple(field("clip", &ClipAnswer::clip), field("as", &ClipAnswer::as), field("at", &ClipAnswer::at), field("ahead", &ClipAnswer::ahead), field("comes", &ClipAnswer::comes), field("after", &ClipAnswer::after), field("touch", &ClipAnswer::touch));
+template <> constexpr auto FIELDS<ClipOf> = std::tuple(field("name", &ClipOf::name), field("group", &ClipOf::group), field("label", &ClipOf::label), field("seconds", &ClipOf::seconds), field("loop", &ClipOf::loop), field("speed", &ClipOf::speed), field("heading", &ClipOf::heading), field("travels", &ClipOf::travels), field("turn", &ClipOf::turn), field("marks", &ClipOf::marks), field("from", &ClipOf::from), field("into", &ClipOf::into), field("holds", &ClipOf::holds), field("ends", &ClipOf::ends), field("loopFrom", &ClipOf::loopFrom), field("loopTo", &ClipOf::loopTo), field("heights", &ClipOf::heights), field("aheads", &ClipOf::aheads), field("blow", &ClipOf::blow), field("with", &ClipOf::with), field("answers", &ClipOf::answers), field("gesture", &ClipOf::gesture), field("aims", &ClipOf::aims), field("hands", &ClipOf::hands), field("props", &ClipOf::props));
 template <> constexpr auto FIELDS<Struck> = std::tuple(field("clip", &Struck::clip), field("mirror", &Struck::mirror), field("over", &Struck::over), field("side", &Struck::side));
 template <> constexpr auto FIELDS<Impact> = std::tuple(field("bone", &Impact::bone), field("dir", &Impact::dir), field("speed", &Impact::speed), field("mass", &Impact::mass));
 template <> constexpr auto FIELDS<Body> = std::tuple(field("who", &Body::who), field("at", &Body::at), field("going", &Body::going), field("yaw", &Body::yaw), field("radius", &Body::radius), field("height", &Body::height), field("mass", &Body::mass), field("planted", &Body::planted), field("away", &Body::away));
@@ -1682,6 +1691,7 @@ std::string json(const Chance& o) { return fx::stringify(o); }
 std::string json(const Moment& o) { return fx::stringify(o); }
 std::string json(const ClipHand& o) { return fx::stringify(o); }
 std::string json(const ClipOther& o) { return fx::stringify(o); }
+std::string json(const ClipAnswer& o) { return fx::stringify(o); }
 std::string json(const Blow& o) { return fx::stringify(o); }
 std::string json(const ClipOf& o) { return fx::stringify(o); }
 std::string json(const Struck& o) { return fx::stringify(o); }
@@ -1726,6 +1736,7 @@ bool read(const std::string& text, Chance& o) { return readAs(text, o); }
 bool read(const std::string& text, Moment& o) { return readAs(text, o); }
 bool read(const std::string& text, ClipHand& o) { return readAs(text, o); }
 bool read(const std::string& text, ClipOther& o) { return readAs(text, o); }
+bool read(const std::string& text, ClipAnswer& o) { return readAs(text, o); }
 bool read(const std::string& text, Blow& o) { return readAs(text, o); }
 bool read(const std::string& text, ClipOf& o) { return readAs(text, o); }
 bool read(const std::string& text, Struck& o) { return readAs(text, o); }

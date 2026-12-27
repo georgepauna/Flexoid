@@ -50,7 +50,7 @@ struct GripFrame { Vec3 position; Quat quaternion; };
 GripFrame gripFrame(const Rig& rig, Hand hand);
 
 /** The finger rotations of a hand closed that far (0 flat, 1 a fist), as [x, y, z, w] per finger bone. */
-FingerTurns closedHand(const Rig& rig, Hand hand, double curl = GRIP_CURL);
+FingerTurns closedHand(const Rig& rig, Hand hand, double curl = GRIP_CURL, double thumb = GRIP_THUMB);
 
 /** The fingers on a small thing, a coin, a key, a folded note: thumb and forefinger together, the rest curled out of the way. */
 inline constexpr struct { double curl = 0.72, index = 0.5, thumb = 0.62; } PINCH;

@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { BearingName, BoneName, CarryId, Cast, CLIP_INFO, ClipProp, cordsOf, HandledKind, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, Hologram, HologramOptions, PaintHold, PaintHoldOptions, handPads, HandShape, type Hurt, type Patch, PRESETS, InkRenderer, Ragdoll, recolor, Cloth, Locomotion, Planter, PropId, SLEEVED , woundsOf, Workplace } from '../src';
 import { flame, stage, StageName } from './stage';
 import { forest } from './forest';
-import { Pointer, reachTo, Watcher, REVIVE, Toucher, Aimer, blow, FirstPerson, makeProp, PROP_IDS, propPart, propSpots, PropPack, propPackData, styleScene } from '../src';
+import { Pointer, reachTo, Watcher, REVIVE, spotOf, Toucher, type BodySpotName, Aimer, blow, FirstPerson, makeProp, PROP_IDS, propPart, propSpots, PropPack, propPackData, styleScene } from '../src';
 import { clutter, furniture, KINDS, PROPS, SETS } from './props';
 
 /** The palm of a hand turned up and its fingers half open, wherever the clip has brought the arm. */
@@ -82,8 +82,8 @@ interface Cell {
   work?: Workplace;
   /** A second figure facing this one from `apart` metres ahead, as `RESPONSES` stands the two: in its own clip at the cell's `time` (or its own), with the clip's things, told `work` if its clip is done at a place. */
   with?: { config?: FlexoidConfig | string; anim: ClipName; apart: number; yaw?: number; time?: number; work?: Workplace };
-  /** The other of a clip for two, where the cell's clip says that one stands (`ClipInfo.with`), in its own clip at the cell's `time`, with that clip's things; `touch`: the hands of each on the body of the other (`Toucher`). */
-  beside?: { config?: FlexoidConfig | string; anim: ClipName; touch?: boolean };
+  /** The other of a clip for two, where the cell's clip says that one stands (`ClipInfo.with`), in its own clip at the cell's `time`, with that clip's things; `touch`: the hands of each on the body of the other (`Toucher`). `at`: it stands there instead (to the left, ahead, turned to the left), `time`: so far into its clip; `lay`: hands laid on a spot, the first one's or (`by: 'them'`) the other's. */
+  beside?: { config?: FlexoidConfig | string; anim: ClipName; touch?: boolean; at?: [left: number, ahead: number, yaw: number]; high?: number; time?: number; lay?: { by?: 'them'; hand: 'L' | 'R'; on: BodySpotName; side?: 'L' | 'R'; weight?: number; meet?: number }[] };
   /**
    * The moving face, held still: `mouth` and `eyes` 0..1, an expression by name (`as`, and how much of it), where the
    * eyes look (`look`, each -1..1: to the character's left, up), single shapes by hand (`shapes`), the face the
@@ -407,12 +407,17 @@ for (const [i, cell] of spec.cells.entries()) {
   }
   if (cell.beside) {
     const o = new Flexoid(typeof cell.beside.config === 'string' ? PRESETS[cell.beside.config] : (cell.beside.config ?? {}), cell.game ? { game: cell.game } : {});
-    const by = CLIP_INFO[cell.anim ?? 'Idle'].with?.find((w) => w.clip === cell.beside!.anim) ?? REVIVE;
-    o.object.position.set(by.left, 0, by.ahead);
+    const [left, ahead, yaw] = cell.beside.at ?? [], by = cell.beside.at ? { left: left!, ahead: ahead!, yaw: yaw! } : (CLIP_INFO[cell.anim ?? 'Idle'].with?.find((w) => w.clip === cell.beside!.anim) ?? REVIVE);
+    o.object.position.set(by.left, cell.beside.high ?? 0, by.ahead);
     o.object.rotation.y = (by.yaw * Math.PI) / 180;
     o.play(cell.beside.anim, { fade: 0 });
-    o.update(cell.time ?? 0);
+    o.update(cell.beside.time ?? cell.time ?? 0);
     if (cell.beside.touch) new Toucher(f, o).update(), new Toucher(o, f).update();
+    if (cell.beside.lay) {
+      const mine = new Toucher(f, o), theirs = new Toucher(o, f);
+      for (const l of cell.beside.lay) (l.by ? theirs : mine).hold(l.hand, spotOf(l.on, l.side ?? 'L', (l.by ? f : o).rig), l.weight ?? 1, undefined, l.meet);
+      mine.update(), theirs.update();
+    }
     for (const p of o.propsFor(cell.beside.anim)) o.propAt(p, cell.time ?? 0);
     scene.add(o.object);
   }

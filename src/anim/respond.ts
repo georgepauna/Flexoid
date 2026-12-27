@@ -249,6 +249,20 @@ const ROWS: Record<ClipName, Row[]> = {
 /** For every clip, what it can bring about in a second flexoid; an empty list where it takes nobody else. */
 export const RESPONSES = Object.fromEntries((Object.keys(ROWS) as ClipName[]).map((name) => [name, ROWS[name].map((row) => row(name))])) as Record<ClipName, Response[]>;
 
+/** The other one of an act of two, seen from the one who plays the clip: what they play, where they stand (metres of two of 1.75 m to the left and ahead, and turned so many degrees to the left of the way the one faces), and how many seconds after the one they begin; under 0 they begin first. */
+export interface Partner { clip: ClipName; left: number; ahead: number; yaw: number; after: number }
+/** Whom a clip is done with, one for each clip the other may play: both halves of an act say it, and it is the same act from either. Empty for a clip that is done alone, whatever others answer to it (`RESPONSES`). */
+export function partners(name: ClipName): Partner[] {
+  const join = (one: ClipName, two: ClipName) => RESPONSES[one].find((r) => r.as === 'join' && r.clip === two);
+  const from = (clip: ClipName): number => join(name, clip)?.after ?? 0 - (join(clip, name)?.after ?? 0);
+  const all: Partner[] = (CLIP_INFO[name].with ?? []).map(({ clip, left, ahead, yaw }) => ({ clip: clip as ClipName, left, ahead, yaw, after: from(clip as ClipName) }));
+  for (const clip of Object.keys(CLIP_INFO) as ClipName[]) {
+    const r = join(name, clip) ?? join(clip, name);
+    if (r && !all.some((p) => p.clip === clip)) all.push({ clip, left: 0, ahead: r.apart, yaw: 180, after: from(clip) });
+  }
+  return all;
+}
+
 /** How hard a blow lands: taken over whatever plays, sent off balance, sent down, and dead. */
 export type Struck = 'light' | 'heavy' | 'down' | 'dead';
 /** What a body does about a blow by the side it comes from: from in front, from behind, and on its right (mirrored: on its left). */

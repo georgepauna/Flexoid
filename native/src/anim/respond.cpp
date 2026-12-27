@@ -423,6 +423,27 @@ const Named<List<Response>>& RESPONSES() {
   return all;
 }
 
+List<Partner> partners(const ClipName& name) {
+  const auto join = [](const ClipName& one, const ClipName& two) -> const Response* {
+    const List<Response>& all = RESPONSES().at(one);
+    const auto r = std::find_if(all.begin(), all.end(), [&](const Response& o) { return o.as == "join" && o.clip == two; });
+    return r == all.end() ? nullptr : &*r;
+  };
+  const auto from = [&](const ClipName& clip) {
+    if (const Response* r = join(name, clip)) return r->after;
+    const Response* back = join(clip, name);
+    return 0 - (back ? back->after : 0);
+  };
+  List<Partner> all;
+  for (const ClipOther& w : CLIP_INFO().at(name).with) all.push_back({w.clip, w.left, w.ahead, w.yaw, from(w.clip)});
+  for (const ClipName& clip : CLIP_NAMES()) {
+    const Response* r = join(name, clip);
+    if (!r) r = join(clip, name);
+    if (r && std::none_of(all.begin(), all.end(), [&](const Partner& p) { return p.clip == clip; })) all.push_back({clip, 0, r->apart, 180, from(clip)});
+  }
+  return all;
+}
+
 const List<ClipName>& LEADS() {
   static const List<ClipName> all = [] {
     List<ClipName> names;

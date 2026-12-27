@@ -17,6 +17,8 @@ struct BodySpot {
   double t = 0.5, round = 0;
   /** How far off the skin, metres of a body of 1.75 m: as thick as what lies there, a hand or cloth. */
   double off = 0;
+  /** How much the fingers of a hand laid there keep from going along the tube, 0 to 1. Left out: 0.85 on a limb, which a hand goes round, and 0 elsewhere. */
+  Opt<double> across = {};
 };
 /** The spots that have a name, those of a limb for the left one: `spotOf`. */
 const Named<BodySpot>& BODY_SPOTS();
@@ -25,17 +27,21 @@ const Named<BodySpot>& BODY_SPOTS();
 BodySpot mirrorSpot(const BodySpot& spot, const Rig& rig);
 /** A spot by its name, on the left or on the right (of the chest, the belly, the back and the head as well: a little to it). */
 BodySpot spotOf(const Str& name, Hand side, const Rig& rig);
-/** Where a spot of somebody's body is in the scene, as they are this moment (their matrices up to date). */
-Vec3 bodySpot(const Flexoid& f, const BodySpot& spot);
+/** Where a spot of somebody's body is in the scene, as they are this moment (their matrices up to date); `off`: the way straight off the skin there, which a hand has not. */
+Vec3 bodySpot(const Flexoid& f, const BodySpot& spot, Vec3* off = nullptr);
 
 /** A hand of one clip on the body of whoever is in the other clip. */
 struct Touch {
   Hand hand = Hand::L;
   BodySpot spot;
   /** From when it is there to when it leaves, in seconds of the clip; the whole of it where that is not said. */
-  Opt<double> from, to;
+  Opt<double> from = {}, to = {};
   /** Where that spot is when both are 1.75 m tall, in metres from the place of the one whose hand it is: the hand then goes on doing there what the clip has it do (wiping, pressing). Left out: it stays right on the spot. */
-  Opt<Vec3> was;
+  Opt<Vec3> was = {};
+  /** Not on the spot but so far from it, metres to the left of the one whose hand it is, up and ahead: the other end of what two hands have between them. */
+  Opt<Vec3> by = {};
+  /** Hand in hand, both halfway to each other and palm to palm, the fingers closed so far (0 to 1). */
+  Opt<double> clasp = {};
   /** How long it takes to come and to go. */
   double ease = 0.25;
 };
@@ -63,34 +69,47 @@ class Toucher {
   /** Whose body the clips' own touches are on. */
   Flexoid* other;
   explicit Toucher(Flexoid& who, Flexoid* other = nullptr) : other(other), who(who) {}
-  /** Keeps a hand on a spot of the other's body, whatever the clip has it do; `weight` is how much of the way it goes, which is how it is eased in and out. `of`: on the body of somebody else. `meet`: how far a hand that is held comes to meet this one where the arm is too short, metres (0: it lies still, and the trunk goes there). */
-  Toucher& hold(Hand hand, const BodySpot& spot, double weight = 1, Flexoid* of = nullptr, double meet = 0.35) {
-    if (of || other) held[hand] = Held{spot, weight, of ? of : other, meet};
+  /** Keeps a hand on a spot of the other's body, whatever the clip has it do; `weight` is how much of the way it goes, which is how it is eased in and out. `of`: on the body of somebody else. `meet`: how far a hand that is held comes to meet this one where the arm is too short, metres (0: it lies still, and the trunk goes there). `palm`: the hand is turned to lie on the skin with its palm, its fingers round what is there, and a hand that is held is turned to it as well; without it the hand stays as its clip has it. */
+  Toucher& hold(Hand hand, const BodySpot& spot, double weight = 1, Flexoid* of = nullptr, double meet = 0.35, bool palm = true) {
+    if (!of) of = other;
+    const auto& last = held[hand];
+    if (of) held[hand] = Held{spot, weight, of, meet, palm, last && last->of == of && last->spot.on == spot.on ? last->over : true};
     return *this;
   }
   /** Lets go: at the next `update` the hand is the clip's again. */
   Toucher& letGo(Hand hand) { return held[hand] = {}, *this; }
-  /** The one a hand was on is no more: lets go, and leaves that one's hand alone. */
-  void gone(Hand hand) { held[hand] = {}, met[hand] = {}; }
+  /** Somebody whose hands these were on is no more: lets go, and leaves that one's alone. */
+  void gone(const Flexoid* f);
+  /** Whether anything here still goes by somebody: whom these are with or on, or whose hand came to meet one. */
+  bool minds(const Flexoid* f) const;
   /** Sends the hands. Every frame, after both figures' `update` and once both are where they stand. */
   void update();
   /** Gives both hands back to the clip. */
   void release();
 
  private:
-  struct Held { BodySpot spot; double weight = 1; Flexoid* of = nullptr; double meet = 0; };
+  struct Held { BodySpot spot; double weight = 1; Flexoid* of = nullptr; double meet = 0; bool palm = true, over = true; };
   struct Met { Flexoid* of; Hand hand; };
-  struct To { Vec3 at; double weight = 0; };
+  /** Where a hand goes and how much of the way; with `turn` it is turned `as` that and its fingers closed by `curl`, and with `theirs` the hand it takes is turned as `other` and brought to `stays`, by as much as this one is (and `meet` further at most), if this one gets there. */
+  struct To { Vec3 at; double weight = 0; bool turn = false; Quat as; bool theirs = false; Quat other; Vec3 stays; double meet = 0; double curl = 0; };
   struct Now { const Touch* touch = nullptr; double weight = 0; };
   Flexoid& who;
   PerHand<Opt<Held>> held;
+  /** What each hand is on in this `update`: that, or a hand it clasps in its clip. */
+  PerHand<Opt<Held>> now;
   /** The hands that came to meet these. */
   PerHand<Opt<Met>> met;
+  /** The hands whose fingers are shaped, these and those that came to meet them. */
+  List<Met> shaped;
   PerHand<bool> on{false, false};
   PerHand<To> to;
   bool leant = false;
   /** The clips' own touches at this moment, with how much of each there is. */
   List<Now> touches() const;
+  /** Where a hand goes that is laid down with its palm, and how it is turned there; what it says of the hand it is on is kept in `on`. */
+  void lay(Hand hand, Held& on, const Opt<double>& clasp = {});
+  /** Shapes the fingers of the hands that lie on something, and gives those back that no longer do. */
+  void fingers();
   /** The hand of the other's that this one is on, if it is on one. */
   Opt<Hand> meets(Hand hand) const;
   /** The hands that came to meet these are their own clips' again. */

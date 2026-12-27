@@ -52,9 +52,9 @@ export function gripFrame(rig: Rig, hand: Hand): { position: Vector3; quaternion
 }
 
 /** The finger rotations of a hand closed that far (0 flat, 1 a fist), as [x, y, z, w] per finger bone. */
-export function closedHand(rig: Rig, hand: Hand, curl = GRIP_CURL): Record<string, number[]> {
+export function closedHand(rig: Rig, hand: Hand, curl = GRIP_CURL, thumb = GRIP_THUMB): Record<string, number[]> {
   // (the thumb round the other way, over the fingers: a closed hand has what it holds between the two)
-  const frame = new Solver(rig, false).solve(new Pose().fingers(hand, curl, null, GRIP_THUMB).hand(hand, smoothstep(0.3, 0.7, curl)));
+  const frame = new Solver(rig, false).solve(new Pose().fingers(hand, curl, null, thumb).hand(hand, smoothstep(0.3, 0.7, curl)));
   return Object.fromEntries(fingerBones(hand).map((b) => [b, frame.q[BONE_INDEX[b]].toArray().map((v) => +v.toFixed(5))]));
 }
 

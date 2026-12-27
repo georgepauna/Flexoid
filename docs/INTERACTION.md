@@ -219,6 +219,17 @@ A spot on a body is a `BodySpot`: a tube of the rig, how far along it and how fa
 `TOUCHES[clip][the other's clip]` says which hand is where from when to when. `Touch.was` is where that spot is when both are 1.75 m tall: what
 the clip's hand does about it (wiping, pressing, winding a cord) then goes on, moved to where the spot really is. Without it the hand stays on the spot.
 
+A hand is laid with its palm on the skin and its fingers round what is there: along the way it came on a trunk or a head, across an arm or a leg
+(`BodySpot.across`). A hand on a hand is of two kinds. With `meet` 0 the other's lies still, in a bed or a lap, and is covered or taken from the
+side that faces the one who comes. Otherwise the two hold each other, palm to palm, and both arms give: the hold is where both get to, each hand
+is turned about as far as the other, and what one arm cannot do the other makes up for, so the two hands never slip in each other. Side by side
+the taller one's palm faces back, since a raised arm's cannot. Held hands swing little: the hand of one who walks alone swings by nearly a metre,
+and would throw a child's short arm to and fro with it.
+
+`Touch.clasp` in a row of `TOUCHES` is such a hold in a clip (`Handshake`, `HighFive`), halfway between the two; `Touch.by` sends the hand to so far
+beside the spot, for a thing that is between two hands (`Take` from `Give`). `partners(clip)` says whom a clip is done with, where that one stands
+and how much later they begin, from either side; `RESPONSES` what others can do about it.
+
 The arms go first (`handTo`); where they are too short the trunk leans that way, in three goes and 25 degrees at most, and only for as long as
 that takes the hands nearer. A hand on a hand is met before the trunk goes: the other one's arm is taken as far as is missing, so nothing
 jumps where the arm just reaches. A hand that would have to go further than 0.4 m from where its clip has it is let go of by 0.65: then the two do not

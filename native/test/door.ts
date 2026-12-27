@@ -254,13 +254,14 @@ else if (two) {
     last = kept;
     const both = (n: number): void => { for (let i = 1; i <= n; i++) h.update(1 / 30), f.update(1 / 30), i % 8 || say(`two ${far()} pose ${ofPose(f.pose())}`), i % 8 || say(`pose ${ofPose(h.pose())}`); };
     say(said(() => f.with(f))), say(said(() => f.with(h)));
-    for (const [clip, theirs, mirror] of [['Drag', 'Dragged', false], ['HelpUpGive', 'HelpUpTakeSide', true], ['Cuff', 'Cuffed', false]] as const) {
+    for (const [clip, theirs, mirror] of [['Drag', 'Dragged', false], ['HelpUpGive', 'HelpUpTakeSide', true], ['Cuff', 'Cuffed', false], ['Take', 'Give', true], ['Handshake', 'Handshake', false]] as const) {
       const w = clips().find((c) => c.name === clip)!.with.find((o) => o.clip === theirs)!, s = mirror ? -1 : 1;
-      say(said(() => f.play(clip, { fade: 0, mirror }))), say(said(() => h.play(theirs, { fade: 0, mirror })));
+      say(said(() => f.play(clip, { fade: 0, mirror }))), say(said(() => h.play(theirs, { fade: 0, mirror, at: Math.max(0, -w.after) })));
       f.place([1, 0.2, 2], 0), h.place([1 + s * w.left, 0.2, 2 + w.ahead], s * w.yaw), both(clip === 'HelpUpGive' ? 96 : 40);
     }
     say(said(() => f.withOff())), say(said(() => f.play('Walk'))), say(said(() => h.play('Walk'))), f.place([0, 0, 0], 0), h.place([-0.5, 0, 0], 0);
     say(said(() => f.touch('R', h, 'hand'))), both(24), say(said(() => f.touch('L', h, 'chest', 'R', 0.6))), both(8), say(said(() => f.touchOff('L'))), say(said(() => f.touch('R', h, 'hand', 'L', 0.5))), both(8), say(said(() => f.touch('R', h, 'hand', 'L', 1, 0))), both(8), say(said(() => f.touchOff('R'))), both(8);
+    say(said(() => h.play('Lie'))), h.place([0, 0.45, 0], 0), f.place([0.6, 0, -0.1], -90), say(said(() => f.play('Kneel'))), say(said(() => f.touch('R', h, 'hand', 'L', 1, 0))), say(said(() => f.touch('L', h, 'forehead'))), both(24), say(said(() => f.touchOff('L'))), say(said(() => f.touchOff('R'))), both(8);
     say(said(() => f.touch('R', h, 'elbow'))), say(said(() => f.touch('R', h, 'hand', 'M' as 'L'))), say(said(() => f.touch('R', f, 'hand'))), say(said(() => f.touch('R', h, 'hand', 'L', 2))), say(said(() => f.touch('R', h, 'hand', 'L', 1, -1)));
     say(said(() => f.touch('L', h, 'shoulder'))), both(8), say(said(() => f.bend(-9, 5, 14, -6))), both(8), say(said(() => f.watch([2, 1.5, 0], 1))), both(8), say(said(() => f.play('Cast'))), say(said(() => f.aim(20, 5))), both(16), say(said(() => f.bend(0))), both(8), say(said(() => f.bend(NaN))), say(said(() => f.bend(4, 0, 9))), both(8), f.stop(), both(8);
   }

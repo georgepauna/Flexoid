@@ -15,7 +15,7 @@ import type { GameArrays, GameData, GameOptions } from '../../src/game/data';
 import { packGame, unpackGame } from '../../src/game/pack';
 import { DRAW, packProps, type PropAsk, propHand, PropPack, propPackData, type PropPackData, unpackProps } from '../../src/game/props';
 import { reachClear, reachEnd, reachTo } from '../../src/anim/reach';
-import { STRUCK, type Struck, type StruckAnswer, struckFrom as answerFrom } from '../../src/anim/respond';
+import { partners, RESPONSES, STRUCK, type Struck, type StruckAnswer, struckFrom as answerFrom } from '../../src/anim/respond';
 import { aimWay, Pointer } from '../../src/world/aim';
 import { Watcher } from '../../src/world/look';
 import { Planter } from '../../src/world/plant';
@@ -315,6 +315,8 @@ export interface ClipOther {
   left: number;
   ahead: number;
   yaw: number;
+  /** Seconds from the beginning of this clip to that of theirs; under 0 they begin first. */
+  after: number;
 }
 /** A clip of the library's: what it is called, how long it is, what happens in it when, what goes before and after it, and how the figure is to be moved while it plays. */
 export interface ClipOf {
@@ -347,6 +349,8 @@ export interface ClipOf {
   blow: Blow;
   /** For one half of an act of two: whom it is done with. */
   with: ClipOther[];
+  /** What others can do about it. */
+  answers: { clip: string; as: string; at: string; ahead: number; comes: number; after: number; touch: string }[];
   gesture: string;
   /** What of the body `Figure.aim` turns while it plays; empty for one that sends nothing off and strikes nothing with a hand. */
   aims: string;
@@ -361,7 +365,7 @@ function propsOf(name: ClipName): string[] {
   return [...new Set(all.flatMap((id) => (id ? [id as string] : [])))];
 }
 export function clips(): ClipOf[] {
-  return Flexoid.animations.map((name) => { const c = CLIP_INFO[name]; return { name, group: c.group, label: c.label, seconds: c.duration, loop: c.loop, speed: c.speed ?? 0, heading: c.heading ?? 0, travels: c.speed ? (c.travels ?? c.duration) : 0, turn: c.turn ?? 0, marks: (c.marks ?? []).map((m) => ({ kind: m.kind, bone: m.bone, at: m.t })), from: c.from ?? '', into: c.into ?? '', holds: !!c.holds, ends: [...(c.ends ?? [0, 0, 0])], loopFrom: c.loops?.[0] ?? 0, loopTo: c.loops?.[1] ?? 0, heights: [...(c.takes?.height ?? [0, 0])], aheads: [...(c.takes?.ahead ?? [0, 0])], blow: { by: c.blow?.by ?? '', bone: (c.blow && c.marks?.find((m) => m.kind === 'strike' || m.kind === 'launch')?.bone) ?? '', weight: '', at: (c.blow && c.marks?.find((m) => m.kind === 'strike' || m.kind === 'launch')?.t) ?? 0, free: c.blow?.free ?? 0, reach: c.blow?.reach ?? 0, arc: c.blow?.arc ?? 0, to: 0 }, with: (c.with ?? []).map(({ clip, left, ahead, yaw }) => ({ clip, left, ahead, yaw })), gesture: c.gesture ?? '', aims: aimWay(name) ?? '', hands: (['L', 'R'] as const).flatMap((hand) => { const use = c.hands?.[hand]; return use ? [{ hand, prop: use.prop ?? '', also: [...(use.also ?? [])] }] : []; }), props: propsOf(name) }; });
+  return Flexoid.animations.map((name) => { const c = CLIP_INFO[name]; return { name, group: c.group, label: c.label, seconds: c.duration, loop: c.loop, speed: c.speed ?? 0, heading: c.heading ?? 0, travels: c.speed ? (c.travels ?? c.duration) : 0, turn: c.turn ?? 0, marks: (c.marks ?? []).map((m) => ({ kind: m.kind, bone: m.bone, at: m.t })), from: c.from ?? '', into: c.into ?? '', holds: !!c.holds, ends: [...(c.ends ?? [0, 0, 0])], loopFrom: c.loops?.[0] ?? 0, loopTo: c.loops?.[1] ?? 0, heights: [...(c.takes?.height ?? [0, 0])], aheads: [...(c.takes?.ahead ?? [0, 0])], blow: { by: c.blow?.by ?? '', bone: (c.blow && c.marks?.find((m) => m.kind === 'strike' || m.kind === 'launch')?.bone) ?? '', weight: '', at: (c.blow && c.marks?.find((m) => m.kind === 'strike' || m.kind === 'launch')?.t) ?? 0, free: c.blow?.free ?? 0, reach: c.blow?.reach ?? 0, arc: c.blow?.arc ?? 0, to: 0 }, with: partners(name), answers: RESPONSES[name].filter((r) => r.as !== 'join').map((r) => ({ clip: r.clip, as: r.as, at: r.at ?? '', ahead: r.apart, comes: r.comes ?? r.apart, after: r.after, touch: r.touch ?? '' })), gesture: c.gesture ?? '', aims: aimWay(name) ?? '', hands: (['L', 'R'] as const).flatMap((hand) => { const use = c.hands?.[hand]; return use ? [{ hand, prop: use.prop ?? '', also: [...(use.also ?? [])] }] : []; }), props: propsOf(name) }; });
 }
 /** The answer to a blow by the side it comes from and by how hard it lands. */
 export function struckFrom(from: number, how = 'light'): StruckAnswer {
@@ -1229,7 +1233,7 @@ export class Animal {
     return this.who.data.clips.map((c) => ({
       name: c.name, group: c.kind, label: c.label, seconds: c.duration, loop: c.loop, speed: Math.abs(c.speed), heading: c.speed < 0 ? 180 : c.heading ?? 0, travels: c.speed !== 0 ? c.travels ?? c.duration : 0, turn: 0,
       marks: Object.entries(c.marks).map(([kind, at]) => ({ kind, bone: '', at })).sort((a, b) => a.at - b.at), from: c.from ?? '', into: c.into ?? '', holds: false, ends: [0, 0, 0], loopFrom: 0, loopTo: 0, heights: [0, 0], aheads: [0, 0],
-      blow: { by: c.blow?.by ?? '', bone: c.blow?.bone ?? '', weight: c.blow?.weight ?? '', at: c.blow?.at ?? 0, free: c.blow?.free ?? 0, reach: c.blow?.reach ?? 0, arc: c.blow?.arc ?? 0, to: c.blow?.to ?? 0 }, with: [], gesture: '', aims: '', hands: [], props: [],
+      blow: { by: c.blow?.by ?? '', bone: c.blow?.bone ?? '', weight: c.blow?.weight ?? '', at: c.blow?.at ?? 0, free: c.blow?.free ?? 0, reach: c.blow?.reach ?? 0, arc: c.blow?.arc ?? 0, to: c.blow?.to ?? 0 }, with: [], answers: [], gesture: '', aims: '', hands: [], props: [],
     })) as unknown as ClipOf[];
   }
   bones(): string[] {

@@ -465,17 +465,20 @@ int main(int argc, char** argv) {
     said(f.with(f)), said(f.with(h));
     struct Two { const char *clip, *theirs; bool mirror; };
     const auto list = *clips();
-    for (const Two& t : {Two{"Drag", "Dragged", false}, Two{"HelpUpGive", "HelpUpTakeSide", true}, Two{"Cuff", "Cuffed", false}}) {
+    for (const Two& t : {Two{"Drag", "Dragged", false}, Two{"HelpUpGive", "HelpUpTakeSide", true}, Two{"Cuff", "Cuffed", false}, Two{"Take", "Give", true}, Two{"Handshake", "Handshake", false}}) {
       const auto c = std::find_if(list.begin(), list.end(), [&](const ClipOf& x) { return x.name == t.clip; });
       const auto w = std::find_if(c->with.begin(), c->with.end(), [&](const auto& x) { return x.clip == t.theirs; });
       const double s = t.mirror ? -1 : 1;
       Playing at;
       at.fade = 0, at.mirror = t.mirror;
-      said(f.play(t.clip, at)), said(h.play(t.theirs, at));
+      said(f.play(t.clip, at));
+      at.at = std::max(0.0, -w->after);
+      said(h.play(t.theirs, at));
       f.place({1, 0.2, 2}, 0), h.place({1 + s * w->left, 0.2, 2 + w->ahead}, s * w->yaw), both(std::string(t.clip) == "HelpUpGive" ? 96 : 40);
     }
     said(f.withOff()), said(f.play("Walk")), said(h.play("Walk")), f.place({0, 0, 0}, 0), h.place({-0.5, 0, 0}, 0);
     said(f.touch("R", h, "hand")), both(24), said(f.touch("L", h, "chest", "R", 0.6)), both(8), said(f.touchOff("L")), said(f.touch("R", h, "hand", "L", 0.5)), both(8), said(f.touch("R", h, "hand", "L", 1, 0)), both(8), said(f.touchOff("R")), both(8);
+    said(h.play("Lie")), h.place({0, 0.45, 0}, 0), f.place({0.6, 0, -0.1}, -90), said(f.play("Kneel")), said(f.touch("R", h, "hand", "L", 1, 0)), said(f.touch("L", h, "forehead")), both(24), said(f.touchOff("L")), said(f.touchOff("R")), both(8);
     said(f.touch("R", h, "elbow")), said(f.touch("R", h, "hand", "M")), said(f.touch("R", f, "hand")), said(f.touch("R", h, "hand", "L", 2)), said(f.touch("R", h, "hand", "L", 1, -1));
     said(f.touch("L", h, "shoulder")), both(8), said(f.bend(-9, 5, 14, -6)), both(8), said(f.watch({2, 1.5, 0}, 1)), both(8), said(f.play("Cast")), said(f.aim(20, 5)), both(16), said(f.bend(0)), both(8), said(f.bend(std::nan(""))), said(f.bend(4, 0, 9)), both(8), f.stop(), both(8);
     // (and one who is gone while a hand is on them: nothing of theirs is touched again)

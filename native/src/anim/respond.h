@@ -36,6 +36,11 @@ struct Response {
 /** For every clip, what it can bring about in a second flexoid; an empty list where it takes nobody else. */
 const Named<List<Response>>& RESPONSES();
 
+/** The other one of an act of two, seen from the one who plays the clip: what they play, where they stand (metres of two of 1.75 m to the left and ahead, and turned so many degrees to the left of the way the one faces), and how many seconds after the one they begin; under 0 they begin first. */
+struct Partner { ClipName clip{}; double left = 0, ahead = 0, yaw = 0, after = 0; };
+/** Whom a clip is done with, one for each clip the other may play: both halves of an act say it, and it is the same act from either. Empty for a clip that is done alone, whatever others answer to it (`RESPONSES`). */
+List<Partner> partners(const ClipName& name);
+
 /** The clips that bring something about in someone else, in the order of the clip list. */
 const List<ClipName>& LEADS();
 

@@ -40,10 +40,10 @@ GripFrame gripFrame(const Rig& rig, Hand hand) {
   };
 }
 
-FingerTurns closedHand(const Rig& rig, Hand hand, double curl) {
+FingerTurns closedHand(const Rig& rig, Hand hand, double curl, double thumb) {
   // (the thumb round the other way, over the fingers: a closed hand has what it holds between the two)
   Pose p;
-  p.fingers(hand, curl, {}, GRIP_THUMB).hand(hand, smoothstep(0.3, 0.7, curl));
+  p.fingers(hand, curl, {}, thumb).hand(hand, smoothstep(0.3, 0.7, curl));
   return fingerTurns(hand, Solver(rig, false).solve(p));
 }
 
