@@ -7,7 +7,7 @@
 // and one into the left (`sword~1;sword~2`: the first of them has the one, the next the other, each dyed by that name), `--lay` lays some on the ground before them, `--set` stands some upright to their left, as one is left that was set down;
 // `--wind` blows so many metres a second, to so many degrees left of +Z, and moves what cloth they carry; `--dye` colours a prop.
 // `--who @mine.json` draws the configuration in that file.
-// `--level` draws them at that level, however large they are in the picture. `--direct` leaves out the finish and has the look's colours
+// `--level` draws them at that level, however large they are in the picture; `--hold 0` holds them at one whatever the quality (`View::hold`), `--hold 0/3` the first three. `--direct` leaves out the finish and has the look's colours
 // all the same; `--plain` shows light as three.js does.
 // `--scorch 3` has everybody but the first wear what scorch.glsl does to a surface, so many seconds after it began at their left;
 // `--eaten 0.5` eats holes into them, `--sheer 0.7` has them seen through, `--ring 0.008` lays a line round them, `--held` takes in what they hold and what lies there.
@@ -176,7 +176,7 @@ template <class Who> static bool tell(const std::vector<Part>& story, double unt
 int main(int argc, char** argv) {
   std::string out = argc > 1 ? argv[1] : "view.png", quality = "medium", clip = "Idle", face, style;
   uint32_t W = 1600, H = 900, which = ~0u;
-  int frames = 60, crowd = 0, level = -1;
+  int frames = 60, crowd = 0, level = -1, hold = -1, holds = 1 << 20;
   float hour = 12, fov = 30, after = 0.5f, turn = 0, close = 0;
   Scorch scorch{{-100, 9, 0, 0}, {1, 0.6f, 0.1f, 0}};
   flexoid::Wear wear;
@@ -233,6 +233,7 @@ int main(int argc, char** argv) {
     else if (k == "--close") close = (float)std::atof(v);
     else if (k == "--crowd") crowd = std::atoi(v);
     else if (k == "--level") level = std::atoi(v);
+    else if (k == "--hold") std::sscanf(v, "%d/%d", &hold, &holds);
     else if (k == "--clip") clip = v;
     else if (k == "--face") face = v;
     else if (k == "--style") style = v;
@@ -275,6 +276,7 @@ int main(int argc, char** argv) {
     else if (k == "--levels") { for (const auto& s : parts(v)) levels.push_back(std::atof(s.c_str())); }
     else { std::fprintf(stderr, "what is %s?\n", k.c_str()); return 2; }
   }
+  if (hold == 0 && levels.empty()) levels = {0, 1, 2, 3};
   if ((!aim.empty() && aim.size() < 2) || (!watch.empty() && watch.size() != 3)) { std::fprintf(stderr, "--aim takes two angles or a point, --watch a point\n"); return 2; }
   if (who.empty()) who = {"Knight"};
   // (how many of each: then who stands where is mixed, and always the same way)
@@ -664,6 +666,7 @@ int main(int argc, char** argv) {
     }
     Hour a0 = HOURS[0], b0 = HOURS[1];
     for (size_t i = 1; i < std::size(HOURS); i++) if (HOURS[i].at > hour || i + 1 == std::size(HOURS)) { a0 = HOURS[i - 1], b0 = HOURS[i]; break; }
+    if (hold >= 0) for (size_t i = 0; i < std::min(all.size(), (size_t)holds); i++) people.hold(all[i].one, hold);
     if (headless) for (const Stands& x : all) people.headless(x.one, true);
     const float t = (hour - a0.at) / (b0.at - a0.at), sky = a0.sky + (b0.sky - a0.sky) * t;
     const V3 top = mix(css(a0.top), css(b0.top), t), low = mix(css(a0.low), css(b0.low), t), under = mix(css(a0.ground), css(b0.ground), t);

@@ -119,6 +119,16 @@ class View {
    * tens of kilobytes for each level. Of a prop that nobody has it says nothing.
    */
   void headless(One o, bool on);
+  /**
+   * Holds it at a level, whatever the quality and however small it is in the picture, until -1 lets go: 0 is the finest there is, for a face in a close shot;
+   * with it goes what it has in its hands. For the few that a shot is about, three or four at once: each kind of person costs the card its finest pictures and
+   * mesh (`Drawing::pictures`, `meshes`), and each figure its triangles and a larger shader. It must have been made with that level (`Making::levels`), else it is at
+   * the nearest there is. The level is sent as soon as this is said, whether it is seen or not, so say it some frames before the cut and see `ready`. In a crowd it is never the one that is
+   * left out. The quality still says all else: the lines, the shadows' sharpness, whether there is a finish.
+   */
+  void hold(One o, int level);
+  /** Whether the level that it is to be seen at, and that of what it holds, is on the card. */
+  bool ready(One o) const;
   /** How it stands, until it is told again. One that was never told stands as it was made, without its things. */
   void pose(One o, const Pose& p);
   /** How much of the light from all round comes to it: 1 out of doors, less in a room. */

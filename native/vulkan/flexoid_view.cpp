@@ -110,6 +110,8 @@ struct OneOn {
   float size = 1, open = 1, pixels = 0;
   bool shown = true, posed = false, headless = false;
   int level = 3;
+  /** The level it is held at (`View::hold`), or -1. */
+  int held = -1;
   uint32_t number = 0;
   Pose pose;
   V3 hips{0, 1, 0};
@@ -399,7 +401,7 @@ struct View::Inside {
     if (k.next->levels.back().state != LevelOn::there) return false;
     return std::all_of(seen.begin(), seen.end(), [&](const OneOn* o) {
       if (o->kind != n) return true;
-      const size_t l = fit(*k.next, o->level);
+      const size_t l = fit(*k.next, *o);
       const PatchesOn *p = patches.find(o->patches), *after = p ? patches.find(p->after) : nullptr;
       return k.next->levels[l].state == LevelOn::there && (!after || after->levels[l].state == PatchesOn::At::there);
     });
@@ -500,7 +502,7 @@ struct View::Inside {
     for (OneOn* o : seen) {
       if (!o->headless) continue;
       KindOn& k = *kinds.find(o->kind);
-      if (const LevelOn* there = thereOf(k, fit(k, o->level))) {
+      if (const LevelOn* there = thereOf(k, fit(k, *o))) {
         LevelOn& l = k.levels[size_t(there - k.levels.data())];
         size_t solid = 0, glass = 0;
         for (const Piece& p : k.person->levels[size_t(there - k.levels.data())].pieces) {
@@ -685,8 +687,8 @@ struct View::Inside {
       PatchesOn* p = patches.find(o->patches);
       if (!p) continue;
       KindOn& k = *kinds.find(o->kind);
-      if (p->after) cut(p->after, *k.next, fit(*k.next, o->level));
-      const LevelOn* drawn = thereOf(k, fit(k, o->level));
+      if (p->after) cut(p->after, *k.next, fit(*k.next, *o));
+      const LevelOn* drawn = thereOf(k, fit(k, *o));
       if (!drawn) continue;
       const size_t n = size_t(drawn - k.levels.data());
       cut(o->patches, k, n);
@@ -701,10 +703,11 @@ struct View::Inside {
   // ---- a frame
   /** The finest level that this quality has room for: an atlas is at most four times as wide as its surfaces, and 2048. */
   bool allowed(const KindOn& k, size_t n) const { return k.person->levels[n].side <= std::min(4 * stage.quality().texture, 2048) || n + 1 == k.levels.size(); }
-  /** The coarsest level that is as fine as is wanted, as far as the quality allows it. */
-  size_t fit(const KindOn& k, int wanted) const {
+  /** The coarsest level that is as fine as is wanted of somebody, but no finer than `most`; as far as the quality allows it, unless they are held at theirs. */
+  size_t fit(const KindOn& k, const OneOn& o, int most = 0) const {
+    const int wanted = std::max(most, o.held < 0 ? o.level : o.held);
     size_t n = k.levels.size() - 1;
-    while (n && k.levels[n].level > wanted && allowed(k, n - 1)) n--;
+    while (n && k.levels[n].level > wanted && (o.held >= 0 || allowed(k, n - 1))) n--;
     return n;
   }
   /** What is there of it: that level, else the nearest coarser one, else a finer. */
@@ -866,7 +869,7 @@ struct View::Inside {
       o.at = o.where.at(o.hips), o.reach = std::max(k.reach, o.wide) * o.size, o.far = std::max(0.05f, flex::length(o.at - stage.eye));
       const float metre = tall / (flat ? 1 : o.far), high = (k.props ? 2 * o.wide : k.height) * o.size * metre;
       // (a cup goes when it is a few pixels: how small somebody may be is said of a whole figure)
-      if (high < (k.props ? q.least * 0.25f : q.least) || o.far - o.reach > q.reach) continue;
+      if ((o.held < 0 && high < (k.props ? q.least * 0.25f : q.least)) || o.far - o.reach > q.reach) continue;
       if (stage.seen.ball(o.at, o.reach)) {
         o.pixels = high, (k.props ? apartSeen : seen).push_back(&o), o.here = k.props;
         const float m = metre * o.size * q.closer;
@@ -881,7 +884,9 @@ struct View::Inside {
     int quality = 2;
     for (int i = 0; i < 5; i++) if (flex::QUALITIES[i].texture <= q.texture && flex::QUALITIES[i].least >= q.least) quality = i;
     const size_t most = (size_t)std::max(1, options.people > 0 ? options.people : PEOPLE[quality]);
-    if (seen.size() > most) { for (size_t i = most; i < seen.size(); i++) seen[i]->pixels = 0; seen.resize(most); }
+    // (who is held at a level is never the one that is left out)
+    if (seen.size() > most) std::stable_partition(seen.begin(), seen.end(), [](const OneOn* o) { return o->held >= 0; });
+    if (seen.size() > most) { for (size_t i = most; i < seen.size(); i++) seen[i]->pixels = 0; seen.resize(most), std::sort(seen.begin(), seen.end(), larger); }
     for (OneOn* o : seen) o->here = true;
     // (whom nobody sees still throws a shadow into the picture; but nobody does who was left out of it)
     std::erase_if(cast, [&](const OneOn* o) { return !o->here && stage.seen.ball(o->at, o->reach); });
@@ -892,10 +897,21 @@ struct View::Inside {
     std::vector<Wanted> wanted;
     const auto want = [&](KindOn& k, size_t n, int rank) { if (k.levels[n].state == LevelOn::away) k.levels[n].state = LevelOn::asked, wanted.push_back({&k, n, rank}); };
     for (OneOn* o : cast) { KindOn& k = *kinds.find(o->kind); want(k, k.levels.size() - 1, -1); }
-    for (size_t i = 0; i < seen.size(); i++) { KindOn& k = *kinds.find(seen[i]->kind); want(k, fit(k, seen[i]->level), (int)i); if (k.next) want(*k.next, fit(*k.next, seen[i]->level), (int)i); }
+    // (who is held at a level has it before they are seen, and for as long as they are held)
+    for (auto& [n, o] : ones.all) if (o.held >= 0) {
+      const auto keep = [&](uint32_t kind) {
+        KindOn* k = kinds.find(kind);
+        if (!k || k->levels.empty()) return;
+        const size_t l = fit(*k, o);
+        want(*k, l, 0), k->levels[l].used = stage.frames();
+      };
+      keep(o.kind);
+      for (const OneOn::Has& h : o.has) if (h.kind) keep(h.kind);
+    }
+    for (size_t i = 0; i < seen.size(); i++) { KindOn& k = *kinds.find(seen[i]->kind); want(k, fit(k, *seen[i]), (int)i); if (k.next) want(*k.next, fit(*k.next, *seen[i]), (int)i); }
     for (auto& [n, k] : kinds.all) if (k.next) want(*k.next, k.next->levels.size() - 1, -1);
     const auto wantProps = [&](const std::vector<OneOn*>& who, bool finest) {
-      for (size_t i = 0; i < who.size(); i++) for (const OneOn::Has& h : who[i]->has) if (h.kind) { KindOn& k = *kinds.find(h.kind); want(k, finest ? fit(k, who[i]->level) : k.levels.size() - 1, finest ? (int)i : -1); }
+      for (size_t i = 0; i < who.size(); i++) for (const OneOn::Has& h : who[i]->has) if (h.kind) { KindOn& k = *kinds.find(h.kind); want(k, finest ? fit(k, *who[i]) : k.levels.size() - 1, finest ? (int)i : -1); }
     };
     wantProps(cast, false), wantProps(apart, false), wantProps(seen, true), wantProps(apartSeen, true);
     for (auto& [n, k] : kinds.all) if (!k.levels.empty()) want(k, k.levels.size() - 1, 1 << 20);
@@ -928,7 +944,7 @@ struct View::Inside {
     };
     for (OneOn* o : seen) o->lamps = lampsOf(*o);
     for (OneOn* o : apartSeen) o->lamps = lampsOf(*o), o->free = o->number % 128;
-    for (const Group& g : grouped(seen, [&](OneOn& o, KindOn& k) { return thereOf(k, fit(k, o.level)); })) {
+    for (const Group& g : grouped(seen, [&](OneOn& o, KindOn& k) { return thereOf(k, fit(k, o)); })) {
       // (a line is a draw more of each mesh, and is for those who have one)
       std::map<std::tuple<As, bool, uint32_t, bool>, std::vector<OneOn*>> alike;
       std::vector<OneOn*> through;
@@ -937,7 +953,7 @@ struct View::Inside {
       for (OneOn* o : through) { std::vector<Call> mine; lay(mine, &panes, *g.kind, *g.level, {o}, true, As::through, o->headless), layThrough(panes, *o, std::move(mine)); }
       told.seen += (uint32_t)g.all.size(), told.at[std::clamp(g.level->level, 0, 3)] += (uint32_t)g.all.size();
     }
-    const auto near_ = [&](const OneOn& o, const KindOn& k) { return fit(k, o.level); };
+    const auto near_ = [&](const OneOn& o, const KindOn& k) { return fit(k, o); };
     for (const std::vector<OneOn*>* all : {&seen, &apartSeen}) {
       // (each who has a line round their props or is seen through with them, by themselves)
       std::vector<OneOn*> plain;
@@ -959,13 +975,13 @@ struct View::Inside {
       std::vector<OneOn*> in;
       for (OneOn* o : cast) if (stage.shade(m).seen.ball(o->at, o->reach)) in.push_back(o);
       // (the nearest map is so fine that a coarse figure would lie in the shade of itself)
-      for (const Group& g : grouped(in, [&](OneOn& o, KindOn& k) { return thereOf(k, m || !o.here ? k.levels.size() - 1 : fit(k, std::max(1, o.level))); })) {
+      for (const Group& g : grouped(in, [&](OneOn& o, KindOn& k) { return thereOf(k, m || !o.here ? k.levels.size() - 1 : fit(k, o, 1)); })) {
         std::map<std::pair<bool, uint32_t>, std::vector<OneOn*>> alike;
         for (OneOn* o : g.all) { const bool holed = !o->block.empty() && o->wear.holes; alike[{holed, holed ? roomOf(*o) : 0}].push_back(o); }
         for (const auto& [how, all] : alike) lay(shades[m], nullptr, *g.kind, *g.level, all, false, how.first ? As::eaten : As::plain);
       }
       for (OneOn* o : apart) if (stage.shade(m).seen.ball(o->at, o->reach)) in.push_back(o);
-      layProps(shades[m], in, [&](const OneOn& o, const KindOn& k) { return m || !o.here ? k.levels.size() - 1 : fit(k, std::max(1, o.level)); }, true);
+      layProps(shades[m], in, [&](const OneOn& o, const KindOn& k) { return m || !o.here ? k.levels.size() - 1 : fit(k, o, 1); }, true);
     }
 
     // fine levels that nobody was seen at for a while make room
@@ -1079,6 +1095,13 @@ void View::move(One n, const M4& where) { if (OneOn* o = in->ones.find(n)) o->wh
 void View::remove(One n) { in->ones.all.erase(n), in->healed = true; }
 void View::show(One n, bool shown) { if (OneOn* o = in->ones.find(n)) o->shown = shown; }
 void View::pose(One n, const Pose& p) { if (OneOn* o = in->ones.find(n)) o->pose = p, o->hips = v3(p.hips), o->posed = !p.bones.empty() || in->kinds.find(o->kind)->props, in->sort(*o); }
+void View::hold(One n, int level) { if (OneOn* o = in->ones.find(n)) o->held = level < 0 ? -1 : std::min(level, 3); }
+bool View::ready(One n) const {
+  const OneOn* o = in->ones.find(n);
+  if (!o) return false;
+  const auto there = [&](uint32_t kind) { const KindOn* k = in->kinds.find(kind); return k && !k->levels.empty() && k->levels[in->fit(*k, *o)].state == LevelOn::there; };
+  return there(o->kind) && std::all_of(o->has.begin(), o->has.end(), [&](const OneOn::Has& h) { return !h.kind || there(h.kind); });
+}
 void View::headless(One n, bool on) { if (OneOn* o = in->ones.find(n)) o->headless = on; }
 void View::open(One n, float much) { if (OneOn* o = in->ones.find(n)) o->open = much; }
 void View::wear(One n, const void* block, const Wear& how, const std::vector<float>& when) {
