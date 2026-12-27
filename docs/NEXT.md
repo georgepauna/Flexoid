@@ -4,9 +4,11 @@ Written on 2026-12-27, at the end of a stretch of work, for whoever goes on. `do
 
 ## In `main`
 
-The last landing brought the calls for somebody who is changed while a player looks: `Maker`, `Figure::change` and `View::change` in C++, `Flexoid.maker(…).make(config, which)` and `setGameData` in TypeScript, and `view --mirror`, which goes through ten skins and sixteen cuts of hair. Nobody is ever missing from the picture, and it ends as that of a person made anew. It is not as quick as was asked for: see "After the landings", 7.
+The last landing brought what a hunt needs. `SkinReady`, `Skin` and `SkinEnd` for the person, and `stripped: true` for the animal that lies there. `Animal::flinch` over whatever plays, `Animal::condition` (whole, hurt, badly hurt) and wounds on an animal, attacks in three parts for those on four legs, shapes that can be hit; and with them `palejaw`, which hunts in a pack, and `gatebreaker`, for a whole company.
 
-The one before it brought, for heads and hair: a bald head that goes over into its neck without a step, a staff on the back that leans clear of a robe, plaits in a soft line, no lock of long hair that stands off; and in C++ a first figure of somebody on another thread that costs no more than the second (7 to 20 ms before, under 1 ms now). The one before that brought wounds and bandages on a figure that is made, animals for a C++ game (three levels, `makeAnimal`, `Animal`, the renderer), work at a bench of any height, and the thirteen clips of the starved ones. All tests passed for both, and every group of the comparison between TypeScript and C++.
+The one before it brought the calls for somebody who is changed while a player looks: `Maker`, `Figure::change` and `View::change` in C++, `Flexoid.maker(…).make(config, which)` and `setGameData` in TypeScript, and `view --mirror`, which goes through ten skins and sixteen cuts of hair. Nobody is ever missing from the picture, and it ends as that of a person made anew. It is not as quick as was asked for: see "After the landings", 7.
+
+Before that, for heads and hair: a bald head that goes over into its neck without a step, a staff on the back that leans clear of a robe, plaits in a soft line, no lock of long hair that stands off; and in C++ a first figure of somebody on another thread that costs no more than the second (7 to 20 ms before, under 1 ms now). And before that, wounds and bandages on a figure that is made, animals for a C++ game (three levels, `makeAnimal`, `Animal`, the renderer), work at a bench of any height, and the thirteen clips of the starved ones. All tests passed for both, and every group of the comparison between TypeScript and C++.
 
 Known of the last one: at levels 1 and 2 of the inked, realistic and semirealistic looks a soft crease stays where the skull meets the neck. Other things on the back (a bow, a guitar, a shield, a lute) sink up to 7 cm into a robe over wide hips.
 
@@ -14,22 +16,26 @@ Known of the last one: at levels 1 and 2 of the inked, realistic and semirealist
 
 None of these is broken. They are kept from `main` by one rule: nothing goes there before the full tests and the full comparison have passed on it.
 
-### `wip/fight-landing`: large, on top of `main`
+### `land/hands-meet`: ready but for the full tests
 
-One commit for each subject, so that it can be landed in pieces, in this order:
+Two figures whose hands meet, taken out of the branch below and laid on `main`. Built, compared (`door`, `clips`, `hands`) and looked at.
+
+### `wip/fight-landing`: large
+
+One commit for each subject, so that it can be landed in pieces. The second is in `main`, and of the fifth the skinning and the animal without its hide (`src/anim/gathering.ts` has those alone, with `knelt`, which the spells bring as well). In this order:
 
 1. **Two figures whose hands meet**: binding, bandaging, feeding, helping up, dragging one that is down by the collar (`Dragged`), and `Rooms` and `Balancer` for C++ games.
-2. **Animals in a fight**: attacks in three parts (`…Ready`, `…Hold`, `…Strike`), flinches laid over what plays (`Animal::flinch`), wounds and conditions, shapes that can be hit; `palejaw` that hunts in a pack, `gatebreaker` for a whole company.
+2. Animals in a fight: in `main`.
 3. **Spells in parts**: a cast that can be held and let go, a charge in three steps, one set on the ground, a ward, mending hands.
 4. **Weak, hurt and bound**, a banner set in the ground, a knee to the ground with a weapon in the hand.
-5. **Gathering and work** with a begin and an end, an animal without its hide, a flask to throw and a healer's case.
+5. **Gathering and work** with a begin and an end (`Chop`, `Mine`, `Gather`), a flask to throw and a healer's case.
 6. **What the first monsters lacked**: `SpringBack`, `Dazed`, a charge of any length, the starved one's grab in three parts and the ways up from `StarvedDazed`; stories in the test viewer (`--story`).
 
 - Passed, on the branches 1 to 5 were put together from: the comparison in the groups `clips motion hands`, `animals`, `props`, `words`, `door`, and `definitions` after a repair of the test itself. Of the tests only single files have run (clips, things in hands, falls, spells, the weak ones, animals in a fight); `npm test` as a whole has not run on any of it. On the branch as it is now four test files have passed (`carry`, `fallen`, `starved`, `weak`: 68 tests), and the type checker and the C++ compiler's syntax check pass on everything.
 - **Not yet**: it has never been built or compared as the whole it is now. Number 6 has never been built in C++ at all, only checked for syntax.
 - Next: build it, run every group, run `npm test`, then draw what is listed under "To be drawn".
 
-To be drawn with `native/build/bin/view` once it is built (`--story`, `--cells`, `--every`): a walk, a flinch from the left, and the walk going on; a bite and `SpringBack` after it, from the side; charges of 4, 9 and 15 m, each with `ChargeEnd`, and one with `ChargeWall` and 3 s of `Dazed`; `LeapStrike` with 0.4, 0.5 and 0.7 s between its marks; an animal whole, hurt and badly hurt, bleeding and dry, at levels 1 and 2; the starved one's grab held for 0.5 s; `StarvedDazed` to standing; a sword in three colours on three figures; a deer lying skinned.
+To be drawn with `native/build/bin/view` once it is built (`--story`, `--cells`, `--every`): a bite and `SpringBack` after it, from the side; charges of 4, 9 and 15 m, each with `ChargeEnd`, and one with `ChargeWall` and 3 s of `Dazed`; `LeapStrike` with 0.4, 0.5 and 0.7 s between its marks; the starved one's grab held for 0.5 s; `StarvedDazed` to standing; a sword in three colours on three figures.
 
 ### `wip/swarm`: begun, on top of the one before
 

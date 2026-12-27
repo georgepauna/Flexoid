@@ -1,4 +1,4 @@
-# clips: made by scripts/dev/fingerprints.ts of src 2135677b49e1 and changes not committed, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
+# clips: made by scripts/dev/fingerprints.ts of src b8d5152460af, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
 usual TPose tracks:b383a444c320 keys:e3a35de58356 times:37002d00fdd6 values:00ff88a2608e
 usual Idle tracks:b383a444c320 keys:dedb5f707e64 times:98eaffe3df66 values:38837b0c76a2
 usual Jump tracks:b383a444c320 keys:4482a7bc9359 times:d0559d51f819 values:b52929fa612f
@@ -470,6 +470,9 @@ usual CastStaffReady tracks:c9212fdb82b0 keys:c6235c783923 times:fe2f25d065c3 va
 usual CastStaffHold tracks:c9212fdb82b0 keys:2aeacb18eeba times:bd76eb1666ff values:e99f5a5b5611
 usual CastStaffRelease tracks:c9212fdb82b0 keys:d86b65636639 times:f0082f994d45 values:a750b91e4454
 usual CastBroken tracks:b383a444c320 keys:4fb0a6d5f5bc times:2a4084f9eedb values:68d25cc79ea0
+usual SkinReady tracks:c9212fdb82b0 keys:b37965daa1b7 times:30404f96eae9 values:38ed47d918e8
+usual Skin tracks:c9212fdb82b0 keys:cf41d9f5b2d0 times:5d4022871c20 values:6f2fced8c979
+usual SkinEnd tracks:c9212fdb82b0 keys:e54beb6b8630 times:54ff6778bdcd values:9c89466a53dd
 usual DrawSword tracks:c9212fdb82b0 keys:5a14dbebc697 times:3f619d2f6e47 values:6d88d6676763
 usual DrawCut tracks:c9212fdb82b0 keys:8cd1f9b6c1ce times:661678ab978a values:12e7117d4bf8
 usual SheatheSword tracks:c9212fdb82b0 keys:e44bd7d94746 times:ab81f8738d11 values:f8d9d6c3f6ee
@@ -489,8 +492,8 @@ usual DrawAxe tracks:c9212fdb82b0 keys:4e0675d3e55c times:2952fe03675c values:f5
 usual StowAxe tracks:c9212fdb82b0 keys:4168fc675e51 times:8f08cf853415 values:2e7bfdaac525
 usual DrawShield tracks:df198b429a20 keys:903ff92f09ae times:55dedbcf2a61 values:bbcf98670e06
 usual StowShield tracks:df198b429a20 keys:11c84cad5a14 times:dd669ca6c57a values:c02ab9a0f1ef
-usual DrawStaff tracks:c9212fdb82b0 keys:4d95b37fb3b2 times:40bab4334a60 values:a5a04d53cc49
-usual StowStaff tracks:c9212fdb82b0 keys:ce4cb4d34db3 times:fd2932da4b27 values:bf24d06dda78
+usual DrawStaff tracks:c9212fdb82b0 keys:4d95b37fb3b2 times:40bab4334a60 values:e0d796a9fa7e
+usual StowStaff tracks:c9212fdb82b0 keys:790c4f70b9ec times:9929878f9ad9 values:a675df1591d0
 usual DrawCrossbow tracks:c9212fdb82b0 keys:8efe3d2cf3ef times:0fc99fc9eeeb values:96077b39d34b
 usual StowCrossbow tracks:c9212fdb82b0 keys:44ee303af018 times:ee9510945191 values:24010f01a83b
 usual HoldItem tracks:b383a444c320 keys:328c465abc1b times:63e5650d600c values:212c08342e89
@@ -1124,6 +1127,9 @@ child CastStaffReady tracks:c9212fdb82b0 keys:695032a11b10 times:1977cc368a5e va
 child CastStaffHold tracks:c9212fdb82b0 keys:9e03454387be times:39e40122c0ab values:81406bb9c3ec
 child CastStaffRelease tracks:c9212fdb82b0 keys:798d0c897cfc times:330fc36860e1 values:83e4103253de
 child CastBroken tracks:b383a444c320 keys:5d035d2e7071 times:75c3b881a458 values:0749b4f22621
+child SkinReady tracks:c9212fdb82b0 keys:547b8cdc38cb times:7f94f26d9272 values:0643db97335a
+child Skin tracks:c9212fdb82b0 keys:39153c0332b5 times:7b9934814798 values:2d2278423dea
+child SkinEnd tracks:c9212fdb82b0 keys:40d6570770d6 times:6eecb0fdc7ff values:d6c11e71f3f5
 child DrawSword tracks:c9212fdb82b0 keys:d246e42a8727 times:3ce36691ab21 values:f7536a1c4e48
 child DrawCut tracks:c9212fdb82b0 keys:9e366f46bc73 times:009e8f6d9fc5 values:4afc6d39c980
 child SheatheSword tracks:c9212fdb82b0 keys:7edece3c6321 times:8bb586ff016b values:aacf7b5a6f64
@@ -1143,8 +1149,8 @@ child DrawAxe tracks:c9212fdb82b0 keys:31592c93bb46 times:d41a7bde16d9 values:74
 child StowAxe tracks:c9212fdb82b0 keys:499d494ab69d times:d4ec74c2b4a1 values:6b6a6df423d0
 child DrawShield tracks:df198b429a20 keys:2de02982549d times:bad192696ff9 values:ad53c47aa809
 child StowShield tracks:df198b429a20 keys:aa0fe911eec3 times:3b7d2d0c4369 values:78e907bd3c75
-child DrawStaff tracks:c9212fdb82b0 keys:ecf58423b921 times:852ab8808721 values:1d07e78ac29f
-child StowStaff tracks:c9212fdb82b0 keys:68e0ed20614d times:51829a12e294 values:60ce5e5e71f5
+child DrawStaff tracks:c9212fdb82b0 keys:ecf58423b921 times:852ab8808721 values:d8f255810ee1
+child StowStaff tracks:c9212fdb82b0 keys:68e0ed20614d times:876211dc2d66 values:87d5ad9d1858
 child DrawCrossbow tracks:c9212fdb82b0 keys:a9c966b16e87 times:2f4fdbc78be0 values:45203c64e8fb
 child StowCrossbow tracks:c9212fdb82b0 keys:6dedfef1351a times:b566e0d42b04 values:70fc905a3d00
 child HoldItem tracks:b383a444c320 keys:126c82c33ee8 times:e106c7da1bd9 values:88ff4a6e1929
