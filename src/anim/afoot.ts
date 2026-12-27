@@ -14,6 +14,8 @@ import { lerp, TAU } from '../core/math';
 
 const { sin, cos } = Math;
 const SIDES = ['L', 'R'] as const;
+/** How far ahead of whoever pulls (`Drag`) is the place of the one who is pulled along (`Dragged`), both facing one way: metres at 1.75 m. */
+export const DRAGGED = 0.66;
 
 /** A row of the walk at a speed, with what is different about this one. */
 const row = (speed: number, over: Partial<Going>): Going => ({ ...goingAt('walk', speed), ...over });
@@ -250,6 +252,7 @@ export const AFOOT: Record<string, ClipDef> = {
     speed: 0.5,
     heading: 180,
     paced: true,
+    with: [{ clip: 'Dragged', left: 0, ahead: DRAGGED, yaw: 0 }],
     fn: (() => {
       // bent over a weight that lies on the ground and going backwards with it, a heave to a step: the hips well back,
       // the hands low on it out ahead of the knees, the arms straight
@@ -267,6 +270,32 @@ export const AFOOT: Record<string, ClipDef> = {
         feet(p, foot, back, 0.095, 14);
       };
     })(),
+  },
+  Dragged: {
+    label: 'Dragged along by the collar, limp',
+    group: 'Act',
+    duration: 1.5,
+    loop: true,
+    speed: 0.5,
+    heading: 180,
+    body: 0,
+    with: [{ clip: 'Drag', left: 0, ahead: -DRAGGED, yaw: 0 }],
+    fn: (p: Pose, _t: number, u: number) => {
+      // on the seat of the trousers with the back held off the ground by the collar, going up a little and on with each of the
+      // heaves of whoever pulls; the head hangs, an arm trails either side with the back of its hand on the ground, the legs after
+      // it all on their heels, one turned out further than the other
+      const a = u * TAU, heave = cos(2 * a - 0.9), after = cos(2 * a - 1.5), last = cos(2 * a - 2.3);
+      p.hips(0.008 * sin(a), -0.99 + 0.006 * after, 0.1 - 0.018 * after, -50 + 2.2 * heave, 2 * sin(a - 0.3), 1.5 * sin(a - 0.3));
+      p.spine(16 - 2 * after, 2 * sin(a - 0.8), 2 * sin(a - 0.8));
+      p.head(52 - 6 * last, 16 + 5 * sin(a - 1.2), 20 + 6 * sin(a - 1.2));
+      for (const side of SIDES) {
+        const L = side === 'L', s = L ? 1 : -1, sway = sin(a - 1 - 0.4 * s);
+        p.arm(side, { ...REST, shrug: 12 + 2 * heave, wrist: [-14, 0, 0] });
+        p.reach(side, { at: [(L ? 0.4 : 0.35) + 0.012 * sway, 0.05, (L ? 0.1 : 0.2) - 0.02 * last], space: 'world', elbow: [0.5, 0.2, -1], roll: L ? 70 : 50 });
+        p.foot(side, { x: s * (L ? 0.17 : 0.1) + 0.012 * sway, y: 0.02, z: (L ? 1.01 : 1.04) - 0.016 * last, pitch: L ? -52 : -60, yaw: L ? 36 : 24 });
+      }
+      p.fingers('both', 0.32);
+    },
   },
 
   Limp: {

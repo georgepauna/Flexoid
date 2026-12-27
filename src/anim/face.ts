@@ -80,6 +80,7 @@ const ROWS: Record<ClipName, Row[]> = {
   Cuff: [[0, 'stern', { look: DOWN, dart: 0 }], [['reach', -0.1], 'focus', { look: DOWN, dart: 0 }], [1.8, 'stern', { look: [0, 0.1] }], [2.6, 'calm']],
   Cuffed: [[0, 'sad', { amount: 0.6, look: DOWN }], [0.8, 'wary', { amount: 0.5, look: [0.5, 0.2] }], [2.2, 'strain', { amount: 0.5, look: DOWN, dart: 0 }], [4, 'tired', { amount: 0.6, look: DOWN, blink: true }], [4.65, 'doubt', { amount: 0.5, look: [-0.5, 0.1] }]],
   SearchBody: over(1, [0, 'focus', { look: DOWN, dart: 0 }], [0.56, 'ooh', { amount: 0.4, look: DOWN }], [0.68, 'focus', { look: [0, -0.3] }], [0.88, 'wary', { look: [0.5, 0] }]),
+  Dragged: over(2, [0, 'asleep'], [1.1, 'dazed', { amount: 0.5 }], [1.9, 'pain', { amount: 0.35 }], [2.5, 'asleep', { amount: 0.9 }]),
   Drag: over(4, [0, 'strain', { amount: 0.8, look: DOWN }], [1, 'effort', { look: DOWN }], [1.8, 'puff'], [2.5, 'strain', { look: DOWN }], [3.4, 'breath']),
   BearStandard: [[0, 'stern', { look: [0, 0.1] }], [1.25, 'calm', { look: [0.5, 0.1] }], [2.65, 'focus', { look: [0, 0.2], blink: true }], [3.85, 'stern', { look: [-0.5, 0.1] }]],
   WaveFlag: over(3, [0, 'grin', { look: UP }], [1.2, 'effort', { amount: 0.4 }], [2, 'smile', { look: [0.4, 0.3] }]),

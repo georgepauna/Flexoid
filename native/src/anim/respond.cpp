@@ -1,5 +1,6 @@
 #include "respond.h"
 
+#include "afoot.h"
 #include "chores.h"
 #include "company.h"
 #include "facing.h"
@@ -98,7 +99,10 @@ void standing(Written& r) {
   r["Kowtow"] = at(2.6, {answer("Nod", 0.6), answer("Beckon", 0.4)});
   r["Toast"] = at(TALK, {answer("Toast", 0.3)});
   r["Bless"] = at(TALK, {answer("Pray", 0.6)});
-  r.none({"Wake", "SearchBody", "Drag", "Wash", "Sleep", "Lie", "SitGround", "Lean", "ArmsCrossed", "HandsOnHips", "Wait", "Stretch", "Meditate", "Stand", "StandEasy", "HandsClasped", "SitDown", "StandUp"});
+  r.none({"Wake", "SearchBody"});
+  r["Drag"] = at(DRAGGED, {join("Dragged", 0)});
+  r["Dragged"] = at(DRAGGED, {join("Drag", 0)});
+  r.none({"Wash", "Sleep", "Lie", "SitGround", "Lean", "ArmsCrossed", "HandsOnHips", "Wait", "Stretch", "Meditate", "Stand", "StandEasy", "HandsClasped", "SitDown", "StandUp"});
   r.none({"Amble", "Saunter", "Walk", "Stride", "Jog", "Run", "Dash", "Bounding", "Soaring", "Sneak", "Push", "Carry", "WalkBack", "StrafeLeft", "StrafeRight"});
   for (const auto& [name, def] : FACING()) r[name];
   r.none({"Sprint", "TurnLeft", "TurnRight", "Limp", "Pull", "Shamble", "March", "Wade", "Balance", "Stroll", "Wounded", "Skip", "Drunk"});

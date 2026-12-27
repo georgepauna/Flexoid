@@ -110,6 +110,8 @@ export { boxIn, SKIN, solidWorld } from './world/solids';
 export type { Mounted } from './world/solids';
 export { handClear, handEnd, handTo, leanTrunk, stepEnd, stepTo, turnChest, turnHead } from './world/legs';
 export type { Framed } from './world/legs';
+export { BODY_SPOTS, bodySpot, mirrorSpot, spotOf, Toucher, TOUCHES } from './world/touch';
+export type { BodySpot, BodySpotName, Touch, Touchable } from './world/touch';
 export { meeting, MEETS, Met, Rooms, steer } from './world/room';
 export type { MeetEvent, Meeting, Passing } from './world/room';
 export { AIM_LINES, Aimer, aimWay, Pointer } from './world/aim';

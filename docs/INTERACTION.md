@@ -212,6 +212,21 @@ three capsules (orange while a shoulder is turned, red while stopped). A bump wh
 with `Hit`, `Stagger` or `Knockdown`. `npx tsx scripts/dev/meet.ts [speed] [other's speed] [mass] [other's mass]`
 prints what a sweep of offsets comes to.
 
+### Hands on each other (`Toucher`, `src/world/touch.ts`)
+
+A spot on a body is a `BodySpot`: a tube of the rig, how far along it and how far round, and how far off the skin; or a closed hand (`gripL`,
+`gripR`). It is taken on the tube's own surface and carried by the tube's own weights, so it is the same spot on every body and in every pose.
+`TOUCHES[clip][the other's clip]` says which hand is where from when to when. `Touch.was` is where that spot is when both are 1.75 m tall: what
+the clip's hand does about it (wiping, pressing, winding a cord) then goes on, moved to where the spot really is. Without it the hand stays on the spot.
+
+The arms go first (`handTo`); where they are too short the trunk leans that way, in three goes and 25 degrees at most, and only for as long as
+that takes the hands nearer. A hand on a hand is met before the trunk goes: the other one's arm is taken as far as is missing, so nothing
+jumps where the arm just reaches. A hand that would have to go further than 0.4 m from where its clip has it is let go of by 0.65: then the two do not
+stand as the clips are drawn for.
+
+`npx tsx scripts/dev/touch.ts HelpUpGive HelpUpTake 1.6 1.9` prints how far each hand is off its spot, and without heights which spot is nearest,
+which is what a new row of `TOUCHES` is written from. In a sheet, `beside` with `"touch": true` draws the two with their hands sent.
+
 ### Balance (`Balancer`, `src/world/balance.ts`)
 
 What a body makes of being struck, blown at or dropped. It moves nothing and plays nothing: it says what happens and

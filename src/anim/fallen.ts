@@ -267,12 +267,14 @@ export const FALLEN: Record<string, ClipDef> = {
     fn: (p, t) => {
       // down on both knees beside them, the hands on where it hurts; then hand in hand, a foot set, and up together with the other arm at their back
       const kneel = smoothstep(0.05, 0.62, t) * (1 - smoothstep(2.85, HU.stand, t)), lean = pulse(t, 0.4, HU.on, 2.65, 3.25), pull = pulse(t, 2.95, 3.3, HU.stand - 0.2, HU.off), w = meanwhile(t), half = pulse(t, 2.5, 2.85, 3.2, HU.stand);
-      p.hips(lerp(0, 0.05, pulse(t, 0.06, 0.2, 0.3, 0.5)) + 0.06 * half, lerp(-0.03, -0.5, kneel), 0.02 * kneel + 0.1 * half, 2 + 10 * kneel + 8 * lean + 0.8 * w, -6 * lean, -3 * half);
-      p.spine(12 * kneel + 18 * lean - 14 * pull + 1.5 * w, -14 * lean + 10 * pull, 0);
-      p.head(14 * kneel + 2 * lean - 14 * smoothstep(2.3, 2.7, t) * kneel - 8 * pull, -14 * lean + 4 * pull - 6 * (1 - lean) * kneel, 0);
+      // (bent low for as long as the hands are on them: somebody lying there is not twenty centimetres off the ground, and arms are only so long)
+      const low = pulse(t, 0.4, HU.on, HU.to + 0.06, 2.62);
+      p.hips(lerp(0, 0.05, pulse(t, 0.06, 0.2, 0.3, 0.5)) + 0.06 * half, lerp(-0.03, -0.5, kneel), 0.02 * kneel + 0.1 * half - 0.07 * low, 2 + 10 * kneel + 8 * lean + 24 * low + 0.8 * w, -6 * lean, -3 * half);
+      p.spine(12 * kneel + 18 * lean + 14 * low - 14 * pull + 1.5 * w, -14 * lean + 10 * pull, 0);
+      p.head(14 * kneel + 2 * lean - 16 * low - 14 * smoothstep(2.3, 2.7, t) * kneel - 8 * pull, -14 * lean + 4 * pull - 6 * (1 - lean) * kneel, 0);
       p.arm('L', { ...REST, swing: -5 + 42 * kneel }).arm('R', { ...REST, swing: -5 + 46 * kneel });
       const press = 0.012 * meanwhile(t, 2);
-      p.reach('L', { at: spot(p, 'L', [-0.16 - 0.03 * w, 0.31 - press, 0.46]), space: 'world', elbow: [0.8, -1, 0], roll: -50, mix: pulse(t, 0.3, HU.on, HU.to, HU.grip - 0.1) });
+      p.reach('L', { at: spot(p, 'L', [-0.16 - 0.03 * w, 0.31 - press, 0.46]), space: 'world', elbow: [0.8, -1, 0], roll: -50, mix: pulse(t, 0.3, HU.on, HU.to + 0.05, HU.grip - 0.1) });
       p.reachOver('L', { at: spot(p, 'L', clasp(t)), space: 'world', point: 'grip', elbow: [0.6, -1, -0.2], roll: 20, mix: pulse(t, 2.25, HU.grip, HU.off, HU.all - 0.1) });
       const k = smoothstep(HU.pull, HU.stand, t);
       p.reach('R', { at: spot(p, 'R', [lerp(-0.42, -0.34, k) + 0.02 * w, 0.31 + press + 0.7 * k, lerp(0.47, 0.44, k)]), space: 'world', elbow: [0.9, -0.6, -0.4], roll: lerp(-50, 10, k), mix: pulse(t, 0.4, HU.on, 2.95, 3.35) });

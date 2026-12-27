@@ -2455,6 +2455,7 @@ export const STORY: Record<string, ClipDef> = {
     group: 'Act',
     duration: 3,
     loop: false,
+    with: [{ clip: 'Cuffed', left: 0, ahead: 0.8, yaw: 180 }],
     fn: (() => {
       // the other one stands 80 cm off with the wrists held out low (`Cuffed`): the left hand takes the nearer forearm and
       // holds it, the right brings the cuffs over, claps one ring down on a wrist and the other on the second, and lets go

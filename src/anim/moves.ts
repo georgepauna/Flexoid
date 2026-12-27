@@ -379,6 +379,7 @@ export const MOVES: Record<string, ClipDef> = {
     group: 'Basics',
     duration: 7,
     loop: true,
+    with: [{ clip: 'Cuff', left: 0, ahead: 0.8, yaw: 180 }],
     fn: (() => {
       const look = looks(7, [0.9, 18, 9], [2.3, 0, 0], [4.8, -14, 4], [6.2, 0, 0]), weight = shifts(7, [1.2, -0.5], [4.6, 0.5]);
       return (p: Pose, _t: number, u: number) => {
