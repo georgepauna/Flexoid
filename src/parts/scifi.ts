@@ -9,7 +9,7 @@ import { TubeName } from '../core/rig';
 import { Tube } from '../core/tube';
 import { backScale, baldric, onTorso, Pt, ribbon, slung, smooth as along, stand as backStand, torsoSkin } from './back';
 import { topGap } from './capes';
-import { digit, fingerLame, gloveCovers, GROW, hand as handGlove, handScale, PALM, sideBone } from './gloves';
+import { digit, fingerLame, fingerPlates, gloveCovers, GROW, hand as handGlove, handScale, PALM, sideBone, underPlates } from './gloves';
 import { BootSpec, bootCovers, collar, heelCounter, lugs, onShaft, onUpper, rimLine, shaft, shaftBand, shaftGap, shell, shoe, sole as bootSole, soleTop, toeCap, treadBars, UNDER, upper } from './boots';
 import { legLines, tailoring } from './bottoms';
 import { BREAST_POCKETS, breastPocket, FRONT_POCKETS, SEAT_POCKETS } from './pockets';
@@ -2525,7 +2525,7 @@ registerPart({
       const h = c.tube('hand', side);
       const L = arm.length;
       const hb = c.rigid(sideBone(side, 'Hand'));
-      handGlove(c, 'under', side, sgn, PALM, 0.0016);
+      handGlove(c, 'under', side, sgn, PALM, underPlates(c));
       // one plate over the back of the hand with a light in it, a bar across the knuckles, a lame on every finger bone
       c.loft('main', h, { from: h.m('wrist', 0.006 * hs), to: h.m('knuckles', -0.016 * hs), theta: [-10 * DEG, 190 * DEG], cols: 10, steps: 5, offset: (k) => 0.0052 + 0.002 * Math.sin(Math.PI * k), lipStart: 0.003, lipEnd: 0.003 });
       const lp = on(h, lerp(h.m('wrist'), h.m('knuckles'), 0.5), 90 * DEG, 0.0074);
@@ -2535,10 +2535,7 @@ registerPart({
       for (const f of FINGERS) {
         if (f === 'Index' && sgn < 0 && lost(c, 1, 0.5)) continue;
         const dg = digit(c, f, sgn);
-        const [l0, l1] = dg.len;
-        const tip = dg.total - dg.r0 * 0.7;
-        const segs: [number, number][] = f === 'Thumb' ? [[l0 * 0.5, l0 - 0.002], [l0 + 0.002, l0 + l1 - 0.0015], [l0 + l1 + 0.0015, tip]] : [[0.004, l0 - 0.002], [l0 + 0.002, l0 + l1 - 0.0015], [l0 + l1 + 0.0015, tip]];
-        for (const [a, b] of segs) fingerLame(c, 'main', dg, a, b, 0.003);
+        fingerPlates(c, 'main', dg, 0.003);
       }
       // a short cuff: a ring at the wrist and a flared guard up the forearm
       const flare = cuffOver(c, LAYER.top + 0.006);

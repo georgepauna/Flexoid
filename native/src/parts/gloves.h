@@ -58,6 +58,10 @@ void fingerTube(Ctx& c, const Str& channel, const Digit& dg, const List<V2>& st,
 void fingerSleeve(Ctx& c, const Str& channel, const Digit& dg, double end, double grow);
 /** One plate of finger armour, riding on a single bone. */
 void fingerLame(Ctx& c, const Str& channel, const Digit& dg, double a, double b, double grow);
+/** Finger armour over a glove, a plate to each bone. In the look of flat triangles the last is a cap over the tip: as short as it is it was lost in the cut, and the glove came out of it. */
+void fingerPlates(Ctx& c, const Str& channel, const Digit& dg, double grow);
+/** How far off the hand the glove lies that carries them: in that look under it, or its corners stood out between two plates. */
+inline double underPlates(const Ctx& c) { return c.facet ? -0.0015 : 0.0016; }
 /** A seam along a glove finger, `angle` round from its back. */
 void fingerSeam(Ctx& c, const Str& channel, const Digit& dg, double angle, double grow, double from = 0.002);
 
@@ -90,7 +94,7 @@ namespace gloves {
 inline constexpr Vec3 X{1, 0, 0}, Y{0, 1, 0};
 using boots::sideBone;
 
-using parts::handScale, parts::PALM, parts::GROW, parts::PALMSIDE, parts::sleeveGap, parts::Digit, parts::digit, parts::fingerTube, parts::fingerSleeve, parts::fingerLame, parts::fingerSeam;
+using parts::handScale, parts::PALM, parts::GROW, parts::PALMSIDE, parts::sleeveGap, parts::Digit, parts::digit, parts::fingerTube, parts::fingerSleeve, parts::fingerLame, parts::fingerPlates, parts::underPlates, parts::fingerSeam;
 using parts::hand, parts::fingerSeams, parts::points, parts::cuff, parts::wristStrap, parts::armRow, parts::gloveCovers, parts::longLen, parts::GAUNTLET_LEN, parts::BracerSpan, parts::bracerSpan;
 
 }  // namespace gloves

@@ -173,6 +173,17 @@ export function fingerLame(c: Ctx, channel: string, dg: Digit, a: number, b: num
   );
 }
 
+/** Finger armour over a glove, a plate to each bone. In the look of flat triangles the last is a cap over the tip: as short as it is it was lost in the cut, and the glove came out of it. */
+export function fingerPlates(c: Ctx, channel: string, dg: Digit, grow: number): void {
+  const [l0, l1] = dg.len, last = l0 + l1 + 0.0015;
+  fingerLame(c, channel, dg, dg.name === 'Thumb' ? l0 * 0.5 : 0.004, l0 - 0.002, grow);
+  fingerLame(c, channel, dg, c.facet ? l0 - 0.004 : l0 + 0.002, l0 + l1 - 0.0015, grow);
+  if (!c.facet) return fingerLame(c, channel, dg, last, dg.total - dg.r0 * 0.7, grow);
+  fingerTube(c, channel, dg, [[last - 0.003, -0.002], [last - 0.002, grow + 0.0012], [dg.total - dg.r0 * 0.8, grow + 0.0006], [dg.total, grow], [dg.total + grow, -1]], 6, (last + dg.total) / 2);
+}
+/** How far off the hand the glove lies that carries them: in that look under it, or its corners stood out between two plates. */
+export const underPlates = (c: Ctx): number => (c.facet ? -0.0015 : 0.0016);
+
 /** A seam along a glove finger, `angle` round from its back. */
 export function fingerSeam(c: Ctx, channel: string, dg: Digit, angle: number, grow: number, from = 0.002): void {
   const [l0, l1] = dg.len;
@@ -351,7 +362,7 @@ registerPart({
       const L = arm.length;
       const hb = c.rigid(sideBone(side, 'Hand'));
       // a leather glove carries the plates
-      hand(c, 'leather', side, sgn, PALM, 0.0016);
+      hand(c, 'leather', side, sgn, PALM, underPlates(c));
       // three lames over the back of the hand, then one plate across the knuckles
       c.loft('main', h, {
         from: h.m('wrist', 0.004 * hs),
@@ -375,13 +386,7 @@ registerPart({
       });
       for (const f of FINGERS) {
         const dg = digit(c, f, sgn);
-        const [l0, l1] = dg.len;
-        const tip = dg.total - dg.r0 * 0.7;
-        const segs: [number, number][] =
-          f === 'Thumb'
-            ? [[l0 * 0.5, l0 - 0.002], [l0 + 0.002, l0 + l1 - 0.0015], [l0 + l1 + 0.0015, tip]]
-            : [[0.004, l0 - 0.002], [l0 + 0.002, l0 + l1 - 0.0015], [l0 + l1 + 0.0015, tip]];
-        for (const [a, b] of segs) fingerLame(c, 'main', dg, a, b, 0.0034);
+        fingerPlates(c, 'main', dg, 0.0034);
         // a gadling on each knuckle
         if (f !== 'Thumb') stud(c.m('trim'), dg.on(-0.002, 0, 0.0085), dg.nrm, 0.0058 * hs, hb, 0.0042, 3);
       }
@@ -399,7 +404,8 @@ registerPart({
         lipStart: 0.008,
       });
       band(c, 'trim', arm, arm.m('wrist', -len - 0.004), arm.m('wrist', -len) + 0.02 / L, flare, 0.005, { steps: 4 });
-      band(c, 'trim', arm, arm.m('wrist', -0.04), arm.m('wrist', -0.022), flare - 0.012, 0.004, { steps: 4 });
+      // (the cuff in flat triangles stands out of its own curve by more than the ring is thick)
+      band(c, 'trim', arm, arm.m('wrist', -0.04), arm.m('wrist', -0.022), flare - (c.facet ? 0.006 : 0.012), 0.004, { steps: 4 });
       // a ridge along the back of the cuff and a ring of rivets under its rim
       piping(c, 'main', arm, (f) => [lerp(arm.m('wrist', -len + 0.022), arm.m('wrist', -0.042), f), BACK], (_th, t) => lerp(flare, flare - 0.01, (t - arm.m('wrist', -len)) / ((len - 0.024) / L)) + 0.0006, 0.0028, 4);
       const tr = arm.m('wrist', -len + 0.03);

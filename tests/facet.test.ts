@@ -276,6 +276,16 @@ describe('the faceted look', () => {
     f.dispose();
   });
 
+  it('has plates over the whole of a finger, its tip as well, and the glove under them in no more than the joints', () => {
+    for (const [id, under] of [['gauntlets', 'leather'], ['cyberhand', 'under']]) {
+      const f = new Flexoid(faceted({ parts: { gloves: id } }), small), plates = faces(f.object, 'gloves_main'), glove = faces(f.object, `gloves_${under}`), tip = (l: Vector3[][]) => Math.max(...l.flat().map((p) => p.x));
+      expect(tip(plates) - tip(glove), id).toBeGreaterThan(0.002);
+      const fingers = (l: Vector3[][]) => l.reduce((sum, [a, b, c]) => sum + (Math.min(a.x, b.x, c.x) > tip(plates) - 0.055 ? new Triangle(a, b, c).getArea() : 0), 0);
+      expect(fingers(glove) / fingers(plates), id).toBeLessThan(0.3);
+      f.dispose();
+    }
+  });
+
   it('leaves out the lines drawn on a garment, whatever their colour, and not the eyes or the slits that are as black', () => {
     const has = (parts: FlexoidConfig['parts']) => { const f = new Flexoid(faceted({ parts }), small), on = ['top_ink', 'bottom_ink', 'mask_ink', 'hat_ink'].filter((n) => f.object.getObjectByName(n)); f.object.traverse((o) => { const c = (o as Mesh).isMesh && (o as Mesh).geometry.getAttribute('color'); if (c) for (let v = 0; v < c.count; v += 3) if (!(c.getX(v) + c.getY(v) + c.getZ(v) > 0)) throw new Error(`${o.name}: triangle ${v / 3} has no colour`); }); f.dispose(); return on; };
     // (its sleeves hang in folds and have their edges turned in: those have a tone as well)

@@ -298,6 +298,24 @@ Allocations, which do not go up and down: 131,311 for 130,105, 100,991 for 100,9
 
 The six sheets were drawn anew and stand beside the paintings as before ("The six sheets, measured"): on their cloth the grain is down by a tenth, the step between neighbours by up to 7 in a hundred, and the light is up by 2 to 4.
 
+## Black triangles on plated hands (asked for on feb0eec)
+
+**No, the mend of dark cloth in 68b133a does not reach them, and they are no dark tone.** They are the brown leather glove that carries the plates. Coloured bright green for a trial it showed where: over the whole of every fingertip and in a broad ring round each joint, where today's look has narrow strips.
+Two causes. The last plate of a finger is about 1 cm long, shorter than a triangle of this look, so the cut drew it together and the leather stood 1 cm out of it. And the glove was nearly as thick as the ends of the plates, so at a bent joint its corners stood out between them.
+
+**What is done**, in this look alone (`fingerPlates`, `underPlates` in `src/parts/gloves.ts` and its twin): the last plate is a cap over the fingertip, the middle one begins a little before the joint, and the glove lies 3 mm deeper. Both gloves with finger plates have it, the gauntlets and the powered ones.
+The ring of brass on the cuff of the gauntlets, which was sunk in the cuff at levels 1 to 3, stands 6 mm higher and is seen again.
+
+![Before above, after below](results/23-plated-hands-before-and-after.jpg)
+
+What is still dark is meant: the palm, the root of the thumb and a narrow joint, as in today's look.
+
+**What it costs:** nothing to make (the Knight, three levels, on a quiet machine: 1,403 ms where it was 1,439; the powered gauntlets 676 for 683). The gloves have fewer triangles: a person in nothing but gauntlets and briefs 5,753 for 6,155 at level 1, 2,406 for 2,844 at level 2, 1,162 for 1,221 at level 3.
+**The Knight has more at level 1, 9,514 for 8,534**, and fewer at 2 and 3 (4,721 for 5,137, 2,966 for 3,041): of cape, shield, armour and hands together they come to the budget of 8,000 for a level, above which everything is cut coarser by a step, and now it takes one step less. So near that edge a small change moves the whole figure; that is as it was.
+
+A test holds it (the farthest corner of a hand is of a plate, and of the fingers' surface less than 0.3 is glove); without the mend it fails, the leather 1 cm further out than any plate.
+Seen in Vulkan, at levels 0 to 3, at rest and with bent fingers. C++ and Node are the same (`facets`, `parts`, `chance`, `people`: 1,588 lines).
+
 ## Ready to be looked at elsewhere
 
 **33fbc3e is what was measured on a real card and on a handheld**, after fe4a751, where the measurement began: each passed the whole test suite (59 files, 1,110 tests). The two differ in the colours of blades and in nothing that costs time.
@@ -543,6 +561,7 @@ smaller than any here.
 | `16-parts.jpg` | one of the 22 sheets every part was looked at on | three.js |
 | `17-faces-that-move.jpg` | rage, laughter, a shout, tears, no expression, a smile | three.js |
 | `18-long-hair-before-and-after.jpg`, `19-dark-cloth-before-and-after.jpg` | the two faults seen in a game, 8fea443 above and mended below | Vulkan |
+| `23-plated-hands-before-and-after.jpg` | the hands of the Knight and the powered gauntlets, close by, before and after | Vulkan |
 | `22-level-1-drawn-coarser-a-trial.jpg` | level 1 as it is and drawn half as finely, a trial | Vulkan |
 | `21-animals-a-trial.jpg` | twelve animals as they are and cut, for the plan | a script, plain light |
 | `20-long-cuts-before-and-after.jpg` | the eight cuts whose long hair hangs otherwise now | three.js, a plain drawing of the triangles |

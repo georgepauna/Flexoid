@@ -126,6 +126,20 @@ void fingerLame(Ctx& c, const Str& channel, const Digit& dg, double a, double b,
   }, 6, (a + b) / 2);
 }
 
+void fingerPlates(Ctx& c, const Str& channel, const Digit& dg, double grow) {
+  const double l0 = dg.len[0], l1 = dg.len[1], last = l0 + l1 + 0.0015;
+  fingerLame(c, channel, dg, dg.name == Finger::Thumb ? l0 * 0.5 : 0.004, l0 - 0.002, grow);
+  fingerLame(c, channel, dg, c.facet ? l0 - 0.004 : l0 + 0.002, l0 + l1 - 0.0015, grow);
+  if (!c.facet) return fingerLame(c, channel, dg, last, dg.total - dg.r0 * 0.7, grow);
+  fingerTube(c, channel, dg, {
+    {last - 0.003, -0.002},
+    {last - 0.002, grow + 0.0012},
+    {dg.total - dg.r0 * 0.8, grow + 0.0006},
+    {dg.total, grow},
+    {dg.total + grow, -1},
+  }, 6, (last + dg.total) / 2);
+}
+
 void fingerSeam(Ctx& c, const Str& channel, const Digit& dg, double angle, double grow, double from) {
   const double l0 = dg.len[0], l1 = dg.len[1];
   const double end = dg.total - dg.r0 * 1.1;
@@ -307,7 +321,7 @@ void bring() {
         const double L = arm.length;
         const Skin& hb = c.rigid(sideBone(side, "Hand"));
         // a leather glove carries the plates
-        hand(c, "leather", side, sgn, PALM, 0.0016);
+        hand(c, "leather", side, sgn, PALM, underPlates(c));
         // three lames over the back of the hand, then one plate across the knuckles
         c.loft("main", h, {
           .from = h.m("wrist", 0.004 * hs),
@@ -331,12 +345,9 @@ void bring() {
         });
         for (const Finger f : FINGERS) {
           const Digit dg = digit(c, f, sgn);
-          const double l0 = dg.len[0], l1 = dg.len[1];
-          const double tip = dg.total - dg.r0 * 0.7;
-          const bool isThumb = f == Finger::Thumb;
-          for (const auto& [a, b] : {V2{isThumb ? l0 * 0.5 : 0.004, l0 - 0.002}, V2{l0 + 0.002, l0 + l1 - 0.0015}, V2{l0 + l1 + 0.0015, tip}}) fingerLame(c, "main", dg, a, b, 0.0034);
+          fingerPlates(c, "main", dg, 0.0034);
           // a gadling on each knuckle
-          if (!isThumb) stud(c.m("trim"), dg.on(-0.002, 0, 0.0085), dg.nrm, 0.0058 * hs, hb, 0.0042, 3);
+          if (f != Finger::Thumb) stud(c.m("trim"), dg.on(-0.002, 0, 0.0085), dg.nrm, 0.0058 * hs, hb, 0.0042, 3);
         }
         // flared cuff that swallows any sleeve
         const double span = len + 0.014;
@@ -352,7 +363,8 @@ void bring() {
           .lipStart = 0.008,
         });
         band(c, "trim", arm, arm.m("wrist", -len - 0.004), arm.m("wrist", -len) + 0.02 / L, flare, 0.005, {.steps = 4});
-        band(c, "trim", arm, arm.m("wrist", -0.04), arm.m("wrist", -0.022), flare - 0.012, 0.004, {.steps = 4});
+        // (the cuff in flat triangles stands out of its own curve by more than the ring is thick)
+        band(c, "trim", arm, arm.m("wrist", -0.04), arm.m("wrist", -0.022), flare - (c.facet ? 0.006 : 0.012), 0.004, {.steps = 4});
         // a ridge along the back of the cuff and a ring of rivets under its rim
         piping(c, "main", arm, [&](double f) -> V2 { return {lerp(arm.m("wrist", -len + 0.022), arm.m("wrist", -0.042), f), gloves::BACK}; }, [&](double, double t) { return lerp(flare, flare - 0.01, (t - arm.m("wrist", -len)) / ((len - 0.024) / L)) + 0.0006; }, 0.0028, 4);
         const double tr = arm.m("wrist", -len + 0.03);

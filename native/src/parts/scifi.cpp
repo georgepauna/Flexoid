@@ -2624,7 +2624,7 @@ void bringGloves() {
         const Tube& h = c.tube("hand", side);
         const double L = arm.length;
         const Skin& hb = c.rigid(bone("Hand"));
-        gloves::hand(c, "under", side, sgn, PALM, 0.0016);
+        gloves::hand(c, "under", side, sgn, PALM, underPlates(c));
         // one plate over the back of the hand with a light in it, a bar across the knuckles, a lame on every finger bone
         c.loft("main", h, {.from = h.m("wrist", 0.006 * hs), .to = h.m("knuckles", -0.016 * hs), .cols = 10, .steps = 5, .theta = V2{-10 * DEG, 190 * DEG}, .offset = [](double k) { return 0.0052 + 0.002 * sin(PI * k); }, .lipStart = 0.003, .lipEnd = 0.003});
         const Pt lp = on(h, lerp(h.m("wrist"), h.m("knuckles"), 0.5), 90 * DEG, 0.0074);
@@ -2635,10 +2635,7 @@ void bringGloves() {
         for (const Finger f : FINGERS) {
           if (f == Finger::Index && sgn < 0 && lost(c, 1, 0.5)) continue;
           const Digit dg = digit(c, f, sgn);
-          const double l0 = dg.len[0], l1 = dg.len[1];
-          const double tip = dg.total - dg.r0 * 0.7;
-          const V2 first = f == Finger::Thumb ? V2{l0 * 0.5, l0 - 0.002} : V2{0.004, l0 - 0.002};
-          for (const V2& seg : {first, V2{l0 + 0.002, l0 + l1 - 0.0015}, V2{l0 + l1 + 0.0015, tip}}) fingerLame(c, "main", dg, seg[0], seg[1], 0.003);
+          fingerPlates(c, "main", dg, 0.003);
         }
         // a short cuff: a ring at the wrist and a flared guard up the forearm
         const double flare = cuffOver(c, LAYER.top + 0.006);
