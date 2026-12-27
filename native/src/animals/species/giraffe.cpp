@@ -353,6 +353,8 @@ OwnClips clips() {
   constexpr auto act = clipOf;
   OwnClips all = longClips(WAYS());
   all.take({
+    // (it swings its head and kicks: with legs like these nobody lunges)
+    {"LungeReady", std::nullopt}, {"LungeHold", std::nullopt}, {"LungeStrike", std::nullopt},
     {"Sit", std::nullopt}, {"SitDown", std::nullopt}, {"StandUp", std::nullopt}, {"Sneak", std::nullopt},
     {"FallAsleep", act("Fall asleep", "rest", 3.6, false, [](APose& p, double t, double, const A& a) {
       carried(p, a);

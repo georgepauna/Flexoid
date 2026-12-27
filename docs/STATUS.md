@@ -324,6 +324,7 @@ None of these break a build; they are things a close look will find.
 
 Found while every rule was written again in C++, which does the same on purpose. Each repair changes what is drawn, so none was made in passing.
 
+- A sun bear's right forearm goes 5 cm into the ground in `KnockedDown` (`animal-check.ts bear --all`); the other bears' do not.
 - `exportGLTF` and `exportGLB` of a realistic style with `merge: true` stop: the meshes that are put together get no tangents, and three.js's exporter then wants to turn the relief on a canvas. (The C++ writes the file.)
 - Snake and octopus both call a gait `creep`, and the one that is loaded later wins: a snake that sneaks goes as an octopus does.
 - `src/world/carry.ts` (`limbInto`): from the second elbow on, the way to it is measured from the last wrist and not from the shoulder.

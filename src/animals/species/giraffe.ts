@@ -324,6 +324,8 @@ function clips(): Record<string, AnimalClip | null> {
   };
   return {
     ...longClips(WAYS),
+    // (it swings its head and kicks: with legs like these nobody lunges)
+    LungeReady: null, LungeHold: null, LungeStrike: null,
     Sit: null, SitDown: null, StandUp: null, Sneak: null,
     FallAsleep: { label: 'Fall asleep', kind: 'rest', length: 3.6, loop: false, into: 'Sleep', fn: (p, t, _u, a) => {
       carried(p, a);

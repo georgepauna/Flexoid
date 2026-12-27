@@ -252,7 +252,7 @@ export const SWIPE: AttackDef = {
   wind(p, k, a) {
     p.up += 20 * k;
     p.y -= 0.1 * k;
-    p.z -= 0.18 * k;
+    p.z -= 0.1 * k;
     p.hips(6 * k);
     p.spine({ left: 14 * k, twist: 10 * k });
     p.neck({ up: (-10 - 0.5 * M(a).neck) * k, left: -8 * k }).head({ up: -6 * k });
@@ -260,7 +260,7 @@ export const SWIPE: AttackDef = {
     p.ears({ back: 26 * k });
     p.shift('FL', { up: 0.75 * k, out: 0.42 * k, ahead: 0.12 * k, flex: 24 * k, splay: 30 * k });
     p.leg('FL', { flat: 1 - k });
-    p.shift('H', { ahead: 0.06 * k, out: 0.05 * k });
+    p.shift('H', { out: 0.05 * k });
   },
   strike(p, t, a) {
     const w = 1 - ramp(t, 0.04, 0.24), s = hold(t, 0.06, 0.24, 0.36, 1.05), off = hold(t, 0.4, 0.65, 0.85, 1.6);
