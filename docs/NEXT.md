@@ -4,7 +4,9 @@ Written on 2026-12-27, at the end of a stretch of work, for whoever goes on. `do
 
 ## In `main`
 
-The last landing brought, for heads and hair: a bald head that goes over into its neck without a step, a staff on the back that leans clear of a robe, plaits in a soft line, no lock of long hair that stands off; and in C++ a first figure of somebody on another thread that costs no more than the second (7 to 20 ms before, under 1 ms now). The one before it brought wounds and bandages on a figure that is made, animals for a C++ game (three levels, `makeAnimal`, `Animal`, the renderer), work at a bench of any height, and the thirteen clips of the starved ones. All tests passed for both, and every group of the comparison between TypeScript and C++.
+The last landing brought the calls for somebody who is changed while a player looks: `Maker`, `Figure::change` and `View::change` in C++, `Flexoid.maker(…).make(config, which)` and `setGameData` in TypeScript, and `view --mirror`, which goes through ten skins and sixteen cuts of hair. Nobody is ever missing from the picture, and it ends as that of a person made anew. It is not as quick as was asked for: see "After the landings", 7.
+
+The one before it brought, for heads and hair: a bald head that goes over into its neck without a step, a staff on the back that leans clear of a robe, plaits in a soft line, no lock of long hair that stands off; and in C++ a first figure of somebody on another thread that costs no more than the second (7 to 20 ms before, under 1 ms now). The one before that brought wounds and bandages on a figure that is made, animals for a C++ game (three levels, `makeAnimal`, `Animal`, the renderer), work at a bench of any height, and the thirteen clips of the starved ones. All tests passed for both, and every group of the comparison between TypeScript and C++.
 
 Known of the last one: at levels 1 and 2 of the inked, realistic and semirealistic looks a soft crease stays where the skull meets the neck. Other things on the back (a bow, a guitar, a shield, a lute) sink up to 7 cm into a robe over wide hips.
 
@@ -49,7 +51,7 @@ In this order, as far as anybody has asked:
 4. **A long robe on one knee**: in `Kneel` the hem is a board from the front foot to the foot behind. An idea that needs no new bone: on the kneeling side let the front of the hem turn forward and lie on the ground; behind, take the hem up the shin so that it ends short of the ankle (`hangCloth` in `src/anim/clips.ts` and `native/src/anim/clips.cpp`).
 5. **Scenes played live**: the middle of the skin on each bone, and a frame for each hand's grip; walking to a spot in C++; quiet acting; one carried by another, a thing carried between two; people for a close shot; a figure set to a moment; a cloth over bread; a blanket that opens; a small child, a ring, a breath; laying wood on a fire.
 6. **No long frame from a clip or a figure** while a game runs.
-7. **A person changed while a player looks**: colours within a frame, hair and face within 100 ms, the same picture as one made anew; a swapped or worn part on a living figure in C++. Building this belongs to the work on `look/faceted`; it is taken into `main` and measured from here.
+7. **A person changed while a player looks, quicker**: asked for were colours within a frame, hair and face within 100 ms. The calls are there; on a PC a colour is seen after 85 to 250 ms, a cut of hair after 0.3 s, a face after 0.3 to 0.5 s. How to go on is in `docs/looks/faceted/REPORT.md`, "How the quick change could go on". Waits until a game asks for it. Beside it: a swapped or worn part on a living figure in C++.
 8. **Fight clips for crawlers, birds and serpents**, as the four-legged ones have them.
 
 ## Asked of the owner, not answered

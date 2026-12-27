@@ -335,6 +335,16 @@ Asked for: a player goes through faces, cuts of hair, beards and colours and see
 
 So at level 1 **a garment's colour is there in 18 ms in today's look, and any colour in 65 to 190 in this one**, before anything of the quick way below is built. Another cut of hair takes three quarters of a person made anew, a face nearly all of one: far from the 100 ms.
 
+**What a player waits for** (`view --mirror top:shirt,bottom:trousers,boots:combat --levels 1 --level 1`, on a PC that other programs were busy on; one person who fills the picture, each change asked for as soon as the one before is seen; the usual one and the longest, in ms, from the asking to the frame that shows it):
+
+| | Skin | Colour of hair | Colour of eyes | Face | Cut of hair |
+|---|---|---|---|---|---|
+| In ink | 157, 250 | 253, 259 | 197, 203 | 505, 545 | 303, 335 |
+| In ink, hurt and bleeding | 181, 228 | 201, 225 | 115, 154 | 286, 344 | 276, 315 |
+| This look | 84, 99 | 91, 112 | 85, 89 | 486, 673 | 334, 471 |
+
+Nearly all of it is the making, on its own thread. The machine's ups and downs are as large as the difference between the first two rows, which make the same person. The drawing thread takes a changed person over in 0.4 to 1.3 ms; the longest from one frame to the next was 8.2 ms. In no frame was there nobody, and the last picture is, pixel for pixel, that of the person made anew. Not timed on a handheld.
+
 ### How the quick change could go on
 
 Of this only the calls (4) are built. Where a time stands it is reckoned from the parts below, not measured.
