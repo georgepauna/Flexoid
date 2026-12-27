@@ -1,172 +1,176 @@
-# people: made by scripts/dev/fingerprints.ts of src 3384927ae007, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
+# people: made by scripts/dev/fingerprints.ts of src ae39b3d2ffe6, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
 Outlaw 0 skeleton:78a27813bde4 atlas:09d0668970d4 made:ab4261c04ac2 carry:644ae6e61593
-Outlaw 0 opaque position:440ab6185ba1 normal:85526ec09e1a uv:c4985bb798d6 inkId:c3ec4e1f237b color:50524df74a70 skinIndex:561c7754f2d3 skinWeight:0e60a20365e0 index:9df92b22e109
-Outlaw 0 face position:dc8be0f0b658 normal:9b19da815298 uv:48b60cc1863b inkId:8b88efde1c6d color:68f0671e7007 skinIndex:642e87366483 skinWeight:df76e434049e index:17a8d0ec8236 shapes:554d4bdef04d turns:c874afe9ecb3 tints:d3cbf32cb0fe
+Outlaw 0 opaque position:06bbd24e4161 normal:bb9e4a520ad5 uv:04181ba4b07c inkId:784a76df89a8 color:bd6ac382c161 skinIndex:97f6e29c355f skinWeight:6129c2f1dcc0 index:bdc50f5544aa
+Outlaw 0 face position:dc8be0f0b658 normal:9b19da815298 uv:48b60cc1863b inkId:8b88efde1c6d color:20ec710007b6 skinIndex:642e87366483 skinWeight:df76e434049e index:17a8d0ec8236 shapes:554d4bdef04d turns:c874afe9ecb3 tints:d3cbf32cb0fe
 Outlaw 0 glass position:2f33022879d6 normal:a6ea7b3aa51a color:dd15e6c116ec skinIndex:0727baf0a543 skinWeight:00d5cea52b4d index:6f37babe77e9
 Outlaw 0 thighR position:03872abc73e0 normal:f630a5419675 uv:4bf262292fdd inkId:0b3d28be1183 color:e72d54342c9d skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:be32eff48ff1
-Outlaw 1 skeleton:78a27813bde4 atlas:53d74b02f406 carry:644ae6e61593
-Outlaw 1 opaque position:9162607f9b78 normal:22dd1f4085ba uv:e0943ce2e44c inkId:378eb0e167d8 color:64f264e81a26 skinIndex:c1a59cde7220 skinWeight:7a3e1921d19e index:56e4ce1f5c4b
-Outlaw 1 face position:e4138d03e294 normal:90700dfb4d54 uv:5d51b02bfc67 inkId:f2ed7066793c color:1a16ff0dd732 skinIndex:41b5d9b0f04d skinWeight:4142aea29a35 index:b6b990c43ac7 shapes:40a6a8f0dbbe turns:8f4f29b254b3 tints:2e5a44bc96b8
+Outlaw 1 skeleton:78a27813bde4 atlas:bc78ffb05209 carry:644ae6e61593
+Outlaw 1 opaque position:8635459c1277 normal:f709c2a27200 uv:38f27dfc8c90 inkId:5f74c6e4f39f color:b1ede2d80c3a skinIndex:697ca77a763d skinWeight:a046ddfd95be index:ff59f55e6554
+Outlaw 1 face position:626215088311 normal:90700dfb4d54 uv:20f87f3f8658 inkId:f2ed7066793c color:c41f2057abdc skinIndex:41b5d9b0f04d skinWeight:4142aea29a35 index:b6b990c43ac7 shapes:40a6a8f0dbbe turns:8f4f29b254b3 tints:2e5a44bc96b8
 Outlaw 1 glass position:6a97144cc1b9 normal:070ccd139214 color:df02c73ce369 skinIndex:77be024c941b skinWeight:bf4e9a213971 index:2b92b23f605e
 Outlaw 1 thighR position:9e6fa57598dd normal:665d66e30fef uv:e42a262463c5 inkId:51e7993eeb64 color:fcdc198cfbda skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:7fb1f6ad942e
 Outlaw 2 skeleton:78a27813bde4 atlas:0920a511f090 carry:644ae6e61593
-Outlaw 2 opaque position:c9b4f3d7e3af normal:91e6b72520de uv:4aa4904805fe inkId:253dd6b70d92 color:0ce9a19a567b skinIndex:25e9f00542b1 skinWeight:be786c28e34c index:0b994d6853a1
-Outlaw 2 face position:ddfd7666fbe5 normal:7c8bfe0a4991 uv:1ce2914c5e2a inkId:159adfadb689 color:1189dbe093cc skinIndex:f45fa34a709b skinWeight:50d1a20288df index:15f2cd40eb2a shapes:adfd9f9f0b53
+Outlaw 2 opaque position:ff6e9e66d11f normal:36386db0333a uv:2c88574a02b5 inkId:189d2a1967e7 color:cecad9a2cb1e skinIndex:fcbd92c91e8f skinWeight:843bcd659836 index:54896597904d
+Outlaw 2 face position:04b00295f417 normal:7c8bfe0a4991 uv:1ce2914c5e2a inkId:159adfadb689 color:66d90cfa62c3 skinIndex:f45fa34a709b skinWeight:50d1a20288df index:15f2cd40eb2a shapes:adfd9f9f0b53
 Outlaw 2 glass position:94f9f24dde23 normal:de15d3f83718 color:ee399851ce26 skinIndex:9cfc446590e3 skinWeight:3d48682e28e2 index:b86e5052bd8a
 Outlaw 2 thighR position:e7a5656aee24 normal:d3d183cbc1c0 uv:b2a010637de5 inkId:d43e22751bd1 color:bab10c224aaa skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:f6289ee9b96b
 Outlaw 3 skeleton:78a27813bde4 atlas:628777cdd449 carry:644ae6e61593
-Outlaw 3 opaque position:83819a117004 normal:767431d4274f uv:6d45dd6385c0 inkId:7d7471b31148 color:4e95c683b022 skinIndex:010b492ff1c0 skinWeight:5b427d280c61 index:eba34fb97580
-Outlaw 3 face position:ed6b41a2780c normal:d8bc80cb9d66 uv:1bae6e5614fe inkId:b5c632a0ca98 color:24818a31a8dd skinIndex:2bb9beb7160f skinWeight:c62a02816f31 index:9a7d60f69339 shapes:e752a71f5b89
-Outlaw 3 thighR position:eae802524f93 normal:a988679e2a30 uv:459cf6663ba1 inkId:28025b2feab2 color:d422b92ae45b skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:b94dd337cadd
+Outlaw 3 opaque position:b78ebf243786 normal:2c940fe207ee uv:2f1e40c2e3b1 inkId:bdc4b57944bf color:ddeae799567c skinIndex:6f7dc02687b8 skinWeight:894b004d5af6 index:699d82ee59f5
+Outlaw 3 face position:9e0e170de117 normal:d8bc80cb9d66 uv:1bae6e5614fe inkId:b5c632a0ca98 color:310616b11739 skinIndex:2bb9beb7160f skinWeight:c62a02816f31 index:9a7d60f69339 shapes:e752a71f5b89
+Outlaw 3 thighR position:301c122b7644 normal:e0bb752de96c uv:276c239a33cb inkId:12fbbe2d6db6 color:381eb8506a5a skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:6416a241c755
 Survivor 0 skeleton:9f71f35b1ae1 atlas:b6105b2cd4f5 made:c3d8e1e491f4 carry:e5df684bff49
-Survivor 0 opaque position:fdd1c6206fb1 normal:782bfabcfc7d uv:bb8b7dd6d3f6 inkId:430b57e1cb97 color:d98500629f15 skinIndex:557a4a1b5f38 skinWeight:71120b35f064 index:2eefd0711bdc
-Survivor 0 face position:3c3c546f901b normal:4b937fcb3a27 uv:5eed80ec072e inkId:a51da40b7605 color:8de814a65c85 skinIndex:11f9789f0bd6 skinWeight:66dce7a35d1d index:54dc0fd4d965 shapes:95f59b4d702a turns:0e0e4966fe5b tints:56d5d21533d5
+Survivor 0 opaque position:7b010e4c212e normal:a3aeb420404c uv:d7a28121f921 inkId:60418f029064 color:6b08fc9cca8c skinIndex:cce52dab2a62 skinWeight:8ff7b7a3526b index:9fbaf6ac3d42
+Survivor 0 face position:3c3c546f901b normal:4b937fcb3a27 uv:5eed80ec072e inkId:a51da40b7605 color:d67279b2773a skinIndex:11f9789f0bd6 skinWeight:66dce7a35d1d index:54dc0fd4d965 shapes:95f59b4d702a turns:0e0e4966fe5b tints:56d5d21533d5
 Survivor 0 glass position:5bf6c0d7ebbd normal:0d4ad236e921 color:20cfc830f012 skinIndex:d9390374cf60 skinWeight:2d385fd8adcf index:75e16bfd697c
 Survivor 0 hipR position:fdd440c377e4 normal:96fcf47c3e6f uv:635f2a71ba31 inkId:14dc32b2dcfb color:738101296ba3 skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:e88465f86e80
 Survivor 1 skeleton:9f71f35b1ae1 atlas:f4db55d368b5 carry:e5df684bff49
-Survivor 1 opaque position:a03f76ee85b4 normal:efd3b0fa3c79 uv:95379f0df748 inkId:002f28dac872 color:06b36718af56 skinIndex:3774cab323b5 skinWeight:cfc4e4630c7e index:b8e4b301d312
-Survivor 1 face position:188dc6cf51f1 normal:60f207c91282 uv:702547b1c0bb inkId:61ad49061f07 color:a23cee02a370 skinIndex:5697cf88c85c skinWeight:4918607167b0 index:b5b96d90009c shapes:b9f6e42d6429 turns:56d15c802084 tints:1f88c98433d3
+Survivor 1 opaque position:a567159cf585 normal:bc6764312666 uv:503240b62877 inkId:6f0112c120aa color:c388f1d08a4f skinIndex:43efc13b32aa skinWeight:e751ce1be037 index:bd90f7b477e9
+Survivor 1 face position:ae356c1e16e8 normal:c2350806cf65 uv:08ae6a62a95b inkId:f7f4d804781b color:a49ed9f5a6f4 skinIndex:c0e4b3090218 skinWeight:6c8252d985db index:c7105ea1abf6 shapes:6baaa06e694b turns:a5ad29b74dac tints:0df177ef1489
 Survivor 1 glass position:8651206d775b normal:9f3c973b0b97 color:cbf2bdc44e8b skinIndex:076fca8f3ccc skinWeight:e5e121e38207 index:f1aca60d6479
-Survivor 1 hipR position:1fec4fbed3d6 normal:2b2691e1ca6b uv:6f3cd9aa9115 inkId:9321a3d25a2e color:af02f06b83e1 skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:4283da0dc7b3
+Survivor 1 hipR position:0ce6f5dade24 normal:9d36e6792116 uv:ee4a55929674 inkId:7404f2cafd03 color:23614309b48f skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:f103f57f2ebc
 Survivor 2 skeleton:9f71f35b1ae1 atlas:1f3094a8e26d carry:e5df684bff49
-Survivor 2 opaque position:9dae716ab665 normal:cba0ca418f53 uv:d5f0cd6b47cb inkId:d5f62dc4a573 color:32be3c8857c0 skinIndex:ed76ae117fd0 skinWeight:5767e2ae9f20 index:946566bb5e76
-Survivor 2 face position:5a62fa7036c5 normal:ed79da851cd4 uv:49702ae53325 inkId:b9e632504c45 color:bfcaa9191b61 skinIndex:a0dae9e28742 skinWeight:e8375b647f1f index:f95b199d96b0 shapes:eb2987a05b82
+Survivor 2 opaque position:8db98cfac085 normal:4c2e4d425068 uv:27cbd32762c1 inkId:30cb3862a918 color:a2ef24e325b8 skinIndex:72f33d6dfb3f skinWeight:abb1effdffe9 index:37d19c25cf1e
+Survivor 2 face position:44967438acee normal:ed79da851cd4 uv:49702ae53325 inkId:b9e632504c45 color:46a63c298772 skinIndex:a0dae9e28742 skinWeight:e8375b647f1f index:f95b199d96b0 shapes:eb2987a05b82
 Survivor 2 glass position:6d768188f0d4 normal:466ba2464a36 color:a146b18fc7d5 skinIndex:3c33c10c47be skinWeight:fd22d79823d1 index:77b5c375991a
-Survivor 2 hipR position:debf45c83f30 normal:f7851bd9718e uv:02280a5b7df7 inkId:ab97b1668aa3 color:18564e07d760 skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:d3c3f74dfe81
+Survivor 2 hipR position:f481ac3f6a5a normal:741ebd607322 uv:40bdd4509064 inkId:942253dd5623 color:35592b0d9632 skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:a14d386fb837
 Survivor 3 skeleton:9f71f35b1ae1 atlas:402964ba2ad6 carry:e5df684bff49
-Survivor 3 opaque position:fd7cb2cf9901 normal:a1040078f045 uv:2f94e59b550b inkId:93e97d3e145f color:5efeeca9e3f0 skinIndex:660f27a085c8 skinWeight:bc86ec34a2b3 index:f818cf0024d3
-Survivor 3 face position:89a4c4db067c normal:c67b4caf6612 uv:32ac2467c746 inkId:23ade72b3176 color:c1ccccb04160 skinIndex:1b1c8d95df0a skinWeight:44ab69103634 index:b4f7bf143214 shapes:6d16b54d0308
+Survivor 3 opaque position:4941c16464c8 normal:dd02d9fffcc4 uv:a19ec14aa4c3 inkId:93e97d3e145f color:74991120a99c skinIndex:31a90a0d9042 skinWeight:48e179d65863 index:e805a8322ba5
+Survivor 3 face position:436790358974 normal:c67b4caf6612 uv:32ac2467c746 inkId:23ade72b3176 color:5abdb03d1d36 skinIndex:1b1c8d95df0a skinWeight:44ab69103634 index:b4f7bf143214 shapes:6d16b54d0308
 Survivor 3 glass position:dbf14fc54f13 normal:0dbf4c76d03d color:b070d2bbd3a4 skinIndex:c94b48b0cfab skinWeight:026b158cea75 index:54181add160b
-Survivor 3 hipR position:6f4a83dd667f normal:e6c8d3349e94 uv:b061c438e4af inkId:27c808c6e81b color:5ef035aa83c4 skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:008fa628a9fc
+Survivor 3 hipR position:164e370a925f normal:8e101398f25a uv:ca1281e3734b inkId:ece8509df773 color:91cf95d13533 skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:b34edd7c15a1
 Sergeant 0 skeleton:da981234ddb7 atlas:0c86b20f18cb made:a4edf746b098 carry:6e78f46930f8
-Sergeant 0 opaque position:071f1facb37a normal:03b70138c705 uv:0447f2132518 inkId:ad75b14b6da2 color:6cda01c0ddcf skinIndex:9ff647be4427 skinWeight:02f10fca516b index:e190515cfd60
+Sergeant 0 opaque position:2299ba59126d normal:5dcf8632e0a3 uv:5aefc3524d3e inkId:74a2d65dfa04 color:9ee9e4eb9fdc skinIndex:c031b2092c6c skinWeight:7080f117fbec index:497f45770fb2
 Sergeant 0 face position:703b3fe64aea normal:414a2db6320e uv:eae654573991 inkId:9be2b6efebbe color:d1339d4ebea6 skinIndex:501bf77a1449 skinWeight:c3b0638fbd6c index:befe79eb7f3d shapes:6ad7f82ab0bb turns:a62c884646bd tints:52a5195e0196
 Sergeant 0 hipL position:62eb0b881ccf normal:cf40e81090b0 uv:b91f9dd68300 inkId:ea62ea5842b0 color:29e6505f2574 skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:18db4a4924a4
 Sergeant 1 skeleton:da981234ddb7 atlas:f998c9a4639e carry:6e78f46930f8
-Sergeant 1 opaque position:53b4b56fd351 normal:9cbac3d9880a uv:68893afef39e inkId:cbd7a81e90f4 color:022c57a8fb17 skinIndex:a3073933db7f skinWeight:59ec9fa9adee index:c837585d64c8
-Sergeant 1 face position:d7cf63c119b6 normal:781d29eb387a uv:c44d67198bd7 inkId:b1063ec8c552 color:1b0e89d0c929 skinIndex:b585f8bbe77d skinWeight:568717f49488 index:d10ac12d3e85 shapes:d90983207d10 turns:32ab845c0589 tints:86c92878f583
+Sergeant 1 opaque position:6f99735121e8 normal:0e8263d4304d uv:f38e33d1c43d inkId:806b3782fe83 color:0613174b63a8 skinIndex:845d8c767204 skinWeight:6989b583cf88 index:18d932f386ea
+Sergeant 1 face position:549da2efb6f8 normal:5b558c5bd60e uv:4219c4555f0b inkId:c984e59e9e21 color:036ebffa284a skinIndex:7434854c9559 skinWeight:6de70cf3849e index:ad2805294e44 shapes:573ee6152d38 turns:296de0238520 tints:31b96544914c
 Sergeant 1 hipL position:28c45ad92b04 normal:36b94bcba523 uv:0a38e5970b78 inkId:341f0925c505 color:de206e83fd4a skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:0c7c128d3002
 Sergeant 2 skeleton:da981234ddb7 atlas:694013cc869a carry:6e78f46930f8
-Sergeant 2 opaque position:5c53ca503893 normal:b46e6b1ce8c5 uv:6433ffd59a83 inkId:99bf537ff93f color:098738ab7be4 skinIndex:ac3e6e8664a4 skinWeight:fb8041a8b320 index:924a522b4e72
-Sergeant 2 face position:74bfc9423d82 normal:e9fb0be892f4 uv:fd74fa1a212d inkId:ea5f53c6e429 color:d3edbd96b3e6 skinIndex:cac28a2a0626 skinWeight:7ba369c4c9f9 index:a07586f838e2 shapes:f6f33bbc78a7
+Sergeant 2 opaque position:217f177bcad2 normal:12a72acca911 uv:180569cd84b0 inkId:897311ef15ca color:e9fa27003273 skinIndex:cee2ef4925de skinWeight:650a4cf38b4e index:7f4e9d6dd45d
+Sergeant 2 face position:dfb4f64c7511 normal:e9fb0be892f4 uv:fd74fa1a212d inkId:ea5f53c6e429 color:d3edbd96b3e6 skinIndex:cac28a2a0626 skinWeight:7ba369c4c9f9 index:a07586f838e2 shapes:f6f33bbc78a7
 Sergeant 2 hipL position:28c45ad92b04 normal:36b94bcba523 uv:00ec2fa7b68f inkId:341f0925c505 color:de206e83fd4a skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:0c7c128d3002
 Sergeant 3 skeleton:da981234ddb7 atlas:ba54f47f25a1 carry:6e78f46930f8
-Sergeant 3 opaque position:6a43d96f6842 normal:1a966908aec1 uv:981a0ed88cbe inkId:a20d965de8d8 color:2c962081fc95 skinIndex:0a808516e4b0 skinWeight:1ad3e56e91bd index:1b38628003aa
-Sergeant 3 face position:12819c6e9e34 normal:14e9d2620c76 uv:09244e14f4b4 inkId:a2f2855dc8e1 color:c11daab1746f skinIndex:9682b8e9ccdd skinWeight:42b28e715e1a index:cb9b4aa1e5d1 shapes:c51c11729b90
+Sergeant 3 opaque position:bb005e072e96 normal:4407446aa2e9 uv:3ec2fa8c0f23 inkId:297e91881765 color:bedd02e8d0f4 skinIndex:9e98dd0d5447 skinWeight:d07203477000 index:c108a467c2a6
+Sergeant 3 face position:c9ac39b40323 normal:b4889332962e uv:09244e14f4b4 inkId:a2f2855dc8e1 color:dcf84149f5f5 skinIndex:9682b8e9ccdd skinWeight:42b28e715e1a index:cb9b4aa1e5d1 shapes:b700f70684ec
 Sergeant 3 hipL position:00caa7599685 normal:cf2baff84a77 uv:eb6b688c2e12 inkId:233280d0cea5 color:9a9dddaa1d7c skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:bd9f52dcce57
-Plainsdrover 0 skeleton:71f4e19df493 atlas:9f166677fbdb made:c592a8157a63 carry:4f53cda18c2b
-Plainsdrover 0 opaque position:5ae39c7f4e9a normal:17fd176e60b7 uv:6ead100d735d inkId:f8e40afe4544 color:90663a22ac81 skinIndex:aecc0bd81c34 skinWeight:9e91c84dd443 index:2f3ed1bc0820
-Plainsdrover 0 face position:c5585037433a normal:0278f3822848 uv:d5e6f2154d64 inkId:3ae5d974f4de color:88326c23148f skinIndex:3b6886b17b29 skinWeight:ea4cd7a6b9f1 index:1554fef7fb47 shapes:751dd45cbe33 turns:cbc2dc8e6c68 tints:4d291459e2f0
-Plainsdrover 1 skeleton:71f4e19df493 atlas:f3300eb7031d carry:4f53cda18c2b
-Plainsdrover 1 opaque position:0e518f1d023c normal:242bc063b55d uv:53021236f015 inkId:a5687c782774 color:c193cffa07b3 skinIndex:81f86da8b4ea skinWeight:0e25238f3caf index:61a3f8ea62af
-Plainsdrover 1 face position:5998698878dc normal:44900b1f8159 uv:5e19a672a643 inkId:0de18de24209 color:c476ef928a8a skinIndex:62d667f8563b skinWeight:4faf1a37bf86 index:43ea0b43f7d7 shapes:1ba9bc025914 turns:b6dc0b5ecca5 tints:5d2d0a0a4442
-Plainsdrover 2 skeleton:71f4e19df493 atlas:802c17610f38 carry:4f53cda18c2b
-Plainsdrover 2 opaque position:af843c1f65f2 normal:fe3d5f7dd7e3 uv:b7196ec33d69 inkId:d4f74c429820 color:bb388d802e76 skinIndex:2ab5001cca6e skinWeight:51b04a413b7e index:739650696921
-Plainsdrover 2 face position:70a418b88bd8 normal:b8d10989491f uv:95dcffc088b7 inkId:191c11098612 color:c15298d2fc01 skinIndex:456b6d878658 skinWeight:c62fc6b246fd index:b0d28767b608 shapes:b29d2272d62c
-Plainsdrover 3 skeleton:71f4e19df493 atlas:652e9fd267bd carry:4f53cda18c2b
-Plainsdrover 3 opaque position:ede0bf298095 normal:1ca049bc15bb uv:53b29c7309ca inkId:31f86e6b25d6 color:56f3fe5f6a57 skinIndex:f044270d317f skinWeight:a63b29d04bef index:7c322d5557ca
-Plainsdrover 3 face position:323ef441d2e2 normal:1a93e9dfd74f uv:579e5e1fcdb8 inkId:fb06a8c42b74 color:bf7a2b86d8dc skinIndex:3896e385ad15 skinWeight:c6f6e1bb6bed index:9423b474323a shapes:1834ca7e8dad
+Plainsdrover 0 skeleton:71f4e19df493 atlas:004604e65d76 made:c6b932e2c3ea carry:4f53cda18c2b
+Plainsdrover 0 opaque position:5ee1432a3ae8 normal:4536dc41ef96 uv:c4ddc7c7595e inkId:333bf07e84a5 color:1c0139c604f4 skinIndex:231fb11a5d49 skinWeight:531660930476 index:0325444bcc7d
+Plainsdrover 0 face position:d189842c849f normal:5c52c958bcc4 uv:9eef4675c22f inkId:91f503b4d594 color:b78a48bfc0ff skinIndex:b9d0493973f2 skinWeight:667e52c44ec5 index:2aeff1d4e4b6 shapes:2e7e2ab48aab turns:704bb1164610 tints:18893d44f706
+Plainsdrover 1 skeleton:71f4e19df493 atlas:9094f188aa01 carry:4f53cda18c2b
+Plainsdrover 1 opaque position:5cfd2a5c0896 normal:cfc1489b8f75 uv:3a566329fdd3 inkId:655539c8b93c color:ad695180d09d skinIndex:6261fc06e3ef skinWeight:4e6510efa555 index:a1323062f3ff
+Plainsdrover 1 face position:411d9ec56f9f normal:39d7495460d6 uv:66f4d5dd65ce inkId:3c331a012479 color:2a8b6e405c6a skinIndex:c55aa1363621 skinWeight:6697dbef8bdb index:bc802b1be801 shapes:32587b895116 turns:66cd66f86c9d tints:3bc90d8bf1e2
+Plainsdrover 2 skeleton:71f4e19df493 atlas:929c7259e6b8 carry:4f53cda18c2b
+Plainsdrover 2 opaque position:7ec945a652e5 normal:21e7bc5362f8 uv:28c5d82bf74e inkId:9dafe0c3e921 color:da1ffcb21f99 skinIndex:01667adf5ca8 skinWeight:00876b26ac1b index:20e8858a84a9
+Plainsdrover 2 face position:65149bd98980 normal:7b4e102630d0 uv:95dcffc088b7 inkId:191c11098612 color:0465b560699c skinIndex:456b6d878658 skinWeight:c62fc6b246fd index:b0d28767b608 shapes:b29d2272d62c
+Plainsdrover 3 skeleton:71f4e19df493 atlas:5c4e5d0d0449 carry:4f53cda18c2b
+Plainsdrover 3 opaque position:70add9b675fb normal:580490c1f5ce uv:3a18c3cdca55 inkId:deeac2b575e2 color:24300b832518 skinIndex:db65ce7527e4 skinWeight:f448b35847c2 index:fc22e6540866
+Plainsdrover 3 face position:c768bbfbee41 normal:82ac248cd015 uv:facec83d2e24 inkId:fb06a8c42b74 color:da95951852dc skinIndex:3896e385ad15 skinWeight:c6f6e1bb6bed index:9423b474323a shapes:0b6160b42dc0
 Ballerina 0 skeleton:13ca34776525 atlas:dbe1a572268a made:b5c00dc84962 carry:4f53cda18c2b
-Ballerina 0 opaque position:02bdae917dd6 normal:91bd9f5337b7 uv:bb1757aa3a65 inkId:2e4f0016e51e color:57683dfce879 skinIndex:a5e776c5b34f skinWeight:5a5470c1ff88 index:d7e3d435ea4f
-Ballerina 0 face position:4e4fb5204399 normal:7cc9fdf27ea1 uv:8e317b448fdd inkId:db9bdb443275 color:987063f46b18 skinIndex:62639d70c080 skinWeight:541f729f5db9 index:035c10c1da86 shapes:3181020654c4 turns:fab08ce6aa91 tints:c86197333a4f
+Ballerina 0 opaque position:d585019f5b9c normal:1f17b4479c0a uv:cee21c691266 inkId:9d9be4d8f03f color:ca1e11db2405 skinIndex:5808b0fd3ba9 skinWeight:07fe243614f2 index:78ae2683283a
+Ballerina 0 face position:4e4fb5204399 normal:7cc9fdf27ea1 uv:8e317b448fdd inkId:db9bdb443275 color:14a358b1f77e skinIndex:62639d70c080 skinWeight:541f729f5db9 index:035c10c1da86 shapes:3181020654c4 turns:fab08ce6aa91 tints:c86197333a4f
 Ballerina 1 skeleton:13ca34776525 atlas:9ca348aa89d1 carry:4f53cda18c2b
-Ballerina 1 opaque position:1f7b52782d7d normal:57aeaedf0980 uv:6d5bcf517140 inkId:f24ec8a15eef color:96e7aeee90bf skinIndex:ec69e787e5c4 skinWeight:ec953c395cdb index:02bdd7dc78c5
-Ballerina 1 face position:2ed0f02424ad normal:d8a8b1bef93c uv:d830a8a837a8 inkId:a545dacb2605 color:650561743834 skinIndex:a5e311d4abda skinWeight:bacf7c70d120 index:bdde1693bee5 shapes:c4c514d710e0 turns:8cfa04dc03fe tints:c95012d178c0
+Ballerina 1 opaque position:951a73a57c4d normal:cce924303e2c uv:b47796846fef inkId:14f6daded515 color:60be1c59d105 skinIndex:7c0dc80e514c skinWeight:34db1ded6203 index:98d4b7353b3c
+Ballerina 1 face position:3af99a4cd367 normal:51a09686f003 uv:9122b8a40cb9 inkId:b9dfd2a9bcfb color:86c0105edc2c skinIndex:e6d7f69e2271 skinWeight:2aa615259b7d index:d018cf53d725 shapes:bc042000efab turns:cf2e12adbac2 tints:ebaddcde059b
 Ballerina 2 skeleton:13ca34776525 atlas:47c8cb699519 carry:4f53cda18c2b
-Ballerina 2 opaque position:c90bde6c7554 normal:db850eb73a06 uv:6c74dbf84860 inkId:611c752f32d5 color:1d8ad49310ac skinIndex:5b2e5d445b5c skinWeight:4e3fd857f1ef index:7cad4589bb20
-Ballerina 2 face position:5e9dbe63a257 normal:ad1f5c20a3c7 uv:2de3704b6305 inkId:8640325279f1 color:f6a7671a7cf2 skinIndex:d1672f8a77be skinWeight:a27c6765f139 index:226b0615e52f shapes:a6c00e5034cf
+Ballerina 2 opaque position:b044cc4feb91 normal:3a8e70097d4b uv:8f51f8088c10 inkId:50d47eecb3d1 color:14a96b073557 skinIndex:c47279a4282b skinWeight:e8379323c409 index:7ed347ae13ce
+Ballerina 2 face position:fbc718b58e83 normal:ad1f5c20a3c7 uv:2de3704b6305 inkId:8640325279f1 color:ff8f81a85553 skinIndex:d1672f8a77be skinWeight:a27c6765f139 index:226b0615e52f shapes:a6c00e5034cf
 Ballerina 3 skeleton:13ca34776525 atlas:2b1d64092b9d carry:4f53cda18c2b
-Ballerina 3 opaque position:7f8a769bc12a normal:5e87e550491d uv:f27053a653b8 inkId:559c80641449 color:103e88a27f1c skinIndex:a1cb9472d55d skinWeight:325204a45329 index:41ea935952b1
-Ballerina 3 face position:be890c95f8ce normal:c4c0aeab7333 uv:91c771b62b07 inkId:604bc8ec25cd color:c31ecebea2dd skinIndex:e0d8caeded79 skinWeight:e820b2a3ae9e index:eea33b3d8a1b shapes:43295c7f2ef3
+Ballerina 3 opaque position:603ab53ba549 normal:5fae8cec276a uv:b255626e926b inkId:3e2298036d55 color:419c4f3b8bc5 skinIndex:e1b49c6bed72 skinWeight:79690bc3674c index:4fc9db821593
+Ballerina 3 face position:39b3766e3669 normal:c4c0aeab7333 uv:91c771b62b07 inkId:604bc8ec25cd color:6b8b800eefe3 skinIndex:e0d8caeded79 skinWeight:e820b2a3ae9e index:eea33b3d8a1b shapes:43295c7f2ef3
 Rainchild 0 skeleton:d5f70bd692f4 atlas:2847b4e04561 made:07a3b137fa36 carry:ed173c7c2f7c
-Rainchild 0 opaque position:f2bd3710fd1c normal:a1082aa21123 uv:e18420778330 inkId:b1b92f9b4827 color:bd0ad66c842d skinIndex:5f71ebeb1392 skinWeight:d52209ed04af index:76ded881a366
-Rainchild 0 face position:f7c065f1ebea normal:96534bf9ad05 uv:ef4aae3dc411 inkId:41ab4e26b4be color:72e5b78f3574 skinIndex:c390d23c95d8 skinWeight:0839bb8c7cdd index:ac051dc72521 shapes:bd0a1b2bca16 turns:fba47a994f46 tints:5a724a55b77c
+Rainchild 0 opaque position:1ed2c13f27a4 normal:c85bdcfb2c4d uv:de9824e1a719 inkId:de5d8c98c114 color:d97431b86841 skinIndex:131f868b8f77 skinWeight:6ba21c102adb index:c24d7590dfc9
+Rainchild 0 face position:f7c065f1ebea normal:96534bf9ad05 uv:ef4aae3dc411 inkId:41ab4e26b4be color:3da52245031b skinIndex:c390d23c95d8 skinWeight:0839bb8c7cdd index:ac051dc72521 shapes:bd0a1b2bca16 turns:fba47a994f46 tints:5a724a55b77c
 Rainchild 1 skeleton:d5f70bd692f4 atlas:4509752a9cb4 carry:ed173c7c2f7c
-Rainchild 1 opaque position:1024a9f11f01 normal:254c4b5d4aeb uv:11cf50089eee inkId:e49c4d648ffc color:24643895cbaf skinIndex:4ae4c9388c5e skinWeight:366ae3bfd341 index:09ba2922fba9
-Rainchild 1 face position:c0475ec87413 normal:f532fd6b539d uv:6381c9efd405 inkId:9998f39922a8 color:b5a87094ea7d skinIndex:e0212858e03a skinWeight:7eb8e318668f index:ca57d76dd29e shapes:4bdcd68ebf18 turns:63d22d3c6b26 tints:6c3b880547f5
+Rainchild 1 opaque position:edc60ac828a4 normal:dc38370c5e40 uv:a2b46b66dbe6 inkId:bcafeb442f90 color:8e416b51ce12 skinIndex:0f9e92d17351 skinWeight:4157f8ec53ae index:f6b6e659db31
+Rainchild 1 face position:33548caf2dc0 normal:f532fd6b539d uv:6381c9efd405 inkId:9998f39922a8 color:3ad0c86cc692 skinIndex:e0212858e03a skinWeight:7eb8e318668f index:ca57d76dd29e shapes:4bdcd68ebf18 turns:63d22d3c6b26 tints:6c3b880547f5
 Rainchild 2 skeleton:d5f70bd692f4 atlas:205b11aa1fbe carry:ed173c7c2f7c
-Rainchild 2 opaque position:fb2c6512325a normal:ac91029b222c uv:e00594e2fb89 inkId:b059d18cc465 color:4a914b059bed skinIndex:42b03161e1c5 skinWeight:85436f828e8a index:7dd108c1cec3
-Rainchild 2 face position:a015cdbef44c normal:4cf314acde66 uv:5fa660575905 inkId:6bae0f2df93b color:1801021c5f06 skinIndex:7a4aa7929a15 skinWeight:5df40b8d641b index:9c933defce4a shapes:ba43ae09f53a
+Rainchild 2 opaque position:c4b33a9a99da normal:44ec992f7469 uv:1f13bd211e4c inkId:2d11f4bb181a color:273f6d01119f skinIndex:1396d4205c75 skinWeight:0ebdbd6128a1 index:43d47bc61e84
+Rainchild 2 face position:a4dd3d05df30 normal:4cf314acde66 uv:5fa660575905 inkId:6bae0f2df93b color:f2c5b3a9a66e skinIndex:7a4aa7929a15 skinWeight:5df40b8d641b index:9c933defce4a shapes:ba43ae09f53a
 Rainchild 3 skeleton:d5f70bd692f4 atlas:ba43c4b4eacc carry:ed173c7c2f7c
-Rainchild 3 opaque position:6c6c67ac3fca normal:4216c5ad1890 uv:5306c567a90d inkId:8d9349d3295f color:1bc7408ed7f3 skinIndex:bce86e3976db skinWeight:cb4441c04268 index:ae755b010327
-Rainchild 3 face position:2cfe74180dc2 normal:ad5101fa16b8 uv:e63f380f4dc8 inkId:9225dde7a1e1 color:784af1c5bd8b skinIndex:ea5a34a63dde skinWeight:a203f107f89c index:ba42a926d2c9 shapes:9962310f4fc0
+Rainchild 3 opaque position:3b288a027686 normal:8711690e3066 uv:6440233694c3 inkId:7929f7e0235a color:dfa42f831b8f skinIndex:7dbbbffe7024 skinWeight:15f1504e42fd index:f58f44e9e1a3
+Rainchild 3 face position:2d4c3d7c2c0e normal:ad5101fa16b8 uv:e63f380f4dc8 inkId:9225dde7a1e1 color:784af1c5bd8b skinIndex:ea5a34a63dde skinWeight:a203f107f89c index:ba42a926d2c9 shapes:9962310f4fc0
 Clothseller 0 skeleton:e004f965124c atlas:7375315c6d97 made:b90a126cc5f5 glow:1e7494fefd18 carry:4f53cda18c2b
-Clothseller 0 opaque position:b69e223d8ebf normal:77ae61511ae9 uv:8ceba4916df6 inkId:0804599473c0 color:6ee916fdbdb3 skinIndex:3180eeab11c9 skinWeight:cdf576a82b47 index:03ff3f4b08bb
-Clothseller 0 face position:45e0e9596ea9 normal:989d4e8f8492 uv:1be8050c8080 inkId:55ebf2421cd6 color:3918b3559419 skinIndex:a0feea4d0735 skinWeight:6480ede51c09 index:82ee43774293 shapes:d3ee4ee03632 turns:7556bb330f93 tints:4f75b2f8856b
+Clothseller 0 opaque position:55920350d610 normal:d36f073ef59e uv:20092b1092ea inkId:a7601f54afdb color:c7f62783b7b6 skinIndex:7cd5e4e0a6ca skinWeight:25e0cb48668e index:748174e6109a
+Clothseller 0 face position:45e0e9596ea9 normal:989d4e8f8492 uv:1be8050c8080 inkId:55ebf2421cd6 color:8aef0707c436 skinIndex:a0feea4d0735 skinWeight:6480ede51c09 index:82ee43774293 shapes:d3ee4ee03632 turns:7556bb330f93 tints:4f75b2f8856b
 Clothseller 1 skeleton:e004f965124c atlas:52151608a32f carry:4f53cda18c2b
-Clothseller 1 opaque position:cad7ba2ea9be normal:02ef641a2d70 uv:58d46e5f1ddd inkId:dc0321de9d04 color:d988dc3fd8cc skinIndex:49e9f85e6952 skinWeight:fcb2f7160a80 index:54c464386c0e
-Clothseller 1 face position:1439958a3114 normal:6439cfbd79b7 uv:b287fb8ad639 inkId:162b08f172e7 color:57a3e5e09297 skinIndex:f61e88b5426a skinWeight:00583aadb612 index:c658bca80c08 shapes:54b058e2878e turns:ca84d8778616 tints:c75c586950fd
+Clothseller 1 opaque position:15cdec373acc normal:739260e4eb0c uv:9ed114e7eb7b inkId:f198f43fa71b color:4735938abbd3 skinIndex:677f9ee8327d skinWeight:d256591b755f index:f544325841a9
+Clothseller 1 face position:2ba407219614 normal:6439cfbd79b7 uv:b287fb8ad639 inkId:162b08f172e7 color:36bb09bd5e20 skinIndex:f61e88b5426a skinWeight:00583aadb612 index:c658bca80c08 shapes:54b058e2878e turns:ca84d8778616 tints:c75c586950fd
 Clothseller 2 skeleton:e004f965124c atlas:bbcdbe008186 carry:4f53cda18c2b
-Clothseller 2 opaque position:6a90a69c803d normal:9208d9b06301 uv:d5dcb0f09655 inkId:99d9cb292611 color:b23969c57d3d skinIndex:7007d861fede skinWeight:afde80204cc2 index:6eddcbbfdcbf
-Clothseller 2 face position:17d2accb7736 normal:b274bede337c uv:7621c96950c3 inkId:8697668c8921 color:153e85a85489 skinIndex:a3cb54df865f skinWeight:3a51f7756353 index:7c5e5acda182 shapes:cf83d7d0c927
+Clothseller 2 opaque position:18470d65c3e6 normal:1eb232bbc47d uv:e7e7035a7e1c inkId:c7efd20028ba color:99dfc4fa8077 skinIndex:aa0cd8d4f0be skinWeight:44b898c9ed22 index:0da6b899c484
+Clothseller 2 face position:14a56830f6fa normal:b274bede337c uv:7621c96950c3 inkId:8697668c8921 color:62e8af1a9f7a skinIndex:a3cb54df865f skinWeight:3a51f7756353 index:7c5e5acda182 shapes:cf83d7d0c927
 Clothseller 3 skeleton:e004f965124c atlas:8b07cf89c3c6 carry:4f53cda18c2b
-Clothseller 3 opaque position:75c5c5c55020 normal:3ad297b5a0a1 uv:460c7e244424 inkId:f8dab67491bc color:b88362c33af9 skinIndex:6424b36e1fd1 skinWeight:16ada2a641f9 index:9a77468df707
-Clothseller 3 face position:154ecc68b66f normal:758dd2c216b9 uv:e3e6b6f98963 inkId:0ed6afe4fcec color:cd3eb62d306d skinIndex:9c7eea84dced skinWeight:35efb4fcc8be index:c29b675b192e shapes:457651c62dae
-Legionary 0 skeleton:e494ea481149 atlas:2d10e1550bed made:eb3066b073e4 carry:aebf5c7a3b06
-Legionary 0 opaque position:4903e73a0dd9 normal:f5723c5c1a7e uv:7234edf66756 inkId:a67f29e06149 color:6c02f96f2b10 skinIndex:3ca49245aad6 skinWeight:ada23c0584b7 index:c5d1e696a652
-Legionary 0 face position:8b5e5ad01c5f normal:566436b2b3e6 uv:899de816c9ae inkId:b12c1c09809a color:0f8e11487a03 skinIndex:f51171cf44d8 skinWeight:f8fe9d3be8d3 index:799c3731dafc shapes:f4a3521dbbe3 turns:6020e7cd0feb tints:0e5c241ed4b1
-Legionary 0 hipL position:28e1c1fb9ac0 normal:91a693c5f48c uv:acb4abe89d90 inkId:d98dd4b2a361 color:29e6505f2574 skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:18db4a4924a4
-Legionary 1 skeleton:e494ea481149 atlas:24fddbb40c56 carry:aebf5c7a3b06
-Legionary 1 opaque position:4a7c4aef948a normal:8f40f27a7053 uv:73023559d4bb inkId:5f5b824f0894 color:4389379b88a6 skinIndex:bb4dd671ffa4 skinWeight:3f5c22042072 index:993d700fa617
-Legionary 1 face position:a5320c751164 normal:d822d4508992 uv:61b47d284922 inkId:9efb20b3282e color:60cb0b06a552 skinIndex:2e6601c95842 skinWeight:590b19cb680f index:58660132a471 shapes:0d7b5432b18c turns:7cdb3bf7b808 tints:512ff71763b1
-Legionary 1 hipL position:3fd2111133fa normal:5bb29a9b0ae9 uv:e81e30861a76 inkId:eb739aa914cd color:de206e83fd4a skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:0c7c128d3002
-Legionary 2 skeleton:e494ea481149 atlas:6156add06882 carry:aebf5c7a3b06
-Legionary 2 opaque position:8f102f3ec374 normal:a3e0b96c8446 uv:a78d3af51119 inkId:14dee008975d color:421ffa6b5681 skinIndex:2873bed03195 skinWeight:f1f3c8aef884 index:25d9add30cd5
-Legionary 2 face position:7d9534960194 normal:851c314ced5e uv:db874aa14157 inkId:b0fa03785a34 color:b04da319063f skinIndex:63e0fe1e106c skinWeight:4ed5ec5ca259 index:c25ebdb79dfa shapes:1ac54617af8d
-Legionary 2 hipL position:3fd2111133fa normal:5bb29a9b0ae9 uv:d37dd4dca1b9 inkId:eb739aa914cd color:de206e83fd4a skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:0c7c128d3002
-Legionary 3 skeleton:e494ea481149 atlas:1cb0166ce074 carry:aebf5c7a3b06
-Legionary 3 opaque position:f44074ff261f normal:0bc37a063935 uv:f17e9fe848d5 inkId:63e54bf0f39f color:dd32bc9b2fa7 skinIndex:db27718e6190 skinWeight:dda7b2dc31c0 index:853f408886c2
-Legionary 3 face position:116b7b1667cb normal:e853d1c7538a uv:894fa0042a01 inkId:09610b2fe439 color:e86ab377fecc skinIndex:ac4f6fa1521d skinWeight:5edf8cb32f99 index:fe8b498c8d60 shapes:c27aaad2e355
-Legionary 3 hipL position:b701e16a306b normal:d6fffbfdb2b1 uv:2c9ddc381b6a inkId:4ca7d61ea2fd color:9a9dddaa1d7c skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:bd9f52dcce57
+Clothseller 3 opaque position:c8d6614008b5 normal:27a534e7d301 uv:b83be006fefd inkId:40d7f15cd218 color:4cf60d52fc98 skinIndex:9bc00f2f3821 skinWeight:954c86076f16 index:e5d6ac9cfcc6
+Clothseller 3 face position:6e1dfe7bb611 normal:758dd2c216b9 uv:e3e6b6f98963 inkId:0ed6afe4fcec color:10fb7c6419c7 skinIndex:9c7eea84dced skinWeight:35efb4fcc8be index:c29b675b192e shapes:457651c62dae
+Legionary 0 skeleton:e494ea481149 atlas:2d10e1550bed made:eb3066b073e4 carry:5535a73ea253
+Legionary 0 opaque position:9d6f2a859788 normal:014848021b8e uv:9d72e3aaf523 inkId:88e6e93bb611 color:8721024f2cc6 skinIndex:238f28a9cb1a skinWeight:274d96d8b8f5 index:d121bf2027bb
+Legionary 0 face position:d481f43820a8 normal:3ce85ef84f13 uv:07655af8dfd3 inkId:fa6d5723d834 color:bdaf735c43b8 skinIndex:75b1849d29b9 skinWeight:2791d1b6c3d8 index:64bd59725ba8 shapes:347ea5f46eef turns:ece060c72a44 tints:8646fd1f093a
+Legionary 0 backL position:2e7ebf647143 normal:f2d7ca8b970d uv:235ee5362d4f inkId:7f4139dd6094 color:6bb0f1af46a2 skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:77d2e79bbac8
+Legionary 0 hipL position:28e1c1fb9ac0 normal:91a693c5f48c uv:acb4abe89d90 inkId:ce8c98fd36db color:29e6505f2574 skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:18db4a4924a4
+Legionary 1 skeleton:e494ea481149 atlas:24fddbb40c56 carry:5535a73ea253
+Legionary 1 opaque position:e657e699e9cc normal:5b7d94d9c5e8 uv:aec900d47be3 inkId:3a7520c83dcc color:65f392b3131e skinIndex:38551cbc9f09 skinWeight:614b68e64224 index:dbb6077d8e04
+Legionary 1 face position:085a59e2e6a5 normal:831b8084a312 uv:ec30fd783cc2 inkId:9311984f5d8d color:1a6d72c6b162 skinIndex:2d5e0786e129 skinWeight:6f771661c0e3 index:bf2ae2e7a1a7 shapes:89b1b64df4f9 turns:23b1cc96139d tints:1eee555b75bc
+Legionary 1 backL position:1129f90d2239 normal:179b70512b03 uv:a0d6b5bfe1fc inkId:7b1c12415e5c color:ebbec7389505 skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:12035a147cd1
+Legionary 1 hipL position:3fd2111133fa normal:5bb29a9b0ae9 uv:e81e30861a76 inkId:0c47da468410 color:de206e83fd4a skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:0c7c128d3002
+Legionary 2 skeleton:e494ea481149 atlas:b79aefc6538c carry:5535a73ea253
+Legionary 2 opaque position:1d6eadddf7e3 normal:e4c10b2b757e uv:c1bed002cea4 inkId:d630236b23ed color:058924a1c669 skinIndex:0c02a78b0e39 skinWeight:12de6b15495d index:71015ba1bcfc
+Legionary 2 face position:872e4355ecb8 normal:348aaf1e4ca2 uv:939ad43b9b28 inkId:8e43696d1790 color:b67ba4e4d55f skinIndex:8c6ce6a05d54 skinWeight:c2f29c3e377b index:7faac663c5a5 shapes:813777fdc2bc
+Legionary 2 backL position:7d56511241d7 normal:f1d1f645c237 uv:7343b6c2352e inkId:84336775173d color:bb5aff23d909 skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:9185408f1c56
+Legionary 2 hipL position:3fd2111133fa normal:5bb29a9b0ae9 uv:a121c5c50fd4 inkId:0c47da468410 color:de206e83fd4a skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:0c7c128d3002
+Legionary 3 skeleton:e494ea481149 atlas:121888feeec8 carry:5535a73ea253
+Legionary 3 opaque position:54a8d4595484 normal:e16094e3cbc2 uv:f48de581f4ba inkId:9733ff8d0433 color:e5e010b1be42 skinIndex:3cdcc226a112 skinWeight:6e7b2681d619 index:55956fdd7949
+Legionary 3 face position:3b5c355fcfbc normal:e853d1c7538a uv:9a31e415d49b inkId:b058f0759151 color:5ad6afc92b10 skinIndex:ac4f6fa1521d skinWeight:5edf8cb32f99 index:fe8b498c8d60 shapes:c27aaad2e355
+Legionary 3 backL position:b4fa3bf3c3ef normal:a506775e156b uv:d14242aee3bf inkId:0bcd5fffb2e3 color:7a72f27612b7 skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:f25ffda50685
+Legionary 3 hipL position:b701e16a306b normal:d6fffbfdb2b1 uv:23590e009da3 inkId:ce626bd46614 color:9a9dddaa1d7c skinIndex:e3b0c44298fc skinWeight:e3b0c44298fc index:bd9f52dcce57
 Bellringer 0 skeleton:eb5558c7dcd9 atlas:6e4dc004471e made:a12c638afa14 glow:04062b3b2dcb carry:4f53cda18c2b
-Bellringer 0 opaque position:522e7f9ebf58 normal:7fcfd833239d uv:03411b2653ff inkId:6da7737fc920 color:c81228f643c6 skinIndex:beffacdd09e1 skinWeight:a984450f4007 index:ea77a8b1b9c6
-Bellringer 0 face position:63ceb7f68695 normal:9c2e400ce7b8 uv:1ce033949175 inkId:0cc0ac81a3e2 color:b4674d388144 skinIndex:c9c59ed8adee skinWeight:dbd378419bf2 index:b77721e2d95c shapes:658124a537d2 turns:013b41cc58c0 tints:ab9d6338a15e
+Bellringer 0 opaque position:6e842ae936cc normal:800b5e0e6d2f uv:751408f79fca inkId:2f74086044f1 color:ac3767f7462e skinIndex:380c2545be2a skinWeight:81fc38cffca9 index:e9895c3a084c
+Bellringer 0 face position:63ceb7f68695 normal:9c2e400ce7b8 uv:1ce033949175 inkId:0cc0ac81a3e2 color:24a4592ac71e skinIndex:c9c59ed8adee skinWeight:dbd378419bf2 index:b77721e2d95c shapes:658124a537d2 turns:013b41cc58c0 tints:ab9d6338a15e
 Bellringer 1 skeleton:eb5558c7dcd9 atlas:9b4521c11128 carry:4f53cda18c2b
-Bellringer 1 opaque position:e3a2afeea951 normal:2cefab7cde0e uv:045e1c581483 inkId:e1c3efb2aed9 color:94ed79fe387a skinIndex:f002a12dba06 skinWeight:449ed8647878 index:91695e9f37cf
-Bellringer 1 face position:04715270ea26 normal:8e3ffe15d452 uv:c6daf10cab54 inkId:22ebc5d5c465 color:3a8e56dcaaa3 skinIndex:60610e439a0b skinWeight:bce4d86c90a9 index:a13a7e3c4db3 shapes:678d584f6fa1 turns:cca67a350727 tints:8cb7d5ea192e
+Bellringer 1 opaque position:45136a61f87e normal:fe742485c159 uv:c756c16c083a inkId:cf0249b25966 color:6f387b054656 skinIndex:03c0f3e2dca4 skinWeight:bfe2adaf8390 index:7a73df2a2306
+Bellringer 1 face position:78f86bb197c7 normal:7f9738d5e03d uv:00342dee3bb0 inkId:ba66f2850038 color:78f35a618850 skinIndex:c2f95c5fdd72 skinWeight:09a77eb06baa index:70a230f1b2c8 shapes:3476ac1af9a3 turns:02ebbba73c94 tints:cd60b6e4da04
 Bellringer 2 skeleton:eb5558c7dcd9 atlas:7cbc5d06176d carry:4f53cda18c2b
-Bellringer 2 opaque position:457dc8f6391a normal:d2cb2ed29bb4 uv:6b58d856a3e5 inkId:21fbb438d839 color:a4fcbc1ac5c4 skinIndex:7e9a9d488cde skinWeight:6739f056090c index:fc13580b4317
-Bellringer 2 face position:d29eed1d12d7 normal:b9110feead19 uv:1357a77568cd inkId:8510e13775d6 color:70f654306aa0 skinIndex:8984946c1e0a skinWeight:f7c79fe5ed73 index:a0dc1ff809d1 shapes:fc4a62b4ee90
+Bellringer 2 opaque position:409acb94d07a normal:e42266bd82f4 uv:a678586f2c86 inkId:e47f5a68ed4d color:96002046bbfe skinIndex:19bec6adc5b5 skinWeight:8192a49b9359 index:c1d2c3d6c84a
+Bellringer 2 face position:192577175e18 normal:b9110feead19 uv:1357a77568cd inkId:8510e13775d6 color:77bd20cf7bb0 skinIndex:8984946c1e0a skinWeight:f7c79fe5ed73 index:a0dc1ff809d1 shapes:fc4a62b4ee90
 Bellringer 3 skeleton:eb5558c7dcd9 atlas:04bccdda4ec9 carry:4f53cda18c2b
-Bellringer 3 opaque position:922dde45ffcb normal:2ac0a82a4891 uv:7595c1229929 inkId:8b04ff97cc9d color:acc58f0ecdf0 skinIndex:b27732561a41 skinWeight:302e7c799726 index:fe7502aefb05
-Bellringer 3 face position:881411e00fdf normal:6e6f1b81d7c7 uv:9996e0dcfdc7 inkId:0ccf1c7131ed color:cdab49629829 skinIndex:9e36bc0c62cc skinWeight:f9bf397427bc index:2ce3aff5e603 shapes:43b9bb644562
+Bellringer 3 opaque position:afda0e19c2d4 normal:4fc597608991 uv:5486781f2323 inkId:1ea6d3aa4da8 color:e7b55e61aab9 skinIndex:187117b2f966 skinWeight:3f769a1d73ac index:e326f683b10d
+Bellringer 3 face position:d5eb3f3cea26 normal:6e6f1b81d7c7 uv:9996e0dcfdc7 inkId:0ccf1c7131ed color:96ee9e9f954c skinIndex:9e36bc0c62cc skinWeight:f9bf397427bc index:2ce3aff5e603 shapes:43b9bb644562
 Postie 0 skeleton:cbb198563732 atlas:8fa221d04654 made:1b76e346a3e2 carry:682ea2711a23
-Postie 0 opaque position:5c1dd9c7cab5 normal:abdcc2aa0f9b uv:66885c515c88 inkId:f12ef032808d color:8c0097bc1394 skinIndex:39ac5af4e785 skinWeight:dfab6ec5d602 index:6778b1cf67aa
-Postie 0 face position:645797f5c0bb normal:88098164f2f2 uv:5399bf4dc8be inkId:9e565c0e5898 color:b909828a5908 skinIndex:cc422e097896 skinWeight:dd34b1635d11 index:d1d5a9147e7a shapes:706ea6e9dd7c turns:6b0c2be0997e tints:10446011aab1
+Postie 0 opaque position:6fc3fd533769 normal:cfcf2b03a990 uv:51fb9908a152 inkId:c002350bc3c9 color:415cf415c905 skinIndex:c2059f1d80b3 skinWeight:fdf2518e9662 index:13aedc9bc8c9
+Postie 0 face position:645797f5c0bb normal:88098164f2f2 uv:5399bf4dc8be inkId:9e565c0e5898 color:34af5661d3a3 skinIndex:cc422e097896 skinWeight:dd34b1635d11 index:d1d5a9147e7a shapes:706ea6e9dd7c turns:6b0c2be0997e tints:10446011aab1
 Postie 0 glass position:d4d1b22c5c42 normal:9ec720aaa33c color:af98df652f2f skinIndex:57769230c059 skinWeight:caee1fbed3f9 index:8954d6ec56f0
 Postie 1 skeleton:cbb198563732 atlas:6d6e0fd39a6f carry:682ea2711a23
-Postie 1 opaque position:e373f4e21562 normal:4a01b7d1baef uv:b745f8e33159 inkId:2decbebe0969 color:e2aa74fa7481 skinIndex:8e5fd4914eea skinWeight:3da8b532a77a index:f525774ad5bb
-Postie 1 face position:c73a444a6e59 normal:67ac9883cb0d uv:3979241a3c2e inkId:1bedf43b452a color:6f45eabbe00c skinIndex:0a46ef1d1c35 skinWeight:08ac4c66936e index:b5ffbc79e4e7 shapes:298906dc3b71 turns:32289aae2f6b tints:e6ea8fff5ed8
+Postie 1 opaque position:ec87a57b58c2 normal:35d4a90a2e70 uv:5aec5f82101c inkId:7c6ba5817001 color:b4610e16d98d skinIndex:a95e7662b449 skinWeight:48084c119564 index:c11f6a7247dc
+Postie 1 face position:74798037b81f normal:67ac9883cb0d uv:3979241a3c2e inkId:1bedf43b452a color:251f620895f1 skinIndex:0a46ef1d1c35 skinWeight:08ac4c66936e index:b5ffbc79e4e7 shapes:298906dc3b71 turns:32289aae2f6b tints:e6ea8fff5ed8
 Postie 1 glass position:6eab2495e044 normal:9516772b8195 color:6181793150ba skinIndex:ca20d0cef352 skinWeight:f9d6a5ee70b6 index:dfe0d54c6b1d
 Postie 2 skeleton:cbb198563732 atlas:9770c149155f carry:682ea2711a23
-Postie 2 opaque position:a76f22719f2d normal:f7d1b4078a9e uv:3eedffd193fc inkId:9159b1d824d8 color:699838964997 skinIndex:eaa19331e668 skinWeight:a42d65b6c481 index:04a06a2ea8f8
-Postie 2 face position:6849477dec18 normal:0a08f605eacd uv:fc7d95f68a91 inkId:714da41c58c8 color:b61438f72def skinIndex:f84d28ca2492 skinWeight:3cf95159c6b8 index:a5ab2bb5b0b1 shapes:bbcb1931fce9
+Postie 2 opaque position:058f64d821a0 normal:c9f6d865c504 uv:602e58277320 inkId:7fd2c987a44f color:4c9c78211439 skinIndex:e41133831796 skinWeight:54e648a314ca index:bf6f99693d92
+Postie 2 face position:5045acf72eed normal:0a08f605eacd uv:fc7d95f68a91 inkId:714da41c58c8 color:9de9f44a4eb8 skinIndex:f84d28ca2492 skinWeight:3cf95159c6b8 index:a5ab2bb5b0b1 shapes:bbcb1931fce9
 Postie 2 glass position:c4e77cc659e9 normal:2185b2258272 color:dc8091c0c5d4 skinIndex:dcbf06b5794f skinWeight:0fbd9484e158 index:6470ed607e79
 Postie 3 skeleton:cbb198563732 atlas:55d787b96601 carry:682ea2711a23
-Postie 3 opaque position:f766e17186bd normal:59145a9b7c51 uv:ee8b5a3c9b91 inkId:1eb504398c93 color:d86069a34328 skinIndex:812c9c225f4a skinWeight:b0db9c061673 index:bf4a73f1474f
-Postie 3 face position:93e5a7e4eb47 normal:957079e2e989 uv:7e47fc7afd02 inkId:ef5ae45213f9 color:c87212741e2b skinIndex:dcf9344d0a96 skinWeight:19150903f640 index:0a097d9d5e7c shapes:534ae066f02e
+Postie 3 opaque position:1046a66d5920 normal:5db7455d694e uv:cd3ae55c49d7 inkId:1ec53bc5b5e9 color:dfed164d9ebb skinIndex:ebb757abaa3e skinWeight:6338d95d160a index:b9e39f284475
+Postie 3 face position:74ec42c6be9e normal:00965c9a9bdd uv:8b7099b110f7 inkId:dacd9839d092 color:2c710d5f8b7e skinIndex:c5f4de636426 skinWeight:49319e30d292 index:35e25bcccb19 shapes:416eddd0f52a
 Postie 3 glass position:b352b038d298 normal:dd019ffbf724 color:dc8091c0c5d4 skinIndex:dcbf06b5794f skinWeight:0fbd9484e158 index:6470ed607e79
 Salttrader 0 skeleton:cbb198563732 atlas:aa0d9ba75c33 made:46748a5edaee carry:4f53cda18c2b
-Salttrader 0 opaque position:00aba782a025 normal:5ec06a70a603 uv:4c528e5a4a05 inkId:946a16ad88f2 color:79eae7d1403d skinIndex:d62a3dc6df2c skinWeight:de518aced38f index:8303ca465d59
-Salttrader 0 face position:ed30c201915c normal:669a226ce662 uv:de609470df1c inkId:37966349c8a6 color:501a0fc08835 skinIndex:104f45798935 skinWeight:d11489cbf768 index:72ea7d6b0d67 shapes:d3d90c9a312f turns:ff47c48c1e13 tints:340e24fac782
+Salttrader 0 opaque position:613fe213f634 normal:0d8105d1978f uv:15220a15c2d7 inkId:5b3f438627b3 color:62f762f68779 skinIndex:48ba14c270c7 skinWeight:cc90750dbb31 index:5d7227df1d2f
+Salttrader 0 face position:ed30c201915c normal:669a226ce662 uv:de609470df1c inkId:37966349c8a6 color:64c2dd2ce714 skinIndex:104f45798935 skinWeight:d11489cbf768 index:72ea7d6b0d67 shapes:d3d90c9a312f turns:ff47c48c1e13 tints:340e24fac782
 Salttrader 1 skeleton:cbb198563732 atlas:204e92ede1cf carry:4f53cda18c2b
-Salttrader 1 opaque position:a5cfdccce570 normal:565c39bcb7fe uv:12e32868a669 inkId:0ef9541e1911 color:1900859e6a2c skinIndex:36b955b33ca9 skinWeight:38c6cd433537 index:78d74c1519a6
-Salttrader 1 face position:e71fa8bfbb9a normal:4d2ce3eb47fd uv:fdc9379c3d70 inkId:4d01c8bc87eb color:d0d4db3715ea skinIndex:9da1372b54e0 skinWeight:0150c95843be index:863bcfe98e69 shapes:389a65ebef24 turns:8fbb00051a54 tints:8b5dc378c90b
+Salttrader 1 opaque position:7b91011c1f74 normal:b0309cfd3025 uv:49a861d3b251 inkId:b99e2fe04a9d color:b94f2a53a59d skinIndex:58295156b8db skinWeight:0028e8112027 index:ba84cc5cc5a2
+Salttrader 1 face position:16bf168d66d4 normal:774d253cc3c2 uv:6745b0cafce6 inkId:dfb09fff092b color:5de7c6fa1ced skinIndex:2adc6705e76a skinWeight:d2e83e2e7c22 index:fa9217dd36e2 shapes:0449df27a843 turns:6cdf5af8e6e9 tints:f9e998a18f20
 Salttrader 2 skeleton:cbb198563732 atlas:28e1078cfb50 carry:4f53cda18c2b
-Salttrader 2 opaque position:12d7f6d969cb normal:ee6cd67aa5e3 uv:6c24440d193c inkId:1630d8b3ab3c color:887e67d6ec3c skinIndex:cd974383ff05 skinWeight:74c53180d20e index:8b0830f45e5e
-Salttrader 2 face position:f7d7dc5aab4e normal:8e0437185149 uv:a59a001ed8df inkId:2c60c4fe3a14 color:2cb47622a5dd skinIndex:55c9f57869f5 skinWeight:374356f500c1 index:88aa09dc1da1 shapes:2220884876ee
+Salttrader 2 opaque position:700970c2bd1d normal:edc282fd78aa uv:d79a636cc211 inkId:d4d63d95cb85 color:6e64b2955e91 skinIndex:beccca9d5383 skinWeight:71956fa986fa index:a11803cca9a4
+Salttrader 2 face position:5e5320f1becb normal:8e0437185149 uv:a59a001ed8df inkId:2c60c4fe3a14 color:518534dc4a67 skinIndex:55c9f57869f5 skinWeight:374356f500c1 index:88aa09dc1da1 shapes:2220884876ee
 Salttrader 3 skeleton:cbb198563732 atlas:33e570f2b627 carry:4f53cda18c2b
-Salttrader 3 opaque position:77a1ad1af7a9 normal:b0dc780bd31a uv:c93ffe4ce569 inkId:3f185a76f248 color:bf4540c0cdcb skinIndex:07c191f3a3ad skinWeight:43f4baf2dec3 index:16d6e0d876b5
-Salttrader 3 face position:dd225aa36db1 normal:7509472b486a uv:d4ade4dddb22 inkId:8bbd2a93776b color:544a12e93c18 skinIndex:534803e35f4e skinWeight:37e1786a96b3 index:2a980b5d2bc9 shapes:2f4043aab3b0
+Salttrader 3 opaque position:844f1966469a normal:d060c098d210 uv:4197a9c79589 inkId:6360bdddb9d0 color:76b86f5000b7 skinIndex:4bcd9f39a1ff skinWeight:270415691641 index:15730ed26310
+Salttrader 3 face position:aded2a65a746 normal:bbbcc19e7b53 uv:7e66ee4060f5 inkId:93b53dc90a93 color:54759f4c36b3 skinIndex:f5a7fd22f84c skinWeight:e361bd57ce8c index:68d33c767a58 shapes:d6f38f7a944b
 Mountainporter 0 skeleton:23115dc7c066 atlas:a8a617e3c582 made:a36422202413 carry:0838fb63ec89
-Mountainporter 0 opaque position:8c08f78a20a0 normal:e8a65c140b08 uv:77833f8d36b1 inkId:9d7e57a8ca39 color:a2e05549739a skinIndex:472171819bbb skinWeight:de4384d2a556 index:8277af4bdf16
-Mountainporter 0 face position:501d22fb34d6 normal:9c3e55ff0384 uv:72e2954b3ec2 inkId:1ea74c0c2b22 color:b42a259581a2 skinIndex:7e12e412562b skinWeight:401a6944fc76 index:ff91b65d0117 shapes:14479bb74116 turns:1e52f9a5bd75 tints:11a10acde333
+Mountainporter 0 opaque position:260cfb9d7f3c normal:584a5ca12a91 uv:6143a5aae97b inkId:1bce0ce96e64 color:363c9abd7036 skinIndex:630747f68fdc skinWeight:5872468d1b6d index:0cc7675f2b81
+Mountainporter 0 face position:501d22fb34d6 normal:9c3e55ff0384 uv:72e2954b3ec2 inkId:1ea74c0c2b22 color:84dedd6cf477 skinIndex:7e12e412562b skinWeight:401a6944fc76 index:ff91b65d0117 shapes:14479bb74116 turns:1e52f9a5bd75 tints:11a10acde333
 Mountainporter 1 skeleton:23115dc7c066 atlas:4a58865cedd2 carry:0838fb63ec89
-Mountainporter 1 opaque position:91e44fce2174 normal:f2a97cd96f9b uv:c004edb17cfe inkId:70cdb9249d92 color:63b66c3f4b7a skinIndex:7b5c44fb6f42 skinWeight:4b54f858ee34 index:10303889a139
-Mountainporter 1 face position:d125567d581f normal:89b0b1156c37 uv:10d6251d1db6 inkId:2f333891af9e color:f3a2c1727a31 skinIndex:d0fee4c1a3d2 skinWeight:9e782a946c0b index:347c4082d06e shapes:7939767bdaf9 turns:53f18cdfa032 tints:3232c0170f20
+Mountainporter 1 opaque position:c7157c7bd1ec normal:d3f44ca67b27 uv:5ca6b30b5980 inkId:ce13011f0d6b color:ae2922742179 skinIndex:e47850e2da4c skinWeight:b5bb856d24f7 index:246dc146fceb
+Mountainporter 1 face position:e796d8ed49d1 normal:7ba0233aa091 uv:3a089a73ad7f inkId:67f0789f7904 color:4f88f4459717 skinIndex:82c5c658681d skinWeight:0ba2f1cb082a index:b0410d00b0e6 shapes:1809eab3abb0 turns:848075916be2 tints:69a74fe20b89
 Mountainporter 2 skeleton:23115dc7c066 atlas:58b3134d529a carry:0838fb63ec89
-Mountainporter 2 opaque position:c70cfeda2fd7 normal:734a07459ff3 uv:763c7618535d inkId:c3c5732017d2 color:2e60fedf44f6 skinIndex:1c2c7fedfa28 skinWeight:fec750c38b02 index:417690fab42e
-Mountainporter 2 face position:66606edc0f5d normal:71bd476fc81c uv:bd0e95902ab2 inkId:0abd1f0f31c2 color:619455436652 skinIndex:1c82a071d842 skinWeight:29d677c2e8df index:15d3107c07d9 shapes:85dfcaf519fc
+Mountainporter 2 opaque position:66aa910d0086 normal:30b12d756ad3 uv:e9c33f8f1bc9 inkId:16413b8bc081 color:2f439e480d7c skinIndex:d18125ad0b40 skinWeight:4659efcee702 index:864f0ee0099d
+Mountainporter 2 face position:9036c9cb50b1 normal:71bd476fc81c uv:bd0e95902ab2 inkId:0abd1f0f31c2 color:a87c334d500d skinIndex:1c82a071d842 skinWeight:29d677c2e8df index:15d3107c07d9 shapes:85dfcaf519fc
 Mountainporter 3 skeleton:23115dc7c066 atlas:1a7c4295cbac carry:0838fb63ec89
-Mountainporter 3 opaque position:9774cdfc23ce normal:2a429227810a uv:1f9ff318e21e inkId:a175f6628587 color:954516a1ce58 skinIndex:c87edea93ee2 skinWeight:a60ff24e8349 index:45c8a8d361c7
-Mountainporter 3 face position:67398814e37b normal:3055436d843d uv:c4f287937885 inkId:7a667ae98865 color:f1291fd513e4 skinIndex:4c7675f7166a skinWeight:3ec9b865de78 index:6598409ddd9d shapes:c1b4ae4f3fda
+Mountainporter 3 opaque position:0bd380e01a3a normal:1e5819333b67 uv:6acf2c7894ae inkId:22a3e9e4ea13 color:58ec222a6f4b skinIndex:cd8c744b4e43 skinWeight:10d1c826ddff index:62f61861bae6
+Mountainporter 3 face position:b33ca0c73188 normal:3055436d843d uv:c4f287937885 inkId:7a667ae98865 color:db2c6e99b50d skinIndex:4c7675f7166a skinWeight:3ec9b865de78 index:6598409ddd9d shapes:c1b4ae4f3fda

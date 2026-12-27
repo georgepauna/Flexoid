@@ -1690,17 +1690,18 @@ hairPart(
       // from behind each ear, forward over the collarbone and down the breast
       const { p } = onHead(c, t0, sgn > 0 ? -22 * DEG : 202 * DEG, 0.008);
       const pts: Vector3[] = [p.clone().add(new Vector3(-sgn * 0.004, 0.004, -0.004)), p.clone().add(new Vector3(sgn * 0.004 * hs, -0.02 * hs, 0.004 * hs))];
-      let z = -1;
-      const y0 = Math.min(pts[1].y - 0.015, d.shoulderY + 0.07);
-      for (let i = 0; i <= 8; i++) {
-        // down the side of the neck, round onto the collarbone, then plumb from wherever the breast pushes it out
-        const y = lerp(y0, yEnd, Math.pow(i / 8, 1.25));
-        const th = FRONT - sgn * lerp(1.35, 0.5, smoothstep(0, 0.4, i / 8));
-        torso.surf(torso.tOf(y), th, _p, _n);
+      const y0 = Math.min(pts[1].y - 0.015, d.shoulderY + 0.07), low: Vector3[] = [];
+      for (let i = 3; i <= 8; i++) {
+        // down the breast, and from wherever that pushes it out nearly plumb: it falls back a little to the belly
+        const y = lerp(y0, yEnd, Math.pow(i / 8, 1.25)), was = low[low.length - 1];
+        torso.surf(torso.tOf(y), FRONT - sgn * lerp(1.35, 0.5, smoothstep(0, 0.4, i / 8)), _p, _n);
         _p.addScaledVector(_n, wornOver(c) + r * 0.6);
-        if (i >= 3) z = Math.max(z, _p.z);
-        pts.push(new Vector3(_p.x, y, i >= 3 ? z : _p.z));
+        low.push(new Vector3(_p.x, y, was ? Math.max(_p.z, was.z - 0.2 * (was.y - y)) : _p.z));
       }
+      // from the head to there in one slack line: down from its own weight, then over the shoulder (which `plait` keeps it clear of)
+      const from = pts[1], to = low[0], ease = new Vector3(lerp(from.x, to.x, 0.55), lerp(y0, to.y, 0.35), lerp(from.z, to.z, 0.3));
+      for (let i = 1; i < 6; i++) pts.push(from.clone().lerp(ease, i / 6).lerp(_p.copy(ease).lerp(to, i / 6), i / 6));
+      pts.push(...low);
       plait(c, pts, r, new Vector3(1, 0, 0), (q) => hangSkin(c, q.y));
     }
   },
@@ -2000,7 +2001,7 @@ hairPart(
     if (c.hoodUp) return;
     const side = Math.max(d.chinY - 0.01 * d.hs, d.shoulderY + 0.068);
     const back = d.chestY + 0.07;
-    const edge = fall(c, T(c, 0.62), (a) => lerp(side, back, smoothstep(100, 124, a))), locks = fall(c, T(c, 0.62), (a) => lerp(side, back, smoothstep(100, 124, a)), true);
+    const edge = fall(c, T(c, 0.62), (a) => lerp(side, back, smoothstep(112, 130, a))), locks = fall(c, T(c, 0.62), (a) => lerp(side, back, smoothstep(112, 130, a)), true);
     curtain(c, 'main', {
       lies: true,
       a0: 50,
