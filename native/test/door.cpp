@@ -424,7 +424,7 @@ int main(int argc, char** argv) {
       if (!p) { std::printf("refused: %s\n", p.why.c_str()); continue; }
       const auto kept = p->kept;
       show(*p);
-      if (f) said(f.change(kept));
+      if (f) said(f.change(kept)), show(*f.pose());
       else f = *Figure::make(kept, 3), said(f.bring(bag)), said(f.play("Walk")), said(f.take("red", "L")), said(f.gesture("Wave")), said(f.express("angry", 0.8));
       step(10), said(f.time());
     }

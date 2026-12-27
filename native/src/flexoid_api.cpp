@@ -755,6 +755,8 @@ Answer<bool> Figure::change(const std::vector<uint8_t>& kept) const {
     Inside& in = inside();
     in.who->setGameData(readOnce<GameData>(kept, [](const auto& bytes) { return fx::game::unpackGame(bytes); }));
     in.findHead(), in.tidy();
+    // (another skeleton stands as it was made until a clip is laid on it: the pose it had, and nothing is passed on the way)
+    if (const auto laid = update(0); !laid) throw Refused(laid.why);
   });
 }
 

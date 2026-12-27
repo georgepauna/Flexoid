@@ -624,6 +624,8 @@ export class Figure {
   change(kept: Uint8Array): void {
     this.who.setGameData(unpackGame(kept));
     this.findHead(), this.tidy();
+    // (another skeleton stands as it was made until a clip is laid on it: the pose it had, and nothing is passed on the way)
+    this.update(0);
   }
 
   /** Play a clip of the library's in place of the one before; how many seconds it takes. */

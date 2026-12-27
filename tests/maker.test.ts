@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Vector3 } from 'three';
 import { Flexoid, PRESETS, type FlexoidConfig } from '../src';
 import { packGame } from '../src/game/pack';
 import type { GameOptions } from '../src/game/data';
@@ -50,6 +51,9 @@ describe('somebody who is changed', () => {
     expect(f.clipTime).toBe(same.clipTime);
     expect(f.toJSON().parts!.hat ?? null).toBe(null);
     f.setGameData(maker.make({ ...hair, body: { ...hair.body, height: 1.5 } }));
+    // (what a C++ game's figure does by itself: the moment it was at, on the new skeleton, which stands with its arms out until then)
+    f.update(0);
+    expect(f.getBone('LeftHand').getWorldPosition(new Vector3()).y).toBeLessThan(f.getBone('LeftUpperArm').getWorldPosition(new Vector3()).y - 0.1);
     f.update(0.1), same.update(0.1);
     expect(f.clipTime).toBeCloseTo(same.clipTime, 9);
     expect(where(f)).not.toEqual(where(same));

@@ -231,7 +231,7 @@ else if (two) {
     for (const [who, levels] of others) {
       const p = maker.make(who, levels), kept = p.kept;
       for (const l of ofPerson(p)) say(l);
-      if (f) say(said(() => f.change(kept)));
+      if (f) say(said(() => f.change(kept))), say(`pose ${ofPose(f.pose())}`);
       else f = new Figure(kept, 3), say(said(() => f.bring(bag))), say(said(() => f.play('Walk'))), say(said(() => f.take('red', 'L'))), say(said(() => f.gesture('Wave'))), say(said(() => f.express('angry', 0.8)));
       step(10), say(said(() => f.time()));
     }
