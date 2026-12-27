@@ -1,4 +1,4 @@
-# animals: made by scripts/dev/fingerprints.ts of src b8d5152460af, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
+# animals: made by scripts/dev/fingerprints.ts of src abca60a78546 and changes not committed, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
 dog shepherd position:1f564a2df2b1 normal:f1f30e8fa0de index:92dfa60b0d32 skinIndex:779b3d3b1525 skinWeight:204b34b511df meshes:e9bff4f90464 coat:04d1cbe75955
 dog shepherd stripped position:202af152df1f normal:86d340ab9baf index:ca3f91408e32 skinIndex:01413f92b8a1 skinWeight:b8384a19cbfc meshes:854c34d0ed75 coat:81dd7694a3c0
 cat tabby position:f3d7baabbf1e normal:70e8eb2c7e88 index:0ab6110d48e9 skinIndex:ec8aa23ced54 skinWeight:ae1d29bfb9fa meshes:c73374989428 coat:7f6f02ff370f

@@ -379,10 +379,16 @@ void fromAfar(Written& r) {
   r.none({"YieldKept", "YieldRise", "FleeRun", "FleeCaught"});
   r.none({"StarvedIdle", "StarvedWalk", "StarvedRun"});
   r["StarvedGrab"] = at(0.8, {struck("Stagger"), guard("Block"), evade("DodgeBack")});
+  r.none({"StarvedGrabReady", "StarvedGrabHold"});
+  r["StarvedGrabStrike"] = at(0.8, {struck("Stagger"), guard("Block"), evade("DodgeBack")});
   r["StarvedBite"] = at(0.8, {struck("Stagger"), struck("Knockdown"), guard("Block"), evade("Dodge")});
   r.none({"StarvedBiteReady", "StarvedBiteHold"});
   r["StarvedBiteStrike"] = at(0.8, {struck("Stagger"), struck("Knockdown"), guard("Block"), evade("Dodge")});
-  r.none({"StarvedEatDown", "StarvedEat", "StarvedEatUp", "StarvedReturn", "StarvedDazed"});
+  r.none({"StarvedEatDown", "StarvedEat", "StarvedEatUp", "StarvedReturn"});
+  r["StarvedDazed"] = at(1.07, {answer("HandUpGive", 0.6)});
+  r.none({"KneesUp"});
+  r["HandUpGive"] = at(1.07, {join("HandUpTake", 0)});
+  r["HandUpTake"] = at(1.07, {join("HandUpGive", 0)});
   Row front = join("HelpUpTakeFront", 0);
   front.apart = 0.97;
   r["HelpUpGive"] = at(0.69, {join("HelpUpTake", 0), front, join("HelpUpTakeSide", 0)});

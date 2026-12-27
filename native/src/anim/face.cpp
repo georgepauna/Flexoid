@@ -559,6 +559,8 @@ void fighting(Named<FaceRows>& f) {
   f["StarvedWalk"] = over(4, {{0, "ravenous", FIXED}, {1.4, "numb", {.look = V2{-0.4, -0.2}, .dart = 0}}, {2.3, "ravenous", FIXED}, {3.2, "snarl", {.amount = 0.35, .dart = 0}}});
   f["StarvedRun"] = over(4, {{0, "ravenous", FIXED}, {1.75, "rage", {.amount = 0.5, .dart = 0, .ease = 0.06}}, {2.8, "numb", {.amount = 0.5, .dart = 0}}});
   f["StarvedGrab"] = {{0, "ravenous", FIXED}, {{"strike", -0.12}, "snarl", {.dart = 0, .ease = 0.05}}, {0.72, "ravenous", FIXED}};
+  f["StarvedGrabReady"] = wound("ravenous", "snarl"), f["StarvedGrabHold"] = held("snarl", "ravenous");
+  f["StarvedGrabStrike"] = {{0, "snarl", FIXED}, {{"strike", 0.02}, "grit", {.dart = 0, .ease = 0.04}}, {0.63, "ravenous", FIXED}};
   f["StarvedBite"] = {{0, "ravenous", FIXED}, {0.24, "snarl", {.dart = 0, .ease = 0.12}}, {{"strike", -0.24}, "rage", {.dart = 0, .ease = 0.07}}, {{"strike", 0}, "grit", {.dart = 0, .ease = 0.03}}, {1.52, "ravenous", FIXED}};
   f["StarvedBiteReady"] = wound("ravenous", "snarl"), f["StarvedBiteHold"] = held("snarl", "ravenous");
   f["StarvedBiteStrike"] = {{0, "snarl", FIXED}, {{"strike", -0.24}, "rage", {.dart = 0, .ease = 0.07}}, {{"strike", 0}, "grit", {.dart = 0, .ease = 0.03}}, {1.02, "ravenous", FIXED}};
@@ -568,6 +570,9 @@ void fighting(Named<FaceRows>& f) {
   // the one before the face is seen first, and is somebody's own; the rest comes after, and most of it does not yet
   f["StarvedReturn"] = {{0, "chew", {.look = DOWN, .dart = 0}}, {1.0, "numb", {.look = DOWN, .dart = 0}}, {2.0, "stunned", {.amount = 0.7, .look = V2{-0.2, -0.3}, .dart = 0}}, {2.65, "troubled", {.look = V2{-0.2, -0.4}}}, {3.3, "breath", {.look = DOWN, .blink = true}}, {4.3, "dazed", {.look = V2{-0.4, -0.1}, .blink = true}}, {4.95, "lost", {.look = V2{0, 0.1}, .dart = 0, .ease = 0.3}}, {5.6, "hurt", {.amount = 0.6, .look = V2{0, 0.1}, .dart = 0, .ease = 0.3}}};
   f["StarvedDazed"] = {{0, "lost", FIXED}, {1.2, "puzzled", {.amount = 0.6, .look = V2{0.6, 0.1}, .blink = true}}, {3.6, "lost", {.look = V2{-0.6, 0.1}}}, {5.3, "troubled", {.look = DOWN, .blink = true}}, {7.3, "dazed", {.amount = 0.5, .look = V2{0, 0.1}, .blink = true}}, {8.4, "worried", {.amount = 0.5, .dart = 0}}};
+  f["KneesUp"] = {{0, "worried", {.amount = 0.5, .dart = 0}}, {0.35, "weary", {.look = DOWN, .blink = true}}, {1.45, "effort", {.amount = 0.6, .look = DOWN}}, {2.6, "breath", {.blink = true}}, {3.05, "puzzled", {.amount = 0.5}}};
+  f["HandUpGive"] = {{0, "kind", {.look = DOWN}}, {1.5, "effort", {.amount = 0.5, .look = DOWN}}, {2.55, "relieved"}, {3.1, "kind"}};
+  f["HandUpTake"] = {{0, "worried", {.amount = 0.5}}, {0.4, "hopeful", {.look = V2{0, 0.5}}}, {1.55, "effort", {.amount = 0.6}}, {2.6, "grateful"}, {3.15, "relieved", {.amount = 0.6}}};
   f["HelpUpGive"] = {{0, "worried", {.look = DOWN}}, {0.9, "focus", {.look = DOWN}}, {2.3, "kind"}, {2.8, "effort", {.amount = 0.7}}, {3.7, "relieved"}};
   f["HelpUpTake"] = {{0, "pain", {.amount = 0.7}}, {0.7, "relieved", {.amount = 0.6}}, {1.5, "wince", {.amount = 0.6}}, {2.3, "hopeful"}, {2.8, "effort"}, {3.6, "grateful"}};
   f["HelpUpTakeFront"] = {{0, "pain", {.amount = 0.7}}, {0.7, "relieved", {.amount = 0.6}}, {1.5, "wince", {.amount = 0.6}}, {2.3, "strain", {.amount = 0.6}}, {2.8, "effort"}, {3.6, "grateful"}};

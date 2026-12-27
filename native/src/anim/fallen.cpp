@@ -113,8 +113,9 @@ V3 helped(const HelpPlace& h, const V3& v) {
   const double c = cos(h.yaw * DEG), s = sin(h.yaw * DEG);
   return {h.left + v[0] * c + v[2] * s, v[1], h.ahead - v[0] * s + v[2] * c};
 }
-/** A place in metres whoever plays it, for a reach of that side. */
+}  // namespace
 V3 spot(const Pose& p, Hand side, const V3& v) { return {((side == L ? 1 : -1) * v[0]) / p.size, v[1] / p.size, v[2] / p.size}; }
+namespace {
 /** What goes on in the stretch that can be gone round again: `n` times to and fro, still at both ends of it. */
 double meanwhile(double t, double n = 1) { return sin((TAU * n * (t - HU.from)) / (HU.to - HU.from)) * pulse(t, HU.on, HU.from, HU.to, HU.to + 0.2); }
 /** The hand of the one on the ground in that of the helper. */

@@ -534,7 +534,7 @@ const OWN: Record<string, AnimalClip | null> = {
   }, { speed: -0.45 }),
   TurnLeft: clip('Turn on the spot, left', 'move', 'walk', true, (p, _t, u, a) => round(p, u, a, 1)),
   TurnRight: clip('Turn on the spot, right', 'move', 'walk', true, (p, _t, u, a) => round(p, u, a, -1)),
-  Trot: null, LungeReady: null, LungeHold: null, LungeStrike: null, KnockedDown: null, Held: null, DieRunning: null, RunBadly: null,
+  Trot: null, LungeReady: null, LungeHold: null, LungeStrike: null, SpringBack: null, KnockedDown: null, Held: null, DieRunning: null, RunBadly: null,
   Canter: clip('Hop along', 'move', 'canter', true, (p, _t, u, a) => {
     stand(p, a);
     hopOn(p, u, a.gaits.canter, { down: 0.4, low: 20, high: 0.42, mid: 0.0, lift: 0.36, tuck: 0, trail: 0.24, nod: 4, tail: 20, swing: 9 });

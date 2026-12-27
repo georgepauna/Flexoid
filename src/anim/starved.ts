@@ -1,13 +1,14 @@
 import { clamp, lerp, smoothstep, TAU } from '../core/math';
 import type { ClipMark } from './clips';
 import type { ClipDef } from './gait';
+import { spot } from './fallen';
 import { fitted, going, goingAt, legs } from './going';
 import { mixPose } from './handle';
 import { breath, looks, lookWith, shifts, shiftWith } from './living';
 import { paceOf } from './manner';
 import { inThree } from './parts';
 import { curve, type Pose, rx, ry, rz } from './pose';
-import { dropped, mix3, pulse, REST, stepped } from './story';
+import { dropped, mix3, pulse, REST, stand, stepped } from './story';
 import { settle } from './weight';
 
 /**
@@ -128,6 +129,84 @@ function bite(p: Pose, t: number): void {
   p.foot('L', { x: 0.095, z: 0.1, yaw: 14, pitch: 30 * pulse(t, N.off + 0.06, N.hold, N.let, N.home - 0.1) });
 }
 
+const GRAB: ClipDef = {
+  label: 'Starved: grab', group: 'Fight', duration: G.all, loop: false, blow: { free: 0.8, reach: 0.95, arc: 60, by: 'body' },
+  fn: (p, t) => {
+    // both hands out from the shoulders, open, and shut on what is there; it is dragged in against the chest
+    const back_ = pulse(t, 0, 0.09, 0.12, 0.24), out = pulse(t, 0.08, G.shut, 0.42, 0.72), hold = pulse(t, 0.42, 0.62, 0.74, G.all), [r, y] = stepped(t, 0.1, G.step, 0.07), [h, hy] = stepped(t, 0.64, G.home, 0.05);
+    hungry(p, 0, 0.35 * back_ + 0.25 * out);
+    p.hipsOffset.z += 0.18 * pulse(t, 0.03, 0.37, 0.6, 0.98) - 0.03 * back_;
+    p.spine(27 + 7 * out - 8 * hold - 4 * back_, -7 * out + 9 * hold, 0);
+    p.head(-33 - 8 * out + 2 * hold, 5 * out - 7 * hold, 0);
+    for (const side of SIDES) {
+      const L = side === 'L', wide = pulse(t, 0.06, 0.2, 0.24, 0.36);
+      paw(p, side, 0, 0, -0.05 * back_);
+      p.reachOver(side, { at: [(L ? 0.13 : 0.11) + 0.15 * wide, L ? 0.06 : 0.12, L ? 0.53 : 0.56], space: 'body', elbow: [1, -0.7, 0], roll: -72, mix: out });
+      p.reachOver(side, { at: [L ? 0.1 : 0.12, L ? -0.02 : 0.04, 0.27], space: 'body', elbow: [1, -0.6, -0.3], roll: -60, mix: hold });
+    }
+    p.fingers('both', lerp(0.42, 0.06, pulse(t, 0.04, 0.2, G.shut - 0.05, G.shut + 0.03)) + 0.45 * pulse(t, G.shut - 0.04, G.shut + 0.06, 0.76, G.all));
+    p.foot('R', { x: -0.105, z: -0.12 + 0.52 * (r - h), y: y + hy, yaw: 24 - 10 * (r - h) });
+    p.foot('L', { x: 0.095, z: 0.1, yaw: 14, pitch: 24 * pulse(t, 0.14, 0.32, 0.5, 0.72) });
+  },
+};
+/** The grab held back: the head drawn in between the shoulders and both hands open beside them, the elbows behind. */
+function poised(p: Pose): void {
+  hungry(p, 0, 0.75);
+  p.spine(24, 0, 0);
+  p.head(-34, 0, 5);
+  for (const side of SIDES) {
+    const L = side === 'L';
+    p.reach(side, { at: [L ? 0.25 : 0.27, L ? 0.08 : 0.15, L ? 0.17 : 0.2], space: 'body', elbow: [0.8, -0.5, -1], roll: -64 });
+  }
+  p.fingers('both', 0.05);
+}
+
+/** Up from sitting on the heels, seconds: the weight comes over the knees, a foot is set, the legs do it, the other foot comes beside; and a helper's hand has hold from `grip` to `off`. */
+const UP = { on: 0.25, knees: 1.0, foot: 1.5, rise: 1.75, up: 2.65, close: 2.95, all: 3.4, grip: 0.95, off: 2.8 };
+/** So far ahead of where they sat they stand then. */
+const AHEAD = 0.16;
+/** The one who gives a hand, from the one who sits there. */
+const RAISES = { left: 0, ahead: 1.07, yaw: 180 };
+/** Where the two hands have each other, metres, as the one who gets up has it. */
+const handed = (t: number): V3 => { const k = smoothstep(UP.foot, UP.up, t); return [-0.03, 0.8 + 0.2 * k, 0.48 + 0.1 * k]; };
+const highs = curve([[0, -0.705], [UP.on, -0.712], [UP.knees, -0.5], [UP.foot, -0.485], [UP.rise, -0.5], [2.2, -0.27], [UP.up, -0.05], [UP.all, -0.03]]), aheads = curve([[0, -0.4], [UP.on, -0.4], [UP.knees, -0.02], [UP.foot, -0.04], [UP.rise, 0.05], [2.2, 0.13], [UP.up, AHEAD - 0.01], [UP.all, AHEAD]]);
+const folds = curve([[0, 2], [UP.on, 8], [0.7, 16], [UP.knees, 6], [UP.foot, 5], [UP.rise + 0.05, 24], [2.2, 22], [UP.up, 6], [UP.all, 2]]);
+/** Slowly, as somebody does who has not much left: `led` with a hand in another's, else with both on the knee that is up. */
+function offHeels(p: Pose, t: number, led: boolean): void {
+  const over = smoothstep(UP.on, UP.knees, t), [f, fy] = stepped(t, UP.knees, UP.foot, 0.07), [c, cy] = stepped(t, 2.35, UP.close, 0.05), done = smoothstep(2.2, UP.all - 0.1, t), push = pulse(t, UP.foot - 0.35, UP.foot + 0.02, 2.15, 2.6);
+  back(p);
+  p.hips(0.035 * pulse(t, UP.on, UP.knees, 1.2, UP.foot + 0.1) * -1 + 0.05 * pulse(t, UP.rise, 2.2, 2.6, UP.close), highs(t), aheads(t), folds(t) - (led ? 9 * push : 0), 0, 2 * pulse(t, UP.knees - 0.2, UP.knees + 0.2, 1.3, UP.foot) - 2.5 * pulse(t, 2.2, 2.55, 2.7, UP.close));
+  p.spine(lerp(9, 4, done) + 12 * pulse(t, 0.1, 0.55, 0.7, UP.knees) + (led ? 5 : 20) * push, 0, 0);
+  // (down at the hands and the knee, and up at last)
+  p.head(lerp(-15, 0, done) + (led ? -10 : 14) * pulse(t, 0.2, 0.7, 2.0, 2.6) - 6 * pulse(t, 2.4, 2.8, 3.0, UP.all), 0, 0);
+  for (const side of SIDES) {
+    const L = side === 'L', own = led && !L;
+    p.arm(side, { ...REST, wrist: [-8 * (1 - over), 0, 0], shrug: 3 * (1 - done) });
+    p.reach(side, { at: [L ? 0.12 : 0.1, L ? 0.02 : 0.03, L ? 0.31 : 0.27], space: 'hips', elbow: [0.8, -1, -0.5], roll: L ? 40 : 58, mix: 1 - smoothstep(own ? 0.2 : UP.knees - 0.1, own ? 0.6 : UP.foot - 0.1, t) });
+    if (own) p.reachOver('R', { at: spot(p, 'R', handed(t)), space: 'world', point: 'grip', elbow: [1, -0.8, -0.6], roll: 20, mix: pulse(t, 0.3, UP.grip, UP.off, UP.all - 0.1) });
+    // (one hand on the other, on the knee)
+    else p.reachOver(side, { at: L ? [0.1, 0.56, 0.27] : [-0.075, 0.612, 0.29], space: 'world', elbow: [1, -0.3, -0.5], roll: L ? 46 : 58, mix: push });
+    p.fingers(side, own ? lerp(0.3, 0.75, pulse(t, UP.grip - 0.1, UP.grip + 0.06, UP.off - 0.04, UP.off + 0.1)) : lerp(0.32, 0.45, done));
+  }
+  p.foot('L', { x: lerp(KNELT.x, 0.08, f), y: fy, z: lerp(KNELT.z, AHEAD + 0.04, f), pitch: lerp(KNELT.pitch, 0, smoothstep(UP.knees + 0.1, UP.foot, t)), yaw: lerp(KNELT.yaw, 14, f) });
+  p.foot('R', { x: lerp(-KNELT.x, -0.075, c), y: cy, z: lerp(KNELT.z, AHEAD - 0.03, c), pitch: lerp(lerp(KNELT.pitch, 58, smoothstep(UP.rise, 2.3, t)), 0, smoothstep(2.5, UP.close, t)), yaw: lerp(KNELT.yaw, 16, c) });
+}
+/** Stood before somebody who sits there: a step in, bent down to them with a hand out; the weight goes back as they come up. */
+function hands(p: Pose, t: number): void {
+  const [f, fy] = stepped(t, 0.1, 0.42, 0.05), [b, by] = stepped(t, 2.95, 3.25, 0.04), low = smoothstep(0.15, 0.85, t) * (1 - smoothstep(UP.foot, UP.up, t)), pull = pulse(t, UP.foot, 2.1, 2.45, 2.95), k = f - b, h = handed(t);
+  stand(p);
+  // (onto the foot behind before the one in front goes back)
+  const off = pulse(t, UP.off - 0.08, 3.0, 3.12, UP.all);
+  p.hips(-0.03 * k - 0.07 * off, -0.03 - 0.13 * low - 0.04 * pull, 0.13 * k - 0.13 * low - 0.05 * pull - 0.24 * off, 2 + 30 * low + 3 * pull, 0, 0);
+  p.spine(1 + 26 * low - 6 * pull, -10 * low - 4 * pull, 0);
+  p.head(-2 - 18 * low + 14 * pulse(t, 0.1, 0.5, 2.1, 2.9), 6 * low, 0);
+  p.arm('L', { ...REST, swing: -5 - 8 * low, elbow: 16 + 26 * low }).arm('R', REST);
+  p.reachOver('L', { at: [0.11, 0.0, 0.24], space: 'hips', elbow: [0.9, -0.2, -0.8], roll: 40, mix: 0.9 * low });
+  p.reachOver('R', { at: spot(p, 'R', [-h[0], h[1], RAISES.ahead - h[2]]), space: 'world', point: 'grip', elbow: [0.8, -1, -0.2], roll: 20, mix: pulse(t, 0.25, UP.grip, UP.off, UP.all - 0.1) });
+  p.fingers('R', lerp(0.2, 0.75, pulse(t, UP.grip - 0.1, UP.grip + 0.06, UP.off - 0.04, UP.off + 0.1))).fingers('L', 0.4);
+  p.foot('L', { x: 0.085, y: fy + by, z: 0.02 + 0.27 * k, yaw: 14 }).foot('R', { x: -0.09, z: -0.06, yaw: 24, pitch: 10 * low });
+}
+
 const BITE: ClipDef = { label: 'Starved: throw themselves on somebody and bite', group: 'Fight', duration: N.all, loop: false, blow: { free: N.home, reach: 0.95, arc: 40, by: 'body' }, fn: bite };
 
 export const STARVED: Record<string, ClipDef> = {
@@ -186,26 +265,8 @@ export const STARVED: Record<string, ClipDef> = {
       };
     })(),
   },
-  StarvedGrab: {
-    label: 'Starved: grab', group: 'Fight', duration: G.all, loop: false, blow: { free: 0.8, reach: 0.95, arc: 60, by: 'body' },
-    fn: (p, t) => {
-      // both hands out from the shoulders, open, and shut on what is there; it is dragged in against the chest
-      const back_ = pulse(t, 0, 0.09, 0.12, 0.24), out = pulse(t, 0.08, G.shut, 0.42, 0.72), hold = pulse(t, 0.42, 0.62, 0.74, G.all), [r, y] = stepped(t, 0.1, G.step, 0.07), [h, hy] = stepped(t, 0.64, G.home, 0.05);
-      hungry(p, 0, 0.35 * back_ + 0.25 * out);
-      p.hipsOffset.z += 0.18 * pulse(t, 0.03, 0.37, 0.6, 0.98) - 0.03 * back_;
-      p.spine(27 + 7 * out - 8 * hold - 4 * back_, -7 * out + 9 * hold, 0);
-      p.head(-33 - 8 * out + 2 * hold, 5 * out - 7 * hold, 0);
-      for (const side of SIDES) {
-        const L = side === 'L', wide = pulse(t, 0.06, 0.2, 0.24, 0.36);
-        paw(p, side, 0, 0, -0.05 * back_);
-        p.reachOver(side, { at: [(L ? 0.13 : 0.11) + 0.15 * wide, L ? 0.06 : 0.12, L ? 0.53 : 0.56], space: 'body', elbow: [1, -0.7, 0], roll: -72, mix: out });
-        p.reachOver(side, { at: [L ? 0.1 : 0.12, L ? -0.02 : 0.04, 0.27], space: 'body', elbow: [1, -0.6, -0.3], roll: -60, mix: hold });
-      }
-      p.fingers('both', lerp(0.42, 0.06, pulse(t, 0.04, 0.2, G.shut - 0.05, G.shut + 0.03)) + 0.45 * pulse(t, G.shut - 0.04, G.shut + 0.06, 0.76, G.all));
-      p.foot('R', { x: -0.105, z: -0.12 + 0.52 * (r - h), y: y + hy, yaw: 24 - 10 * (r - h) });
-      p.foot('L', { x: 0.095, z: 0.1, yaw: 14, pitch: 24 * pulse(t, 0.14, 0.32, 0.5, 0.72) });
-    },
-  },
+  StarvedGrab: GRAB,
+  ...inThree('StarvedGrab', { label: 'Starved: grab', of: GRAB, ready: 0.32, at: (t) => 0.09 * smoothstep(0, 0.32, t), from: 0.09, blend: 0.2, blow: { free: 0.71, reach: 0.95, arc: 60, by: 'body' }, wound: poised }),
   StarvedBite: BITE,
   ...inThree('StarvedBite', { label: 'Starved: bite', of: BITE, ready: 0.55, at: (t) => N.wound * smoothstep(0, 0.55, t), from: N.wound, blend: 0.12, blow: { free: N.home - N.wound, reach: 0.95, arc: 40, by: 'body' }, wound: (p) => bite(p, N.wound) }),
 
@@ -303,6 +364,9 @@ export const STARVED: Record<string, ClipDef> = {
       };
     })(),
   },
+  KneesUp: { label: 'Get up slowly, off the heels', group: 'Act', duration: UP.all, loop: false, body: 0, sized: true, ends: [0, 0, AHEAD], fn: (p, t) => offHeels(p, t, false) },
+  HandUpGive: { label: 'Give a hand to somebody who sits there', group: 'Act', duration: UP.all, loop: false, body: 0, sized: true, with: [{ clip: 'HandUpTake', ...RAISES }], fn: hands },
+  HandUpTake: { label: 'Get up off the heels with a hand', group: 'Act', duration: UP.all, loop: false, body: 0, sized: true, ends: [0, 0, AHEAD], with: [{ clip: 'HandUpGive', ...RAISES }], fn: (p, t) => offHeels(p, t, true) },
 };
 
 const at = (t: number, kind: ClipMark['kind'], bone: ClipMark['bone']): ClipMark => ({ t, kind, bone });
@@ -312,8 +376,12 @@ const BITTEN: ClipMark[] = [at(N.step, 'step', 'RightFoot'), at(N.hold, 'reach',
 export const STARVED_MARKS: Record<string, ClipMark[]> = {
   StarvedWalk: paces(WALK.time), StarvedRun: paces(RUN.time),
   StarvedGrab: [at(0.27, 'strike', 'RightHand'), at(G.step, 'step', 'RightFoot'), at(G.home, 'step', 'RightFoot')],
+  StarvedGrabStrike: [at(0.18, 'strike', 'RightHand'), at(G.step - 0.09, 'step', 'RightFoot'), at(G.home - 0.09, 'step', 'RightFoot')],
   StarvedBite: BITTEN,
   StarvedBiteStrike: BITTEN.map((m) => ({ ...m, t: m.t - N.wound })),
   StarvedEatDown: [at(D.one, 'land', 'RightLowerLeg'), at(D.two, 'land', 'LeftLowerLeg'), at(0.62, 'reach', 'RightHand')],
   StarvedEatUp: [at(U.one, 'step', 'RightFoot'), at(U.two, 'step', 'LeftFoot')],
+  KneesUp: [at(UP.foot, 'step', 'LeftFoot'), at(UP.close, 'step', 'RightFoot')],
+  HandUpGive: [at(0.42, 'step', 'LeftFoot'), at(UP.grip, 'reach', 'RightHand'), at(UP.off, 'release', 'RightHand'), at(3.25, 'step', 'LeftFoot')],
+  HandUpTake: [at(UP.grip, 'reach', 'RightHand'), at(UP.foot, 'step', 'LeftFoot'), at(UP.off, 'release', 'RightHand'), at(UP.close, 'step', 'RightFoot')],
 };

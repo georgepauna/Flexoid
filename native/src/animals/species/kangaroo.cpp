@@ -706,7 +706,7 @@ OwnClips clips() {
     }, {.speed = -0.45})},
     {"TurnLeft", clip("Turn on the spot, left", "move", "walk", true, [](APose& p, double, double u, const A& a) { roundabout(p, u, a, 1); })},
     {"TurnRight", clip("Turn on the spot, right", "move", "walk", true, [](APose& p, double, double u, const A& a) { roundabout(p, u, a, -1); })},
-    {"Trot", std::nullopt}, {"LungeReady", std::nullopt}, {"LungeHold", std::nullopt}, {"LungeStrike", std::nullopt}, {"KnockedDown", std::nullopt}, {"Held", std::nullopt}, {"DieRunning", std::nullopt}, {"RunBadly", std::nullopt},
+    {"Trot", std::nullopt}, {"LungeReady", std::nullopt}, {"LungeHold", std::nullopt}, {"LungeStrike", std::nullopt}, {"SpringBack", std::nullopt}, {"KnockedDown", std::nullopt}, {"Held", std::nullopt}, {"DieRunning", std::nullopt}, {"RunBadly", std::nullopt},
     {"Canter", clip("Hop along", "move", "canter", true, [](APose& p, double, double u, const A& a) {
       stand(p, a);
       hopOn(p, u, a.gaits["canter"], {.down = 0.4, .low = 20, .high = 0.42, .mid = 0.0, .lift = 0.36, .tuck = 0, .trail = 0.24, .nod = 4, .tail = 20, .swing = 9});

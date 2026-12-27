@@ -116,7 +116,7 @@ const helped = (h: HelpPlace, v: V3): V3 => {
   return [h.left + v[0] * c + v[2] * s, v[1], h.ahead - v[0] * s + v[2] * c];
 };
 /** A place in metres whoever plays it, for a reach of that side. */
-const spot = (p: Pose, side: 'L' | 'R', v: V3): V3 => [((side === 'L' ? 1 : -1) * v[0]) / p.size, v[1] / p.size, v[2] / p.size];
+export const spot = (p: Pose, side: 'L' | 'R', v: V3): V3 => [((side === 'L' ? 1 : -1) * v[0]) / p.size, v[1] / p.size, v[2] / p.size];
 /** What goes on in the stretch that can be gone round again: `n` times to and fro, still at both ends of it. */
 const meanwhile = (t: number, n = 1): number => Math.sin((TAU * n * (t - HU.from)) / (HU.to - HU.from)) * pulse(t, HU.on, HU.from, HU.to, HU.to + 0.2);
 /** The hand of the one on the ground in that of the helper. */

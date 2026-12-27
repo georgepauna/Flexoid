@@ -15,7 +15,7 @@ describe('the starved', () => {
   const face = (): Vector3 => new Vector3(0, 0, 1).transformDirection(f.bones.Head.matrixWorld);
 
   it('goes on from one clip to the next without a jump', () => {
-    for (const [a, ta, b, tb] of [['StarvedIdle', 0, 'StarvedGrab', 0], ['StarvedGrab', 9, 'StarvedIdle', 0], ['StarvedBite', 9, 'StarvedIdle', 0], ['StarvedBiteReady', 9, 'StarvedBiteHold', 0], ['StarvedBiteHold', 0, 'StarvedBiteStrike', 0], ['StarvedIdle', 0, 'StarvedEatDown', 0], ['StarvedEatDown', 9, 'StarvedEat', 0], ['StarvedEat', 0, 'StarvedEatUp', 0], ['StarvedEatUp', 9, 'StarvedIdle', 0], ['StarvedEat', 0, 'StarvedReturn', 0], ['StarvedReturn', 9, 'StarvedDazed', 0]] as [ClipName, number, ClipName, number][]) {
+    for (const [a, ta, b, tb] of [['StarvedIdle', 0, 'StarvedGrab', 0], ['StarvedGrab', 9, 'StarvedIdle', 0], ['StarvedBite', 9, 'StarvedIdle', 0], ['StarvedBiteReady', 9, 'StarvedBiteHold', 0], ['StarvedBiteHold', 0, 'StarvedBiteStrike', 0], ['StarvedIdle', 0, 'StarvedGrabReady', 0], ['StarvedGrabReady', 9, 'StarvedGrabHold', 0], ['StarvedGrabHold', 0, 'StarvedGrabStrike', 0], ['StarvedGrabStrike', 9, 'StarvedIdle', 0], ['StarvedDazed', 0, 'KneesUp', 0], ['StarvedDazed', 0, 'HandUpTake', 0], ['StarvedIdle', 0, 'StarvedEatDown', 0], ['StarvedEatDown', 9, 'StarvedEat', 0], ['StarvedEat', 0, 'StarvedEatUp', 0], ['StarvedEatUp', 9, 'StarvedIdle', 0], ['StarvedEat', 0, 'StarvedReturn', 0], ['StarvedReturn', 9, 'StarvedDazed', 0]] as [ClipName, number, ClipName, number][]) {
       const to = pose(b, tb);
       pose(a, ta).forEach((v, i) => expect(v.distanceTo(to[i]), `${a} to ${b}: ${BODY[i]}`).toBeLessThan(0.06));
     }

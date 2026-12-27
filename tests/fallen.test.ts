@@ -101,6 +101,20 @@ describe('helped up by another', () => {
     }
   }, 60000);
 
+  it('has the one who sits there up by the hand, whatever the size of the two', () => {
+    for (const [ha, hb, mirror] of [[1.75, 1.75, false], [1.75, 1.75, true], [1.55, 1.95, false], [1.95, 1.55, false]] as [number, number, boolean][]) {
+      const a = new Flexoid({ body: { height: ha } }, { game: { lod: 3 } }), b = new Flexoid({ body: { height: hb } }, { game: { lod: 3 } }), h = mirror ? 'L' : 'R';
+      a.object.position.z = CLIP_INFO.HandUpTake.with![0].ahead, a.object.rotation.y = Math.PI;
+      a.play('HandUpGive', { fade: 0, mirror }), b.play('HandUpTake', { fade: 0, mirror });
+      const [on, off] = [time('HandUpGive', 'reach', 'RightHand'), time('HandUpGive', 'release', 'RightHand')];
+      expect([time('HandUpTake', 'reach', 'RightHand'), time('HandUpTake', 'release', 'RightHand')]).toEqual([on, off]);
+      for (let t = 0; t < off; ) {
+        a.update(1 / 30), b.update(1 / 30), (t += 1 / 30);
+        if (t > on && t < off) expect(at(a.grips[h]).distanceTo(at(b.grips[h])), `${ha} ${hb}${mirror ? ' mirrored' : ''} at ${t.toFixed(2)}`).toBeLessThan(0.05);
+      }
+    }
+  }, 60000);
+
   it('says of each where the other one stands, the one way as the other', () => {
     let n = 0;
     const anybody: string[] = [];
@@ -118,7 +132,7 @@ describe('helped up by another', () => {
       // (and one loop goes round beside another as it likes)
       if (!name.startsWith('Cuff') && !(CLIP_INFO[name].loop && CLIP_INFO[o.clip as ClipName].loop)) expect(CLIP_INFO[o.clip as ClipName].duration).toBe(CLIP_INFO[name].duration);
     }
-    expect(n).toBe(20);
+    expect(n).toBe(22);
     expect(anybody.sort()).toEqual([...['MendEnd', 'MendHold', 'MendReady'].map((c) => `${c} Fallen`), ...['MendStandEnd', 'MendStandHold', 'MendStandReady'].map((c) => `${c} Idle`), 'StitchHold Fallen', 'TendHold Fallen', 'TendStandHold Idle']);
     expect(CLIP_INFO.ReviveTake.with).toEqual([{ clip: 'ReviveGive', ...REVIVE }]);
     const f = new Flexoid({}, { game: { lod: 3 } }), told = f.getClip('HelpUpTakeSide', true).userData.with;

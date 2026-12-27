@@ -414,6 +414,86 @@ const Named<AttackDef>& ATTACKS() {
   return all;
 }
 
+namespace {
+/** At a full run with the head down and everything behind it: over the pose of `Run`. */
+void rushing(APose& p, const A& a) {
+  p.up -= 2;
+  p.y += 0.02;
+  p.neck({.up = -18 - M(a).neck}).head({.up = -2 - 0.5 * M(a).head});
+  p.jaw(9);
+  p.ears({.back = 34});
+  p.tail({.up = 14});
+}
+/** It has been hit on the head by a wall: on its feet, and no more than that. All of it goes round slowly over feet set wide, the head hangs and comes after, and the eyes are on nobody. `u` round the loop. */
+void dazed(APose& p, double u, const A& a) {
+  const auto f = frame(p);
+  const double s = wave(u), c = wave(u + 0.25);
+  static constexpr std::pair<const char*, double> catches[] = {{"FL", 0.2}, {"HR", 0.45}, {"FR", 0.7}, {"HL", 0.95}};
+  carried(p, a);
+  p.y -= (0.12 + 0.03 * c * c) * f.room;
+  p.x += 0.13 * s;
+  p.z += 0.05 * c;
+  p.roll += 7 * s;
+  p.up -= 3 + 2 * c;
+  p.shift("*", {.out = 0.17, .splay = 12}).shift("F", {.ahead = 0.05}).shift("H", {.ahead = -0.04});
+  // (a foot is set down again under it, each time it has gone too far that way)
+  for (const auto& [id, at] : catches) {
+    const double k = hold(fmod(u - at + 1.5, 1), 0.42, 0.48, 0.5, 0.58);
+    p.shift(id, {.out = 0.04 * k, .up = 0.07 * k, .flex = 12 * k});
+  }
+  p.spine({.arch = 7, .left = 7 * wave(u - 0.06)});
+  p.neck({.up = -M(a).neck - 38 * M(a).bow + 5 * wave(u * 2), .left = 17 * wave(u - 0.13)}).head({.up = 9, .left = 9 * wave(u - 0.2), .tilt = 15 * wave(u - 0.22)});
+  p.jaw(15 + 4 * wave(u * 2 + 0.1));
+  p.ears({.back = 6 + 5 * c, .out = 26});
+  p.tail({.up = -20 * M(a).bow - 0.6 * M(a).tail, .left = 9 * wave(u - 0.2)});
+  p.look(-22 * wave(u + 0.1), 6 * c);
+  p.blink(0.5 + 0.2 * wave(u * 2 + 0.3));
+  p.breathe(u * 3, 1.5);
+}
+void intoWall(APose& p, double t, double, const A& a) {
+  // the skull stops and the rest does not: neck and back pushed together, the rump up over it; it is thrown back onto its haunches,
+  // gets one foot after the other out under it, and stands there as `Dazed` does
+  const double run = 1 - ramp(t, 0, 0.05), jam = hold(t, 0, 0.06, 0.1, 0.34), sit = hold(t, 0.14, 0.42, 0.56, 1.05);
+  const auto f = frame(p);
+  carried(p, a);
+  if (run > 0) running(p, a, 0.25, run), rushing(p, a);
+  p.y -= (0.06 * jam + 0.24 * sit) * f.room;
+  p.z += 0.16 * jam - 0.3 * sit;
+  p.up += -13 * jam + 13 * sit;
+  p.spine({.arch = 26 * jam + 8 * sit, .left = -8 * sit});
+  p.neck({.up = (-26 - M(a).neck) * jam + 14 * sit, .left = 14 * jam - 10 * sit}).head({.up = 16 * jam + 8 * sit, .left = 7 * wave(t * 3) * hold(t, 0.4, 0.6, 0.9, 1.3), .tilt = 24 * jam - 14 * sit});
+  p.jaw(6 * jam + 26 * hold(t, 0.05, 0.14, 0.5, 1));
+  p.shift("H", {.out = 0.1 * sit, .up = 0.34 * hold(t, 0.02, 0.09, 0.12, 0.26), .ahead = 0.1 * jam + 0.24 * sit, .flex = 26 * jam}).shift("F", {.out = 0.1 * max(jam, sit), .ahead = 0.2 * jam + 0.12 * sit});
+  p.leg("H", {.flat = 1 - hold(t, 0.02, 0.09, 0.12, 0.26)});
+  p.roll += 7 * sit;
+  p.ears({.back = 40 * hold(t, 0, 0.04, 0.4, 1)});
+  p.tail({.up = 40 * jam - 20 * sit});
+  p.blink(hold(t, 0, 0.04, 0.4, 0.8));
+  const double on = ramp(t, 0.62, 1.55);
+  if (on > 0) {
+    APose q(p.skel);
+    dazed(q, 0, a), p.toward(q, on);
+  }
+  // (the feet go out to where they stand then, one by one)
+  static constexpr std::pair<const char*, double> feet[] = {{"FR", 0.62}, {"HL", 0.8}, {"FL", 0.98}, {"HR", 1.16}};
+  for (const auto& [id, at] : feet) p.shift(id, {.up = 0.09 * hold(t, at, at + 0.1, at + 0.12, at + 0.24), .flex = 16 * hold(t, at, at + 0.1, at + 0.12, at + 0.24)});
+}
+/**
+ * A charge of any length, for a game that knows only as it happens how far the run went: after `ChargeHold` comes `ChargeRun` for as long as it
+ * wishes, and out of any moment of that `ChargeEnd`, where it has run past, or `ChargeWall`, where something hard stood in the way.
+ */
+const Clips& CHARGES() {
+  static const Clips all = [] {
+    Clips c;
+    c["ChargeRun"] = clipOf("Charge: on its way", "fight", "gallop", true, [](APose& p, double t, double, const A& a) { a.own("Run", p, t), rushing(p, a); }, {.speed = 1.0, .like = "Run", .from = "ChargeHold"});
+    c["ChargeEnd"] = clipOf("Charge: run past", "fight", 2.05, false, [](APose& p, double t, double, const A& a) { carried(p, a), chargeStrike(p, 1.35 + t, a, 1.4); }, {.tempo = false, .speedOf = "Run", .travels = 0.3, .into = "Idle", .from = "ChargeRun"});
+    c["ChargeWall"] = clipOf("Charge: into something hard", "fight", 1.7, false, intoWall, {.tempo = false, .into = "Dazed", .from = "ChargeRun", .marks = {{"struck", 0.03}}});
+    return c;
+  }();
+  return all;
+}
+}  // namespace
+
 OwnClips fights(const List<Str>& names, const Str& by) {
   OwnClips out;
   for (const char* n : {"Bite", "Lunge"}) if (!includes(names, n)) for (const char* part : {"Ready", "Hold", "Strike"}) out[Str(n) + part] = std::nullopt;
@@ -421,6 +501,7 @@ OwnClips fights(const List<Str>& names, const Str& by) {
     AttackDef d = *ATTACKS().find(n);
     if (!by.empty() && d.by == "horn") d.by = by;
     for (auto& [k, clip] : attack(n, d)) out[k] = std::move(clip);
+    if (n == "Charge") for (const auto& [k, clip] : CHARGES()) out[k] = clip;
   }
   return out;
 }
@@ -478,6 +559,25 @@ const Clips& FIGHTING() {
       p.jaw(12);
     }, {.strides = 6, .like = "Run"});
 
+    c["SpringBack"] = clip("Spring back out of reach", "fight", 0.95, false, [](APose& p, double t, double, const A& a) {
+      // down over its forelegs, off them and away, and onto the hind legs first; whatever the trunk does, the face stays on whoever it bit
+      const double v = clamp((t - 0.12) / 0.3, 0, 1), rise = 4 * v * (1 - v), sink = hold(t, 0, 0.09, 0.11, 0.2), air = hold(t, 0.11, 0.19, 0.34, 0.43), land = hold(t, 0.38, 0.52, 0.58, 0.92);
+      const auto f = frame(p);
+      carried(p, a);
+      p.y += 0.16 * rise - (0.2 * sink + 0.24 * land) * f.room;
+      p.z += 0.12 * sink - 0.16 * air - 0.14 * land;
+      p.up += keys(t, {{0, 0}, {0.09, -9}, {0.22, 17}, {0.4, 11}, {0.55, -3}, {0.95, 0}});
+      p.spine({.arch = 14 * sink + 12 * air + 14 * land});
+      p.neck({.up = -(24 * M(a).bow + 0.5 * M(a).neck) * max(air, 0.8 * land)}).level(1);
+      p.jaw(12 * hold(t, 0, 0.1, 0.5, 0.9));
+      static constexpr std::pair<const char*, double> fore[] = {{"FL", 0.0}, {"FR", 0.025}}, hind[] = {{"HL", 0.0}, {"HR", 0.03}};
+      for (const auto& [id, d] : fore) p.shift(id, {.out = 0.07 * land, .up = 0.16 * rise + 0.34 * hold(t - d, 0.11, 0.24, 0.32, 0.47), .ahead = 0.34 * hold(t - d, 0.08, 0.17, 0.21, 0.36) + 0.2 * hold(t - d, 0.3, 0.46, 0.56, 0.9), .flex = 46 * hold(t - d, 0.15, 0.26, 0.32, 0.46)});
+      for (const auto& [id, d] : hind) p.shift(id, {.out = 0.08 * land, .up = 0.16 * rise + 0.13 * hold(t - d, 0.12, 0.2, 0.27, 0.4), .ahead = 0.24 * sink - 0.36 * hold(t - d, 0.14, 0.3, 0.42, 0.85), .flex = 22 * hold(t - d, 0.12, 0.2, 0.26, 0.38)});
+      p.leg("*", {.flat = 1 - hold(t, 0.1, 0.16, 0.36, 0.44)});
+      p.ears({.back = 24 * hold(t, 0, 0.08, 0.6, 0.95)});
+      p.tail({.up = 14 * air - 8 * land});
+    }, {.tempo = false, .speed = 8.5, .heading = 180.0, .travels = 0.42, .into = "Idle", .marks = {{"leap", 0.12}, {"land", 0.42}}});
+    c["Dazed"] = clip("Stand dazed", "fight", 3.4, true, [](APose& p, double, double u, const A& a) { dazed(p, u, a); }, {.tempo = false});
     c["Stagger"] = clip("Reel from a blow", "fight", 1.15, false, [](APose& p, double t, double, const A& a) {
       carried(p, a);
       // thrown back over its hind legs, a foot out to catch it, the other after; the head comes last
