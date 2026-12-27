@@ -1,4 +1,4 @@
-# props: made by scripts/dev/fingerprints.ts of src 6c6d6be0f99b and changes not committed, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
+# props: made by scripts/dev/fingerprints.ts of src 25684050d0dc, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
 broom handle:8bf7c4023766 head:4f17db520b5f bristle:6c223db5c311 band:90f8542995e6
 spoon main:d481a9335e0c
 knife handle:3435e1ce01b0 blade:1e0ddd83597b
