@@ -127,6 +127,11 @@ struct Piece {
   std::array<double, 2> atlasStep{};
   /** Three a triangle, seen from outside anticlockwise. */
   std::vector<uint32_t> index;
+  /**
+   * The vertices of what a head has on, wherever it hangs down to: hair, beard, spectacles, earrings, a mask, a hat with its lappets or its veil.
+   * Runs, the first and how many (`View::headless`). The head itself is told by its bones (`Person::head`), and so is a hood with a cape: that is all there is of the shoulders, for what is under it was not kept.
+   */
+  std::vector<uint32_t> crown;
   /** For a face. */
   std::optional<Shapes> shapes;
 };
@@ -197,6 +202,8 @@ struct Person {
   std::string surface;
   /** Where each bone turns in the figure as it was made, which is how its meshes are (three numbers a bone in the order of `bones()`, metres): the matrix of a bone (`Pose::bones`) puts the joint to where it is. And the colour of its skin as light: not for an animal. */
   std::vector<double> joints;
+  /** The bones that are its head: that one and all that hang on it, by their numbers in `bones()`. */
+  std::vector<double> head;
   std::optional<std::array<double, 3>> tone;
   /** Of an animal: where on it wounds and bandages go (`patched`), and how large they are there against those of a person of 1.75 m. */
   std::vector<WoundPlace> places;

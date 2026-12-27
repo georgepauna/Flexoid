@@ -112,6 +112,13 @@ class View {
   void move(One o, const flex::M4& where);
   void remove(One o);
   void show(One o, bool shown);
+  /**
+   * Its head, and all that is on it or hangs from it (hair and beard, a helmet, a mask, spectacles, earrings), is not drawn, until it is told
+   * otherwise; its shadow stays whole. (The cape of a hood stays on the shoulders, as a collar does: there is nothing under it.) For a picture from its own eyes: `Pose` says where these are, and what is left ends at the neck.
+   * It is a draw of its own for each of its meshes, and the first who is so has a list of the triangles that are left sent, some
+   * tens of kilobytes for each level. Of a prop that nobody has it says nothing.
+   */
+  void headless(One o, bool on);
   /** How it stands, until it is told again. One that was never told stands as it was made, without its things. */
   void pose(One o, const Pose& p);
   /** How much of the light from all round comes to it: 1 out of doors, less in a room. */

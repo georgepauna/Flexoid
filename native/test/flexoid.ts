@@ -7,7 +7,7 @@ import { CARRY_NAMES, type CarryId } from '../../src/carry';
 import { CLIP_INFO, type ClipName, placesOf } from '../../src/anim/clips';
 import { CONDITIONS, type Condition, type FlexoidConfig } from '../../src/config';
 import { cordBones, cordOf } from '../../src/cord';
-import { BONE_NAMES } from '../../src/core/bones';
+import { BONE_DEFS, BONE_NAMES } from '../../src/core/bones';
 import { FACE_NAMES, FACE_SHAPES, type FaceName } from '../../src/expression';
 import { netPicture } from '../../src/facet/net';
 import { type ClipProp, type ClipWish, Flexoid, type GameMaker } from '../../src/Flexoid';
@@ -117,6 +117,8 @@ export interface Person {
   surface: 'real' | 'painted' | 'inked' | 'flat' | 'faceted';
   /** Where each bone turns in the figure as it was made, three numbers a bone, metres; and the colour of its skin as light. Neither for an animal. */
   joints?: number[];
+  /** The bones that are its head: that one and all that hang on it. */
+  head: number[];
   /** Of an animal: where on it wounds go, and how large they are there. */
   places?: { where: string; side: string; mid: number[]; down: number[]; out: number[]; round?: number[]; bones: number[]; reach: number }[];
   wound: number;
@@ -130,12 +132,33 @@ const optionsOf = (how: Making): GameOptions[] => (how.levels ?? [1, 2, 3]).map(
   const lod = (l <= 0 ? 0 : l >= 3 ? 3 : Math.round(l)) as 0 | 1 | 2 | 3, own = [2048, 1024, 512, 256][lod];
   return { lod, face: how.face !== false, ...(how.atlas !== undefined && how.atlas < own ? { atlas: how.atlas } : {}) };
 });
+/** The levels of a person, each told which of its vertices are of which slot (`crownOf`). */
+const slotted = (how: Making): GameOptions[] => optionsOf(how).map((o) => ({ ...o, channels: true }));
+/** Hoods with a cape that lies on the shoulders: what of the clothes is under it is not there, and without it one would see into them. */
+const CAPED = ['coif', 'cornerhood', 'liripipe', 'executionerhood', 'cleanhood', 'lambhood', 'jestercap'];
+/** Which vertices go with a head wherever they hang down to, by the slot each mesh of the figure is of. */
+function crownOf(a: GameArrays, caped: boolean): number[] {
+  const runs: [number, number][] = [], out: number[] = [];
+  for (const [name, ch] of Object.entries(a.channels ?? {})) {
+    const slot = name.split('_')[0];
+    if (!['hair', 'beard', 'hat', 'glasses', 'mask', 'ears'].includes(slot) || (caped && slot === 'hat')) continue;
+    for (let k = 0; k < ch.at.length; k += 2) if (ch.at[k + 1]) runs.push([ch.at[k], ch.at[k + 1]]);
+  }
+  for (const [first, many] of runs.sort((x, y) => x[0] - y[0])) {
+    if (out.length && out[out.length - 2] + out[out.length - 1] === first) out[out.length - 1] += many;
+    else out.push(first, many);
+  }
+  return out;
+}
+/** A bone and all that hang on it. */
+const under = (names: readonly string[], parents: readonly number[], name: string): number[] => names.flatMap((_, b) => { for (let up = b; up >= 0; up = parents[up]) if (names[up] === name) return [b]; return []; });
 /** The names of the shapes a thing has, and its arrays. */
 type Shaped = (id: string, a: GameArrays) => [GameArrays, readonly string[]];
-function levelOf(d: GameData, lod: number, shaped: Shaped = (_, a) => [a, []]): Level {
-  const pieces = d.opaque.position.length ? [tight(d.opaque, 'body', FACE_SHAPES)] : [];
-  if (d.face) pieces.push(tight(d.face, 'face', FACE_SHAPES));
-  if (d.glass) pieces.push(tight(d.glass, 'glass', FACE_SHAPES));
+function levelOf(d: GameData, lod: number, shaped: Shaped = (_, a) => [a, []], caped = false): Level {
+  const piece = (a: GameArrays, kind: Piece['kind']): Piece => ({ ...tight(a, kind, FACE_SHAPES), crown: crownOf(a, caped) });
+  const pieces = d.opaque.position.length ? [piece(d.opaque, 'body')] : [];
+  if (d.face) pieces.push(piece(d.face, 'face'));
+  if (d.glass) pieces.push(piece(d.glass, 'glass'));
   return {
     level: lod, triangles: d.stats.triangles + (d.stats.things ?? 0), pieces, things: (d.things ?? []).map((t) => { const [a, names] = shaped(t.id, t.arrays); return { id: t.id, piece: tight(a, 'thing', names) }; }),
     atlas: d.atlas, side: d.side, blocks: d.sharp, made: d.made ?? undefined, glow: d.glow ?? undefined, small: d.small, relief: d.relief, stuff: d.stuff, faceted: !!d.faceted, white: d.white, skin: d.faceted ? 1 : d.skin,
@@ -170,7 +193,7 @@ const clipsOf = ({ clips = [], bothWays = [], worked = [] }: Making): ClipWish[]
 
 /** Everything of a figure in one call, from its configuration as JSON (`{}` is anybody). The same configuration gives the same figure wherever it is asked for, to the last bit. It takes seconds: call it on a thread of its own; as many are made at once as there are threads. */
 export function make(config: string, how: Making = {}): Person {
-  const asked = optionsOf(how);
+  const asked = slotted(how);
   return personOf(Flexoid.gameData(JSON.parse(config) as FlexoidConfig, asked, undefined, how.things === false ? [] : 'all', clipsOf(how)), asked);
 }
 /** Makes somebody who is changed again and again: each time the very person `make` gives, but what is as it was is not made again. */
@@ -178,7 +201,7 @@ export class Maker {
   private readonly asked: GameOptions[];
   private readonly who: GameMaker;
   constructor(how: Making = {}) {
-    this.asked = optionsOf(how), this.who = Flexoid.maker(this.asked, undefined, how.things === false ? [] : 'all', clipsOf(how));
+    this.asked = slotted(how), this.who = Flexoid.maker(this.asked, undefined, how.things === false ? [] : 'all', clipsOf(how));
   }
   /** `levels`: some of those it was given alone, in the order they are wanted; all of them, unless given. */
   make(config: string, levels: number[] = []): Person {
@@ -188,6 +211,8 @@ export class Maker {
 }
 /** All of a person out of their game build. `asked`: what each of its levels was made with. */
 function personOf(data: GameData, asked: GameOptions[]): Person {
+  delete data.source!.game.channels;
+  const worn = data.source!.config.parts?.hat, caped = CAPED.includes((typeof worn === 'string' ? worn : worn?.id) ?? '');
   const all = [data, ...(data.further ?? [])], whole = data.source!.config;
   // (measured on the first level, which is the finest)
   const shown = Flexoid.fromGameData(data);
@@ -195,7 +220,7 @@ function personOf(data: GameData, asked: GameOptions[]): Person {
   shown.object.traverse((o: Object3D) => { const m = o as SkinnedMesh; if (m.isSkinnedMesh) reach = Math.max(reach, reachOf(m, shown.bones.Hips)); });
   const hand = handSize(shown.rig), body = shown.rig.K / 0.9632, joints = BONE_NAMES.flatMap((b) => shown.rig.joints[b].toArray().map((x) => x * shown.rig.K));
   shown.dispose();
-  return { config: JSON.stringify(whole), height: (whole.body?.height ?? 1.75), reach, hand, body, surface: surfaceKind(resolveStyle(whole.style).surface), joints, tone: data.tone, wound: 1, levels: all.map((d, i) => levelOf(d, asked[i].lod!)), kept: packGame(light(data)) };
+  return { config: JSON.stringify(whole), height: (whole.body?.height ?? 1.75), reach, hand, body, surface: surfaceKind(resolveStyle(whole.style).surface), joints, head: under(BONE_NAMES, BONE_DEFS.map(([, up]) => (up ? BONE_NAMES.indexOf(up) : -1)), 'Head'), tone: data.tone, wound: 1, levels: all.map((d, i) => levelOf(d, asked[i].lod!, undefined, caped)), kept: packGame(light(data)) };
 }
 
 /** What is to be drawn of some wounds and bandages at one level: meshes like those of the level, on the same bones, with its picture. */
@@ -1171,7 +1196,7 @@ export function makeAnimal(config: string, how: Making = {}): Person {
   if (how.atlas !== undefined && how.atlas < 256) throw new Error(`the picture of an animal is 256 pixels a side at the least, not ${how.atlas}`);
   const { levels, animal } = animalLevels(c, optionsOf(how).map((o) => o.lod!), how.atlas ?? 0), data = animalData(animal, how.clips, c);
   return {
-    config: JSON.stringify(data.config), height: data.height, reach: data.reach, hand: 1, body: 1, surface: surfaceKind(coatStyle(data.config.style).surface), joints: data.at,
+    config: JSON.stringify(data.config), height: data.height, reach: data.reach, hand: 1, body: 1, surface: surfaceKind(coatStyle(data.config.style).surface), joints: data.at, head: under(data.names, data.parents, 'Head'),
     places: animalPlaces(animal, data.body.shapes).map(({ on, reach, ...p }) => ({ ...p, bones: on, reach })), wound: woundSize(data.body.shapes),
     levels: levels.map((l) => ({
       level: l.lod, triangles: l.triangles, pieces: [tight(l.opaque, 'body', []), ...(l.glass ? [tight(l.glass, 'glass', [])] : [])], things: [],

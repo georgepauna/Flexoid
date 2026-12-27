@@ -40,6 +40,8 @@ export interface Piece {
   atlasMin: [number, number];
   atlasStep: [number, number];
   index: Uint32Array;
+  /** The vertices of what a head has on, wherever it hangs down to: runs, the first and how many. */
+  crown?: number[];
   /** For a face, and for a prop that is bent. */
   shapes?: Shapes;
 }

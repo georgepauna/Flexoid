@@ -20,6 +20,7 @@
 // Points are metres from where the middle one of them has got to.
 // `--who animal/sheep/ram` is an animal, by its kind and, if it matters, its breed: it takes `--clip`, or what `--does Eat,Walk` has for it, each
 // of the animals the next, and `--watch`; `animal/deer/stripped` has been skinned; `--apart 1.6` has all of them stand so many metres from one another.
+// `--headless` draws them without their heads, and `--eyes 60` is what the middle one of them sees, looking so many degrees down.
 // `--story Walk:0.6,flinch/90:0.5,Walk:0.4` is a strip: the first of `--who` over and over, each a tenth of a second (`--every`) further on in that,
 // `--cells` of them side by side and moved as far as the clip goes. `Clip:seconds:pace` plays it at another pace, `flinch/90` has an animal struck from
 // there and go on, `is/badly` be that badly off. It says how far any bone gets in one sixtieth of a second in each part of it, and as each comes in.
@@ -202,6 +203,8 @@ int main(int argc, char** argv) {
   double go = -1;
   Land land;
   std::vector<double> aim, watch;
+  bool headless = false;
+  float eyes = -90;
   std::vector<std::pair<std::string, V3>> reach;
   const auto numbers = [](const std::string& s) { std::vector<double> o; for (const auto& x : parts(s)) o.push_back(std::atof(x.c_str())); return o; };
   std::vector<double> levels;
@@ -215,6 +218,7 @@ int main(int argc, char** argv) {
     if (k == "--plain") { plain = true; continue; }
     if (k == "--direct") { direct = true; continue; }
     if (k == "--held") { wear.props = true; continue; }
+    if (k == "--headless") { headless = true; continue; }
     i++;
     if (k == "--quality") quality = v;
     else if (k == "--size") std::sscanf(v, "%ux%u", &W, &H);
@@ -237,6 +241,7 @@ int main(int argc, char** argv) {
     else if (k == "--eaten") scorch.how[2] = (float)std::atof(v), wear.holes = wears = true;
     else if (k == "--sheer") scorch.how[3] = (float)std::atof(v), wear.through = wears = true;
     else if (k == "--ring") scorch.line[3] = (float)std::atof(v), wear.line = wears = true;
+    else if (k == "--eyes") eyes = (float)std::atof(v);
     else if (k == "--turn") turn = (float)std::atof(v);
     else if (k == "--card") which = (uint32_t)std::atoi(v);
     else if (k == "--look") std::sscanf(v, "%f,%f,%f", &to.x, &to.y, &to.z), looks = true;
@@ -647,12 +652,19 @@ int main(int argc, char** argv) {
     const size_t middle = std::min<size_t>((size_t)(across - 1) / 2, all.size() - 1);
     const V3 came = placed(all[middle].at) - V3{((float)middle - (across - 1) / 2.0f) * apart, 0, 0};
     if (go >= 0 || uneven) eye = eye + came, at = at + came;
+    if (eyes > -90) {
+      const auto e = all[middle].pose().eye;
+      const float down = eyes * 3.14159265f / 180, x = (float)e[0], z = (float)e[2];
+      eye = placed(all[middle].at) + V3{x * std::cos(turn) + z * std::sin(turn), (float)e[1], z * std::cos(turn) - x * std::sin(turn)};
+      at = eye + V3{std::sin(turn) * std::cos(down), -std::sin(down), std::cos(turn) * std::cos(down)} * 0.7f;
+    }
     if (level >= 0) {
       const float metre[4] = {520, 230, 95, 45}, now = H / 2.0f / std::tan(fov * 3.14159265f / 360) / length(eye - at);
       q.closer = metre[level] / now, stage.quality(q);
     }
     Hour a0 = HOURS[0], b0 = HOURS[1];
     for (size_t i = 1; i < std::size(HOURS); i++) if (HOURS[i].at > hour || i + 1 == std::size(HOURS)) { a0 = HOURS[i - 1], b0 = HOURS[i]; break; }
+    if (headless) for (const Stands& x : all) people.headless(x.one, true);
     const float t = (hour - a0.at) / (b0.at - a0.at), sky = a0.sky + (b0.sky - a0.sky) * t;
     const V3 top = mix(css(a0.top), css(b0.top), t), low = mix(css(a0.low), css(b0.low), t), under = mix(css(a0.ground), css(b0.ground), t);
     Frame f;

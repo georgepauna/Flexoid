@@ -51,6 +51,9 @@ struct PieceOn {
   /** Where each of its shapes begins among the offsets, by its number; and the stretch all of them take. */
   std::vector<uint32_t> at, turn, tint;
   uint32_t shapes = 0, shapesMany = 0;
+  /** For who is seen without a head (`View::headless`), once there was such a one: the triangles that are left, of the same corners. */
+  bool cut = false;
+  uint32_t rest = 0, rests = 0;
 };
 struct ThingOn { std::string id; PieceOn piece; };
 struct LevelOn {
@@ -92,6 +95,8 @@ struct PatchesOn {
     enum { none, asked, cut, there } state = none;
     std::vector<Piece> pieces;
     std::vector<PieceOn> on;
+    /** Of each, what is left without the head: kept here until somebody is seen so. */
+    std::vector<std::vector<uint32_t>> rest;
     uint64_t bytes = 0;
   };
   std::vector<At> levels;
@@ -103,7 +108,7 @@ struct OneOn {
   uint32_t kind = 0;
   M4 where;
   float size = 1, open = 1, pixels = 0;
-  bool shown = true, posed = false;
+  bool shown = true, posed = false, headless = false;
   int level = 3;
   uint32_t number = 0;
   Pose pose;
@@ -135,13 +140,30 @@ struct OneOn {
 /** How a mesh is drawn: as it is; with what somebody wears, by the smaller shader or the whole one; what has holes, after how near it is, holes and all; one who is seen through, first how near they are and then over all else; a line round it. */
 enum class As { plain, few, worn, eaten, depth, through, line, glass, wornGlass };
 /** Several instances of one mesh, in one draw. */
-struct Call { const LevelOn* level; const PieceOn* piece; uint32_t first, many; int paint; As as = As::plain; uint32_t room = 0; };
+struct Call { const LevelOn* level; const PieceOn* piece; uint32_t first, many; int paint; As as = As::plain; uint32_t room = 0; bool headless = false; };
 /** Blocks of what is worn are told as uniforms, which a card reads far quicker than a storage buffer: so many bytes of them at once, which every card allows. */
 constexpr uint32_t ROOM = 16384;
 /** How a figure is drawn; its props are as it is only where that is said. */
 As asOf(const OneOn& o) { return o.block.empty() ? As::plain : o.wear.through ? As::through : o.wear.holes ? As::eaten : o.wear.few ? As::few : As::worn; }
 bool solidly(As as) { return as == As::few || as == As::worn || as == As::eaten; }
 As propsOf(const OneOn& o, bool alone) { return alone || o.wear.props ? asOf(o) : As::plain; }
+
+/** The triangles of a mesh that are left without the head: none has a corner that hangs on it more than on all else, or is of what it has on (`Piece::crown`). */
+std::vector<uint32_t> restOf(const Piece& p, const std::vector<double>& head) {
+  bool of[256] = {};
+  for (const double b : head) if (b >= 0 && b < 256) of[(size_t)b] = true;
+  std::vector<uint8_t> gone(p.at.size() / 8);
+  for (size_t v = 0; v < gone.size(); v++) {
+    const uint16_t* at = &p.at[v * 8];
+    int much = 0;
+    for (int k = 0; k < 4; k++) if (of[at[4 + k / 2] >> k % 2 * 8 & 255]) much += at[6 + k / 2] >> k % 2 * 8 & 255;
+    gone[v] = much > 127;
+  }
+  for (size_t k = 0; k + 1 < p.crown.size(); k += 2) std::fill_n(gone.begin() + p.crown[k], p.crown[k + 1], (uint8_t)1);
+  std::vector<uint32_t> o;
+  for (size_t t = 0; t + 2 < p.index.size(); t += 3) if (!gone[p.index[t]] && !gone[p.index[t + 1]] && !gone[p.index[t + 2]]) o.insert(o.end(), &p.index[t], &p.index[t] + 3);
+  return o;
+}
 
 /** Things by a number that is never given twice. */
 template <class T> struct Many {
@@ -161,7 +183,8 @@ struct View::Inside {
   Many<OneOn> ones;
   Many<PatchesOn> patches;
   /** Wounds take some milliseconds to be cut, which no frame has to spare: it is done beside, for one after another. */
-  struct Cutting { std::future<std::vector<Piece>> done; uint32_t of = 0; size_t level = 0; } cutting;
+  struct Cut { std::vector<Piece> pieces; std::vector<std::vector<uint32_t>> rest; };
+  struct Cutting { std::future<Cut> done; uint32_t of = 0; size_t level = 0; } cutting;
   /** Whether some may have lost the last who had them. */
   bool healed = false;
   Drawing told;
@@ -429,6 +452,7 @@ struct View::Inside {
   }
   void give(PieceOn& p) {
     corners.give(p.first, p.corners), (p.wide ? longs : shorts).give(p.index, p.indices), shapes.give(p.shapes, p.shapesMany);
+    (p.wide ? longs : shorts).give(p.rest, p.rests);
   }
   void drop(PatchesOn& p) {
     for (PatchesOn::At& l : p.levels) for (PieceOn& x : l.on) give(x);
@@ -459,15 +483,43 @@ struct View::Inside {
   }
 
   // ---- onto the card
+  uint32_t send(VkCommandBuffer cmd, const std::vector<uint32_t>& index, bool wide) {
+    const uint32_t n = (uint32_t)index.size(), at = (wide ? longs : shorts).take(cmd, n);
+    if (wide) return longs.put(cmd, at, index.data(), n), at;
+    const std::vector<uint16_t> s(index.begin(), index.end());
+    return shorts.put(cmd, at, s.data(), n), at;
+  }
+  /** What is left of a mesh without the head. */
+  void rest(VkCommandBuffer cmd, PieceOn& o, const std::vector<uint32_t>& left) {
+    o.cut = true, o.rests = (uint32_t)left.size();
+    if (o.rests) o.rest = send(cmd, left, o.wide);
+  }
+  /** Has what is drawn of who is seen without a head be there, once for each level they are seen at. Whether anything was sent. */
+  bool behead(VkCommandBuffer cmd, const std::vector<OneOn*>& seen) {
+    bool sent = false;
+    for (OneOn* o : seen) {
+      if (!o->headless) continue;
+      KindOn& k = *kinds.find(o->kind);
+      if (const LevelOn* there = thereOf(k, fit(k, o->level))) {
+        LevelOn& l = k.levels[size_t(there - k.levels.data())];
+        size_t solid = 0, glass = 0;
+        for (const Piece& p : k.person->levels[size_t(there - k.levels.data())].pieces) {
+          if (p.index.empty()) continue;
+          PieceOn& x = p.kind == "glass" ? l.glass[glass++] : l.solid[solid++];
+          if (!x.cut) rest(cmd, x, restOf(p, k.person->head)), l.meshBytes += x.rests * (x.wide ? 4 : 2), sent = true;
+        }
+      }
+      if (o->laid) for (PatchesOn* p : {patches.find(o->patches), patches.find(o->was)}) if (p) for (PatchesOn::At& l : p->levels) if (&l == o->laid) {
+        for (size_t i = 0; i < l.on.size(); i++) if (!l.on[i].cut) rest(cmd, l.on[i], l.rest[i]), l.bytes += l.on[i].rests * (l.on[i].wide ? 4 : 2), sent = true;
+      }
+    }
+    return sent;
+  }
   PieceOn send(VkCommandBuffer cmd, const Piece& p) {
     PieceOn o;
     o.corners = (uint32_t)p.vertices, o.indices = (uint32_t)p.index.size(), o.wide = o.corners > 65536;
     o.first = corners.take(cmd, o.corners), corners.put(cmd, o.first, p.at.data(), o.corners, 0), corners.put(cmd, o.first, p.look.data(), o.corners, 1);
-    if (o.wide) o.index = longs.take(cmd, o.indices), longs.put(cmd, o.index, p.index.data(), o.indices);
-    else {
-      const std::vector<uint16_t> s(p.index.begin(), p.index.end());
-      o.index = shorts.take(cmd, o.indices), shorts.put(cmd, o.index, s.data(), o.indices);
-    }
+    o.index = send(cmd, p.index, o.wide);
     for (int i = 0; i < 3; i++) o.box[i] = (float)p.min[i];
     o.box[3] = (float)p.step;
     for (int i = 0; i < 2; i++) o.laid[i] = (float)p.atlasMin[i], o.laid[2 + i] = (float)p.atlasStep[i];
@@ -596,8 +648,8 @@ struct View::Inside {
     if (patches.all.empty() && !cutting.done.valid()) return false;
     bool sent = false;
     if (cutting.done.valid() && cutting.done.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-      std::vector<Piece> pieces = cutting.done.get();
-      if (PatchesOn* p = patches.find(cutting.of)) p->levels[cutting.level].pieces = std::move(pieces), p->levels[cutting.level].state = PatchesOn::At::cut;
+      Cut made = cutting.done.get();
+      if (PatchesOn* p = patches.find(cutting.of)) p->levels[cutting.level].pieces = std::move(made.pieces), p->levels[cutting.level].rest = std::move(made.rest), p->levels[cutting.level].state = PatchesOn::At::cut;
     }
     if (healed) {
       healed = false;
@@ -616,7 +668,10 @@ struct View::Inside {
         l.state = PatchesOn::At::asked, cutting.of = which, cutting.level = n;
         cutting.done = std::async(std::launch::async, [who = k.person, level = k.person->levels[n].level, all = p.all] {
           Answer<Patched> a = patched(*who, level, all);
-          return a ? std::move(a->pieces) : std::vector<Piece>();
+          Cut c;
+          if (a) c.pieces = std::move(a->pieces);
+          for (const Piece& p : c.pieces) c.rest.push_back(restOf(p, who->head));
+          return c;
         });
       }
       if (l.state == PatchesOn::At::cut) {
@@ -725,13 +780,13 @@ struct View::Inside {
   /** In which of the rooms its block lies, for as many as go into one. */
   static uint32_t roomOf(const OneOn& o) { return o.worn == NONE ? 0 : o.worn / (ROOM / (uint32_t)o.block.size()); }
   /** Everything of some figures of one kind at one level, all drawn alike and their blocks in one room: a call for each mesh, however many wear it. */
-  void lay(std::vector<Call>& to, std::vector<Call>* glass, const KindOn& k, const LevelOn& l, const std::vector<OneOn*>& all, bool looks, As as) {
+  void lay(std::vector<Call>& to, std::vector<Call>* glass, const KindOn& k, const LevelOn& l, const std::vector<OneOn*>& all, bool looks, As as, bool headless = false) {
     // (from a start of its own, so far on that none of its numbers comes round to the first: then a coat over a shirt has the higher everywhere)
     const auto start = [&](const OneOn& o) { return o.number % (l.numbers < 128 ? 129 - l.numbers : 1); };
     const auto face = [&](const OneOn& o) { return looks ? &o.pose.face : nullptr; };
     for (OneOn* o : all) o->free = start(*o) + l.numbers + (o->patches ? 1 : 0);
-    const auto call = [&](std::vector<Call>& into, const PieceOn& p, uint32_t first, As as) { if (oneTold.size() > first) into.push_back({&l, &p, first, (uint32_t)oneTold.size() - first, k.paint, as, roomOf(*all[0])}); };
-    for (const PieceOn& p : l.solid) { const uint32_t f = (uint32_t)oneTold.size(); for (const OneOn* o : all) tell(*o, p, o->bones, o->times, start(*o), face(*o), false); call(to, p, f, as); }
+    const auto call = [&](std::vector<Call>& into, const PieceOn& p, uint32_t first, As as, bool headless = false) { if (oneTold.size() > first) into.push_back({&l, &p, first, (uint32_t)oneTold.size() - first, k.paint, as, roomOf(*all[0]), headless}); };
+    for (const PieceOn& p : l.solid) { const uint32_t f = (uint32_t)oneTold.size(); for (const OneOn* o : all) tell(*o, p, o->bones, o->times, start(*o), face(*o), false); call(to, p, f, as, headless); }
     // (wounds and bandages have the picture of the level they were cut out of, and throw no shadow of their own)
     if (looks) for (size_t i = 0; i < all.size(); i++) {
       const PatchesOn::At* const mine = all[i]->laid;
@@ -739,7 +794,7 @@ struct View::Inside {
       for (const PieceOn& p : mine->on) {
         const uint32_t f = (uint32_t)oneTold.size();
         for (const OneOn* o : all) if (o->laid == mine) tell(*o, p, o->bones, o->times, start(*o), face(*o), false);
-        to.push_back({all[i]->laidOf, &p, f, (uint32_t)oneTold.size() - f, k.paint, as, roomOf(*all[0])});
+        to.push_back({all[i]->laidOf, &p, f, (uint32_t)oneTold.size() - f, k.paint, as, roomOf(*all[0]), headless});
       }
     }
     for (const ThingOn& t : l.things) {
@@ -747,7 +802,7 @@ struct View::Inside {
       for (const OneOn* o : all) if (o->posed) for (size_t i = 0; i < o->pose.things.size(); i++) if (o->pose.things[i].shown && o->pose.things[i].id == t.id) tell(*o, t.piece, o->thingBones + (uint32_t)i * 3, o->thingTimes == NONE ? NONE : o->thingTimes + (uint32_t)i, start(*o), nullptr, turned(o->pose.things[i].at.data()));
       call(to, t.piece, f, as);
     }
-    if (glass) for (const OneOn* o : all) for (const PieceOn& p : l.glass) { const uint32_t f = (uint32_t)oneTold.size(); tell(*o, p, o->bones, o->times, start(*o), face(*o), false); call(*glass, p, f, as == As::plain ? As::glass : As::wornGlass); }
+    if (glass) for (const OneOn* o : all) for (const PieceOn& p : l.glass) { const uint32_t f = (uint32_t)oneTold.size(); tell(*o, p, o->bones, o->times, start(*o), face(*o), false); call(*glass, p, f, as == As::plain ? As::glass : As::wornGlass, headless); }
   }
   /** The props that some have, each at the level that `which` says: a call for each mesh, however many have it. They take the light as whoever has them does. */
   template <class Which> void layProps(std::vector<Call>& to, const std::vector<OneOn*>& who, const Which& which, bool shade) {
@@ -851,7 +906,8 @@ struct View::Inside {
       if (sent && sent + n > options.sent) { w.kind->levels[w.level].state = LevelOn::away, told.coming++; continue; }
       sent += n, send(cmd, *w.kind, w.level), w.kind->levels[w.level].used = stage.frames();
     }
-    if (lay(cmd, seen) || sent) gpu.barrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_VERTEX_INPUT_BIT | VK_PIPELINE_STAGE_VERTEX_SHADER_BIT, VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT | VK_ACCESS_INDEX_READ_BIT | VK_ACCESS_SHADER_READ_BIT);
+    const bool laid = lay(cmd, seen), cut = behead(cmd, seen);
+    if (laid || cut || sent) gpu.barrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_VERTEX_INPUT_BIT | VK_PIPELINE_STAGE_VERTEX_SHADER_BIT, VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT | VK_ACCESS_INDEX_READ_BIT | VK_ACCESS_SHADER_READ_BIT);
 
     for (auto& [n, k] : kinds.all) if (k.next) k.ready = readyOf(n, k, seen);
 
@@ -874,11 +930,11 @@ struct View::Inside {
     for (OneOn* o : apartSeen) o->lamps = lampsOf(*o), o->free = o->number % 128;
     for (const Group& g : grouped(seen, [&](OneOn& o, KindOn& k) { return thereOf(k, fit(k, o.level)); })) {
       // (a line is a draw more of each mesh, and is for those who have one)
-      std::map<std::tuple<As, bool, uint32_t>, std::vector<OneOn*>> alike;
+      std::map<std::tuple<As, bool, uint32_t, bool>, std::vector<OneOn*>> alike;
       std::vector<OneOn*> through;
-      for (OneOn* o : g.all) { const As a = asOf(*o); if (a == As::through) through.push_back(o); else alike[{a, a != As::plain && o->wear.line, roomOf(*o)}].push_back(o); }
-      for (const auto& [how, all] : alike) { std::vector<Call> mine; lay(mine, &panes, *g.kind, *g.level, all, true, std::get<0>(how)); laySolid(calls, mine, std::get<1>(how)); }
-      for (OneOn* o : through) { std::vector<Call> mine; lay(mine, &panes, *g.kind, *g.level, {o}, true, As::through), layThrough(panes, *o, std::move(mine)); }
+      for (OneOn* o : g.all) { const As a = asOf(*o); if (a == As::through) through.push_back(o); else alike[{a, a != As::plain && o->wear.line, roomOf(*o), o->headless}].push_back(o); }
+      for (const auto& [how, all] : alike) { std::vector<Call> mine; lay(mine, &panes, *g.kind, *g.level, all, true, std::get<0>(how), std::get<3>(how)); laySolid(calls, mine, std::get<1>(how)); }
+      for (OneOn* o : through) { std::vector<Call> mine; lay(mine, &panes, *g.kind, *g.level, {o}, true, As::through, o->headless), layThrough(panes, *o, std::move(mine)); }
       told.seen += (uint32_t)g.all.size(), told.at[std::clamp(g.level->level, 0, 3)] += (uint32_t)g.all.size();
     }
     const auto near_ = [&](const OneOn& o, const KindOn& k) { return fit(k, o.level); };
@@ -970,13 +1026,15 @@ struct View::Inside {
     int wide = -1;
     uint32_t room = NONE;
     for (const Call& c : of) {
+      const uint32_t index = c.headless ? c.piece->rest : c.piece->index, indices = c.headless ? c.piece->rests : c.piece->indices;
+      if (!indices) continue;
       const VkPipeline p = pictures ? pipeOf(c) : c.as == As::plain ? shadePipe : cutPipe;
       if (p != bound) vk.CmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, bound = p);
       if (c.as != As::plain && c.as != As::glass && c.room != room) { const uint32_t at = (room = c.room) * ROOM; vk.CmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pictures ? layout : shadeLayout, 3, 1, &wornSets[stage.slot()], 1, &at); }
       if (pictures && c.level->set != set) vk.CmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 2, 1, &(set = c.level->set), 0, nullptr);
       if ((int)c.piece->wide != wide) wide = c.piece->wide, vk.CmdBindIndexBuffer(cmd, wide ? longs.buffer() : shorts.buffer(), 0, wide ? VK_INDEX_TYPE_UINT32 : VK_INDEX_TYPE_UINT16);
-      vk.CmdDrawIndexed(cmd, c.piece->indices, c.many, c.piece->index, (int32_t)c.piece->first, c.first);
-      draws++, triangles += c.piece->indices / 3 * c.many;
+      vk.CmdDrawIndexed(cmd, indices, c.many, index, (int32_t)c.piece->first, c.first);
+      draws++, triangles += indices / 3 * c.many;
     }
   }
   void sets(VkCommandBuffer cmd, VkPipelineLayout l) {
@@ -1021,6 +1079,7 @@ void View::move(One n, const M4& where) { if (OneOn* o = in->ones.find(n)) o->wh
 void View::remove(One n) { in->ones.all.erase(n), in->healed = true; }
 void View::show(One n, bool shown) { if (OneOn* o = in->ones.find(n)) o->shown = shown; }
 void View::pose(One n, const Pose& p) { if (OneOn* o = in->ones.find(n)) o->pose = p, o->hips = v3(p.hips), o->posed = !p.bones.empty() || in->kinds.find(o->kind)->props, in->sort(*o); }
+void View::headless(One n, bool on) { if (OneOn* o = in->ones.find(n)) o->headless = on; }
 void View::open(One n, float much) { if (OneOn* o = in->ones.find(n)) o->open = much; }
 void View::wear(One n, const void* block, const Wear& how, const std::vector<float>& when) {
   OneOn* o = in->ones.find(n);
