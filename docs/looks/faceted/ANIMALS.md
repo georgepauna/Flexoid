@@ -4,8 +4,7 @@ Asked for as a page and not as code (REQUEST.md, item 8). **Nothing of this is i
 
 ![Twelve animals, each as it is and cut: dog, horse, lion, dragon; sheep, parrot, owl, goldfish; tiger, zebra, leopard, giraffe](results/21-animals-a-trial.jpg)
 
-**Since this was written** (2026-12-27, the word of the session that watches this branch): animals for a game are well under way elsewhere, in both languages, and come into `main` with its next landings: a fight set for four legs, a pack hunter in four sizes, a large one on four legs, a wolf. So step 1 below is to be read again against what is in `main` then, and not to be planned anew from here.
-What stays this look's own is the rest, and above all **the pattern made for it** (fewer, bigger marks with the cut along their edges) and **feathers and tufts, fewer and broader**.
+**Since this was written**, a game does get animals: the first point below is met. `makeAnimal` makes one with its levels in both languages, `flexoid.h` and the Vulkan renderer have them (`docs/NATIVE.md`), and a fight set for four legs and a pack to fight come next. What stays this look's own is the rest, and above all **the pattern made for it** (fewer, bigger marks with the cut along their edges) and **feathers and tufts, fewer and broader**.
 
 ## In short
 
