@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry } from 'three';
 import { chance, hyp } from '../core/math';
 
 /**
- * A mesh with corners enough to be cut from. `cut` leaves corners that were there and makes none, so cloth drawn in two
+ * A mesh with corners enough to be cut from. `Cutter` leaves corners that were there and makes none, so cloth drawn in two
  * columns would stay two columns broad: here every edge longer than `most` is parted, not quite in its middle, until none
  * is. `most` may be said by corner; of an edge the less of its two counts. `from` says of each new corner which one before it it was made after, for whatever is known by corner; `ends` which two it lies between, and `share` how far from the first of them.
  */

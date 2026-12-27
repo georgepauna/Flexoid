@@ -3,7 +3,7 @@ import { hyp } from '../core/math';
 import { type GamePiece, hang, mittens } from '../game/bake';
 import { armPieces, closeArms } from '../game/arms';
 import type { GameArrays, GameChannel, GameData, GameOptions } from '../game/data';
-import { type FacetFace, type Facets, facets } from './index';
+import { Cuttings, type FacetFace, type Facets } from './index';
 import { greyed, LEAST } from './light';
 import { shaped, told } from './paint';
 
@@ -20,26 +20,45 @@ const STEPS = [[], [1.3], [1.3, 1.6], [1.3, 1.6, 1.7]];
 type Out = { pos: number[]; nor: number[]; uv: number[]; col: number[]; si: number[]; sw: number[]; idx: number[]; moved: number[][]; turned: number[][]; tinted: number[][]; owned: boolean[] };
 const empty = (shapes: number): Out => ({ pos: [], nor: [], uv: [], col: [], si: [], sw: [], idx: [], moved: Array.from({ length: shapes }, () => []), turned: Array.from({ length: shapes }, () => []), tinted: Array.from({ length: shapes }, () => []), owned: [] });
 
-/** The whole bake, as `bakeGameData` makes one for the other looks. `who`: the face, null for things alone. */
-export function bakeFacets(pieces: GamePiece[], K: number, who: FacetFace | null, opts: Required<GameOptions>, joints?: ArrayLike<number>): GameData {
-  if (opts.only === 'arms' && joints) {
-    const d = bakeFacets(armPieces(pieces, joints), K, who, { ...opts, only: 'all', face: false }, joints);
-    return closeArms({ ...d, opaque: parted(d.opaque), glass: d.glass && parted(d.glass) }, joints);
-  }
-  /** So many triangles at the most: they are made bigger until they are so few. */
-  const within = (most: number, of: (steps: number[]) => Facets[]): Facets[] => {
-    let steps = STEPS[opts.lod], got = of(steps);
-    for (let k = 0; k < 5 && most > 0; k++) {
-      const n = got.reduce((s, f) => s + f.tri.length / 3, 0);
-      if (n <= most) break;
-      got = of((steps = [...steps, Math.max(1.1, 1.05 * Math.sqrt(n / most))]));
-    }
-    return got;
-  };
-  const own = pieces.filter((p) => !p.thing || p.home), alone = new Map<string, GamePiece[]>();
-  for (const p of pieces) if (p.thing && !p.home) alone.set(p.thing, [...(alone.get(p.thing) ?? []), p]);
-  const figure = own.length ? within(opts.triangles, (steps) => facets(own, K, who, { steps, smallest: opts.smallest })) : [];
+/** So many triangles at the most: they are made bigger until they are so few. (A thing keeps its shape longer: nobody looks at a cup from as far as at a crowd.) */
+function within(of: Cuttings, most: number, lod: number, smallest: number, thing = false): Facets[] {
+  let steps = STEPS[lod];
+  const cut = () => (thing ? of.cut(steps.slice(0, -1)) : of.cut(steps, smallest));
+  let n = cut();
+  for (let k = 0; k < 5 && most > 0 && n > most; k++) (steps = [...steps, Math.max(1.1, 1.05 * Math.sqrt(n / most))]), (n = cut());
+  return of.done();
+}
 
+/** One of them. `who`: the face, null for things alone. */
+export const bakeFacets = (pieces: GamePiece[], K: number, who: FacetFace | null, opts: Required<GameOptions>, joints?: ArrayLike<number>): GameData => new FacetBuilds(pieces, K, who, joints).at(opts);
+/** What a figure is made of, kept so that every level of it is cut out of the same pieces, drawn once: they are not to change for as long as it is asked. */
+export class FacetBuilds {
+  /** The figure, and by its name each thing that stands alone: what they are cut out of, once they have been. */
+  private figure: Cuttings | null;
+  private alone = new Map<string, Cuttings>();
+  private arms: FacetBuilds | null = null;
+  /** How many triangles the figure was drawn in. */
+  private from: number;
+  constructor(private pieces: GamePiece[], private K: number, private who: FacetFace | null, private joints?: ArrayLike<number>) {
+    const own = pieces.filter((p) => !p.thing || p.home), things = new Map<string, GamePiece[]>();
+    for (const p of pieces) if (p.thing && !p.home) things.set(p.thing, [...(things.get(p.thing) ?? []), p]);
+    this.figure = own.length ? new Cuttings(own, K, who) : null;
+    for (const [id, of] of things) this.alone.set(id, new Cuttings(of, K, null, true));
+    this.from = own.reduce((n, p) => n + (p.geometry.index?.count ?? 0) / 3, 0);
+  }
+  /** The whole bake, as `bakeGameData` makes one for the other looks. */
+  at(opts: Required<GameOptions>): GameData {
+    const { K, joints } = this;
+    if (opts.only === 'arms' && joints) {
+      const d = (this.arms ??= new FacetBuilds(armPieces(this.pieces, joints), K, this.who, joints)).at({ ...opts, only: 'all', face: false });
+      return closeArms({ ...d, opaque: parted(d.opaque), glass: d.glass && parted(d.glass) }, joints);
+    }
+    return laid(this.figure ? within(this.figure, opts.triangles, opts.lod, opts.smallest) : [], [...this.alone].map(([id, of]) => [id, within(of, opts.thing, opts.lod, 0, true)]), K, opts, joints, this.from);
+  }
+}
+
+/** What was cut, as a game has it: the figure, and the things that stand alone. */
+function laid(figure: Facets[], alone: [string, Facets[]][], K: number, opts: Required<GameOptions>, joints: ArrayLike<number> | undefined, from: number): GameData {
   // shapes laid over the pieces go with their corners: a face's where they are asked for, and what bends a thing always
   const moves = ({ piece: p, geometry }: Facets): BufferAttribute[] => (opts.face || p.thing ? ((geometry.morphAttributes.position as BufferAttribute[] | undefined) ?? []) : []);
   const names = [...new Set(figure.flatMap((f) => moves(f).map((m) => m.name)))], close = opts.lod <= 1 && opts.face;
@@ -115,13 +134,12 @@ export function bakeFacets(pieces: GamePiece[], K: number, who: FacetFace | null
     const clear = f.piece.material.transparent, moving = !clear && moves(f).length > 0;
     lay(clear ? glass : moving ? face : body, f, moving ? names : [], false, clear, moving && close);
   }
-  // (what stands alone keeps its shape longer: nobody looks at a cup from as far as at a crowd)
-  const things = [...alone].map(([id, of]) => {
-    const parts = within(opts.thing, (steps) => facets(of, K, null, { steps: steps.slice(0, -1), thing: true })), shapes = [...new Set(parts.flatMap((f) => moves(f).map((m) => m.name)))], o = empty(shapes.length);
+  const things = alone.map(([id, parts]) => {
+    const shapes = [...new Set(parts.flatMap((f) => moves(f).map((m) => m.name)))], o = empty(shapes.length);
     for (const f of parts) lay(o, f, shapes, true, false, true);
     return { id, arrays: arrays(o, shapes, false) };
   }).filter((t) => t.arrays.index.length);
-  const count = (o: Out) => o.idx.length / 3, sides = (list: GamePiece[]) => list.reduce((n, p) => n + (p.geometry.index?.count ?? 0) / 3, 0);
+  const count = (o: Out) => o.idx.length / 3;
   return {
     K,
     faceted: true,
@@ -136,7 +154,7 @@ export function bakeFacets(pieces: GamePiece[], K: number, who: FacetFace | null
     made: null,
     glow: null,
     small: 0,
-    stats: { triangles: count(body) + count(glass) + count(face), from: sides(own), hidden: 0, worst: 0, tile: 0, ...(things.length ? { things: things.reduce((n, t) => n + t.arrays.index.length / 3, 0) } : {}) },
+    stats: { triangles: count(body) + count(glass) + count(face), from, hidden: 0, worst: 0, tile: 0, ...(things.length ? { things: things.reduce((n, t) => n + t.arrays.index.length / 3, 0) } : {}) },
   };
 }
 

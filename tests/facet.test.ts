@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { exportGLB, Flexoid, type FlexoidConfig, type GameArrays, type GameData, type GameOptions, makeProp, packGame, PRESETS, PROP_IDS, propPackData, randomConfig, STYLES, unpackGame } from '../src';
 import { chance } from '../src/core/math';
-import { cut } from '../src/facet/cut';
+import { Cutter } from '../src/facet/cut';
 import { facetLit, greyed, ungreyed } from '../src/facet/light';
 import { CELL, EDGE, HIGH, netPicture, WIDE } from '../src/facet/net';
 import { MUCH, PAINT_FRAGMENT, PAINT_VERTEX, shaped, told } from '../src/facet/paint';
@@ -53,15 +53,19 @@ describe('the faceted look', () => {
     for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * M + j, b = i * M + ((j + 1) % M); idx.push(a, b, a + M, b, b + M, a + M); }
     const nv = pos.length / 3, pin = new Uint8Array(nv), nor = pos.map((x) => x / r), was = [...idx];
     pin[20 * M + 7] = 1;
-    const of = (size: number, steps: number[] = []) => cut({ pos, idx, nor, size: new Float32Array(nv).fill(size), give: new Float32Array(nv).fill(0.01), pin, region: new Uint8Array(idx.length / 3), seen: new Uint8Array(nv).fill(1), steps });
+    const cutter = () => new Cutter({ pos, idx, nor, region: new Uint8Array(idx.length / 3) }), one = cutter();
+    const of = (size: number, steps: number[] = [], by = one) => by.to({ size: new Float32Array(nv).fill(size), give: new Float32Array(nv).fill(0.01), pin, seen: new Uint8Array(nv).fill(1), steps });
     const got = of(0.07), far = of(0.07, [1.6]), V = (v: number) => new Vector3().fromArray(pos, v * 3), list = (f: typeof got) => Array.from({ length: f.tri.length / 3 }, (_, t) => [V(f.tri[t * 3]), V(f.tri[t * 3 + 1]), V(f.tri[t * 3 + 2])]);
     expect(idx).toEqual(was);
     expect(usual(list(got))).toBeGreaterThan(0.06), expect(usual(list(got))).toBeLessThan(0.12);
     for (const [a, b, c] of list(got)) expect(new Triangle(a, b, c).getNormal(new Vector3()).dot(a.clone().add(b).add(c).normalize())).toBeGreaterThan(0.3);
-    expect(got.tri).toContain(got.same[20 * M + 7]);
+    expect(got.tri).toContain(one.same[20 * M + 7]);
     // further off it is the same cut, carried on: fewer, and of the corners that were there
     expect(far.tri.length).toBeLessThan(0.65 * got.tri.length);
     expect(far.tri.every((v) => got.tri.includes(v))).toBe(true);
+    // what goes on from what was cut before is what is cut from the whole, whatever was asked for in between
+    of(0.05), of(0.07, [1.6, 1.3]);
+    for (const steps of [[1.6], [], [1.6, 1.2], [1.3, 1.6]]) expect(of(0.07, steps).tri).toEqual(of(0.07, steps, cutter()).tri);
     expect(chance(0.1, 0.2, 0.3, 4)).toBe(chance(0.1, 0.2, 0.3, 4));
     greyed(...ungreyed(0.4, 0.2, 0.1)).forEach((x, q) => expect(x).toBeCloseTo([0.4, 0.2, 0.1][q], 9));
   });
@@ -98,7 +102,7 @@ describe('the faceted look', () => {
       pos.push(u > 0 ? u : 0, w, u > 0 ? 0 : u), nor.push(...(i > fold ? [0, 0, 1] : i < fold ? [-1, 0, 0] : [-Math.SQRT1_2, 0, Math.SQRT1_2]));
     }
     for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const a = i * (N + 1) + j; idx.push(a, a + N + 1, a + 1, a + 1, a + N + 1, a + N + 2); }
-    const nv = pos.length / 3, of = (even: boolean) => cut({ pos, idx, nor, size: new Float32Array(nv).fill(0.06), give: new Float32Array(nv).fill(0.004), pin: new Uint8Array(nv), region: new Uint8Array(idx.length / 3), seen: new Uint8Array(nv).fill(1), even: even ? new Uint8Array(nv).fill(1) : null });
+    const nv = pos.length / 3, of = (even: boolean) => new Cutter({ pos, idx, nor, region: new Uint8Array(idx.length / 3), even: even ? new Uint8Array(nv).fill(1) : null }).to({ size: new Float32Array(nv).fill(0.06), give: new Float32Array(nv).fill(0.004), pin: new Uint8Array(nv), seen: new Uint8Array(nv).fill(1) });
     const thin = (f: ReturnType<typeof of>) => { let all = 0, slim = 0; for (let t = 0; t < f.tri.length; t += 3) { const [a, b, c] = [0, 1, 2].map((k) => new Vector3().fromArray(f.pos, f.tri[t + k] * 3)), l = [a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)].sort((x, y) => x - y), s = new Triangle(a, b, c).getArea(); all += s; if (l[2] > 2 * l[0]) slim += s; } return slim / all; };
     const as = of(false), even = of(true);
     expect(as.pos).toBe(pos), expect(even.pos).not.toBe(pos);

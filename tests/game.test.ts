@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Box3, type BufferAttribute, DataTexture, Euler, Mesh, MeshStandardMaterial, Object3D, Ray, Raycaster, SkinnedMesh, Triangle, Vector3 } from 'three';
 import '../src/node';
 import { spread, SWINGS, swings, swung } from '../src/game/bake';
-import { CoverMesh, Field, findCovered, settle } from '../src/game/hidden';
+import { CoverMesh, type CoverResult, Covers, Field, findCovered, settle } from '../src/game/hidden';
 import { Lie, thin, ThinMesh } from '../src/game/simplify';
 import { BONE_NAMES, BuildWorker, CARRY_NAMES, CarryId, CONDITIONS, exportGLB, EYE_SHAPES, FACE_SHAPES, HEAD_SHAPES, Flexoid, FlexoidConfig, gameBuffers, gameMeshes, gameSettings, INK_ID, localWorker, makeProp, packGame, packProps, PRESETS, PropPack, PropId, propHand, propPackData, clipProps, randomConfig, rng, SCANNER, SlotId, SLOTS, tintGame, unpackGame, unpackProps } from '../src';
 import { propPieces } from '../src/props';
@@ -607,6 +607,21 @@ describe('game build', () => {
     expect(hidden(quad(2, 0.04, -0.05, 0.15, 1), 0.06), 'a cover that goes where the seat goes').toEqual([1, 1]);
     expect(hidden(quad(2, 0.04, -0.05, 0.15, 2), 0.06), 'one that swings on another bone').toEqual([0, 0]);
     expect(hidden(quad(2, 0.07, -0.05, 0.15, 1), 0.06), 'and one too far off for either').toEqual([0, 0]);
+  });
+
+  it('finds with others left out what it would find if it began with them', () => {
+    // three sheets of patches over each other, each patch a piece, some of them loose
+    const N = 12, sheet = (id: number, z: number, size: number, loose: boolean): CoverMesh => {
+      const at = Array.from({ length: (N + 1) ** 2 }, (_, v) => [v % (N + 1), Math.floor(v / (N + 1))]), patch = ([x, y]: number[]) => Math.floor(x / size) + Math.floor(y / size) * 20;
+      return {
+        pos: Float32Array.from(at.flatMap(([x, y]) => [x * 0.02, y * 0.02, z + 0.004 * Math.sin(x * y)])), nor: Float32Array.from(at.flatMap(() => [0, 0, 1])),
+        idx: at.flatMap(([x, y], v) => (x < N && y < N ? [v, v + 1, v + N + 2, v, v + N + 2, v + N + 1] : [])), piece: Int32Array.from(at, (p) => id + patch(p)), solid: true, loose: Uint8Array.from(at, ([x]) => (loose && x > 8 ? 1 : 0)),
+      };
+    };
+    const meshes = [sheet(1, 0, 13, false), sheet(100, 0.006, 5, false), sheet(500, 0.013, 3, true)], field = new Field(meshes, 0.0225), again = new Covers(field, meshes, 0.03, [0.01, 0.035], 0.06);
+    const what = ({ over, ...rest }: CoverResult) => ({ ...rest, over: [...over].filter(([, n]) => n).sort((a, b) => a[0] - b[0]) });
+    for (const skip of [[], [101], [101, 522, 541], [500, 521], [1], []]) expect(what(again.without(new Set(skip))), skip.join()).toEqual(what(findCovered(field, meshes, 0.03, [0.01, 0.035], new Set(skip), 0.06)));
+    expect(again.result.hidden[0]).toContain(1);
   });
 
   it('knows which surfaces lie on each other as layers', () => {
