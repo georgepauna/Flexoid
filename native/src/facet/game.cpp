@@ -35,6 +35,11 @@ FacetBuilds::FacetBuilds(List<GamePiece> given, double K, const FacetFace* who, 
   for (const auto& [id, of] : things) alone[id] = std::make_unique<Cuttings>(of, K, nullptr, true);
 }
 FacetBuilds::~FacetBuilds() = default;
+void FacetBuilds::paint(const FacetFace* face) {
+  arms = nullptr;
+  who = face ? Opt<FacetFace>(*face) : std::nullopt;
+  if (face && figure) figure->paint(*face);
+}
 
 GameData FacetBuilds::at(const GameSettings& opts) {
   if (opts.only == "arms" && !joints.empty()) {

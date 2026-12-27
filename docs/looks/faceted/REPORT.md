@@ -1,11 +1,65 @@
 # The faceted look: where it stands
 
 On `main` since 2026-12-26, as an option: `style: 'faceted'`, and `Making::style` for things. Without it everything is as it was. It was made on the
-branch `look/faceted`, which this report was written on; its commits and times are those of the branch.
+branch `look/faceted`, which is ahead of `main` (next section); the commits and times in this report are those of the branch.
 
 What was asked for is in `REQUEST.md`; what the look needs from files the libraries share is in `SHARED.md`. "Seen" means a
 picture was drawn and looked at, and names the renderer: **three.js** is WebGL in Chromium, **Vulkan** is the C++ renderer
 (`native/vulkan`), both in software (llvmpipe), as there is no graphics card here. "Written" means only that.
+
+## Where this stands
+
+*2026-12-27. The work is closed here as a milestone. Whoever takes it up needs this repository and nothing else: this section first, then `REQUEST.md` for what is wanted, `SHARED.md` for what a game does to get the look, and the rest of this report for why things are as they are.*
+
+`main` (9f6ed60) has the look up to 8fea443. This branch has more, in this order: **68b133a** (long hair, dark cloth), **feb0eec** (report only), **685fa81** (plated hands), **df9925d** and **78a5404** (reports), **17e49af** (the merge with `main`), and what comes with this section: **a maker**, which makes a person who is changed without making again what is as it was. All of it is checked. Nothing half done lies on the branch, and there is no other branch with more.
+
+### Done, and seen drawn or timed
+
+- **The look itself**, for people and for things in their hands, in three.js and in C++ on Vulkan: the four people of the references in six sheets beside the paintings, by day, by firelight and at night, at all four levels, in motion, in a crowd. What was seen of each part, and with which renderer, is in the table under "What is done, and what has been seen".
+- **Hair** from behind, all 40 cuts, the long ones mended; **dark cloth** with no black triangle in it; **plated hands** (68b133a and 685fa81, both in Vulkan as well).
+- **The time to build a person**, down from 3 to 9 times today's: on a handheld levels 1 to 3 together take as long as today's look for the woman and 1.4 times for the Knight, a level alone still 1.9 and 2.6 times ("On a handheld"). The aim was 1.3.
+
+### Done, and not seen or not timed
+
+- **The maker** (below: "A person who is changed"). There is nothing to see, for its files are the very ones of a person made anew. It was timed here and not on a handheld. **It is not in `flexoid.h` yet**, so no game can call it; `make` uses it inside and is quicker with it by itself.
+- **What drawing this look costs on a graphics card or a handheld**: this session has seen no number. All its times to draw are of a processor, in software.
+- **Hurt and bandaged people** (`patch`, from `main`): the man of sheet 04 badly hurt was drawn in Vulkan at level 1 beside himself in today's look, and his cuts lie in the same places and sit on the cloth. Bandages, burns, blood and the other levels were not looked at in this look.
+- **In Vulkan not seen**: ragged and torn clothes in this look, the arms alone, most parts (they were seen in three.js), a fire with a cold light against it.
+- **Not looked at in either**: most of the 552 things (made, none empty), most clips and expressions, a GLB opened in another program.
+
+### Asked for and not begun
+
+From the last order, which is for every look and not for this one alone:
+
+1. **The quick change at a mirror.** Its foundation is there, the maker. Not there: the calls in `flexoid.h`, colours within a frame, hair and face under 100 ms, the change without a gap in `View` and `Figure`, and the program that goes through ten skins and sixteen cuts. What I found out for it, with a way to do it and where I doubt the 100 ms, is under "A person who is changed".
+2. **Wear on a living figure** (the state of one piece or of all, a part's colour, one part for another). It is the same mechanism, and the maker does it already for the files. Not there: the calls and the demonstration (a torn shirt of mail, worn plate legs).
+3. **`ROOM` 0.87 in place of 0.78, with its sheet** (day, firelight, light skin, the blue `#5a7387`). It was tried once in a throw-away build: by day the skirt comes to the middle tone of today's look (under "The middle tone"), and blue skin stays blue (hue 210, saturation 0.18, light 91 of 255; with 0.78 it is 208, 0.18, 85; in today's look 200, 0.14, 106). **Not looked at: firelight**, where 0.78 was set to agree with the painting. It changes every file of the look, so it should come in one step with chance by the name of a piece ("Two questions", (a)).
+4. **Each level handed over when it is ready.** Not begun. The proposal is under "Level 1 alone", (a); the levels are made one after the other already, level 1 first.
+5. **Neck and nape.** Not touched, by order: they wait until the mends of the bald head, the staff in a robe and the plaits, which are made elsewhere, are in `main`.
+
+Older, and open: animals (`ANIMALS.md`; of them this look's own are patterns of fewer, bigger marks, and feathers and tufts that are fewer and broader), and what is under "Known weak spots".
+
+### Traps
+
+- **Two languages, one file.** Every rule is in `src/` and in `native/src/`, function for function, and must give the same bytes: the order of a sum and the place where a number is rounded to a float both count. After each change `npm run native -- facets`, before a push `parts people chance door` as well.
+- **The files are the promise.** Today's looks must not change by a byte, and this one only on purpose. `scripts/dev/fingerprints.ts` run on `main` and on the branch with the same Node says so within some minutes. Take the sums of `main` *before* a change, and again after each merge.
+- **A triangle speaks at its first corner**: colour, normal and paint are read there, for the whole of it. Whatever turns an index list round, sorts corners or welds them breaks it without an error, and only a picture shows it.
+- **Chance goes by the number of a piece.** One piece more or less, a hairband say, and all pieces behind it are cut and toned otherwise. That is no fault, but it looks like one in a comparison.
+- **Near the budget everything jumps.** The Knight has 9,514 triangles at level 1 where 8,000 are wanted; some triangles more on a glove cut his whole figure by a step more. Look at him after any change to the cut.
+- **What a part reads of the outfit it must read through `Ctx`.** The maker keeps a piece for as long as nothing that was read has changed. A part that asked past `Ctx.reads` would be shown as it was before the change. `native/test/chain.cpp` finds that, by chance.
+- **The style is named in two places**, for people and for things (`SHARED.md`). A misspelt one is drawn in ink without a word, and `view --style` is passed over when the file names a style.
+- **`view` picks the level by distance**: `--levels 2 --level 2` shows level 2, `--levels 0,1,2,3 --level 2` perhaps not. It knows no `--help`, and writes a picture of that name.
+- **Tried and wrong, not to be tried again:** folds in the mesh (they become stripes); a triangle turned by chance twice as far (camouflage by firelight); chance in the tone stronger than the fold; the flat side's normal alone.
+- **`native/vulkan/flex`, `native/js` and `native/src/kept.h` are shared** with other libraries and are not changed here. What the look wants of them goes into `SHARED.md`; so far that is nothing.
+- **The dev server serves old code now and then.** If a sheet does not show a change, start it anew before looking for the fault.
+
+### What cost time
+
+- **Checking, more than building.** On four cores the whole suite takes half an hour, the comparison of the languages (all areas but `deep`) twenty minutes and the fingerprints seven, and each step needs all three. Long runs belong in the background with a log; when the machine was restarted they were gone.
+- **Agreeing with paintings.** Nine rounds of notes, most of them with the six sheets drawn anew. Folds were built twice (in the mesh, then in the tones), the triangles of cloth got their size three times. Measuring a sheet against its painting (`scripts/dev/paint-measure.py`) should have come first; before it, both sides argued by eye.
+- **Writing it all twice**, and finding the one sum in another order when a line differs. It went quicker once C++ was written first and timed there, and TypeScript followed when the step was settled.
+- **Times that go up and down by a tenth and more** on a shared machine. What helped: both builds in turn, one at a time, the middle or the best of five, and counts (allocations, rays, corners weighed), which do not go up and down.
+- **Faults that were not where they seemed**: dark marks on a robe, "black triangles" on a hand that were the glove under the plates. Colouring the suspect bright green showed it in one picture.
 
 ## In short
 
@@ -15,7 +69,7 @@ picture was drawn and looked at, and names the renderer: **three.js** is WebGL i
   from one small picture that the code draws once for all.
 - Cloth that hangs falls in folds, in the tones of even triangles: skirts, the tails of coats, wide sleeves, capes. A sash is wound and knotted. A blade is ground in a few long flat sides, each of one tone.
 - It costs less to draw than today's look: forty people take 220 ms a frame where today's take 328, on this machine's
-  processor. What it costs on a graphics card or a handheld nobody has measured.
+  processor. What it costs to draw on a graphics card or a handheld this session has seen no number of. To make a person takes as long as in today's look to 1.4 times that, levels 1 to 3 together, on a handheld.
 - All 932 parts come out in it. Animals do not yet.
 - The looks that exist have not changed (see "Today's looks").
 
@@ -178,7 +232,7 @@ have not changed; the first person of a program is so much sooner there. Seen dr
 
 It is given back when the figure is made. Where that is too much, make four at once and not eight: with four cores it takes no longer. No one thing holds it (of the 130 MB a Knight has in use at the end, 45 are there once he is drawn and his broad triangles are divided, 20 are what the cut is made ready with, 20 what covers what, and the rest the stages of the cut and the levels that are done), and nothing has been done about it yet.
 
-### Two questions, answered by counts; nothing of this is built
+### Two questions, answered by counts; only the maker of it is built since ("A person who is changed")
 
 **(a) A player changes something of their own person at a mirror. What could be kept, and how long would it take then?** Counted with a throw-away build that says of every piece what it is drawn, covered, sized and cut from, and how long each takes: what goes in the same comes out the same. Shares of a whole `make` of levels 1 to 3 (the woman 765 ms, the Knight 1,403);
 "without helmet" is the same Knight bare-headed.
@@ -256,6 +310,64 @@ What it takes away: level 1 is no longer cut out of level 0, so a game that uses
 ### The version in TypeScript
 
 It has the same steps now (8fea443: `Cuttings`, `Cutter`, `Wanted.steps`, `Covers`, `FacetBuilds`) and gives the same bytes. In Node, levels 1 to 3 together, in ms, once each on a busy machine: the Knight 41,300 and now about 9,000, the Samurai 23,300 and about 5,600, the Survivor 26,700 and about 7,800, the Fairy 29,100 and about 7,900, the Goth 10,800 and about 5,300, a person by chance 3,000 to 11,100 and 2,400 to 4,800.
+
+## A person who is changed
+
+Asked for: a player goes through faces, cuts of hair, beards and colours and sees each on a person who fills the screen. **What is there is the foundation, in both languages, for every look: a maker.** `Flexoid.maker(game, faceResolution, out, clips)` in TypeScript, `Flexoid::Maker` in C++ (`native/src/Flexoid.h`). It makes one build after another of somebody who is changed in between, each byte for byte the one `gameData` makes of the same configuration, and does not make again what is as it was. `docs/ARCHITECTURE.md` says what it keeps ("What is kept from one build to the next").
+
+**That it is the same** was tried by chance: 415 times somebody in one of the five looks was changed (colours, skin, hair, beard, how the face looks, its form, the build, how worn it all is or one piece, a piece's colour, another piece, the left hand, another look, all another person, or back to an earlier one), at levels 0 to 3, and compared with one made anew: none differs. `native/test/chain.cpp` is that program. In `npm run native -- facets` and in `tests/maker.test.ts` stands a short chain for each language.
+
+**What it brings by itself**: today's looks keep what covers what, and what was drawn, from one level to the next, as this look did already. Levels 1 to 3 together, here, one at a time, the middle one of several runs (another hour than the table below, so its numbers are a little higher): a person with long hair in ink 588 ms where it was 847, the Knight in ink 624 where it was 1,000; in this look 697 for 755, and 1,373 for 1,409. A level alone is as quick as it was (351 and 339 ms at level 1, 650 and 641 at level 0). Allocations of the first: 161 MB for 299.
+
+**What a change costs through it now** (`Flexoid::Maker` in C++, here, everything a thing can be out as an object of its own, packed; the middle one of five, in ms). A dash is no change: the Knight's hair is under his helmet, and the skin of the person with long hair had that colour before.
+
+| | Anew | Nothing changed | A garment's colour | Skin | Hair's colour | Eyes | Cut of hair | Beard | Brows and lines | Jaw and nose | One piece torn |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Level 1: long hair, in ink | 286 | 18 | 18 | – | 114 | 116 | 214 | 241 | 258 | 293 | 373 |
+| the Knight, in ink | 339 | 19 | 18 | 163 | 152 | 154 | – | 299 | 308 | 346 | 315 |
+| light cloth, this look | 515 | 63 | 64 | 65 | 66 | 67 | 367 | 389 | 468 | 524 | 627 |
+| the Knight, this look | 984 | 192 | 193 | 190 | 189 | 192 | – | 864 | 934 | 1,000 | 855 |
+| Levels 1 to 3: long hair, in ink | 549 | 30 | 29 | – | 286 | 292 | 453 | 503 | 506 | 532 | 633 |
+| the Knight, in ink | 572 | 29 | 30 | 400 | 388 | 393 | – | 552 | 559 | 586 | 543 |
+| light cloth, this look | 665 | 177 | 189 | 174 | 179 | 192 | 522 | 551 | 614 | 673 | 785 |
+| the Knight, this look | 1,319 | 451 | 452 | 450 | 470 | 484 | – | 1,214 | 1,278 | 1,312 | 1,197 |
+| Level 0: long hair, in ink | 445 | 122 | 121 | – | 144 | 142 | 310 | 371 | 405 | 460 | 559 |
+
+So at level 1 **a garment's colour is there in 18 ms in today's look, and any colour in 65 to 190 in this one**, before anything of the quick way below is built. Another cut of hair takes three quarters of a person made anew, a face nearly all of one: far from the 100 ms.
+
+### How the quick change could go on
+
+Nothing of this is built. Where a time stands it is reckoned from the parts below, not measured.
+
+What a level costs, for the person with long hair in ink, in ms:
+
+| | Level 1 | Level 0 |
+|---|---|---|
+| The body drawn | 29 to 33 | 46 |
+| The garments drawn | 24 | 40 |
+| Shade where things touch | 12 | 14 |
+| The face's shapes | 18 to 20 | |
+| The face painted | 31 to 33 | 180 |
+| The grid and what covers what | 71 to 81 | 146 |
+| Thinned | 50 to 59 | 17 |
+| Layers lifted clear | 37 | (in the thinning) |
+| The atlas, the weld | 9, 6 | 50, 37 |
+| Before and after the thinning, and the rest | 37 | |
+| Packed (`packGame`) | 2.5 | 25 |
+
+In this look, level 1 of a person in light cloth (602 in all): the body 99, garments 88, what covers what 97 and its grid 22, the cut about 120, layers 37, the face painted 19, its shapes 18, shade 12.
+
+1. **The colour of a garment, of nails, of hair on the head** goes only into the colours of its own corners (`GameChannel` says which). Kept: the arrays of the level, and each corner's shade before the colour was laid on it. Then it is a run of numbers written anew, well under 1 ms, and exact. (A thing that glows has its colour in the picture at level 0.)
+2. **Skin, brows, lips, eyes** are painted, and in today's looks the picture has a say in how the head is thinned. So: at once the picture in the new colour on the head as it is, which nobody can tell from the exact one, and the exact one after it. The painter (`FacePainter::rowsOf` in `native/src/body/head.cpp`) is nearly linear in the colours: with the shares of skin, brow and lip kept for each pixel a new picture is a sum. Exact is then the thinning of the head alone, if each mesh keeps its order of lines to go and the orders are merged (`thin` has one heap for all meshes, but apart from layers under hats and hoods none asks for another's): some 70 ms at level 1.
+   In this look the picture has no say in the cut. If `Cuttings::done` is parted into places (kept) and tones, a colour is exact in some 30 ms.
+3. **Hair, beard, face**: the body and the clothes stay as they were drawn. What covers what has to be asked again only within some 6 cm of the pieces that went and came, on both sides, since what lay under the old hair comes out again. With that, and the kept orders of the thinning, **I reckon 100 to 140 ms at level 1 and 180 at level 0, exact.** So the 100 ms are in doubt on one thread. What would hold them: the neighbours of the one that is shown made ahead (the next and the last on the D-pad), or a person that is there soon and is not yet the exact one.
+   In this look add the cut of what changed, and the cut of all, if the person is over the budget or a piece's number moves: that is what chance by the name of a piece is needed for.
+4. **The calls**: in `flexoid.h` a `Maker` with `make(configuration)`, exact, and one that gives what can be had soon; `reach`, the hands and the clips of a person whose body stays are taken over, `kept` is packed anew, for it has the configuration in it.
+   `View::change(Kind, Person)`: whoever stands in that kind is drawn as before until the levels in use are on the card, with their wounds cut anew for them (`PatchesOn`), and only then the kind is exchanged. Today a kind is given once by `add` and never changed; `KindOn::person` is shared with whoever cuts wounds meanwhile, so the old one has to live until that is done. What is sent in a frame is held by `ViewOptions::sent` already; a colour alone could send only the runs that differ.
+   `Figure::change(kept)`: the same moment of the same clip, with the face and what is held.
+5. **Each level when it is ready** fits into the same calls: a level is handed over as `make` finishes it, and `View` takes a kind that has only some of its levels.
+
+Wounds and bandages (`Person::places`, `Person::joints`, `View::patch`) are laid on a level that is made, by its corners: another colour can leave them, other hair or another face has them cut anew.
 
 ## Long hair from behind, and black triangles on dark cloth (asked for on 8fea443)
 
@@ -594,7 +706,9 @@ In 02 to 09 the reference is on the left and the library on the right. 02 to 07 
 | Files (GLB) | done, the same from both languages | three.js: two people out of a file, walking. No file was opened in another program |
 | First-person arms | done, the same from both languages | three.js: the Knight's and the man's. Not in Vulkan |
 | The page (`/preview.html`) | offers the look with the other styles | three.js: one person, drawn there without an error. The page's own check finds no faults on any of its five screens |
-| C++ twin | done; its meshes, files and packs are the same as Node's | by comparison: 116 lines of `facets`, 3,161 of `door` |
+| C++ twin | done; its meshes, files and packs are the same as Node's | by comparison: 118 lines of `facets`, 5,976 of `door` |
+| Wounds (`patch`) | done, in `main` | Vulkan: a man badly hurt, at level 1. Bandages, burns and blood not |
+| A person who is changed (`maker`) | done, the same from both languages; not offered in `flexoid.h` | nothing to see: the files are those of a person made anew |
 | The paint inside a triangle, the nets on cloth and leather | done; the one picture it is read from is drawn by the code, the same to the last byte in both languages | three.js, Vulkan |
 | Folds in the tones; blades | done | three.js: the six sheets, three capes, seven kinds of blade. Vulkan: robes, a coat, a skirt under an apron, the greatsword |
 | The robe's sash, wound and knotted | done | three.js: standing, sitting, running, ragged and torn, on a big and a small body. Vulkan: standing by day and by a lamp, and a run from behind |
@@ -682,12 +796,14 @@ The machine was a tenth slower that day's evening than when b6529a9 was measured
 
 The woman at level 1 takes 0.7 MB for her meshes and next to nothing for pictures of her own, where today's takes 0.6 MB and 5.3 MB; the one picture all are painted from is 0.7 MB.
 
-A processor that draws in software is not a graphics card: these numbers say which way it goes, not how far. **Nobody has
-measured it on a graphics card or on a handheld.**
+A processor that draws in software is not a graphics card: these numbers say which way it goes, not how far. **What was measured of
+it on a graphics card or a handheld has not come to this page.**
 
 At `medium` today's look does not get level 0 however near somebody is, for the size of its picture; this one does.
 
 ## Today's looks
+
+**With the maker, on top of `main` at 9f6ed60** (2026-12-27): props, animals, people, people by chance and parts give the same as that `main`, run with the same Node, 2,107 lines and none differs. C++ and Node are the same in every area of `npm run native` but `deep`, which was not run. The type checker is clean. The whole suite passes (70 files, 1,192 tests).
 
 **On 685fa81** (long hair, dark cloth, plated hands): props, animals, people, people by chance and parts give the same as `main` at d1c2733, run with the same Node, 2,107 lines and none differs. C++ and Node are the same in every area of `npm run native` but `deep`, which was not run: all others on 68b133a, and `facets`, `parts`, `chance`, `people` again on 685fa81. The whole suite passes (65 files, 1,171 tests) and the type checker is clean.
 
@@ -716,6 +832,6 @@ stripes, spots and nets are smaller than a triangle and have to be made coarser,
 
 ## Open
 
-- The time to build a person (above).
+- The lists under "Asked for and not begun", at the top.
 - Animals: what has to be decided first is at the end of `ANIMALS.md`.
 - The name `faceted` is this library's now; the other three libraries need the same one.

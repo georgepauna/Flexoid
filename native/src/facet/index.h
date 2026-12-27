@@ -49,6 +49,8 @@ class Cuttings {
    * Small things worn that read smaller than `smallest` are left out (`GameOptions.smallest`).
    */
   int cut(const Doubles& steps = {}, double smallest = 0);
+  /** The face in other colours, from the next cut on. */
+  void paint(const FacetFace& who);
   /** What was cut last, each layer clear of the next, every triangle in its tone. */
   List<Facets> done();
 

@@ -31,7 +31,7 @@ import { Figure, StartOptions } from './figure';
 import { tossAt, tossed, TossWay, workParts } from './works';
 import { Cuttings, type FacetFace, facetGeometry } from './facet';
 import { FacetBuilds } from './facet/game';
-import { bakeGameData, GamePiece } from './game/bake';
+import { Bakes, GamePiece } from './game/bake';
 import { faceSquare, fits, GameData, GameOptions, gameSettings, levelsOf } from './game/data';
 import { shadowSort } from './game/lend';
 import { atOnce, complain, later, Later, nextTurn, soon } from './host';
@@ -147,6 +147,28 @@ export interface ClipProp {
  */
 let wanted: 'levels' | 'kept' | null = null;
 
+/** What a slot, or the body, was built from last, and what came of it. */
+interface Built {
+  def: PartDef | null;
+  sig: string;
+  reads: [string, unknown][];
+  covers: Cover[];
+  keys: string[];
+  skirts: Ctx['hung'];
+  carry: KeptData[];
+  eyes: [number, number];
+  cloth: Trunk | null;
+  /** For a game build: its pieces, and the shade each was painted with, before anything was laid over it. */
+  pieces: GamePiece[];
+  shades: (Float32Array | null)[];
+}
+
+/** Makes the game builds of somebody who is changed in between (`Flexoid.maker`). */
+export interface GameMaker {
+  make(config: FlexoidConfig): GameData;
+  dispose(): void;
+}
+
 /**
  * A customisable, rigged, animated humanoid.
  *
@@ -196,7 +218,13 @@ export class Flexoid extends Figure<ClipName> {
   /** What each work clip is done at, where the character was told (`workAt`). */
   private work: Partial<Record<ClipName, Workplace>> = {};
   /** What each slot, and the body, was last built from: its meshes are kept for as long as none of it changes. */
-  private built = new Map<string, { def: PartDef | null; sig: string; reads: [string, unknown][]; covers: Cover[]; keys: string[]; skirts: Ctx['hung']; carry: KeptData[]; eyes: [number, number]; cloth: Trunk | null }>();
+  private built = new Map<string, Built>();
+  /** Parts that keep things, with all of them at home, as they are drawn to learn where those are (`wanted`). */
+  private home = new Map<string, Built>();
+  private forgetDrawn(): void {
+    this.built.clear();
+    this.home.clear();
+  }
   /** The carry points as clips are baked for them, and a number that changes when they do. */
   private kept: Kept[] = [];
   private keptKey = '';
@@ -208,8 +236,13 @@ export class Flexoid extends Figure<ClipName> {
   private base = new WeakMap<BufferGeometry, Float32Array>();
   /** A finished build of the configuration it begins with, to show in place of the first build. */
   private given: GameData | null = null;
-  /** What a faceted figure was drawn as, while `gameData` goes through its levels: each is cut out of the same pieces. */
-  private drawn: { detail: number; face: boolean; apart: boolean; builds: FacetBuilds; carried: KeptData[]; before: [number, number] } | null = null;
+  /** How fine what is in `built` was drawn, where that is for game builds. */
+  private drawnWay = '';
+  /**
+   * What a game build was made of, for the next: another level of the figure, or the figure in other colours. `away`: the things that are out as
+   * objects of their own, by their places: their pieces come after the figure's. `now`: whether it is of the figure as it is now.
+   */
+  private drawn: { face: boolean; faceSize: number; builds: Bakes | FacetBuilds; carried: KeptData[]; away: CarryId[]; before: [number, number]; now: boolean } | null = null;
   private worker: BuildWorker | null = null;
   /** The build a worker is making: its number, and the body it is for. */
   private sent: { id: number; body: BodyParams; rev: number; at: number } | null = null;
@@ -289,23 +322,53 @@ export class Flexoid extends Figure<ClipName> {
    * plays them (`GameData.clips`), or the way round that is said (`{ clip: 'Point', mirror: true }`), so that one made from the build has them without baking. `packGame` takes all of it.
    */
   static gameData(config: FlexoidConfig, game: GameOptions | GameOptions[] | boolean = true, faceResolution?: number, out: CarryId[] | 'all' = [], clips: ClipWish[] = []): GameData {
-    wanted = out === 'all' ? 'kept' : 'levels';
-    try {
-      const f = new Flexoid(config, { game: game || true, faceResolution, out: out === 'all' ? [] : out });
-      // 'all': every thing the outfit keeps as an object of its own, as a game that has them drawn and put away wants them
-      if (out === 'all') {
-        wanted = 'levels';
-        for (const [id, at] of Object.entries(f.carry)) if (at!.thing) f.out.add(id as CarryId);
-        f.rebuild();
-      }
-      const data = f.data!;
-      if (f.ladder.length > 1) data.further = f.ladder.slice(1).map((_, i) => f.setLevel(i + 1).data!);
-      if (clips.length) data.clips = f.clipData(clips);
-      f.dispose();
-      return data;
-    } finally {
-      wanted = null;
-    }
+    const maker = Flexoid.maker(game, faceResolution, out, clips), data = maker.make(config);
+    maker.dispose();
+    return data;
+  }
+
+  /**
+   * Makes one game build after another of somebody who is changed in between, each the very build `gameData` makes of the same
+   * configuration: what is the same in both is not made again. It keeps some megabytes for that, until it is disposed of.
+   * What is given here is given with every build, as `gameData` takes it.
+   */
+  static maker(game: GameOptions | GameOptions[] | boolean = true, faceResolution?: number, out: CarryId[] | 'all' = [], clips: ClipWish[] = []): GameMaker {
+    let last: Flexoid | null = null;
+    return {
+      make(config) {
+        // (one that is refused half way is no beginning for the next)
+        let f = last;
+        last = null;
+        wanted = out === 'all' ? 'kept' : 'levels';
+        try {
+          if (!f) f = new Flexoid(config, { game: game || true, faceResolution, out: out === 'all' ? [] : out });
+          else {
+            if (out === 'all') f.out.clear();
+            f.at = 0;
+            f.faceSize = f.ladder[0].face;
+            f.setConfig(config);
+          }
+          const of = f;
+          // 'all': every thing the outfit keeps as an object of its own, as a game that has them drawn and put away wants them
+          if (out === 'all') {
+            wanted = 'levels';
+            for (const [id, at] of Object.entries(of.carry)) if (at!.thing) of.out.add(id as CarryId);
+            of.rebuild();
+          }
+          const data = of.data!;
+          if (of.ladder.length > 1) data.further = of.ladder.slice(1).map((_, i) => of.setLevel(i + 1).data!);
+          if (clips.length) data.clips = of.clipData(clips);
+          last = of;
+          return data;
+        } finally {
+          wanted = null;
+        }
+      },
+      dispose() {
+        last?.dispose();
+        last = null;
+      },
+    };
   }
 
   /**
@@ -408,11 +471,11 @@ export class Flexoid extends Figure<ClipName> {
     return { ...this.style };
   }
   private restyle(style?: StyleOption): void {
-    const was = this.calm;
+    const was = this.style, { calm } = this;
     this.style = resolveStyle(style);
-    this.calmMoved ||= was !== this.calm;
+    this.calmMoved ||= calm !== this.calm;
     // what was drawn in another style is no use to this one
-    this.built.clear();
+    if (JSON.stringify(was) !== JSON.stringify(this.style)) this.forgetDrawn();
   }
   /** How far its clips are taken from the comic's poses to a person's (`calming`). */
   private calmMoved = false;
@@ -1350,7 +1413,7 @@ export class Flexoid extends Figure<ClipName> {
   private refit(body: BodyParams): boolean {
     if (!this.fit(body)) return false;
     this.rigVersion++;
-    this.built.clear();
+    this.forgetDrawn();
     return true;
   }
 
@@ -1504,8 +1567,18 @@ export class Flexoid extends Figure<ClipName> {
    */
   rebuild(): this {
     this.forget();
-    this.drawn = null;
+    if (this.drawn) this.drawn.now = false;
     return this.build();
+  }
+
+  /** What a kept piece looks like now: its material, or another where its colour, or the face painted on it, is another. */
+  private repaint(p: GamePiece, slot: string): void {
+    const m = p.material.clone(), ch = p.key.slice(p.key.lastIndexOf('_') + 1);
+    m.userData = { ...p.material.userData };
+    if (slot !== 'body') this.tint(m, this.channelColor(getPart(slot as SlotId, this.parts[slot as SlotId]!.id)!, this.parts[slot as SlotId]!, ch));
+    else if (ch === 'head' || ch === 'eye') this.paintFace(m, ch);
+    else this.tint(m, this.bodyColor(ch as keyof typeof BODY_CHANNELS));
+    if (!m.color.equals(p.material.color) || m.map !== p.material.map) p.material = m;
   }
 
   /** Make the build of the level shown, or show the one that was given. */
@@ -1533,7 +1606,7 @@ export class Flexoid extends Figure<ClipName> {
     }
     const newRig = this.refit(this.figure());
     this.takeAid();
-    const K = this.rig.K, set = this.gameOptions, { drawn } = this;
+    const K = this.rig.K, set = this.gameOptions;
     // a game build, with what is asked of a figure beside its meshes
     const whole = (data: GameData, carried: KeptData[], before: [number, number]): void => {
       data.carry = carried;
@@ -1545,15 +1618,21 @@ export class Flexoid extends Figure<ClipName> {
       data.source = { config: this.toJSON(), game: { ...this.game! }, face: this.faceSize, out: [...this.out], skeleton: this.stance.skeleton };
       this.show({ data });
     };
-    if (drawn && set && drawn.detail === set.detail && drawn.face === set.face && drawn.apart === set.thing > 0) {
-      whole(drawn.builds.at(set), drawn.carried, drawn.before);
+    const { c, worn } = this.context();
+    // a game build with a budget for things thins a thing at home by itself: it is drawn apart from its part
+    const apart = (set?.thing ?? 0) > 0;
+    // (a build that is handed over keeps what it drew, for the next level and for the figure with something changed)
+    const keeps = wanted !== null, way = keeps ? `${c.detail} ${c.headDetail ?? ''}${apart ? ' apart' : ''}` : '';
+    if (way !== this.drawnWay) (this.drawnWay = way), (this.drawn = null), this.forgetDrawn();
+    const drawn = this.drawn;
+    if (drawn?.now && drawn.face === set!.face) {
+      if (drawn.faceSize !== this.faceSize) for (const p of drawn.builds.pieces) if (p.key === 'body_head') this.repaint(p, 'body');
+      drawn.faceSize = this.faceSize;
+      whole(drawn.builds.at(set!), drawn.carried, drawn.before);
       this.refreshThings(null);
       this.settle(newRig);
       return this;
     }
-    this.drawn = null;
-
-    const { c, worn } = this.context();
     // (a faceted figure is cut out of every piece together, as a game build is baked)
     const cut = this.faceted, pieces: GamePiece[] | null = this.game || cut ? [] : null;
     const seen = new Set<string>();
@@ -1561,15 +1640,31 @@ export class Flexoid extends Figure<ClipName> {
     c.covered = covers;
     // A part is drawn again only when it changed or something it asked about the outfit did (`Ctx.reads`);
     // the game build is baked from every piece each time
-    const keep = !pieces;
+    const keep = !pieces || keeps;
     if (!keep) this.built.clear();
     const stays = new Set<string>(['body']);
     const carried: KeptData[] = [];
     // what stands before each eye, hair apart: that gives way to what is brought there
     const before: [number, number] = [0, 0];
     const fresh = new Set<SlotId>();
-    // a game build with a budget for things thins a thing at home by itself: it is drawn apart from its part
-    const apart = (set?.thing ?? 0) > 0;
+    // (what was kept is as it was painted: contact shadows and face shapes are laid over it anew)
+    const painted: [BufferGeometry, Float32Array | null][] = [];
+    const take = (kept: { keys: string[]; pieces: GamePiece[]; shades: (Float32Array | null)[] }, slot: string) => {
+      for (const key of kept.keys) {
+        seen.add(key);
+        if (!pieces) this.recolor(key);
+      }
+      kept.pieces.forEach((p, i) => {
+        const mine = { ...p };
+        this.repaint(mine, slot);
+        pieces!.push(mine);
+        painted.push([p.geometry, kept.shades[i]]);
+      });
+    };
+    const keptOf = (from: number) => {
+      const mine = pieces?.slice(from) ?? [];
+      return { pieces: mine.map((p) => ({ ...p })), shades: mine.map((p) => (p.geometry.getAttribute('color')?.array as Float32Array | undefined)?.slice() ?? null) };
+    };
     for (const [slot, def, sel] of worn) {
       if (slot === 'hair' && c.hideHair) continue;
       const level = this.wearLevel(slot, sel);
@@ -1583,17 +1678,14 @@ export class Flexoid extends Figure<ClipName> {
       c.mirrored = !!sel.mirror;
       const limbs = c.stumps.length || LIMB_SLOTS.includes(slot as (typeof LIMB_SLOTS)[number]) ? ` ${JSON.stringify(this.missing)} ${c.mirrored}` : '';
       const sig = `${def.id} ${c.variant ?? ''} ${sel.shape ? JSON.stringify(sel.shape) : ''} ${level} ${c.detail}${limbs}` + (def.keeps ? ` ${c.filled} ${flip} ${Object.keys(def.keeps).filter((id) => c.out.has(id as CarryId))}` : '');
-      const kept = this.built.get(slot);
-      if (kept && kept.def === def && kept.sig === sig && c.same(kept.reads)) {
+      const kept = [this.built.get(slot), this.home.get(slot)].find((b) => b && b.def === def && b.sig === sig && c.same(b.reads));
+      if (kept) {
         covers.push(...kept.covers);
         c.hung.push(...kept.skirts);
         if (slot === 'top') c.cloth = kept.cloth;
         carried.push(...kept.carry);
         for (const i of [0, 1]) before[i] = Math.max(before[i], kept.eyes[i]);
-        for (const key of kept.keys) {
-          seen.add(key);
-          this.recolor(key);
-        }
+        take(kept, slot);
         continue;
       }
       c.reads = new Map();
@@ -1642,6 +1734,7 @@ export class Flexoid extends Figure<ClipName> {
         // skin and hair a part draws (a bare arm in a torn sleeve, a fur-less scalp) stay as they are
         return makeMaterial(`${slot}_${ch}`, this.channelKind(def, ch), this.channelColor(def, sel, ch), { opacity: cd.opacity ?? 1, wear: cd.color.startsWith('@') ? 0 : level, surface: this.style.surface });
       };
+      const from = pieces?.length ?? 0;
       const keys = this.commit(slot, c.b, K, seen, material, level, SLOTS.indexOf(slot) * 13 + 1, pieces, def);
       for (const [id, b] of c.apart ?? []) {
         // the thing's pieces, where the part has them: named for the thing, as they are when it is out
@@ -1656,23 +1749,21 @@ export class Flexoid extends Figure<ClipName> {
       const eyes: [number, number] = slot === 'hair' || slot === 'beard' ? [0, 0] : beforeEyes(c.b, this.rig);
       for (const i of [0, 1]) before[i] = Math.max(before[i], eyes[i]);
       fresh.add(slot);
-      if (keep) this.built.set(slot, { def, sig, reads: [...c.reads], covers: own, keys, skirts: c.hung.slice(hung), carry, eyes, cloth: slot === 'top' ? c.cloth : null });
+      if (keep) (wanted === 'kept' && def.keeps ? this.home : this.built).set(slot, { def, sig, reads: [...c.reads], covers: own, keys, skirts: c.hung.slice(hung), carry, eyes, cloth: slot === 'top' ? c.cloth : null, ...keptOf(from) });
     }
     if (wanted === 'kept') {
       this.setCarry(carried);
       return this;
     }
-    for (const slot of this.built.keys()) if (!stays.has(slot)) this.built.delete(slot);
+    for (const all of [this.built, this.home]) for (const slot of all.keys()) if (!stays.has(slot)) all.delete(slot);
     // the body, less what the clothes cover and what is missing
     covers.push(...stumpCovers(c.stumps));
     const bodySig = JSON.stringify([this.face, covers, c.detail, c.headDetail]);
     const keptBody = this.built.get('body');
     if (keptBody && keptBody.sig === bodySig && c.same(keptBody.reads)) {
-      for (const key of keptBody.keys) {
-        seen.add(key);
-        this.recolor(key);
-      }
+      take(keptBody, 'body');
     } else {
+      const from = pieces?.length ?? 0;
       c.reads = new Map();
       c.b = new MeshBuilder();
       c.begin(null, 0);
@@ -1688,7 +1779,7 @@ export class Flexoid extends Figure<ClipName> {
         }
         return makeMaterial(`body_${ch}`, cd.kind, this.bodyColor(ch as keyof typeof BODY_CHANNELS), { surface: this.style.surface });
       }, 0, 0, pieces);
-      if (keep) this.built.set('body', { def: null, sig: bodySig, reads: [...c.reads], covers: [], keys, skirts: [], carry: [], eyes: [0, 0], cloth: null });
+      if (keep) this.built.set('body', { def: null, sig: bodySig, reads: [...c.reads], covers: [], keys, skirts: [], carry: [], eyes: [0, 0], cloth: null, ...keptOf(from) });
     }
     // from here on the torso's surface is that of what is worn on it
     if (this.rig.bust) this.rig.bust.span = c.wears('top') ? bustSpan(c, 'top') : 0;
@@ -1713,21 +1804,38 @@ export class Flexoid extends Figure<ClipName> {
       this.live?.refresh();
     } else if (pieces) {
       // the same painted pieces as ever, then hidden parts out, thinned, and welded into one mesh
+      const away: KeptData[] = [];
+      for (const k of carried) if (k.thing && this.out.has(k.id) && !away.some((a) => a.id === k.id)) away.push(k);
+      // (where every one of them is what it was, only their colours are others)
+      if (drawn && !fresh.size && drawn.face === set!.face) {
+        const were = drawn.builds.pieces, n = pieces.length;
+        if (were.length >= n && pieces.every((p, i) => were[i].geometry === p.geometry) && drawn.away.length === away.length && away.every((k, i) => drawn.away[i] === k.id)) {
+          were.forEach((p, i) => (i < n ? (p.material = pieces[i].material) : this.repaint(p, p.kept!.slot)));
+          drawn.builds.paint(this.facetFace());
+          Object.assign(drawn, { carried, before, faceSize: this.faceSize, now: true });
+          whole(drawn.builds.at(set!), carried, before);
+          this.refreshThings(fresh);
+          this.settle(newRig);
+          return this;
+        }
+      }
+      this.drawn = null;
+      for (const [g, shade] of painted) {
+        if (shade) (g.getAttribute('color').array as Float32Array).set(shade);
+        g.morphAttributes = {};
+      }
       shadeOcclusion(pieces.map((p) => p.geometry), K);
       // a kept thing that is out is baked beside the figure: its own pieces, in its own frame
-      const away = new Set<CarryId>();
-      for (const k of carried) {
-        if (!k.thing || !this.out.has(k.id) || away.has(k.id)) continue;
-        away.add(k.id);
+      for (const k of away) {
         const at = new Matrix4().compose(new Vector3().fromArray(k.at).multiplyScalar(K), new Quaternion().fromArray(k.q), new Vector3(1, 1, 1)).toArray();
         for (const t of this.thingPieces(k.id, k.slot)) pieces.push({ key: `${k.holds}_${t.channel}`, geometry: t.geometry, material: t.material, sink: t.sink, ink: t.ink, thing: k.id, kept: { slot: k.slot, at } });
       }
       // the face shapes are laid over the pieces, and the bake carries them along
       if (set!.face) this.layFace((prefix) => pieces.filter((p) => p.key.startsWith(prefix)).map((p) => new Mesh(p.geometry, p.material)));
       const joints = BONE_NAMES.flatMap((b) => this.rig.joints[b].toArray().map((x) => x * K));
-      const builds = cut ? new FacetBuilds(pieces, K, this.facetFace(), joints) : null, data = builds?.at(set!) ?? bakeGameData(pieces, K, set!, joints);
-      if (builds && wanted && this.ladder.length > 1) this.drawn = { detail: set!.detail, face: set!.face, apart, builds, carried, before };
-      for (const p of pieces) {
+      const builds = cut ? new FacetBuilds(pieces, K, this.facetFace(), joints) : new Bakes(pieces, K, joints), data = builds.at(set!);
+      if (keeps) this.drawn = { face: set!.face, faceSize: this.faceSize, builds, carried, away: away.map((k) => k.id), before, now: true };
+      else for (const p of pieces) {
         p.geometry.dispose();
         p.material.dispose();
       }

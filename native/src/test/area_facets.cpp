@@ -102,6 +102,16 @@ List<Job> area_facets() {
     c.style = Str("faceted");
     build(to, *gameBuild(c, {.lod = i % 4, .face = i % 3 == 0}, true));
   }));
+  // somebody who is changed, by one maker: colours, hair, a face, how worn a piece is, another piece
+  for (const char* style : {"inked", "faceted"}) out.push_back(job(Str("changed ") + style, [=](Notes& to) {
+    Flexoid::Maker maker({{.lod = 1, .face = true}, {.lod = 3}}, {}, Flexoid::ALL_OUT);
+    FlexoidConfig c = *PRESETS().find("Outlaw");
+    c.style = Str(style);
+    const auto now = [&](const char* what) { to.say(what, game::packGame(maker.make(c))); };
+    now("first"), c.colors["skin"] = "#5a7387", now("skin"), c.parts["hat"] = nullptr, c.parts["hair"] = "ponytail", now("hair");
+    c.face = {.brows = "thick", .lines = "aged"}, now("face"), c.parts["top"] = PartSelection{.id = "shirt", .colors = {{"main", "#7a5a2c"}}, .condition = "torn"}, now("torn");
+    c.colors["eyes"] = "#3f8f5a", now("eyes");
+  }));
   for (int i = 1; i < 4; i++) out.push_back(job(Str("body ") + WHO[i], [=](Notes& to) {
     Flexoid f(styled(WHO[i]));
     meshes(to, f);

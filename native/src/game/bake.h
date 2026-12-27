@@ -114,8 +114,28 @@ List<Floats> swings(const Doubles& joints);
 /** Skinned points where the bones of one pose (`swings`) take them. */
 Floats swung(const Floats& pos, const List<uint16_t>& si, const Floats& sw, const Floats& bones);
 
-/** The whole bake, as plain arrays. `joints`: where each bone turns (three numbers a bone), for the poses a thinned surface is held to (`swings`); empty: it is held to none. */
-GameData bakeGameData(const List<GamePiece>& pieces, double K, GameSettings set, const Doubles& joints = {});
-inline GameData bakeGameData(const List<GamePiece>& pieces, double K, const GameOptions& options = {}, const Doubles& joints = {}) { return bakeGameData(pieces, K, gameSettings(options), joints); }
+/**
+ * The game builds of the same pieces: the levels of a figure, or one level in other colours. What of them is the same (what
+ * lies on what, and once a level is thinned how it is laid out) is found once.
+ */
+class Bakes {
+ public:
+  /** `joints`: where each bone turns (three numbers a bone), for the poses a thinned surface is held to (`swings`); empty: it is held to none. */
+  Bakes(List<GamePiece> pieces, double K, Doubles joints = {});
+  ~Bakes();
+  /** The whole bake, as plain arrays. */
+  GameData at(const GameSettings& set);
+  /** Its pieces have been given other colours. */
+  void paint();
+  /** What it is made of. Each may be given another material between two builds, of the same kind; nothing else of it may change. */
+  List<GamePiece> pieces;
+
+ private:
+  struct Own;
+  std::unique_ptr<Own> own;
+};
+/** One of them. */
+inline GameData bakeGameData(List<GamePiece> pieces, double K, const GameSettings& set, Doubles joints = {}) { return Bakes(std::move(pieces), K, std::move(joints)).at(set); }
+inline GameData bakeGameData(List<GamePiece> pieces, double K, const GameOptions& options = {}, Doubles joints = {}) { return bakeGameData(std::move(pieces), K, gameSettings(options), std::move(joints)); }
 
 }  // namespace fx::game

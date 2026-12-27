@@ -175,6 +175,25 @@ class Flexoid : public Figure {
   void setLevel(int i) override;
 
   /**
+   * Makes one game build after another of somebody who is changed in between, each the very build `gameData` makes of the same
+   * configuration: what is the same in both is not made again. It keeps some megabytes for that. One thread at a time.
+   */
+  class Maker {
+   public:
+    /** What is given with every build: as `gameData` takes it. */
+    explicit Maker(List<game::GameOptions> game = {}, Opt<int> faceResolution = {}, Out out = {}, List<ClipWish> clips = {});
+    ~Maker();
+    game::GameData make(const FlexoidConfig& config);
+
+   private:
+    List<game::GameOptions> game;
+    Opt<int> face;
+    Out out;
+    List<ClipWish> clips;
+    std::unique_ptr<Flexoid> last;
+  };
+
+  /**
    * A game build of a configuration as plain arrays, with no scene made: what a
    * worker computes (game/serve.h) and a character with a `worker` shows.
    *
@@ -473,6 +492,9 @@ class Flexoid : public Figure {
     List<KeptData> carry;
     V2 eyes{};
     std::shared_ptr<const parts::Trunk> cloth;
+    /** For a game build: its pieces, and the shade each was painted with, before anything was laid over it. */
+    List<game::GamePiece> pieces;
+    List<Floats> shades;
   };
   /** Which clip a key of `clips` stands for, and the clip. */
   struct Baked { Str name; bool mirror = false; ClipPtr clip; };
@@ -518,6 +540,8 @@ class Flexoid : public Figure {
   /** What each work clip is done at, where the character was told (`workAt`). */
   Named<anim::Workplace> work;
   Named<Built> built;
+  /** Parts that keep things, with all of them at home, as they are drawn to learn where those are (`For::kept`). */
+  Named<Built> home;
   /** The carry points as clips are baked for them, and a number that changes when they do. */
   List<Kept> kept;
   Str keptKey;
@@ -547,9 +571,10 @@ class Flexoid : public Figure {
   /** What a build is for: a figure to show, its game data alone, or no more than to learn what the outfit keeps. */
   enum class For : uint8_t { figure, data, kept };
   For wanted = For::figure;
-  /** Of a faceted figure what its first level was cut from: the others are cut from the same. */
   struct Drawn;
   std::unique_ptr<Drawn> drawn;
+  /** How fine what is in `built` was drawn, where that is for game builds. */
+  Str drawnWay;
 
   Flexoid(const FlexoidConfig& config, const Options& options, For wanted);
 
@@ -567,12 +592,13 @@ class Flexoid : public Figure {
   Str channelKind(const parts::PartDef& def, const Str& ch) const;
   Str bodyColor(std::string_view channel) const;
   void tint(Material& mat, const Str& color) const;
-  void paintFace(Material& m, bool eye);
+  void paintFace(Material& m, bool eye) const;
   double toonPaint() const;
   body::FaceColors faceColors() const;
   Material* findMaterial(std::string_view name) const;
   void refreshColors();
   void recolor(const Str& key);
+  void repaint(game::GamePiece& p, const Str& slot) const;
   bool refit(const BodyParams& body);
   void rebake();
   void ask();

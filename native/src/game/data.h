@@ -152,6 +152,7 @@ struct GameSettings {
   Named<List<Str>> oneSurface;
   bool channels = false;
   Str only = "all";
+  bool operator==(const GameSettings&) const = default;
 };
 
 /** Side of the face's square in an atlas with bands: 0.31 of the atlas, and half of one of 256 px, where 80 px is too few for eyes and a mouth. */

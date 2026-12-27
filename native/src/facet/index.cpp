@@ -454,7 +454,7 @@ struct Ready {
 
 struct Cuttings::Own {
   const double K;
-  const Opt<FacetFace> who;
+  Opt<FacetFace> who;
   const bool thing;
   /** (each stays where it is: what cuts it goes by where its lists are) */
   std::deque<Ready> of;
@@ -484,6 +484,7 @@ struct Cuttings::Own {
 
   Own(const List<const GamePiece*>& pieces, double K, const FacetFace* face, bool thing);
   int cut(const Doubles& steps, double smallest);
+  void paint(const FacetFace& face);
   void look(int i);
   List<Facets> done();
   const std::array<double, 4>& edges(const GamePiece& p) const { return thing ? THING : startsWith(p.key, "beard") ? BEARD : like(p.material->kind).edge; }
@@ -547,10 +548,7 @@ Cuttings::Own::Own(const List<const GamePiece*>& pieces, double K, const FacetFa
     for (int v = 0; v < nv; v++) if (loose[v]) free[piece[v]] = 1;
     meshes.push_back({.pos = &geo.position, .nor = &geo.normal, .idx = &geo.index, .piece = std::move(piece), .solid = !p->material->transparent, .loose = std::move(loose), .si = &geo.skinIndex, .sw = &geo.skinWeight, .kin = kin});
   }
-  if (who) {
-    const Color s(who->skin), m(who->mouth);
-    skin = {s.r, s.g, s.b}, lip = {m.r, m.g, m.b};
-  }
+  if (who) paint(*who);
   field.emplace(meshes, 0.0225 * K);
   covers.emplace(*field, meshes, 0.03 * K, V2{0.01 * K, 0.035 * K}, 0.06 * K);
   lying.emplace(*field, meshes, 0.006 * K);
@@ -623,6 +621,12 @@ Cuttings::Own::Own(const List<const GamePiece*>& pieces, double K, const FacetFa
     if (r.cloth) { r.even.resize(nv); for (int v = 0; v < nv; v++) r.even[v] = r.broad[v] < 0.035 * K ? 0 : 1; }
     if (!r.drawn) r.cutter.emplace(Whole{.pos = pos, .idx = r.idx, .nor = geo.normal, .region = r.region, .sums = r.sums, .parts = 2, .hangs = m.loose, .si = geo.skinIndex, .sw = geo.skinWeight, .apart = r.apart, .even = r.even, .runs = r.runs});
   }
+}
+
+void Cuttings::Own::paint(const FacetFace& face) {
+  who = face;
+  const Color s(face.skin), m(face.mouth);
+  skin = {s.r, s.g, s.b}, lip = {m.r, m.g, m.b};
 }
 
 /** Whether cloth that hangs free of the body is over a corner, within a hand's length and a half; or any cloth, so near. */
@@ -936,6 +940,7 @@ List<Facets> Cuttings::Own::done() {
 
 Cuttings::Cuttings(const List<const GamePiece*>& pieces, double K, const FacetFace* who, bool thing) : own(std::make_unique<Own>(pieces, K, who, thing)) {}
 Cuttings::~Cuttings() = default;
+void Cuttings::paint(const FacetFace& who) { own->paint(who); }
 int Cuttings::cut(const Doubles& steps, double smallest) { return own->cut(steps, smallest); }
 List<Facets> Cuttings::done() { return own->done(); }
 

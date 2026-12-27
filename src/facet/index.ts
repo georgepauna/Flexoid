@@ -264,13 +264,18 @@ export class Cuttings {
         hung: new Int32Array(nv).fill(-1), swings: new Int8Array(nv).fill(-1), near: new Int8Array(p.key === 'body_skin' ? nv : 0).fill(-1), poked: new Map(), turn: -1, below: new Uint8Array(nv), seen: new Uint8Array(nv), clad: new Uint16Array(nv), edge: new Float32Array(nv), off: new Float32Array(nv), sides: null,
       });
     }
-    if (who) (this.skin = new Color(who.skin).toArray()), (this.lip = new Color(who.mouth).toArray());
+    if (who) this.paint(who);
     const free = (this.free = new Uint8Array(pieceId)), field = (this.field = new Field(meshes, 0.0225 * K));
     for (const m of meshes) for (let v = 0; v < m.piece.length; v++) if (m.loose![v]) free[m.piece[v]] = 1;
     this.covers = new Covers(field, meshes, 0.03 * K, [0.01 * K, 0.035 * K], 0.06 * K);
     this.lying = new Lying(field, meshes, 0.006 * K);
     if (free.includes(1)) this.hanging = new Field(meshes.map((m) => { const idx: number[] = [], ix = m.idx, l = m.loose!; for (let t = 0; t < ix.length; t += 3) if (l[ix[t]] || l[ix[t + 1]] || l[ix[t + 2]]) idx.push(ix[t], ix[t + 1], ix[t + 2]); return { ...m, loose: null, idx }; }), 0.05 * K);
     of.forEach((r, i) => { if (r.p.key !== 'body_eye' || !who) this.ready(r, i); });
+  }
+  /** The face in other colours, from the next cut on. */
+  paint(who: FacetFace): void {
+    this.who = who;
+    (this.skin = new Color(who.skin).toArray()), (this.lip = new Color(who.mouth).toArray());
   }
   private face(p: GamePiece): HeadGrid | null { return p.key === 'body_head' ? (this.who?.grid ?? null) : null; }
 
