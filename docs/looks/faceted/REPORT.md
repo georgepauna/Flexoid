@@ -22,7 +22,7 @@ picture was drawn and looked at, and names the renderer: **three.js** is WebGL i
 ### Done, and not seen or not timed
 
 - **The maker** (below: "A person who is changed"). There is nothing to see, for its files are the very ones of a person made anew. It was timed here and not on a handheld. It is in `flexoid.h` since it landed (`Maker`, `Figure::change`, `View::change`; `docs/NATIVE.md`), and `make` uses it inside and is quicker with it by itself.
-- **What drawing this look costs on a graphics card or a handheld**: this session has seen no number. All its times to draw are of a processor, in software.
+- **What drawing this look costs on a handheld** was measured on 2026-12-27: less than today's look ("What it costs to draw on a handheld"). The other times to draw on this page are of a processor, in software.
 - **Hurt and bandaged people** (`patch`, from `main`): the man of sheet 04 badly hurt was drawn in Vulkan at level 1 beside himself in today's look, and his cuts lie in the same places and sit on the cloth. Bandages, burns, blood and the other levels were not looked at in this look.
 - **In Vulkan not seen**: ragged and torn clothes in this look, the arms alone, most parts (they were seen in three.js), a fire with a cold light against it.
 - **Not looked at in either**: most of the 552 things (made, none empty), most clips and expressions, a GLB opened in another program.
@@ -69,7 +69,7 @@ Older, and open: animals (`ANIMALS.md`; of them this look's own are patterns of 
   from one small picture that the code draws once for all.
 - Cloth that hangs falls in folds, in the tones of even triangles: skirts, the tails of coats, wide sleeves, capes. A sash is wound and knotted. A blade is ground in a few long flat sides, each of one tone.
 - It costs less to draw than today's look: forty people take 220 ms a frame where today's take 328, on this machine's
-  processor. What it costs to draw on a graphics card or a handheld this session has seen no number of. To make a person takes as long as in today's look to 1.4 times that, levels 1 to 3 together, on a handheld.
+  processor. On a handheld's card it costs 4 to 8 % less than today's ("What it costs to draw on a handheld"). To make a person takes as long as in today's look to 1.4 times that, levels 1 to 3 together, on a handheld.
 - All 932 parts come out in it. Animals do not yet.
 - The looks that exist have not changed (see "Today's looks").
 
@@ -435,6 +435,21 @@ What is still dark is meant: the palm, the root of the thumb and a narrow joint,
 **What it costs:** nothing to make (the Knight, three levels, on a quiet machine: 1,403 ms where it was 1,439; the powered gauntlets 676 for 683). The gloves have fewer triangles: a person in nothing but gauntlets and briefs 5,753 for 6,155 at level 1, 2,406 for 2,844 at level 2, 1,162 for 1,221 at level 3.
 **The Knight has more at level 1, 9,514 for 8,534**, and fewer at 2 and 3 (4,721 for 5,137, 2,966 for 3,041): of cape, shield, armour and hands together they come to the budget of 8,000 for a level, above which everything is cut coarser by a step, and now it takes one step less. So near that edge a small change moves the whole figure; that is as it was.
 What that costs to draw on a handheld cannot be measured here. For whoever has one, with the numbers of `view`: the Knight at level 1 as they are (9,514 triangles) beside the same person without the gauntlets' cuff and hands bare (9,368), without cape and shield (7,785), and the woman of sheet 02 (6,789), forty of each. If the first is dearer than the third by more than its triangles are, the budget is worth being held more tightly.
+
+### What it costs to draw on a handheld
+
+One sitting on 2026-12-27, `view` at 1920 × 1080 and medium quality, level 1, walking, 240 frames, each run twice, the second time in the opposite order: the two never differ by more than 0.02 ms of the card. Forty figures are posed, but medium quality draws 30 people at the most, so the card's times are of 30. They are of the whole frame, with ground, sky, shadows and finish; what of it is the figures' own was not measured apart. In ms, the mean of the two:
+
+| | Triangles a figure, this look / today's | Card, this look | Card, today's | Processor (posing 40, looking round, recording), this look | Processor, today's | One made at level 1, this look / today's |
+|---|---|---|---|---|---|---|
+| The Knight | 9,500 / 8,378 | 6.98 | 7.40 | 4.8 | 5.1 | 779 / 375 |
+| with bare hands | 9,404 / 8,376 | 7.04 | 7.36 | 4.9 | 5.0 | 747 / 380 |
+| without cape and shield | 7,818 / 7,996 | 6.82 | 7.36 | 4.7 | 5.0 | 668 / 357 |
+| The woman | 6,775 / 7,963 | 6.54 | 7.10 | 4.6 | 4.9 | 529 / 338 |
+
+- **This look is cheaper to draw than today's**, by 0.3 to 0.6 ms a frame, also where it has more triangles. It has no pictures of a person's own on the card, where today's has 5.4 MB for one at level 1.
+- **The budget need not be held more tightly.** The Knight has 22 % more triangles than without cape and shield, and the frame takes 2 % longer. With bare hands he has 1 % fewer and costs 1 % more.
+- **It is dearer to make**, 1.6 to 2.1 times today's at level 1 alone.
 
 A test holds it (the farthest corner of a hand is of a plate, and of the fingers' surface less than 0.3 is glove); without the mend it fails, the leather 1 cm further out than any plate.
 Seen in Vulkan, at levels 0 to 3, at rest and with bent fingers. C++ and Node are the same (`facets`, `parts`, `chance`, `people`: 1,588 lines).
