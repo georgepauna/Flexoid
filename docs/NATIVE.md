@@ -82,6 +82,22 @@ people.props(there, bag);                                         // what Pose::
 const auto lies = people.stand(bag, "cup", flex::stood({1, 0.8f, -5}));   // one that nobody has
 ```
 
+**Somebody who is changed while they are looked at**, at a mirror: a `Maker` on a thread of the game's makes them again without making what is as it was, `View::change` has everybody of that kind be the new one, and `Figure::change` lets the figure go on in its clip.
+
+```cpp
+// a thread of the game's; it keeps the maker for as long as the mirror is open
+const flexoid::Maker maker({.levels = {1}, .clips = {"Idle"}});
+auto soon = maker.make(changed);                                  // the very person flexoid::make gives
+const auto warm = flexoid::Figure::make(soon->kept);              // read here, or the drawing thread reads it
+
+// the thread that draws
+const auto kept = soon->kept;
+people.change(knight, std::move(*soon));                          // whoever it was is drawn until all that is seen of the new one is on the card
+if (!people.changing(knight)) figure->change(kept);               // each frame, before the pose: body and pose change in one frame
+```
+
+Whoever it was is let go in the first frame that is drawn from the new one, whose wounds have been cut anew by then (`KindOn::next`, `PatchesOn::after`, `View::Inside::turn`). A change that comes while one is on the way waits behind it, and only the last of those that wait is kept, so somebody who goes through colours quicker than they can be sent sees some of them and always the last. `view --mirror top:shirt,bottom:trousers` goes through ten skins, ten colours of hair, eight of eyes, ten faces and sixteen cuts of hair, and says how long each took.
+
 **Props** go the way of the people they are with: their level, their maps, their place in the order. All of one `makeProps` are one mesh and one picture, so a prop is a range of it, and one draw a prop. A mirrored one (in the other hand) is drawn with its triangles turned round and its normals back. What bends it is a shape in the vertex shader, as a face's is; a rope, a net or a chain has bones, two for each joint, which come with `Placed::at`. One that nobody has is seen, sent and thinned by its own size.
 
 In a frame:

@@ -21,7 +21,7 @@ picture was drawn and looked at, and names the renderer: **three.js** is WebGL i
 
 ### Done, and not seen or not timed
 
-- **The maker** (below: "A person who is changed"). There is nothing to see, for its files are the very ones of a person made anew. It was timed here and not on a handheld. **It is not in `flexoid.h` yet**, so no game can call it; `make` uses it inside and is quicker with it by itself.
+- **The maker** (below: "A person who is changed"). There is nothing to see, for its files are the very ones of a person made anew. It was timed here and not on a handheld. It is in `flexoid.h` since it landed (`Maker`, `Figure::change`, `View::change`; `docs/NATIVE.md`), and `make` uses it inside and is quicker with it by itself.
 - **What drawing this look costs on a graphics card or a handheld**: this session has seen no number. All its times to draw are of a processor, in software.
 - **Hurt and bandaged people** (`patch`, from `main`): the man of sheet 04 badly hurt was drawn in Vulkan at level 1 beside himself in today's look, and his cuts lie in the same places and sit on the cloth. Bandages, burns, blood and the other levels were not looked at in this look.
 - **In Vulkan not seen**: ragged and torn clothes in this look, the arms alone, most parts (they were seen in three.js), a fire with a cold light against it.
@@ -31,7 +31,7 @@ picture was drawn and looked at, and names the renderer: **three.js** is WebGL i
 
 From the last order, which is for every look and not for this one alone:
 
-1. **The quick change at a mirror.** Its foundation is there, the maker. Not there: the calls in `flexoid.h`, colours within a frame, hair and face under 100 ms, the change without a gap in `View` and `Figure`, and the program that goes through ten skins and sixteen cuts. What I found out for it, with a way to do it and where I doubt the 100 ms, is under "A person who is changed".
+1. **The quick change at a mirror.** There by now: the maker, the calls in `flexoid.h`, the change without a gap in `View` and `Figure`, and the program that goes through ten skins and sixteen cuts (`view --mirror`). Not there: colours within a frame, hair and face under 100 ms. What I found out for it, with a way to do it and where I doubt the 100 ms, is under "A person who is changed".
 2. **Wear on a living figure** (the state of one piece or of all, a part's colour, one part for another). It is the same mechanism, and the maker does it already for the files. Not there: the calls and the demonstration (a torn shirt of mail, worn plate legs).
 3. **`ROOM` 0.87 in place of 0.78, with its sheet** (day, firelight, light skin, the blue `#5a7387`). It was tried once in a throw-away build: by day the skirt comes to the middle tone of today's look (under "The middle tone"), and blue skin stays blue (hue 210, saturation 0.18, light 91 of 255; with 0.78 it is 208, 0.18, 85; in today's look 200, 0.14, 106). **Not looked at: firelight**, where 0.78 was set to agree with the painting. It changes every file of the look, so it should come in one step with chance by the name of a piece ("Two questions", (a)).
 4. **Each level handed over when it is ready.** Not begun. The proposal is under "Level 1 alone", (a); the levels are made one after the other already, level 1 first.
@@ -337,7 +337,7 @@ So at level 1 **a garment's colour is there in 18 ms in today's look, and any co
 
 ### How the quick change could go on
 
-Nothing of this is built. Where a time stands it is reckoned from the parts below, not measured.
+Of this only the calls (4) are built. Where a time stands it is reckoned from the parts below, not measured.
 
 What a level costs, for the person with long hair in ink, in ms:
 
@@ -708,7 +708,7 @@ In 02 to 09 the reference is on the left and the library on the right. 02 to 07 
 | The page (`/preview.html`) | offers the look with the other styles | three.js: one person, drawn there without an error. The page's own check finds no faults on any of its five screens |
 | C++ twin | done; its meshes, files and packs are the same as Node's | by comparison: 118 lines of `facets`, 5,976 of `door` |
 | Wounds (`patch`) | done, in `main` | Vulkan: a man badly hurt, at level 1. Bandages, burns and blood not |
-| A person who is changed (`maker`) | done, the same from both languages; not offered in `flexoid.h` | nothing to see: the files are those of a person made anew |
+| A person who is changed (`maker`) | done, the same from both languages, and in `flexoid.h` | nothing to see: the files are those of a person made anew |
 | The paint inside a triangle, the nets on cloth and leather | done; the one picture it is read from is drawn by the code, the same to the last byte in both languages | three.js, Vulkan |
 | Folds in the tones; blades | done | three.js: the six sheets, three capes, seven kinds of blade. Vulkan: robes, a coat, a skirt under an apron, the greatsword |
 | The robe's sash, wound and knotted | done | three.js: standing, sitting, running, ragged and torn, on a big and a small body. Vulkan: standing by day and by a lamp, and a run from behind |

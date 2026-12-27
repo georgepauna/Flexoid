@@ -2687,7 +2687,8 @@ The page posts the configuration; the worker answers with the finished arrays, h
 - A worker knows the parts its own script registered. With parts of your own, make the worker's script yours: import them, then `serveBuilds(self)` (from `flexoid`), which is all `flexoid/worker` does.
 - `localWorker()` is the same on the page's own thread, for Node, for tests and for pages that may not start workers: the build blocks, everything else behaves alike.
 - `Flexoid.gameData(config, game)` is the bake as plain arrays with no scene made, and `gameMeshes(data)` the meshes of it, for a pipeline of your own.
-- `Flexoid.maker(game)` is for somebody who is changed again and again: `maker.make(config)` gives each time what `gameData` would, byte for byte, and does not make again what is as it was. It keeps some megabytes for that until `maker.dispose()`.
+- `Flexoid.maker(game)` is for somebody who is changed again and again: `maker.make(config)` gives each time what `gameData` would, byte for byte, and does not make again what is as it was. It keeps some megabytes for that until `maker.dispose()`. `maker.make(config, [1])` makes of its levels only the one at that place in the list, the one that is seen first, say.
+- `character.setGameData(data)` makes a character on the screen the one of that build, without building: the clip, the gesture, the face and what is in the hands go on from the moment they are at.
 
 The full build takes no worker; it changes in place, piece by piece.
 
