@@ -13,17 +13,17 @@ picture was drawn and looked at, and names the renderer: **three.js** is WebGL i
 
 `main` (9f6ed60) has the look up to 8fea443. This branch has more, in this order: **68b133a** (long hair, dark cloth), **feb0eec** (report only), **685fa81** (plated hands), **df9925d** and **78a5404** (reports), **17e49af** (the merge with `main`), and what comes with this section: **a maker**, which makes a person who is changed without making again what is as it was. All of it is checked. Nothing half done lies on the branch, and there is no other branch with more.
 
-### Done, and seen drawn
+### Done, and seen drawn or timed
 
 - **The look itself**, for people and for things in their hands, in three.js and in C++ on Vulkan: the four people of the references in six sheets beside the paintings, by day, by firelight and at night, at all four levels, in motion, in a crowd. What was seen of each part, and with which renderer, is in the table under "What is done, and what has been seen".
-- **Long hair** from behind, all 40 cuts; **dark cloth** with no black triangle in it; **plated hands** (68b133a and 685fa81, both in Vulkan as well).
+- **Hair** from behind, all 40 cuts, the long ones mended; **dark cloth** with no black triangle in it; **plated hands** (68b133a and 685fa81, both in Vulkan as well).
 - **The time to build a person**, down from 3 to 9 times today's: on a handheld levels 1 to 3 together take as long as today's look for the woman and 1.4 times for the Knight, a level alone still 1.9 and 2.6 times ("On a handheld"). The aim was 1.3.
 
 ### Done, and not seen or not timed
 
 - **The maker** (below: "A person who is changed"). There is nothing to see, for its files are the very ones of a person made anew. It was timed here and not on a handheld. **It is not in `flexoid.h` yet**, so no game can call it; `make` uses it inside and is quicker with it by itself.
 - **What drawing this look costs on a graphics card or a handheld**: this session has seen no number. All its times to draw are of a processor, in software.
-- **Hurt and bandaged people** (`patch`, from `main`) have a branch of their own for this look in the code, which the comparison of the two libraries goes through. I have not looked at one in it.
+- **Hurt and bandaged people** (`patch`, from `main`): the man of sheet 04 badly hurt was drawn in Vulkan at level 1 beside himself in today's look, and his cuts lie in the same places and sit on the cloth. Bandages, burns, blood and the other levels were not looked at in this look.
 - **In Vulkan not seen**: ragged and torn clothes in this look, the arms alone, most parts (they were seen in three.js), a fire with a cold light against it.
 - **Not looked at in either**: most of the 552 things (made, none empty), most clips and expressions, a GLB opened in another program.
 
@@ -706,7 +706,9 @@ In 02 to 09 the reference is on the left and the library on the right. 02 to 07 
 | Files (GLB) | done, the same from both languages | three.js: two people out of a file, walking. No file was opened in another program |
 | First-person arms | done, the same from both languages | three.js: the Knight's and the man's. Not in Vulkan |
 | The page (`/preview.html`) | offers the look with the other styles | three.js: one person, drawn there without an error. The page's own check finds no faults on any of its five screens |
-| C++ twin | done; its meshes, files and packs are the same as Node's | by comparison: 116 lines of `facets`, 3,161 of `door` |
+| C++ twin | done; its meshes, files and packs are the same as Node's | by comparison: 118 lines of `facets`, 5,976 of `door` |
+| Wounds (`patch`) | done, in `main` | Vulkan: a man badly hurt, at level 1. Bandages, burns and blood not |
+| A person who is changed (`maker`) | done, the same from both languages; not offered in `flexoid.h` | nothing to see: the files are those of a person made anew |
 | The paint inside a triangle, the nets on cloth and leather | done; the one picture it is read from is drawn by the code, the same to the last byte in both languages | three.js, Vulkan |
 | Folds in the tones; blades | done | three.js: the six sheets, three capes, seven kinds of blade. Vulkan: robes, a coat, a skirt under an apron, the greatsword |
 | The robe's sash, wound and knotted | done | three.js: standing, sitting, running, ragged and torn, on a big and a small body. Vulkan: standing by day and by a lamp, and a run from behind |
@@ -801,7 +803,7 @@ At `medium` today's look does not get level 0 however near somebody is, for the 
 
 ## Today's looks
 
-**With the maker, on top of `main` at 9f6ed60** (2026-12-27): props, animals, people, people by chance and parts give the same as that `main`, run with the same Node, 2,107 lines and none differs. C++ and Node are the same in every area of `npm run native` but `deep`, which was not run. The type checker is clean.
+**With the maker, on top of `main` at 9f6ed60** (2026-12-27): props, animals, people, people by chance and parts give the same as that `main`, run with the same Node, 2,107 lines and none differs. C++ and Node are the same in every area of `npm run native` but `deep`, which was not run. The type checker is clean. The whole suite passes (70 files, 1,192 tests).
 
 **On 685fa81** (long hair, dark cloth, plated hands): props, animals, people, people by chance and parts give the same as `main` at d1c2733, run with the same Node, 2,107 lines and none differs. C++ and Node are the same in every area of `npm run native` but `deep`, which was not run: all others on 68b133a, and `facets`, `parts`, `chance`, `people` again on 685fa81. The whole suite passes (65 files, 1,171 tests) and the type checker is clean.
 
