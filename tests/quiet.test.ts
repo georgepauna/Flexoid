@@ -55,6 +55,34 @@ describe('quiet acting', () => {
     expect(Math.abs(faces(f.bones.Head) - head0)).toBeLessThan(0.5);
   });
 
+  it('brings the head back to the front, however many points it has watched on a walk and wherever they were', () => {
+    const dt = 1 / 60, points = [[0.4, 2], [2, -0.6], [1.6, -0.9], [0.1, 3]];
+    const heads = (watches: boolean, last: number) => {
+      const f = new Flexoid({}, { game: { lod: 3 } }), eye = new Watcher(f), out: number[] = [];
+      eye.chest = 0.4;
+      f.play('Stand', { fade: 0 });
+      for (let i = 0; i < 9 * 60; i++) {
+        const t = i * dt;
+        if (i === 60) f.play('Amble');
+        if (i === 6.5 * 60) f.play('Stand');
+        const [x, z] = points[t < 1.5 ? 0 : t < 3 ? 1 : t < 5 ? 2 : last];
+        if (watches) eye.turn(t < 6.5 ? new Vector3(x, 1.5, z) : null, 0);
+        f.update(dt), eye.update(dt), f.object.updateWorldMatrix(true, true);
+        out.push(faces(f.bones.Head));
+      }
+      return out;
+    };
+    const alone = heads(false, 3), ahead = heads(true, 3), behind = heads(true, 2), at = (t: number) => Math.round(t * 60);
+    // (it did go round to them)
+    expect(ahead[at(2.9)]).toBeGreaterThan(75), expect(behind[at(6.4)]).toBeGreaterThan(75);
+    // half a second after the point ahead was given it looks there; and as long after it was let go it is the clip's own again
+    expect(Math.abs(ahead[at(5.5)] - Math.atan2(0.1, 3) / DEG)).toBeLessThan(3);
+    for (const h of [ahead, behind]) {
+      for (let i = at(7); i < h.length; i++) expect(Math.abs(h[i] - alone[i]), `at ${(i * dt).toFixed(2)}`).toBeLessThan(1);
+      expect(Math.abs(h[at(7.5)])).toBeLessThan(10);
+    }
+  });
+
   // (the lids go down with eyes that look down, and those take their own time)
   it('wears grief that comes over four seconds, the same at any pace, and two faces at once', () => {
     const made = (faces: { face: 'grief' | 'angry'; amount?: number }[], over: number, fps: number, secs: number) => {
