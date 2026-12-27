@@ -131,6 +131,13 @@ static int speed() {
   t = Clock::now();
   for (int i = 0; i < 100; i++) crowd.push_back(*Figure::make(last.kept, i));
   std::printf("100 figures of one: %.1f ms each\n", since(t) / 100);
+  // the first figure on this thread of somebody who was made on another, and has a figure there: no dearer than the second
+  {
+    Person other;
+    Figure there;
+    std::thread([&] { other = *make(*preset("Hunter"), {.levels = {3}, .clips = {"Walk"}}), there = *Figure::make(other.kept); }).join();
+    for (const char* which : {"first", "second"}) { t = Clock::now(); const auto f = Figure::make(other.kept); std::printf("%s figure here of one from another thread: %.1f ms\n", which, since(t)); }
+  }
   // somebody with as much as a player has: the first figure of them, the next seven, and a gesture for the left hand
   Making much;
   much.levels = {3}, much.bothWays = {"Point", "Throw"};

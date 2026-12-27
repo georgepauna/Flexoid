@@ -1,5 +1,6 @@
 #include "seat.h"
 
+#include <mutex>
 #include "math.h"
 
 namespace fx {
@@ -42,9 +43,26 @@ struct Seat {
 };
 using SeatRef = std::shared_ptr<const Seat>;
 
-/** Those of the bodies that were asked for last, 13 KB each: the one asked for longest ago first. */
-List<std::pair<SeatKey, SeatRef>>& seatsOf() { static thread_local PerThread<List<std::pair<SeatKey, SeatRef>>> mine; return mine(); }
-constexpr size_t SEATS = 32;
+/**
+ * Those of the bodies that were asked for last, 13 KB each: the one asked for longest ago first. They are there for every thread: one takes
+ * some milliseconds, and people are made on other threads than the one their figures live on.
+ */
+constexpr size_t SEATS = 64;
+struct Seats { std::mutex lock; List<std::pair<SeatKey, SeatRef>> all; };
+Seats& seats() { static Seats those; return those; }
+/** That of a body, which is then the one asked for last; or put there. */
+SeatRef seatOf(const SeatKey& body, const SeatRef& made = nullptr) {
+  Seats& s = seats();
+  const std::lock_guard held(s.lock);
+  const auto had = std::find_if(s.all.begin(), s.all.end(), [&](const auto& x) { return x.first == body; });
+  // (another thread may have made the same meanwhile)
+  const SeatRef seat = had != s.all.end() ? had->second : made;
+  if (!seat) return nullptr;
+  if (had != s.all.end()) s.all.erase(had);
+  s.all.emplace_back(body, seat);
+  if (s.all.size() > SEATS) s.all.erase(s.all.begin());
+  return seat;
+}
 
 SeatRef build(const Tube& torso, const Tube& leg, const Opt<Cheeks>& cheeks, double y0, double y1) {
   const HipsSolid hips = hipsSolid(torso, leg, cheeks);
@@ -81,14 +99,8 @@ Fn<void(Vec3&)> seatRelief(const Tube& torso, const Tube& leg, const Opt<Cheeks>
   return [=](Vec3& p) {
     if (p.y <= y0 || p.y >= y1) return;
     if (!of->seat) {
-      List<std::pair<SeatKey, SeatRef>>& seats = seatsOf();
-      const auto had = std::find_if(seats.begin(), seats.end(), [&](const auto& s) { return s.first == of->body; });
-      if (had != seats.end()) {
-        of->seat = had->second;
-        seats.erase(had);
-      } else of->seat = build(of->torso, of->leg, of->cheeks, y0, y1);
-      seats.emplace_back(of->body, of->seat);
-      if (seats.size() > SEATS) seats.erase(seats.begin());
+      of->seat = seatOf(of->body);
+      if (!of->seat) of->seat = seatOf(of->body, build(of->torso, of->leg, of->cheeks, y0, y1));
     }
     const Floats &table = of->seat->table, &mid = of->seat->mid;
     const double u = ((p.y - y0) / (y1 - y0)) * NY;
