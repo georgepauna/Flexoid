@@ -23,11 +23,11 @@
 #include "spells.h"
 #include "weak.h"
 #include "standard.h"
+#include "gathering.h"
 #include "going.h"
 #include "greetings.h"
 #include "handle.h"
 #include "hang.h"
-#include "gathering.h"
 #include "hearth.h"
 #include "living.h"
 #include "manner.h"
@@ -471,7 +471,7 @@ Named<HandUses> held() {
     {"Write", {.L = fixed("the paper, held flat on the desk"), .R = of("pen", item("pen or pencil, in the fingertips with its point down"), {"quill", "brush"})}},
     {"TakeNotes", {.L = of("board", item("clipboard, pad or slate, lying on the open hand: its back on the palm (1.8 cm under the grip point), its face to the grip's +Z and 1 cm under the point, its top to +Y, the hand under its left half"), {"slate", "datapad", "waxtablet", "laptop", "claytablet"}), .R = of("pen", item("pen or pencil, in the fingertips with its point down"), {"stylus", "chalk"}), .leftFirst = true}},
     {"Lever", {.L = second("the bar, a forearm along it from the other fist"), .R = of("prybar", handle("pry bar or iron bar, by its end with the hand on top of it: the claw 72 cm out past the thumb and turned up, to the back of the hand"), {"boltcutters"})}},
-    {"CarryHung", {.R = hung(of("bucket", handle("a pail, a basket, a lantern or a kettle by the bail or the handle over its top: it hangs straight down from the fist"), {"basket", "lantern", "kettle", "lasso", "grapplinghook", "climbingrope", "suitcase", "briefcase", "shoppingbag", "toolbox", "jerrycan", "extinguisher", "amphora", "firstaid", "handbag", "oxybottle", "ropecoil", "oillamp", "milkpail", "cablecoil", "castnet", "paintcan", "seedbag", "minelamp", "tote", "lunchbox", "clothesiron", "feedbucket", "eggbasket", "creel", "fishstring", "gamebird", "rabbit", "plumbline", "pulleyblock", "saddlebag", "fightnet", "censer", "chain", "samplebag", "astrolabe", "biocanister", "cashbox", "fuelrod", "tetherreel", "containmentjar", "chamberpot", "crabpot", "anchor", "shopsign", "hoop", "surfboard", "quipu", "puppet"}))}},
+    {"CarryHung", {.R = hung(of("bucket", handle("a pail, a basket, a lantern or a kettle by the bail or the handle over its top: it hangs straight down from the fist"), {"basket", "lantern", "kettle", "lasso", "grapplinghook", "climbingrope", "suitcase", "briefcase", "shoppingbag", "toolbox", "jerrycan", "extinguisher", "amphora", "firstaid", "handbag", "oxybottle", "ropecoil", "oillamp", "milkpail", "cablecoil", "castnet", "paintcan", "seedbag", "minelamp", "tote", "lunchbox", "clothesiron", "feedbucket", "eggbasket", "creel", "fishstring", "gamebird", "rabbit", "plumbline", "pulleyblock", "saddlebag", "fightnet", "censer", "chain", "samplebag", "astrolabe", "biocanister", "cashbox", "fuelrod", "tetherreel", "containmentjar", "chamberpot", "crabpot", "anchor", "shopsign", "hoop", "surfboard", "quipu", "puppet", "healercase"}))}},
     {"CarryCrook", {.R = of("basket", second("a basket by its hoop in the crook of this elbow: it is in no hand but hangs from the forearm (`ClipInfo.borne`, `ClipProp.borne`), the hand loosely shut before the ribs"), {"eggbasket"})}},
     {"CarryArms", {.L = second("the sack: this forearm under its foot"), .R = of("grainsack", second("a tied sack in both arms against the belly: it is in no hand but borne on the chest (`ClipInfo.borne`, `ClipProp.borne`), this arm round its side"), {"parcel", "blanket", "firewood", "kindling", "pillow", "newsbundle"})}},
     {"SetDownPail", {.R = until(PAIL.leave, hung(of("bucket", handle("the pail of `CarryHung`, by its bail: stood down beside the foot on that side (`ClipInfo.world`), and the hand off it"), {"milkpail", "chamberpot"})))}},
@@ -524,7 +524,7 @@ Named<HandUses> held() {
     // (what is handed over, thrown and caught is the game's to name: `prefer`)
     {"Give", {.R = also(item("what is handed over, on the open hand", 0, 1.1), HANDY)}},
     {"Take", {.R = also(item("what is handed over, taken from under", 0.5), HANDY)}},
-    {"Throw", {.R = also(item("what is thrown", 0, 0.58), {"ball", "apple", "stone", "grenade", "football", "basketball", "throwknife", "brick", "dice", "egg", "bone", "dynamite", "boomerang", "tomahawk", "throwaxe", "firebottle", "throwstar", "discus", "handdart"})}},
+    {"Throw", {.R = also(item("what is thrown", 0, 0.58), {"ball", "apple", "stone", "grenade", "football", "basketball", "throwknife", "brick", "dice", "egg", "bone", "dynamite", "boomerang", "tomahawk", "throwaxe", "firebottle", "throwstar", "discus", "handdart", "throwflask"})}},
     {"Catch", {.L = second("what is caught"), .R = also(item("what is caught", 0.5), {"ball", "apple"})}},
     {"Bat", {.L = second("bat, on the grip under the other fist"), .R = of("bat", handle("bat or club, by the grip above its knob: the top hand of the two"), {"club"})}},
     {"Drink", {.R = of("cup", drunk(handle("cup or mug, held round")), {"tankard", "goblet", "drinkinghorn", "wineglass", "papercup", "chalice", "tincan"})}},
@@ -661,6 +661,11 @@ Named<HandUses> held() {
     all[name] = {.L = fixed("its other end, or the arm it goes round"), .R = of("bandage", item("a roll of linen, wound off as the hand goes round"))};
   all["StitchHold"] = {.L = fixed("the edges of the wound, held together"), .R = of("needle", item("needle, pinched, its point to the wound: in, and drawn out to the right"), {"tweezers"})};
   for (const char* name : {"CastStaffFails", "CastStaffReady", "CastStaffHold", "CastStaffRelease"}) all[name] = {.R = of("wizardstaff", handle("staff as tall as a man, a little over half-way up: its foot on the ground"))};
+  // (the way into a stroke and out of it: what its loop has, the other hand on the haft as long as it is there)
+  for (const Str name : {"Chop", "Mine"}) {
+    const HandUses whole = all.at(name);
+    all[name + "Ready"] = {.L = since(0.42, *whole.L), .R = whole.R}, all[name + "End"] = {.L = until(0.12, *whole.L), .R = whole.R};
+  }
   const HandUse knife = of("skinningknife", handle("a skinning knife, its edge down along the hide"), {"flintknife", "knife", "dagger"});
   all["SkinReady"] = {.R = knife}, all["Skin"] = {.L = fixed("the edge of the hide, drawn up off what the knife frees"), .R = knife}, all["SkinEnd"] = {.R = knife};
   return all;
@@ -1019,6 +1024,9 @@ const std::pair<const char*, Joins> JOINS[] = {
   {"MendStandHold", {.both = {"TendStandHold"}, .into = {"MendStandReady"}, .from = {"MendStandEnd"}}},
   {"BannerShoulder", {.into = {"BannerTake"}, .from = {"BannerSet"}}},
   {"KneelArmedHold", {.into = {"KneelArmedReady"}, .from = {"KneelArmedEnd"}}},
+  {"Chop", {.into = {"ChopReady"}, .from = {"ChopEnd"}}},
+  {"Mine", {.into = {"MineReady"}, .from = {"MineEnd"}}},
+  {"Gather", {.into = {"GatherReady"}, .from = {"GatherEnd"}}},
   {"Fainted", {.into = {"Faint", "FaintWalk"}, .from = {"RiseWeak"}}},
   {"WeakStand", {.into = {"RiseWeak"}}},
   {"WeakWalk", {.from = {"FaintWalk"}}},

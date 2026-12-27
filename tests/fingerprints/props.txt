@@ -1,4 +1,4 @@
-# props: made by scripts/dev/fingerprints.ts of src 126eb66083e9, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
+# props: made by scripts/dev/fingerprints.ts of src 6c6d6be0f99b and changes not committed, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
 broom handle:8bf7c4023766 head:4f17db520b5f bristle:6c223db5c311 band:90f8542995e6
 spoon main:d481a9335e0c
 knife handle:3435e1ce01b0 blade:1e0ddd83597b
@@ -186,9 +186,11 @@ spellbook main:beee5bc7ec08 paper:2a4a1930750f trim:0790733c1aeb lines:cbca20b26
 potion main:f956b21fa417 glow:817e346b849e trim:6d0541ea0864
 stone main:d0d36f8c72d8
 grenade main:90e359452c31 trim:7c74c5aa5bf4 ring:6ee2d8b419b1
+throwflask main:62504dcac134 glow:6809a9f444ad trim:526f3cecf9e5
 revolver grip:9c0932a71e4f frame:d47eab078a86 main:032fb3ee160a
 kiteshield main:56f72cf6c9ea trim:6d6fa9a950f2 paint:ac49f9b9a4ee metal:8876b8423eab handle:2f5db3bc6684
 firstaid main:de9b18bf78bc metal:3a0a38ba5cb9 paint:abbf4109d4fb handle:f817a3899bb2
+healercase main:3c636a619133 inside:c26390a20ece trim:3121d57bb311 metal:54634cdb5df6 linen:434d6fa92e1e bottle:7e93c67c9b84 cork:efc2fd336a9e face/main:d46cf650373a face/trim:41f3d69a44c2 face/metal:51e7c4c766c4 face/paint:855ac35b8750 face/inside:b130f8d60c18 face/linen:93e686d70e01 handle:d379df8535cf
 purse main:fe0ac58e9227 trim:62f554f0cfa4
 banner handle:d210c24da37e trim:3a21cd15ea6f main:faf71b3859d5 paint:184da867e209
 binoculars main:efc7382f97c6 trim:287524da693a wrap:f74b1d433976 glass:2668bdfe9de7

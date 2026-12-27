@@ -82,6 +82,7 @@ const AREAS = [
   [/^src\/anim\/(spells|parts|combat|pose|living|fallen)\.ts$/, ['spells']],
   [/^src\/anim\/(weak|spells|parts|fallen|going|pose|living)\.ts$/, ['weak']],
   [/^src\/(anim\/(standard|pose)|props\/(wind|quest|base))\.ts$/, ['standard']],
+  [/^src\/anim\/(gathering|social|handle|spells|moves|pose)\.ts$/, ['gathering']],
   [/^src\/anim\/(chores|social|clips|gait|pose)\.ts$|^src\/(Flexoid|game\/pack)\.ts$/, ['workplace']],
   [/^src\/anim\/(parts|combat|pose|handle|gait)\.ts$|^native\/test\/flexoid\.ts$/, ['inparts']],
   [/^native\/test\/flexoid\.ts$|^src\/world\/(aim|look|legs|plant)\.ts$|^src\/anim\/(reach|limits)\.ts$/, ['laid']],

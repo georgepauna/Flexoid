@@ -5,16 +5,17 @@ import { HIDE } from '../src/anim/gathering';
 
 const show = (f: Flexoid, clip: ClipName, t: number): void => { f.play(clip, { fade: 0, at: Math.min(t, CLIP_INFO[clip].duration - 1e-4) }), f.update(0), f.object.updateMatrixWorld(true); };
 const at = (o: { getWorldPosition(v: Vector3): Vector3 }): Vector3 => o.getWorldPosition(new Vector3());
-const WORK = ['Skin'] as const, FEET = ['LeftFoot', 'RightFoot'] as const;
+const WORK = ['Chop', 'Mine', 'Gather', 'Skin'] as const, FEET = ['LeftFoot', 'RightFoot'] as const;
 
-describe('an animal skinned', () => {
+describe('wood, ore, herbs and hides', () => {
   const f = new Flexoid({}, { game: { lod: 3 } });
   const turns = (clip: ClipName, t: number): Map<string, Quaternion> => (show(f, clip, t), new Map(Object.entries(f.bones).map(([n, b]) => [n, b.quaternion.clone()])));
 
-  it('has a way into the work and out of it that meet it where it begins, and stand easy at the other end', () => {
+  it('has a way into each stroke and out of it that meet it where it begins, and stand easy at the other end', () => {
     for (const work of WORK) {
       const [ready, end] = [`${work}Ready`, `${work}End`] as ClipName[], loop = turns(work, 0), feet = FEET.map((b) => at(f.bones[b]));
       expect([CLIP_INFO[ready].holds, CLIP_INFO[ready].into, CLIP_INFO[work].loop, CLIP_INFO[end].from], work).toEqual([true, work, true, work]);
+      if (work !== 'Skin') expect(Math.max(CLIP_INFO[ready].duration, CLIP_INFO[end].duration), work).toBeLessThanOrEqual(0.6);
       for (const [clip, t] of [[ready, 9], [end, 0]] as [ClipName, number][]) {
         // (what hangs on a body and swings goes on swinging)
         for (const [bone, q] of turns(clip, t)) if (!/Cape|Pendant|Belt|Earring|Tail/.test(bone)) expect((q.angleTo(loop.get(bone)!) * 180) / Math.PI, `${clip}: ${bone}`).toBeLessThan(6);

@@ -1,4 +1,4 @@
-# clips: made by scripts/dev/fingerprints.ts of src c4224f0402a5 and changes not committed, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
+# clips: made by scripts/dev/fingerprints.ts of src 3565d7b7f53a and changes not committed, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
 usual TPose tracks:b383a444c320 keys:e3a35de58356 times:37002d00fdd6 values:00ff88a2608e
 usual Idle tracks:b383a444c320 keys:dedb5f707e64 times:98eaffe3df66 values:38837b0c76a2
 usual Jump tracks:b383a444c320 keys:4482a7bc9359 times:d0559d51f819 values:b52929fa612f
@@ -519,6 +519,12 @@ usual BannerTake tracks:071142e4562f keys:44296a352dd7 times:a4579c97e4e7 values
 usual KneelArmedReady tracks:c9212fdb82b0 keys:5fea843591c4 times:c170cd233c62 values:344ccdabee87
 usual KneelArmedHold tracks:c9212fdb82b0 keys:520953bc6f6e times:6a320ce0fc60 values:2a84c48b1574
 usual KneelArmedEnd tracks:c9212fdb82b0 keys:e9fed443bd06 times:282fe8e4780b values:c9b5b6c31ed0
+usual ChopReady tracks:c9212fdb82b0 keys:8e68a283a927 times:e8cb0eeec044 values:0f5ad087f0f4
+usual ChopEnd tracks:c9212fdb82b0 keys:eb1508584230 times:92877765fc9f values:5afe1c57a724
+usual MineReady tracks:c9212fdb82b0 keys:c28bc5200548 times:22662cbdaeac values:4221c60424c3
+usual MineEnd tracks:c9212fdb82b0 keys:0074fdc03a70 times:dfe3752360b3 values:18656477e7e6
+usual GatherReady tracks:b383a444c320 keys:0e2ce80b35ea times:019c0d6c263b values:63f639629a66
+usual GatherEnd tracks:b383a444c320 keys:267ea87913ab times:a902e5ddf318 values:ecd39339d89f
 usual SkinReady tracks:c9212fdb82b0 keys:b37965daa1b7 times:30404f96eae9 values:38ed47d918e8
 usual Skin tracks:c9212fdb82b0 keys:cf41d9f5b2d0 times:5d4022871c20 values:6f2fced8c979
 usual SkinEnd tracks:c9212fdb82b0 keys:e54beb6b8630 times:54ff6778bdcd values:9c89466a53dd
@@ -1225,6 +1231,12 @@ child BannerTake tracks:071142e4562f keys:0fe04dc80ed2 times:f1b6021889f9 values
 child KneelArmedReady tracks:c9212fdb82b0 keys:29c63e45608f times:2427f2ed365d values:734cc2003960
 child KneelArmedHold tracks:c9212fdb82b0 keys:f794ddf41ac6 times:ba572bc97382 values:c4a31a261d17
 child KneelArmedEnd tracks:c9212fdb82b0 keys:22d3cc1febfe times:423225022a97 values:9ad2801a18aa
+child ChopReady tracks:c9212fdb82b0 keys:0f4a2c20cfbc times:a07b967badf8 values:8c250b4be706
+child ChopEnd tracks:c9212fdb82b0 keys:15d9a78a4cc1 times:ec394716de0d values:0eb13cc8ebb4
+child MineReady tracks:c9212fdb82b0 keys:ec57f120f1ad times:7a6bb2426bec values:2241362646f4
+child MineEnd tracks:c9212fdb82b0 keys:f7626f4f9bc0 times:244621d1589e values:7f26f6b01608
+child GatherReady tracks:b383a444c320 keys:d4e6dac9ec51 times:547dd1adcf7d values:bc97705efa75
+child GatherEnd tracks:b383a444c320 keys:dac5206e6697 times:554796f754d8 values:af424a68d458
 child SkinReady tracks:c9212fdb82b0 keys:547b8cdc38cb times:7f94f26d9272 values:0643db97335a
 child Skin tracks:c9212fdb82b0 keys:39153c0332b5 times:7b9934814798 values:2d2278423dea
 child SkinEnd tracks:c9212fdb82b0 keys:40d6570770d6 times:6eecb0fdc7ff values:d6c11e71f3f5
