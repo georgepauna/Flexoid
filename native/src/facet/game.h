@@ -17,11 +17,14 @@ class FacetBuilds {
   /** `who`: the face, null for things alone. */
   FacetBuilds(List<game::GamePiece> pieces, double K, const FacetFace* who = nullptr, Doubles joints = {});
   ~FacetBuilds();
+  /** Its pieces have been given other colours, and this is the face in them. */
+  void paint(const FacetFace* who);
   /** The whole bake, as `bakeGameData` makes one for the other looks. */
   game::GameData at(const game::GameSettings& opts);
+  /** What it is made of. Each may be given another material between two builds, of the same kind; nothing else of it may change. */
+  List<game::GamePiece> pieces;
 
  private:
-  List<game::GamePiece> pieces;
   double K;
   Opt<FacetFace> who;
   Doubles joints;

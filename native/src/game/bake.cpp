@@ -1,5 +1,6 @@
 #include "bake.h"
 
+#include <deque>
 #include <iterator>
 
 #include "../core/math.h"
@@ -97,10 +98,38 @@ struct Welded {
   int count() const { return static_cast<int>(pos.size() / 3); }
 };
 
+/** What lies on what among pieces that are in one place together, which is the same for every level that shows the same of them. */
+struct Found {
+  List<const GamePiece*> used, inside;
+  Lines lines;
+  bool face, alone;
+  /** Of each what a level shows, where that is not all of it. */
+  std::deque<List<uint32_t>> fewer;
+  /** By piece as the rays count them, two numbers: which of `used` it is of, and which of its grids, -1 for what is none. */
+  List<int> gridOf;
+  List<CoverMesh> cover;
+  Opt<Field> field;
+  CoverResult covered;
+  /** By grid of each: how much dearer its lines are for being what sheathes a thing. */
+  List<Floats> cares;
+  int hidden = 0;
+};
+/** Pieces laid out for one level: what is left of each, how far it is moved, and how it looks then. */
+struct Laid {
+  List<const GamePiece*> list;
+  List<List<uint32_t>> idx;
+  List<Floats> lift;
+  List<Spread> look;
+  int hidden = 0;
+  double worst = 0;
+};
+
 struct Bake {
   const double K;
   const GameSettings opts;
   const Doubles& joints;
+  /** What was found for a level before, or is for this one. */
+  List<std::shared_ptr<Found>>& known;
   List<Floats> poses;
   /** Each piece's triangles, but for the small things that read smaller than this build shows (`Sink.small`): those go whole and are not among them. */
   std::unordered_map<const GamePiece*, List<uint32_t>> fewer;
@@ -141,27 +170,30 @@ struct Bake {
   }
   Str nameOf(const DataTexture* t) { return t->name.empty() ? idOf(t) : t->name; }
 
-  struct Laid {
-    List<const GamePiece*> list;
-    List<List<uint32_t>> idx;
-    List<Floats> lift;
-    List<Spread> look;
-    int hidden = 0;
-    double worst = 0;
-  };
+  std::shared_ptr<Found> find(const List<const GamePiece*>& used, const List<const GamePiece*>& inside, bool alone);
   Laid lay(List<const GamePiece*> used, double target, double each, const List<const GamePiece*>& inside, bool alone = false);
-  GameData bake(const List<GamePiece>& pieces);
+  Laid lay(const List<GamePiece>& pieces);
+  GameData bake(const List<GamePiece>& pieces, const Laid& laid);
 };
 
-/** Steps 1 and 2 for pieces that are in one place together: the figure, or one thing that is out. */
-Bake::Laid Bake::lay(List<const GamePiece*> used, double target, double each, const List<const GamePiece*>& inside, bool alone) {
+/** How wide the cells are that rays go through. */
+constexpr double CELL = 0.0225;
+
+/** Step 1 for pieces that are in one place together, the figure or one thing that is out: what is covered, and what is line work, grids only millimetres across. */
+std::shared_ptr<Found> Bake::find(const List<const GamePiece*>& used, const List<const GamePiece*>& inside, bool alone) {
+  for (const auto& f : known) {
+    if (f->used != used || f->inside != inside || f->alone != alone || f->lines != opts.lines || f->face != opts.face) continue;
+    bool same = true;
+    for (size_t i = 0; i < used.size() && same; i++) same = f->cover[i].idx == &shown(*used[i]) || *f->cover[i].idx == shown(*used[i]);
+    if (same) return f;
+  }
+  const auto found = std::make_shared<Found>();
+  found->used = used, found->inside = inside, found->lines = opts.lines, found->face = opts.face, found->alone = alone;
+  auto& [_, _i, _l, _f, _a, _w, gridOf, cover, field_, covered, cares, hidden] = *found;
   const int N = static_cast<int>(used.size());
-  // (a thing that is out is thinned to its budget, but never past what its shape can bear, by its size)
-  const double bears = alone && opts.lod && !std::isfinite(opts.tolerance) ? BEARS[opts.lod - 1] * extent(used) : opts.tolerance * K;
-  // 1. what is covered, and what is line work: grids only millimetres across
   int pieceId = 1;
   PieceSet lines;
-  List<int> gridOf(2);
+  gridOf.resize(2);
   const auto piece = [&](int i, int grid) { gridOf.push_back(i), gridOf.push_back(grid); return pieceId++; };
   // the meshes of one part (`bottom_main`, `bottom_band`) are of one kin
   List<Str> kins;
@@ -172,14 +204,14 @@ Bake::Laid Bake::lay(List<const GamePiece*> used, double target, double each, co
     kins.push_back(slot);
     return static_cast<int>(kins.size()) - 1;
   };
-  List<CoverMesh> cover(N);
+  cover.resize(N);
   for (int i = 0; i < N; i++) {
     const GamePiece& p = *used[i];
     CoverMesh& c = cover[i];
     const Geometry& geo = *p.geometry;
     const Floats& pos = geo.position;
     const int nv = static_cast<int>(pos.size() / 3);
-    c.pos = &pos, c.nor = &geo.normal, c.idx = &shown(p), c.si = &geo.skinIndex, c.sw = &geo.skinWeight;
+    c.pos = &pos, c.nor = &geo.normal, c.idx = &shown(p) == &geo.index ? &geo.index : &found->fewer.emplace_back(shown(p)), c.si = &geo.skinIndex, c.sw = &geo.skinWeight;
     c.piece.assign(nv, piece(i, -1));
     const List<int>& g = p.sink->grids;
     List<int> small;
@@ -204,12 +236,11 @@ Bake::Laid Bake::lay(List<const GamePiece*> used, double target, double each, co
     c.solid = !p.material->transparent;
     c.kin = kin(p.key);
   }
-  const double CELL = 0.0225 * K;
-  Field field(cover, CELL);
+  Field& field = field_.emplace(cover, CELL * K);
   // lines drawn on a surface (seams, a check, stitches) are finer than this build's triangles: they go
   // (of a thing only what lies on it for most of its length: a stick of incense stands in its holder by a fifth)
   const PieceSet fine = opts.lines != Lines::None ? PieceSet() : lyingOn(field, cover, lines, 0.006 * K, alone ? 0.6 : 0.2);
-  CoverResult covered = findCovered(field, cover, 0.03 * K, {0.01 * K, 0.035 * K}, fine, 0.06 * K);
+  covered = findCovered(field, cover, 0.03 * K, {0.01 * K, 0.035 * K}, fine, 0.06 * K);
   // (what of a surface is inside a limb that will be sewn to it is out of sight as well: nothing is spent on it)
   for (int i = 0; i < N; i++) {
     const GamePiece& p = *used[i];
@@ -227,15 +258,14 @@ Bake::Laid Bake::lay(List<const GamePiece*> used, double target, double each, co
       for (size_t t = 0; t < ix.size(); t += 3) if (under[ix[t]] && under[ix[t + 1]] && under[ix[t + 2]]) hid[t / 3] = 1;
     }
   }
-  Laid laid;
-  for (const auto& h : covered.hidden) for (uint8_t x : h) laid.hidden += x;
+  for (const auto& h : covered.hidden) for (uint8_t x : h) hidden += x;
 
   // What sheathes a kept thing keeps its shape longest: thinned like the rest, a scabbard is a three-sided
   // spike with the blade through its side. Found from inside: the surfaces of the part that keeps the
   // thing which the thing's own surface faces the back of, the leather and the fittings round it. Their
   // rings keep six sides: a throat and the leather under it are millimetres apart, and with fewer each
   // keeps corners of its own.
-  List<Floats> cares(N);
+  cares.resize(N);
   for (int i = 0; i < N; i++) {
     cares[i].assign(used[i]->sink->grids.size() / 3, 1);
     for (int g : used[i]->sink->firm) cares[i][g] = SHEATH;
@@ -270,6 +300,23 @@ Bake::Laid Bake::lay(List<const GamePiece*> used, double target, double each, co
     const List<int>& g = used[i]->sink->grids;
     if (double(tris.size()) >= max(3.0, ((g[k + 1] - 1) * (g[k + 2] - 1)) / 3.0)) cares[i][k / 3] = SHEATH;
   }
+  known.push_back(found);
+  return found;
+}
+
+/** Steps 1 and 2 for them. */
+Laid Bake::lay(List<const GamePiece*> used, double target, double each, const List<const GamePiece*>& inside, bool alone) {
+  const int N = static_cast<int>(used.size());
+  // (a thing that is out is thinned to its budget, but never past what its shape can bear, by its size)
+  const double bears = alone && opts.lod && !std::isfinite(opts.tolerance) ? BEARS[opts.lod - 1] * extent(used) : opts.tolerance * K;
+  const auto found = find(used, inside, alone);
+  const List<int>& gridOf = found->gridOf;
+  const List<CoverMesh>& cover = found->cover;
+  Field& field = *found->field;
+  const CoverResult& covered = found->covered;
+  const List<Floats>& cares = found->cares;
+  Laid laid;
+  laid.hidden = found->hidden;
 
   // 2. thin to the budget, or to what may be lost
   // (the lines that stay: a part's own, and those of its small forms that this build shows)
@@ -474,7 +521,7 @@ Bake::Laid Bake::lay(List<const GamePiece*> used, double target, double each, co
   if (coarse) {
     List<CoverMesh> now = cover;
     for (int i = 0; i < N; i++) now[i].nor = &look[i].nor, now[i].idx = &laid.idx[i], now[i].solid = cover[i].solid && used[i]->key != "body_eye";
-    lift = settle(now, field, covered.over, CELL, 0.002 * K, 0.012 * K, &tuck);
+    lift = settle(now, field, covered.over, CELL * K, 0.002 * K, 0.012 * K, &tuck);
   } else lift = tuck;
 
   // the two ends of a ring are one line and the middle of a cap one point: what is there twice moves as one
@@ -607,8 +654,29 @@ Bake::Laid Bake::lay(List<const GamePiece*> used, double target, double each, co
   return laid;
 }
 
-GameData Bake::bake(const List<GamePiece>& pieces) {
+/** The figure and each thing that is out. */
+Laid Bake::lay(const List<GamePiece>& pieces) {
   if (!joints.empty() && (opts.triangles == 0 || opts.triangles >= HELD)) poses = swings(joints);
+  List<const GamePiece*> all;
+  for (const GamePiece& p : pieces) if ((opts.lines == Lines::Ink || !p.ink) && !p.geometry->index.empty() && !shown(p).empty()) all.push_back(&p);
+  // with no budget of its own a thing is thinned by what may be lost, like the figure of level 0, or not at all
+  const double each = opts.thing != 0 ? opts.thing : std::isfinite(opts.tolerance) ? 0 : INF;
+  // the figure first, then each thing by its carry point: a thing is laid out by itself, to its own budget
+  Named<List<const GamePiece*>> sets{{"", {}}};
+  for (const GamePiece* p : all) sets[p->home ? Str() : p->thing].push_back(p);
+  List<const GamePiece*> inside;
+  for (const GamePiece* p : all) if (p->kept) inside.push_back(p);
+  Laid laid;
+  for (auto& [id, list] : sets) {
+    Laid more = lay(std::move(list), id.empty() ? opts.triangles : each, each, id.empty() ? inside : List<const GamePiece*>(), !id.empty());
+    if (id.empty()) { laid = std::move(more); continue; }
+    const auto join = [](auto& to, auto& of) { to.insert(to.end(), std::make_move_iterator(of.begin()), std::make_move_iterator(of.end())); };
+    join(laid.list, more.list), join(laid.idx, more.idx), join(laid.lift, more.lift), join(laid.look, more.look);
+  }
+  return laid;
+}
+
+GameData Bake::bake(const List<GamePiece>& pieces, const Laid& laid) {
   const int A = opts.atlas;
   // a tile as the full build has it, or with its hatching drawn lighter
   const auto tileData = [&](const DataTexture* map) -> const std::vector<uint8_t>* {
@@ -626,20 +694,6 @@ GameData Bake::bake(const List<GamePiece>& pieces) {
   const int S = static_cast<int>(shapeNames.size());
   const bool close = opts.lod <= 1;
 
-  // with no budget of its own a thing is thinned by what may be lost, like the figure of level 0, or not at all
-  const double each = opts.thing != 0 ? opts.thing : std::isfinite(opts.tolerance) ? 0 : INF;
-  // the figure first, then each thing by its carry point: a thing is laid out by itself, to its own budget
-  Named<List<const GamePiece*>> sets{{"", {}}};
-  for (const GamePiece* p : all) sets[p->home ? Str() : p->thing].push_back(p);
-  List<const GamePiece*> inside;
-  for (const GamePiece* p : all) if (p->kept) inside.push_back(p);
-  Laid laid;
-  for (auto& [id, list] : sets) {
-    Laid more = lay(std::move(list), id.empty() ? opts.triangles : each, each, id.empty() ? inside : List<const GamePiece*>(), !id.empty());
-    if (id.empty()) { laid = std::move(more); continue; }
-    const auto join = [](auto& to, auto& of) { to.insert(to.end(), std::make_move_iterator(of.begin()), std::make_move_iterator(of.end())); };
-    join(laid.list, more.list), join(laid.idx, more.idx), join(laid.lift, more.lift), join(laid.look, more.look);
-  }
   const List<const GamePiece*>& used = laid.list;
   const List<List<uint32_t>>& thinned = laid.idx;
   const int N = static_cast<int>(used.size());
@@ -1248,10 +1302,31 @@ Floats swung(const Floats& pos, const List<uint16_t>& si, const Floats& sw, cons
   return out;
 }
 
-GameData bakeGameData(const List<GamePiece>& pieces, double K, GameSettings set, const Doubles& joints) {
-  if (set.only != "arms" || joints.empty()) return Bake{K, set, joints, {}, {}, {}}.bake(pieces);
-  const List<GamePiece> arms = armPieces(pieces, joints);
-  return closeArms(Bake{K, whole(set), joints, {}, {}, {}}.bake(arms), joints);
+struct Bakes::Own {
+  const double K;
+  const Doubles joints;
+  List<std::shared_ptr<Found>> known;
+  /** What was laid out for a level, and the painted faces it was thinned by. */
+  struct Kept { GameSettings set; List<Texture> faces; Laid laid; };
+  std::deque<Kept> levels;
+  std::unique_ptr<Bakes> arms;
+};
+Bakes::Bakes(List<GamePiece> given, double K, Doubles joints) : pieces(std::move(given)), own(new Own{K, std::move(joints), {}, {}, nullptr}) {}
+Bakes::~Bakes() = default;
+void Bakes::paint() { own->arms = nullptr; }
+
+GameData Bakes::at(const GameSettings& set) {
+  auto& [K, joints, known, levels, arms] = *own;
+  if (set.only == "arms" && !joints.empty()) {
+    if (!arms) arms = std::make_unique<Bakes>(armPieces(pieces, joints), K, joints);
+    return closeArms(arms->at(whole(set)), joints);
+  }
+  Bake bake{K, set, joints, known, {}, {}, {}};
+  List<Texture> faces;
+  for (const GamePiece& p : pieces) if (p.key == "body_head" || p.key == "body_eye") faces.push_back(p.material->map);
+  auto kept = std::find_if(levels.begin(), levels.end(), [&](const Own::Kept& k) { return k.set == set && k.faces == faces; });
+  if (kept == levels.end()) std::erase_if(levels, [&](const Own::Kept& k) { return k.set == set; }), levels.push_back({set, faces, bake.lay(pieces)}), kept = levels.end() - 1;
+  return bake.bake(pieces, kept->laid);
 }
 
 }  // namespace fx::game

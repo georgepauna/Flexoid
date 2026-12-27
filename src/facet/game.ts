@@ -39,12 +39,19 @@ export class FacetBuilds {
   private arms: FacetBuilds | null = null;
   /** How many triangles the figure was drawn in. */
   private from: number;
-  constructor(private pieces: GamePiece[], private K: number, private who: FacetFace | null, private joints?: ArrayLike<number>) {
+  /** `pieces`: what it is made of. Each may be given another material between two builds, of the same kind; nothing else of it may change. */
+  constructor(readonly pieces: GamePiece[], private K: number, private who: FacetFace | null, private joints?: ArrayLike<number>) {
     const own = pieces.filter((p) => !p.thing || p.home), things = new Map<string, GamePiece[]>();
     for (const p of pieces) if (p.thing && !p.home) things.set(p.thing, [...(things.get(p.thing) ?? []), p]);
     this.figure = own.length ? new Cuttings(own, K, who) : null;
     for (const [id, of] of things) this.alone.set(id, new Cuttings(of, K, null, true));
     this.from = own.reduce((n, p) => n + (p.geometry.index?.count ?? 0) / 3, 0);
+  }
+  /** Its pieces have been given other colours, and this is the face in them. */
+  paint(who: FacetFace | null): void {
+    this.arms = null;
+    this.who = who;
+    if (who) this.figure?.paint(who);
   }
   /** The whole bake, as `bakeGameData` makes one for the other looks. */
   at(opts: Required<GameOptions>): GameData {

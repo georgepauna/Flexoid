@@ -237,6 +237,32 @@ export function spread(col: ArrayLike<number> | undefined, nor: ArrayLike<number
   return out;
 }
 
+/** What lies on what among pieces that are in one place together, which is the same for every level that shows the same of them. */
+interface Found {
+  used: GamePiece[];
+  inside: GamePiece[];
+  lines: Required<GameOptions>['lines'];
+  face: boolean;
+  alone: boolean;
+  /** By piece as the rays count them, two numbers: which of `used` it is of, and which of its grids, -1 for what is none. */
+  gridOf: number[];
+  cover: CoverMesh[];
+  field: Field;
+  covered: ReturnType<typeof findCovered>;
+  /** By grid of each: how much dearer its lines are for being what sheathes a thing. */
+  cares: Float32Array[];
+  hidden: number;
+}
+/** Pieces laid out for one level: what is left of each, how far it is moved, and how it looks then. */
+interface Laid {
+  list: GamePiece[];
+  idx: Uint32Array[];
+  lift: Float32Array[];
+  look: ReturnType<typeof spread>[];
+  hidden: number;
+  worst: number;
+}
+
 export function bakeGame(pieces: GamePiece[], K: number, options: GameOptions = {}, joints?: ArrayLike<number>): GameBuild {
   return gameMeshes(bakeGameData(pieces, K, options, joints));
 }
@@ -322,16 +348,49 @@ export function swung(pos: ArrayLike<number>, si: ArrayLike<number>, sw: ArrayLi
   return out;
 }
 
-/** The whole bake, as plain arrays. `joints`: where each bone turns (three numbers a bone), for the poses a thinned surface is held to (`swings`). */
-export function bakeGameData(pieces: GamePiece[], K: number, options: GameOptions = {}, joints?: ArrayLike<number>): GameData {
-  const opts = gameSettings(options);
-  // (a cut goes through triangles and is closed with more: room is left for them)
-  if (opts.only === 'arms' && joints) return closeArms(bakeGameData(armPieces(pieces, joints), K, { ...opts, only: 'all', face: false, triangles: Math.floor(opts.triangles * 0.96) }, joints), joints);
-  const poses = joints && (!opts.triangles || opts.triangles >= HELD) ? swings(joints) : [];
-  const A = opts.atlas;
-  // a small thing that reads smaller than this build shows goes whole (`Sink.small`): its triangles are not among a piece's
+/** The settings of the whole figure's build an `only: 'arms'` is cut from. (A cut goes through triangles and is closed with more: room is left for them.) */
+const wholeOf = (opts: Required<GameOptions>): Required<GameOptions> => ({ ...opts, only: 'all', face: false, triangles: Math.floor(opts.triangles * 0.96) });
+
+/**
+ * The game builds of the same pieces: the levels of a figure, or one level in other colours. What of them is the same (what
+ * lies on what, and once a level is thinned how it is laid out) is found once.
+ */
+export class Bakes {
+  private known: Found[] = [];
+  /** What was laid out for a level, and the painted faces it was thinned by. */
+  private levels: { set: string; faces: unknown[]; laid: Laid }[] = [];
+  private arms: Bakes | null = null;
+  /**
+   * `pieces`: what it is made of. Each may be given another material between two builds, of the same kind; nothing else of it may change.
+   * `joints`: where each bone turns (three numbers a bone), for the poses a thinned surface is held to (`swings`).
+   */
+  constructor(readonly pieces: GamePiece[], private K: number, private joints?: ArrayLike<number>) {}
+  /** The whole bake, as plain arrays. */
+  at(options: GameOptions = {}): GameData {
+    const { pieces, K, joints } = this, opts = gameSettings(options);
+    if (opts.only === 'arms' && joints) return closeArms((this.arms ??= new Bakes(armPieces(pieces, joints), K, joints)).at(wholeOf(opts)), joints);
+    const set = JSON.stringify(opts), faces = pieces.filter((p) => p.key === 'body_head' || p.key === 'body_eye').map((p) => p.material.map);
+    let kept = this.levels.find((l) => l.set === set);
+    if (!kept || kept.faces.some((f, i) => f !== faces[i])) {
+      this.levels = this.levels.filter((l) => l !== kept);
+      this.levels.push((kept = { set, faces, laid: layAll(pieces, K, opts, joints, this.known) }));
+    }
+    return bake(pieces, kept.laid, K, opts, joints);
+  }
+  /** Its pieces have been given other colours. */
+  paint(_who?: unknown): void { this.arms = null; }
+}
+/** One of them. */
+export const bakeGameData = (pieces: GamePiece[], K: number, options: GameOptions = {}, joints?: ArrayLike<number>): GameData => new Bakes(pieces, K, joints).at(options);
+
+const arr = (p: GamePiece, name: string) => p.geometry.getAttribute(name).array as ArrayLike<number>;
+/** Shapes laid over the pieces go with their vertices: a face's (`shapeFace`) where they are asked for, and what bends a thing always. */
+const movesOf = (p: GamePiece, face: boolean): BufferAttribute[] => (face || p.thing ? ((p.geometry.morphAttributes.position as BufferAttribute[] | undefined) ?? []) : []);
+
+/** What a build shows of a piece: a small thing that reads smaller than this build shows goes whole (`Sink.small`), its triangles are not among a piece's. */
+const showing = (opts: Required<GameOptions>) => {
   const shownOf = new Map<GamePiece, ArrayLike<number>>();
-  const shown = (p: GamePiece): ArrayLike<number> => {
+  return (p: GamePiece): ArrayLike<number> => {
     let ix = shownOf.get(p);
     if (ix) return ix;
     ix = p.geometry.index!.array as ArrayLike<number>;
@@ -349,24 +408,24 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     shownOf.set(p, ix);
     return ix;
   };
-  // a tile as the full build has it, or with its hatching drawn lighter
-  const tileData = (map: DataTexture) => (opts.hatch < 1 ? hatched(map.name, Math.max(0, opts.hatch)) : null) ?? (map.image.data as Uint8Array);
-  const all = pieces.filter((p) => (opts.lines === 'ink' || !p.ink) && p.geometry.index && p.geometry.index.count && shown(p).length);
-  const arr = (p: GamePiece, name: string) => p.geometry.getAttribute(name).array as ArrayLike<number>;
-  // shapes laid over the pieces go with their vertices: a face's (`shapeFace`) where they are asked for, and what bends a thing always
-  const moves = (p: GamePiece): BufferAttribute[] => (opts.face || p.thing ? ((p.geometry.morphAttributes.position as BufferAttribute[] | undefined) ?? []) : []);
-  const shapeNames = [...new Set(all.flatMap((p) => moves(p).map((m) => m.name)))];
-  const close = opts.lod <= 1, also = (p: GamePiece, what: 'normal' | 'color', name: string) => (close && opts.face ? ((p.geometry.morphAttributes[what] as BufferAttribute[] | undefined)?.find((m) => m.name === name)?.array ?? null) : null);
-  let from = 0;
-  for (const p of pieces) if (!p.thing || p.home) from += (p.geometry.index?.count ?? 0) / 3;
+};
 
+/** How wide the cells are that rays go through. */
+const CELL = 0.0225;
+
+/** The figure and each thing that is out, laid out for a level. `known`: what was found for a level before, or is for this one. */
+function layAll(pieces: GamePiece[], K: number, opts: Required<GameOptions>, joints: ArrayLike<number> | undefined, known: Found[]): Laid {
+  const poses = joints && (!opts.triangles || opts.triangles >= HELD) ? swings(joints) : [];
+  const shown = showing(opts);
+  const all = pieces.filter((p) => (opts.lines === 'ink' || !p.ink) && p.geometry.index && p.geometry.index.count && shown(p).length);
   // with no budget of its own a thing is thinned by what may be lost, like the figure of level 0, or not at all
   const each = opts.thing || (isFinite(opts.tolerance) ? 0 : Infinity);
-  // Steps 1 and 2 for pieces that are in one place together: the figure, or one thing that is out
-  const lay = (used: GamePiece[], target: number, inside: GamePiece[] = [], alone = false) => {
-    // (a thing that is out is thinned to its budget, but never past what its shape can bear, by its size)
-    const bears = alone && opts.lod && !isFinite(opts.tolerance) ? BEARS[opts.lod - 1] * extent(used.map((p) => arr(p, 'position'))) : opts.tolerance * K;
-    // 1. what is covered, and what is line work: grids only millimetres across
+  const moves = (p: GamePiece) => movesOf(p, opts.face);
+  // Step 1 for pieces that are in one place together, the figure or one thing that is out: what is covered, and what is line work, grids only millimetres across
+  const find = (used: GamePiece[], inside: GamePiece[], alone: boolean): Found => {
+    const like = (a: GamePiece[], b: GamePiece[]) => a.length === b.length && a.every((p, i) => p === b[i]), same = (a: ArrayLike<number>, b: ArrayLike<number>) => a === b || (a.length === b.length && !Array.prototype.some.call(a, (x, i) => x !== b[i]));
+    const had = known.find((f) => like(f.used, used) && like(f.inside, inside) && f.alone === alone && f.lines === opts.lines && f.face === opts.face && used.every((p, i) => same(f.cover[i].idx, shown(p))));
+    if (had) return had;
     let pieceId = 1;
     const lines = new Set<number>();
     const gridOf: number[] = [];
@@ -401,8 +460,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
       for (let v = 0; v < nv; v++) for (let k = 0; k < 4; k++) if (sw[v * 4 + k] > 0.2 && SWAYS.includes(si[v * 4 + k])) loose[v] = 1;
       return { pos, nor: arr(p, 'normal'), idx: shown(p), piece, solid: !p.material.transparent, loose, si, sw, kin: kin(p.key) };
     });
-    const CELL = 0.0225 * K;
-    const field = new Field(cover, CELL);
+    const field = new Field(cover, CELL * K);
     // lines drawn on a surface (seams, a check, stitches) are finer than this build's triangles: they go
     // (of a thing only what lies on it for most of its length: a stick of incense stands in its holder by a fifth)
     const fine = opts.lines ? new Set<number>() : lyingOn(field, cover, lines, 0.006 * K, alone ? 0.6 : 0.2);
@@ -419,8 +477,8 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
         for (let t = 0; t < ix.length; t += 3) if (under.has(ix[t]) && under.has(ix[t + 1]) && under.has(ix[t + 2])) hid[t / 3] = 1;
       }
     });
-    let hiddenCount = 0;
-    for (const h of covered.hidden) for (let i = 0; i < h.length; i++) hiddenCount += h[i];
+    let hidden = 0;
+    for (const h of covered.hidden) for (let i = 0; i < h.length; i++) hidden += h[i];
 
     // What sheathes a kept thing keeps its shape longest: thinned like the rest, a scabbard is a three-sided
     // spike with the blade through its side. Found from inside: the surfaces of the part that keeps the
@@ -456,6 +514,15 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
       const i = gridOf[id * 2], k = gridOf[id * 2 + 1] * 3, g = used[i].sink.grids;
       if (tris.size >= Math.max(3, ((g[k + 1] - 1) * (g[k + 2] - 1)) / 3)) cares[i][k / 3] = SHEATH;
     }
+    const found: Found = { used, inside, lines: opts.lines, face: opts.face, alone, gridOf, cover, field, covered, cares, hidden };
+    known.push(found);
+    return found;
+  };
+  // Steps 1 and 2 for them
+  const lay = (used: GamePiece[], target: number, inside: GamePiece[] = [], alone = false): Laid => {
+    // (a thing that is out is thinned to its budget, but never past what its shape can bear, by its size)
+    const bears = alone && opts.lod && !isFinite(opts.tolerance) ? BEARS[opts.lod - 1] * extent(used.map((p) => arr(p, 'position'))) : opts.tolerance * K;
+    const { gridOf, cover, field, covered, cares, hidden } = find(used, inside, alone);
 
     // 2. thin to the budget, or to what may be lost
     // (the lines that stay: a part's own, and those of its small forms that this build shows)
@@ -620,7 +687,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     });
     // Then every piece is kept clear of what lay under it in the full build, from the skin outwards:
     // it goes down no further than that, and up where that is not enough
-    const lift = coarse ? settle(cover.map((c, i) => ({ ...c, nor: look[i].nor, idx: thinned.idx[i], solid: c.solid && !still(i) })), field, covered.over, CELL, 0.002 * K, 0.012 * K, tuck) : tuck;
+    const lift = coarse ? settle(cover.map((c, i) => ({ ...c, nor: look[i].nor, idx: thinned.idx[i], solid: c.solid && !still(i) })), field, covered.over, CELL * K, 0.002 * K, 0.012 * K, tuck) : tuck;
 
     // the two ends of a ring are one line and the middle of a cap one point: what is there twice moves as one
     if (coarse) used.forEach((p, i) => {
@@ -723,7 +790,7 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
         }
       });
 
-    return { idx: thinned.idx, lift, look, hidden: hiddenCount, worst: thinned.worst };
+    return { list: used, idx: thinned.idx, lift, look, hidden, worst: thinned.worst };
   };
   // the figure first, then each thing by its carry point: a thing is laid out by itself, to its own budget
   const sets = new Map<string, GamePiece[]>([['', []]]);
@@ -732,11 +799,21 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     if (!sets.has(id)) sets.set(id, []);
     sets.get(id)!.push(p);
   }
-  const laid = [...sets].map(([id, list]) => ({ list, ...lay(list, id ? each : opts.triangles, id ? [] : all.filter((p) => p.kept), !!id) }));
-  const used = laid.flatMap((l) => l.list);
-  const thinned = { idx: laid.flatMap((l) => l.idx), worst: laid[0].worst };
-  const lift = laid.flatMap((l) => l.lift), look = laid.flatMap((l) => l.look);
-  const hiddenCount = laid[0].hidden;
+  const laid = [...sets].map(([id, list]) => lay(list, id ? each : opts.triangles, id ? [] : all.filter((p) => p.kept), !!id));
+  return { list: laid.flatMap((l) => l.list), idx: laid.flatMap((l) => l.idx), lift: laid.flatMap((l) => l.lift), look: laid.flatMap((l) => l.look), hidden: laid[0].hidden, worst: laid[0].worst };
+}
+
+function bake(pieces: GamePiece[], laid: Laid, K: number, opts: Required<GameOptions>, joints?: ArrayLike<number>): GameData {
+  const A = opts.atlas, shown = showing(opts), moves = (p: GamePiece) => movesOf(p, opts.face);
+  // a tile as the full build has it, or with its hatching drawn lighter
+  const tileData = (map: DataTexture) => (opts.hatch < 1 ? hatched(map.name, Math.max(0, opts.hatch)) : null) ?? (map.image.data as Uint8Array);
+  const all = pieces.filter((p) => (opts.lines === 'ink' || !p.ink) && p.geometry.index && p.geometry.index.count && shown(p).length);
+  const shapeNames = [...new Set(all.flatMap((p) => moves(p).map((m) => m.name)))];
+  const close = opts.lod <= 1, also = (p: GamePiece, what: 'normal' | 'color', name: string) => (close && opts.face ? ((p.geometry.morphAttributes[what] as BufferAttribute[] | undefined)?.find((m) => m.name === name)?.array ?? null) : null);
+  let from = 0;
+  for (const p of pieces) if (!p.thing || p.home) from += (p.geometry.index?.count ?? 0) / 3;
+  const used = laid.list, thinned = laid;
+  const { lift, look } = laid;
 
   // 3. the atlas. Sharp: every tile in a block of its own at the size the full build shows it,
   // each triangle moved into the block by whole repeats, and what glows or shines told apart
@@ -1135,6 +1212,6 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     ...(relief ? { relief, stuff: stuff! } : {}),
     ...(white ? { white } : {}),
     ...(surfaces.has('body_skin') ? { skin: surfaces.get('body_skin')! } : {}),
-    stats: { triangles: (out.idx.length + glass.idx.length + (faced?.idx.length ?? 0)) / 3, from, hidden: hiddenCount, worst: thinned.worst, tile: Math.round(r), ...(apart.length ? { things: apart.reduce((n, t) => n + t.arrays.index.length / 3, 0) } : {}) },
+    stats: { triangles: (out.idx.length + glass.idx.length + (faced?.idx.length ?? 0)) / 3, from, hidden: laid.hidden, worst: thinned.worst, tile: Math.round(r), ...(apart.length ? { things: apart.reduce((n, t) => n + t.arrays.index.length / 3, 0) } : {}) },
   };
 }

@@ -108,12 +108,20 @@ Flexoid::Flexoid(const FlexoidConfig& config, const Options& opts, For wanted) :
   build();
 }
 
+/** What a game build was made of, for the next: another level of the figure, or the figure in other colours. */
 struct Flexoid::Drawn {
-  double detail;
-  bool face, apart;
-  facet::FacetBuilds builds;
+  bool face;
+  int faceSize;
+  std::unique_ptr<game::Bakes> bakes;
+  std::unique_ptr<facet::FacetBuilds> facets;
   List<KeptData> carried;
+  /** The things that are out as objects of their own, by their places: their pieces come after the figure's. */
+  List<CarryId> away;
   V2 before;
+  /** Whether it is of the figure as it is now. */
+  bool now = true;
+  List<GamePiece>& pieces() { return facets ? facets->pieces : bakes->pieces; }
+  GameData at(const game::GameSettings& set) { return facets ? facets->at(set) : bakes->at(set); }
 };
 
 Flexoid::~Flexoid() = default;
@@ -133,23 +141,39 @@ void Flexoid::configure(const FlexoidConfig& config) {
   applyParts(config.parts);
 }
 
-GameData Flexoid::gameData(const FlexoidConfig& config, const List<game::GameOptions>& game, Opt<int> faceResolution, const Out& out, const List<ClipWish>& clips) {
+Flexoid::Maker::Maker(List<game::GameOptions> game, Opt<int> faceResolution, Out out, List<ClipWish> clips) : game(game.empty() ? List<game::GameOptions>(1) : std::move(game)), face(faceResolution), out(std::move(out)), clips(std::move(clips)) {}
+Flexoid::Maker::~Maker() = default;
+
+GameData Flexoid::Maker::make(const FlexoidConfig& config) {
   // 'all': every thing the outfit keeps as an object of its own, as a game that has them drawn and put away wants them
-  Flexoid f(config, {.faceResolution = faceResolution, .game = game.empty() ? List<game::GameOptions>(1) : game, .out = out.all ? List<CarryId>() : out.ids}, out.all ? For::kept : For::data);
+  const For first = out.all ? For::kept : For::data;
+  // (one that is refused half way is no beginning for the next)
+  std::unique_ptr<Flexoid> f = std::move(last);
+  if (!f) f.reset(new Flexoid(config, {.faceResolution = face, .game = game, .out = out.all ? List<CarryId>() : out.ids}, first));
+  else {
+    if (out.all) f->out.clear();
+    f->wanted = first, f->at = 0, f->faceSize = f->ladder[0].face;
+    f->configure(config);
+    f->rebuild();
+  }
   if (out.all) {
-    f.wanted = For::data;
-    for (const auto& [id, at] : f.carry) if (at.thing) f.out.push_back(id);
-    f.rebuild();
+    f->wanted = For::data;
+    for (const auto& [id, at] : f->carry) if (at.thing) f->out.push_back(id);
+    f->rebuild();
   }
   // (nobody else has seen what was built)
-  const auto made = [&] { return std::move(*std::const_pointer_cast<GameData>(std::exchange(f.data, nullptr))); };
+  const auto made = [&] { return std::move(*std::const_pointer_cast<GameData>(std::exchange(f->data, nullptr))); };
   GameData data = made();
-  for (size_t i = 1; i < f.ladder.size(); i++) {
-    f.setLevel(int(i));
+  for (size_t i = 1; i < f->ladder.size(); i++) {
+    f->setLevel(int(i));
     data.further.push_back(made());
   }
-  if (!clips.empty()) data.clips = f.clipData(clips);
+  if (!clips.empty()) data.clips = f->clipData(clips);
+  last = std::move(f);
   return data;
+}
+GameData Flexoid::gameData(const FlexoidConfig& config, const List<game::GameOptions>& game, Opt<int> faceResolution, const Out& out, const List<ClipWish>& clips) {
+  return Maker(game, faceResolution, out, clips).make(config);
 }
 GameData Flexoid::gameData(const FlexoidConfig& config, const game::GameOptions& game, Opt<int> faceResolution, const Out& out, const List<ClipWish>& clips) {
   return gameData(config, List<game::GameOptions>{game}, faceResolution, out, clips);
@@ -232,11 +256,12 @@ void Flexoid::setStyle(const StyleOption& next) {
   rebuild();
 }
 void Flexoid::restyle(const Opt<StyleOption>& next) {
-  const double was = calm();
+  const Style was = style;
+  const double calmed = calm();
   style = resolveStyle(next);
-  calmMoved = calmMoved || was != calm();
+  calmMoved = calmMoved || calmed != calm();
   // what was drawn in another style is no use to this one
-  built.clear();
+  if (!(style == was)) built.clear(), home.clear();
 }
 double Flexoid::calm() const { return round(calmOf(style.motion) * 100) / 100; }
 
@@ -424,7 +449,7 @@ void Flexoid::tint(Material& mat, const Str& color) const {
 }
 
 /** The face and the eyes are painted: skin tone, lips, brows and iris live in their own textures. */
-void Flexoid::paintFace(Material& m, bool eye) {
+void Flexoid::paintFace(Material& m, bool eye) const {
   if (eye) {
     m.map = body::eyeTexture(resolveColor("@eyes"), headGrid ? headGrid->eye.iris : 1, photoOf(style.surface), toonPaint());
   } else if (headGrid) {
@@ -506,7 +531,7 @@ void Flexoid::recolor(const Str& key) {
 bool Flexoid::refit(const BodyParams& body) {
   if (!fit(body)) return false;
   rigVersion++;
-  built.clear();
+  built.clear(), home.clear();
   return true;
 }
 
@@ -616,7 +641,18 @@ int Flexoid::wearLevel(std::string_view slot, const PartSelection& sel) const {
 
 void Flexoid::rebuild() {
   forget();
+  if (drawn) drawn->now = false;
   build();
+}
+
+/** What a kept piece looks like now: its material, or another where its colour, or the face painted on it, is another. */
+void Flexoid::repaint(GamePiece& p, const Str& slot) const {
+  const Str ch = p.key.substr(p.key.rfind('_') + 1);
+  auto m = std::make_shared<Material>(*p.material);
+  if (slot != "body") tint(*m, channelColor(*fx::parts::getPart(slot, parts.at(slot).id), parts.at(slot), ch));
+  else if (ch == "head" || ch == "eye") paintFace(*m, ch == "eye");
+  else tint(*m, bodyColor(ch));
+  if (m->color != p.material->color || m->map != p.material->map) p.material = std::move(m);
 }
 
 void Flexoid::build() {
@@ -663,12 +699,18 @@ void Flexoid::build() {
     setEyes(*data->beforeEye);
     this->data = data;
   };
-  if (drawn && set && drawn->detail == set->detail && drawn->face == set->face && drawn->apart == set->thing > 0) return whole(drawn->builds.at(*set), drawn->carried, drawn->before);
-  drawn = nullptr;
-
   List<Worn> worn;
   const std::unique_ptr<Ctx> context = this->context(&worn);
   Ctx& c = *context;
+  // a game build with a budget for things thins a thing at home by itself: it is drawn apart from its part
+  const bool apart = set && set->thing > 0;
+  // (a build that is handed over keeps what it drew, for the next level and for the figure with something changed)
+  const bool keeps = wanted != For::figure;
+  if (const Str way = !keeps ? Str() : text(c.detail) + " " + (c.headDetail ? text(*c.headDetail) : "") + (apart ? " apart" : ""); way != drawnWay) drawnWay = way, drawn = nullptr, built.clear(), home.clear();
+  if (drawn && drawn->now && drawn->face == set->face) {
+    if (faceSize != std::exchange(drawn->faceSize, faceSize)) for (GamePiece& p : drawn->pieces()) if (p.key == "body_head") repaint(p, "body");
+    return whole(drawn->at(*set), drawn->carried, drawn->before);
+  }
   List<GamePiece> made;
   // (a faceted figure is cut out of every piece together, as a game build is baked)
   const bool cut = faceted();
@@ -677,7 +719,7 @@ void Flexoid::build() {
   List<Cover>& covers = c.covered;
   // A part is drawn again only when it changed or something it asked about the outfit did (`Ctx::reads`);
   // the game build is baked from every piece each time
-  const bool keep = !pieces;
+  const bool keep = !pieces || keeps;
   if (!keep) built.clear();
   List<Str> stays{"body"};
   List<KeptData> carried;
@@ -685,8 +727,23 @@ void Flexoid::build() {
   V2 before{0, 0};
   const auto stands = [&](const V2& eyes) { for (const int i : {0, 1}) before[i] = max(before[i], eyes[i]); };
   List<Str> fresh;
-  // a game build with a budget for things thins a thing at home by itself: it is drawn apart from its part
-  const bool apart = set && set->thing > 0;
+  // (what was kept is as it was painted: contact shadows and face shapes are laid over it anew)
+  List<std::pair<Geometry*, const Floats*>> painted;
+  const auto take = [&](const Built& kept, const Str& slot) {
+    for (const Str& key : kept.keys) {
+      seen.push_back(key);
+      if (!pieces) recolor(key);
+    }
+    for (size_t i = 0; i < kept.pieces.size(); i++) {
+      pieces->push_back(kept.pieces[i]);
+      repaint(pieces->back(), slot);
+      painted.emplace_back(kept.pieces[i].geometry.get(), &kept.shades[i]);
+    }
+  };
+  const auto keptOf = [&](Built b, size_t from) {
+    if (pieces) for (size_t i = from; i < pieces->size(); i++) b.pieces.push_back((*pieces)[i]), b.shades.push_back((*pieces)[i].geometry->color);
+    return b;
+  };
   Bust* const bust = rig.bust.get();
   for (const auto& [slot, part, sel] : worn) {
     const PartDef& def = *part;
@@ -708,16 +765,15 @@ void Flexoid::build() {
       sig += Str(c.filled ? " f" : " e") + (flip ? "~" : "");
       for (const auto& [id, holds] : def.keeps) if (includes(c.out, id)) sig += " " + id;
     }
-    if (const Built* kept = built.find(slot); kept && kept->def == part && kept->sig == sig && c.same(kept->reads)) {
+    const auto still = [&](const Built* b) { return b && b->def == part && b->sig == sig && c.same(b->reads) ? b : nullptr; };
+    const Built* const now = still(built.find(slot));
+    if (const Built* const kept = now ? now : still(home.find(slot))) {
       covers.insert(covers.end(), kept->covers.begin(), kept->covers.end());
       c.hung.insert(c.hung.end(), kept->skirts.begin(), kept->skirts.end());
       if (slot == "top") c.cloth(kept->cloth);
       carried.insert(carried.end(), kept->carry.begin(), kept->carry.end());
       stands(kept->eyes);
-      for (const Str& key : kept->keys) {
-        seen.push_back(key);
-        recolor(key);
-      }
+      take(*kept, slot);
       continue;
     }
     c.reads.clear();
@@ -769,6 +825,7 @@ void Flexoid::build() {
       return makeMaterial(slot + "_" + ch, channelKind(def, ch), channelColor(def, *sel, ch), {.opacity = cd->opacity, .wear = startsWith(cd->color, "@") ? 0.0 : level, .surface = style.surface});
     };
     const double seed = slotIndex(slot) * 13 + 1;
+    const size_t from = made.size();
     const List<Str> keys = commit(slot, *b, seen, material, level, seed, pieces, &def);
     if (c.apart) for (const auto& [id, a] : *c.apart) {
       // the thing's pieces, where the part has them: named for the thing, as they are when it is out
@@ -790,25 +847,23 @@ void Flexoid::build() {
     const V2 eyes = slot == "hair" || slot == "beard" ? V2{0, 0} : body::beforeEyes(*b, rig);
     stands(eyes);
     fresh.push_back(slot);
-    if (keep) built[slot] = {.def = part, .sig = sig, .reads = c.reads, .covers = own, .keys = keys, .skirts = List<Hung>(c.hung.begin() + hung, c.hung.end()), .carry = std::move(gives), .eyes = eyes, .cloth = cloth};
+    if (keep) (wanted == For::kept && !def.keeps.empty() ? home : built)[slot] = keptOf({.def = part, .sig = sig, .reads = c.reads, .covers = own, .keys = keys, .skirts = List<Hung>(c.hung.begin() + hung, c.hung.end()), .carry = std::move(gives), .eyes = eyes, .cloth = cloth}, from);
   }
   if (wanted == For::kept) {
     setCarry(carried);
     return;
   }
-  std::erase_if(built, [&](const auto& kept) { return !includes(stays, kept.first); });
+  for (auto* all : {&built, &home}) std::erase_if(*all, [&](const auto& kept) { return !includes(stays, kept.first); });
   // the body, less what the clothes cover and what is missing
   for (const Cover& cover : stumpCovers(c.stumps)) covers.push_back(cover);
   Str bodySig = face.mouth + " " + face.brows + " " + face.eyes + " " + face.stubble + " " + face.lines + " " + face.lashes + " " + text(c.detail) + (c.headDetail ? " " + text(*c.headDetail) : "");
   for (const Cover& cover : covers) bodySig += " " + cover.tube + " " + text(cover.from) + " " + text(cover.to);
   const Built* const keptBody = built.find("body");
   if (keptBody && keptBody->sig == bodySig && c.same(keptBody->reads)) {
-    for (const Str& key : keptBody->keys) {
-      seen.push_back(key);
-      recolor(key);
-    }
+    take(*keptBody, "body");
   } else {
     c.reads.clear();
+    const size_t from = made.size();
     MeshBuilder b;
     c.b = &b;
     c.begin(nullptr, 0);
@@ -823,7 +878,7 @@ void Flexoid::build() {
       return m;
     }, 0, 0, pieces);
     c.b = nullptr;
-    if (keep) built["body"] = {.sig = bodySig, .reads = c.reads, .keys = keys};
+    if (keep) built["body"] = keptOf({.sig = bodySig, .reads = c.reads, .keys = keys}, from);
   }
   // from here on the torso's surface is that of what is worn on it
   if (bust) bust->span = c.wears("top") ? bustSpan(c, "top") : 0;
@@ -863,14 +918,30 @@ void Flexoid::build() {
     if (live) live->refresh();
   } else if (pieces) {
     // the same painted pieces as ever, then hidden parts out, thinned, and welded into one mesh
+    List<const KeptData*> away;
+    for (const KeptData& k : carried) if (k.thing && includes(out, k.id) && std::none_of(away.begin(), away.end(), [&](const KeptData* a) { return a->id == k.id; })) away.push_back(&k);
+    // (where every one of them is what it was, only their colours are others)
+    if (drawn && fresh.empty() && drawn->face == set->face) {
+      List<GamePiece>& were = drawn->pieces();
+      const size_t n = made.size();
+      bool same = were.size() >= n && drawn->away.size() == away.size();
+      for (size_t i = 0; i < n && same; i++) same = were[i].geometry == made[i].geometry;
+      for (size_t i = 0; i < away.size() && same; i++) same = drawn->away[i] == away[i]->id;
+      if (same) {
+        for (size_t i = 0; i < were.size(); i++) if (i < n) were[i].material = made[i].material; else repaint(were[i], were[i].kept->slot);
+        if (drawn->facets) drawn->facets->paint(who ? &*who : nullptr); else drawn->bakes->paint();
+        drawn->carried = std::move(carried), drawn->before = before, drawn->faceSize = faceSize, drawn->now = true;
+        return whole(drawn->at(*set), drawn->carried, before);
+      }
+    }
+    drawn = nullptr;
     List<Geometry*> geometries;
+    for (const auto& [g, shade] : painted) g->color = *shade, g->morphs.clear();
     for (const GamePiece& p : *pieces) geometries.push_back(p.geometry.get());
     shadeOcclusion(geometries, K);
     // a kept thing that is out is baked beside the figure: its own pieces, in its own frame
-    List<CarryId> away;
-    for (const KeptData& k : carried) {
-      if (!k.thing || !includes(out, k.id) || includes(away, k.id)) continue;
-      away.push_back(k.id);
+    for (const KeptData* const a : away) {
+      const KeptData& k = *a;
       const Mat4 at = Mat4().compose(Vec3(k.at).multiplyScalar(K), quatOf(k.q), Vec3(1, 1, 1));
       for (ThingPiece& t : thingPieces(k.id, k.slot)) pieces->push_back({.key = k.holds + "_" + t.channel, .geometry = std::move(t.geometry), .material = std::move(t.material), .sink = std::move(t.sink), .ink = t.ink, .thing = k.id, .kept = game::KeptIn{k.slot, at}});
     }
@@ -878,12 +949,13 @@ void Flexoid::build() {
     if (set->face) layFace(among);
     Doubles joints;
     for (const Vec3& j : rig.joints) for (const double x : {j.x, j.y, j.z}) joints.push_back(x * K);
-    // (only `gameData` goes through its levels one after another, with nothing changed between them)
-    if (cut && wanted == For::data && ladder.size() > 1) {
-      drawn.reset(new Drawn{set->detail, set->face, apart, facet::FacetBuilds(std::move(*pieces), K, who ? &*who : nullptr, std::move(joints)), std::move(carried), before});
-      return whole(drawn->builds.at(*set), drawn->carried, before);
-    }
-    whole(cut ? facet::bakeFacets(std::move(*pieces), K, who ? &*who : nullptr, *set, std::move(joints)) : game::bakeGameData(*pieces, K, *set, joints), carried, before);
+    auto now = std::make_unique<Drawn>();
+    now->face = set->face, now->faceSize = faceSize, now->carried = std::move(carried), now->before = before;
+    if (keeps) for (const KeptData* a : away) now->away.push_back(a->id);
+    if (cut) now->facets = std::make_unique<facet::FacetBuilds>(std::move(made), K, who ? &*who : nullptr, std::move(joints));
+    else now->bakes = std::make_unique<game::Bakes>(std::move(made), K, std::move(joints));
+    whole(now->at(*set), now->carried, before);
+    if (keeps) drawn = std::move(now);
     if (wanted == For::data) return;
   } else {
     setCarry(carried);

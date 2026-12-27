@@ -7,6 +7,7 @@ import { netPicture } from '../../src/facet/net';
 import { CLOSE, foldAt, folds, FULL, SLEEVE } from '../../src/parts/folds';
 import { randomConfig } from '../../src/random';
 import { Flexoid } from '../../src/Flexoid';
+import type { FlexoidConfig } from '../../src/config';
 import { type GameArrays, type GameData, type GameOptions, tintGame } from '../../src/game/data';
 import { packGame } from '../../src/game/pack';
 import { packProps, propPackData } from '../../src/game/props';
@@ -68,6 +69,14 @@ area('facets', (): Job[] => [
   ['game lines', (to) => build(to, Flexoid.gameData({ style: 'faceted', parts: { top: 'pleatedgown', bottom: 'shellpants', mask: 'jackalmask', hat: 'woundcap' } }, { lod: 0 }, undefined, 'all'))],
   ['game coloured', (to) => { const d = game('Goth', { lod: 2, channels: true }); build(to, d), to.say('tinted', tintGame(d.opaque, Object.fromEntries(Object.keys(d.opaque.channels ?? {}).map((k, i) => [k, ['#aa2211', '#2f6fb0', '#e8e0c0'][i % 3]])))); }],
   ...Array.from({ length: 24 }, (_, i): Job => [`game anyone ${i}`, (to) => build(to, Flexoid.gameData({ ...randomConfig(7000 + i), style: 'faceted' }, { lod: (i % 4) as 0 | 1 | 2 | 3, face: i % 3 === 0 }, undefined, 'all'))]),
+  // somebody who is changed, by one maker: colours, hair, a face, how worn a piece is, another piece
+  ...(['inked', 'faceted'] as const).map((style): Job => [`changed ${style}`, (to) => {
+    const maker = Flexoid.maker([{ lod: 1, face: true }, { lod: 3 }], undefined, 'all'), c: FlexoidConfig = { ...PRESETS.Outlaw, style };
+    const now = (what: string, more: FlexoidConfig) => { Object.assign(c, more); const d = maker.make(c); to.say(what, packGame(d)); };
+    now('first', {}), now('skin', { colors: { ...c.colors, skin: '#5a7387' } }), now('hair', { parts: { ...c.parts, hat: null, hair: 'ponytail' } });
+    now('face', { face: { brows: 'thick', lines: 'aged' } }), now('torn', { parts: { ...c.parts, top: { id: 'shirt', condition: 'torn', colors: { main: '#7a5a2c' } } } });
+    now('eyes', { colors: { ...c.colors, eyes: '#3f8f5a' } }), maker.dispose();
+  }]),
   ...WHO.slice(1, 4).map((who): Job => [`body ${who}`, async (to) => {
     const f = new Flexoid(styled(who));
     meshes(to, f);
