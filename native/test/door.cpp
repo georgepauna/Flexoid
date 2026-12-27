@@ -59,9 +59,26 @@ static void show(Props& p) {
   std::printf("%s\n", json(p).c_str());
 }
 static void show(Pose p) {
-  const std::string things = marked(p.things), props = marked(p.props), m = mark(p.bones) + " " + mark(p.face) + " " + things + " " + props + " " + mark(p.grips);
+  const std::string things = marked(p.things), props = marked(p.props), places = marked(p.places), m = mark(p.bones) + " " + mark(p.face) + " " + things + " " + props + " " + mark(p.grips) + (places.empty() ? "" : " " + places);
   p.bones.clear(), p.face.clear(), p.grips.clear();
   std::printf("pose %s %s\n", m.c_str(), json(p).c_str());
+}
+static void show(const Answer<Patched>& a) {
+  if (!a) { std::printf("refused: %s\n", a.why.c_str()); return; }
+  Patched p = *a;
+  std::string s;
+  for (Piece& x : p.pieces) s += marked(x) + " ";
+  std::printf("patched %s%s\n", s.c_str(), json(p).c_str());
+}
+/** Every kind of wound, each in several places. */
+static std::vector<Patch> everywhere() {
+  std::vector<Patch> all;
+  const char *kinds[] = {"cut", "gash", "stab", "graze", "bandage"}, *places[] = {"head", "cheek", "neck", "shoulder", "chest", "belly", "side", "back", "upperArm", "forearm", "thigh", "shin"};
+  for (int i = 0; i < 24; i++) {
+    Patch& p = all.emplace_back(Patch{.what = kinds[i % 5], .where = places[i % 12], .side = i < 12 ? "L" : "R", .bleeds = i % 2 == 0, .size = 0.7 + i * 0.03, .along = (i - 12) * 0.02, .round = (i - 12) * 4.0, .seed = i + 1.0});
+    if (i % 3 == 0) p.turn = i * 7.0;
+  }
+  return all;
 }
 static void said(const Answer<bool>& a) { a ? std::printf("done\n") : std::printf("refused: %s\n", a.why.c_str()); }
 static void whether(const Answer<bool>& a) { a ? std::printf("%s\n", *a ? "true" : "false") : std::printf("refused: %s\n", a.why.c_str()); }
@@ -100,6 +117,16 @@ static int speed() {
     std::printf("level %d: %.0f ms, %.0f triangles, %.0f KB of mesh, %.0f KB of picture, %.0f KB kept\n", l, since(t), p->levels[0].triangles, bytes / 1024.0, p->levels[0].atlas.size() / 1024.0, p->kept.size() / 1024.0);
     last = std::move(*p);
   }
+  // wounds and bandages put on somebody who is made, and taken off again (nothing is left of them)
+  for (int l = 0; l < 4; l++) {
+    const auto p = make(*preset("Knight"), {.levels = {(double)l}});
+    const std::vector<Patch> badly = *wounds("badly", true), one = {{.what = "bandage", .where = "thigh", .side = "R"}};
+    for (const auto* list : {&badly, &one}) {
+      double took = 1e9, n = 0;
+      for (int i = 0; i < 5; i++) { t = Clock::now(); const auto laid = patched(*p, l, *list); took = std::min(took, since(t)), n = laid->triangles; }
+      std::printf("level %d, %s: %.1f ms, %.0f triangles\n", l, list == &badly ? "badly hurt" : "one bandage", took, n);
+    }
+  }
   std::vector<Figure> crowd;
   t = Clock::now();
   for (int i = 0; i < 100; i++) crowd.push_back(*Figure::make(last.kept, i));
@@ -127,6 +154,21 @@ static int speed() {
   t = Clock::now();
   crowd[0].play("Run");
   std::printf("a clip that was not baked with it: %.1f ms\n", since(t));
+  // a bench of another height for each clip that has one: a figure that is told of it, and what a person made with ten of them weighs more
+  Making bare, benches;
+  bare.levels = benches.levels = {3};
+  bare.clips = {"Hammer"}, benches.clips = {"Hammer"};
+  for (int i = 0; i < 10; i++) benches.worked.push_back({"Hammer", {.height = 0.6 + 0.05 * i}, {}});
+  const auto one = make(*preset("Knight"), bare), ten = make(*preset("Knight"), benches);
+  const Figure smith = *Figure::make(one->kept), told = *Figure::make(ten->kept);
+  for (const char* clip : {"Hammer", "Saw", "Forge", "Chisel", "ChopLog"}) {
+    t = Clock::now();
+    for (int i = 0; i < 10; i++) smith.workAt(clip, {.height = 0.6 + 0.02 * i});
+    std::printf("%s told of another height: %.2f ms each\n", clip, since(t) / 10);
+  }
+  t = Clock::now();
+  for (int i = 0; i < 10; i++) told.workAt("Hammer", {.height = 0.6 + 0.05 * i});
+  std::printf("baked with the person: %.3f ms each, and %.1f KB\n", since(t) / 10, (ten->kept.size() - one->kept.size()) / 10240.0);
   for (size_t i = 0; i < crowd.size(); i++) { Playing how; how.at = i * 0.01; crowd[i].play("Walk", how); }
   t = Clock::now();
   for (int f = 0; f < 60; f++) for (const Figure& x : crowd) x.update(1 / 60.0), x.pose();
@@ -134,7 +176,56 @@ static int speed() {
   return 0;
 }
 
+// `door animals [all]`: animals alone; else they come after the people.
+static int beasts(bool every) {
+  const auto kinds = animals();
+  for (const AnimalOf& a : *kinds) std::printf("animal %s\n", json(a).c_str());
+  const auto refused = [](const Answer<Person>& a) { std::printf("%s%s\n", a ? "made" : "refused: ", a.why.c_str()); };
+  for (const char* wrong : {"{}", R"({"species":"nobody"})", R"({"species":"sheep","breed":"none"})", R"({"species":"sheep","wear":{"neck":"nothing"}})"}) refused(makeAnimal(wrong));
+  refused(makeAnimal(R"({"species":"sheep"})", {.atlas = 64})), refused(makeAnimal(R"({"species":"sheep"})", {.clips = {"Fly"}}));
+  std::vector<std::pair<std::string, Making>> asked;
+  if (every) for (const AnimalOf& a : *kinds) asked.push_back({"{\"species\":\"" + a.species + "\"}", {}});
+  else {
+    asked.push_back({R"({"species":"sheep"})", {.clips = {"Idle", "Walk", "Run", "Eat", "Hurt", "Die"}}});
+    asked.push_back({R"({"species":"boar","seed":4,"size":1.1})", {.levels = {0, 2}, .clips = {"Walk", "Run", "Scrape", "Charge", "Attack", "Gore", "Hurt", "Die", "Dead"}, .atlas = 512}});
+    asked.push_back({R"({"species":"horse","wear":{"body":"","neck":{"id":"collar","colors":{"strap":"#335577"}}},"body":{"legs":9},"style":"cartoon"})", {.levels = {3}}});
+    asked.push_back({R"({"species":"dog","style":"faceted"})", {.levels = {2}, .clips = {"Walk"}}});
+    for (const char* s : {"crab", "butterfly", "octopus", "snake", "fish", "chicken"}) {
+      Making how{.levels = {1, 3}};
+      const auto& has = std::find_if(kinds->begin(), kinds->end(), [&](const AnimalOf& a) { return a.species == s; })->clips;
+      for (const char* c : {"Idle", "Attack", "Die"}) if (std::find(has.begin(), has.end(), c) != has.end()) how.clips.push_back(c);
+      asked.push_back({std::string("{\"species\":\"") + s + "\"}", how});
+    }
+  }
+  for (const auto& [config, how] : asked) {
+    auto p = makeAnimal(config, how);
+    std::printf("animal %s\n", config.c_str());
+    if (!p) { std::printf("refused: %s\n", p.why.c_str()); continue; }
+    const auto kept = p->kept;
+    show(*p);
+    const auto made = Animal::make(kept);
+    if (!made) { std::printf("refused: %s\n", made.why.c_str()); continue; }
+    const Animal& a = *made;
+    const auto step = [&](int n) {
+      for (int i = 1; i <= n; i++) {
+        const auto m = a.update(1 / 30.0);
+        if (!m->empty()) { std::printf("marks {\"m\":["); for (const Mark& x : *m) std::printf("%s%s", &x == &(*m)[0] ? "" : ",", json(x).c_str()); std::printf("]}\n"); }
+        if (i % 10 == 0) show(*a.pose());
+      }
+    };
+    const auto list = *a.clips();
+    for (const ClipOf& c : list) std::printf("clip %s\n", json(c).c_str());
+    listed("bones", a.bones()), show(*a.pose()), step(1);
+    for (size_t i = 0; i < list.size() && i < 9; i++) said(a.play(list[i].name)), step(list[i].loop ? 20 : 60), std::printf("%s ", a.playing()->c_str()), said(a.time());
+    AnimalPlaying once{.fade = 0, .loop = false, .speed = 1.5, .at = 0.1}, stay{.goOn = false};
+    said(a.play(list[0].name, once)), said(a.watch({2, 0.6, 1})), step(20), said(a.watch({-0.4, 0, 1})), step(20), said(a.watch({0, 1, -3})), step(20), said(a.watchOff()), step(60);
+    said(a.play(list.back().name, stay)), whether(a.pace(0.5)), step(20), whether(a.pace(-1)), said(a.play("Nothing")), said(a.watch({0, NAN, 0})), said(a.stop()), step(10), whether(a.pace(1));
+  }
+  return 0;
+}
+
 int main(int argc, char** argv) {
+  if (argc > 1 && !std::strcmp(argv[1], "animals")) return beasts(argc > 2);
   if (argc > 1 && !std::strcmp(argv[1], "speed")) return speed();
   listed("presets", presets()), listed("worlds", worlds()), listed("themes", themes()), listed("expressions", expressions()), listed("faceShapes", faceShapes()), listed("bones", bones()), listed("gaits", gaits());
   const auto picture = facetPicture();
@@ -170,10 +261,22 @@ int main(int argc, char** argv) {
   if (!flat) return std::printf("refused: %s\n", flat.why.c_str()), 1;
   show(*flat);
   std::printf("refused: %s\n", makeProps({{.id = "cup"}}, {.style = "paper"}).why.c_str());
+  // wounds and a bandage where a leg is missing, and what cannot be laid; how somebody is, by what they have
+  for (const char* how : {"whole", "hurt", "badly"}) for (const bool bleeds : {false, true}) for (const double seed : {1.0, 2.0}) {
+    std::string w;
+    for (const Patch& p : *wounds(how, bleeds, seed)) w += (w.empty() ? "" : ",") + json(p);
+    std::printf("wounds {\"w\":[%s]}\n", w.c_str());
+  }
+  const auto lame = make("{\"missing\":{\"leg\":\"L\",\"legAt\":\"thigh\"}}", {.levels = {3}});
+  show(patched(*lame, 3, {{.what = "cut", .where = "shin"}, {.what = "bandage", .where = "shin", .side = "R"}, {.what = "cut", .where = "thigh", .size = 9}}));
+  show(patched(*lame, 2, {})), show(patched(*lame, 3, {{.what = "burn", .where = "shin"}})), show(patched(*lame, 3, {{.what = "cut", .where = "nose"}}));
+  show(patched(*lame, 3, {{.what = "cut", .where = "shin", .side = "M"}})), show(patched(*lame, 3, {{.what = "cut", .where = "shin", .seed = std::nan("")}}));
+  std::printf("refused: %s\n", wounds("dead").why.c_str());
   Chance classical;
   classical.world = "classical";
   Making plain, armed, far, still, facets;
   armed.levels = {0, 2}, armed.clips = {"Walk"}, armed.bothWays = {"Wave", "Throw"}, armed.atlas = 512;
+  armed.worked = {{"Hammer", {.height = 0.7}, {}}, {"Hammer", {.height = 0.9, .ahead = 0.45}, true}, {"Forge", {.height = 0.62}, {}}};
   far.levels = {3}, far.things = false;
   still.levels = {2}, still.face = false;
   facets.levels = {0, 3}, facets.clips = {"Walk"};
@@ -191,6 +294,7 @@ int main(int argc, char** argv) {
     std::printf("%s %s\n", a.name, a.config.c_str());
     if (!p) { std::printf("refused: %s\n", p.why.c_str()); continue; }
     const auto kept = p->kept;
+    for (const Level& l : p->levels) show(patched(*p, l.level, *wounds("badly", true, 3))), show(patched(*p, l.level, *wounds("badly", false, 4))), show(patched(*p, l.level, everywhere()));
     show(*p);
     const auto made = Figure::make(kept, 5);
     if (!made) { std::printf("refused: %s\n", made.why.c_str()); continue; }
@@ -255,6 +359,19 @@ int main(int argc, char** argv) {
     said(f.letGo()), said(f.reach("R", {-0.3, 1.1, 0.35})), said(f.reach("L", {0.3, 1.3, 0.3}, 0.5)), step(10), whether(f.pause()), step(10), said(f.reachOff("R")), step(10), whether(f.resume()), said(f.reachOff("L")), step(10);
     const double none = std::nan("");
     said(f.watch({0, none, 1})), said(f.watch({0, 1, 1}, 2)), said(f.aim(none, 0)), said(f.reach("R", {0, 1, 1}, -1)), said(f.place({0, 0, 0}, none));
+    // at benches: those it was baked for and others, one that is out of reach, what cannot be told, and as it was drawn again
+    const auto at = [&](const char* clip, const Workplace& place) {
+      const auto spots = f.workAt(clip, place);
+      if (!spots) { std::printf("refused: %s\n", spots.why.c_str()); return; }
+      std::string s;
+      for (const WorkSpot& x : *spots) s += (s.empty() ? "" : ",") + json(x);
+      std::printf("works {\"at\":[%s]}\n", s.c_str());
+    };
+    Playing turned;
+    turned.mirror = true;
+    said(f.reachOff("R")), said(f.watchOff()), at("Hammer", {.height = 0.7}), said(f.play("Hammer")), step(20), at("Hammer", {.height = 0.9, .ahead = 0.45}), step(20), said(f.play("Hammer", turned)), step(20);
+    at("Forge", {.height = 0.62}), said(f.play("Forge")), step(20), at("Saw", {.height = 1.4, .ahead = 0.2}), said(f.play("Saw")), step(20), at("Chisel", {.ahead = 0.4}), said(f.play("Chisel")), step(20), at("Chisel", {}), step(10), at("Stir", {.height = 0.4});
+    at("Walk", {.height = 0.7}), at("Slice", {.ahead = 0.5}), at("Hammer", {.height = none}), at("Hammering", {});
     // over a slope at a slant, up steps, put elsewhere, and off the ground again
     const auto land = [](double x, double z, double = 0) { return z < 3 ? 0.3 * z + 0.1 * x : 0.9 + 0.1 * x + 0.18 * std::floor((z - 3) / 0.6); };
     said(f.ground(land)), said(f.go(2));
@@ -275,4 +392,5 @@ int main(int argc, char** argv) {
     left.mirror = other.mirror = true;
     said(g.play("Walk")), on(5), said(g.gesture("Wave", left)), on(10), said(g.play("Throw", other)), on(10);
   }
+  return beasts(false);
 }

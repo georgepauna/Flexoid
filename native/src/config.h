@@ -153,6 +153,8 @@ JsonValue readJson(std::string_view text);
 /** The config as JSON, letter for letter as `JSON.stringify` writes it. */
 Str jsonOf(const FlexoidConfig& config);
 Str jsonOf(const PartSelection& selection);
+class Json;
+void writeJson(Json& j, const SomeStyle& s);
 /** A config a game hands over as JSON. A field whose value makes no sense is left out; `Refused` where the text is no JSON, or no object. */
 FlexoidConfig configOf(std::string_view json);
 FlexoidConfig configOf(const JsonValue& json);

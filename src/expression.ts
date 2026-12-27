@@ -250,6 +250,8 @@ export const EXPRESSIONS = {
   rage: { browDown: 1, sneer: 0.6, bare: 0.6, stretch: 0.6, mouthOpen: 0.6, squint: 0.3, irisSmall: 0.4 },
   command: { browDown: 0.5, mouthOpen: 0.4, stretch: 0.2, wide: 0.15 },
   shout: { browDown: 0.7, mouthOpen: 0.9, bare: 0.4, stretch: 0.3, sneer: 0.2, squint: 0.2 },
+  // (out of their mind with hunger: nobody at home behind it)
+  ravenous: { wide: 0.8, irisSmall: 0.9, browDown: 0.35, mouthOpen: 0.34, bare: 0.45, stretch: 0.2 },
   // ---- taken aback ----
   oh: { browUp: 0.6, wide: 0.3, mouthOpen: 0.15, pucker: 0.3 },
   surprise: { browUp: 1, wide: 1, mouthOpen: 0.32, pucker: 0.4, irisSmall: 0.45 },
@@ -390,6 +392,7 @@ export const GLANCES: Partial<Record<FaceName, Glance>> = {
   seethe: { dart: 0.2, blinks: 0.5 },
   wonder: { dart: 0.5 },
   awe: { look: [0, 0.5], hold: 1, dart: 0.3, blinks: 0.4 },
+  ravenous: { dart: 0, blinks: 0.1 },
   stunned: { dart: 0, blinks: 0 },
   steady: { dart: 0.3 },
   panic: { dart: 3, blinks: 1.5 },

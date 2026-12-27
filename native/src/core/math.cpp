@@ -26,4 +26,12 @@ double angDiff(double a, double b) {
   return d;
 }
 
+double Rng::operator()() {
+  a += 0x6d2b79f5;
+  uint32_t t = a;
+  t = (t ^ (t >> 15)) * (t | 1);
+  t ^= t + (t ^ (t >> 7)) * (t | 61);
+  return (t ^ (t >> 14)) / 4294967296.0;
+}
+
 }  // namespace fx

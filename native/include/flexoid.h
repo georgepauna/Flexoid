@@ -45,6 +45,25 @@ template <class T> struct Answer {
 
 // ---- a person ----------------------------------------------------------------------------------------------------------
 
+/**
+ * What a clip of work is done at, where that is not as high as it was drawn (`ClipOf::heights`): metres, whoever works there. `height`: from the
+ * floor to the top that is worked on: the bench or the anvil under the hammer of `Hammer`, the top of the wood of `Saw`, the anvil of `Forge`
+ * (the iron, 2 cm thick, lies on it), the struck end of the chisel of `Chisel` (21 cm over what it cuts), where the edge of `ChopLog` stops in the
+ * wood, the table of `Slice` and `Wipe`, what the pot of `Stir` stands on, the desk of `Write`, what the cup of `PourOut` or the pail of
+ * `SetDownPail` stands on. `ahead`: how far before the figure's place that is worked on. What is beyond the clip's reach is held to it.
+ */
+struct Workplace {
+  std::optional<double> height;
+  std::optional<double> ahead;
+};
+/** Such a clip, to be baked with a person for one place. */
+struct WorkedAt {
+  std::string clip;
+  Workplace place;
+  /** The other way round, left for right; as the person plays it, unless given. */
+  std::optional<bool> mirror;
+};
+
 /** How a person is to be made. What is not said is as the library has it. */
 struct Making {
   /** The levels of detail that are wanted, 0 (close up) to 3 (a crowd): 1, 2 and 3 where none is named. */
@@ -61,6 +80,8 @@ struct Making {
    * whoever has the cup in the left one.
    */
   std::vector<std::string> bothWays;
+  /** Clips of work that are baked with it for a place of their own, once for each place there is: a smithy with benches 0.7 and 0.9 m high names `Hammer` twice. */
+  std::vector<WorkedAt> worked;
   /** The largest side of a picture, in pixels, 32 at the least: a level whose own is larger is made with this. */
   std::optional<double> atlas;
   /** Of props: the style of those who take them in their hands, by name ("faceted"), as a person's configuration has it; drawn in ink, unless given. */
@@ -144,6 +165,9 @@ struct Level {
    * as a share of its colour). Of its other corners only the place counts; the atlas is white.
    */
   bool faceted = false;
+  /** A place in the atlas that is white all round, if it has one, and the number (the last of `Piece::look`, of 128) its skin has, if any is seen: for `patched`. */
+  std::optional<std::array<double, 2>> white;
+  std::optional<double> skin;
 };
 
 /** A person that is made: what there is to draw of it, and what a `Figure` is made from. */
@@ -158,6 +182,9 @@ struct Person {
   double body = 1;
   /** How it takes the light, by its style: "real" surfaces, soft paint ("painted"), ink on plain paint ("inked"), "flat" colour with one hard shadow, or triangles that are flat each by itself ("faceted", `Level::faceted`). */
   std::string surface;
+  /** Where each bone turns in the figure as it was made, which is how its meshes are (three numbers a bone in the order of `bones()`, metres): the matrix of a bone (`Pose::bones`) puts the joint to where it is. And the colour of its skin as light. Neither for an animal. */
+  std::vector<double> joints;
+  std::optional<std::array<double, 3>> tone;
   /** In the order they were asked for. */
   std::vector<Level> levels;
   /** What a `Figure` needs, on whichever thread that is to be: some kilobytes, without meshes and pictures. A game may keep it in a file. */
@@ -170,6 +197,44 @@ struct Person {
  * own; as many are made at once as there are threads.
  */
 Answer<Person> make(const std::string& config, const Making& how = {});
+
+// ---- wounds and bandages -----------------------------------------------------------------------------------------------
+
+/** A wound or a bandage on somebody who is already made. */
+struct Patch {
+  /** "cut": a clean one. "gash": long and torn. "stab": small and deep. "graze": several shallow ones side by side. "bandage": linen round the limb. */
+  std::string what;
+  /** "head" (the brow), "cheek", "neck", "shoulder", "chest", "belly", "side", "back", "upperArm", "forearm", "thigh" or "shin", of its own left or right, "L" or "R". */
+  std::string where;
+  std::string side = "L";
+  /** A wound that bleeds: red, with runs down the skin, or cloth soaked round it; a bandage with a spot come through. Without it a wound is open, pale and dry. */
+  bool bleeds = false;
+  /** How large, against the usual: 0.4 to 2. */
+  double size = 1;
+  /** How far along the limb or the body from the usual place, as a share of its length, down being more: -0.3 to 0.3; and how far round it, in degrees, towards its own left. */
+  double along = 0;
+  double round = 0;
+  /** How a cut lies, in degrees: 0 across the limb, 90 along it. Its `seed` says, unless given; no two seeds have the same edge. */
+  std::optional<double> turn;
+  double seed = 1;
+};
+/** What is to be drawn of some of them at one level: meshes like those of the level, on the same bones, with the level's own picture and drawn as it is. */
+struct Patched {
+  /** At most two: of kind "body", and "face" for what lies where the face moves. */
+  std::vector<Piece> pieces;
+  double triangles = 0;
+  /** Which of them found nothing to lie on, by their numbers in the list: a limb that is missing. */
+  std::vector<double> missed;
+};
+/**
+ * Lays wounds and bandages on somebody, at one of the levels they were made at: cut out of that level's own surface a hair above
+ * it, on skin and cloth alike, so that they bend with it. Nothing is made again, and the person stays as it is: to put
+ * another on, or to take one off, ask for all it has then. Some milliseconds (`docs/NATIVE.md`), on any thread. The person
+ * must have its pieces still.
+ */
+Answer<Patched> patched(const Person& person, double level, const std::vector<Patch>& patches);
+/** What somebody has who is "hurt", or "badly" hurt (all they had when they were hurt, and more), bleeding or dry; nothing for "whole". The same number gives the same wounds. */
+Answer<std::vector<Patch>> wounds(const std::string& how, bool bleeds = false, double seed = 1);
 
 /** How somebody drawn by chance is to be dressed: by a world (`worlds`) or by one of the plain themes (`themes`); by neither, by anything there is. */
 struct Chance {
@@ -257,6 +322,12 @@ struct ClipOf {
    */
   double loopFrom = 0;
   double loopTo = 0;
+  /**
+   * From and to which height what it is done at can be, and how far ahead (`Workplace`), for a clip that can be told: metres, those of `Write` for
+   * somebody 1.75 m tall. Noughts for one that cannot.
+   */
+  std::array<double, 2> heights{};
+  std::array<double, 2> aheads{};
   /** What it does to somebody: when it lands, how far it gets, and when the figure is free again. `Blow::by` is empty for a clip that is no blow. */
   Blow blow;
   /** For one half of an act of two: whom it is done with, one entry for each clip the other may have. */
@@ -375,6 +446,12 @@ Answer<Props> makeProps(const std::vector<Prop>& of, const Making& how = {});
 
 // ---- a figure that moves -----------------------------------------------------------------------------------------------
 
+/** Something a clip of work is done at: what it is, for people to read, and where, in the figure's own space (metres to its left, up, ahead). */
+struct WorkSpot {
+  std::string what;
+  std::array<double, 3> at{};
+};
+
 /** How a clip is played. */
 struct Playing {
   /** Seconds in which it takes over from what plays: 0.25, unless given. */
@@ -451,6 +528,8 @@ struct Pose {
   std::vector<Placed> things;
   /** The props it has: a mesh of `Props::levels` each, by the same name. */
   std::vector<Placed> props;
+  /** Of an animal: the places on it to hang something on or to bring something to, by name ("mouth", "neck", "saddle"), +Y out of the body and +Z ahead. */
+  std::vector<Placed> places;
   /**
    * Where each hand has what it holds, the left one's twelve numbers and then the right one's: three rows of four, from the
    * space of the thing to the figure's. Of an empty hand, where it would have a handle. A thing for a hand has its origin where
@@ -484,6 +563,16 @@ class Figure {
 
   /** Play a clip of the library's in place of the one before; how many seconds it takes. */
   Answer<double> play(const std::string& clip, const Playing& how = {}) const;
+  /**
+   * What a clip is done at from now on (`Workplace`): where everything then is, as this figure plays the clip. Say it before the clip is played; one that
+   * plays goes on at the new place. The clip is baked for it here and now, some milliseconds, unless it was baked with the person
+   * (`Making::worked`) or this figure was told the same before: each place is baked once and kept. `{}` is the clip as it was drawn.
+   * A prop the figure was brought stands there as it was made (an anvil 0.76 m high): what is to be higher or lower is the game's own.
+   *
+   *     figure.workAt("Hammer", {.height = 0.9});
+   *     figure.play("Hammer");   // the face of the hammer is at 0.9 m at its `strike`
+   */
+  Answer<std::vector<WorkSpot>> workAt(const std::string& clip, const Workplace& place = {}) const;
   /** Lay a clip's arms over what plays: a wave while it walks. */
   Answer<bool> gesture(const std::string& clip, const Gesturing& how = {}) const;
   /**
@@ -621,6 +710,118 @@ class Figure {
   Inside& inside() const;
 };
 
+// ---- animals -----------------------------------------------------------------------------------------------------------
+//
+// An animal is made as a person is, from a few words of JSON, and what is made of it is a `Person` as well: `flexoid_view.h`
+// draws the two alike. What moves is an `Animal` in place of a `Figure`:
+//
+//   const auto ram = flexoid::makeAnimal(R"({"species": "sheep", "wear": {"neck": "bell"}})");
+//   const auto one = flexoid::Animal::make(ram->kept);
+//   one->play("Attack");
+//   for (const flexoid::Mark& m : *one->update(1 / 60.0)) if (m.kind == "butt") …;
+//   const auto pose = one->pose();                                 // bones, eye, hips, places
+
+/** What may be set from one number to another: how long a neck is. */
+struct SliderOf {
+  std::string name;
+  std::string label;
+  double min = 0;
+  double max = 0;
+  /** What it is where neither the breed nor the configuration says it. */
+  double usual = 1;
+};
+/** What may be one of several: its ears "up" or "floppy". The first is what it is where nobody says. */
+struct ChoiceOf {
+  std::string name;
+  std::string label;
+  std::vector<std::string> values;
+};
+/** A kind of animal, and all there is to say of one in its configuration: `{"species", "breed", "size", "body": {slider: number}, "options": {choice: value}, "pattern", "colors": {name: "#rrggbb"}, "wear": {slot: id}, "worn": 0 to 3, "seed", "style"}`. */
+struct AnimalOf {
+  std::string species;
+  std::string label;
+  std::string about;
+  /** Where it belongs: "farm", "forest", "water" … */
+  std::string group;
+  /** The first is the usual one. */
+  std::vector<std::string> breeds;
+  std::vector<SliderOf> sliders;
+  std::vector<ChoiceOf> options;
+  std::vector<std::string> patterns;
+  /** The names of its colours. */
+  std::vector<std::string> colors;
+  /** What it can play; a breed may have some of its own besides. */
+  std::vector<std::string> clips;
+};
+Answer<std::vector<AnimalOf>> animals();
+
+/**
+ * All of an animal in one call, from its configuration as JSON. Of `Making` it takes `levels`, `atlas` (256 at the least) and `clips`: those
+ * that are kept with it, and an `Animal` can play no others; where none is named, every one it has, one to three megabytes.
+ * It has 8,000, 4,000 and 2,000 triangles at levels 1, 2 and 3, and a quarter of that where it is less than half a metre high.
+ * Its faces, hands and things are nothing, and `Person::hand` and `Person::body` say nothing of it.
+ */
+Answer<Person> makeAnimal(const std::string& config, const Making& how = {});
+
+/** How an animal plays a clip. */
+struct AnimalPlaying {
+  /** Seconds in which it takes over from what plays: 0.25, unless given. */
+  std::optional<double> fade;
+  /** Whether it goes round; as the clip says, unless given. */
+  std::optional<bool> loop;
+  std::optional<double> speed;
+  /** Seconds into it at which it begins. */
+  std::optional<double> at;
+  /** Whether a clip that ends in another (`ClipOf::into`: it lies down, and lies) goes on into that by itself, where that was kept too; true, unless given. */
+  std::optional<bool> goOn;
+};
+
+/**
+ * An animal that moves. Any number of the same can be made from one `Person::kept`, and they share their clips: the first
+ * takes some milliseconds, the next a fraction of one. As with a `Figure`: it belongs to the thread that makes it, and a copy
+ * is the same animal again.
+ */
+class Animal {
+ public:
+  /** `kept`: what `makeAnimal` gave with it. */
+  static Answer<Animal> make(const std::vector<uint8_t>& kept);
+  Animal() = default;
+  explicit operator bool() const { return in != nullptr; }
+
+  /** What was kept for it to play: name, `group`, `label`, `seconds`, `loop`, `speed` and `heading` for this very animal, `marks` (without a bone) and `into`. The rest says nothing. */
+  Answer<std::vector<ClipOf>> clips() const;
+  /** Its bones by name, in the order of `Pose::bones`. They are other ones for other species. */
+  Answer<std::vector<std::string>> bones() const;
+
+  /** Play a clip in place of the one before; how many seconds it takes. */
+  Answer<double> play(const std::string& clip, const AnimalPlaying& how = {}) const;
+  /** The clip that plays, which may be one that it went on into; empty for none. */
+  Answer<std::string> playing() const;
+  /** How many seconds into its clip it is. */
+  Answer<double> time() const;
+  /** The clip that plays goes on at another speed from where it is; 0 has it stand still. Whether one plays. */
+  Answer<bool> pace(double speed) const;
+  /** Everything stops, and it stands as it was made. */
+  Answer<bool> stop() const;
+
+  /**
+   * Look at a point in its own space, with its eyes, its head and its neck, over whatever plays and until it is told otherwise: a
+   * long neck comes round 100 degrees, one that has none turns its head by 35. What is behind it is let go of.
+   */
+  Answer<bool> watch(const std::array<double, 3>& at) const;
+  Answer<bool> watchOff() const;
+
+  /** So many seconds further: once a frame. The marks of its clip that were passed on the way are given back. */
+  Answer<std::vector<Mark>> update(double dt) const;
+  /** As it stands now: `Pose::bones`, `eye`, `hips` (its first bone) and `places`. */
+  Answer<Pose> pose() const;
+
+ private:
+  struct Inside;
+  std::shared_ptr<Inside> in;
+  Inside& inside() const;
+};
+
 // ---- as JSON -----------------------------------------------------------------------------------------------------------
 
 /**
@@ -628,12 +829,17 @@ class Figure {
  * for a text that is no JSON object, and leaves what it was given alone. (Meshes and pictures are written as lists of numbers,
  * many times their size: what a game keeps of a person in a file is its `config` and its `kept`.)
  */
+std::string json(const Workplace& o);
+std::string json(const WorkedAt& o);
+std::string json(const WorkSpot& o);
 std::string json(const Making& o);
 std::string json(const Shapes& o);
 std::string json(const Piece& o);
 std::string json(const Thing& o);
 std::string json(const Level& o);
 std::string json(const Person& o);
+std::string json(const Patch& o);
+std::string json(const Patched& o);
 std::string json(const Chance& o);
 std::string json(const Moment& o);
 std::string json(const ClipHand& o);
@@ -652,12 +858,21 @@ std::string json(const Gone& o);
 std::string json(const Mark& o);
 std::string json(const Placed& o);
 std::string json(const Pose& o);
+std::string json(const SliderOf& o);
+std::string json(const ChoiceOf& o);
+std::string json(const AnimalOf& o);
+std::string json(const AnimalPlaying& o);
+bool read(const std::string& text, Workplace& o);
+bool read(const std::string& text, WorkedAt& o);
+bool read(const std::string& text, WorkSpot& o);
 bool read(const std::string& text, Making& o);
 bool read(const std::string& text, Shapes& o);
 bool read(const std::string& text, Piece& o);
 bool read(const std::string& text, Thing& o);
 bool read(const std::string& text, Level& o);
 bool read(const std::string& text, Person& o);
+bool read(const std::string& text, Patch& o);
+bool read(const std::string& text, Patched& o);
 bool read(const std::string& text, Chance& o);
 bool read(const std::string& text, Moment& o);
 bool read(const std::string& text, ClipHand& o);
@@ -674,6 +889,10 @@ bool read(const std::string& text, Gesturing& o);
 bool read(const std::string& text, Mark& o);
 bool read(const std::string& text, Placed& o);
 bool read(const std::string& text, Pose& o);
+bool read(const std::string& text, SliderOf& o);
+bool read(const std::string& text, ChoiceOf& o);
+bool read(const std::string& text, AnimalOf& o);
+bool read(const std::string& text, AnimalPlaying& o);
 
 // ---- the library itself ------------------------------------------------------------------------------------------------
 

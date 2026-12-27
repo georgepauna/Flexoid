@@ -28,6 +28,12 @@ struct AnimalPlay {
   bool goOn = true;
 };
 
+/** Every clip a kind of animal has, or a breed of it: its plan's, with its own over them. */
+Named<const AnimalClip*> clipTable(const SpeciesDef& def, const BreedDef* breed = nullptr);
+
+/** An animal is not cut into flat triangles yet: among faceted people it is softly painted, which has the least gloss and no lines. */
+Style coatStyle(const StyleOption& s);
+
 /**
  * An animal: made from a small JSON (`AnimalConfig`), one seamless skin on a skeleton of its own, with a painted coat,
  * whatever it wears, and clips baked for its own proportions.
@@ -57,6 +63,9 @@ class Animal {
     /** How far it can come from the root in any pose (under 0: not asked for yet), and how much further a bone that a clip stretches takes it (a spout, a tongue). */
     mutable double reach = -1;
     double more = 0;
+    /** All but the body: the grids it was drawn as and the lines of them that stay, as `Sink` records them (for the game build). */
+    struct Drawn { List<int> grids, frame, pockets; };
+    Opt<Drawn> drawn;
   };
 
   /** Stands on the ground at the origin, facing +Z, in metres. */
@@ -87,6 +96,9 @@ class Animal {
   /** `dog.set([](AnimalConfig& c) { c.colors["coat"] = "#aa7744"; });` */
   template <class F> requires std::is_invocable_v<F&, AnimalConfig&> Animal& set(F change) { AnimalConfig next = config(); change(next); return set(next); }
 
+  /** A config with everything that was left out filled in: the same animal, however the library's own breeds change later. */
+  static AnimalConfig whole(const AnimalConfig& c);
+
   // ---- clips -------------------------------------------------------------------------------------------------------------------------------
   /** Every clip it has: its plan's, with its own over them. */
   List<Str> clipNames() const;
@@ -104,6 +116,9 @@ class Animal {
   void update(double dt) { mixer.update(dt); }
   /** Everything it is drawn with: the body first, then its own pieces, then what it wears. */
   const List<Piece>& pieces() const { return meshes; }
+  /** The skin in so many triangles and its coat on so many pixels a side, for the game build: laid out as the body's own mesh is, with the shading that mesh has. */
+  struct Coarser { Atlas atlas; Floats color; std::vector<uint8_t> coat; };
+  Coarser coarser(double triangles, int size) const;
   /** The room a mesh of it takes wherever its root has gone, in its own space, whatever pose it is in: for a camera to leave it out. */
   Sphere room(const Piece& p) const;
   void dispose();
@@ -148,6 +163,7 @@ class Animal {
   static Read read(const AnimalConfig& c);
   void build(const AnimalConfig& config);
   void paint();
+  Paint painter() const;
   const Named<const AnimalClip*>& table() const;
   const AnimalClip& clipDef(std::string_view name) const;
   ClipContext context(const AnimalClip& d) const;

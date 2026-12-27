@@ -2,10 +2,10 @@ import { breath, looks, lookWith, shifts, shiftWith } from './living';
 import { Quaternion, Vector3 } from 'three';
 import { clamp, DEG, lerp, smoothstep, TAU, hyp } from '../core/math';
 import { curve, Pose } from './pose';
-import { ClipDef, ClipPlace, stride, Workplace } from './gait';
+import { ClipDef, ClipPlace, ClipTakes, stride, Workplace } from './gait';
 import { mix3, mixArm, pulse, REST, stand, swung, V3, weigh } from './story';
 import { SLUNG } from '../hold';
-import { BARROW, BIKE, BINOCULARS, BOTTLE, CHAINSAW, EXTINGUISHER, GAUGE, JACKHAMMER, GRAINSACK, JUG, MAGNIFIER, PADDLE, SYRINGE, TELESCOPE } from '../props';
+import { BARROW, BIKE, BINOCULARS, BOTTLE, CHAINSAW, CHISEL, EXTINGUISHER, GAUGE, JACKHAMMER, GRAINSACK, JUG, MAGNIFIER, PADDLE, SYRINGE, TELESCOPE } from '../props';
 import { late, settle } from './weight';
 
 /**
@@ -139,14 +139,84 @@ const pailPlaces = (w?: Workplace): ClipPlace[] => ((c) => [
 export const tableAt = (w: Workplace = {}) => clamp(w.height ?? 0.9, 0.7, 1.05) - 0.9;
 /** The desk of `Write`: its top in the lengths of a seat, which is as big as who sits on it (`size`: the rig's `K`), 0.74 as it was drawn. */
 export const deskAt = (w: Workplace = {}, size = 1) => (w.height === undefined ? 0.74 : clamp(w.height / size, 0.6, 0.9));
-/** The work of `Hammer`: how high its top is as the clip was drawn, in the figure's own lengths (an anvil at mid-thigh: 0.74 m for the usual body), and how much higher it is where the character was told (`Workplace.height`, metres). */
-export const HAMMER = { top: 0.77, dy: (w: Workplace = {}, size = 1) => (w.height === undefined ? 0 : clamp(w.height / size, 0.62, 1.12) - 0.77) };
+const BENCH: [number, number] = [0.55, 1.15];
+/** How far ahead the four work as they were drawn, or, for `Hammer` and `Chisel`, which are drawn at the hands' own height, as they work at a bench. */
+export const BENCH_AHEAD = { Hammer: 0.38, Saw: 0.5, Forge: 0.46, Chisel: 0.36 };
+/**
+ * The top of a bench that a clip of a workshop was told (`Hammer`, `Saw`, `Forge`, `Chisel`; `Workplace.height`): from 0.55 to 1.15 m; and how far ahead
+ * of the figure's place it is worked on (`ahead`), which an arm has from a little nearer than drawn (`was`) to as much further as somebody leans.
+ */
+export const benchTop = (w: Workplace, was: number): number => clamp(w.height ?? was, BENCH[0], BENCH[1]);
+export const benchAhead = (w: Workplace, was: number): number => clamp(w.ahead ?? was, was - 0.06, was + 0.14);
+/** The fall of a hammer or a mallet that has to meet a top: down on it a little before the mark, there for as long as a frame of a baked clip takes, a small rebound. */
+export const falls = ((fall) => (u: number): number => Math.max(0, fall(u)))(curve([[0, 0], [0.38, 1], [0.53, 1.03], [0.645, 0], [0.715, 0], [0.78, 0.06], [0.87, 0]], true));
+/** Was the clip told a height or how far ahead? If not it is as it was drawn. */
+export const isTold = (w: Workplace): boolean => w.height !== undefined || w.ahead !== undefined;
+/** How far somebody bends to a top `top` metres high: 0 at one as high as the wrists of bent arms, 1 and more where the back alone does not reach it, under 0 at a high one. */
+export const stoop = (top: number, size: number): number => clamp((0.86 - top / size) / 0.3, -1, 1.2);
+/** Whoever stands at a top that is `top` metres high: upright at one as high as the elbows, bent to a lower one, and under that the knees give. `far` metres further ahead than drawn, `h` the swing of what is in the hand, `jolt` its landing. */
+export function atBench(p: Pose, top: number, far: number, h: number, jolt: number, turn = 0, look = 0): void {
+  const low = stoop(top, p.size), down = Math.max(0, low), up = Math.min(0, low);
+  p.hips(0, -0.045 - 0.13 * down + 0.008 * h - 0.012 * jolt, -0.06 * down + 0.2 * far, 6 + 15 * down + 3 * up + 20 * far, -2 * h, 0);
+  p.spine(13 + 19 * down + 8 * up + 60 * far - 5 * h, -6 * h + turn, 0);
+  p.head(18 + 2 * down - 3 * h, 2 * h + look, 0);
+}
+interface FaceOf { out: number; off: number }
+/** Where the fist is for the face of a hammer or a mallet to be at `on`, face down: the face `out` metres up the haft, which goes along `up`, and `off` under it. */
+export const behind = (on: V3, up: V3, { out, off }: FaceOf): V3 => {
+  const l = Math.hypot(up[0], up[2]), s = up[1] / l;
+  return [on[0] - out * up[0] - off * s * up[0], on[1] - out * up[1] + off * l, on[2] - out * up[2] - off * s * up[2]];
+};
+/** The faces of the library's hammer and of its mallet from the fist, so. */
+export const HAMMER_FACE: FaceOf = { out: 0.183, off: 0.056 };
+export const MALLET_FACE: FaceOf = { out: 0.262, off: 0.074 };
+/** The library's hammer or mallet in the right fist: its face down on `on` (metres), the haft all but level (the knuckles clear of the top), and up beside the ear with `h` 0..1, the head of it a little `late`. */
+export function hammers(p: Pose, face: FaceOf, on: V3, h: number, late: number): void {
+  const level = unit([0.15, -0.1, 0.98]), low = behind(on, level, face);
+  // (up beside the ear, which is further down and ahead the more the back is bent)
+  const down = Math.max(0, stoop(on[1], p.size)), raised: V3 = [-0.3 - 0.04 * down, 1.3 * p.size + 0.4 * (on[1] - 0.76 * p.size) - 0.03 * down, 0.5 * on[2] - 0.02 + 0.16 * down];
+  p.reach('R', { at: at('R', mix3(low, raised, h), p.size), space: 'world', point: 'grip', elbow: [0.7, -1, -0.2] });
+  p.grip('R', swung(unit(mix3(level, [-0.3, 0.75, -0.55], late)), [1, 0, 0]));
+}
+/** The flat of the left hand on such a top, beside the work. */
+export const steadies = (p: Pose, top: number, z: number, x = 0.13): void => {
+  p.arm('L', { ...REST, wrist: [-35, 0, 0], shrug: 3 });
+  p.reach('L', { at: at('L', [x, top + 0.066, z], p.size), space: 'world', point: 'grip', elbow: [0.8, -0.6, -0.2], roll: -75 });
+  p.fingers('L', 0.3, 0.3, 0.3);
+};
 /** What `ChopLog` cuts: how far ahead of the figure's place the edge of the library's axe comes down, how high over the ground it stops as drawn, and where on the axe that edge is from the fist (out along the haft, and ahead of it). */
 export const LOG = { z: 0.8, stop: 0.4, out: 0.6, edge: 0.138 };
 /** How high over the ground that edge stops: `Workplace.height`, metres. */
-export const logAt = (w: Workplace = {}) => clamp(w.height ?? LOG.stop, 0.2, 0.65);
+export const logAt = (w: Workplace = {}) => clamp(w.height ?? LOG.stop, 0.2, 0.8);
+const benched = (z: number): ClipTakes => ({ height: BENCH, ahead: [z - 0.06, z + 0.14] });
+/** Which clips can be told where their work is, and from where to where (`ClipInfo.takes`). */
+export const TAKES: Record<string, ClipTakes> = {
+  Stir: { height: [0.35, 1], ahead: [POT_AHEAD.near, POT_AHEAD.far] },
+  Slice: { height: [0.7, 1.05] },
+  Wipe: { height: [0.7, 1.05] },
+  Write: { height: [0.6, 0.9] },
+  ChopLog: { height: [0.2, 0.8] },
+  PourOut: { height: [0.55, 1.15] },
+  OfferCup: { height: [0.55, 1.15] },
+  SetDownPail: { height: [0, 0.9] },
+  TakeUpPail: { height: [0, 0.9] },
+  Hammer: benched(BENCH_AHEAD.Hammer),
+  Saw: benched(BENCH_AHEAD.Saw),
+  Forge: benched(BENCH_AHEAD.Forge),
+  Chisel: benched(BENCH_AHEAD.Chisel),
+};
+const mm3 = (v: V3): V3 => v.map((x) => Math.round(x * 1000) / 1000) as V3;
+/** The chisel of `Chisel`: which way it stands in the fist, up it. */
+export const CHISEL_UP = unit([-0.1, 1, -0.15]);
+/** Where it is struck, told a height or not. */
+export const chiselHead = (w: Workplace): V3 => [0.02, benchTop(w, 1), benchAhead(w, BENCH_AHEAD.Chisel)];
 /** What the work of a house is done at, for a figure that was told (`Flexoid.workAt`) and one that was not: in metres from the figure's place (to its left, up, ahead). */
-export const WORKPLACES: Record<'ChopLog' | 'Stir' | 'Slice' | 'Wipe' | 'PourOut' | 'OfferCup' | 'SetDownPail' | 'TakeUpPail', (w?: Workplace) => ClipPlace[]> = {
+export const WORKPLACES: Record<'ChopLog' | 'Stir' | 'Slice' | 'Wipe' | 'PourOut' | 'OfferCup' | 'SetDownPail' | 'TakeUpPail', (w?: Workplace) => ClipPlace[]> & Record<'Hammer' | 'Saw' | 'Forge' | 'Chisel', (w: Workplace) => ClipPlace[] | null> = {
+  // (these four only where they were told: as they were drawn, `Hammer` and `Chisel` have no one place, and the other two theirs elsewhere)
+  Hammer: (w) => (isTold(w) ? [{ thing: 'the top of the bench or the anvil: where the face of the hammer comes down on it', at: mm3([-0.04, benchTop(w, 0.8), benchAhead(w, BENCH_AHEAD.Hammer)]) }] : null),
+  Saw: (w) => (isTold(w) ? [{ thing: 'the top of the board: where the saw goes through it', at: mm3([-0.14, benchTop(w, 0.72), benchAhead(w, BENCH_AHEAD.Saw)]) }] : null),
+  Forge: (w) => (isTold(w) ? [{ thing: 'the anvil: the middle of its face', at: mm3([-0.03, benchTop(w, 0.76), benchAhead(w, BENCH_AHEAD.Forge) + 0.01]), prop: 'anvil', made: { tall: benchTop(w, 0.76) } }] : null),
+  Chisel: (w) => (isTold(w) ? ((h, d) => [{ thing: 'the struck end of the chisel', at: mm3(h) }, { thing: 'the top of what is cut, under the edge of the chisel', at: mm3([h[0] - d * CHISEL_UP[0], h[1] - d * CHISEL_UP[1], h[2] - d * CHISEL_UP[2]]) }])(chiselHead(w), CHISEL.head + CHISEL.edge) : null),
   ChopLog: (w) => [{ thing: 'log on the ground, lying across: where the edge of the axe stops in it, a hand\'s breadth under its top', at: [0, logAt(w), LOG.z] }, { thing: 'ground: under the middle of the log', at: [0, 0, LOG.z] }],
   SetDownPail: pailPlaces,
   TakeUpPail: pailPlaces,
@@ -480,20 +550,24 @@ export const CHORES: Record<string, ClipDef> = {
       const push = curve([[0, 0], [0.16, 1], [0.22, 1.02], [0.5, 0]], true); // driven fast, drawn back slower
       return (p: Pose, _t: number, u: number) => {
         const s = (u * 2) % 1, far = u < 0.5 ? 1 : 0.92, k = push(s * 0.5) * far;
-        p.hips(-0.01, -0.1, -0.05 + 0.012 * k, 10, 6 - 5 * k, 0);
-        p.spine(24 + 3 * k, -6 + 9 * push(s * 0.5 - 0.02) * far, 0);
+        // the board as high as it was drawn, or as the character was told: the back bends to a low one, and then the knees
+        const dy = isTold(p.work) ? benchTop(p.work, 0.72) - 0.72 : 0, dz = isTold(p.work) ? benchAhead(p.work, BENCH_AHEAD.Saw) - BENCH_AHEAD.Saw : 0;
+        const low = isTold(p.work) ? stoop(0.72 + dy + 0.1, p.size) - stoop(0.82, 1) : 0, down = Math.max(0, low);
+        p.hips(-0.01, -0.1 - 0.13 * down, -0.05 - 0.05 * down + 0.2 * dz + 0.012 * k, 10 + 9 * low + 20 * dz, 6 - 5 * k, 0);
+        p.spine(24 + 14 * low + 60 * dz + 3 * k, -6 + 9 * push(s * 0.5 - 0.02) * far, 0);
         p.head(16, 4 - 3 * k, 0);
         // the saw goes along its own line, which slopes down and away at 25 degrees
         const line: V3 = [0, -0.42, 0.91];
-        const from: V3 = [-0.14, 0.88, 0.2];
+        const from: V3 = [-0.14, 0.88 + dy, 0.2 + dz];
         p.arm('R', { ...REST, shrug: 4 });
         p.reach('R', { at: at('R', [from[0], from[1] + line[1] * 0.24 * k, from[2] + line[2] * 0.24 * k], p.size), space: 'world', point: 'grip', elbow: [0.6, -0.5, -1], roll: -20 });
         p.grip('R', { up: [0, 0.91, 0.42], fwd: line });
         p.fingers('R', 1);
         // the flat of the other hand on the board, beside the cut
         p.arm('L', { ...REST, wrist: [-35, 0, 0], shrug: 3 });
-        p.reach('L', { at: at('L', [0.1, 0.76, 0.44], p.size), space: 'world', point: 'grip', elbow: [0.8, -0.6, -0.2], roll: -75 });
+        p.reach('L', { at: at('L', [0.1, 0.76 + dy, 0.44 + dz], p.size), space: 'world', point: 'grip', elbow: [0.8, -0.6, -0.2], roll: -75 });
         p.fingers('L', 0.3, 0.3, 0.3);
+        if (isTold(p.work)) steadies(p, 0.72 + dy, 0.44 + dz, 0.1);
         p.foot('L', { x: 0.09, z: 0.12, yaw: 10 });
         p.foot('R', { x: -0.1, z: -0.12, yaw: 30 });
       };
@@ -758,20 +832,26 @@ export const CHORES: Record<string, ClipDef> = {
       const blow = curve([[0, 0], [0.4, 1], [0.55, 1.03], [0.68, 0], [0.75, 0.06], [0.85, 0]], true);
       const T = unit([-0.5, -0.12, 0.55]), P0 = unit([-T[2], 0, T[0]]), P1: V3 = [T[1] * P0[2] - T[2] * P0[1], T[2] * P0[0] - T[0] * P0[2], T[0] * P0[1] - T[1] * P0[0]];
       return (p: Pose, _t: number, u: number) => {
-        const on = u < 0.7, c = ((u / 0.7) * 3) % 1, h = on ? blow(c) : 0.28 * pulse(u, 0.7, 0.78, 0.9, 1), hl = on ? Math.pow(Math.max(0, blow(c - 0.03)), 0.8) : h;
+        const told = isTold(p.work), on = u < 0.7, c = ((u / 0.7) * 3) % 1, h = on ? (told ? falls(c) : blow(c)) : 0.28 * pulse(u, 0.7, 0.78, 0.9, 1), hl = on ? Math.pow(Math.max(0, blow(c - 0.03)), 0.8) : h;
         const jolt = on ? pulse(c, 0.64, 0.7, 0.72, 0.86) : 0, turn = pulse(u, 0.72, 0.8, 0.88, 0.97), a = 90 * DEG * turn;
-        const dy = clamp((p.work ?? {}).height ?? 0.76, 0.62, 1) - 0.76, big = bent(p, -dy);
-        p.hips(0, -0.05 + 0.008 * h - 0.012 * jolt - 0.03 * Math.max(0, big), -0.02 * big, 6 + 3 * big, -2 * h, 0);
-        p.spine(14 - 5 * h + 8 * big - 3 * turn, -6 * h + 4 * turn, 0);
-        p.head(18 - 3 * h - 5 * turn, 2 * h + 8 * turn, 0);
-        const B: V3 = [-0.02, 0.78 + dy + 0.05 * turn, 0.46];
+        const dy = (told ? benchTop(p.work, 0.76) : 0.76) - 0.76, big = bent(p, 0), dz = told ? benchAhead(p.work, BENCH_AHEAD.Forge) - BENCH_AHEAD.Forge : 0;
+        if (told) atBench(p, 0.76 + dy, dz, h, jolt, 4 * turn, 8 * turn);
+        else {
+          p.hips(0, -0.05 + 0.008 * h - 0.012 * jolt - 0.03 * Math.max(0, big), -0.02 * big, 6 + 3 * big, -2 * h, 0);
+          p.spine(14 - 5 * h + 8 * big - 3 * turn, -6 * h + 4 * turn, 0);
+          p.head(18 - 3 * h - 5 * turn, 2 * h + 8 * turn, 0);
+        }
+        const B: V3 = [-0.02, 0.78 + dy + 0.05 * turn, 0.46 + dz];
         p.arm('L', { ...REST, shrug: 3 });
         p.reach('L', { at: at('L', [B[0] - 0.47 * T[0], B[1] - 0.47 * T[1] - 0.004 * jolt, B[2] - 0.47 * T[2]], p.size), space: 'world', point: 'grip', elbow: [0.7, -0.6, -0.4] });
         p.grip('L', { up: T, fwd: [Math.cos(a) * P0[0] + Math.sin(a) * P1[0], Math.cos(a) * P0[1] + Math.sin(a) * P1[1], Math.cos(a) * P0[2] + Math.sin(a) * P1[2]] });
         // the hammer's face 23 cm up its haft: down on the iron, up beside the ear
         p.arm('R', { ...REST, shrug: 6 * h });
-        p.reach('R', { at: at('R', mix3([-0.055, 0.838 + dy, 0.234], [-0.3, 1.34 + 0.6 * dy, 0.2], h), p.size), space: 'world', point: 'grip', elbow: [0.7, -1, -0.2] });
-        p.grip('R', swung(unit(mix3([0.15, -0.1, 0.98], [-0.3, 0.75, -0.55], hl)), [1, 0, 0]));
+        if (told) hammers(p, MALLET_FACE, [B[0], 0.78 + dy, B[2]], h, on ? Math.pow(falls(c - 0.015), 0.8) : h);
+        else {
+          p.reach('R', { at: at('R', mix3([-0.055, 0.838 + dy, 0.234], [-0.3, 1.34 + 0.6 * dy, 0.2], h), p.size), space: 'world', point: 'grip', elbow: [0.7, -1, -0.2] });
+          p.grip('R', swung(unit(mix3([0.15, -0.1, 0.98], [-0.3, 0.75, -0.55], hl)), [1, 0, 0]));
+        }
         p.fingers('both', 1);
         p.foot('L', { x: 0.09, z: 0.06, yaw: 14 });
         p.foot('R', { x: -0.1, z: -0.06, yaw: 22 });

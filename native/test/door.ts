@@ -5,7 +5,8 @@
 // A mesh, a picture and a pose are told as a mark of their bytes, all else as JSON.
 import '../../src/node';
 import fs from 'node:fs';
-import { anyone, bones, clips, expressions, faceShapes, facetPicture, Figure, gaits, type Going, type Level, make, makeProps, type Making, type Person, type Placed, type Playing, type Pose, preset, presets, type Prop, props, type Props, struckFrom, themes, worlds } from './flexoid';
+import { Animal, animals, anyone, bones, clips, expressions, faceShapes, facetPicture, Figure, gaits, type Going, type Level, make, makeAnimal, makeProps, type Making, patched, type Patched, type Person, type Placed, type Playing, type Pose, preset, presets, type Prop, props, type Props, struckFrom, themes, type Workplace, worlds, wounds } from './flexoid';
+import { type Patch, PATCH_KINDS, PATCH_SITES } from '../../src/patch';
 import type { Piece } from './tight';
 
 const mark = (...all: (ArrayBufferView | undefined)[]): string => {
@@ -39,8 +40,8 @@ const ofPlaced = (all: Placed[]): string => all.map((t) => `${mark(t.at)} ${mark
 const bare = (all: Placed[]): object[] => all.map((t) => ({ ...t, at: [], shapes: [] }));
 const ofProps = (p: Props): string[] => [...ofLevels(p.levels), `kept ${kept(p.kept)} ${ofPlaced(p.lying)}`, JSON.stringify({ ...p, kept: [], lying: bare(p.lying) })];
 const ofPose = (p: Pose): string => {
-  const m = `${mark(p.bones)} ${mark(p.face)} ${ofPlaced(p.things)} ${ofPlaced(p.props)} ${mark(p.grips)}`;
-  return `${m} ${JSON.stringify({ ...p, bones: [], face: [], grips: [], things: bare(p.things), props: bare(p.props) })}`;
+  const m = `${mark(p.bones)} ${mark(p.face)} ${ofPlaced(p.things)} ${ofPlaced(p.props)} ${mark(p.grips)}${p.places?.length ? ` ${ofPlaced(p.places)}` : ''}`;
+  return `${m} ${JSON.stringify({ ...p, bones: [], face: [], grips: [], things: bare(p.things), props: bare(p.props), ...(p.places ? { places: bare(p.places) } : {}) })}`;
 };
 /** Without what is empty or missing, and its names in order: a struct has every field, and tells none from empty no more. */
 const plain = (v: unknown): unknown => {
@@ -48,6 +49,9 @@ const plain = (v: unknown): unknown => {
   if (!v || typeof v !== 'object') return v;
   return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, plain(x)] as const).filter(([, x]) => x !== null && x !== undefined && x !== false && !(typeof x === 'object' && !Object.keys(x as object).length)).sort(([a], [b]) => (a < b ? -1 : 1)));
 };
+const ofPatched = (p: Patched): string => { const s = p.pieces.map((x) => `${x.kind} ${ofPiece(x)} `).join(''); return `patched ${s}${JSON.stringify(p)}`; };
+/** Every kind of wound, each in several places. */
+const everywhere = (): Patch[] => Array.from({ length: 24 }, (_, i) => ({ what: PATCH_KINDS[i % 5], where: PATCH_SITES[i % 12], side: i < 12 ? 'L' : 'R', bleeds: i % 2 === 0, size: 0.7 + i * 0.03, along: (i - 12) * 0.02, round: (i - 12) * 4, seed: i + 1, ...(i % 3 ? {} : { turn: i * 7 }) }));
 const said = (f: () => unknown): string => { try { return JSON.stringify(f()) ?? 'done'; } catch (e) { return `refused: ${(e as Error).message}`; } };
 
 const [one, two] = process.argv.slice(2);
@@ -75,7 +79,34 @@ function speed(): void {
   for (let i = 0; i < 60; i++) for (const f of crowd) f.update(1 / 60), f.pose();
   console.log(`a frame of 100 that walk: ${(since() / 60).toFixed(2)} ms`);
 }
+/** `door.mjs animals [all]`: animals alone; else they come after the people. */
+function beasts(every: boolean): void {
+  const say = (s: string): void => void process.stdout.write(`${s}\n`);
+  for (const a of animals()) say(`animal ${JSON.stringify(a)}`);
+  for (const wrong of ['{}', '{"species":"nobody"}', '{"species":"sheep","breed":"none"}', '{"species":"sheep","wear":{"neck":"nothing"}}']) say(said(() => makeAnimal(wrong)));
+  say(said(() => makeAnimal('{"species":"sheep"}', { atlas: 64 }))), say(said(() => makeAnimal('{"species":"sheep"}', { clips: ['Fly'] })));
+  const asked: [string, Making][] = every ? animals().map((a) => [`{"species":"${a.species}"}`, {}]) : [
+    ['{"species":"sheep"}', { clips: ['Idle', 'Walk', 'Run', 'Eat', 'Hurt', 'Die'] }],
+    ['{"species":"boar","seed":4,"size":1.1}', { levels: [0, 2], atlas: 512, clips: ['Walk', 'Run', 'Scrape', 'Charge', 'Attack', 'Gore', 'Hurt', 'Die', 'Dead'] }],
+    ['{"species":"horse","wear":{"body":"","neck":{"id":"collar","colors":{"strap":"#335577"}}},"body":{"legs":9},"style":"cartoon"}', { levels: [3] }],
+    // (asked for in flat triangles, which it has none of yet: it is softly painted, and says so)
+    ['{"species":"dog","style":"faceted"}', { levels: [2], clips: ['Walk'] }],
+    ...['crab', 'butterfly', 'octopus', 'snake', 'fish', 'chicken'].map((s): [string, Making] => [`{"species":"${s}"}`, { levels: [1, 3], clips: ['Idle', 'Attack', 'Die'].filter((c) => animals().find((a) => a.species === s)!.clips.includes(c)) }]),
+  ];
+  for (const [config, how] of asked) {
+    const p = makeAnimal(config, how), kept = p.kept;
+    say(`animal ${config}`);
+    for (const l of ofPerson(p)) say(l);
+    const a = new Animal(kept), list = a.clips(), step = (n: number): void => { for (let i = 1; i <= n; i++) { const m = a.update(1 / 30); if (m.length) say(`marks ${JSON.stringify({ m })}`); if (i % 10 === 0) say(`pose ${ofPose(a.pose())}`); } };
+    for (const c of list) say(`clip ${JSON.stringify(c)}`);
+    say(`bones ${a.bones().join()}`), say(`pose ${ofPose(a.pose())}`), step(1);
+    for (const c of list.slice(0, 9)) say(said(() => a.play(c.name))), step(c.loop ? 20 : 60), say(`${a.playing()} ${said(() => a.time())}`);
+    say(said(() => a.play(list[0].name, { fade: 0, speed: 1.5, at: 0.1, loop: false }))), say(said(() => a.watch([2, 0.6, 1]))), step(20), say(said(() => a.watch([-0.4, 0, 1]))), step(20), say(said(() => a.watch([0, 1, -3]))), step(20), say(said(() => a.watchOff())), step(60);
+    say(said(() => a.play(list.at(-1)!.name, { goOn: false }))), say(said(() => a.pace(0.5))), step(20), say(said(() => a.pace(-1))), say(said(() => a.play('Nothing'))), say(said(() => a.watch([0, NaN, 0]))), say(said(() => a.stop())), step(10), say(said(() => a.pace(1)));
+  }
+}
 if (one === 'speed') speed();
+else if (one === 'animals') beasts(two === 'all');
 else if (two) {
   const read = (f: string): string[] => fs.readFileSync(f, 'utf8').replaceAll('\r\n', '\n').trimEnd().split('\n').map((l) => { const i = l.indexOf('{'); return i < 0 || !l.endsWith('}') ? l : l.slice(0, i) + JSON.stringify(plain(JSON.parse(l.slice(i)))); }), a = read(one), b = read(two);
   let wrong = 0;
@@ -111,10 +142,16 @@ else if (two) {
   // some of flat triangles, and a style there is none of
   for (const l of ofProps(makeProps([{ id: 'sword' }, { id: 'longbow' }, { id: 'lantern' }], { levels: [0, 2], style: 'faceted' }))) say(l);
   say(said(() => makeProps([{ id: 'cup' }], { style: 'paper' })));
+  // wounds and a bandage where a leg is missing, and what cannot be laid; how somebody is, by what they have
+  for (const how of ['whole', 'hurt', 'badly']) for (const bleeds of [false, true]) for (const seed of [1, 2]) say(`wounds ${JSON.stringify({ w: wounds(how, bleeds, seed) })}`);
+  const lame = make('{"missing":{"leg":"L","legAt":"thigh"}}', { levels: [3], clips: [] });
+  say(ofPatched(patched(lame, 3, [{ what: 'cut', where: 'shin' }, { what: 'bandage', where: 'shin', side: 'R' }, { what: 'cut', where: 'thigh', size: 9 }])));
+  for (const [level, list] of [[2, []], [3, [{ what: 'burn', where: 'shin' }]], [3, [{ what: 'cut', where: 'nose' }]], [3, [{ what: 'cut', where: 'shin', side: 'M' }]], [3, [{ what: 'cut', where: 'shin', seed: NaN }]]] as [number, Patch[]][]) say(said(() => patched(lame, level, list)));
+  say(said(() => wounds('dead')));
   // one with armour, one with a gun at the hip and goggles, one by chance, one far off without a face, and one of flat triangles
   const asked: [string, string, Making][] = [
     ['Knight', preset('Knight'), {}],
-    ['armed', '{"parts":{"belt":"gunbelt","glasses":"goggles","hat":"none"},"body":{"height":1.62}}', { levels: [0, 2], clips: ['Walk'], bothWays: ['Wave', 'Throw'], atlas: 512 }],
+    ['armed', '{"parts":{"belt":"gunbelt","glasses":"goggles","hat":"none"},"body":{"height":1.62}}', { levels: [0, 2], clips: ['Walk'], bothWays: ['Wave', 'Throw'], atlas: 512, worked: [{ clip: 'Hammer', place: { height: 0.7 } }, { clip: 'Hammer', place: { height: 0.9, ahead: 0.45 }, mirror: true }, { clip: 'Forge', place: { height: 0.62 } }] }],
     ['anyone', anyone(7, { world: 'classical' }), { levels: [3], things: false }],
     ['still', anyone(12), { levels: [2], face: false }],
     ['facets', '{"style":"faceted","parts":{"belt":"gunbelt"}}', { levels: [0, 3], clips: ['Walk'] }],
@@ -122,6 +159,7 @@ else if (two) {
   for (const [name, config, how] of asked) {
     const p = make(config, how), kept = p.kept;
     say(`${name} ${config}`);
+    for (const { level } of p.levels) for (const list of [wounds('badly', true, 3), wounds('badly', false, 4), everywhere()]) say(ofPatched(patched(p, level, list)));
     for (const l of ofPerson(p)) say(l);
     const f = new Figure(kept, 5), step = (n: number): void => { for (let i = 1; i <= n; i++) { const m = f.update(1 / 30); if (m.length) say(`marks ${JSON.stringify({ m })}`); if (i % 10 === 0) say(`pose ${ofPose(f.pose())}`); } };
     say(`pose ${ofPose(f.pose())}`);
@@ -162,6 +200,11 @@ else if (two) {
     say(said(() => f.aim(10, 35))), say(said(() => f.play('Cast'))), step(30), say(said(() => f.play('Walk'))), say(said(() => f.gesture('AimCrossbow'))), step(20), say(said(() => f.aimAt([-0.4, 0.2, 2]))), step(20), say(said(() => f.aimShort())), say(said(() => f.watchOff())), say(said(() => f.aimOff())), step(20);
     say(said(() => f.letGo())), say(said(() => f.reach('R', [-0.3, 1.1, 0.35]))), say(said(() => f.reach('L', [0.3, 1.3, 0.3], 0.5))), step(10), say(said(() => f.pause())), step(10), say(said(() => f.reachOff('R'))), step(10), say(said(() => f.resume())), say(said(() => f.reachOff('L'))), step(10);
     say(said(() => f.watch([0, NaN, 1]))), say(said(() => f.watch([0, 1, 1], 2))), say(said(() => f.aim(NaN, 0))), say(said(() => f.reach('R', [0, 1, 1], -1))), say(said(() => f.place([0, 0, 0], NaN)));
+    // at benches: those it was baked for and others, one that is out of reach, what cannot be told, and as it was drawn again
+    const at = (clip: string, place: Workplace): void => { const x = said(() => ({ at: f.workAt(clip, place) })); say(x.startsWith('refused') ? x : `works ${x}`); };
+    say(said(() => f.reachOff('R'))), say(said(() => f.watchOff())), at('Hammer', { height: 0.7 }), say(said(() => f.play('Hammer'))), step(20), at('Hammer', { height: 0.9, ahead: 0.45 }), step(20), say(said(() => f.play('Hammer', { mirror: true }))), step(20);
+    at('Forge', { height: 0.62 }), say(said(() => f.play('Forge'))), step(20), at('Saw', { height: 1.4, ahead: 0.2 }), say(said(() => f.play('Saw'))), step(20), at('Chisel', { ahead: 0.4 }), say(said(() => f.play('Chisel'))), step(20), at('Chisel', {}), step(10), at('Stir', { height: 0.4 });
+    at('Walk', { height: 0.7 }), at('Slice', { ahead: 0.5 }), at('Hammer', { height: NaN }), at('Hammering', {});
     // over a slope at a slant, up steps, put elsewhere, and off the ground again
     const land = (x: number, z: number): number => (z < 3 ? 0.3 * z + 0.1 * x : 0.9 + 0.1 * x + 0.18 * Math.floor((z - 3) / 0.6));
     say(said(() => f.ground(land))), say(said(() => f.go(2)));
@@ -172,4 +215,5 @@ else if (two) {
     const g = new Figure(kept, 6), on = (n: number): void => { for (let i = 0; i < n; i++) g.update(1 / 30); say(`pose ${ofPose(g.pose())}`); };
     say(said(() => g.play('Walk'))), on(5), say(said(() => g.gesture('Wave', { mirror: true }))), on(10), say(said(() => g.play('Throw', { mirror: true }))), on(10);
   }
+  beasts(false);
 }

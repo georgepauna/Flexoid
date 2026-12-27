@@ -32,4 +32,11 @@ double noise1(double x);
 /** Wrap an angle difference into [-PI, PI]. */
 double angDiff(double a, double b);
 
+/** Small seedable generator (mulberry32): each call gives the next number in 0..1. */
+struct Rng {
+  uint32_t a = 0;
+  double operator()();
+};
+inline Rng rng(double seed) { return {toUint(seed)}; }
+
 }  // namespace fx

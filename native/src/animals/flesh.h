@@ -143,6 +143,8 @@ struct FleshMesh {
   List<Str> cuts;
   /** Which piece of every form and every dig was the nearest one last, once it was made (`Prim.last`). */
   std::vector<uint16_t> last;
+  /** Of one that was thinned (`thinSkin`): the vertex of the whole skin that each is. */
+  std::vector<uint32_t> from;
 };
 
 /** The bones that move a point, the form it is of (null: none), how far along that and where on it. */

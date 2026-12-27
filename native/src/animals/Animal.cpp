@@ -4,8 +4,15 @@
 #include "../reach.h"
 #include "../userdata.h"
 #include "clips/index.h"
+#include "thin.h"
 
 namespace fx::animals {
+
+Style coatStyle(const StyleOption& s) {
+  Style own = resolveStyle(s);
+  if (surfaceKind(own.surface) == SurfaceKind::faceted) own.surface = STYLES.semirealistic;
+  return own;
+}
 
 namespace {
 
@@ -13,13 +20,6 @@ namespace {
 const Named<RGB>& CUTS() {
   static const Named<RGB> all = {{"mouth", rgb("#5e2529")}, {"nostril", rgb("#1c1413")}, {"ear", rgb("#6b4038")}, {"socket", rgb("#2a1c18")}};
   return all;
-}
-
-/** An animal is not cut into flat triangles yet: among faceted people it is softly painted, which has the least gloss and no lines. */
-Style styleOf(const StyleOption& s) {
-  Style own = resolveStyle(s);
-  if (surfaceKind(own.surface) == SurfaceKind::faceted) own.surface = STYLES.semirealistic;
-  return own;
 }
 
 /** The skin that was made last, whosever it is, and what it was made of. */
@@ -131,10 +131,22 @@ Animal::Read Animal::read(const AnimalConfig& c) {
   }
   r.traits.pattern = c.pattern ? *c.pattern : breed->pattern ? *breed->pattern : def.patterns.empty() ? Str() : def.patterns[0];
   r.traits.seed = c.seed;
-  r.traits.toon = toonOf(styleOf(c.style).shape);
+  r.traits.toon = toonOf(coatStyle(c.style).shape);
   r.colors = def.colors;
   r.colors.take(breed->colors).take(c.colors);
   return r;
+}
+
+AnimalConfig Animal::whole(const AnimalConfig& c) {
+  Read r = read(c);
+  AnimalConfig out = c;
+  if (out.breed.empty()) out.breed = r.def->breeds.front().first;
+  out.body = std::move(r.traits.body), out.options = std::move(r.traits.options), out.colors = std::move(r.colors);
+  out.pattern.reset();
+  if (!r.traits.pattern.empty()) out.pattern = r.traits.pattern;
+  out.wear = r.breed->wear;
+  out.wear.take(c.wear);
+  return out;
 }
 
 Animal::Built::Built(const AnimalConfig& config, Read r, double detail)
@@ -153,7 +165,7 @@ Animal::Built::Built(const AnimalConfig& config, Read r, double detail)
 void Animal::build(const AnimalConfig& config) {
   Read r = read(config);
   const double detail = clamp(config.detail, 0.2, 2);
-  const Style style = styleOf(config.style);
+  const Style style = coatStyle(config.style);
   clear();
   auto next = std::make_unique<Built>(config, std::move(r), detail);
   Built& b = *next;
@@ -219,7 +231,7 @@ void Animal::build(const AnimalConfig& config) {
   // the pieces, shaded together, then brought to size
   const SurfaceKind kind = surfaceKind(style.surface);
   const double shadeBy = kind == SurfaceKind::flat ? 0.3 : kind == SurfaceKind::real ? 0.6 : 0.9;
-  struct Made { std::shared_ptr<Geometry> geometry; Str name; std::shared_ptr<Material> material; Str ink; Opt<ChannelLook> look; List<Kit::Tag> tags; bool worn = false; };
+  struct Made { std::shared_ptr<Geometry> geometry; Str name; std::shared_ptr<Material> material; Str ink; Opt<ChannelLook> look; List<Kit::Tag> tags; bool worn = false; Opt<Piece::Drawn> drawn; };
   List<Made> pieces;
   auto body = std::make_shared<Geometry>();
   body->position = atlas.pos;
@@ -253,6 +265,7 @@ void Animal::build(const AnimalConfig& config) {
       Made piece{g, prefix + channel, m, isCoat ? Str("coat") : prefix + channel, {}, {}, !prefix.empty()};
       if (isCoat) { for (const Kit::Tag& t : kit.tags) if (t.sink == channel) piece.tags.push_back(t); }
       else piece.look = *look;
+      piece.drawn = {sink->grids, sink->frame, sink->pockets};
       pieces.push_back(std::move(piece));
     }
   };
@@ -262,7 +275,7 @@ void Animal::build(const AnimalConfig& config) {
   for (Made& p : pieces) {
     Piece piece;
     piece.mesh = std::make_shared<SkinnedMesh>(p.geometry, p.material);
-    piece.ink = p.ink, piece.look = p.look, piece.worn = p.worn, piece.tags = std::move(p.tags);
+    piece.ink = p.ink, piece.look = p.look, piece.worn = p.worn, piece.tags = std::move(p.tags), piece.drawn = std::move(p.drawn);
     Floats& pos = p.geometry->position;
     if (!piece.tags.empty()) piece.pos = pos, piece.shade = p.geometry->color;
     for (float& v : pos) v = float(v * K);
@@ -308,16 +321,36 @@ void Animal::build(const AnimalConfig& config) {
   flesh.forget();
 }
 
-/** The coat painted, on the skin and on what has its colours. */
-void Animal::paint() {
+Animal::Coarser Animal::coarser(double triangles, int size) const {
+  Built& b = *built;
+  const SpeciesDef& def = *b.def;
+  const FleshMesh &skin = *b.skin, thin = thinSkin(skin, triangles);
+  Coarser out;
+  out.atlas = def.fine ? layOut(thin, size, [&](double x, double y, double z) { return def.fine(x, y, z, b.kit); }) : layOut(thin, size);
+  const Floats& shade = meshes[0].mesh->geometry->color;
+  Floats by(skin.pos.size());
+  for (size_t i = 0; i < b.atlas.of.size(); i++) for (int e = 0; e < 3; e++) by[b.atlas.of[i] * 3 + e] = shade[i * 3 + e];
+  out.color.resize(out.atlas.pos.size());
+  for (size_t i = 0; i < out.atlas.of.size(); i++) {
+    const uint32_t v = out.atlas.of[i], o = thin.from.empty() ? v : thin.from[v];
+    for (int e = 0; e < 3; e++) out.color[i * 3 + e] = by[o * 3 + e];
+  }
+  out.coat = paintCoat(b.flesh, thin, out.atlas, painter());
+  b.flesh.forget();
+  for (float& v : out.atlas.pos) v = float(v * b.K);
+  return out;
+}
+
+/** What the coat is painted with: for as long as the animal is as it is. */
+Paint Animal::painter() const {
   const Built& b = *built;
   const SpeciesDef& def = *b.def;
-  const SurfaceKind kind = surfaceKind(styleOf(b.config.style).surface);
+  const SurfaceKind kind = surfaceKind(coatStyle(b.config.style).surface);
   Rec<RGB> c;
   for (const auto& [k, v] : b.colors) c.emplace_back(k, rgb(v));
   const RGB* own = c.find("rim");
   const RGB rim = own ? *own : RGB{0.1, 0.07, 0.06};
-  const Paint one = [&](Spot& p) {
+  return [&b, &def, c, rim, kind](Spot& p) {
     p.set({0.6, 0.6, 0.6});
     def.paint(p, c, b.traits);
     if (!p.cut.empty()) {
@@ -339,6 +372,12 @@ void Animal::paint() {
     if (light > 0) p.mix({1, 0.97, 0.9}, light * f.light * soft);
     if (dark > 0) p.tone(1 - dark * f.dark * soft);
   };
+}
+
+/** The coat painted, on the skin and on what has its colours. */
+void Animal::paint() {
+  const Built& b = *built;
+  const Paint one = painter();
   if (!coat) {
     coat = std::make_shared<DataTexture>();
     coat->width = coat->height = b.atlas.size;
@@ -380,15 +419,18 @@ void Animal::paint() {
 }
 
 // ---- clips -----------------------------------------------------------------------------------------------------------------------------------
-const Named<const AnimalClip*>& Animal::table() const {
-  Named<const AnimalClip*>& all = built->table;
-  if (!all.empty()) return all;
-  const SpeciesDef& def = *built->def;
+Named<const AnimalClip*> clipTable(const SpeciesDef& def, const BreedDef* breed) {
+  Named<const AnimalClip*> all;
   const Clips* plan = CLIP_PLANS().find(def.plan);
   if (!plan) throw Refused(def.id + ": no clips for the plan " + def.plan + " (bring_animals_clips_" + def.plan + "() in its file)");
   for (const auto& [k, clip] : *plan) all[k] = &clip;
-  for (const OwnClips* own : {&def.clips, &built->breed->clips}) for (const auto& [k, clip] : *own) all[k] = clip ? &*clip : nullptr;
+  for (const OwnClips* own : {&def.clips, breed ? &breed->clips : nullptr}) if (own) for (const auto& [k, clip] : *own) all[k] = clip ? &*clip : nullptr;
   std::erase_if(all, [](const auto& e) { return !e.second; });
+  return all;
+}
+const Named<const AnimalClip*>& Animal::table() const {
+  Named<const AnimalClip*>& all = built->table;
+  if (all.empty()) all = clipTable(*built->def, built->breed);
   return all;
 }
 List<Str> Animal::clipNames() const { return mapped(table(), [](const auto& e) { return e.first; }); }

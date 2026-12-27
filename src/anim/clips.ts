@@ -19,6 +19,7 @@ import { FACING } from './facing';
 import { blow, strikes, WEAPONS } from './weapons';
 import { DODGES, DODGE_MARKS } from './dodges';
 import { FALLEN, FALLEN_MARKS } from './fallen';
+import { STARVED, STARVED_MARKS } from './starved';
 import { YIELDING, YIELDING_MARKS } from './yielding';
 import { CUT_AT, PARTS, PARTS_MARKS } from './parts';
 import { HURT, HURT_MARKS } from './hurt';
@@ -28,7 +29,7 @@ import { STRIKES } from './strikes';
 import { MOVES } from './moves';
 import { ROPE_ENDS, ROPE_THROWS, ROPED } from './roped';
 import { SOCIAL } from './social';
-import { BASKET_BORNE, CHORES, CRATE_BORNE, deskAt, PAIL, SACK_BORNE, SACK_SHOULDER, SACK_STANDS, SACK_TIMES, SACK_TUGGED, WORKPLACES as PLACED } from './chores';
+import { BASKET_BORNE, CHORES, CRATE_BORNE, deskAt, PAIL, SACK_BORNE, SACK_SHOULDER, SACK_STANDS, SACK_TIMES, SACK_TUGGED, TAKES, WORKPLACES as PLACED } from './chores';
 import { COMBAT, track } from './combat';
 import { VIEW, VIEW_MARKS } from './view';
 import { PASTIME_CLIPS, PASTIME_MARKS, PASTIME_PARTS, PASTIME_PLACES, PASTIMES } from './pastimes';
@@ -56,7 +57,7 @@ import { eyeOf, mouthOf } from '../core/face';
 
 import type { ClipGroup } from './gait';
 export { whirlAt, whirlTurn } from './gait';
-export type { ClipInfo, ClipGroup, ClipMark, ClipOther, ClipPlace, ClipToss, ClipWhirl, GunWork, HandUse, MarkKind, Workplace } from './gait';
+export type { ClipInfo, ClipGroup, ClipMark, ClipOther, ClipPlace, ClipTakes, ClipToss, ClipWhirl, GunWork, HandUse, MarkKind, Workplace } from './gait';
 export { marksPassed } from './gait';
 export type { ClipContacts, SeatInfo } from './contact';
 
@@ -349,7 +350,7 @@ const BASICS: Record<string, ClipDef> = {
   },
 };
 
-const DEFS: Record<string, ClipDef> = { ...BASICS, ...GAITS, ...AFOOT, ...FACING, ...STORY, ...MOVES, ...SOCIAL, ...CHORES, ...COMBAT, ...WEAPONS, ...STRIKES, ...AHEAD, ...SKIRMISH, ...DODGES, ...HURT, ...FALLEN, ...YIELDING, ...PARTS, ...HANDLE, ...POCKETS, ...VIEW, ...SOLDIER, ...DOWNED, ...ROPED, ...WORKED_CLIPS, ...AFIELD, ...COMPANY_CLIPS, ...HEARTH_CLIPS, ...TRADE_CLIPS, ...RITE_CLIPS, ...ARTS_CLIPS, ...ALOFT_CLIPS, ...GREETING_CLIPS, ...PASTIME_CLIPS };
+const DEFS: Record<string, ClipDef> = { ...BASICS, ...GAITS, ...AFOOT, ...FACING, ...STORY, ...MOVES, ...SOCIAL, ...CHORES, ...COMBAT, ...WEAPONS, ...STRIKES, ...AHEAD, ...SKIRMISH, ...DODGES, ...HURT, ...FALLEN, ...YIELDING, ...STARVED, ...PARTS, ...HANDLE, ...POCKETS, ...VIEW, ...SOLDIER, ...DOWNED, ...ROPED, ...WORKED_CLIPS, ...AFIELD, ...COMPANY_CLIPS, ...HEARTH_CLIPS, ...TRADE_CLIPS, ...RITE_CLIPS, ...ARTS_CLIPS, ...ALOFT_CLIPS, ...GREETING_CLIPS, ...PASTIME_CLIPS };
 
 export type ClipName =
   | 'TPose' | 'Idle' | 'Sit' | 'Crouch' | 'Kneel' | 'KneelBoth' | 'Squat' | 'SitKnees' | 'SitFloorCross' | 'Faint' | 'Hide' | 'Wake' | 'SearchBody' | 'Cuff' | 'Cuffed' | 'Drag' | 'TieBoot' | 'KickBall' | 'Wash' | 'Sleep' | 'Lie' | 'SitGround' | 'Lean' | 'ArmsCrossed' | 'HandsOnHips' | 'Wait' | 'CheckWatch' | 'Stretch' | 'Meditate' | 'Stand' | 'StandEasy' | 'HandsClasped' | 'AtEase' | 'Captive' | 'SitDown' | 'StandUp'
@@ -371,6 +372,7 @@ export type ClipName =
   | 'SmashReady' | 'SmashHold' | 'SmashStrike' | 'GreatSlashReady' | 'GreatSlashHold' | 'GreatSlashStrike' | 'LungeReady' | 'LungeHold' | 'LungeStrike' | 'SpearThrustReady' | 'SpearThrustHold' | 'SpearThrustStrike' | 'ShieldBashReady' | 'ShieldBashHold' | 'ShieldBashStrike' | 'TackleReady' | 'TackleHold' | 'TackleStrike' | 'ThrowReady' | 'ThrowHold' | 'ThrowStrike' | 'ShootReady' | 'ShootHold' | 'ShootStrike'
   | 'CastReady' | 'CastHold' | 'CastRelease' | 'CastHighReady' | 'CastHighHold' | 'CastHighRelease' | 'CastStaffReady' | 'CastStaffHold' | 'CastStaffRelease' | 'CastBroken'
   | 'Yield' | 'YieldHold' | 'YieldHard' | 'YieldAfraid' | 'YieldBound' | 'YieldKept' | 'BindHands' | 'YieldRise' | 'FleeRun' | 'FleeCaught'
+  | 'StarvedIdle' | 'StarvedWalk' | 'StarvedRun' | 'StarvedGrab' | 'StarvedBite' | 'StarvedBiteReady' | 'StarvedBiteHold' | 'StarvedBiteStrike' | 'StarvedEatDown' | 'StarvedEat' | 'StarvedEatUp' | 'StarvedReturn' | 'StarvedDazed'
   | 'Attack' | 'Guard' | 'Punch' | 'Kick' | 'Block' | 'Hit' | 'HitHead' | 'HitGut' | 'HitBehind' | 'HitSide' | 'Rooted' | 'Dazed' | 'WoundedStand' | 'KnockedBack' | 'PulledIn' | 'Die' | 'Slash' | 'CutAcross' | 'CutBack' | 'CutDown' | 'HewAcross' | 'HewBack' | 'HewDown' | 'StaffSweep' | 'StaffButt' | 'StaffDown' | 'BladeParry' | 'Riposte' | 'ReverseStab' | 'BackStab' | 'TwinCut' | 'Stab' | 'Smash' | 'GreatSlash' | 'Parry' | 'Uppercut' | 'Roundhouse' | 'Knockdown' | 'GetUp' | 'GetUpFront' | 'KnockdownFront' | 'KnockdownSide' | 'Fallen' | 'FallenFront' | 'FallenSide' | 'GetUpSide' | 'HelpUpGive' | 'HelpUpTake' | 'HelpUpTakeFront' | 'HelpUpTakeSide' | 'Slain' | 'Stunned' | 'Stumble' | 'StaggerSide' | 'Shove' | 'Stagger' | 'Duck' | 'Tackle' | 'ShieldGuard' | 'ShieldBlock' | 'ShieldBash' | 'Lunge' | 'SpearThrust' | 'SpearGuard' | 'StaffStrike' | 'Crack'
   | 'RaiseShield' | 'BraceShield' | 'AimCrossbow' | 'ShootCrossbow' | 'PlantShield' | 'AimBehind' | 'ShootBehind' | 'TakeUpShield' | 'SlingQuick' | 'Lob' | 'SetSnare'
   | 'CutQuick' | 'HewQuick' | 'StaffQuick' | 'StabQuick' | 'PunchQuick' | 'CastQuick' | 'BurstQuick' | 'ChannelQuick'
@@ -732,7 +734,7 @@ for (const name of ['CastStaffReady', 'CastStaffHold', 'CastStaffRelease'] as co
 for (const [name, hands] of Object.entries(HELD)) DEFS[name].hands = hands;
 
 // what the work of a house is done at: things with their own size, in metres from the figure's place (to its left, up, ahead)
-// (three of them can be told that theirs is higher or lower, `Flexoid.workAt`: where it then is, `placesOf`)
+// (those of `TAKES` can be told that theirs is higher or lower, `Flexoid.workAt`: where it then is, `placesOf`)
 const WORKPLACES: Partial<Record<ClipName, ClipPlace[]>> = {
   ChopLog: PLACED.ChopLog(),
   Stir: PLACED.Stir(),
@@ -782,6 +784,7 @@ DEFS.TugSack.world = [SACK_TUGGED, SACK_SHOULDER];
 DEFS.PourOut.world = PLACED.PourOut();
 DEFS.SetDownPail.world = DEFS.TakeUpPail.world = PLACED.SetDownPail();
 DEFS.OfferCup.world = PLACED.OfferCup();
+for (const [name, takes] of Object.entries(TAKES)) DEFS[name].takes = takes;
 DEFS.CarryArms.borne = SACK_BORNE;
 DEFS.CarryCrook.borne = BASKET_BORNE;
 DEFS.Carry.borne = CRATE_BORNE;
@@ -1003,7 +1006,7 @@ const MARKS: Partial<Record<ClipName, ClipMark[][]>> = {
   ReloadPistol: [reachL(0.45), releaseL(0.95)], // a hand to the belt for the magazine, and the magazine home
   Reload: [reachL(0.45), releaseL(0.85)], // a hand to the belt for the magazine, and the magazine home
 };
-for (const [name, marks] of Object.entries({ ...SKIRMISH_MARKS, ...AHEAD_MARKS, ...DODGE_MARKS, ...HURT_MARKS, ...FALLEN_MARKS, ...YIELDING_MARKS, ...PARTS_MARKS, ...VIEW_MARKS, ...SOLDIER_MARKS, ...DOWNED_MARKS, ...WORKED_MARKS, ...AFIELD_MARKS, ...COMPANY_MARKS, ...HEARTH_MARKS, ...TRADE_MARKS, ...RITE_MARKS, ...ARTS_MARKS, ...ALOFT_MARKS, ...GREETING_MARKS, ...PASTIME_MARKS })) DEFS[name].marks = marks;
+for (const [name, marks] of Object.entries({ ...SKIRMISH_MARKS, ...AHEAD_MARKS, ...DODGE_MARKS, ...HURT_MARKS, ...FALLEN_MARKS, ...YIELDING_MARKS, ...STARVED_MARKS, ...PARTS_MARKS, ...VIEW_MARKS, ...SOLDIER_MARKS, ...DOWNED_MARKS, ...WORKED_MARKS, ...AFIELD_MARKS, ...COMPANY_MARKS, ...HEARTH_MARKS, ...TRADE_MARKS, ...RITE_MARKS, ...ARTS_MARKS, ...ALOFT_MARKS, ...GREETING_MARKS, ...PASTIME_MARKS })) DEFS[name].marks = marks;
 for (const [name, marks] of Object.entries(MARKS)) DEFS[name].marks = marks.flat().sort((a, b) => a.t - b.t);
 
 /** What the seated clips sit on. Where that is depends on the body: `bakeClip` works it out for each (`clip.userData.contacts`). */
@@ -1084,6 +1087,10 @@ const JOINS: Partial<Record<ClipName, { both?: ClipName[]; into?: ClipName[]; fr
   FallenSide: { into: ['KnockdownSide'], from: ['GetUpSide', 'HelpUpTakeSide'] },
   YieldHold: { into: ['Yield'], from: ['YieldBound', 'YieldRise'] },
   YieldKept: { into: ['YieldBound'] },
+  StarvedIdle: { both: ['StarvedGrab', 'StarvedBite'], into: ['StarvedEatUp'], from: ['StarvedEatDown'] },
+  StarvedBiteHold: { into: ['StarvedBiteReady'], from: ['StarvedBiteStrike'] },
+  StarvedEat: { into: ['StarvedEatDown'], from: ['StarvedEatUp', 'StarvedReturn'] },
+  StarvedDazed: { into: ['StarvedReturn'] },
   ...Object.fromEntries(['Smash', 'GreatSlash', 'Lunge', 'SpearThrust', 'ShieldBash', 'Tackle', 'Throw', 'Shoot'].map((n) => [`${n}Hold`, { into: [`${n}Ready`], from: [`${n}Strike`] }])),
   CastHold: { into: ['CastReady'], from: ['CastRelease', 'CastBroken'] },
   CastHighHold: { into: ['CastHighReady'], from: ['CastHighRelease'] },
@@ -1432,7 +1439,7 @@ export function mouthHand(name: ClipName): Hand | null {
  * of `Stir` on a hearth of 0.4 m has its rim at 0.55. As `CLIP_INFO[name].world` for a clip that takes nothing of it.
  */
 export function placesOf(name: ClipName, work?: Workplace | null): ClipPlace[] | undefined {
-  return (work && (PLACED as Partial<Record<ClipName, (w?: Workplace) => ClipPlace[]>>)[name]?.(work)) || DEFS[name]?.world;
+  return (work && (PLACED as Partial<Record<ClipName, (w: Workplace) => ClipPlace[] | null>>)[name]?.(work)) || DEFS[name]?.world;
 }
 
 /** What a clip says of itself, for the clip baked the other way round. */
@@ -1710,7 +1717,7 @@ export function bakeClip(name: ClipName, rig: Rig, precision = 0.1, kept: Kept[]
   // what CLIP_INFO says of it travels with the clip, and into an exported file as the animation's extras
   const { fn: _fn, body: _body, ...drawn } = def;
   // (told what it is done at, it says so, and where that puts its things)
-  const info: ClipInfo = work ? { ...drawn, work, ...(drawn.world ? { world: placesOf(name, work) } : {}), ...(drawn.seat?.desk ? { seat: { ...drawn.seat, desk: [drawn.seat.desk[0], deskAt(work, rig.K), drawn.seat.desk[2]] } } : {}) } : drawn;
+  const info: ClipInfo = work ? { ...drawn, work, ...((world) => (world ? { world } : {}))(placesOf(name, work)), ...(drawn.seat?.desk ? { seat: { ...drawn.seat, desk: [drawn.seat.desk[0], deskAt(work, rig.K), drawn.seat.desk[2]] } } : {}) } : drawn;
   clip.userData = JSON.parse(JSON.stringify(mirror ? mirrorInfo(info) : info));
   // a gait whose stride follows the body goes at this body's speed
   if (def.paced && def.speed) clip.userData.speed = def.speed * paceOf(pose.manner);

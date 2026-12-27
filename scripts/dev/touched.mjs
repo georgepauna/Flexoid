@@ -39,6 +39,7 @@ const AREAS = [
   [/^src\/(style|real|cel|flesh|studio|core\/sky|body\/(person|whisker)|anim\/calm)\.ts$/, ['style']],
   [/^src\/(style|facet\/\w+)\.ts$/, ['facet', 'style: the style of a character: is said by name']],
   [/^src\/parts\/folds\.ts$/, ['facet']],
+  [/^src\/(patch|figure)\.ts$|^src\/game\/(bake|data)\.ts$|^src\/facet\/game\.ts$/, ['patch']],
   [/^src\/parts\/(pockets|things)\.ts$|^src\/carry\.ts$|^src\/anim\/(carry|handle|pockets)\.ts$/, ['carry']],
   [/^tests\/wardrobekit\.ts$/, WARDROBE],
   [/^tests\/words\.json$/, ['worlds']],
@@ -76,6 +77,8 @@ const AREAS = [
   [/^src\/game\/props\.ts$/, ['game: a pack of props']],
   [/^src\/(game\/arms|world\/firstperson)\.ts$/, ['firstperson']],
   [/^src\/anim\/(fallen|yielding|downed|combat|pose)\.ts$/, ['fallen', 'yielding']],
+  [/^src\/anim\/(starved|parts|pose|living|going|handle)\.ts$/, ['starved']],
+  [/^src\/anim\/(chores|social|clips|gait|pose)\.ts$|^src\/(Flexoid|game\/pack)\.ts$/, ['workplace']],
   [/^src\/anim\/(parts|combat|pose|handle|gait)\.ts$|^native\/test\/flexoid\.ts$/, ['inparts']],
   [/^native\/test\/flexoid\.ts$|^src\/world\/(aim|look|legs|plant)\.ts$|^src\/anim\/(reach|limits)\.ts$/, ['laid']],
   [/^src\/(world\/aim|anim\/(soldier|downed|view))\.ts$/, ['soldier', 'firstperson', 'limits', 'animation']],
@@ -84,7 +87,7 @@ const AREAS = [
   [/^src\/(play|cel|ink|paint|hologram|cull|reach|letters|hold|handling|expression|bearing|carry|style|person)\.ts$|^src\/game\/(data|lend|pack)\.ts$|^src\/core\/face\.ts$|^src\/anim\/(pose|limits|gait|fit|manner|reach)\.ts$|^src\/world\/legs\.ts$/, ['play']],
   [/^src\/game\/(?!(props|arms)\.ts)|^src\/worker\.ts$/, ['game', 'export: export', 'limbs: a limb missing: is a game build']],
   // clips, and what is laid over them
-  [/^src\/anim\/(clips|chores|combat|moves|social|story|pose|fit|motion|gait|going|manner|afoot|facing|bodily|living|worked|afield|company|hearth|trades|rites|arts|aloft|greetings|strikes|ahead|skirmish|dodges|hurt|fallen|yielding|parts)\.ts$/, ['style: the style of a character', 'animation', 'limits', 'face: the face a clip asks for', 'cloth: cloth that hangs from the hips, where the thighs are lifted under it', 'carry: things kept on the body: goes into a place on one side']],
+  [/^src\/anim\/(clips|chores|combat|moves|social|story|pose|fit|motion|gait|going|manner|afoot|facing|bodily|living|worked|afield|company|hearth|trades|rites|arts|aloft|greetings|strikes|ahead|skirmish|dodges|hurt|fallen|yielding|starved|parts)\.ts$/, ['style: the style of a character', 'animation', 'limits', 'face: the face a clip asks for', 'cloth: cloth that hangs from the hips, where the thighs are lifted under it', 'carry: things kept on the body: goes into a place on one side']],
   [/^src\/anim\/aid\.ts$|^scripts\/dev\/aid\.ts$/, ['limbs: a limb missing']],
   [/^src\/anim\/contact\.ts$/, ['animation: somewhere to sit', 'animation: the moments of a clip']],
   [/^src\/anim\/face\.ts$/, ['face']],
@@ -96,8 +99,8 @@ const AREAS = [
   [/^src\/anim\/(facing|going|gait|pose|limits)\.ts$|^src\/bearing\.ts$/, ['facing']],
   [/^src\/locomotion\.ts$/, ['facing', 'animation: getting about', 'world', 'perform: a flexoid with nothing under it']],
   // animals (of whichever the change touches: scripts/test.ts has them by their species)
-  [/^src\/animals\/species\/\w+\.ts$/, ['animals', ...MENAGERIE]],
-  [/^src\/animals\/(?!species\/)|^scripts\/dev\/animal-faults\.ts$|^tests\/animalkit\.ts$/, ['animals', ...MENAGERIE]],
+  [/^src\/animals\/species\/\w+\.ts$/, ['animals', 'animal-game', ...MENAGERIE]],
+  [/^src\/animals\/(?!species\/)|^scripts\/dev\/animal-faults\.ts$|^tests\/animalkit\.ts$/, ['animals', 'animal-game', ...MENAGERIE]],
   // a flexoid in a place
   [/^src\/world\/(perform|shots|solids)\.ts$/, ['perform']],
   [/^src\/world\/legs\.ts$/, ['world', 'limits', 'perform: an arm that reaches as an arm does', 'perform: flexoids that act']],

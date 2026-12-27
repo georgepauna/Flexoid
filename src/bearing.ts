@@ -123,6 +123,7 @@ export const BODY_LANGUAGE: Record<FaceName, BodyLanguage> = {
   angry: B('looming', 0.8), snarl: B('looming'), rage: B('looming', 1, 'tremble'), command: B('forward', 0.6), shout: B('looming', 0.8),
   // taken aback
   oh: B('back', 0.3), surprise: B('back', 0.7, undefined, 'start'), startled: B('recoil', 0.8, undefined, 'start'), amazed: B('open'),
+  ravenous: B('looming', 0.4),
   wonder: B('lifted', 0.5), awe: B('lifted', 0.9), disbelief: B('back', 0.6), stunned: B('easy'), shock: B('recoil', 0.8, undefined, 'start'),
   alarm: B('tall', 0.6, undefined, 'start'), urgent: B('forward'), steady: B('squared', 0.6, 'tremble'), fear: B('recoil', 0.8, 'tremble'),
   panic: B('hunched', 0.8, 'tremble'), horror: B('recoil'), terror: B('recoil', 1, 'tremble'),

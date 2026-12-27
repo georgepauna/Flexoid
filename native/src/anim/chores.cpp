@@ -249,7 +249,63 @@ PailAt pailAt(const Workplace& w) {
 }
 double tableAt(const Workplace& w) { return clamp(w.height.value_or(0.9), 0.7, 1.05) - 0.9; }
 double deskAt(const Workplace& w, double size) { return w.height ? clamp(*w.height / size, 0.6, 0.9) : 0.74; }
-double logAt(const Workplace& w) { return clamp(w.height.value_or(LOG.stop), 0.2, 0.65); }
+double logAt(const Workplace& w) { return clamp(w.height.value_or(LOG.stop), 0.2, 0.8); }
+namespace { constexpr V2 BENCH{0.55, 1.15}; }
+double benchTop(const Workplace& w, double was) { return clamp(w.height.value_or(was), BENCH[0], BENCH[1]); }
+double benchAhead(const Workplace& w, double was) { return clamp(w.ahead.value_or(was), was - 0.06, was + 0.14); }
+double falls(double u) {
+  static const Curve fall = curve({{0, 0}, {0.38, 1}, {0.53, 1.03}, {0.645, 0}, {0.715, 0}, {0.78, 0.06}, {0.87, 0}}, true);
+  return max(0, fall(u));
+}
+bool isTold(const Workplace& w) { return w.height || w.ahead; }
+double stoop(double top, double size) { return clamp((0.86 - top / size) / 0.3, -1, 1.2); }
+void atBench(Pose& p, double top, double far, double h, double jolt, double turn, double look) {
+  const double low = stoop(top, p.size), down = max(0, low), up = min(0, low);
+  p.hips(0, -0.045 - 0.13 * down + 0.008 * h - 0.012 * jolt, -0.06 * down + 0.2 * far, 6 + 15 * down + 3 * up + 20 * far, -2 * h, 0);
+  p.spine(13 + 19 * down + 8 * up + 60 * far - 5 * h, -6 * h + turn, 0);
+  p.head(18 + 2 * down - 3 * h, 2 * h + look, 0);
+}
+V3 behind(const V3& on, const V3& up, const FaceOf& face) {
+  const double l = hypot(up[0], up[2]), s = up[1] / l;
+  return {on[0] - face.out * up[0] - face.off * s * up[0], on[1] - face.out * up[1] + face.off * l, on[2] - face.out * up[2] - face.off * s * up[2]};
+}
+void hammers(Pose& p, const FaceOf& face, const V3& on, double h, double late) {
+  const V3 level = unit({0.15, -0.1, 0.98}), low = behind(on, level, face);
+  // (up beside the ear, which is further down and ahead the more the back is bent)
+  const double down = max(0, stoop(on[1], p.size));
+  const V3 raised{-0.3 - 0.04 * down, 1.3 * p.size + 0.4 * (on[1] - 0.76 * p.size) - 0.03 * down, 0.5 * on[2] - 0.02 + 0.16 * down};
+  p.reach(R, {.at = at(R, mix3(low, raised, h), p.size), .space = "world", .point = "grip", .elbow = {0.7, -1, -0.2}});
+  p.grip(R, swung(unit(mix3(level, {-0.3, 0.75, -0.55}, late)), {1, 0, 0}));
+}
+void steadies(Pose& p, double top, double z, double x) {
+  p.arm(L, rest({.shrug = 3, .wrist = V3{-35, 0, 0}}));
+  p.reach(L, {.at = at(L, {x, top + 0.066, z}, p.size), .space = "world", .point = "grip", .elbow = {0.8, -0.6, -0.2}, .roll = -75});
+  p.fingers(L, 0.3, 0.3, 0.3);
+}
+const V3& CHISEL_UP() {
+  static const V3 up = unit({-0.1, 1, -0.15});
+  return up;
+}
+V3 chiselHead(const Workplace& w) { return {0.02, benchTop(w, 1), benchAhead(w, BENCH_AHEAD.Chisel)}; }
+const Named<ClipTakes>& TAKES() {
+  const auto benched = [](double z) { return ClipTakes{BENCH, V2{z - 0.06, z + 0.14}}; };
+  static const Named<ClipTakes> all = {
+    {"Stir", {{0.35, 1}, V2{POT_AHEAD.near, POT_AHEAD.far}}},
+    {"Slice", {{0.7, 1.05}}},
+    {"Wipe", {{0.7, 1.05}}},
+    {"Write", {{0.6, 0.9}}},
+    {"ChopLog", {{0.2, 0.8}}},
+    {"PourOut", {{0.55, 1.15}}},
+    {"OfferCup", {{0.55, 1.15}}},
+    {"SetDownPail", {{0, 0.9}}},
+    {"TakeUpPail", {{0, 0.9}}},
+    {"Hammer", benched(BENCH_AHEAD.Hammer)},
+    {"Saw", benched(BENCH_AHEAD.Saw)},
+    {"Forge", benched(BENCH_AHEAD.Forge)},
+    {"Chisel", benched(BENCH_AHEAD.Chisel)},
+  };
+  return all;
+}
 
 const Named<Fn<List<ClipPlace>(const Workplace& w)>>& WORKPLACES() {
   static const Named<Fn<List<ClipPlace>(const Workplace& w)>> all = {
@@ -278,6 +334,27 @@ const Named<Fn<List<ClipPlace>(const Workplace& w)>>& WORKPLACES() {
       return {
         {.thing = "table top: the middle of what the cloth goes over", .at = {-0.16, 0.9 + tableAt(w), 0.4}},
         {.thing = "table top: under the hand leaned on it", .at = {0.2, 0.9 + tableAt(w), 0.4}},
+      };
+    }},
+    {"Hammer", [](const Workplace& w) -> List<ClipPlace> {
+      if (!isTold(w)) return {};
+      return {{.thing = "the top of the bench or the anvil: where the face of the hammer comes down on it", .at = {-0.04, mm(benchTop(w, 0.8)), mm(benchAhead(w, BENCH_AHEAD.Hammer))}}};
+    }},
+    {"Saw", [](const Workplace& w) -> List<ClipPlace> {
+      if (!isTold(w)) return {};
+      return {{.thing = "the top of the board: where the saw goes through it", .at = {-0.14, mm(benchTop(w, 0.72)), mm(benchAhead(w, BENCH_AHEAD.Saw))}}};
+    }},
+    {"Forge", [](const Workplace& w) -> List<ClipPlace> {
+      if (!isTold(w)) return {};
+      return {{.thing = "the anvil: the middle of its face", .at = {-0.03, mm(benchTop(w, 0.76)), mm(benchAhead(w, BENCH_AHEAD.Forge) + 0.01)}, .prop = "anvil", .made = ClipPlace::Made{.tall = benchTop(w, 0.76)}}};
+    }},
+    {"Chisel", [](const Workplace& w) -> List<ClipPlace> {
+      if (!isTold(w)) return {};
+      const V3 h = chiselHead(w), up = CHISEL_UP();
+      const double d = CHISEL.head + CHISEL.edge;
+      return {
+        {.thing = "the struck end of the chisel", .at = {mm(h[0]), mm(h[1]), mm(h[2])}},
+        {.thing = "the top of what is cut, under the edge of the chisel", .at = {mm(h[0] - d * up[0]), mm(h[1] - d * up[1]), mm(h[2] - d * up[2])}},
       };
     }},
   };
@@ -493,20 +570,25 @@ const Named<ClipDef>& CHORES() {
         const Curve push = curve({{0, 0}, {0.16, 1}, {0.22, 1.02}, {0.5, 0}}, true);  // driven fast, drawn back slower
         return [=](Pose& p, double, double u) {
           const double s = mod(u * 2, 1), far = u < 0.5 ? 1 : 0.92, k = push(s * 0.5) * far;
-          p.hips(-0.01, -0.1, -0.05 + 0.012 * k, 10, 6 - 5 * k, 0);
-          p.spine(24 + 3 * k, -6 + 9 * push(s * 0.5 - 0.02) * far, 0);
+          // the board as high as it was drawn, or as the character was told: the back bends to a low one, and then the knees
+          const Workplace& w = p.work();
+          const double dy = isTold(w) ? benchTop(w, 0.72) - 0.72 : 0, dz = isTold(w) ? benchAhead(w, BENCH_AHEAD.Saw) - BENCH_AHEAD.Saw : 0;
+          const double low = isTold(w) ? stoop(0.72 + dy + 0.1, p.size) - stoop(0.82, 1) : 0, down = max(0, low);
+          p.hips(-0.01, -0.1 - 0.13 * down, -0.05 - 0.05 * down + 0.2 * dz + 0.012 * k, 10 + 9 * low + 20 * dz, 6 - 5 * k, 0);
+          p.spine(24 + 14 * low + 60 * dz + 3 * k, -6 + 9 * push(s * 0.5 - 0.02) * far, 0);
           p.head(16, 4 - 3 * k, 0);
           // the saw goes along its own line, which slopes down and away at 25 degrees
           const V3 line{0, -0.42, 0.91};
-          const V3 from{-0.14, 0.88, 0.2};
+          const V3 from{-0.14, 0.88 + dy, 0.2 + dz};
           p.arm(R, rest({.shrug = 4}));
           p.reach(R, {.at = at(R, {from[0], from[1] + line[1] * 0.24 * k, from[2] + line[2] * 0.24 * k}, p.size), .space = "world", .point = "grip", .elbow = {0.6, -0.5, -1}, .roll = -20});
           p.grip(R, {.up = {0, 0.91, 0.42}, .fwd = line});
           p.fingers(R, 1);
           // the flat of the other hand on the board, beside the cut
           p.arm(L, rest({.shrug = 3, .wrist = V3{-35, 0, 0}}));
-          p.reach(L, {.at = at(L, {0.1, 0.76, 0.44}, p.size), .space = "world", .point = "grip", .elbow = {0.8, -0.6, -0.2}, .roll = -75});
+          p.reach(L, {.at = at(L, {0.1, 0.76 + dy, 0.44 + dz}, p.size), .space = "world", .point = "grip", .elbow = {0.8, -0.6, -0.2}, .roll = -75});
           p.fingers(L, 0.3, 0.3, 0.3);
+          if (isTold(w)) steadies(p, 0.72 + dy, 0.44 + dz, 0.1);
           p.foot(L, {.x = 0.09, .z = 0.12, .yaw = 10});
           p.foot(R, {.x = -0.1, .z = -0.12, .yaw = 30});
         };
@@ -730,20 +812,27 @@ const Named<ClipDef>& CHORES() {
         const V3 T = unit({-0.5, -0.12, 0.55}), P0 = unit({-T[2], 0, T[0]}), P1{T[1] * P0[2] - T[2] * P0[1], T[2] * P0[0] - T[0] * P0[2], T[0] * P0[1] - T[1] * P0[0]};
         return [=](Pose& p, double, double u) {
           const bool on = u < 0.7;
-          const double c = mod((u / 0.7) * 3, 1), h = on ? blow(c) : 0.28 * pulse(u, 0.7, 0.78, 0.9, 1), hl = on ? pow(max(0, blow(c - 0.03)), 0.8) : h;
+          const bool told = isTold(p.work());
+          const double c = mod((u / 0.7) * 3, 1), h = on ? (told ? falls(c) : blow(c)) : 0.28 * pulse(u, 0.7, 0.78, 0.9, 1), hl = on ? pow(max(0, blow(c - 0.03)), 0.8) : h;
           const double jolt = on ? pulse(c, 0.64, 0.7, 0.72, 0.86) : 0, turn = pulse(u, 0.72, 0.8, 0.88, 0.97), a = 90 * DEG * turn;
-          const double dy = clamp(p.work().height.value_or(0.76), 0.62, 1) - 0.76, big = bent(p, -dy);
-          p.hips(0, -0.05 + 0.008 * h - 0.012 * jolt - 0.03 * max(0, big), -0.02 * big, 6 + 3 * big, -2 * h, 0);
-          p.spine(14 - 5 * h + 8 * big - 3 * turn, -6 * h + 4 * turn, 0);
-          p.head(18 - 3 * h - 5 * turn, 2 * h + 8 * turn, 0);
-          const V3 B{-0.02, 0.78 + dy + 0.05 * turn, 0.46};
+          const double dy = (told ? benchTop(p.work(), 0.76) : 0.76) - 0.76, big = bent(p, 0), dz = told ? benchAhead(p.work(), BENCH_AHEAD.Forge) - BENCH_AHEAD.Forge : 0;
+          if (told) atBench(p, 0.76 + dy, dz, h, jolt, 4 * turn, 8 * turn);
+          else {
+            p.hips(0, -0.05 + 0.008 * h - 0.012 * jolt - 0.03 * max(0, big), -0.02 * big, 6 + 3 * big, -2 * h, 0);
+            p.spine(14 - 5 * h + 8 * big - 3 * turn, -6 * h + 4 * turn, 0);
+            p.head(18 - 3 * h - 5 * turn, 2 * h + 8 * turn, 0);
+          }
+          const V3 B{-0.02, 0.78 + dy + 0.05 * turn, 0.46 + dz};
           p.arm(L, rest({.shrug = 3}));
           p.reach(L, {.at = at(L, {B[0] - 0.47 * T[0], B[1] - 0.47 * T[1] - 0.004 * jolt, B[2] - 0.47 * T[2]}, p.size), .space = "world", .point = "grip", .elbow = {0.7, -0.6, -0.4}});
           p.grip(L, {.up = T, .fwd = {cos(a) * P0[0] + sin(a) * P1[0], cos(a) * P0[1] + sin(a) * P1[1], cos(a) * P0[2] + sin(a) * P1[2]}});
           // the hammer's face 23 cm up its haft: down on the iron, up beside the ear
           p.arm(R, rest({.shrug = 6 * h}));
-          p.reach(R, {.at = at(R, mix3({-0.055, 0.838 + dy, 0.234}, {-0.3, 1.34 + 0.6 * dy, 0.2}, h), p.size), .space = "world", .point = "grip", .elbow = {0.7, -1, -0.2}});
-          p.grip(R, swung(unit(mix3({0.15, -0.1, 0.98}, {-0.3, 0.75, -0.55}, hl)), {1, 0, 0}));
+          if (told) hammers(p, MALLET_FACE, {B[0], 0.78 + dy, B[2]}, h, on ? pow(falls(c - 0.015), 0.8) : h);
+          else {
+            p.reach(R, {.at = at(R, mix3({-0.055, 0.838 + dy, 0.234}, {-0.3, 1.34 + 0.6 * dy, 0.2}, h), p.size), .space = "world", .point = "grip", .elbow = {0.7, -1, -0.2}});
+            p.grip(R, swung(unit(mix3({0.15, -0.1, 0.98}, {-0.3, 0.75, -0.55}, hl)), {1, 0, 0}));
+          }
           p.fingers(both, 1);
           p.foot(L, {.x = 0.09, .z = 0.06, .yaw = 14});
           p.foot(R, {.x = -0.1, .z = -0.06, .yaw = 22});

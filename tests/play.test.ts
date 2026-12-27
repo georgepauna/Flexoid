@@ -30,7 +30,8 @@ describe('the light door', () => {
     // (the reader of imports sees what there is to see)
     expect([...brings('index.ts').keys()]).toEqual(expect.arrayContaining(['parts/all.ts', 'props/index.ts', 'game/bake.ts', 'anim/clips.ts', 'body/head.ts']));
     expect([...files].filter(([f]) => /^(parts|props|presets|textures|real|materials|flesh|config|random|catalogue)\b|^body\/(?!muscle)|^game\/(?!data|lend|pack)|^anim\/(?!pose|limits|gait|fit|manner|reach)|^core\/(builder|prims|weld|weather|occlusion|sky)|^Flexoid/.test(f)).map(([f, by]) => `${f} by ${by}`)).toEqual([]);
-    expect(size(files)).toBeLessThan(700_000);
+    // (wounds and bandages are in it: they are put on a figure that plays)
+    expect(size(files)).toBeLessThan(750_000);
     expect(size(files)).toBeLessThan(0.2 * size(brings('index.ts')));
   });
 

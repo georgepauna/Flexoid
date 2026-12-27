@@ -21,6 +21,7 @@ struct Out {
   List<Floats> moved, turned, tinted;
   List<uint8_t> owned;
   Opt<Named<GameChannel>> channels;
+  Opt<List<int>> bare;
   explicit Out(size_t shapes) : moved(shapes), turned(shapes), tinted(shapes) {}
   int count() const { return int(pos.size() / 3); }
 };
@@ -134,6 +135,10 @@ GameData FacetBuilds::at(const GameSettings& opts) {
         for (int q = 0; q < 3; q++) o.tinted[i][a * 3 + q] = float(as[q] - LEAST);
       }
     }
+    if (!glass && (p.key == "body_skin" || p.key == "body_head" || p.key == "body_ear") && o.count() > first) {
+      if (!o.bare) o.bare.emplace();
+      o.bare->push_back(first), o.bare->push_back(o.count() - first);
+    }
     if (opts.channels) {
       if (!o.channels) o.channels.emplace();
       if (!o.channels->has(p.key)) (*o.channels)[p.key] = {{}, {tint.r, tint.g, tint.b}, 1, true};
@@ -150,7 +155,7 @@ GameData FacetBuilds::at(const GameSettings& opts) {
     a.position = std::move(o.pos), a.normal = std::move(o.nor), a.skinIndex = std::move(o.si), a.skinWeight = std::move(o.sw), a.index = std::move(o.idx);
     if (!alpha) a.uv = std::move(o.uv);
     some(o.moved, a.shapes), some(o.turned, a.turns), some(o.tinted, a.tints);
-    a.channels = std::move(o.channels);
+    a.channels = std::move(o.channels), a.bare = std::move(o.bare);
     return a;
   };
   Out body(0), glass(0), face(names.size());

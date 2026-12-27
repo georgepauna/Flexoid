@@ -1,17 +1,11 @@
 // Characters drawn by chance, each from a seed (src/random.ts).
 #pragma once
 #include "config.h"
+#include "core/math.h"
 #include "parts/worlds.h"
 #include "person.h"
 
 namespace fx {
-
-/** Small seedable generator (mulberry32): each call gives the next number in 0..1. */
-struct Rng {
-  uint32_t a = 0;
-  double operator()();
-};
-inline Rng rng(double seed) { return {toUint(seed)}; }
 
 /** Whether a limb is missing: `true` for one drawn by chance, or the limbs themselves. */
 struct MissingAsked {

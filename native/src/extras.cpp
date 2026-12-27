@@ -182,6 +182,7 @@ class ClipWords {
       f.may("body", w.body).may("goes", w.goes).may("end", w.end).may("up", w.up).may("fwd", w.fwd).may("from", w.from).may("lets", w.lets).may("time", w.time).may("holds", w.holds).may("again", w.again);
       if (w.hand) f.must("hand", letter(*w.hand));
     }));
+    if (c.takes) f.raw("takes", Fields().must("height", c.takes->height).may("ahead", c.takes->ahead).text());
     f.raw("works", list("works", c.works, [](Fields& f, const anim::GunWork& w) {
       f.may("prop", w.prop).must("part", w.part).may("keys", w.keys);
       if (w.hand) f.must("hand", letter(*w.hand));

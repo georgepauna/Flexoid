@@ -3,6 +3,7 @@
 #include <mutex>
 
 #include "../anim/clips.h"
+#include "../animals/figure.h"
 #include "../json.h"
 #include "props.h"
 
@@ -99,6 +100,7 @@ class Laid {
     else if constexpr (std::is_same_v<T, Bone>) j.value(boneName(v));
     else if constexpr (std::is_same_v<T, Lines>) v == Lines::Ink ? j.value("ink") : j.value(v == Lines::Own);
     else if constexpr (std::is_same_v<T, FlexoidConfig>) j.raw(jsonOf(v));
+    else if constexpr (std::is_same_v<T, animals::AnimalConfig>) j.value(v);
     else if constexpr (std::is_arithmetic_v<T> || std::is_same_v<T, Str>) j.value(v);
     else if constexpr (isOpt<T>) { if (v) put(*v); else j.null(); }
     else if constexpr (isNamed<T>) {
@@ -153,6 +155,7 @@ class Raised {
     else if constexpr (std::is_same_v<T, Bone>) v = boneOf(orElse(x.asString(), Str()));
     else if constexpr (std::is_same_v<T, Lines>) v = x.asString() == Str("ink") ? Lines::Ink : orElse(x.asBool(), false) ? Lines::Own : Lines::None;
     else if constexpr (std::is_same_v<T, FlexoidConfig>) v = configOf(x);
+    else if constexpr (std::is_same_v<T, animals::AnimalConfig>) v = animals::animalConfigOf(x);
     else if constexpr (std::is_arithmetic_v<T>) { if (const Opt<double> n = x.asNumber()) v = static_cast<T>(*n); }
     else if constexpr (isOpt<T>) { if (x.isNull()) v.reset(); else get(x, *(v = typename T::value_type{})); }
     else if constexpr (isNamed<T>) { for (const auto& [name, y] : x.fields) get(y, v[name]); }
@@ -232,13 +235,14 @@ template <class A> void fields(A& a, FaceTrack& v) { a.must("keys", v.keys), a.m
 template <class A> void fields(A& a, anim::ClipInfo::Borne& v) {
   a.must("prop", v.prop), a.must("bone", v.bone), a.must("spot", v.spot), a.must("at", v.at), a.must("up", v.up), a.must("fwd", v.fwd), a.may("hangs", v.hangs);
 }
+template <class A> void fields(A& a, anim::ClipTakes& v) { a.must("height", v.height), a.may("ahead", v.ahead); }
 template <class A> void fields(A& a, anim::BlowInfo& v) { a.must("free", v.free), a.must("reach", v.reach), a.must("arc", v.arc), a.must("by", v.by); }
 template <class A> void fields(A& a, anim::ClipOther& v) { a.must("clip", v.clip), a.must("left", v.left), a.must("ahead", v.ahead), a.must("yaw", v.yaw); }
 template <class A> void fields(A& a, ClipCarry& v) { a.must("hand", v.hand), a.must("points", v.points), a.must("holds", v.holds), a.may("both", v.both); }
 template <class A> void fields(A& a, ClipTaken& v) { a.must("hand", v.hand), a.must("point", v.point), a.must("holds", v.holds), a.must("given", v.given); }
 template <class A> void fields(A& a, ClipCarried& v) { fields(a, static_cast<ClipTaken&>(v)), a.may("other", v.other); }
 template <class A> void fields(A& a, anim::ClipData& v) {
-  a.must("label", v.label), a.must("group", v.group), a.must("duration", v.duration), a.must("loop", v.loop), a.may("holds", v.holds), a.may("speed", v.speed), a.may("heading", v.heading), a.may("travels", v.travels), a.may("turn", v.turn), a.may("ends", v.ends), a.may("loops", v.loops), a.may("blow", v.blow), a.may("with", v.with);
+  a.must("label", v.label), a.must("group", v.group), a.must("duration", v.duration), a.must("loop", v.loop), a.may("holds", v.holds), a.may("speed", v.speed), a.may("heading", v.heading), a.may("travels", v.travels), a.may("turn", v.turn), a.may("ends", v.ends), a.may("loops", v.loops), a.may("takes", v.takes), a.may("blow", v.blow), a.may("with", v.with);
   a.may("hands", v.hands), a.may("seat", v.seat), a.may("world", v.world), a.may("whirl", v.whirl), a.may("tossed", v.tossed), a.may("work", v.work), a.may("borne", v.borne), a.may("sized", v.sized), a.may("toEye", v.toEye);
   a.may("gesture", v.gesture), a.may("squares", v.squares), a.may("paced", v.paced), a.may("marks", v.marks);
   // (one name for two things in the TypeScript: where the clip may take a thing from, and where this body does)
@@ -268,7 +272,7 @@ template <class A> void fields(A& a, GameChannel& v) { a.must("at", v.at), a.mus
 template <class A> void fields(A& a, GameArrays& v) {
   a.must("position", v.position), a.must("normal", v.normal), a.null("uv", v.uv), a.null("inkId", v.inkId), a.must("color", v.color), a.must("skinIndex", v.skinIndex), a.must("skinWeight", v.skinWeight);
   a.index("index", v.index, v.wide());
-  a.null("shapes", v.shapes), a.null("turns", v.turns), a.null("tints", v.tints), a.may("channels", v.channels);
+  a.null("shapes", v.shapes), a.null("turns", v.turns), a.null("tints", v.tints), a.may("channels", v.channels), a.may("bare", v.bare);
 }
 template <class A> void fields(A& a, GameStats& v) {
   a.must("triangles", v.triangles), a.must("from", v.from), a.must("hidden", v.hidden), a.must("worst", v.worst), a.must("tile", v.tile), a.may("things", v.things);
@@ -284,11 +288,22 @@ template <class A> void fields(A& a, GameOptions& v) {
 template <class A> void fields(A& a, GameSource& v) { a.must("config", v.config), a.must("game", v.game), a.must("face", v.face), a.must("out", v.out), a.must("skeleton", v.skeleton); }
 template <class A> void fields(A& a, GameData& v) {
   a.must("K", v.K), a.may("faceted", v.faceted), a.must("opaque", v.opaque), a.null("glass", v.glass), a.null("face", v.face), a.may("things", v.things), a.must("atlas", v.atlas), a.must("side", v.side), a.must("sharp", v.sharp);
-  a.null("made", v.made), a.null("glow", v.glow), a.must("small", v.small), a.may("relief", v.relief), a.may("stuff", v.stuff), a.must("stats", v.stats), a.may("carry", v.carry), a.may("beforeEye", v.beforeEye), a.may("eye", v.eye), a.may("aid", v.aid);
+  a.null("made", v.made), a.null("glow", v.glow), a.must("small", v.small), a.may("relief", v.relief), a.may("stuff", v.stuff), a.may("white", v.white), a.may("skin", v.skin), a.must("stats", v.stats), a.may("carry", v.carry), a.may("beforeEye", v.beforeEye), a.may("eye", v.eye), a.may("aid", v.aid), a.may("tone", v.tone);
   a.may("source", v.source), a.may("further", v.further), a.may("clips", v.clips);
 }
 template <class A> void fields(A& a, PropPackData::Entry& v) { a.must("key", v.key), a.must("id", v.id), a.must("hand", v.hand), a.must("body", v.body), a.may("whole", v.whole), a.may("girth", v.girth); }
 template <class A> void fields(A& a, PropPackData& v) { a.must("game", v.game), a.must("props", v.props); }
+
+// an animal that moves
+
+template <class A> void fields(A& a, animals::AnimalKeptClip& v) {
+  a.must("name", v.name), a.must("label", v.label), a.must("kind", v.kind), a.must("loop", v.loop), a.must("duration", v.duration), a.must("speed", v.speed), a.may("into", v.into), a.must("marks", v.marks), a.must("data", v.data);
+}
+template <class A> void fields(A& a, animals::AnimalData::Place& v) { a.must("name", v.name), a.must("bone", v.bone), a.must("at", v.at), a.must("turn", v.turn); }
+template <class A> void fields(A& a, animals::AnimalData::Look& v) { a.must("neck", v.neck), a.must("head", v.head), a.must("eyes", v.eyes), a.must("from", v.from); }
+template <class A> void fields(A& a, animals::AnimalData& v) {
+  a.must("config", v.config), a.must("height", v.height), a.must("reach", v.reach), a.must("names", v.names), a.must("parents", v.parents), a.must("at", v.at), a.must("places", v.places), a.must("look", v.look), a.must("clips", v.clips);
+}
 
 template <class T> std::vector<uint8_t> packed(const T& d) {
   Laid out;
@@ -339,3 +354,23 @@ PropPackData unpackProps(const uint8_t* bytes, size_t length) {
 }
 
 }  // namespace fx::game
+
+namespace fx::animals {
+
+std::vector<uint8_t> packAnimal(const AnimalData& d) { return game::packed(d); }
+AnimalData unpackAnimal(const std::vector<uint8_t>& bytes) {
+  const game::Unpacked block(bytes.data(), bytes.size());
+  if (!block.head.find("names") || !block.head.find("look")) throw Refused("This is no animal that was kept (see packAnimal)");
+  AnimalData d = block.as<AnimalData>();
+  // (a damaged one is refused here, and nobody goes by a bone that is not there)
+  const int n = int(d.names.size());
+  const auto there = [&](int bone) { return bone >= 0 && bone < n; };
+  bool whole = n > 0 && there(d.look.head) && d.parents.size() == d.names.size() && d.at.size() == d.names.size() * 3;
+  for (int i = 0; whole && i < n; i++) whole = d.parents[i] < i;
+  for (const auto& p : d.places) whole = whole && there(p.bone);
+  for (const auto* all : {&d.look.neck, &d.look.eyes}) for (const int b : *all) whole = whole && there(b);
+  if (!whole) throw Refused("An animal that was kept, damaged or cut short");
+  return d;
+}
+
+}  // namespace fx::animals

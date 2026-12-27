@@ -63,7 +63,7 @@ function laid(figure: Facets[], alone: [string, Facets[]][], K: number, opts: Re
   const moves = ({ piece: p, geometry }: Facets): BufferAttribute[] => (opts.face || p.thing ? ((geometry.morphAttributes.position as BufferAttribute[] | undefined) ?? []) : []);
   const names = [...new Set(figure.flatMap((f) => moves(f).map((m) => m.name)))], close = opts.lod <= 1 && opts.face;
   const fewer = opts.bones === 'few', mitts = fewer && joints ? mittens(joints, K) : null;
-  const channels = new Map<Out, Record<string, GameChannel>>();
+  const channels = new Map<Out, Record<string, GameChannel>>(), bare = new Map<Out, number[]>();
   const lay = (o: Out, f: Facets, shapes: string[], rigid: boolean, glass: boolean, looks: boolean) => {
     const p = f.piece, { tri, pos, geometry: from } = f, si = from.getAttribute('skinIndex')?.array, sw = from.getAttribute('skinWeight')?.array, base = from.getAttribute('position').array, tint = p.material.color;
     const moved = shapes.map((n) => moves(f).find((m) => m.name === n)?.array ?? null), hues = shapes.map((n) => (looks ? ((from.morphAttributes.color as BufferAttribute[] | undefined)?.find((m) => m.name === n)?.array ?? null) : null));
@@ -106,6 +106,7 @@ function laid(figure: Facets[], alone: [string, Facets[]][], K: number, opts: Re
           greyed(mean[0] * tint.r, mean[1] * tint.g, mean[2] * tint.b).forEach((x, q) => (o.tinted[i][a * 3 + q] = x - LEAST));
         }
     }
+    if (!glass && (p.key === 'body_skin' || p.key === 'body_head' || p.key === 'body_ear') && o.pos.length / 3 > first) bare.set(o, [...(bare.get(o) ?? []), first, o.pos.length / 3 - first]);
     if (opts.channels) {
       const list = channels.get(o) ?? channels.set(o, {}).get(o)!;
       (list[p.key] ??= { at: [], color: [tint.r, tint.g, tint.b], grey: 1, drawn: true }).at.push(first, o.pos.length / 3 - first);
@@ -127,6 +128,7 @@ function laid(figure: Facets[], alone: [string, Facets[]][], K: number, opts: Re
       turns: some(o.turned),
       tints: some(o.tinted),
       ...(channels.has(o) ? { channels: channels.get(o)! } : {}),
+      ...(bare.has(o) ? { bare: bare.get(o)! } : {}),
     };
   };
   const body = empty(0), glass = empty(0), face = empty(names.length);

@@ -17,6 +17,7 @@
 #include "face.h"
 #include "facing.h"
 #include "fallen.h"
+#include "starved.h"
 #include "yielding.h"
 #include "parts.h"
 #include "going.h"
@@ -653,7 +654,7 @@ Named<HandUses> held() {
 }
 
 // what the work of a house is done at: things with their own size, in metres from the figure's place (to its left, up, ahead)
-// (three of them can be told that theirs is higher or lower, `Flexoid::workAt`: where it then is, `placesOf`)
+// (those of `TAKES` can be told that theirs is higher or lower, `Flexoid::workAt`: where it then is, `placesOf`)
 Named<List<ClipPlace>> workplaces() {
   const auto across = [](const V3& v) { return V3{-v[0], v[1], v[2]}; };
   Named<List<ClipPlace>> all = {
@@ -978,6 +979,10 @@ const std::pair<const char*, Joins> JOINS[] = {
   {"FallenSide", {.into = {"KnockdownSide"}, .from = {"GetUpSide", "HelpUpTakeSide"}}},
   {"YieldHold", {.into = {"Yield"}, .from = {"YieldBound", "YieldRise"}}},
   {"YieldKept", {.into = {"YieldBound"}}},
+  {"StarvedIdle", {.both = {"StarvedGrab", "StarvedBite"}, .into = {"StarvedEatUp"}, .from = {"StarvedEatDown"}}},
+  {"StarvedBiteHold", {.into = {"StarvedBiteReady"}, .from = {"StarvedBiteStrike"}}},
+  {"StarvedEat", {.into = {"StarvedEatDown"}, .from = {"StarvedEatUp", "StarvedReturn"}}},
+  {"StarvedDazed", {.into = {"StarvedReturn"}}},
   {"SmashHold", {.into = {"SmashReady"}, .from = {"SmashStrike"}}},
   {"GreatSlashHold", {.into = {"GreatSlashReady"}, .from = {"GreatSlashStrike"}}},
   {"LungeHold", {.into = {"LungeReady"}, .from = {"LungeStrike"}}},
@@ -1017,7 +1022,7 @@ Named<ClipDef> filed() {
   all.take({{"Wave", wave()}, {"Dance", dance()}, {"Sit", sit()}, {"Attack", attack()}});
   all["Cheer"] = cheer();
   all["Bow"] = bow();
-  for (const auto table : {GAITS, AFOOT, FACING, STORY, MOVES, SOCIAL, CHORES, COMBAT, WEAPONS, STRIKES, AHEAD, SKIRMISH, DODGES, HURT, FALLEN, YIELDING, PARTS, HANDLE, POCKETS, VIEW, SOLDIER, DOWNED, ROPED, WORKED_CLIPS, AFIELD, COMPANY_CLIPS, HEARTH_CLIPS, TRADE_CLIPS, RITE_CLIPS, ARTS_CLIPS, ALOFT_CLIPS, GREETING_CLIPS, PASTIME_CLIPS}) all.take(table());
+  for (const auto table : {GAITS, AFOOT, FACING, STORY, MOVES, SOCIAL, CHORES, COMBAT, WEAPONS, STRIKES, AHEAD, SKIRMISH, DODGES, HURT, FALLEN, YIELDING, STARVED, PARTS, HANDLE, POCKETS, VIEW, SOLDIER, DOWNED, ROPED, WORKED_CLIPS, AFIELD, COMPANY_CLIPS, HEARTH_CLIPS, TRADE_CLIPS, RITE_CLIPS, ARTS_CLIPS, ALOFT_CLIPS, GREETING_CLIPS, PASTIME_CLIPS}) all.take(table());
 
   for (const auto& [name, cut] : CUT_AT()) {
     const ClipDef* part = PARTS().find(name + "Strike");
@@ -1029,6 +1034,7 @@ Named<ClipDef> filed() {
   each(workplaces(), [](ClipDef& d, const List<ClipPlace>& world) { d.world = world; });
   for (const auto table : {WORKED_PARTS, COMPANY_PARTS, HEARTH_PARTS, TRADE_PARTS, RITE_PARTS, ARTS_PARTS, ALOFT_PARTS, PASTIME_PARTS}) each(table(), [](ClipDef& d, const List<GunWork>& works) { d.works = works; });
   each(TOSSED(), [](ClipDef& d, const List<ClipToss>& tossed) { d.tossed = tossed; });
+  each(TAKES(), [](ClipDef& d, const ClipTakes& takes) { d.takes = takes; });
   each(Named<List<ClipPlace>>{{"ShoulderSack", {SACK_STANDS()}}, {"SetDownSack", {SACK_STANDS()}}, {"TugSack", {SACK_TUGGED(), SACK_SHOULDER()}}, {"PourOut", WORKPLACES().at("PourOut")({})}, {"SetDownPail", WORKPLACES().at("SetDownPail")({})}, {"TakeUpPail", WORKPLACES().at("SetDownPail")({})}, {"OfferCup", WORKPLACES().at("OfferCup")({})}},
        [](ClipDef& d, const List<ClipPlace>& world) { d.world = world; });
   each(Named<ClipInfo::Borne>{{"CarryArms", SACK_BORNE()}, {"CarryCrook", BASKET_BORNE()}, {"Carry", CRATE_BORNE()}, {"Cradle", BABY_BORNE()}}, [](ClipDef& d, const ClipInfo::Borne& borne) { d.borne = borne; });
@@ -1036,7 +1042,7 @@ Named<ClipDef> filed() {
   for (const char* name : {"Dig", "Pour", "PourJug", "CarryHung", "CarryCrook", "Spyglass", "Binoculars", "Photograph", "Swig", "CarryArms"}) of(name).sized = true;
   for (const char* name : {"Spyglass", "Binoculars", "Photograph", "Facepalm"}) of(name).toEye = true;
 
-  for (const auto table : {SKIRMISH_MARKS, AHEAD_MARKS, DODGE_MARKS, HURT_MARKS, FALLEN_MARKS, YIELDING_MARKS, PARTS_MARKS, VIEW_MARKS, SOLDIER_MARKS, DOWNED_MARKS, WORKED_MARKS, AFIELD_MARKS, COMPANY_MARKS, HEARTH_MARKS, TRADE_MARKS, RITE_MARKS, ARTS_MARKS, ALOFT_MARKS, GREETING_MARKS, PASTIME_MARKS}) each(table(), [](ClipDef& d, const List<ClipMark>& marks) { d.marks = marks; });
+  for (const auto table : {SKIRMISH_MARKS, AHEAD_MARKS, DODGE_MARKS, HURT_MARKS, FALLEN_MARKS, YIELDING_MARKS, STARVED_MARKS, PARTS_MARKS, VIEW_MARKS, SOLDIER_MARKS, DOWNED_MARKS, WORKED_MARKS, AFIELD_MARKS, COMPANY_MARKS, HEARTH_MARKS, TRADE_MARKS, RITE_MARKS, ARTS_MARKS, ALOFT_MARKS, GREETING_MARKS, PASTIME_MARKS}) each(table(), [](ClipDef& d, const List<ClipMark>& marks) { d.marks = marks; });
   each(marked(), [](ClipDef& d, const List<List<ClipMark>>& marks) {
     d.marks.clear();
     for (const auto& m : marks) d.marks.insert(d.marks.end(), m.begin(), m.end());
@@ -1438,7 +1444,7 @@ Opt<Hand> mouthHand(const ClipName& name) {
 }
 
 List<ClipPlace> placesOf(const ClipName& name, const Workplace* work) {
-  if (work) if (const auto* placed = WORKPLACES().find(name)) return (*placed)(*work);
+  if (work) if (const auto* placed = WORKPLACES().find(name)) if (auto all = (*placed)(*work); !all.empty()) return all;
   const ClipDef* def = DEFS().find(name);
   return def ? def->world : List<ClipPlace>{};
 }
@@ -1655,7 +1661,7 @@ ClipPtr bakeClip(const ClipName& name, const Rig& rig, const BakeOptions& o) {
   // (told what it is done at, it says so, and where that puts its things)
   if (o.work) {
     data->work = o.work;
-    if (!def.world.empty()) data->world = placesOf(name, &*o.work);
+    data->world = placesOf(name, &*o.work);
     if (data->seat && data->seat->desk) (*data->seat->desk)[1] = deskAt(*o.work, rig.K);
   }
   if (mirror) mirrorInfo(*data);

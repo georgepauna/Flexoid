@@ -4,7 +4,7 @@ import { clamp, lerp } from '../core/math';
 import { shadeOcclusion } from '../core/occlusion';
 import { FigureSphere } from '../cull';
 import { makeMaterial } from '../materials';
-import { resolveStyle, type Style, type StyleOption, STYLES, surfaceKind, toonOf } from '../style';
+import { resolveStyle, type Style, type StyleOption, styleJSON, STYLES, surfaceKind, toonOf } from '../style';
 import { uvRepeat } from '../textures';
 import { CLIP_PLANS } from './clips';
 import { Flesh, FleshMesh } from './flesh';
@@ -13,6 +13,7 @@ import { CHANNELS, Kit } from './kit';
 import { Atlas, edge, layOut, Paint, paintCoat, rgb, RGB, Spot, strokes } from './paint';
 import { AFrame, APose, Probes, Solver } from './pose';
 import type { Skel } from './skel';
+import { thinSkin } from './thin';
 import { AnimalClip, AnimalConfig, BreedDef, ChannelLook, ClipContext, getSpecies, getWear, Manner, SpeciesDef, Traits, WEAR_SLOTS, WearSlot } from './types';
 
 /** Colours of what is dug out of a body, where the species has none of that name. */
@@ -50,6 +51,14 @@ interface Built {
 /** The skin that was made last, whosever it is. */
 let drawn: Pick<Built, 'def' | 'of' | 'skin'> | null = null;
 
+/** Every clip a kind of animal has, or a breed of it: its plan's, with its own over them. */
+export function clipTable(def: SpeciesDef, breed?: BreedDef): Record<string, AnimalClip> {
+  const plan = CLIP_PLANS[def.plan];
+  if (!plan) throw new Error(`${def.id}: no clips for the plan ${def.plan} (import '../clips/${def.plan}' in its file)`);
+  const all: Record<string, AnimalClip | null> = { ...plan, ...def.clips, ...breed?.clips };
+  return Object.fromEntries(Object.entries(all).filter((e): e is [string, AnimalClip] => !!e[1]));
+}
+
 export interface AnimalPlay {
   /** Seconds to cross over from what plays (0.25). */
   fade?: number;
@@ -59,7 +68,7 @@ export interface AnimalPlay {
 }
 
 /** An animal is not cut into flat triangles yet: among faceted people it is softly painted, which has the least gloss and no lines. */
-const styleOf = (s?: StyleOption | null): Style => { const own = resolveStyle(s); return surfaceKind(own.surface) === 'faceted' ? { ...own, surface: STYLES.semirealistic } : own; };
+export const coatStyle = (s?: StyleOption | null): Style => { const own = resolveStyle(s); return surfaceKind(own.surface) === 'faceted' ? { ...own, surface: STYLES.semirealistic } : own; };
 
 /**
  * An animal: made from a small JSON (`AnimalConfig`), one seamless skin on a skeleton of its own, with a painted coat,
@@ -86,7 +95,9 @@ export class Animal {
   private clips = new Map<string, AnimationClip>();
   private infos = new Map<string, AnimalClipInfo>();
   private coat: DataTexture | null = null;
-  private meshes: SkinnedMesh[] = [];
+  /** Everything it is drawn with: the body first, then its own pieces, then what it wears; and what each but the body was drawn into, with its grids (for the game build). */
+  meshes: SkinnedMesh[] = [];
+  readonly sinks = new Map<SkinnedMesh, Sink>();
   /** The coat's extra meshes with what each vertex of them is, for painting again. */
   private extras: { mesh: SkinnedMesh; tags: Kit['tags']; shade: Float32Array; pos: Float32Array }[] = [];
 
@@ -127,7 +138,7 @@ export class Animal {
       if (current && this.clipNames.includes(current)) (this.play(current, { fade: 0 }), this.action && (this.action.time = time), this.update(0));
     } else {
       this.built.config = next;
-      const t = this.traits(next);
+      const t = Animal.traits(next);
       // (the body is the same one, and what its species keeps by it still holds)
       t.traits.body = this.built.traits.body;
       this.built.traits = this.built.kit.traits = t.traits;
@@ -141,18 +152,26 @@ export class Animal {
     return this;
   }
 
-  private traits(c: AnimalConfig): { def: SpeciesDef; breed: BreedDef; traits: Traits; colors: Record<string, string> } {
+  /** A config with everything that was left out filled in: the same animal, however the library's own breeds change later. */
+  static whole(c: AnimalConfig): AnimalConfig {
+    const { breed, traits: t, colors } = Animal.traits(c), id = c.breed ?? Object.keys(getSpecies(c.species).breeds)[0];
+    return {
+      species: c.species, breed: id, size: c.size ?? 1, body: t.body, options: t.options, ...(t.pattern ? { pattern: t.pattern } : {}), colors, wear: { ...breed.wear, ...c.wear },
+      worn: c.worn ?? 0, seed: t.seed, ...styleJSON(resolveStyle(c.style)), detail: c.detail ?? 1,
+    };
+  }
+  private static traits(c: AnimalConfig): { def: SpeciesDef; breed: BreedDef; traits: Traits; colors: Record<string, string> } {
     const def = getSpecies(c.species), names = Object.keys(def.breeds), id = c.breed ?? names[0], breed = def.breeds[id];
     if (!breed) throw new Error(`no such ${c.species}: ${id} (there are ${names.join(', ')})`);
     const body: Record<string, number> = {}, options: Record<string, string> = {};
     for (const [k, s] of Object.entries(def.sliders)) body[k] = clamp(c.body?.[k] ?? breed.body?.[k] ?? s.def ?? 1, Math.min(s.min, breed.body?.[k] ?? s.min), Math.max(s.max, breed.body?.[k] ?? s.max));
     for (const [k, o] of Object.entries(def.options ?? {})) { const v = c.options?.[k] ?? breed.options?.[k] ?? o.values[0]; options[k] = o.values.includes(v) ? v : o.values[0]; }
     const pattern = c.pattern ?? breed.pattern ?? def.patterns?.[0] ?? '';
-    return { def, breed, traits: { body, options, pattern, seed: c.seed ?? 1, toon: toonOf(styleOf(c.style).shape) }, colors: { ...def.colors, ...breed.colors, ...c.colors } };
+    return { def, breed, traits: { body, options, pattern, seed: c.seed ?? 1, toon: toonOf(coatStyle(c.style).shape) }, colors: { ...def.colors, ...breed.colors, ...c.colors } };
   }
 
   private build(config: AnimalConfig): void {
-    const { def, breed, traits, colors } = this.traits(config), detail = clamp(config.detail ?? 1, 0.2, 2), style = styleOf(config.style), K = def.scale * (breed.size ?? 1) * (config.size ?? 1);
+    const { def, breed, traits, colors } = Animal.traits(config), detail = clamp(config.detail ?? 1, 0.2, 2), style = coatStyle(config.style), K = def.scale * (breed.size ?? 1) * (config.size ?? 1);
     this.clear();
     const skel = def.skeleton(traits), flesh = new Flesh(skel), kit = new Kit(skel, flesh, traits, detail);
     def.flesh(kit);
@@ -191,7 +210,7 @@ export class Animal {
     this.bones = Object.fromEntries(skel.names.map((n, i) => [n, bones[i]]));
 
     // the pieces, shaded together, then brought to size
-    const kind = surfaceKind(style.surface), shadeBy = kind === 'flat' ? 0.3 : kind === 'real' ? 0.6 : 0.9, pieces: { geometry: BufferGeometry; name: string; material: MeshStandardMaterial; look?: ChannelLook; tags?: Kit['tags']; worn?: boolean; ink: string }[] = [];
+    const kind = surfaceKind(style.surface), shadeBy = kind === 'flat' ? 0.3 : kind === 'real' ? 0.6 : 0.9, pieces: { geometry: BufferGeometry; sink?: Sink; name: string; material: MeshStandardMaterial; look?: ChannelLook; tags?: Kit['tags']; worn?: boolean; ink: string }[] = [];
     const body = new BufferGeometry();
     body.setAttribute('position', new BufferAttribute(atlas.pos.slice(), 3));
     body.setAttribute('normal', new BufferAttribute(atlas.nor, 3));
@@ -210,7 +229,7 @@ export class Animal {
         if (!isCoat && !look) throw new Error(`${def.id}: nothing says how the channel "${channel}"${prefix && ` of ${prefix}`} looks`);
         const m = isCoat ? makeMaterial(channel, 'hair', '#ffffff', { surface: style.surface }) : makeMaterial(prefix + channel, look.kind, names[channel] ?? names[look.color] ?? look.color, { surface: style.surface, wear: worn, opacity: look.opacity });
         const g = geometryOf(sink, uvRepeat(isCoat ? 'hair' : look.kind), m.vertexColors ? shadeBy * (isCoat ? 0.8 : 1) : 0);
-        if (g) pieces.push({ geometry: g, name: prefix + channel, material: m, look: isCoat ? undefined : look, tags: isCoat ? kit.tags.filter((t) => t.sink === channel) : undefined, worn: !!prefix, ink: isCoat ? 'coat' : prefix + channel });
+        if (g) pieces.push({ geometry: g, sink, name: prefix + channel, material: m, look: isCoat ? undefined : look, tags: isCoat ? kit.tags.filter((t) => t.sink === channel) : undefined, worn: !!prefix, ink: isCoat ? 'coat' : prefix + channel });
       }
     };
     make(own, def.channels ?? {}, colors, '', 0);
@@ -233,6 +252,7 @@ export class Animal {
       mesh.boundingSphere = new FigureSphere(mesh, bones[0]);
       this.object.add(mesh);
       this.meshes.push(mesh);
+      if (p.sink) this.sinks.set(mesh, p.sink);
       if (p.tags) this.extras.push({ mesh, tags: p.tags, shade: (p.geometry.getAttribute('color').array as Float32Array).slice(), pos: was! });
     }
     for (const [name, a] of Object.entries(kit.anchors)) {
@@ -255,12 +275,24 @@ export class Animal {
     flesh.forget();
   }
 
-  /** The coat painted, on the skin and on what has its colours. */
-  private paint(): void {
-    const { def, traits, colors, flesh, kit, skin, atlas, config } = this.built, c: Record<string, RGB> = {}, kind = surfaceKind(styleOf(config.style).surface), fur = def.fur === undefined ? {} : def.fur;
+  /** The skin in so many triangles and its coat on so many pixels a side, for the game build: laid out as the body's own mesh is, with the shading that mesh has. */
+  coarser(triangles: number, size: number): { atlas: Atlas; color: Float32Array; coat: DataTexture } {
+    const { def, flesh, kit, skin, atlas: own, K } = this.built, thin = thinSkin(skin, triangles), atlas = layOut(thin, size, def.fine && ((x, y, z) => def.fine!(x, y, z, kit)));
+    const shade = this.meshes[0].geometry.getAttribute('color').array as Float32Array, by = new Float32Array(skin.pos.length), color = new Float32Array(atlas.pos.length);
+    own.of.forEach((v, i) => { for (let e = 0; e < 3; e++) by[v * 3 + e] = shade[i * 3 + e]; });
+    atlas.of.forEach((v, i) => { const o = thin.from ? thin.from[v] : v; for (let e = 0; e < 3; e++) color[i * 3 + e] = by[o * 3 + e]; });
+    const coat = paintCoat(flesh, thin, atlas, this.painter());
+    flesh.forget();
+    for (let i = 0; i < atlas.pos.length; i++) atlas.pos[i] *= K;
+    return { atlas, color, coat };
+  }
+
+  /** What the coat is painted with. */
+  private painter(): Paint {
+    const { def, traits, colors, kit, config } = this.built, c: Record<string, RGB> = {}, kind = surfaceKind(coatStyle(config.style).surface), fur = def.fur === undefined ? {} : def.fur;
     for (const k in colors) c[k] = rgb(colors[k]);
     const f = { len: 0.055, gap: 0.013, much: 0.34, dark: 0.4, light: 0.2, ...fur };
-    const paint: Paint = (p) => {
+    return (p) => {
       p.set([0.6, 0.6, 0.6]);
       def.paint(p, c, traits);
       if (p.cut !== null) {
@@ -278,6 +310,10 @@ export class Animal {
       if (b) p.mix([1, 0.97, 0.9], b * f.light * soft);
       if (a) p.tone(1 - a * f.dark * soft);
     };
+  }
+  /** The coat painted, on the skin and on what has its colours. */
+  private paint(): void {
+    const { flesh, skin, atlas } = this.built, paint = this.painter();
     this.coat = paintCoat(flesh, skin, atlas, paint, this.coat ?? undefined);
     const body = this.meshes[0].material as MeshStandardMaterial;
     if (body.map !== this.coat) (body.map = this.coat), (body.needsUpdate = true);
@@ -312,10 +348,7 @@ export class Animal {
   // ---- clips ---------------------------------------------------------------------------------------------------------------------------------
   /** Every clip this animal has: its plan's, with its own over them. */
   private get table(): Record<string, AnimalClip> {
-    const { def, breed } = this.built, plan = CLIP_PLANS[def.plan];
-    if (!plan) throw new Error(`${def.id}: no clips for the plan ${def.plan} (import '../clips/${def.plan}' in its file)`);
-    const all: Record<string, AnimalClip | null> = { ...plan, ...def.clips, ...breed.clips };
-    return Object.fromEntries(Object.entries(all).filter((e): e is [string, AnimalClip] => !!e[1]));
+    return clipTable(this.built.def, this.built.breed);
   }
   get clipNames(): string[] {
     return Object.keys(this.table);
@@ -432,6 +465,7 @@ export class Animal {
     this.action = null;
     for (const m of this.meshes) m.geometry.dispose(), (m.material as MeshStandardMaterial).dispose();
     this.meshes = [];
+    this.sinks.clear();
     this.extras = [];
     this.coat?.dispose();
     this.coat = null;

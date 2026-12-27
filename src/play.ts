@@ -144,6 +144,8 @@ export type { Fist, Girth, Hand, HoldOptions } from './hold';
 export { bestGrip, graspsFor, gripOn } from './handling';
 export type { Grasp, Grip, Handling } from './handling';
 export { CARRY_IDS, CARRY_NAMES } from './carry';
+export { HURTS, layPatches, PATCH_KINDS, PATCH_SITES, woundsOf } from './patch';
+export type { Hurt, Patch, PatchKind, PatchSite } from './patch';
 export type { Carry, CarryId, CarryInfo } from './carry';
 export { marksPassed } from './anim/gait';
 export type { ClipMark, MarkKind } from './anim/gait';

@@ -81,12 +81,54 @@ Piece tight(const game::GameArrays& a, std::string_view kind, std::span<const st
     for (int k = 0; k < 3; k++) look[4 + k] = a.color[v * per + k];
     look[7] = per > 3 ? a.color[v * per + 3] : a.inkId ? (*a.inkId)[v] : 0;
   }
+  // (flat triangles have no surfaces to tell apart by lines: the number says which of them are skin)
+  if (a.bare) for (size_t k = 0; k < a.bare->size(); k += 2) for (int v = (*a.bare)[k], end = v + (*a.bare)[k + 1]; v < end; v++) out.look[size_t(v) * 8 + 7] = 1;
   out.min = lo, out.max = hi, out.step = step, out.atlasMin = {u0, v0}, out.atlasStep = {us, vs}, out.index = a.index;
 
   if (a.shapes) {
     Offsets d = offsets(a.shapes, names, vertices), t = offsets(a.turns, names, vertices), c = offsets(a.tints, names, vertices);
     out.shapes = Shapes{.of = std::move(d.of), .at = std::move(d.at), .step = d.step, .turns = std::move(t.of), .turn = std::move(t.at), .turnStep = t.step, .tints = std::move(c.of), .tint = std::move(c.at), .tintStep = c.step};
   }
+  return out;
+}
+
+game::GameArrays loosen(const Piece& p, std::span<const std::string_view> names) {
+  const size_t n = p.at.size() / 8;
+  game::GameArrays out;
+  out.position.resize(n * 3), out.normal.resize(n * 3), out.color.resize(n * 3), out.skinIndex.resize(n * 4), out.skinWeight.resize(n * 4), out.index = p.index;
+  Floats& uv = out.uv.emplace(n * 2);
+  List<uint8_t>& ink = out.inkId.emplace(n);
+  for (size_t v = 0; v < n; v++) {
+    const uint16_t *at = &p.at[v * 8], *look = &p.look[v * 8];
+    for (int k = 0; k < 3; k++) out.position[v * 3 + k] = float(p.min[k] + at[k] * p.step), out.color[v * 3 + k] = look[4 + k];
+    for (int k = 0; k < 2; k++) {
+      out.skinIndex[v * 4 + k * 2] = uint8_t(at[4 + k] & 255), out.skinIndex[v * 4 + k * 2 + 1] = uint8_t(at[4 + k] >> 8);
+      out.skinWeight[v * 4 + k * 2] = uint8_t(at[6 + k] & 255), out.skinWeight[v * 4 + k * 2 + 1] = uint8_t(at[6 + k] >> 8);
+      uv[v * 2 + k] = float(p.atlasMin[k] + look[2 + k] * p.atlasStep[k]);
+    }
+    double x = look[0] / FOLD * 2 - 1, y = look[1] / FOLD * 2 - 1;
+    const double z = 1 - abs(x) - abs(y);
+    if (z < 0) {
+      const double g = (1 - abs(y)) * (x >= 0 ? 1 : -1);
+      y = (1 - abs(x)) * (y >= 0 ? 1 : -1), x = g;
+    }
+    const double l = either(hyp(x, y, z), 1);
+    out.normal[v * 3] = float(x / l), out.normal[v * 3 + 1] = float(y / l), out.normal[v * 3 + 2] = float(z / l);
+    ink[v] = uint8_t(look[7]);
+  }
+  if (!p.shapes) return out;
+  const auto by = [&](const Doubles& of, const List<int16_t>& at, double step) {
+    Named<Floats> all;
+    for (size_t s = 0; s < of.size(); s++) {
+      Floats d(n * 3);
+      const int16_t* from = &at[s * n * 4];
+      for (size_t v = 0; v < n; v++) for (int k = 0; k < 3; k++) d[v * 3 + k] = float(from[v * 4 + k] * step);
+      all.emplace_back(Str(names[size_t(of[s])]), std::move(d));
+    }
+    return all;
+  };
+  const Shapes& s = *p.shapes;
+  out.shapes = by(s.of, s.at, s.step), out.turns = by(s.turns, s.turn, s.turnStep), out.tints = by(s.tints, s.tint, s.tintStep);
   return out;
 }
 

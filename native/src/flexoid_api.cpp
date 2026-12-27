@@ -6,6 +6,8 @@
 #include "anim/clips.h"
 #include "anim/facing.h"
 #include "anim/respond.h"
+#include "animals/figure.h"
+#include "animals/game.h"
 #include "cord.h"
 #include "expression.h"
 #include "facet/net.h"
@@ -13,6 +15,7 @@
 #include "game/props.h"
 #include "json.h"
 #include "locomotion.h"
+#include "patch.h"
 #include "presets.h"
 #include "random.h"
 #include "reach.h"
@@ -92,7 +95,9 @@ template <class Drawn> Level levelOf(GameData& d, int lod, const Drawn& thing) {
   if (d.things) for (const auto& t : *d.things) out.things.push_back({t.id, thing(t.id, t.arrays)});
   out.atlas = std::move(d.atlas), out.side = d.side, out.blocks = d.sharp;
   out.made = picture(d.made), out.glow = picture(d.glow), out.small = d.small;
-  out.relief = picture(d.relief), out.stuff = picture(d.stuff), out.faceted = d.faceted;
+  out.relief = picture(d.relief), out.stuff = picture(d.stuff), out.faceted = d.faceted, out.white = d.white;
+  if (d.faceted) out.skin = 1;
+  else if (d.skin) out.skin = *d.skin;
   return out;
 }
 
@@ -129,11 +134,22 @@ void known(const std::string& clip) {
   if (!fx::anim::CLIP_INFO().has(clip)) throw Refused("there is no clip \"" + clip + "\"");
 }
 
+/** What a clip is told of its place; refuses what it cannot be told. */
+fx::Opt<fx::anim::Workplace> placeOf(const std::string& clip, const Workplace& place) {
+  known(clip);
+  const auto& takes = fx::anim::CLIP_INFO().at(clip).takes;
+  if (!place.height && !place.ahead) return std::nullopt;
+  if (!takes) throw Refused("the clip \"" + clip + "\" is not done at a height that can be told");
+  if (place.ahead && !takes->ahead) throw Refused("the clip \"" + clip + "\" cannot be told how far ahead");
+  for (const auto& v : {place.height, place.ahead}) if (v && !std::isfinite(*v)) throw Refused("a place is so many metres high and so many ahead");
+  return fx::anim::Workplace{.height = place.height, .ahead = place.ahead};
+}
 /** The clips that are to be baked with a person: each the way round they play it, or both. */
 fx::List<fx::ClipWish> wishesOf(const Making& how) {
   fx::List<fx::ClipWish> all;
   for (const std::string& clip : how.clips) if (known(clip); !fx::includes(how.bothWays, clip)) all.push_back(clip);
   for (const std::string& clip : how.bothWays) known(clip), all.push_back({clip, false}), all.push_back({clip, true});
+  for (const WorkedAt& w : how.worked) all.push_back({w.clip, w.mirror, placeOf(w.clip, w.place)});
   return all;
 }
 
@@ -152,6 +168,8 @@ Person madeOf(const std::string& config, const Making& how) {
     // (measured on the first level that was asked for)
     const auto shown = fx::Flexoid::fromGameData(data);
     out.hand = fx::handSize(shown->rig), out.body = shown->rig.K / 0.9632;
+    for (const fx::Vec3& j : shown->rig.joints) for (const double x : {j.x, j.y, j.z}) out.joints.push_back(x * shown->rig.K);
+    out.tone = data->tone;
     shown->object->traverse([&](fx::Object3D* o) {
       if (const auto* m = dynamic_cast<const fx::SkinnedMesh*>(o)) out.reach = fx::max(out.reach, fx::reachOf(*m, shown->bones[fx::Hips]));
     });
@@ -160,6 +178,41 @@ Person madeOf(const std::string& config, const Making& how) {
   // (from here on the build is nobody's but ours)
   out.levels.push_back(levelOf(*data, *wanted[0].lod, stiff));
   for (size_t i = 0; i < data->further.size(); i++) out.levels.push_back(levelOf(data->further[i], *wanted[i + 1].lod, stiff));
+  return out;
+}
+
+// ---- wounds and bandages ---------------------------------------------------------
+
+fx::List<fx::Patch> patchesOf(const std::vector<Patch>& all) {
+  fx::List<fx::Patch> out;
+  for (const Patch& p : all) {
+    if (!fx::includes(fx::PATCH_KINDS, p.what)) throw Refused("there is no wound \"" + p.what + "\"");
+    if (!fx::includes(fx::PATCH_SITES, p.where)) throw Refused("there is no place \"" + p.where + "\" for a wound");
+    if (p.side != "L" && p.side != "R") throw Refused("a side is \"L\" or \"R\"");
+    for (const double x : {p.size, p.along, p.round, p.turn.value_or(0), p.seed}) if (!std::isfinite(x)) throw Refused("a wound is so large and lies so far from its place");
+    out.push_back({p.what, p.where, p.side[0], p.bleeds, fx::max(0.4, fx::min(2, p.size)), fx::max(-0.3, fx::min(0.3, p.along)), p.round, p.turn, p.seed});
+  }
+  return out;
+}
+Patched patchedOf(const Person& person, double level, const std::vector<Patch>& patches) {
+  const auto on = std::find_if(person.levels.begin(), person.levels.end(), [&](const Level& l) { return l.level == level; });
+  if (person.joints.size() != fx::BONE_COUNT * 3) throw Refused("only people have wounds and bandages");
+  if (on == person.levels.end()) throw Refused("this person was not made at level " + fx::text(level));
+  const fx::List<fx::Patch> all = patchesOf(patches);
+  fx::List<GameArrays> own;
+  fx::Ground ground{.K = person.body * 0.9632, .faceted = on->faceted, .white = on->white, .tone = person.tone, .meshes = {}, .bare = {}, .joints = person.joints, .lod = int(level)};
+  std::vector<std::string> kinds;
+  for (const Piece& p : on->pieces) if (p.kind != "glass") {
+    if (p.at.empty()) throw Refused("the pieces of this level are gone");
+    own.push_back(fx::loosen(p, fx::FACE_SHAPES)), kinds.push_back(p.kind);
+  }
+  fx::Opt<int> skin;
+  if (on->skin) skin = int(*on->skin);
+  for (const GameArrays& a : own) ground.meshes.push_back(&a), ground.bare.push_back(fx::bareOf(a, skin));
+  const fx::Patched laid = fx::layPatches(ground, all);
+  Patched out;
+  for (size_t i = 0; i < own.size(); i++) if (laid.meshes[i]) out.pieces.push_back(fx::tight(*laid.meshes[i], kinds[i], fx::FACE_SHAPES)), out.triangles += double(laid.meshes[i]->index.size() / 3);
+  out.missed.assign(laid.missed.begin(), laid.missed.end());
   return out;
 }
 
@@ -332,6 +385,16 @@ void partly(const std::string& part) {
 Answer<Person> make(const std::string& config, const Making& how) {
   return asked([&] { return madeOf(config, how); });
 }
+Answer<Patched> patched(const Person& person, double level, const std::vector<Patch>& patches) {
+  return asked([&] { return patchedOf(person, level, patches); });
+}
+Answer<std::vector<Patch>> wounds(const std::string& how, bool bleeds, double seed) {
+  return asked([&] {
+    std::vector<Patch> all;
+    for (const fx::Patch& p : fx::woundsOf(how, bleeds, seed)) all.push_back({p.what, p.where, Str(1, p.side), p.bleeds, p.size, p.along, p.round, p.turn, p.seed});
+    return all;
+  });
+}
 Answer<std::string> anyone(double seed, const Chance& of) {
   return asked([&] {
     fx::RandomOptions o;
@@ -381,6 +444,7 @@ Answer<std::vector<ClipOf>> clips() {
       o.from = c.from, o.into = c.into, o.holds = c.holds, o.gesture = c.gesture, o.aims = aimsOf(name), o.props = propsOf(name, c);
       o.ends = c.ends.value_or(fx::V3{});
       if (c.loops) o.loopFrom = (*c.loops)[0], o.loopTo = (*c.loops)[1];
+      if (c.takes) o.heights = c.takes->height, o.aheads = c.takes->ahead.value_or(fx::V2{});
       if (c.blow) {
         const auto lands = std::find_if(c.marks.begin(), c.marks.end(), [](const auto& m) { return m.kind == "strike" || m.kind == "launch"; });
         o.blow = {.by = c.blow->by, .at = lands == c.marks.end() ? 0 : lands->t, .free = c.blow->free, .reach = c.blow->reach, .arc = c.blow->arc};
@@ -606,20 +670,20 @@ Figure::Inside& Figure::inside() const {
 }
 
 namespace {
-/** Somebody as they were read from what was kept of them, and the bytes that was read from. */
-struct Read {
+/** Somebody, or an animal, as they were read from what was kept of them, and the bytes that was read from. */
+template <class Data> struct Read {
   std::vector<uint8_t> from;
-  GameData data;
+  Data data;
 };
 /**
  * The person of these bytes: read once, for as long as a figure of theirs is there. The next figure is made of the same, and
  * the clips kept with them are there once for all of them (`fx::game::clipOf`). The bytes are compared, all of them: that is
  * a twentieth of a millisecond, and nobody is taken for somebody else.
  */
-std::shared_ptr<const GameData> readOnce(const std::vector<uint8_t>& kept) {
+template <class Data, class Unpack> std::shared_ptr<const Data> readOnce(const std::vector<uint8_t>& kept, Unpack unpack) {
   static std::mutex lock;
-  static std::vector<std::weak_ptr<const Read>> there;
-  const auto same = [&]() -> std::shared_ptr<const Read> {
+  static std::vector<std::weak_ptr<const Read<Data>>> there;
+  const auto same = [&]() -> std::shared_ptr<const Read<Data>> {
     for (const auto& weak : there) if (auto one = weak.lock(); one && one->from == kept) return one;
     return nullptr;
   };
@@ -628,7 +692,7 @@ std::shared_ptr<const GameData> readOnce(const std::vector<uint8_t>& kept) {
     std::erase_if(there, [](const auto& weak) { return weak.expired(); });
     if (const auto one = same()) return {one, &one->data};
   }
-  const auto mine = std::make_shared<const Read>(Read{kept, fx::game::unpackGame(kept)});
+  const auto mine = std::make_shared<const Read<Data>>(Read<Data>{kept, unpack(kept)});
   const std::lock_guard held(lock);
   // (another thread may have read them meanwhile)
   if (const auto one = same()) return {one, &one->data};
@@ -642,7 +706,7 @@ Answer<Figure> Figure::make(const std::vector<uint8_t>& kept, double seed) {
     Figure out;
     out.in = std::make_shared<Inside>();
     Inside& in = *out.in;
-    in.who = fx::Flexoid::fromGameData(readOnce(kept));
+    in.who = fx::Flexoid::fromGameData(readOnce<GameData>(kept, [](const auto& bytes) { return fx::game::unpackGame(bytes); }));
     in.who->seed = seed;
     in.round->add(in.who->object);
     in.who->onMark = [&in](const fx::anim::ClipMark& m, const Str& clip) { in.passed.push_back({m.kind, fx::boneName(m.bone), clip, m.t}); };
@@ -698,6 +762,15 @@ Answer<Gone> Figure::going() const {
   return asked([&] {
     const Inside& in = inside();
     return in.goes ? Gone{in.legs->speed, in.legs->way} : Gone{};
+  });
+}
+Answer<std::vector<WorkSpot>> Figure::workAt(const std::string& clip, const Workplace& place) const {
+  return asked([&] {
+    fx::Flexoid& who = *inside().who;
+    who.workAt(clip, placeOf(clip, place));
+    std::vector<WorkSpot> all;
+    if (const auto& says = who.getClip(clip)->userData) for (const fx::anim::ClipPlace& w : says->world) all.push_back({w.thing, w.at});
+    return all;
   });
 }
 Answer<bool> Figure::letGo(const std::string& part) const {
@@ -955,6 +1028,138 @@ Answer<Pose> Figure::pose() const {
   });
 }
 
+// ---- animals ---------------------------------------------------------------------
+
+namespace {
+Person animalMade(const std::string& config, const Making& how) {
+  const fx::animals::AnimalConfig c = fx::animals::animalConfigOf(fx::readJson(config));
+  if (how.atlas && *how.atlas < 256) throw Refused("the picture of an animal is 256 pixels a side at the least, not " + fx::text(*how.atlas));
+  fx::List<int> lods;
+  for (const GameOptions& o : optionsOf(how)) lods.push_back(*o.lod);
+  fx::animals::AnimalLevels made = fx::animals::animalLevels(c, lods, fx::toInt(how.atlas.value_or(0)));
+  const fx::animals::AnimalData data = fx::animals::animalData(*made.animal, how.clips, &c);
+  constexpr const char* SURFACES[] = {"real", "painted", "inked", "flat"};
+  Person out;
+  out.config = fx::stringify(data.config);
+  out.height = data.height, out.reach = data.reach;
+  out.surface = SURFACES[static_cast<int>(fx::surfaceKind(fx::animals::coatStyle(data.config.style).surface))];
+  for (fx::animals::AnimalLevel& l : made.levels) {
+    Level& to = out.levels.emplace_back();
+    to.level = l.lod, to.triangles = l.triangles;
+    to.pieces.push_back(fx::tight(l.opaque, "body", {}));
+    if (l.glass) to.pieces.push_back(fx::tight(*l.glass, "glass", {}));
+    to.atlas = std::move(l.atlas), to.side = l.side, to.blocks = true;
+    if (l.made) to.made = std::move(*l.made);
+    if (l.glow) to.glow = std::move(*l.glow);
+    to.small = l.small;
+  }
+  out.kept = fx::animals::packAnimal(data);
+  return out;
+}
+}  // namespace
+Answer<Person> makeAnimal(const std::string& config, const Making& how) {
+  return asked([&] { return animalMade(config, how); });
+}
+Answer<std::vector<AnimalOf>> animals() {
+  return asked([] {
+    std::vector<AnimalOf> all;
+    for (const fx::animals::SpeciesDef* s : fx::animals::listSpecies()) {
+      AnimalOf& o = all.emplace_back(AnimalOf{.species = s->id, .label = s->label, .about = s->about, .group = s->group});
+      for (const auto& [name, breed] : s->breeds) o.breeds.push_back(name);
+      for (const auto& [name, x] : s->sliders) o.sliders.push_back({name, x.label, x.min, x.max, x.def});
+      for (const auto& [name, x] : s->options) o.options.push_back({name, x.label, x.values});
+      o.patterns = s->patterns;
+      for (const auto& [name, color] : s->colors) o.colors.push_back(name);
+      for (const auto& [name, clip] : fx::animals::clipTable(*s)) o.clips.push_back(name);
+    }
+    return all;
+  });
+}
+
+struct Animal::Inside {
+  fx::animals::AnimalFigure who;
+  explicit Inside(std::shared_ptr<const fx::animals::AnimalData> data) : who(std::move(data)) {}
+};
+Animal::Inside& Animal::inside() const {
+  if (!in) throw Refused("there is no animal here: Animal::make gives one");
+  return *in;
+}
+Answer<Animal> Animal::make(const std::vector<uint8_t>& kept) {
+  return asked([&] {
+    Animal out;
+    out.in = std::make_shared<Inside>(readOnce<fx::animals::AnimalData>(kept, fx::animals::unpackAnimal));
+    return out;
+  });
+}
+Answer<std::vector<ClipOf>> Animal::clips() const {
+  return asked([&] {
+    std::vector<ClipOf> all;
+    for (const fx::animals::AnimalKeptClip& c : inside().who.data->clips) {
+      ClipOf& o = all.emplace_back(ClipOf{.name = c.name, .group = c.kind, .label = c.label, .seconds = c.duration, .loop = c.loop, .speed = fx::abs(c.speed), .heading = c.speed < 0 ? 180.0 : 0.0, .travels = c.speed != 0 ? c.duration : 0});
+      for (const auto& [kind, at] : c.marks) o.marks.push_back({kind, "", at});
+      std::stable_sort(o.marks.begin(), o.marks.end(), [](const Moment& a, const Moment& b) { return a.at < b.at; });
+      o.into = c.into;
+    }
+    return all;
+  });
+}
+Answer<std::vector<std::string>> Animal::bones() const {
+  return asked([&] { return listed(inside().who.data->names); });
+}
+Answer<double> Animal::play(const std::string& clip, const AnimalPlaying& how) const {
+  return asked([&] {
+    fx::animals::AnimalFigurePlay o;
+    o.fade = how.fade.value_or(0.25), o.speed = how.speed.value_or(1), o.at = how.at.value_or(0), o.loop = how.loop, o.goOn = how.goOn.value_or(true);
+    return inside().who.play(clip, o).getClip()->duration;
+  });
+}
+Answer<std::string> Animal::playing() const {
+  return asked([&] { return std::string(inside().who.current); });
+}
+Answer<double> Animal::time() const {
+  return asked([&] { return inside().who.time(); });
+}
+Answer<bool> Animal::pace(double speed) const {
+  return asked([&] {
+    if (!(speed >= 0 && std::isfinite(speed))) throw Refused("a clip goes on at a speed of 0 or more");
+    return inside().who.pace(speed);
+  });
+}
+Answer<bool> Animal::stop() const {
+  return asked([&] { inside().who.stop(); });
+}
+Answer<bool> Animal::watch(const std::array<double, 3>& at) const {
+  return asked([&] { inside().who.watched = pointOf(at); });
+}
+Answer<bool> Animal::watchOff() const {
+  return asked([&] { inside().who.watched.reset(); });
+}
+Answer<std::vector<Mark>> Animal::update(double dt) const {
+  return asked([&] {
+    std::vector<Mark> passed;
+    for (const fx::animals::AnimalMark& m : inside().who.update(dt)) passed.push_back({m.kind, "", m.clip, m.at});
+    return passed;
+  });
+}
+Answer<Pose> Animal::pose() const {
+  return asked([&] {
+    fx::animals::AnimalFigure& who = inside().who;
+    const fx::Skeleton& skeleton = *who.skeleton;
+    Pose out;
+    out.bones.resize(skeleton.bones.size() * 12);
+    who.object->updateMatrixWorld(true);
+    for (size_t i = 0; i < skeleton.bones.size(); i++) rows(skeleton.bones[i]->matrixWorld * skeleton.boneInverses[i], &out.bones[i * 12]);
+    out.eye = who.eye().toArray();
+    out.hips = fx::Vec3().setFromMatrixPosition(skeleton.bones[0]->matrixWorld).toArray();
+    for (size_t i = 0; i < who.places.size(); i++) {
+      Placed& p = out.places.emplace_back();
+      p.id = who.data->places[i].name, p.shown = true, p.at.resize(12);
+      rows(who.places[i]->matrixWorld, p.at.data());
+    }
+    return out;
+  });
+}
+
 // ---- as JSON ---------------------------------------------------------------------
 
 namespace {
@@ -969,12 +1174,17 @@ template <class T, class M> constexpr Field<T, M> field(std::string_view name, M
 
 /** The fields of a struct in their order. */
 template <class T> constexpr auto FIELDS = nullptr;
-template <> constexpr auto FIELDS<Making> = std::tuple(field("levels", &Making::levels, true), field("face", &Making::face), field("things", &Making::things), field("clips", &Making::clips, true), field("bothWays", &Making::bothWays, true), field("atlas", &Making::atlas));
+template <> constexpr auto FIELDS<Workplace> = std::tuple(field("height", &Workplace::height), field("ahead", &Workplace::ahead));
+template <> constexpr auto FIELDS<WorkedAt> = std::tuple(field("clip", &WorkedAt::clip), field("place", &WorkedAt::place), field("mirror", &WorkedAt::mirror));
+template <> constexpr auto FIELDS<WorkSpot> = std::tuple(field("what", &WorkSpot::what), field("at", &WorkSpot::at));
+template <> constexpr auto FIELDS<Making> = std::tuple(field("levels", &Making::levels, true), field("face", &Making::face), field("things", &Making::things), field("clips", &Making::clips, true), field("bothWays", &Making::bothWays, true), field("worked", &Making::worked, true), field("atlas", &Making::atlas));
 template <> constexpr auto FIELDS<Shapes> = std::tuple(field("of", &Shapes::of), field("at", &Shapes::at), field("step", &Shapes::step), field("turns", &Shapes::turns), field("turn", &Shapes::turn), field("turnStep", &Shapes::turnStep), field("tints", &Shapes::tints), field("tint", &Shapes::tint), field("tintStep", &Shapes::tintStep));
 template <> constexpr auto FIELDS<Piece> = std::tuple(field("kind", &Piece::kind), field("vertices", &Piece::vertices), field("min", &Piece::min), field("step", &Piece::step), field("max", &Piece::max), field("at", &Piece::at), field("look", &Piece::look), field("atlasMin", &Piece::atlasMin), field("atlasStep", &Piece::atlasStep), field("index", &Piece::index), field("shapes", &Piece::shapes));
 template <> constexpr auto FIELDS<Thing> = std::tuple(field("id", &Thing::id), field("piece", &Thing::piece));
-template <> constexpr auto FIELDS<Level> = std::tuple(field("level", &Level::level), field("triangles", &Level::triangles), field("pieces", &Level::pieces), field("things", &Level::things), field("atlas", &Level::atlas), field("side", &Level::side), field("blocks", &Level::blocks), field("made", &Level::made, true), field("glow", &Level::glow, true), field("small", &Level::small), field("relief", &Level::relief, true), field("stuff", &Level::stuff, true), field("faceted", &Level::faceted));
-template <> constexpr auto FIELDS<Person> = std::tuple(field("config", &Person::config), field("height", &Person::height), field("reach", &Person::reach), field("hand", &Person::hand), field("body", &Person::body), field("surface", &Person::surface), field("levels", &Person::levels), field("kept", &Person::kept));
+template <> constexpr auto FIELDS<Level> = std::tuple(field("level", &Level::level), field("triangles", &Level::triangles), field("pieces", &Level::pieces), field("things", &Level::things), field("atlas", &Level::atlas), field("side", &Level::side), field("blocks", &Level::blocks), field("made", &Level::made, true), field("glow", &Level::glow, true), field("small", &Level::small), field("relief", &Level::relief, true), field("stuff", &Level::stuff, true), field("faceted", &Level::faceted), field("white", &Level::white), field("skin", &Level::skin));
+template <> constexpr auto FIELDS<Person> = std::tuple(field("config", &Person::config), field("height", &Person::height), field("reach", &Person::reach), field("hand", &Person::hand), field("body", &Person::body), field("surface", &Person::surface), field("joints", &Person::joints, true), field("tone", &Person::tone), field("levels", &Person::levels), field("kept", &Person::kept));
+template <> constexpr auto FIELDS<Patch> = std::tuple(field("what", &Patch::what), field("where", &Patch::where), field("side", &Patch::side), field("bleeds", &Patch::bleeds), field("size", &Patch::size), field("along", &Patch::along), field("round", &Patch::round), field("turn", &Patch::turn), field("seed", &Patch::seed));
+template <> constexpr auto FIELDS<Patched> = std::tuple(field("pieces", &Patched::pieces), field("triangles", &Patched::triangles), field("missed", &Patched::missed));
 template <> constexpr auto FIELDS<Chance> = std::tuple(field("world", &Chance::world), field("theme", &Chance::theme));
 template <> constexpr auto FIELDS<Moment> = std::tuple(field("kind", &Moment::kind), field("bone", &Moment::bone), field("at", &Moment::at));
 template <> constexpr auto FIELDS<ClipHand> = std::tuple(field("hand", &ClipHand::hand), field("prop", &ClipHand::prop), field("also", &ClipHand::also));
@@ -983,7 +1193,7 @@ template <> constexpr auto FIELDS<Coloured> = std::tuple(field("channel", &Colou
 template <> constexpr auto FIELDS<Prop> = std::tuple(field("id", &Prop::id), field("key", &Prop::key, true), field("colors", &Prop::colors, true), field("condition", &Prop::condition, true), field("hand", &Prop::hand), field("body", &Prop::body), field("whole", &Prop::whole));
 template <> constexpr auto FIELDS<Blow> = std::tuple(field("by", &Blow::by), field("at", &Blow::at), field("free", &Blow::free), field("reach", &Blow::reach), field("arc", &Blow::arc));
 template <> constexpr auto FIELDS<ClipOther> = std::tuple(field("clip", &ClipOther::clip), field("left", &ClipOther::left), field("ahead", &ClipOther::ahead), field("yaw", &ClipOther::yaw));
-template <> constexpr auto FIELDS<ClipOf> = std::tuple(field("name", &ClipOf::name), field("group", &ClipOf::group), field("label", &ClipOf::label), field("seconds", &ClipOf::seconds), field("loop", &ClipOf::loop), field("speed", &ClipOf::speed), field("heading", &ClipOf::heading), field("travels", &ClipOf::travels), field("turn", &ClipOf::turn), field("marks", &ClipOf::marks), field("from", &ClipOf::from), field("into", &ClipOf::into), field("holds", &ClipOf::holds), field("ends", &ClipOf::ends), field("loopFrom", &ClipOf::loopFrom), field("loopTo", &ClipOf::loopTo), field("blow", &ClipOf::blow), field("with", &ClipOf::with), field("gesture", &ClipOf::gesture), field("aims", &ClipOf::aims), field("hands", &ClipOf::hands), field("props", &ClipOf::props));
+template <> constexpr auto FIELDS<ClipOf> = std::tuple(field("name", &ClipOf::name), field("group", &ClipOf::group), field("label", &ClipOf::label), field("seconds", &ClipOf::seconds), field("loop", &ClipOf::loop), field("speed", &ClipOf::speed), field("heading", &ClipOf::heading), field("travels", &ClipOf::travels), field("turn", &ClipOf::turn), field("marks", &ClipOf::marks), field("from", &ClipOf::from), field("into", &ClipOf::into), field("holds", &ClipOf::holds), field("ends", &ClipOf::ends), field("loopFrom", &ClipOf::loopFrom), field("loopTo", &ClipOf::loopTo), field("heights", &ClipOf::heights), field("aheads", &ClipOf::aheads), field("blow", &ClipOf::blow), field("with", &ClipOf::with), field("gesture", &ClipOf::gesture), field("aims", &ClipOf::aims), field("hands", &ClipOf::hands), field("props", &ClipOf::props));
 template <> constexpr auto FIELDS<Struck> = std::tuple(field("clip", &Struck::clip), field("mirror", &Struck::mirror), field("over", &Struck::over), field("side", &Struck::side));
 template <> constexpr auto FIELDS<Playing> = std::tuple(field("fade", &Playing::fade), field("loop", &Playing::loop), field("speed", &Playing::speed), field("at", &Playing::at), field("mirror", &Playing::mirror), field("props", &Playing::props), field("prefer", &Playing::prefer, true));
 template <> constexpr auto FIELDS<Gesturing> = std::tuple(field("fade", &Gesturing::fade), field("loop", &Gesturing::loop), field("speed", &Gesturing::speed), field("part", &Gesturing::part), field("hold", &Gesturing::hold), field("mirror", &Gesturing::mirror), field("props", &Gesturing::props), field("prefer", &Gesturing::prefer, true));
@@ -992,7 +1202,11 @@ template <> constexpr auto FIELDS<Gone> = std::tuple(field("speed", &Gone::speed
 template <> constexpr auto FIELDS<Mark> = std::tuple(field("kind", &Mark::kind), field("bone", &Mark::bone), field("clip", &Mark::clip), field("at", &Mark::at));
 template <> constexpr auto FIELDS<Placed> = std::tuple(field("id", &Placed::id), field("shown", &Placed::shown), field("at", &Placed::at), field("shapes", &Placed::shapes, true));
 template <> constexpr auto FIELDS<Props> = std::tuple(field("levels", &Props::levels), field("lying", &Props::lying), field("kept", &Props::kept));
-template <> constexpr auto FIELDS<Pose> = std::tuple(field("bones", &Pose::bones), field("face", &Pose::face), field("things", &Pose::things), field("props", &Pose::props), field("grips", &Pose::grips), field("eye", &Pose::eye), field("hips", &Pose::hips), field("stands", &Pose::stands));
+template <> constexpr auto FIELDS<Pose> = std::tuple(field("bones", &Pose::bones), field("face", &Pose::face), field("things", &Pose::things), field("props", &Pose::props), field("places", &Pose::places, true), field("grips", &Pose::grips), field("eye", &Pose::eye), field("hips", &Pose::hips), field("stands", &Pose::stands));
+template <> constexpr auto FIELDS<SliderOf> = std::tuple(field("name", &SliderOf::name), field("label", &SliderOf::label), field("min", &SliderOf::min), field("max", &SliderOf::max), field("usual", &SliderOf::usual));
+template <> constexpr auto FIELDS<ChoiceOf> = std::tuple(field("name", &ChoiceOf::name), field("label", &ChoiceOf::label), field("values", &ChoiceOf::values));
+template <> constexpr auto FIELDS<AnimalOf> = std::tuple(field("species", &AnimalOf::species), field("label", &AnimalOf::label), field("about", &AnimalOf::about), field("group", &AnimalOf::group), field("breeds", &AnimalOf::breeds), field("sliders", &AnimalOf::sliders), field("options", &AnimalOf::options), field("patterns", &AnimalOf::patterns), field("colors", &AnimalOf::colors), field("clips", &AnimalOf::clips));
+template <> constexpr auto FIELDS<AnimalPlaying> = std::tuple(field("fade", &AnimalPlaying::fade), field("loop", &AnimalPlaying::loop), field("speed", &AnimalPlaying::speed), field("at", &AnimalPlaying::at), field("goOn", &AnimalPlaying::goOn));
 template <class T> concept Told = !std::is_null_pointer_v<std::remove_const_t<decltype(FIELDS<T>)>>;
 }  // namespace
 
@@ -1057,12 +1271,17 @@ template <class T> bool readAs(const std::string& text, T& o) {
 }
 }  // namespace
 
+std::string json(const Workplace& o) { return fx::stringify(o); }
+std::string json(const WorkedAt& o) { return fx::stringify(o); }
+std::string json(const WorkSpot& o) { return fx::stringify(o); }
 std::string json(const Making& o) { return fx::stringify(o); }
 std::string json(const Shapes& o) { return fx::stringify(o); }
 std::string json(const Piece& o) { return fx::stringify(o); }
 std::string json(const Thing& o) { return fx::stringify(o); }
 std::string json(const Level& o) { return fx::stringify(o); }
 std::string json(const Person& o) { return fx::stringify(o); }
+std::string json(const Patch& o) { return fx::stringify(o); }
+std::string json(const Patched& o) { return fx::stringify(o); }
 std::string json(const Chance& o) { return fx::stringify(o); }
 std::string json(const Moment& o) { return fx::stringify(o); }
 std::string json(const ClipHand& o) { return fx::stringify(o); }
@@ -1081,12 +1300,21 @@ std::string json(const Gone& o) { return fx::stringify(o); }
 std::string json(const Mark& o) { return fx::stringify(o); }
 std::string json(const Placed& o) { return fx::stringify(o); }
 std::string json(const Pose& o) { return fx::stringify(o); }
+std::string json(const SliderOf& o) { return fx::stringify(o); }
+std::string json(const ChoiceOf& o) { return fx::stringify(o); }
+std::string json(const AnimalOf& o) { return fx::stringify(o); }
+std::string json(const AnimalPlaying& o) { return fx::stringify(o); }
+bool read(const std::string& text, Workplace& o) { return readAs(text, o); }
+bool read(const std::string& text, WorkedAt& o) { return readAs(text, o); }
+bool read(const std::string& text, WorkSpot& o) { return readAs(text, o); }
 bool read(const std::string& text, Making& o) { return readAs(text, o); }
 bool read(const std::string& text, Shapes& o) { return readAs(text, o); }
 bool read(const std::string& text, Piece& o) { return readAs(text, o); }
 bool read(const std::string& text, Thing& o) { return readAs(text, o); }
 bool read(const std::string& text, Level& o) { return readAs(text, o); }
 bool read(const std::string& text, Person& o) { return readAs(text, o); }
+bool read(const std::string& text, Patch& o) { return readAs(text, o); }
+bool read(const std::string& text, Patched& o) { return readAs(text, o); }
 bool read(const std::string& text, Chance& o) { return readAs(text, o); }
 bool read(const std::string& text, Moment& o) { return readAs(text, o); }
 bool read(const std::string& text, ClipHand& o) { return readAs(text, o); }
@@ -1103,6 +1331,10 @@ bool read(const std::string& text, Gesturing& o) { return readAs(text, o); }
 bool read(const std::string& text, Mark& o) { return readAs(text, o); }
 bool read(const std::string& text, Placed& o) { return readAs(text, o); }
 bool read(const std::string& text, Pose& o) { return readAs(text, o); }
+bool read(const std::string& text, SliderOf& o) { return readAs(text, o); }
+bool read(const std::string& text, ChoiceOf& o) { return readAs(text, o); }
+bool read(const std::string& text, AnimalOf& o) { return readAs(text, o); }
+bool read(const std::string& text, AnimalPlaying& o) { return readAs(text, o); }
 
 // ---- the library itself ----------------------------------------------------------
 

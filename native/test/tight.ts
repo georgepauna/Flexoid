@@ -3,6 +3,7 @@
 // second is how it looks. What is made is the build's own arrays (`src/game`); here they are only written down smaller.
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
 import { cordBones } from '../../src/cord';
+import { hyp } from '../../src/core/math';
 import type { GameArrays } from '../../src/game/data';
 import type { PropCord } from '../../src/props/base';
 
@@ -89,6 +90,31 @@ export function roped(a: GameArrays, def: PropCord, spread: boolean): GameArrays
   return { ...out, shapes: { [OPEN]: far }, turns: { [OPEN]: turn }, tints: null };
 }
 
+/** The arrays again, from a mesh of a level: for what is laid on it (`src/patch.ts`). Of flat triangles the number of the surface says which are skin (1). */
+export function loosen(p: Piece, names: readonly string[]): GameArrays {
+  const n = p.at.length / 8, position = new Float32Array(n * 3), normal = new Float32Array(n * 3), color = new Uint16Array(n * 3), uv = new Float32Array(n * 2), inkId = new Uint8Array(n), skinIndex = new Uint8Array(n * 4), skinWeight = new Uint8Array(n * 4);
+  for (let v = 0, o = 0; v < n; v++, o += 8) {
+    for (let k = 0; k < 3; k++) (position[v * 3 + k] = p.min[k] + p.at[o + k] * p.step), (color[v * 3 + k] = p.look[o + 4 + k]);
+    for (let k = 0; k < 2; k++) {
+      (skinIndex[v * 4 + k * 2] = p.at[o + 4 + k] & 255), (skinIndex[v * 4 + k * 2 + 1] = p.at[o + 4 + k] >> 8);
+      (skinWeight[v * 4 + k * 2] = p.at[o + 6 + k] & 255), (skinWeight[v * 4 + k * 2 + 1] = p.at[o + 6 + k] >> 8);
+      uv[v * 2 + k] = p.atlasMin[k] + p.look[o + 2 + k] * p.atlasStep[k];
+    }
+    let x = (p.look[o] / FOLD) * 2 - 1, y = (p.look[o + 1] / FOLD) * 2 - 1;
+    const z = 1 - Math.abs(x) - Math.abs(y);
+    if (z < 0) { const g = (1 - Math.abs(y)) * (x >= 0 ? 1 : -1); (y = (1 - Math.abs(x)) * (y >= 0 ? 1 : -1)), (x = g); }
+    const l = hyp(x, y, z) || 1;
+    (normal[v * 3] = x / l), (normal[v * 3 + 1] = y / l), (normal[v * 3 + 2] = z / l);
+    inkId[v] = p.look[o + 7];
+  }
+  const s = p.shapes, by = (of: number[], at: Int16Array, step: number) => Object.fromEntries(of.map((id, i) => {
+    const d = new Float32Array(n * 3);
+    for (let v = 0, o = i * n * 4; v < n; v++, o += 4) for (let k = 0; k < 3; k++) d[v * 3 + k] = at[o + k] * step;
+    return [names[id], d];
+  }));
+  return { position, normal, color, uv, inkId, skinIndex, skinWeight, index: p.index, shapes: s ? by(s.of, s.at, s.step) : null, turns: s ? by(s.turns, s.turn, s.turnStep) : null, tints: s ? by(s.tints, s.tint, s.tintStep) : null };
+}
+
 /** The arrays of a mesh, packed. `names`: every shape it can have, in the order they are numbered by: those of a face, or of a prop. */
 export function tight(a: GameArrays, kind: Piece['kind'], names: readonly string[]): Piece {
   const { position: p, normal: n, uv, color, inkId, skinIndex: si, skinWeight: sw } = a, vertices = p.length / 3, per = vertices ? color.length / vertices : 3;
@@ -114,6 +140,8 @@ export function tight(a: GameArrays, kind: Piece['kind'], names: readonly string
     for (let k = 0; k < 3; k++) look[o + 4 + k] = color[v * per + k];
     look[o + 7] = per > 3 ? color[v * per + 3] : inkId ? inkId[v] : 0;
   }
+  // (flat triangles have no surfaces to tell apart by lines: the number says which of them are skin)
+  for (let k = 0; a.bare && k < a.bare.length; k += 2) for (let v = a.bare[k]; v < a.bare[k] + a.bare[k + 1]; v++) look[v * 8 + 7] = 1;
   const out: Piece = { kind, vertices, min, step, max, at, look, atlasMin: [u0, v0], atlasStep: [us, vs], index: Uint32Array.from(a.index) };
   if (a.shapes) {
     const d = offsets(a.shapes, names, vertices), t = offsets(a.turns ?? {}, names, vertices), c = offsets(a.tints ?? {}, names, vertices);

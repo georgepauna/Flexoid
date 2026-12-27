@@ -142,6 +142,8 @@ export interface FleshMesh {
   cuts: string[];
   /** Which piece of every form and every dig was the nearest one last, once it was made (`Prim.last`). */
   last: Uint16Array;
+  /** Of one that was thinned (`thinSkin`): the vertex of the whole skin that each is. */
+  from?: Uint32Array;
 }
 
 const smin = (a: number, b: number, k: number): number => {

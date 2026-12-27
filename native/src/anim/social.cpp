@@ -761,23 +761,30 @@ const Named<ClipDef>& SOCIAL() {
       .fn = [] {
         const Curve lift = curve({{0, 0}, {0.4, 1}, {0.55, 1.03}, {0.68, 0}, {0.75, 0.06}, {0.85, 0}}, true);
         return [=](Pose& p, double, double u) {
-          const double h = lift(u);
           // at a bench or an anvil: one hand steadies the work, the other brings the hammer down on it
-          const double jolt = pulse(u, 0.64, 0.7, 0.72, 0.86);
-          // the work as high as the clip was drawn at (an anvil, at mid-thigh), or as the character was told: a bench is higher, and the back straighter at it
-          const double dy = HAMMER.dy(p.work(), p.size);
-          p.hips(0, -0.05 + 0.008 * h - 0.012 * jolt, 0, 6 - 10 * dy, -2 * h, 0);
-          p.spine(14 - 28 * dy - 5 * h, -6 * h, 0);
-          p.head(18 - 3 * lift(u - 0.04), 2 * h, 0);
+          const bool told = isTold(p.work());
+          const double h = told ? falls(u) : lift(u), jolt = pulse(u, 0.64, 0.7, 0.72, 0.86);
           p.arm(R, rest({.shrug = 6 * h}));
-          p.reach(R, {.at = mix3({0.1, -0.2 + 0.62 * dy, 0.3}, {0.24, 0.14 + 0.3 * dy, 0.16}, h), .elbow = {0.7, -1, -0.2}, .roll = -20});
+          p.foot(L, {.x = 0.08, .z = 0.06, .yaw = 14});
+          p.foot(R, {.x = -0.09, .z = -0.06, .yaw = 22});
+          if (told) {
+            // the top as high and as far ahead as the character was told: the face of the hammer comes down on it there
+            const double top = benchTop(p.work(), 0.8), z = benchAhead(p.work(), BENCH_AHEAD.Hammer);
+            atBench(p, top, z - BENCH_AHEAD.Hammer, h, jolt);
+            hammers(p, HAMMER_FACE, {-0.04, top, z}, h, pow(falls(u - 0.015), 0.8));
+            steadies(p, top, z - 0.02);
+            p.fingers(R, 1);
+            return;
+          }
+          p.hips(0, -0.05 + 0.008 * h - 0.012 * jolt, 0, 6, -2 * h, 0);
+          p.spine(14 - 5 * h, -6 * h, 0);
+          p.head(18 - 3 * lift(u - 0.04), 2 * h, 0);
+          p.reach(R, {.at = mix3({0.1, -0.2, 0.3}, {0.24, 0.14, 0.16}, h), .elbow = {0.7, -1, -0.2}, .roll = -20});
           // the head comes down on the work ahead of the hand that steadies it, and goes up beside the ear, not before the face
           p.grip(R, swung(unit(mix3({0.22, -0.1, 0.97}, {-0.3, 0.75, -0.55}, lift(u - 0.03))), {1, 0, 0}));
           p.arm(L, REST);
-          p.reach(L, {.at = {0.08, -0.22 + 0.62 * dy, 0.36}, .elbow = {0.6, -1, -0.2}, .roll = -60});
+          p.reach(L, {.at = {0.08, -0.22, 0.36}, .elbow = {0.6, -1, -0.2}, .roll = -60});
           p.fingers(R, 1).fingers(L, 0.5);
-          p.foot(L, {.x = 0.08, .z = 0.06, .yaw = 14});
-          p.foot(R, {.x = -0.09, .z = -0.06, .yaw = 22});
         };
       }()};
 
@@ -787,20 +794,29 @@ const Named<ClipDef>& SOCIAL() {
         const Curve lift = curve({{0, 0}, {0.4, 1}, {0.55, 1.03}, {0.68, 0}, {0.75, 0.06}, {0.85, 0}}, true);
         // the chisel in the left fist, its edge on a bench at hip height and its head leant a little to the mallet; the
         // mallet comes across from the right, its face down on the head of the chisel (26 cm up its haft, 7 cm off it)
-        const V3 UC = unit({-0.1, 1, -0.15}), FIST{0.03, -0.2, 0.36};
+        const V3 UC = CHISEL_UP(), FIST{0.03, -0.2, 0.36};
         const V3 HEAD{FIST[0] + CHISEL.head * UC[0], FIST[1] + CHISEL.head * UC[1], FIST[2] + CHISEL.head * UC[2]};
         const V3 U0 = unit({0.75, 0, 0.66}), HIT{-(HEAD[0] - 0.262 * U0[0]), HEAD[1] + 0.074, HEAD[2] - 0.262 * U0[2]};
         return [=](Pose& p, double, double u) {
-          const double h = lift(u), late = pow(max(0, h), 0.8), jolt = pulse(u, 0.64, 0.7, 0.72, 0.86);
-          p.hips(0, -0.045 + 0.008 * h - 0.01 * jolt, 0, 5, -3 * h, 0);
-          p.spine(13 - 4 * h, -8 * h, 0);
-          p.head(20 - 3 * late, 3 * h, 0);
+          const bool told = isTold(p.work());
+          const double h = told ? falls(u) : lift(u), late = pow(max(0, h), 0.8), jolt = pulse(u, 0.64, 0.7, 0.72, 0.86);
+          // (told a height, the struck end of the chisel is there, 21 cm over what its edge is on)
+          const V3 head = chiselHead(p.work());
+          const double z = head[2];
+          if (told) atBench(p, head[1] - 0.1, z - BENCH_AHEAD.Chisel, h, jolt);
+          else {
+            p.hips(0, -0.045 + 0.008 * h - 0.01 * jolt, 0, 5, -3 * h, 0);
+            p.spine(13 - 4 * h, -8 * h, 0);
+            p.head(20 - 3 * late, 3 * h, 0);
+          }
           p.arm(L, REST);
-          p.reach(L, {.at = {FIST[0], FIST[1] - 0.004 * jolt, FIST[2]}, .space = "body", .point = "grip", .elbow = {0.6, -1, -0.2}});
+          if (told) p.reach(L, {.at = at(L, {head[0] - CHISEL.head * UC[0], head[1] - CHISEL.head * UC[1], head[2] - CHISEL.head * UC[2]}, p.size), .space = "world", .point = "grip", .elbow = {0.6, -1, -0.2}});
+          else p.reach(L, {.at = {FIST[0], FIST[1] - 0.004 * jolt, FIST[2]}, .space = "body", .point = "grip", .elbow = {0.6, -1, -0.2}});
           p.grip(L, {.up = UC, .fwd = {0, 0, 1}});
           // (the hand goes up beside the shoulder, the head of the mallet further than the hand; face and hand come down together, onto the mark)
           p.arm(R, rest({.shrug = 6 * h}));
-          p.reach(R, {.at = mix3(HIT, {0.23, 0.12, 0.17}, h), .space = "body", .point = "grip", .elbow = {0.8, -0.8, -0.4}});
+          if (told) p.reach(R, {.at = at(R, mix3(behind(head, U0, MALLET_FACE), {-0.3, 1.24 * p.size + 0.4 * (head[1] - p.size), 0.5 * z}, h), p.size), .space = "world", .point = "grip", .elbow = {0.8, -0.8, -0.4}});
+          else p.reach(R, {.at = mix3(HIT, {0.23, 0.12, 0.17}, h), .space = "body", .point = "grip", .elbow = {0.8, -0.8, -0.4}});
           const V3 up = unit(mix3(U0, {0.3, 0.85, -0.3}, late)), f0 = mix3({0, -1, 0}, {0.25, -0.3, 0.9}, late);
           const double d = f0[0] * up[0] + f0[1] * up[1] + f0[2] * up[2];
           p.grip(R, {.up = up, .fwd = unit({f0[0] - d * up[0], f0[1] - d * up[1], f0[2] - d * up[2]})});

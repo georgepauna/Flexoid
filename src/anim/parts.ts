@@ -55,7 +55,7 @@ function goesOver(p: Pose, to: (p: Pose) => void, k: number): void {
     p.grip(side, { ...b, up: way(a.up, b.up), fwd: way(a.fwd, b.fwd), mix: on });
   }
 }
-function inThree(name: string, c: Cut): Record<string, ClipDef> {
+export function inThree(name: string, c: Cut): Record<string, ClipDef> {
   const { group } = c.of, whole = c.of.fn as Fn;
   return {
     [`${name}Ready`]: { label: `${c.label}: wound up`, group, duration: c.ready, loop: false, holds: true, body: 0, fn: (p, t) => {

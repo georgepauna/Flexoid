@@ -126,11 +126,12 @@ struct FlexoidOptions {
   std::shared_ptr<const game::GameData> data = {};
   bool share = false;
 };
-/** A clip to be kept with a build: by its name alone the way round the character plays it, or the way that is said. */
+/** A clip to be kept with a build: by its name alone the way round the character plays it, or the way that is said; and for what its work is done at (`workAt`), once for each place that is wished. */
 struct ClipWish {
   Str clip;
   Opt<bool> mirror;
-  ClipWish(Str clip, Opt<bool> mirror = {}) : clip(std::move(clip)), mirror(mirror) {}
+  Opt<anim::Workplace> work;
+  ClipWish(Str clip, Opt<bool> mirror = {}, Opt<anim::Workplace> work = {}) : clip(std::move(clip)), mirror(mirror), work(std::move(work)) {}
   ClipWish(const char* clip) : clip(clip) {}
 };
 
@@ -584,6 +585,7 @@ class Flexoid : public Figure {
   List<Str> commit(const Str& owner, MeshBuilder& b, List<Str>& seen, const MaterialOf& material, int wear = 0, double seed = 0, List<game::GamePiece>* pieces = nullptr, const parts::PartDef* def = nullptr);
   void skyOver();
   void layFace(const FindMeshes& of = {});
+  static Str ownKey(const Str& name, bool mirror, const anim::Workplace* work);
   ClipPtr ownClip(const Str& name, bool mirror) const;
   ClipPtr borrowed(const Str& name, bool mirror) const;
   Str clipKey(const Str& name, bool mirror) const;

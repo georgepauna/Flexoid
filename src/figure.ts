@@ -1,4 +1,4 @@
-import { AnimationAction, AnimationClip, AnimationMixer, Bone, BufferGeometry, Group, LoopOnce, LoopRepeat, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, Skeleton, SkinnedMesh, Vector3 } from 'three';
+import { AnimationAction, AnimationClip, AnimationMixer, Bone, type BufferAttribute, BufferGeometry, Group, LoopOnce, LoopRepeat, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, Skeleton, SkinnedMesh, Vector3 } from 'three';
 import { ClipInfo, ClipMark, marksPassed } from './anim/gait';
 import { Stance, stanceOf } from './anim/fit';
 import { Bearing } from './bearing';
@@ -13,8 +13,9 @@ import type { BodyParams } from './core/params';
 import { buildRig, Rig } from './core/rig';
 import { armTurn } from './core/turn';
 import { cullFigure } from './cull';
+import { bareOf, type Ground, layPatches, type Patch } from './patch';
 import { Expression, FaceName } from './expression';
-import { GameBuild, GameData, GameMesh, GameOptions, gameSettings } from './game/data';
+import { type GameArrays, GameBuild, GameData, geometryOf, GameMesh, GameOptions, gameSettings } from './game/data';
 import { handBack, meshesOf, shadowSort } from './game/lend';
 import { graspsFor, Grip, gripOn } from './handling';
 import { closedHand, Fist, fistOn, Girth, girthIn, girthOf, GRIP_NAMES, gripFrame, Hand, HANG_CANT, HandGrip, handSize, HoldOptions, levelBar, Levelled, pinchedHand, plumb, undoLevel } from './hold';
@@ -835,7 +836,76 @@ export abstract class Figure<Name extends string = string> {
       this.baked = new Map(built.things.map((t) => [t.id, t]));
     }
     if (data.eye) this.live?.eyeAt.fromArray(data.eye);
+    this.layPatched();
     this.live?.refresh();
+  }
+
+  /** The wounds and bandages it has, and their meshes. */
+  protected patches: Patch[] = [];
+  protected patched: SkinnedMesh[] = [];
+
+  /**
+   * Put these wounds and bandages on it, in place of those it had (none: it is whole again). Nothing else of it is made
+   * again: a few milliseconds. They go with it as it moves, are laid anew when it is changed or shown at another level, and are its
+   * own even where the build is shared. Gives back those that found no surface to lie on: a limb that is missing, a place no part of it reaches.
+   */
+  patch(patches: Patch[]): Patch[] {
+    this.patches = patches.map((p) => ({ ...p }));
+    const missed = this.layPatched();
+    this.live?.refresh();
+    return missed.map((i) => this.patches[i]);
+  }
+
+  protected dropPatched(): void {
+    for (const m of this.patched) {
+      this.object.remove(m);
+      m.geometry.dispose();
+      if (!m.userData.lent) (m.material as MeshStandardMaterial).dispose();
+    }
+    this.patched = [];
+  }
+  protected layPatched(): number[] {
+    this.dropPatched();
+    if (!this.patches.length) return [];
+    const K = this.rig.K, joints = BONE_NAMES.flatMap((b) => this.rig.joints[b].toArray().map((x) => x * K));
+    const add = (a: GameArrays | null, material: MeshStandardMaterial, lent: boolean, on?: SkinnedMesh) => {
+      if (!a) return;
+      const mesh = new SkinnedMesh(geometryOf(a, K), material);
+      mesh.name = 'patch';
+      mesh.receiveShadow = true;
+      if (lent) mesh.userData.lent = true;
+      // (the pen has it as one with what it lies on)
+      mesh.userData.ink = on?.userData.ink ?? on?.uuid;
+      mesh.bind(this.skeleton, new Matrix4());
+      this.object.add(mesh);
+      this.patched.push(mesh);
+    };
+    const d = this.data;
+    if (d) {
+      const on = (['game_opaque', 'game_face'] as const).filter((key) => this.meshes.has(key));
+      const own = on.map((key) => (key === 'game_face' ? d.face! : d.opaque));
+      const ground: Ground = { K, faceted: d.faceted, white: d.white, tone: d.tone, joints, lod: gameSettings(d.source?.game ?? {}, this.detail, this.faceted).lod, meshes: own, bare: own.map((a) => bareOf(a, d.skin)) };
+      const { meshes, missed } = layPatches(ground, this.patches);
+      // (WebGL has what is `flat` from the last corner of a triangle: `facetMeshes`)
+      meshes.forEach((a, i) => add(a && d.faceted ? { ...a, index: a.index.map((_, k) => a.index[k % 3 < 2 ? k + 1 : k - 2]) } : a, this.meshes.get(on[i])!.material as MeshStandardMaterial, true, this.meshes.get(on[i])));
+      return missed;
+    }
+    // of the full build, a mesh for each colour channel, what is soaked has the cloth's colour and not its weave
+    const all = [...this.meshes].filter(([, m]) => !(m.material as MeshStandardMaterial).transparent && m.geometry.index);
+    const skins = ['body_skin', 'body_head', 'body_ear'], flesh = this.meshes.get('body_skin') ?? this.meshes.get('body_ear');
+    const ground: Ground = { K, joints, lod: 0, tone: flesh && ((flesh.material as MeshStandardMaterial).color.toArray() as [number, number, number]), meshes: all.map(([, m]) => {
+      const g = m.geometry, n = g.getAttribute('position').count, tint = (m.material as MeshStandardMaterial).color, col = (m.material as MeshStandardMaterial).vertexColors ? g.getAttribute('color') : null, color = new Uint16Array(n * 3);
+      for (let v = 0; v < n; v++) for (let k = 0; k < 3; k++) color[v * 3 + k] = Math.min(65535, Math.round((col ? col.getComponent(v, k) : 1) * tint.toArray()[k] * 65535));
+      const shapes = (g.morphAttributes.position ?? []) as BufferAttribute[];
+      return { position: g.getAttribute('position').array as Float32Array, normal: g.getAttribute('normal').array as Float32Array, uv: null, inkId: new Uint8Array(n), color, skinIndex: g.getAttribute('skinIndex').array as Uint8Array, skinWeight: g.getAttribute('skinWeight').array as Uint8Array, index: g.index!.array as Uint32Array, shapes: shapes.length ? Object.fromEntries(shapes.map((s) => [s.name, s.array as Float32Array])) : null, turns: null, tints: null };
+    }), bare: all.map(([key, m]) => new Uint8Array(m.geometry.getAttribute('position').count).fill(skins.includes(key) ? 1 : 0)) };
+    const { meshes, missed } = layPatches(ground, this.patches), how = surfaceKind(this.style.surface);
+    meshes.forEach((a, i) => {
+      const m = new MeshStandardMaterial({ name: 'flexoid_patch', vertexColors: true, roughness: 0.85, metalness: 0 });
+      if (how === 'painted' || how === 'flat') celled(m, how);
+      add(a, m, false, all[i][1]);
+    });
+    return missed;
   }
 
   /** The builds of the other levels are of the character as it was: gone, and every build asked for before this is stale. */
@@ -1021,6 +1091,7 @@ export abstract class Figure<Name extends string = string> {
 
   dispose(): void {
     this.mixer.stopAllAction();
+    this.dropPatched();
     for (const mesh of this.meshes.values()) this.disposeMesh(mesh);
     this.meshes.clear();
     for (const t of this.baked.values()) if (handBack(t.geometry)) t.geometry.dispose();
