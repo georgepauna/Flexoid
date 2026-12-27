@@ -620,9 +620,9 @@ void fromAfar(Named<FaceRows>& f) {
   f["SitLap"] = over(1, {{0, "content", {.amount = 0.7}}, {0.12, "curious", {.amount = 0.6, .look = V2{-0.4, -0.1}}}, {0.39, "smile", {.amount = 0.7, .look = V2{0.4, 0.4}}}, {0.61, "content", {.look = V2{0, -0.4}}}, {0.83, "calm", {.blink = true}}});
   f["OnArm"] = over(1, {{0, "content", {.amount = 0.6}}, {0.11, "curious", {.amount = 0.6, .look = V2{0.5, 0.1}}}, {0.43, "fond", {.amount = 0.7, .look = V2{-0.2, 0.3}}}, {0.7, "interest", {.amount = 0.5, .look = V2{0.4, -0.1}}}});
   f["HoldChild"] = over(1, {{0, "calm", {.look = V2{0.1, 0}}}, {0.18, "fond", {.look = V2{0.6, -0.1}}}, {0.6, "smile", {.amount = 0.5, .look = V2{0, 0}}}, {0.85, "calm", {.blink = true}}});
-  f["InArms"] = over(1, {{0, "asleep"}});
+  f["InArms"] = over(1, {{0, "asleep"}, {0.55, "peace", {.ease = 1}}});
   f["BearInArms"] = over(1, {{0, "effort", {.amount = 0.4}}, {0.16, "worried", {.amount = 0.7, .look = V2{-0.4, -0.6}}}, {0.58, "focus", {.amount = 0.5, .look = V2{0, 0}}}, {0.84, "breath", {.amount = 0.4, .blink = true}}});
-  f["BorneByTwo"] = over(1, {{0, "asleep"}});
+  f["BorneByTwo"] = over(1, {{0, "asleep"}, {0.5, "peace", {.amount = 0.8, .ease = 1}}});
   f["BearShoulders"] = over(1, {{0, "effort", {.amount = 0.5, .look = V2{0.2, -0.3}}}, {0.4, "breath", {.amount = 0.5, .look = V2{0, -0.7}}}, {0.7, "focus", {.amount = 0.6, .look = V2{0.2, 0}}}});
   f["LeanOn"] = over(1, {{0, "weary", {.look = V2{0, -0.7}}}, {0.35, "wince", {.amount = 0.6, .look = V2{0, -0.6}}}, {0.55, "weary", {.look = V2{0.1, -0.5}, .blink = true}}, {0.8, "breath", {.amount = 0.5, .look = V2{0, -0.7}}}});
   f["BearLegs"] = over(1, {{0, "effort", {.amount = 0.5}}, {0.45, "breath", {.amount = 0.5, .look = V2{0.2, -0.2}}}, {0.7, "focus", {.amount = 0.6}}});
