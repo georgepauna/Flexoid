@@ -461,6 +461,18 @@ void fighting(Named<FaceRows>& f) {
   f["CastHighReady"] = wound("focus", "strain"), f["CastHighHold"] = held("strain", "ooh"), f["CastHighRelease"] = letOut("shout", "strain", "proud", "launch");
   f["CastStaffReady"] = wound("stern", "focus"), f["CastStaffHold"] = held("focus", "strain"), f["CastStaffRelease"] = letOut("shout", "focus", "stern", "launch");
   f["CastBroken"] = {{0, "shock", {.ease = 0.02}}, {0.16, "wince", {.ease = 0.05}}, {0.62, "pain", {.amount = 0.7, .look = V2{0, -0.7}}}, {1.05, "worried", {.look = V2{0, -0.7}}}, {1.45, "angry", {.amount = 0.6}}};
+  f["ChargeLow"] = over(1, {{0, "focus", {.look = V2{0, -0.5}}}, {0.5, "curious", {.amount = 0.5, .look = V2{0, -0.5}}}});
+  f["ChargeMid"] = over(1, {{0, "strain", {.amount = 0.6, .look = V2{0, -0.1}}}, {0.5, "focus", FIXED}});
+  f["ChargeFull"] = over(1, {{0, "strain", FIXED}, {0.3, "rage", {.amount = 0.7, .dart = 0}}, {0.7, "effort", FIXED}}), f["ChargeRelease"] = letOut("shout", "effort", "breath", "launch");
+  f["CastGroundReady"] = {{0, "focus", {.look = V2{0, -0.3}, .dart = 0}}, {0.2, "stern", {.look = V2{0, -0.3}, .dart = 0, .ease = 0.12}}};
+  f["CastGroundHold"] = held("stern", "strain"), f["CastGroundRelease"] = letOut("effort", "stern", "proud", "launch");
+  f["WardReady"] = {{0, "wary", {.dart = 0, .ease = 0.03}}, {0.12, "effort", {.dart = 0, .ease = 0.05}}}, f["WardHold"] = held("effort", "wince"), f["WardEnd"] = {{0, "effort", FIXED}, {0.2, "puff"}, {0.4, "wary"}};
+  f["MendReady"] = {{0, "worried", {.look = V2{0, -0.5}}}, {0.7, "focus", {.look = V2{0, -0.5}}}};
+  f["MendHold"] = over(2, {{0, "focus", {.look = V2{0, -0.4}}}, {0.8, "kind", {.amount = 0.6, .look = V2{0, -0.4}, .blink = true}}, {1.5, "strain", {.amount = 0.4, .look = V2{0, -0.4}}}});
+  f["MendEnd"] = {{0, "kind", {.look = V2{0, -0.4}}}, {0.5, "effort", {.amount = 0.4}}, {1.1, "relieved"}};
+  f["MendStandReady"] = {{0, "kind", {.look = V2{0, 0.1}}}, {0.35, "focus", {.look = V2{0, -0.4}}}};
+  f["MendStandHold"] = over(2, {{0, "focus", {.look = V2{0, -0.3}}}, {0.7, "kind", {.amount = 0.6, .look = V2{0, 0.2}, .blink = true}}, {1.4, "focus", {.amount = 0.6, .look = V2{0, -0.3}}}});
+  f["MendStandEnd"] = {{0, "kind", {.look = V2{0, 0.1}}}, {0.4, "smile", {.amount = 0.6, .look = V2{0, 0.1}}}};
   // (at ease with it, and never quite off the watch: the eyes go where the head is about to)
   f["CarryBlade"] = {{0.7, "wary", {.look = V2{-0.6, 0}}}, {1.6, "stern", {.amount = 0.5, .look = V2{-0.3, -0.2}, .blink = true}}, {2.2, "focus", {.amount = 0.6, .look = V2{0.6, 0.1}}}, {3.6, "calm", {.look = V2{0, 0}}}, {4.4, "stern", {.amount = 0.4}}};
   f["CarryReversed"] = {{0.5, "focus", {.look = V2{-0.6, 0}}}, {1.7, "wary", {.amount = 0.5, .look = V2{-0.3, -0.2}, .blink = true}}, {2.2, "focus", {.amount = 0.6, .look = V2{0.6, 0.1}}}, {3.6, "calm", {.look = V2{0, 0}}}, {4.4, "stern", {.amount = 0.4}}};

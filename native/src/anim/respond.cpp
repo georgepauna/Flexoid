@@ -299,6 +299,12 @@ void fighting(Written& r) {
   r.none({"CastStaffReady", "CastStaffHold"});
   r["CastStaffRelease"] = shot(4);
   r.none({"CastBroken"});
+  r.none({"ChargeLow", "ChargeMid", "ChargeFull"});
+  r["ChargeRelease"] = shot(4);
+  r.none({"CastGroundReady", "CastGroundHold"});
+  r["CastGroundRelease"] = shot(6);
+  r.none({"WardReady", "WardHold", "WardEnd", "MendReady", "MendHold", "MendEnd", "MendStandReady", "MendStandHold"});
+  r["MendStandEnd"] = at(0.66, {answer("Nod", 0.5)});
   r.none({"CarryBlade", "CarryReversed", "CarryShield", "RaiseShield", "BraceShield", "PlantShield", "TakeUpShield", "SetSnare", "CarryStaff", "CarryGreat", "CarryCrossbow", "ShieldGuard", "SpearGuard", "ShieldBlock", "HoldTorch", "RaiseLantern", "Umbrella", "Strum"});
   r["StaffStrike"] = armed(1.9, {duck});
   r["Crack"] = at(2.6, {struck("Hit"), struck("HitHead", Head), answer("Startled", 1), answer("Scared", 1), evade("Dodge"), duck});

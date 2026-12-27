@@ -1,4 +1,4 @@
-# clips: made by scripts/dev/fingerprints.ts of src a842e0f68f23 and changes not committed, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
+# clips: made by scripts/dev/fingerprints.ts of src fec9bf66aa6f and changes not committed, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
 usual TPose tracks:b383a444c320 keys:e3a35de58356 times:37002d00fdd6 values:00ff88a2608e
 usual Idle tracks:b383a444c320 keys:dedb5f707e64 times:98eaffe3df66 values:38837b0c76a2
 usual Jump tracks:b383a444c320 keys:4482a7bc9359 times:d0559d51f819 values:b52929fa612f
@@ -471,6 +471,22 @@ usual CastStaffReady tracks:c9212fdb82b0 keys:c6235c783923 times:fe2f25d065c3 va
 usual CastStaffHold tracks:c9212fdb82b0 keys:2aeacb18eeba times:bd76eb1666ff values:e99f5a5b5611
 usual CastStaffRelease tracks:c9212fdb82b0 keys:d86b65636639 times:f0082f994d45 values:a750b91e4454
 usual CastBroken tracks:b383a444c320 keys:4fb0a6d5f5bc times:2a4084f9eedb values:68d25cc79ea0
+usual ChargeLow tracks:b383a444c320 keys:b659c2e4be0f times:87d7602eec0b values:c93e5b9259d4
+usual ChargeMid tracks:b383a444c320 keys:df17aa0c07e2 times:ddfdeeeed07a values:8eb38c2661f6
+usual ChargeFull tracks:b383a444c320 keys:38ab5f83c9f4 times:926627e89819 values:8a9f37bb852a
+usual ChargeRelease tracks:b383a444c320 keys:5fac29386570 times:1bf91ee584d1 values:be6d249f86c8
+usual CastGroundReady tracks:b383a444c320 keys:8537435f028c times:2e64d483c6a6 values:3f6e61ca1205
+usual CastGroundHold tracks:b383a444c320 keys:64c0e664012d times:bdd81ee40f4d values:21e46c1aab58
+usual CastGroundRelease tracks:b383a444c320 keys:49347606dcb0 times:8ed947480b9e values:aa6926ee8d4b
+usual WardReady tracks:b383a444c320 keys:db1f152b8eba times:47843a6e3795 values:b60abe342a1b
+usual WardHold tracks:b383a444c320 keys:5679266e4591 times:3b8b3714f2fd values:a81ab17f9b2c
+usual WardEnd tracks:b383a444c320 keys:a93027f58906 times:8becfd25f716 values:97f58e30b11e
+usual MendReady tracks:b383a444c320 keys:4a6abee56fda times:c3f8becd97c5 values:b7117d7aff7a
+usual MendHold tracks:b383a444c320 keys:50a4418f3a0b times:2f7aec33cc7f values:e4af5214dd9e
+usual MendEnd tracks:b383a444c320 keys:b7fc22196d00 times:673d11a9eaa7 values:76d8d0ab2e2a
+usual MendStandReady tracks:b383a444c320 keys:2a97108b28e2 times:3a318c43fb4b values:5cf1d274ef7f
+usual MendStandHold tracks:b383a444c320 keys:5ba581249948 times:8d497d2c6e5c values:1adad7d98320
+usual MendStandEnd tracks:b383a444c320 keys:b1be0466fae0 times:1670df92ba0b values:209eda7b77c2
 usual SkinReady tracks:c9212fdb82b0 keys:b37965daa1b7 times:30404f96eae9 values:38ed47d918e8
 usual Skin tracks:c9212fdb82b0 keys:cf41d9f5b2d0 times:5d4022871c20 values:6f2fced8c979
 usual SkinEnd tracks:c9212fdb82b0 keys:e54beb6b8630 times:54ff6778bdcd values:9c89466a53dd
@@ -1129,6 +1145,22 @@ child CastStaffReady tracks:c9212fdb82b0 keys:695032a11b10 times:1977cc368a5e va
 child CastStaffHold tracks:c9212fdb82b0 keys:9e03454387be times:39e40122c0ab values:81406bb9c3ec
 child CastStaffRelease tracks:c9212fdb82b0 keys:798d0c897cfc times:330fc36860e1 values:83e4103253de
 child CastBroken tracks:b383a444c320 keys:5d035d2e7071 times:75c3b881a458 values:0749b4f22621
+child ChargeLow tracks:b383a444c320 keys:2844843c0a5c times:f4c09f149aa9 values:c979c2502e02
+child ChargeMid tracks:b383a444c320 keys:e88f956e316e times:aa0592f1ec57 values:632d2dcf1fbb
+child ChargeFull tracks:b383a444c320 keys:f501894752c5 times:2e442b376b6b values:7762b2e41b54
+child ChargeRelease tracks:b383a444c320 keys:e143deaf05c1 times:2a3c66fd69e8 values:5ed5bd75e699
+child CastGroundReady tracks:b383a444c320 keys:1bd2584b6515 times:1470ede40f05 values:fb315536bd7d
+child CastGroundHold tracks:b383a444c320 keys:450e6c2f337c times:e7f3be5db7ea values:6c6b9eed81f1
+child CastGroundRelease tracks:b383a444c320 keys:9849db283ea5 times:32fe0877fd0b values:3b4d9a9ea36f
+child WardReady tracks:b383a444c320 keys:2b807d7b7108 times:d93447c45737 values:669bcd8d2d6a
+child WardHold tracks:b383a444c320 keys:ff9fa5ee0b3f times:d3951ba38fc8 values:cd3464ae9e7d
+child WardEnd tracks:b383a444c320 keys:9209004bd381 times:997c35878b13 values:78e677c224fe
+child MendReady tracks:b383a444c320 keys:ec18d0d3b76f times:ae8a2d946c60 values:3df9309734c4
+child MendHold tracks:b383a444c320 keys:a59972d0d9d9 times:48be7c65d63e values:758b755a70bc
+child MendEnd tracks:b383a444c320 keys:fa44f365f73c times:1976458e55e0 values:4b35531c8e61
+child MendStandReady tracks:b383a444c320 keys:33521bf27b05 times:23b35032e272 values:a9125c8975c9
+child MendStandHold tracks:b383a444c320 keys:3e8109e85df4 times:e6fadeaf61c0 values:efe5cf975971
+child MendStandEnd tracks:b383a444c320 keys:f72feb54305c times:8540137a318a values:438ae23e8ca3
 child SkinReady tracks:c9212fdb82b0 keys:547b8cdc38cb times:7f94f26d9272 values:0643db97335a
 child Skin tracks:c9212fdb82b0 keys:39153c0332b5 times:7b9934814798 values:2d2278423dea
 child SkinEnd tracks:c9212fdb82b0 keys:40d6570770d6 times:6eecb0fdc7ff values:d6c11e71f3f5

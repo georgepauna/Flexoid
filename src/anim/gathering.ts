@@ -2,6 +2,7 @@ import { lerp, smoothstep, TAU } from '../core/math';
 import { at, unit } from './chores';
 import type { ClipDef, ClipMark, ClipPlace } from './gait';
 import { curve, type Pose } from './pose';
+import { knelt } from './spells';
 import { mix3, pulse, REST, type V3 } from './story';
 
 /** An animal that lies there is skinned, on both knees: down beside it, round and round for as long as a game wants, and up again. */
@@ -29,12 +30,6 @@ function skins(p: Pose, kneel: number, lean: number, on: number, t: number): voi
   p.reach('R', { at: at('R', mix3([HIDE[0] - 0.02, y, HIDE[2] - 0.02], [HIDE[0] - 0.17, y - 0.015, HIDE[2] - 0.12], c), K), space: 'world', point: 'grip', elbow: [1, -0.4, -0.4], roll: -30, mix: on });
   p.grip('R', { up: unit(mix3([0.55, -0.2, 0.8], [0.8, -0.16, 0.56], c)), fwd: unit([0.35, -0.86, -0.36]), mix: on });
   p.fingers('R', lerp(0.8, 1, on)).fingers('L', lerp(0.45, lerp(0.95, 0.35, open), on));
-}
-
-/** The feet under one who kneels: `r` and `l` how far each knee is down, `ry` and `ly` a foot lifted on its way, `on` the right one set out ahead to get up over. */
-function knelt(p: Pose, r: number, l: number, ry = 0, ly = 0, on = 0): void {
-  p.foot('R', { x: -0.07, z: -0.02 - 0.63 * r + 0.26 * on, y: 0.06 * ry, pitch: 75 * r, yaw: lerp(14, -3, r) });
-  p.foot('L', { x: 0.07, z: 0.02 - 0.67 * l, y: 0.06 * ly, pitch: 75 * l, yaw: lerp(18, -3, l) });
 }
 
 /** The knees put down in turn: how long that is; and up again over the right one, set out ahead. */

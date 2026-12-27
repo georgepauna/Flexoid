@@ -20,7 +20,7 @@ const HELD = 2;
 
 /** What goes on in a body that holds a blow back: a breath through the mouth, the weight let onto one leg and the other, a shake that comes and goes. Nothing of it at the ends of the loop. */
 const leans = curve([[0, 0], [0.5, 1], [1.05, -0.7], [1.5, -0.5], [HELD, 0]]);
-function tense(p: Pose, t: number, much = 1): void {
+export function tense(p: Pose, t: number, much = 1): void {
   const u = t / HELD, b = 0.5 + 0.5 * breath(u, 1), s = leans(t), shake = Math.sin(TAU * 6 * t) * pulse(t, 0.3, 0.8, 1.2, 1.8);
   p.hipsOffset.x += 0.012 * much * s;
   p.hipsOffset.y -= 0.012 * much * b;
@@ -164,7 +164,7 @@ const BLOWS: Record<string, ClipDef> = {
 // ---- spells --------------------------------------------------------------------------------------------------------------------
 
 /** The left foot out ahead for a spell and home again: how far it is, and how high. */
-const stance = (p: Pose, k: number, y: number, far = 0.2): void => {
+export const stance = (p: Pose, k: number, y: number, far = 0.2): void => {
   p.foot('L', { x: 0.07, z: 0.02 + far * k, y, yaw: 14 }).foot('R', { x: -0.08, z: -0.04, yaw: 30 });
 };
 /** Both hands up to the sky, `g`; brought down before the breast with the palms to the target, `th`. */

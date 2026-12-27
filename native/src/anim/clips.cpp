@@ -20,6 +20,7 @@
 #include "starved.h"
 #include "yielding.h"
 #include "parts.h"
+#include "spells.h"
 #include "going.h"
 #include "greetings.h"
 #include "handle.h"
@@ -939,6 +940,7 @@ const std::pair<const char*, List<const char*>> GESTURES[] = {
   // and with the arm that has a glass at the eye or a bottle at the lips: the back and the head go with it, and the thing stays where they have it
   {"upper", {"AimCrossbow", "ShootCrossbow", "SlingQuick", "Lob"}},
   {"upper", {"CutQuick", "HewQuick", "StaffQuick", "StabQuick", "PunchQuick", "CastQuick", "BurstQuick", "ChannelQuick"}},
+  {"upper", {"ChargeLow", "ChargeMid", "ChargeFull", "ChargeRelease", "WardReady", "WardHold", "WardEnd"}},
   // a light blow gives the chest and the head a jolt and the legs go on with what they do
   {"upper", {"Hit", "HitBehind", "HitSide", "HitHead"}},
   {"upper", {"AimGun", "FireGun", "ThrowGun", "RadioGun"}},
@@ -998,6 +1000,11 @@ const std::pair<const char*, Joins> JOINS[] = {
   {"CastHighHold", {.into = {"CastHighReady"}, .from = {"CastHighRelease"}}},
   {"CastStaffHold", {.into = {"CastStaffReady"}, .from = {"CastStaffRelease"}}},
   {"Skin", {.into = {"SkinReady"}, .from = {"SkinEnd"}}},
+  {"CastGroundHold", {.into = {"CastGroundReady"}, .from = {"CastGroundRelease"}}},
+  {"ChargeFull", {.into = {"ChargeLow", "ChargeMid"}, .from = {"ChargeRelease"}}},
+  {"WardHold", {.into = {"WardReady"}, .from = {"WardEnd"}}},
+  {"MendHold", {.into = {"MendReady"}, .from = {"MendEnd"}}},
+  {"MendStandHold", {.into = {"MendStandReady"}, .from = {"MendStandEnd"}}},
   {"Sleep", {.from = {"Wake"}}},
   {"CarryShoulder", {.into = {"ShoulderSack"}, .from = {"SetDownSack"}}},
   {"CarryHung", {.into = {"TakeUpPail"}, .from = {"SetDownPail"}}},
@@ -1026,7 +1033,7 @@ Named<ClipDef> filed() {
   all.take({{"Wave", wave()}, {"Dance", dance()}, {"Sit", sit()}, {"Attack", attack()}});
   all["Cheer"] = cheer();
   all["Bow"] = bow();
-  for (const auto table : {GAITS, AFOOT, FACING, STORY, MOVES, SOCIAL, CHORES, COMBAT, WEAPONS, STRIKES, AHEAD, SKIRMISH, DODGES, HURT, FALLEN, YIELDING, STARVED, PARTS, GATHERING, HANDLE, POCKETS, VIEW, SOLDIER, DOWNED, ROPED, WORKED_CLIPS, AFIELD, COMPANY_CLIPS, HEARTH_CLIPS, TRADE_CLIPS, RITE_CLIPS, ARTS_CLIPS, ALOFT_CLIPS, GREETING_CLIPS, PASTIME_CLIPS}) all.take(table());
+  for (const auto table : {GAITS, AFOOT, FACING, STORY, MOVES, SOCIAL, CHORES, COMBAT, WEAPONS, STRIKES, AHEAD, SKIRMISH, DODGES, HURT, FALLEN, YIELDING, STARVED, PARTS, SPELLS, GATHERING, HANDLE, POCKETS, VIEW, SOLDIER, DOWNED, ROPED, WORKED_CLIPS, AFIELD, COMPANY_CLIPS, HEARTH_CLIPS, TRADE_CLIPS, RITE_CLIPS, ARTS_CLIPS, ALOFT_CLIPS, GREETING_CLIPS, PASTIME_CLIPS}) all.take(table());
 
   for (const auto& [name, cut] : CUT_AT()) {
     const ClipDef* part = PARTS().find(name + "Strike");
@@ -1046,7 +1053,7 @@ Named<ClipDef> filed() {
   for (const char* name : {"Dig", "Pour", "PourJug", "CarryHung", "CarryCrook", "Spyglass", "Binoculars", "Photograph", "Swig", "CarryArms"}) of(name).sized = true;
   for (const char* name : {"Spyglass", "Binoculars", "Photograph", "Facepalm"}) of(name).toEye = true;
 
-  for (const auto table : {SKIRMISH_MARKS, AHEAD_MARKS, DODGE_MARKS, HURT_MARKS, FALLEN_MARKS, YIELDING_MARKS, STARVED_MARKS, PARTS_MARKS, GATHERING_MARKS, VIEW_MARKS, SOLDIER_MARKS, DOWNED_MARKS, WORKED_MARKS, AFIELD_MARKS, COMPANY_MARKS, HEARTH_MARKS, TRADE_MARKS, RITE_MARKS, ARTS_MARKS, ALOFT_MARKS, GREETING_MARKS, PASTIME_MARKS}) each(table(), [](ClipDef& d, const List<ClipMark>& marks) { d.marks = marks; });
+  for (const auto table : {SKIRMISH_MARKS, AHEAD_MARKS, DODGE_MARKS, HURT_MARKS, FALLEN_MARKS, YIELDING_MARKS, STARVED_MARKS, PARTS_MARKS, SPELLS_MARKS, GATHERING_MARKS, VIEW_MARKS, SOLDIER_MARKS, DOWNED_MARKS, WORKED_MARKS, AFIELD_MARKS, COMPANY_MARKS, HEARTH_MARKS, TRADE_MARKS, RITE_MARKS, ARTS_MARKS, ALOFT_MARKS, GREETING_MARKS, PASTIME_MARKS}) each(table(), [](ClipDef& d, const List<ClipMark>& marks) { d.marks = marks; });
   each(marked(), [](ClipDef& d, const List<List<ClipMark>>& marks) {
     d.marks.clear();
     for (const auto& m : marks) d.marks.insert(d.marks.end(), m.begin(), m.end());

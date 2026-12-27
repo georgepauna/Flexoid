@@ -3,6 +3,7 @@
 #include "../core/math.h"
 #include "chores.h"
 #include "pose.h"
+#include "spells.h"
 #include "story.h"
 
 namespace fx::anim {
@@ -41,12 +42,6 @@ void skins(Pose& p, double kneel, double lean, double on, double t) {
   p.reach(R, {.at = at(R, mix3({HIDE[0] - 0.02, y, HIDE[2] - 0.02}, {HIDE[0] - 0.17, y - 0.015, HIDE[2] - 0.12}, c), K), .space = "world", .point = "grip", .elbow = {1, -0.4, -0.4}, .roll = -30, .mix = on});
   p.grip(R, {.up = unit(mix3({0.55, -0.2, 0.8}, {0.8, -0.16, 0.56}, c)), .fwd = unit({0.35, -0.86, -0.36}), .mix = on});
   p.fingers(R, lerp(0.8, 1, on)).fingers(L, lerp(0.45, lerp(0.95, 0.35, open), on));
-}
-
-/** The feet under one who kneels: `r` and `l` how far each knee is down, `ry` and `ly` a foot lifted on its way, `on` the right one set out ahead to get up over. */
-void knelt(Pose& p, double r, double l, double ry = 0, double ly = 0, double on = 0) {
-  p.foot(R, {.x = -0.07, .y = 0.06 * ry, .z = -0.02 - 0.63 * r + 0.26 * on, .pitch = 75 * r, .yaw = lerp(14, -3, r)});
-  p.foot(L, {.x = 0.07, .y = 0.06 * ly, .z = 0.02 - 0.67 * l, .pitch = 75 * l, .yaw = lerp(18, -3, l)});
 }
 
 /** The knees put down in turn: how long that is; and up again over the right one, set out ahead. */

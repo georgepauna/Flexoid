@@ -12,8 +12,9 @@ namespace {
 
 constexpr double HELD = 2;
 
-/** What goes on in a body that holds a blow back: a breath through the mouth, the weight let onto one leg and the other, a shake that comes and goes. Nothing of it at the ends of the loop. */
-void tense(Pose& p, double t, double much = 1) {
+}  // namespace
+
+void tense(Pose& p, double t, double much) {
   static const Curve leans = curve({{0, 0}, {0.5, 1}, {1.05, -0.7}, {1.5, -0.5}, {HELD, 0}});
   const double u = t / HELD, b = 0.5 + 0.5 * breath(u, 1), s = leans(t), shake = sin(TAU * 6 * t) * pulse(t, 0.3, 0.8, 1.2, 1.8);
   p.hipsOffset.x += 0.012 * much * s;
@@ -23,6 +24,11 @@ void tense(Pose& p, double t, double much = 1) {
   p.q[Chest].multiply(rx(-1.6 * much * b)).multiply(rz(-0.9 * much * s + 0.35 * shake)).multiply(ry(0.3 * shake));
   p.q[Head].multiply(rx(2.4 * much * b)).multiply(ry(-1.2 * much * s));
 }
+void stance(Pose& p, double k, double y, double far_) {
+  p.foot(L, {.x = 0.07, .y = y, .z = 0.02 + far_ * k, .yaw = 14}).foot(R, {.x = -0.08, .z = -0.04, .yaw = 30});
+}
+
+namespace {
 
 /** From one pose to the one that is held, `k`, and the thing in the fists with it: turned the short way from where the one has it to where the other does. (`mixPose` alone lets it hang between the two.) */
 void goesOver(Pose& p, const Fn<void(Pose&)>& to, double k) {
@@ -135,10 +141,6 @@ Named<ClipDef> blows() {
 
 // ---- spells --------------------------------------------------------------------------------------------------------------------
 
-/** The left foot out ahead for a spell and home again: how far it is, and how high. */
-void stance(Pose& p, double k, double y, double far_ = 0.2) {
-  p.foot(L, {.x = 0.07, .y = y, .z = 0.02 + far_ * k, .yaw = 14}).foot(R, {.x = -0.08, .z = -0.04, .yaw = 30});
-}
 /** Both hands up to the sky, `g`; brought down before the breast with the palms to the target, `th`. */
 void high(Pose& p, double g, double th) {
   const double up = clamp(g, 0, 1), out = clamp(th, 0, 1);
