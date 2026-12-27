@@ -102,8 +102,8 @@ function beasts(every: boolean): void {
   for (const [config, how] of asked) {
     const p = makeAnimal(config, how), kept = p.kept;
     say(`animal ${config}`);
-    for (const l of ofPerson(p)) say(l);
     for (const { level } of p.levels) for (const list of [wounds('badly', true, 3), wounds('badly', false, 4), everywhere()]) say(ofPatched(patched(p, level, list)));
+    for (const l of ofPerson(p)) say(l);
     const a = new Animal(kept), list = a.clips(), step = (n: number): void => { for (let i = 1; i <= n; i++) { const m = a.update(1 / 30); if (m.length) say(`marks ${JSON.stringify({ m })}`); if (i % 10 === 0) say(`pose ${ofPose(a.pose())}`); } };
     for (const c of list) say(`clip ${JSON.stringify(c)}`);
     say(`bones ${a.bones().join()}`), say(`body ${JSON.stringify(a.body())}`), say(`pose ${ofPose(a.pose())}`), step(1);

@@ -213,8 +213,8 @@ static int beasts(bool every) {
     std::printf("animal %s\n", config.c_str());
     if (!p) { std::printf("refused: %s\n", p.why.c_str()); continue; }
     const auto kept = p->kept;
-    show(*p);
     for (const Level& l : p->levels) show(patched(*p, l.level, *wounds("badly", true, 3))), show(patched(*p, l.level, *wounds("badly", false, 4))), show(patched(*p, l.level, everywhere()));
+    show(*p);
     const auto made = Animal::make(kept);
     if (!made) { std::printf("refused: %s\n", made.why.c_str()); continue; }
     const Animal& a = *made;

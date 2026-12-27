@@ -90,7 +90,7 @@ void tell(Told& t, const Str& at, const OptionDef& o) { In{t, at}("label", o.lab
 void tell(Told& t, const Str& at, const ChannelLook& c) { In{t, at}("kind", c.kind, "cloth")("color", c.color)("opacity", c.opacity, 1)("ink", c.ink, true); }
 void tell(Told& t, const Str& at, const WearPick& w) { In{t, at}("id", w.id)("colors", w.colors); }
 void tell(Told& t, const Str& at, const Manner& m) {
-  In{t, at}("neck", m.neck)("head", m.head)("tail", m.tail)("tailRun", m.tailRun)("curl", m.curl)("wag", m.wag)("wagRate", m.wagRate)("graze", m.graze)("bend", m.bend)("low", m.low)("tempo", m.tempo);
+  In{t, at}("neck", m.neck)("head", m.head)("tail", m.tail)("tailRun", m.tailRun)("curl", m.curl)("wag", m.wag)("wagRate", m.wagRate)("graze", m.graze)("bow", m.bow)("bend", m.bend)("low", m.low)("tempo", m.tempo);
 }
 void tell(Told& t, const Str& at, const Gait& g) {
   const In in{t, at};
@@ -102,8 +102,9 @@ void tell(Told& t, const Str& at, const Gait& g) {
   in("curl", g.curl)("tip", g.tip)("out", g.out)("carry", g.carry)("sway", g.sway)("roll", g.roll)("bend", g.bend);
   beat("bob", g.bob), beat("nod", g.nod), once("pitch", g.pitch), once("arch", g.arch);
 }
+void tell(Told& t, const Str& at, const AnimalBlow& b) { In{t, at}("at", b.at)("bone", b.bone)("by", b.by)("free", b.free)("reach", b.reach)("arc", b.arc)("to", b.to)("weight", b.weight); }
 void tell(Told& t, const Str& at, const AnimalClip& c) {
-  In{t, at}("label", c.label)("kind", c.kind)("length", c.length.isGait() ? c.length.gait : text(c.length.seconds))("strides", c.strides, 0)("loop", c.loop)("tempo", c.tempo, true)("speed", c.speed)("into", c.into)("marks", c.marks);
+  In{t, at}("label", c.label)("kind", c.kind)("length", c.length.isGait() ? c.length.gait : text(c.length.seconds))("strides", c.strides, 0)("like", c.like)("loop", c.loop)("tempo", c.tempo, true)("speed", c.speed)("speed", c.speedOf)("heading", c.heading)("travels", c.travels)("into", c.into)("from", c.from)("blow", c.blow)("marks", c.marks);
 }
 void tell(Told& t, const Str& at, const BreedDef& b) {
   In{t, at}("label", b.label)("about", b.about)("size", b.size, 1)("body", b.body)("options", b.options)("pattern", b.pattern)("colors", b.colors)("manner", b.manner)("clips", b.clips)("gaits", b.gaits)("wear", b.wear);
@@ -121,7 +122,7 @@ void tell(Told& t, const Str& at, const SpeciesDef& s) {
   clips.take(s.clips);
   In{t, at}("id", s.id)("label", s.label)("about", s.about)("group", s.group)("plan", s.plan)("scale", s.scale)("sliders", s.sliders)("options", s.options)("patterns", s.patterns)
     ("colors", s.colors)("breeds", s.breeds)("jawOpen", s.jawOpen, 0)("lidShut", s.lidShut, 78)("fur", s.fur)("channels", s.channels)("manner", s.manner)
-    ("gaits", s.gaits)("clips", clips)("wear", s.wear)("bare", s.bare)("under.body", s.under.body)("under.options", s.under.options)("shapedBy", s.shapedBy);
+    ("breaks.hurt", s.breaks.hurt)("breaks.badly", s.breaks.badly)("gaits", s.gaits)("clips", clips)("wear", s.wear)("bare", s.bare)("under.body", s.under.body)("under.options", s.under.options)("shapedBy", s.shapedBy);
   if (!s.fur) t.put("fur", "none");
   // which clips each breed has in the end
   for (const auto& [name, breed] : s.breeds) {
