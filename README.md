@@ -1441,13 +1441,13 @@ f.play('Run');                        // through a change of gait,
 f.gesture(null);                      // until it is told to end
 ```
 
-`CLIP_INFO[name].gesture` marks the 169 clips that read well this way, each looked at over `Walk` and `Run`, and says which of the clip is laid over:
+`CLIP_INFO[name].gesture` marks the 168 clips that read well this way, each looked at over `Walk` and `Run`, and says which of the clip is laid over:
 
 | `gesture` | Laid over | Clips |
 | --- | --- | --- |
 | `'L'` | the left arm, the neck and the head | `CheckWatch` `CarryShield` `RaiseShield` `HoldSide` |
 | `'R'` | the right arm, the neck and the head; the left arm goes on swinging | `CarryBlade` `CarryStaff` `Wave` `Point` `Salute` `ThumbsUp` `Beckon` `Halt` `HighFive` `Facepalm` `LookAround` `Give` `Take` `Drink` `HoldItem` `RaiseLantern` `CarryHung` `CarryCrook` `CarryShoulder` `Lead` `BannerShoulder` `BearPole` |
-| `'both'` | both arms, the neck and the head | `CarryGreat` `CarryCrossbow` `CarryArms` `BearStretcher` `Talk` `TalkLow` `TalkClasped` `Listen` `Argue` `Shrug` `Clap` `Phone` `Cheer` `Think` `Angry` `Yawn` `Taunt` `Flex` `Scared` `Cry` `Eat` `Read` `Throw` `Catch` `Guard` `Block` `AimPistol` `FirePistol` `TakeNotes` `GlovesOff` |
+| `'both'` | both arms, the neck and the head | `CarryGreat` `CarryCrossbow` `CarryArms` `Talk` `TalkLow` `TalkClasped` `Listen` `Argue` `Shrug` `Clap` `Phone` `Cheer` `Think` `Angry` `Yawn` `Taunt` `Flex` `Scared` `Cry` `Eat` `Read` `Throw` `Catch` `Guard` `Block` `AimPistol` `FirePistol` `TakeNotes` `GlovesOff` |
 | `'head'` | the neck and the head | `Nod` `ShakeHead` |
 | `'upper'` | both arms, the neck and the head, and the spine and the chest with them | `DrawSword` `SheatheSword` `DrawDagger` `SheatheDagger` `DrawPistol` `HolsterPistol` `DrawBack` `SheatheBack` `DrawDaggers` `SheatheDaggers` `DrawAxe` `StowAxe` `DrawShield` `StowShield` `DrawStaff` `StowStaff` `DrawCrossbow` `StowCrossbow`, `BeltTake` `BeltPut`, `SlateTake` `SlatePut`, `Spyglass` `ReadGauge` `Swig` `Examine` `Binoculars` `ReadCompass`, `AimGun` `FireGun` `ThrowGun` `RadioGun`, `AimCrossbow` `ShootCrossbow` `SlingQuick` `Lob`, `CutQuick` `HewQuick` `StaffQuick` `StabQuick` `PunchQuick` `CastQuick` `BurstQuick` `ChannelQuick`, `ChargeLow` `ChargeMid` `ChargeFull` `ChargeRelease`, `WardReady` `WardHold` `WardEnd`, `BandageArmReady` `BandageArmHold` `BandageArmEnd` `BandageSideReady` `BandageSideHold` `BandageSideEnd`, `HoldStiff`, `HoldChild` `BearInArms` `BearShoulders` `BearLegs` `LeanOn` `PropUp`, `CastFails` `CastStaffFails`, `Hit` `HitBehind` `HitSide` `HitHead`, and the fourteen clips into a pocket, a pouch or a bag |
 

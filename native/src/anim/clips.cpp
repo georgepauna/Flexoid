@@ -967,7 +967,7 @@ const std::pair<const char*, List<const char*>> GESTURES[] = {
   {"upper", {"Spyglass", "ReadGauge", "Swig", "Examine", "Binoculars", "ReadCompass"}},
   // and with the arm that goes into a pocket or a bag; what was taken out is held up in one hand as the walk goes on
   {"upper", {"PocketTake", "PocketPut", "BackPocketTake", "BackPocketPut", "BreastPocketTake", "BreastPocketPut", "CoatPocketTake", "CoatPocketPut", "PouchTake", "PouchPut", "BagTake", "BagPut", "PackTake", "PackPut"}},
-  {"both", {"BearStretcher", "Cradle", "SipTea", "CarryArms", "Talk", "TalkLow", "TalkClasped", "Listen", "Argue", "Shrug", "Clap", "Phone", "Cheer", "Think", "Angry", "Yawn", "Taunt", "Flex", "Scared", "Cry", "Eat", "Read", "Throw", "Catch", "Guard", "Block", "AimPistol", "FirePistol", "TakeNotes", "GlovesOff"}},
+  {"both", {"Cradle", "SipTea", "CarryArms", "Talk", "TalkLow", "TalkClasped", "Listen", "Argue", "Shrug", "Clap", "Phone", "Cheer", "Think", "Angry", "Yawn", "Taunt", "Flex", "Scared", "Cry", "Eat", "Read", "Throw", "Catch", "Guard", "Block", "AimPistol", "FirePistol", "TakeNotes", "GlovesOff"}},
   {"head", {"Nod", "ShakeHead"}},
 };
 
