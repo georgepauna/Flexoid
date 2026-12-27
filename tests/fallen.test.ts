@@ -132,7 +132,7 @@ describe('helped up by another', () => {
       // (and one loop goes round beside another as it likes)
       if (!name.startsWith('Cuff') && !(CLIP_INFO[name].loop && CLIP_INFO[o.clip as ClipName].loop)) expect(CLIP_INFO[o.clip as ClipName].duration).toBe(CLIP_INFO[name].duration);
     }
-    expect(n).toBe(22);
+    expect(n).toBe(24);
     expect(anybody.sort()).toEqual([...['MendEnd', 'MendHold', 'MendReady'].map((c) => `${c} Fallen`), ...['MendStandEnd', 'MendStandHold', 'MendStandReady'].map((c) => `${c} Idle`), 'StitchHold Fallen', 'TendHold Fallen', 'TendStandHold Idle']);
     expect(CLIP_INFO.ReviveTake.with).toEqual([{ clip: 'ReviveGive', ...REVIVE }]);
     const f = new Flexoid({}, { game: { lod: 3 } }), told = f.getClip('HelpUpTakeSide', true).userData.with;
