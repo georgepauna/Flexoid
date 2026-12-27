@@ -174,14 +174,16 @@ const folds = curve([[0, 2], [UP.on, 8], [0.7, 16], [UP.knees, 6], [UP.foot, 5],
 /** Slowly, as somebody does who has not much left: `led` with a hand in another's, else with both on the knee that is up. */
 function offHeels(p: Pose, t: number, led: boolean): void {
   const over = smoothstep(UP.on, UP.knees, t), [f, fy] = stepped(t, UP.knees, UP.foot, 0.07), [c, cy] = stepped(t, 2.35, UP.close, 0.05), done = smoothstep(2.2, UP.all - 0.1, t), push = pulse(t, UP.foot - 0.35, UP.foot + 0.02, 2.15, 2.6);
+  // (out of the breath `StarvedDazed` begins with)
+  const b = breath(0, 3) * (1 - smoothstep(0, 0.6, t));
   back(p);
   p.hips(0.035 * pulse(t, UP.on, UP.knees, 1.2, UP.foot + 0.1) * -1 + 0.05 * pulse(t, UP.rise, 2.2, 2.6, UP.close), highs(t), aheads(t), folds(t) - (led ? 9 * push : 0), 0, 2 * pulse(t, UP.knees - 0.2, UP.knees + 0.2, 1.3, UP.foot) - 2.5 * pulse(t, 2.2, 2.55, 2.7, UP.close));
-  p.spine(lerp(9, 4, done) + 12 * pulse(t, 0.1, 0.55, 0.7, UP.knees) + (led ? 5 : 20) * push, 0, 0);
+  p.spine(lerp(9, 4, done) - 2.4 * b + 12 * pulse(t, 0.1, 0.55, 0.7, UP.knees) + (led ? 5 : 20) * push, 0, 0);
   // (down at the hands and the knee, and up at last)
-  p.head(lerp(-15, 0, done) + (led ? -10 : 14) * pulse(t, 0.2, 0.7, 2.0, 2.6) - 6 * pulse(t, 2.4, 2.8, 3.0, UP.all), 0, 0);
+  p.head(lerp(-15, 0, done) + 1.1 * b + (led ? -10 : 14) * pulse(t, 0.2, 0.7, 2.0, 2.6) - 6 * pulse(t, 2.4, 2.8, 3.0, UP.all), 0, 0);
   for (const side of SIDES) {
     const L = side === 'L', own = led && !L;
-    p.arm(side, { ...REST, wrist: [-8 * (1 - over), 0, 0], shrug: 3 * (1 - done) });
+    p.arm(side, { ...REST, wrist: [-8 * (1 - over), 0, 0], shrug: 3 * (1 - done) + 2 * b });
     p.reach(side, { at: [L ? 0.12 : 0.1, L ? 0.02 : 0.03, L ? 0.31 : 0.27], space: 'hips', elbow: [0.8, -1, -0.5], roll: L ? 40 : 58, mix: 1 - smoothstep(own ? 0.2 : UP.knees - 0.1, own ? 0.6 : UP.foot - 0.1, t) });
     if (own) p.reachOver('R', { at: spot(p, 'R', handed(t)), space: 'world', point: 'grip', elbow: [1, -0.8, -0.6], roll: 20, mix: pulse(t, 0.3, UP.grip, UP.off, UP.all - 0.1) });
     // (one hand on the other, on the knee)

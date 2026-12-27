@@ -188,14 +188,16 @@ void offHeels(Pose& p, double t, bool led) {
   const double over = smoothstep(UP.on, UP.knees, t), done = smoothstep(2.2, UP.all - 0.1, t), push = pulse(t, UP.foot - 0.35, UP.foot + 0.02, 2.15, 2.6);
   const auto [f, fy] = stepped(t, UP.knees, UP.foot, 0.07);
   const auto [c, cy] = stepped(t, 2.35, UP.close, 0.05);
+  // (out of the breath `StarvedDazed` begins with)
+  const double b = breath(0, 3) * (1 - smoothstep(0, 0.6, t));
   back(p);
   p.hips(0.035 * pulse(t, UP.on, UP.knees, 1.2, UP.foot + 0.1) * -1 + 0.05 * pulse(t, UP.rise, 2.2, 2.6, UP.close), highs(t), aheads(t), folds(t) - (led ? 9 * push : 0), 0, 2 * pulse(t, UP.knees - 0.2, UP.knees + 0.2, 1.3, UP.foot) - 2.5 * pulse(t, 2.2, 2.55, 2.7, UP.close));
-  p.spine(lerp(9, 4, done) + 12 * pulse(t, 0.1, 0.55, 0.7, UP.knees) + (led ? 5 : 20) * push, 0, 0);
+  p.spine(lerp(9, 4, done) - 2.4 * b + 12 * pulse(t, 0.1, 0.55, 0.7, UP.knees) + (led ? 5 : 20) * push, 0, 0);
   // (down at the hands and the knee, and up at last)
-  p.head(lerp(-15, 0, done) + (led ? -10 : 14) * pulse(t, 0.2, 0.7, 2.0, 2.6) - 6 * pulse(t, 2.4, 2.8, 3.0, UP.all), 0, 0);
+  p.head(lerp(-15, 0, done) + 1.1 * b + (led ? -10 : 14) * pulse(t, 0.2, 0.7, 2.0, 2.6) - 6 * pulse(t, 2.4, 2.8, 3.0, UP.all), 0, 0);
   for (const Hand side : {L, R}) {
     const bool left = side == L, own = led && !left;
-    p.arm(side, armWith(REST, {.shrug = 3 * (1 - done), .wrist = V3{-8 * (1 - over), 0, 0}}));
+    p.arm(side, armWith(REST, {.shrug = 3 * (1 - done) + 2 * b, .wrist = V3{-8 * (1 - over), 0, 0}}));
     p.reach(side, {.at = {left ? 0.12 : 0.1, left ? 0.02 : 0.03, left ? 0.31 : 0.27}, .space = "hips", .elbow = {0.8, -1, -0.5}, .roll = left ? 40.0 : 58.0, .mix = 1 - smoothstep(own ? 0.2 : UP.knees - 0.1, own ? 0.6 : UP.foot - 0.1, t)});
     if (own) p.reachOver(R, {.at = spot(p, R, handed(t)), .space = "world", .point = "grip", .elbow = {1, -0.8, -0.6}, .roll = 20, .mix = pulse(t, 0.3, UP.grip, UP.off, UP.all - 0.1)});
     // (one hand on the other, on the knee)

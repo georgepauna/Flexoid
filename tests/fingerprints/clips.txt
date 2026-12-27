@@ -1,4 +1,4 @@
-# clips: made by scripts/dev/fingerprints.ts of src abca60a78546 and changes not committed, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
+# clips: made by scripts/dev/fingerprints.ts of src 5f01cc5c24c9 and changes not committed, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
 usual TPose tracks:b383a444c320 keys:e3a35de58356 times:37002d00fdd6 values:00ff88a2608e
 usual Idle tracks:b383a444c320 keys:dedb5f707e64 times:98eaffe3df66 values:38837b0c76a2
 usual Jump tracks:b383a444c320 keys:4482a7bc9359 times:d0559d51f819 values:b52929fa612f
@@ -439,9 +439,9 @@ usual StarvedEat tracks:b383a444c320 keys:98524c817057 times:43521a41de8b values
 usual StarvedEatUp tracks:b383a444c320 keys:9de4f3c4c2dd times:98c0feb16d26 values:eef3d6972be0
 usual StarvedReturn tracks:b383a444c320 keys:60ec3c3be382 times:b4c2b043efe4 values:3ccb2b1b013f
 usual StarvedDazed tracks:b383a444c320 keys:a7a2710d9df2 times:edfdf9017ac4 values:3907ecdf81e3
-usual KneesUp tracks:b383a444c320 keys:ccbf6b7ef0d1 times:993e9e1e7ca4 values:bafcbcfd9cf3
+usual KneesUp tracks:b383a444c320 keys:d557baf36a1d times:bda56766dd08 values:56934cc803b4
 usual HandUpGive tracks:b383a444c320 keys:b1d538d88d53 times:0f970c77bdb9 values:82a9a8f0b2e6
-usual HandUpTake tracks:b383a444c320 keys:de1fec417e87 times:5af582579a47 values:5c4540357c71
+usual HandUpTake tracks:b383a444c320 keys:1f7360ddf582 times:3c38a5b94b6d values:c35d21fa462e
 usual SmashReady tracks:c9212fdb82b0 keys:61dd29404bf3 times:9f1e9c7998c1 values:4becc38ade68
 usual SmashHold tracks:c9212fdb82b0 keys:5e6701ceba7f times:3051d9c7767d values:d7081786e9dd
 usual SmashStrike tracks:c9212fdb82b0 keys:092bf54b7eef times:b6de07d3f954 values:cbaf2d06994a
@@ -1157,9 +1157,9 @@ child StarvedEat tracks:b383a444c320 keys:1b70115d57f5 times:795e86db0c46 values
 child StarvedEatUp tracks:b383a444c320 keys:07404ef7f077 times:79a677bdcad2 values:7d838b3a0400
 child StarvedReturn tracks:b383a444c320 keys:092a9a749b19 times:7a6458b47a00 values:c20c8525f6d9
 child StarvedDazed tracks:b383a444c320 keys:78897ddea4ea times:84e32dc68bab values:e1a0668e96bb
-child KneesUp tracks:b383a444c320 keys:5e0c97e07479 times:1ea723deafbb values:f684a0c17913
+child KneesUp tracks:b383a444c320 keys:ec05bed626a1 times:b52be2888e3f values:53ecee054df7
 child HandUpGive tracks:b383a444c320 keys:d0c67aff9d11 times:d048bbf7b06c values:c7df0d7f8838
-child HandUpTake tracks:b383a444c320 keys:896471584f70 times:52ed38415bad values:ae825acd40f3
+child HandUpTake tracks:b383a444c320 keys:85c8956f59a9 times:72ab5b17a79b values:c87a7eb0a4c4
 child SmashReady tracks:c9212fdb82b0 keys:6d0dbbd73eb0 times:58747d3fe9f0 values:0e83fbd1b915
 child SmashHold tracks:c9212fdb82b0 keys:c5e84afb4356 times:339d76d84b04 values:62019f8fe20e
 child SmashStrike tracks:c9212fdb82b0 keys:9105694e57f5 times:50153916e3e1 values:4e79898214fb
