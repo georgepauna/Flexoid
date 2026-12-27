@@ -2480,7 +2480,7 @@ const glb = await exportAnimal(dog, { animations: ['Idle', 'Walk', 'Call'] });
 ```
 
 <!-- animals -->
-83 animals in 753 breeds, 687 things to wear, and 31 to 59 clips for each:
+85 animals in 761 breeds, 687 things to wear, and 31 to 78 clips for each:
 
 | | Animals, and their breeds |
 |---|---|
@@ -2494,11 +2494,12 @@ const glb = await exportAnimal(dog, { animations: ['Idle', 'Walk', 'Call'] });
 | In the air | **eagle** (golden, seaeagle, harpy, falcon, hawk, osprey, kite, vulture, condor, secretary); **bat** (pipistrelle, flyingfox, vampire, longeared, tent, horseshoe, striped, painted, pup) |
 | Small things | **beetle** (stag, rhino, ladybird, scarab, firefly, longhorn, weevil); **spider** (jumping, tarantula, widow, orbweaver, wolf, cellar); **snail** (garden, giant, grove, ramshorn, turret, racer, slug, seaslug, dancer); **mouse** (house, white, field, rat, hooded, hamster, dwarf, guinea, gerbil, chinchilla, capybara, pup); **bee** (honeybee, bumblebee, queen, drone, carpenter, wasp, hornet, jewel, hoverfly, housefly); **butterfly** (monarch, morpho, swallowtail, peacock, white, glasswing, tiger, luna, deathshead, caterpillar); **ant** (red, black, leafcutter, bullet, soldier, honeypot, queen, termite, mantis, orchid, grasshopper, cricket); **dragonfly** (emperor, darter, damselfly, demoiselle, chaser, golden, clubtail, skimmer, giant); **frog** (common, treefrog, dart, bumble, bullfrog, toad, horned, glass, froglet, golden); **scorpion** (desert, emperor, bark, red, whip, cave, baby, wasteland, night); **centipede** (garden, giant, bluelegs, house, millipede, woodlouse, pill, caterpillar, woolly, baby) |
 | Long ago | **tyrant** (tyrant, raptor, horned, sailback, crested, runner, butter, duckbill, hatchling); **longneck** (longneck, whiptail, highshoulder, armoured, spined, dwarf, hatchling); **hornface** (threehorn, onehorn, spikefrill, twospike, plateback, clubtail, hatchling); **pterosaur** (longcrest, vanetail, tower, sailcrest, combtooth, fuzzface, keelbill, hatchling); **plesiosaur** (swanneck, bighead, bigeye, longtail, saltsnout, shellcracker, humpback, hatchling) |
-| Out of stories | **dragon** (fire, forest, frost, storm, wyvern, eastern, swamp, bone, hatchling); **griffin** (golden, white, dark, hippogriff, lion, horse, sphinx, peacock, chick) |
+| Out of stories | **dragon** (fire, forest, frost, storm, wyvern, eastern, swamp, bone, hatchling); **griffin** (golden, white, dark, hippogriff, lion, horse, sphinx, peacock, chick); **palejaw** (grown, yearling, lead, young); **gatebreaker** (grown, old, cow, calf) |
 <!-- /animals -->
 
 - **Breeds** are starting points as unlike each other as the real ones, close kin included: a zebra is a breed of the horse, an orca of the dolphin, a walrus of the seal. Every slider, option, pattern and colour can be set over them.
 - **Clips** are made for the animal's own proportions, so feet do not slide on a dachshund or a giraffe. Every animal can stand, walk, run, rest, eat, call, be glad, hurt and dead; over those come its own ways: a cat pushes things off the table, an octopus opens a jar, a dragon lies on its hoard. `info(name)` gives a clip's length, its kind, whether it loops, its speed, and the loop a one-shot goes on `into`.
+- **In a fight** those on four legs have attacks in three parts (`LungeReady`, `LungeHold` for as long as you like, `LungeStrike`), quick, heavy and, where a game would have them for a monster, big; they threaten, guard, step aside, flee, stagger, are knocked down and limp when they are hurt. `info(name).blow` says when an attack lands, with what and how far it gets ([notes](docs/ANIMALS.md#a-fight)).
 - **In the water** y = 0 is the surface while an animal swims that also goes on land; fish, whales and jellyfish hang where you put them.
 - **Things it wears** are measured on to the body: the same collar fits a mouse and an ox. Slots are `head`, `face`, `neck`, `body`, `back`, `feet` and `tail`; `wearFor('horse')` lists what fits one.
 - **Places to hang things on**: `dog.anchors` has the places of a hat, a saddle, a mouth and the like, as nodes in the scene (a rider goes on `rider`).

@@ -1,3 +1,4 @@
+import { bigCat } from '../felids';
 import { Matrix4, Vector3 } from 'three';
 import { carried } from '../clips/quadruped';
 import { sweep } from '../../core/builder';
@@ -244,7 +245,7 @@ registerSpecies({
   jawOpen: 8,
   manner: { neck: 2, head: -4, tail: -4, tailRun: 30, wag: 8, wagRate: 0.4, graze: 42 },
   gaits: { ...CAT_GAITS, parade: { ...CAT_GAITS.walk, time: 1.5, stride: 1.5, lift: [0.2, 0.12], carry: 0.01, sway: 0.05, roll: 4.5, bend: 7.5 } },
-  clips: { ...CAT_CLIPS, ...CLIPS },
+  clips: { ...CAT_CLIPS, ...bigCat(), ...CLIPS },
   skeleton: (t) => catSkeleton(t, formOf(t)),
   flesh(k) {
     const F = formOf(k.traits);

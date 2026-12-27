@@ -1,4 +1,5 @@
 #include "../birds.h"
+#include "../clips/fight.h"
 #include "../fabled.h"
 #include "../paint.h"
 #include "../wear.h"
@@ -1063,7 +1064,7 @@ OwnClips clips() {
   base.take(FLIGHT()).take(SHOWS());
   OwnClips all;
   for (const auto& [n, c] : base) all[n] = c;
-  all.take(own());
+  all.take(fights({"Bite", "Lunge", "Leap", "Spit"})).take(own());
   return all;
 }
 /** What the long one does: it has no wings to show, and a body to show instead. */

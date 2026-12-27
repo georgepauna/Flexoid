@@ -3,6 +3,7 @@
 #include <numeric>
 #include "../../core/builder.h"
 #include "../../core/prims.h"
+#include "../clips/fight.h"
 #include "../clips/quadruped.h"
 #include "../gait.h"
 #include "../kit.h"
@@ -924,11 +925,11 @@ OwnClips tricks() {
 OwnClips clips() {
   OwnClips all;
   for (const auto& [name, clip] : QUADRUPED()) all.emplace_back(name, clip);
-  for (const OwnClips& own : {going(), tricks()}) for (const auto& [name, clip] : own) {
+  for (const OwnClips& own : {fights({"Jab", "Butt", "Charge"}), going(), tricks()}) for (const auto& [name, clip] : own) {
     if (auto* there = all.find(name)) *there = clip;
     else all.emplace_back(name, clip);
   }
-  for (auto& [name, clip] : all) if (name != "Stand") clip = clip->with({.fn = [fn = clip->fn](APose& p, double t, double u, const A& a) { fn(p, t, u, a); clear(p, a); }});
+  for (auto& [name, clip] : all) if (clip && name != "Stand") clip = clip->with({.fn = [fn = clip->fn](APose& p, double t, double u, const A& a) { fn(p, t, u, a); clear(p, a); }});
   return all;
 }
 
@@ -1360,7 +1361,7 @@ SpeciesDef rhino() {
     .parts = parts,
     .channels = {{"nail", {"leather", "nail"}}, {"hair", {"hair", "hair"}}},
     .fine = [](double, double y, double z, Kit& k) { return z > k.j("Head")[2] && y > 0 ? 1.7 : 1; },
-    .manner = {.neck = 0, .head = 0, .tail = 0, .tailRun = 62, .curl = 0, .wag = 8, .wagRate = 0.4, .graze = 26, .tempo = 0.9},
+    .manner = {.neck = 0, .head = 0, .tail = 0, .tailRun = 62, .curl = 0, .wag = 8, .wagRate = 0.4, .graze = 26, .bow = 0.6, .tempo = 0.9},
     .gaits = {
       {"walk", {.time = 1.3, .stride = 1.36, .down = 0.66, .beats = {{"HL", 0}, {"FL", 0.22}, {"HR", 0.5}, {"FR", 0.72}}, .lift = {0.11, 0.09}, .flex = {52, 18}, .curl = 44, .tip = 24, .bob = {.much = 0.014, .times = 2, .at = 0.1}, .sway = 0.036, .roll = 2.4, .bend = 5, .nod = {.much = 4.5, .times = 2, .at = 0.05}}},
       {"trot", {.time = 0.72, .stride = 1.95, .down = 0.44, .lift = {0.22, 0.18}, .flex = {72, 28}, .curl = 60, .tip = 30, .carry = -0.02, .bob = {.much = 0.03, .times = 2, .at = 0.46}, .sway = 0.014, .roll = 1.8, .bend = 2.5, .nod = {.much = 2, .times = 2, .at = 0.4}}},

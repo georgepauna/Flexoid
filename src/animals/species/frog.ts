@@ -975,7 +975,7 @@ function alive(c: AnimalClip): AnimalClip {
     if (p.shut > 0) for (const s of ['Left', 'Right']) p.scales.set(s + 'Dome', [1, 1 - 0.34 * p.shut, 1]);
   } };
 }
-const FROG: Record<string, AnimalClip | null> = { ...Object.fromEntries(Object.entries(OWN).map(([n, c]) => [n, alive(c)])), Trot: null, Canter: null };
+const FROG: Record<string, AnimalClip | null> = { ...Object.fromEntries(Object.entries(OWN).map(([n, c]) => [n, alive(c)])), Trot: null, Canter: null, KnockedDown: null, DieRunning: null, RunBadly: null };
 
 // ---- what it wears ------------------------------------------------------------------------------------------------------------------------------
 /** Where the clothes have their edges: how far a place is from the shoulder, from the hip, and behind the neck (over 0: cloth may be there). */

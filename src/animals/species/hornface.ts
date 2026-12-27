@@ -1,3 +1,4 @@
+import { fights } from '../clips/fight';
 import { Matrix4, Vector3 } from 'three';
 import { addGrid, sweep } from '../../core/builder';
 import { clamp, hash, lerp, smoothstep, TAU } from '../../core/math';
@@ -634,7 +635,7 @@ const GAIT: Record<string, Partial<Gait>> = {
   gallop: { time: 0.56, stride: 2.7, down: 0.36, lift: [0.24, 0.24], flex: [70, 30], curl: 55, tip: 36, carry: -0.045, bob: { much: 0.045, times: 1, at: 0.3 }, pitch: { much: 4.5, at: 0.1 }, arch: { much: 3, at: 0.1 }, sway: 0.01, roll: 1, bend: 3, nod: { much: 3, times: 1, at: 0.2 } },
   stalk: { time: 2.1, stride: 1.05, down: 0.75, lift: [0.13, 0.11], flex: [40, 10], carry: -0.1, sway: 0.05, roll: 2, bend: 5 },
 };
-const tidy = (p: APose): void => { if (p.muzzle) p.gape *= 0.62; chin(p, B(p)); }, ALL = after({ ...QUADRUPED, ...OWN }, tidy);
+const tidy = (p: APose): void => { if (p.muzzle) p.gape *= 0.62; chin(p, B(p)); }, ALL = after({ ...QUADRUPED, ...fights(['Jab', 'Butt', 'Charge']), ...OWN }, tidy);
 const HORNED_ONLY = { Charge: null, Gore: null, LockHorns: null, ShowFrill: null, PawGround: null }, HARD_ONLY = { FlushPlates: null, Hunker: null };
 
 // ---- what it wears ---------------------------------------------------------------------------------------------------------------------------------

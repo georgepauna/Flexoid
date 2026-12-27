@@ -1,5 +1,7 @@
 #include "cervids.h"
 
+#include "clips/fight.h"
+
 namespace fx::animals::cervids {
 
 using namespace quadruped_clips;
@@ -856,7 +858,7 @@ void bark(APose& p, double t, const Doubles& at, double wide) {
 double flight(const A& a, double T, double cap) { return min(cap, (9.81 * pow(T * (clamp(pow(a.leg / 0.5, 0.25), 0.55, 1.5) / orElse(a.manner.tempo, 1)), 2)) / 8 / a.leg); }
 
 const OwnClips& CERVID() {
-  static const OwnClips all{
+  static const OwnClips all = quadruped_clips::fights({"Jab", "Butt"}).take({
     {"SitDown", std::nullopt},
     {"Sit", std::nullopt},
     {"StandUp", std::nullopt},
@@ -1308,7 +1310,7 @@ const OwnClips& CERVID() {
       p.ears({.back = 13});
       p.blink(1);
     }, {})},
-  };
+  });
   return all;
 }
 

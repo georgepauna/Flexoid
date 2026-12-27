@@ -1,3 +1,4 @@
+import { FIGHTING, fights } from '../clips/fight';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { addGrid, sweep } from '../../core/builder';
 import { clamp, lerp, smoothstep } from '../../core/math';
@@ -175,7 +176,15 @@ function rest(p: APose, k: number): void {
   p.leg('H', { lay: d, ahead: 0.34 * d, out: 0.16 * d, splay: 24 * d });
   p.leg('F', { lay: d, ahead: 0.5 * d, out: 0.04 * d });
 }
+/** The plan's own for a fight, its tusks for horns: the trunk rolled up out of the way of what it does, or hanging where it is hurt, and never on the ground. */
+const FIGHT: Record<string, AnimalClip | null> = Object.fromEntries(Object.entries({ ...FIGHTING, ...fights(['Jab', 'Butt', 'Charge', 'Stamp'], 'tusk') }).map(([n, c]) => [n, c && { ...c, fn: (p: APose, t: number, u: number, a: ClipContext) => {
+  const calm = /Badly|Hurt|Guard|Step/.test(n);
+  c.fn(p, t, u, a);
+  if (!/Badly|Hurt|Flee/.test(n)) p.turns.delete('LeftEar'), p.turns.delete('RightEar'), ears(p, { out: calm ? 12 : 44, flap: 6, at: c.loop ? u * 2 : t });
+  if (n === 'KnockedDown' || n === 'DieRunning') trunk(p, a, { yaw: 16 }); else trunk(p, a, calm ? idle(u) : { to: [10, -30, -110, -190] });
+} }]));
 const CLIPS: Record<string, AnimalClip | null> = {
+  ...FIGHT,
   Trot: null, Canter: null, Jump: null,
   Idle: with_('Idle', (p, t, u, a) => {
     ears(p, { out: 4, flap: 15 * (0.55 + 0.45 * wave(u - 0.2)), at: u * 4 }).turn('LeftEar', 0, -3 * hold(t, 2, 2.4, 3, 3.6));

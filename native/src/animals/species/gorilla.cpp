@@ -1,5 +1,7 @@
 #include "../primates.h"
 
+#include "../clips/fight.h"
+
 namespace fx::animals {
 
 namespace {
@@ -257,7 +259,7 @@ SpeciesDef gorilla() {
     .fine = [](double, double y, double z, Kit& k) { return z > k.j("Head")[2] && y > k.j("Head")[1] - 0.09 ? 2.4 : 1; },
     .manner = {.neck = 0, .head = 0, .wag = 0, .graze = 40},
     .gaits = PRIMATE_GAITS(),
-    .clips = primateClips().take(apeClips()).take({{"Swim", std::nullopt}}),
+    .clips = primateClips().take(apeClips()).take(quadruped_clips::fights({"Bite", "Swipe", "Stamp"})).take({{"Swim", std::nullopt}, {"RunBadly", std::nullopt}}),
   };
 }
 

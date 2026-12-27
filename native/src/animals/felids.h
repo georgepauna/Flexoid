@@ -151,6 +151,8 @@ void openStride(APose& p, double u, double much);
 /** Every clip of a big cat: the plan's and its own, with the blades moving in all of them. */
 const OwnClips& CAT_CLIPS();
 AnimalClip withBlades(const AnimalClip& c);
+/** What the big ones do besides, to somebody. */
+OwnClips bigCat();
 
 // ---- what big cats wear -----------------------------------------------------------------------------------------------------------------------------
 /** The things of one are for all three. */

@@ -402,23 +402,30 @@ struct Laying {
 
   /** False where it found nothing to lie on. */
   bool lay(const Patch& p) {
+    const PatchPlace* own = nullptr;
+    if (ground.places) {
+      for (const PatchPlace& s : *ground.places) if (!own && s.where == p.where && s.side == p.side) own = &s;
+      if (!own) return false;
+    }
     const Site& site = siteOf(p.where);
     const bool right = p.side == 'R', ring = p.what == "bandage";
     const double way = right ? -1 : 1;
     Rng random = rng(p.seed * 7919 + double(&site - &siteOf("head")) * 131 + (right ? 17 : 0));
     const auto name = [&](Bone b) { return right ? mirrorBone(b) : b; };
     const auto joint = [&](Bone b) -> V3 { const int i = name(b) * 3; return {ground.joints[i], ground.joints[i + 1], ground.joints[i + 2]}; };
-    const V3 from = joint(site.bone), along_ = site.to != NO_BONE ? less(joint(site.to), from) : V3{0, -0.2 * K, 0}, down = unit(along_), &add = site.add;
-    const V3 mid = more({from[0] + (ring ? 0 : add[0] * way * K), from[1] + (add[1] + (ring && p.where == "head" ? 0.014 : 0)) * K, from[2] + add[2] * K}, along_, site.at + p.along);
+    const V3 from = own ? own->mid : joint(site.bone), along_ = own ? (ring && own->round ? *own->round : own->down) : site.to != NO_BONE ? less(joint(site.to), from) : V3{0, -0.2 * K, 0}, down = unit(along_), &add = site.add;
+    const double reach = own ? own->reach : site.reach * K;
+    const V3 mid = own ? more(from, along_, p.along) : more({from[0] + (ring ? 0 : add[0] * way * K), from[1] + (add[1] + (ring && p.where == "head" ? 0.014 : 0)) * K, from[2] + add[2] * K}, along_, site.at + p.along);
     std::array<bool, BONE_COUNT> allowed{};
-    for (const Bone b : site.on) allowed[name(b)] = true;
-    if (!ring) for (const Bone b : site.loose) allowed[name(b)] = true;
+    if (own) for (const int b : own->on) allowed[b] = true;
+    else for (const Bone b : site.on) allowed[name(b)] = true;
+    if (!own && !ring) for (const Bone b : site.loose) allowed[name(b)] = true;
     // (a skirt has corners that go with the thigh as well as those that hang: what goes round the leg goes round it under the whole of that)
     std::array<bool, 128> hangs{};
-    if (ring && includes(site.loose, LeftSkirt)) for (size_t i = 0; i < ground.meshes.size(); i++) if (const auto& ink = ground.meshes[i]->inkId)
+    if (!own && ring && includes(site.loose, LeftSkirt)) for (size_t i = 0; i < ground.meshes.size(); i++) if (const auto& ink = ground.meshes[i]->inkId)
       for (size_t v = 0; v < ink->size(); v++) for (const Bone b : site.loose) if (mostly[i][v] == b || mostly[i][v] == mirrorBone(b)) hangs[(*ink)[v] & 127] = true;
     // which way out: across the limb, turned about it
-    const V3 asked = unit({site.out[0] * way, site.out[1], site.out[2]}), flat = unit(more(asked, down, -dot(asked, down))), side = cross(down, flat);
+    const V3 asked = unit(own ? own->out : V3{site.out[0] * way, site.out[1], site.out[2]}), flat = unit(more(asked, down, -dot(asked, down))), side = cross(down, flat);
     const double a = p.round * DEG;
     const V3 out = unit(more({flat[0] * cos(a), flat[1] * cos(a), flat[2] * cos(a)}, side, sin(a) * (dot(side, {1, 0, 0}) < 0 ? -1 : 1)));
 
@@ -447,7 +454,7 @@ struct Laying {
       const double d = dot(n, out);
       if (d < 0.05) return;
       const double s = dot(n, less(a, mid)) / d;
-      if (s <= far || s > site.reach * K) return;
+      if (s <= far || s > reach) return;
       const V3 q = more(mid, out, s);
       if (dot(cross(less(b, a), less(q, a)), n) < 0 || dot(cross(less(c, b), less(q, b)), n) < 0 || dot(cross(less(a, c), less(q, c)), n) < 0) return;
       far = s, facing = n, cloth = !ground.bare[i][ground.meshes[i]->index[t]];
@@ -485,7 +492,7 @@ struct Laying {
       if (ring) {
         // (only what looks out from the limb; and one that lies over where the round begins is taken as it goes on past it)
         const V3 r = less(more(more(a, b, 1), c, 1), {mid[0] * 3, mid[1] * 3, mid[2] * 3}), o = unit(more(r, down, -dot(r, down)));
-        if (dot(n, o) < 0.1 || min(pa[2], pb[2], pc[2]) * K > site.reach * K) return;
+        if (dot(n, o) < 0.1 || min(pa[2], pb[2], pc[2]) * K > reach) return;
         for (V3* q : {&pb, &pc}) (*q)[0] += (*q)[0] - pa[0] > PI ? -TAU : (*q)[0] - pa[0] < -PI ? TAU : 0;
         for (const double turn : {-TAU, 0.0, TAU}) if (max(pa[0], pb[0], pc[0]) + turn > all.x0 && min(pa[0], pb[0], pc[0]) + turn < all.x1)
           under.push_back({i, t, n}), hides.all.push_back({V3{pa[0] + turn, pa[1], pa[2]}, V3{pb[0] + turn, pb[1], pb[2]}, V3{pc[0] + turn, pc[1], pc[2]}});

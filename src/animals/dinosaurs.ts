@@ -376,7 +376,7 @@ export function chin(p: APose, b: Head, over = p.lie > 0.5 ? 0.1 : 0.012): void 
   }
 }
 /** Every clip of a set with something done after it. */
-export const after = (set: Record<string, AnimalClip>, then: (p: APose) => void): Record<string, AnimalClip> => Object.fromEntries(Object.entries(set).map(([n, c]) => [n, { ...c, fn: (p, t, u, a) => { c.fn(p, t, u, a); then(p); } } as AnimalClip]));
+export const after = (set: Record<string, AnimalClip | null>, then: (p: APose) => void): Record<string, AnimalClip | null> => Object.fromEntries(Object.entries(set).map(([n, c]) => [n, c && { ...c, fn: (p, t, u, a) => { c.fn(p, t, u, a); then(p); } } as AnimalClip]));
 /** Eyes, teeth and tongue. */
 export function skullParts(k: Kit, b: Head, o: { round?: boolean; bar?: boolean; teeth?: number; lid?: number; low?: boolean } = {}): void {
   const { H, J, hs, skull: q } = b;

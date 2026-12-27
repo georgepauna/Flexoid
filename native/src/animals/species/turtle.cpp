@@ -823,7 +823,8 @@ void snaps(APose& p, double t, const A& a) {
 double hangs(const APose& p, const A& a) { return -0.62 * formOn(p).S.dome - (swims(a) ? 0.03 : 0.1); }
 
 OwnClips clips() {
-  OwnClips all = none({"Trot", "Canter", "Jump", "SitDown", "Sit", "StandUp"});
+  // (one with a house on its back does not spring at anybody, and nothing turns it over in half a second)
+  OwnClips all = none({"Trot", "Canter", "Jump", "SitDown", "Sit", "StandUp", "LungeReady", "LungeHold", "LungeStrike", "Stagger", "KnockedDown", "Held", "DieRunning"});
   all.take({
     {"Idle", clip("Stand about", "stand", 7, true, [](APose& p, double t, double u, const A& a) {
       stands(p, a, u * 2);
@@ -2082,7 +2083,7 @@ SpeciesDef turtle() {
     .channels = {{"eyeWhite", {"eye", "#d8c79a"}}, {"nostril", {"eye", "#15100d"}}, {"claw", {"leather", "claw"}}, {"beak", {"leather", "beak"}}, {"tongue", {"skin", "#c4716d"}}, {"spine", {"leather", "scale"}}},
     .fine = [](double, double, double z, Kit& k) { return z > k.j("Head")[2] - 0.02 ? 1.9 : 1.0; },
     // (nothing it does is quick but its bite and its fright)
-    .manner = {.tempo = 0.62},
+    .manner = {.bow = 0.4, .tempo = 0.62},
     .gaits = gaits(),
     .clips = made,
     .wear = wardrobe(),

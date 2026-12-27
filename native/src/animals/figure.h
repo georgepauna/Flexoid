@@ -3,6 +3,7 @@
 #include "../game/data.h"
 #include "../json.h"
 #include "Animal.h"
+#include "body.h"
 
 namespace fx::animals {
 
@@ -28,6 +29,13 @@ struct AnimalData {
   /** What it looks at something with: its neck from the body on, its head, its eyes, and where between them it looks from, seen from the joint of the head. */
   struct Look { List<int> neck; int head = 0; List<int> eyes; V3 from{}; };
   Look look;
+  /** What gives way in it where it is hit: its trunk ahead of the root and behind it, the root of its tail, its ears; and the bones its legs hang on it by, which stay as they are. */
+  struct Gives { List<int> front, back, tail, ears, legs; };
+  Gives gives;
+  /** The bones that are gone once it is hurt, and those besides once it is badly hurt (`SpeciesDef.breaks`). */
+  struct Breaks { List<int> hurt, badly; };
+  Breaks breaks;
+  AnimalBody body;
   List<AnimalKeptClip> clips;
 };
 
@@ -45,6 +53,10 @@ AnimalConfig animalConfigOf(const JsonValue& json);
 /** A mark of the clip that was passed, and where in it that lies. */
 struct AnimalMark { Str kind; Str clip; double at = 0; };
 struct AnimalFigurePlay : AnimalPlay { double at = 0; Opt<bool> loop; };
+
+/** How badly it is off: `whole`, `hurt` or `badly`; and what it plays for a clip that is asked for, the first of these that was kept (where none was, the clip itself). */
+enum class AnimalCondition { whole, hurt, badly };
+const Named<List<Str>>& conditions(AnimalCondition c);
 
 /**
  * An animal that moves, made of what was kept of one: bones and clips and nothing to draw. It takes no time worth speaking of,
@@ -75,7 +87,15 @@ class AnimalFigure {
 
   /** What it can play. */
   const AnimalKeptClip& clip(std::string_view name) const;
-  AnimationAction& play(const Str& name, const AnimalFigurePlay& o = {});
+  AnimationAction& play(const Str& asked, const AnimalFigurePlay& o = {});
+  AnimalCondition condition() const { return state; }
+  /** How badly it is off, from now on: what plays goes over into the clip for that, from the same moment of its round. */
+  void condition(AnimalCondition to);
+  /**
+   * It flinches from a blow, over whatever plays, which goes on: from so many degrees to its left (0: from the front, 180: from
+   * behind), and how hard, 1 as a rule and 1.5 at the most. Its feet stay where the clip has them.
+   */
+  void flinch(double from = 0, double much = 1);
   /** The clip that plays goes on at another speed from where it is; 0: it stands still. Whether one plays. */
   bool pace(double speed);
   /** How many seconds into its clip it is. */
@@ -94,13 +114,24 @@ class AnimalFigure {
   Quat turn, glance;
   Opt<Quat> kept;
   bool lost = false;
-  List<Quat> own;
+  List<std::pair<int, Quat>> own;
+  /** The clip that was asked for, and how: another may play for it (`condition`). */
+  Str asked;
+  AnimalFigurePlay how;
+  AnimalCondition state = AnimalCondition::whole;
+  /** The blows it still flinches from: where each came from, how hard, and how long ago. */
+  struct Struck { double from, much, t; };
+  List<Struck> struck;
 
   Vec3 from(int bone, Vec3 v) const;
   Quat turned(int bone) const;
   void lay(int bone, const Quat& by);
   void bare();
   void look(double dt);
+  /** What it plays for a clip as it is off now. */
+  Str as(const Str& name) const;
+  void jolt(double dt);
+  void give(const List<int>& bones, double up, double left, double over);
 };
 
 }  // namespace fx::animals

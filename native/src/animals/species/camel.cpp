@@ -1,5 +1,6 @@
 #include "../../core/builder.h"
 #include "../../core/prims.h"
+#include "../clips/fight.h"
 #include "../clips/quadruped.h"
 #include "../gait.h"
 #include "../kit.h"
@@ -374,6 +375,7 @@ OwnClips clips() {
   constexpr auto act = clipOf;
   OwnClips all = longClips(WAYS());
   const AnimalClip idle = *all.at("Idle");
+  all = fights({"Bite", "Lunge", "Spit"}).take(all);
   all.take({
     {"Sit", std::nullopt}, {"SitDown", std::nullopt}, {"StandUp", std::nullopt}, {"Sneak", std::nullopt},
     {"Idle", idle.with({.fn = [stand = idle.fn](APose& p, double t, double u, const A& a) { stand(p, t, u, a); chew(p, t * 1.2, hold(t, 3.4, 3.9, 6, 6.7), 13); }})},

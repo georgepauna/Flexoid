@@ -171,6 +171,7 @@ OwnClips clips() {
     })},
   };
   OwnClips all = CAT_CLIPS();
+  all.take(bigCat());
   for (const auto& [name, clip] : own) all[name] = withBlades(clip);
   return all;
 }

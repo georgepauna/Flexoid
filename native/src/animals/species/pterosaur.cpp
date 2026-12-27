@@ -822,6 +822,8 @@ void sprawl(APose& p, double k, double w = 1) {
 constexpr double FLAP = 0.95;
 OwnClips own() {
   return {
+      // (a thing of skin and hollow bones, with its wings for forelegs: it falls as `Die` has it)
+      {"KnockedDown", std::nullopt}, {"DieRunning", std::nullopt},
       {"Idle", clip("Stand", "stand", 6, true, [](APose& p, double t, double u, const ClipContext& a) {
          carried(p, a);
          p.breathe(u * 2);

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { Quaternion, Vector3 } from 'three';
+import { Line3, Quaternion, Vector3 } from 'three';
 import '../src/node';
 import { Animal } from '../src/animals';
 import { AnimalFigure, animalData, packAnimal, unpackAnimal } from '../src/animals/figure';
 import { animalLevels } from '../src/animals/game';
+import { animalPlaces, woundSize } from '../src/animals/places';
+import { bareOf, type Ground, layPatches, PATCH_SITES } from '../src/patch';
 
 describe('the game build of an animal', () => {
   // one with wool on four legs, and one with six legs, wings that are no grid, and less than half a metre high
@@ -74,5 +76,89 @@ describe('an animal that moves without its body', () => {
     expect(apart(one)).toBeLessThan(1e-9);
     one.stop();
     expect(eye.quaternion.angleTo(rest)).toBeLessThan(1e-6);
+  });
+});
+
+describe('an animal in a fight', () => {
+  const kept = ['Idle', 'Walk', 'LungeReady', 'LungeHold', 'LungeStrike', 'IdleHurt', 'WalkBadly'], wolf = new Animal({ species: 'wolf', detail: 0.4 }), data = unpackAnimal(packAnimal(animalData(wolf, kept)));
+  const at = new Vector3(), places = (a: AnimalFigure): Vector3[] => { a.object.updateMatrixWorld(true); return a.bones.map((b) => new Vector3().setFromMatrixPosition(b.matrixWorld)); };
+  const most = (a: Vector3[], b: Vector3[]) => Math.max(...a.map((p, i) => p.distanceTo(b[i])));
+  it('says of an attack when it lands, when it is over and how far it gets, and winds up as long as is wished', () => {
+    const c = data.clips.find((x) => x.name === 'LungeStrike')!, blow = c.blow!;
+    expect(blow).toMatchObject({ by: 'teeth', weight: 'heavy' });
+    expect(blow.at).toBeGreaterThan(0), expect(blow.free).toBeGreaterThan(blow.at), expect(blow.free).toBeLessThanOrEqual(c.duration), expect(blow.reach).toBeGreaterThan(data.body.length * 0.5);
+    expect(Object.values(c.marks)).toContain(blow.at);
+    for (const seconds of [0.5, 1.5, 2.5]) {
+      const one = new AnimalFigure(data);
+      one.play('LungeReady', { fade: 0 });
+      let was: Vector3[] | null = null, jump = 0, struck = -1;
+      for (let i = 0, held = 0; i < 400; i++) {
+        const before = one.current, marks = one.update(1 / 60), now = places(one);
+        if (was) jump = Math.max(jump, most(was, now));
+        was = now;
+        if (one.current === 'LungeHold' && (held += 1 / 60) >= seconds) one.play('LungeStrike', { fade: 0.08 });
+        if (before === 'LungeStrike' && marks.length) struck = Math.max(struck, one.time);
+      }
+      // (a paw of it goes at 12 m/s as it springs: no more than that in a frame)
+      expect(jump, `held ${seconds}`).toBeLessThan(0.25);
+      expect(struck).toBeGreaterThan(0);
+    }
+  });
+  it('flinches from every side over a walk that goes on, with its feet where they were, and nothing of it is left', () => {
+    const one = new AnimalFigure(data), other = new AnimalFigure(data), head = data.look.head, feet = data.names.flatMap((n, i) => (/Paw|Toe/.test(n) ? [i] : []));
+    one.play('Walk', { fade: 0 }), other.play('Walk', { fade: 0 });
+    for (const [from, away] of [[0, [0, 0, -1]], [90, [-1, 0, 0]], [180, [0, 1, 0]], [-90, [1, 0, 0]]] as const) {
+      one.flinch(from);
+      let far = 0, slid = 0;
+      for (let i = 0; i < 40; i++) {
+        one.update(1 / 60), other.update(1 / 60);
+        const a = places(one), b = places(other);
+        far = Math.max(far, at.copy(a[head]).sub(b[head]).dot(new Vector3(...away)));
+        for (const f of feet) slid = Math.max(slid, a[f].distanceTo(b[f]));
+      }
+      expect(far, `from ${from}`).toBeGreaterThan(0.02);
+      expect(slid, `from ${from}`).toBeLessThan(0.05);
+      expect(most(places(one), places(other))).toBeLessThan(1e-9);
+      expect(one.current).toBe('Walk');
+    }
+  });
+  it('loses what breaks off its kind when it is hurt, and more of it when it is badly hurt, with nothing made again', () => {
+    const big = animalData(new Animal({ species: 'gatebreaker', detail: 0.4 }), ['Idle', 'KickStrike', 'JabStrike', 'StampStrike']), one = new AnimalFigure(big), { hurt, badly } = big.breaks, there = (some: number[]) => some.map((b) => one.bones[b].scale.x);
+    expect(hurt.length).toBeGreaterThan(1), expect(badly.length).toBeGreaterThan(1);
+    one.play('Idle'), one.update(0.1);
+    for (const [how, a, b] of [['hurt', 0, 1], ['badly', 0, 0], ['hurt', 0, 1], ['whole', 1, 1]] as const) {
+      one.condition = how, one.update(0.1);
+      expect(new Set(there(hurt)), how).toEqual(new Set([a])), expect(new Set(there(badly)), how).toEqual(new Set([b]));
+    }
+    // it kicks at whoever is behind it, and what it says of how far that gets is seen on its body: beyond its hind legs, within its length
+    const kick = big.clips.find((c) => c.name === 'KickStrike')!.blow!, jab = big.clips.find((c) => c.name === 'JabStrike')!.blow!, hind = -big.at[big.names.indexOf('LeftToe') * 3 + 2];
+    expect(kick.to).toBe(180), expect(jab.to).toBeUndefined();
+    expect(kick.reach).toBeGreaterThan(hind * 1.5), expect(kick.reach).toBeLessThan(big.body.length);
+    expect(jab.reach).toBeGreaterThan(big.at[big.names.indexOf('Head') * 3 + 2] * 1.2), expect(jab.reach).toBeLessThan(big.body.length);
+  });
+  it('is hurt, and worse, and whole again, as it plays', () => {
+    const one = new AnimalFigure(data);
+    one.play('Walk');
+    for (let i = 0; i < 20; i++) one.update(1 / 60);
+    one.condition = 'badly';
+    expect(one.current).toBe('WalkBadly');
+    // (what was not kept of it is the next that was, or what was asked for)
+    one.play('Idle'), expect(one.current).toBe('IdleHurt');
+    one.play('LungeReady'), expect(one.current).toBe('LungeReady');
+    one.condition = 'whole', one.play('Walk'), expect(one.current).toBe('Walk');
+  });
+  it('has its skin in the shapes it can be hit in, and wounds that lie on it', () => {
+    for (const species of ['wolf', 'snake', 'chicken']) {
+      const animal = species === 'wolf' ? wolf : new Animal({ species, detail: 0.4 }), { body, height } = animalData(animal, ['Idle']), pos = animal.meshes[0].geometry.getAttribute('position'), lines = body.shapes.map((s) => new Line3(new Vector3(...s.from), new Vector3(...s.to)));
+      let inside = 0;
+      for (let i = 0; i < pos.count; i++) { at.fromBufferAttribute(pos, i); if (lines.some((l, k) => l.closestPointToPoint(at, true, new Vector3()).distanceTo(at) < body.shapes[k].r + 0.03 * height)) inside++; }
+      expect(inside / pos.count, species).toBeGreaterThan(0.85);
+      expect(body.width).toBeLessThan(body.length);
+    }
+    const { levels, animal } = animalLevels({ species: 'wolf' }, [2]), { body } = animalData(animal, ['Idle']), level = levels[0];
+    const ground: Ground = { K: woundSize(body.shapes), white: level.white, meshes: [level.opaque], bare: [bareOf(level.opaque, level.coat)], joints: [], places: animalPlaces(animal, body.shapes), lod: 2 };
+    const laid = layPatches(ground, PATCH_SITES.flatMap((where) => (['L', 'R'] as const).map((side) => ({ what: 'cut' as const, where, side, bleeds: true }))));
+    expect(laid.missed).toEqual([]);
+    expect(laid.meshes[0]!.index.length / 3).toBeGreaterThan(200);
   });
 });

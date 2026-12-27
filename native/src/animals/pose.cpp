@@ -94,6 +94,28 @@ APose& APose::shift(std::string_view id, const LegShift& o) {
   }
   return *this;
 }
+APose& APose::toward(const APose& o, double k) {
+  if (k <= 0) return *this;
+  const auto go = [k](double& a, double b) { a = lerp(a, b, k); };
+  go(x, o.x), go(y, o.y), go(z, o.z), go(up, o.up), go(left, o.left), go(roll, o.roll), go(lie, o.lie), go(sink, o.sink), go(draft, o.draft), go(gape, o.gape), go(shut, o.shut);
+  for (auto& [id, l] : legs) {
+    const LegPose& m = *o.legs.find(id);
+    go(l.out, m.out), go(l.up, m.up), go(l.ahead, m.ahead), go(l.flat, m.flat), go(l.tip, m.tip), go(l.curl, m.curl), go(l.flex, m.flex), go(l.lay, m.lay), go(l.splay, m.splay), go(l.toe, m.toe), go(l.free, m.free);
+    l.joints.resize(std::max(l.joints.size(), m.joints.size()), 0.0);
+    for (size_t i = 0; i < l.joints.size(); i++) go(l.joints[i], i < m.joints.size() ? m.joints[i] : 0.0);
+  }
+  for (auto& [b, q] : turns) { const Quat* t = o.turns.get(b); q.slerp(t ? *t : Quat(), k); }
+  for (const auto& [b, q] : o.turns) if (!turns.get(b)) { Quat own; turns.set(b, own.slerp(q, k)); }
+  const V3 one{1, 1, 1};
+  for (auto& [b, s] : scales) { const V3* t = o.scales.get(b); for (int i = 0; i < 3; i++) go(s[i], (t ? *t : one)[i]); }
+  for (const auto& [b, t] : o.scales) if (!scales.get(b)) { V3 s = one; for (int i = 0; i < 3; i++) go(s[i], t[i]); scales.set(b, s); }
+  if (muzzle || o.muzzle) {
+    const double a = muzzle ? muzzle.k : 0, b = o.muzzle ? o.muzzle.k : 0;
+    if (!muzzle) muzzle = o.muzzle;
+    muzzle.k = lerp(a, b, k);
+  }
+  return *this;
+}
 APose& APose::breathe(double at, double much) {
   const double s = sin(TAU * at) * much;
   y += 0.004 * s;

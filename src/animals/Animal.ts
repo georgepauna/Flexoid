@@ -14,7 +14,7 @@ import { Atlas, edge, layOut, Paint, paintCoat, rgb, RGB, Spot, strokes } from '
 import { AFrame, APose, Probes, Solver } from './pose';
 import type { Skel } from './skel';
 import { thinSkin } from './thin';
-import { AnimalClip, AnimalConfig, BreedDef, ChannelLook, ClipContext, getSpecies, getWear, Manner, SpeciesDef, Traits, WEAR_SLOTS, WearSlot } from './types';
+import { type AnimalBlow, AnimalClip, AnimalConfig, BreedDef, ChannelLook, ClipContext, getSpecies, getWear, Manner, SpeciesDef, Traits, WEAR_SLOTS, WearSlot } from './types';
 
 /** Colours of what is dug out of a body, where the species has none of that name. */
 const CUTS: Record<string, string> = { mouth: '#5e2529', nostril: '#1c1413', ear: '#6b4038', socket: '#2a1c18' };
@@ -26,9 +26,15 @@ export interface AnimalClipInfo {
   kind: string;
   loop: boolean;
   duration: number;
-  /** Metres a second over the ground, ahead; 0 on the spot. */
+  /** Metres a second over the ground, 0 on the spot; which way, degrees to its left of straight ahead (left out: ahead, or back under 0); and for how long from its beginning, where that is not all of it. */
   speed: number;
+  heading?: number;
+  travels?: number;
+  /** The clip it goes on in by itself, and the one whose pose it begins in where that is not standing. */
   into?: string;
+  from?: string;
+  /** What it does to somebody: its seconds as it plays, its reach in metres. */
+  blow?: AnimalBlow;
   marks: Record<string, number>;
 }
 interface Built {
@@ -56,7 +62,12 @@ export function clipTable(def: SpeciesDef, breed?: BreedDef): Record<string, Ani
   const plan = CLIP_PLANS[def.plan];
   if (!plan) throw new Error(`${def.id}: no clips for the plan ${def.plan} (import '../clips/${def.plan}' in its file)`);
   const all: Record<string, AnimalClip | null> = { ...plan, ...def.clips, ...breed?.clips };
-  return Object.fromEntries(Object.entries(all).filter((e): e is [string, AnimalClip] => !!e[1]));
+  const has = Object.entries(all).filter((e): e is [string, AnimalClip] => !!e[1]);
+  // (what is laid over a clip of its own goes round as that does)
+  return Object.fromEntries(has.map(([n, c]) => {
+    const own = c.like ? all[c.like] : null;
+    return [n, own ? { ...c, length: own.length, tempo: own.tempo, strides: typeof own.length === 'string' ? (own.strides ?? 1) * (c.strides ?? 1) : undefined } : c];
+  }));
 }
 
 export interface AnimalPlay {
@@ -372,13 +383,22 @@ export class Animal {
       const d = this.clipDef(name), leg = this.leg, m = this.manner, g = typeof d.length === 'string' ? this.gaits[d.length] : null;
       if (typeof d.length === 'string' && !g) throw new Error(`${name}: no gait ${d.length}`);
       const own = typeof d.length === 'number' ? d.length : 1, duration = g ? gaitTime(g, leg) * (d.strides ?? 1) : d.tempo === false ? own : (own * clamp(Math.pow(leg / 0.5, 0.25), 0.55, 1.5)) / (m.tempo ?? 1);
-      this.infos.set(name, (i = { name, label: d.label, kind: d.kind, loop: d.loop, duration, speed: g ? gaitSpeed(g, leg) * (d.speed ?? (/^Turn/.test(name) ? 0 : 1)) : (d.speed ?? 0) * leg, into: d.into, marks: Object.fromEntries(Object.entries(d.marks ?? {}).map(([k, t]) => [k, (t / own) * duration])) }));
+      const k = duration / own, share = typeof d.speed === 'number' ? d.speed : undefined;
+      this.infos.set(name, (i = {
+        name, label: d.label, kind: d.kind, loop: d.loop, duration, speed: g ? gaitSpeed(g, leg) * (share ?? (/^Turn/.test(name) ? 0 : 1)) : typeof d.speed === 'string' ? this.info(d.speed).speed : ((share ?? 0) * leg) / (d.travels ? k : 1), into: d.into,
+        marks: Object.fromEntries(Object.entries(d.marks ?? {}).map(([m, t]) => [m, (t / own) * duration])),
+        ...(d.heading ? { heading: d.heading } : {}), ...(d.travels ? { travels: d.travels * k } : {}), ...(d.from ? { from: d.from } : {}),
+        ...(d.blow ? { blow: { ...d.blow, at: d.blow.at * k, free: d.blow.free * k, reach: d.blow.reach * leg } } : {}),
+      }));
     }
     return i;
   }
   private context(d: AnimalClip): ClipContext {
     const { solver, traits } = this.built;
-    return { leg: this.leg, L: solver.L, manner: this.manner, gaits: this.gaits, length: typeof d.length === 'number' ? d.length : 1, body: traits.body, options: traits.options };
+    return { leg: this.leg, L: solver.L, manner: this.manner, gaits: this.gaits, length: typeof d.length === 'number' ? d.length : 1, body: traits.body, options: traits.options,
+      own: (name, p, u) => { const c = this.clipDef(name), v = ((u % 1) + 1) % 1, b = this.context(c); (c.raw ?? c.fn)(p, v * b.length, typeof c.length === 'string' && c.strides ? (v * c.strides) % 1 : v, b); },
+      lasts: (name) => this.info(name).duration,
+    };
   }
   /** One moment of a clip (`u` 0 to 1), solved: for checks and for tools. */
   frame(name: string, u: number): AFrame {

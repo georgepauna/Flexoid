@@ -1,4 +1,4 @@
-# animals: made by scripts/dev/fingerprints.ts of src 3384927ae007, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
+# animals: made by scripts/dev/fingerprints.ts of src bddf40311562, Node 24.15.0, V8 13.6.233.17-node.48, win32 x64
 dog shepherd position:1f564a2df2b1 normal:f1f30e8fa0de index:92dfa60b0d32 skinIndex:779b3d3b1525 skinWeight:204b34b511df meshes:e9bff4f90464 coat:04d1cbe75955
 cat tabby position:f3d7baabbf1e normal:70e8eb2c7e88 index:0ab6110d48e9 skinIndex:ec8aa23ced54 skinWeight:ae1d29bfb9fa meshes:c73374989428 coat:7f6f02ff370f
 rabbit wild position:5d8cd68529ca normal:bc9871ef8644 index:f53002a40df7 skinIndex:db0554711f52 skinWeight:673072540f75 meshes:aaf83ecfef7c coat:09482ea24d5b
@@ -82,3 +82,5 @@ pterosaur longcrest position:0a9013c671fc normal:a5377b7c9d09 index:b5bb4a4bb70e
 plesiosaur swanneck position:e84016640c18 normal:e91fa0520175 index:5993b8cf1331 skinIndex:f44ca8958fa2 skinWeight:9552c6de3fcb meshes:a500524dd592 coat:ec51e7ba3866
 eel spotted position:6c98bc2a1356 normal:476d8a098184 index:fada599e48e8 skinIndex:b9cb29973994 skinWeight:9c63e0576a33 meshes:62f587a8530b coat:34b46953531b
 shrimp cleaner position:20a2888e9b9c normal:114fecd8ada4 index:7ed1e427385d skinIndex:2e72a7d5bb37 skinWeight:136a0937ba08 meshes:7dddef1bbc12 coat:9fee4a6dc13b
+palejaw grown position:fece4765b14c normal:35c4541c499b index:fcd4b8c396e8 skinIndex:7b810e8a296f skinWeight:d51524e6b3c5 meshes:2a51bab28316 coat:830606042073
+gatebreaker grown position:1a6c1ca44d86 normal:e1aad7ae6c3e index:62a3b23a1e63 skinIndex:9fc93a040574 skinWeight:d99985f975c8 meshes:4759b9f79b63 coat:100d7c9a0ce6

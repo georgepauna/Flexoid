@@ -15,9 +15,15 @@ struct AnimalClipInfo {
   Str kind;
   bool loop = false;
   double duration = 0;
-  /** Metres a second over the ground, ahead; 0 on the spot. */
+  /** Metres a second over the ground, 0 on the spot; which way, degrees to its left of straight ahead (0: ahead, or back under 0); and for how long from its beginning, where that is not all of it (0). */
   double speed = 0;
+  double heading = 0;
+  double travels = 0;
+  /** The clip it goes on in by itself, and the one whose pose it begins in where that is not standing. */
   Str into;
+  Str from;
+  /** What it does to somebody: its seconds as it plays, its reach in metres. */
+  Opt<AnimalBlow> blow;
   Named<double> marks;
 };
 struct AnimalPlay {
@@ -29,7 +35,7 @@ struct AnimalPlay {
 };
 
 /** Every clip a kind of animal has, or a breed of it: its plan's, with its own over them. */
-Named<const AnimalClip*> clipTable(const SpeciesDef& def, const BreedDef* breed = nullptr);
+Named<std::shared_ptr<const AnimalClip>> clipTable(const SpeciesDef& def, const BreedDef* breed = nullptr);
 
 /** An animal is not cut into flat triangles yet: among faceted people it is softly painted, which has the least gloss and no lines. */
 Style coatStyle(const StyleOption& s);
@@ -145,7 +151,7 @@ class Animal {
     Manner manner;
     Rec<Gait> gaits;
     /** Every clip it has: its plan's, with its own over them. Worked out once it is asked for. */
-    Named<const AnimalClip*> table;
+    Named<std::shared_ptr<const AnimalClip>> table;
     /** What it has on: its breed's things, and over them what was asked for. */
     Rec<WearPick> wear() const { Rec<WearPick> all = breed->wear; return all.take(config.wear), all; }
     Built(const AnimalConfig& config, Read r, double detail);
@@ -164,7 +170,7 @@ class Animal {
   void build(const AnimalConfig& config);
   void paint();
   Paint painter() const;
-  const Named<const AnimalClip*>& table() const;
+  const Named<std::shared_ptr<const AnimalClip>>& table() const;
   const AnimalClip& clipDef(std::string_view name) const;
   ClipContext context(const AnimalClip& d) const;
   void stretched(int bone, double big);

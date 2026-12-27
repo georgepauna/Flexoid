@@ -311,7 +311,22 @@ for (;;) {
 
   It plays what was kept and nothing else, because a clip is baked on the very body it is for: name the clips in `Making::clips`, or leave that empty and have all of them (one to three megabytes). `Animal::clips()` says how long each takes on this animal, how fast it goes, which marks it has and what it goes on `into` by itself. Its bones are its own (`Animal::bones()`), and the four numbers a bone that `View::wear` takes are in their order. A herd is one `makeAnimal`, and an `Animal` and a `stand` for each.
 
-`native/test/door.ts` and `door.cpp` put four people and their figures through the same things on both sides, and nine animals after them (`npm run native -- door`; `door animals` those alone, `door animals all` one of every kind).
+- **Fighting animals.** Those on four legs have their attacks in three parts (`docs/ANIMALS.md`, "A fight"), so that a wind-up lasts as long as the game's rules have it:
+
+  ```cpp
+  one->play("LungeReady");                          // goes on into LungeHold by itself, which goes round
+  …                                                 // when the time has come:
+  one->play("LungeStrike", {.fade = 0.08});         // ClipOf::blow: when it lands, when it is over, how far and how wide
+  one->flinch(90);                                  // struck from its left: over whatever plays, and that goes on
+  one->condition("badly");                          // from now on it limps and holds itself low; "hurt", "whole"
+  people.patch(there, *flexoid::wounds("badly"));   // and it is seen to: open and dry, or bleeding
+  ```
+
+  A pack: `{"species": "palejaw", "breed": "grown"}`, or `"yearling"`, `"lead"`, `"young"`; and `"pattern": "cold"` for one without blood in it. One that is fought by many: `{"species": "gatebreaker"}`, `"old"`, `"cow"`, `"calf"`; `condition` breaks its horns and the slabs of its back off, and `ClipOf::blow.to` says of `KickStrike` that it goes behind it.
+
+  `Animal::body()` says how high, long and wide it is, the speed of each gait with the tightest circle it goes round at that, how far over `Pose::hips` a bar hangs clear of it, and what can be hit: capsules by name (`head`, `neck`, `body`, `legs`, `tail`, `wing`), each with its bone, whose matrix in `Pose::bones` puts it to where it is. The place `aim` in every pose is the point to lock on to. The clips it plays where it is hurt are kept as all others are: `IdleHurt`, `IdleBadly`, `WalkBadly`, `RunBadly`.
+
+`native/test/door.ts` and `door.cpp` put four people and their figures through the same things on both sides, and ten animals after them (`npm run native -- door`; `door animals` those alone, `door animals all` one of every kind).
 
 ## Not decided
 

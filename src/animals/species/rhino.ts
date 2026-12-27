@@ -1,3 +1,4 @@
+import { fights } from '../clips/fight';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { addGrid, sweep } from '../../core/builder';
 import type { Skin } from '../../core/bones';
@@ -146,6 +147,7 @@ function clear(p: APose, a: ClipContext): void {
   }
 }
 const CLIPS: Record<string, AnimalClip | null> = {
+  ...fights(['Jab', 'Butt', 'Charge']),
   Idle: with_('Idle', (p, t, u) => { radar(p, u * 2); p.tail({ left: 16 * hold(t, 3.8, 4, 4.1, 4.4) - 14 * hold(t, 4.1, 4.4, 4.5, 4.9) }); }),
   LookAround: with_('LookAround', (p, _t, u) => { radar(p, u * 3, 0.7); }),
   Alert: clip('Head up and listen', 'stand', 4, true, (p, t, u, a) => {
@@ -700,7 +702,7 @@ registerSpecies({
   gaits: GOING,
   clips: Object.fromEntries(Object.entries({ ...QUADRUPED, ...CLIPS }).map(([n, c]) => [n, c && n !== 'Stand' ? { ...c, fn: (p: APose, t: number, u: number, a: ClipContext) => { c.fn(p, t, u, a); clear(p, a); } } : c])),
   wear: WEAR,
-  manner: { neck: 0, head: 0, tail: 0, tailRun: 62, curl: 0, wag: 8, wagRate: 0.4, graze: 26, tempo: 0.9 },
+  manner: { neck: 0, head: 0, tail: 0, tailRun: 62, curl: 0, wag: 8, wagRate: 0.4, graze: 26, bow: 0.6, tempo: 0.9 },
 
   skeleton(t) {
     return quadruped(jointsOf(t));

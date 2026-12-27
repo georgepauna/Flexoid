@@ -381,6 +381,8 @@ const windOf = (p: APose): { walk: Winding; run: Winding } => (p.skel as Reptile
 
 /** What every sprawling animal does in its own way, over the clips of the four-legged ones. */
 export const SPRAWL: Record<string, AnimalClip | null> = {
+  // (its chest is on the ground already: dead out of a run it is `Die`)
+  DieRunning: null,
   Idle: clip('Stand', 'stand', 7, true, (p, t, u, a) => {
     ease(p, a);
     const s = wave(u);
@@ -718,5 +720,5 @@ export const clipsOf = (own: Record<string, AnimalClip | null>, after?: After, b
 type After = (p: APose, t: number, u: number, a: ClipContext) => void;
 /** The same for a few of them: a breed's own. `before` is done before the ground has had its say. */
 export function dressed(all: Record<string, AnimalClip | null>, after?: After, before?: After): Record<string, AnimalClip | null> {
-  return Object.fromEntries(Object.entries(all).map(([n, c]) => [n, c ? { ...c, fn: (p: APose, t: number, u: number, a: ClipContext) => (c.fn(p, t, u, a), before?.(p, t, u, a), c.kind !== 'water' && n !== 'Stand' && ground(p, a), after?.(p, t, u, a)) } : c]));
+  return Object.fromEntries(Object.entries(all).map(([n, c]) => [n, c ? { ...c, raw: c.raw ?? c.fn, fn: (p: APose, t: number, u: number, a: ClipContext) => (c.fn(p, t, u, a), before?.(p, t, u, a), c.kind !== 'water' && n !== 'Stand' && ground(p, a), after?.(p, t, u, a)) } : c]));
 }

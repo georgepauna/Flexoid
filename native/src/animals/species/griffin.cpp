@@ -1,4 +1,5 @@
 #include "../birds.h"
+#include "../clips/fight.h"
 #include "../fabled.h"
 #include "../paint.h"
 #include "../wear.h"
@@ -834,6 +835,7 @@ AnimalClip grazed(const Str& n, const AnimalClip& c) {
 const OwnClips& clips() {
   static const OwnClips done = [] {
     Clips base = QUADRUPED();
+    for (const auto& [n, c] : fights({"Bite", "Lunge", "Leap"})) base[n] = *c;
     base.take(WINGED()).take(FLIGHT()).take(SHOWS());
     OwnClips all;
     for (const auto& [n, c] : base) all[n] = shut(grazed(n, c));
@@ -1391,7 +1393,7 @@ SpeciesDef griffin() {
       {"whisker", {.kind = "plastic", .color = "#f4efe6", .ink = false}},
     },
     .fine = [](double, double y, double z, Kit& k) { return z > k.j("Head")[2] - 0.03 && y > k.j("Head")[1] - 0.06 ? 1.8 : 1; },
-    .manner = {.tail = 0, .wag = 7, .wagRate = 0.35, .graze = 46},
+    .manner = {.tail = 0, .wag = 7, .wagRate = 0.35, .graze = 46, .bow = 0.6},
     .gaits = {{"walk", {.curl = 28, .tip = 12}}, {"trot", {.curl = 34, .tip = 13}}, {"canter", {.curl = 34, .tip = 14}}, {"gallop", {.curl = 38, .tip = 16}}, {"stalk", {.curl = 22, .tip = 8}}},
     .clips = clips(),
     .wear = gear(),

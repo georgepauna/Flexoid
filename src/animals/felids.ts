@@ -1,3 +1,4 @@
+import { fights } from './clips/fight';
 import { Matrix4, Vector3 } from 'three';
 import { clamp, hash, lerp, smoothstep } from '../core/math';
 import type { Skin } from '../core/bones';
@@ -936,6 +937,8 @@ function lounge(p: APose, a: ClipContext, k: number, s: number): void {
 }
 /** Every clip of a big cat: the plan's and its own, with the blades moving in all of them. */
 export const CAT_CLIPS: Record<string, AnimalClip> = Object.fromEntries(Object.entries({ ...QUADRUPED, ...OWN }).map(([n, c]) => [n, n === 'Stand' ? c : withBlades(c)]));
+/** What the big ones do besides, to somebody. */
+export const bigCat = (): Record<string, AnimalClip> => Object.fromEntries(Object.entries(fights(['Bite', 'Lunge', 'Leap'])).map(([n, c]) => [n, withBlades(c!)]));
 export function withBlades(c: AnimalClip): AnimalClip {
   return { ...c, fn: (p, t, u, a) => {
     c.fn(p, t, u, a);

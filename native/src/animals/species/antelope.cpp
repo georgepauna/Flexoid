@@ -8,6 +8,7 @@ namespace {
 
 using namespace quadruped_clips;
 using namespace cervids;
+using cervids::M;
 
 /** An impala's bones as it stands, 1.2 m to a unit: 0.77 at the withers. What a leg stands on is the fetlock. */
 const Joints& JOINTS() {

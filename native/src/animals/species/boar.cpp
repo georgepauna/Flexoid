@@ -1,4 +1,5 @@
 #include "../../core/prims.h"
+#include "../clips/fight.h"
 #include "../swine.h"
 #include "../wear.h"
 
@@ -757,7 +758,7 @@ SpeciesDef boar() {
       {"charge", GAITS()["gallop"].with({.time = 0.33, .stride = 3.7, .lift = {0.3, 0.26}, .flex = {48, 32}, .carry = -0.1, .pitch = {.much = 9, .at = 0.14}, .arch = {.much = 17, .at = 0.93}, .nod = {.much = 5, .times = 1, .at = 0.66}})},
       {"flag", GAITS()["trot"].with({.time = 0.54, .stride = 2.05, .lift = {0.26, 0.22}, .flex = {52, 22}, .carry = -0.07, .bob = {.much = 0.055, .times = 2, .at = 0.46}, .nod = {.much = 2, .times = 2, .at = 0.4}})},
     },
-    .clips = clips(),
+    .clips = clips().take(fights({"Jab", "Butt", "Charge"}, "tusk")),
     .wear = wardrobe(),
   };
 }

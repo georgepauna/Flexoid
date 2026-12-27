@@ -5,6 +5,57 @@
 
 namespace fx::animals {
 
+namespace {
+/** Round its mark a blow is looked at in these moments, seconds: what swings is furthest out a little before it or after. */
+constexpr double ROUND[] = {-0.04, 0, 0.04, 0.08};
+/**
+ * How far each blow gets, seen on this body: what a clip says of it in leg lengths does not know how far the head is from the
+ * shoulders, and that is a hand's breadth in a sheep and seven metres in a longneck. What goes all round keeps what it says:
+ * that is how far the ground shakes, or how wide it lands.
+ */
+void measure(Animal& animal, AnimalData& d) {
+  AnimalFigure one(std::shared_ptr<const AnimalData>(std::shared_ptr<void>(), &d));
+  Named<List<Doubles>> at;
+  // (of each bone that lands, and of its fellow on the other side, the skin that goes with it and with what hangs on it)
+  const auto skin = [&](const Str& bone) {
+    const int n = int(d.names.size());
+    std::vector<char> on(n, 0);
+    Str other = bone;
+    if (const size_t i = other.find("Left"); i != Str::npos) other.replace(i, 4, "Right");
+    for (int i = 0; i < n; i++) on[i] = d.names[i] == bone || d.names[i] == other || (d.parents[i] >= 0 && on[d.parents[i]]);
+    List<Doubles> out(n);
+    for (const Animal::Piece& p : animal.pieces()) {
+      const auto& g = *p.mesh->geometry;
+      for (size_t i = 0; i * 3 < g.position.size(); i++) {
+        const int b = g.skinIndex[i * 4];
+        if (g.skinWeight[i * 4] > 0.6 && on[b]) for (int k = 0; k < 3; k++) out[b].push_back(g.position[i * 3 + k] - d.at[b * 3 + k]);
+      }
+    }
+    return out;
+  };
+  for (AnimalKeptClip& c : d.clips) {
+    if (!c.blow || !(c.blow->reach > 0) || c.blow->arc >= 360) continue;
+    const AnimalBlow blow = *c.blow;
+    if (!at.has(blow.bone)) at[blow.bone] = skin(blow.bone);
+    const double to = blow.to.value_or(0) * DEG, s = sin(to), k = cos(to);
+    double far = 0;
+    for (const double t : ROUND) {
+      AnimalFigurePlay how;
+      how.fade = 0, how.goOn = false, how.at = min(max(0, blow.at + t), c.duration);
+      one.play(c.name, how);
+      one.update(0);
+      one.object->updateMatrixWorld(true);
+      const List<Doubles>& all = at[blow.bone];
+      for (size_t b = 0; b < all.size(); b++) for (size_t i = 0; i < all[b].size(); i += 3) {
+        const Vec3 v = Vec3(all[b][i], all[b][i + 1], all[b][i + 2]).applyMatrix4(one.bones[b]->matrixWorld);
+        far = max(far, v.x * s + v.z * k);
+      }
+    }
+    if (far > 0) c.blow->reach = far;
+  }
+}
+}  // namespace
+
 AnimalData animalData(Animal& animal, const List<Str>& clips, const AnimalConfig* config) {
   const auto in = animal.inside();
   const Skel& skel = in.skel;
@@ -41,6 +92,18 @@ AnimalData animalData(Animal& animal, const List<Str>& clips, const AnimalConfig
     from.multiplyScalar(1.0 / double(d.look.eyes.size())).sub(skel.at[d.look.head]).multiplyScalar(K);
   } else if (const Anchor* nose = in.kit.anchors.find("nose")) from.copy(nose->at).sub(skel.at[d.look.head]).multiplyScalar(K);
   d.look.from = from.toArray();
+  const auto put = [&](List<int>& to, const Str& name) { if (const int i = numbered(name); i >= 0) to.push_back(i); };
+  for (const Str& n : roles.front) put(d.gives.front, n);
+  for (const Str& n : roles.back) put(d.gives.back, n);
+  for (size_t i = 0; i < roles.tail.size() && i < 3; i++) put(d.gives.tail, roles.tail[i]);
+  if (!roles.ears.empty()) for (const char* side : {"Left", "Right"}) put(d.gives.ears, side + roles.ears[0]);
+  for (const LegDef& l : skel.legs) put(d.gives.legs, l.blade.empty() ? l.bones[0] : l.blade);
+  for (const Str& n : animal.species().breaks.hurt) put(d.breaks.hurt, n);
+  for (const Str& n : animal.species().breaks.badly) put(d.breaks.badly, n);
+  d.body = animalBody(animal, d.height);
+  const AnimalAim aim = aimOf(d.body.shapes, skel.at, K);
+  d.places.push_back({"aim", aim.bone, aim.at});
+  measure(animal, d);
   return d;
 }
 
@@ -113,8 +176,16 @@ double arc(const Quat& head, const Vec3& way, Quat& out) {
   out.setFromUnitVectors(Vec3(0, 0, 1).applyQuaternion(head), way);
   return 2 * acos(min(1.0, abs(out.w)));
 }
+/** Seconds: a flinch is there, begins to leave, and is over. */
+constexpr double FLINCH[] = {0.07, 0.12, 0.5};
 
 }  // namespace
+
+const Named<List<Str>>& conditions(AnimalCondition c) {
+  static const Named<List<Str>> whole, hurt{{"Stand", {"IdleHurt"}}, {"Idle", {"IdleHurt"}}},
+      badly{{"Stand", {"IdleBadly", "IdleHurt"}}, {"Idle", {"IdleBadly", "IdleHurt"}}, {"Walk", {"WalkBadly"}}, {"Trot", {"WalkBadly"}}, {"Canter", {"RunBadly", "WalkBadly"}}, {"Run", {"RunBadly", "WalkBadly"}}};
+  return c == AnimalCondition::hurt ? hurt : c == AnimalCondition::badly ? badly : whole;
+}
 
 AnimalFigure::AnimalFigure(std::shared_ptr<const AnimalData> kept) : data(std::move(kept)) {
   const Doubles& at = data->at;
@@ -151,8 +222,27 @@ const AnimalKeptClip& AnimalFigure::clip(std::string_view name) const {
   throw Refused("the " + data->config.species + " was not kept with a clip \"" + Str(name) + "\" (it has " + join(mapped(data->clips, [](const AnimalKeptClip& c) { return c.name; }), ", ") + ")");
 }
 
-AnimationAction& AnimalFigure::play(const Str& name, const AnimalFigurePlay& o) {
+/** What it plays for a clip as it is off now. */
+Str AnimalFigure::as(const Str& name) const {
+  if (const List<Str>* others = conditions(state).find(name)) for (const Str& n : *others) for (const AnimalKeptClip& c : data->clips) if (c.name == n) return n;
+  return name;
+}
+void AnimalFigure::condition(AnimalCondition to) {
+  state = to;
+  // (nothing is built again: what hangs on a bone of no size is not there)
+  const auto size = [&](const List<int>& some, double k) { for (const int b : some) bones[b]->scale.set(k, k, k); };
+  size(data->breaks.hurt, to == AnimalCondition::whole ? 1 : 0), size(data->breaks.badly, to == AnimalCondition::badly ? 0 : 1);
+  if (!action || current.empty() || as(asked) == current) return;
+  const double at = action->time / clip(current).duration;
+  AnimalFigurePlay o = how;
+  o.fade = 0.35, o.speed = action->timeScale, o.at = at * clip(as(asked)).duration;
+  play(Str(asked), o);
+}
+void AnimalFigure::flinch(double from, double much) { struck.push_back({from * DEG, clamp(much, 0, 1.5), 0}); }
+AnimationAction& AnimalFigure::play(const Str& wanted, const AnimalFigurePlay& o) {
+  const Str name = as(wanted);
   const AnimalKeptClip& c = clip(name);
+  asked = wanted, how = o;
   const auto next = mixer.clipAction(game::clipOf(c.data)), was = action;
   goOn = o.goOn;
   over = false;
@@ -184,6 +274,7 @@ void AnimalFigure::stop() {
   current.clear();
   over = false;
   watched.reset(), kept.reset();
+  asked.clear(), struck.clear();
   turn.identity();
   glance.identity();
 }
@@ -206,6 +297,7 @@ List<AnimalMark> AnimalFigure::update(double dt) {
     }
   }
   look(dt);
+  jolt(dt);
   return passed;
 }
 
@@ -223,18 +315,51 @@ Quat AnimalFigure::turned(int bone) const {
 /** A bone turned by `by`, which is said in the figure's own space. */
 void AnimalFigure::lay(int bone, const Quat& by) {
   Quat up = turned(data->parents[bone]), q = bones[bone]->quaternion;
-  own.push_back(q);
+  own.push_back({bone, q});
   q.premultiply(up).premultiply(by).premultiply(up.invert());
   bones[bone]->quaternion = q;
 }
 /** The bones that were turned as the clip has them again: it does not write one that stays as it is. */
 void AnimalFigure::bare() {
-  const auto& [neck, head, eyes, at] = data->look;
-  List<int> all = neck;
-  all.push_back(head);
-  all.insert(all.end(), eyes.begin(), eyes.end());
-  for (size_t i = 0; i < own.size(); i++) bones[all[i]]->quaternion = own[i];
+  for (size_t i = own.size(); i--;) bones[own[i].first]->quaternion = own[i].second;
   own.clear();
+}
+/** What is left of the blows: the trunk gives way under them, and the head and the neck more; the ears go back, the tail in. */
+void AnimalFigure::jolt(double dt) {
+  if (struck.empty()) return;
+  double ahead = 0, left = 0, all = 0;
+  for (Struck& s : struck) {
+    s.t += dt;
+    const double k = s.much * smoothstep(0, FLINCH[0], s.t) * (1 - smoothstep(FLINCH[1], FLINCH[2], s.t));
+    ahead += k * cos(s.from), left += k * sin(s.from), all += k;
+  }
+  std::erase_if(struck, [](const Struck& s) { return !(s.t < FLINCH[2]); });
+  if (all <= 0) return;
+  if (all > 1.5) ahead *= 1.5 / all, left *= 1.5 / all, all = 1.5;
+  const auto& [front, back, tail, ears, legs] = data->gives;
+  const double fore = max(0.0, ahead), hind = max(0.0, -ahead);
+  const List<Quat> stood = mapped(legs, [&](int b) { return turned(b); });
+  give(front, 5 * fore + 2 * hind, -7 * left, 5 * left);
+  give(back, 9 * hind, 6 * left, 0);
+  for (size_t i = 0; i < legs.size(); i++) {
+    own.push_back({legs[i], bones[legs[i]]->quaternion});
+    bones[legs[i]]->quaternion = turned(data->parents[legs[i]]).invert().multiply(stood[i]);
+  }
+  // (from the front the neck is drawn back and the chin in; from behind the rump goes under and the muzzle flies up; from a side the head goes away from it)
+  List<int> up = data->look.neck;
+  up.push_back(data->look.head);
+  give(up, 22 * hind, -24 * left, 10 * left);
+  give(data->look.neck, 30 * fore, 0, 0);
+  give({data->look.head}, -34 * fore, 0, 0);
+  for (const int b : ears) give({b}, 24 * all, 0, 0);
+  give(tail, 24 * all, 0, 0);
+}
+/** A chain of bones turned over its length: so many degrees up (what points ahead), to the left, and over onto its right side. */
+void AnimalFigure::give(const List<int>& chain, double up, double left, double over) {
+  if (chain.empty()) return;
+  const Quat by = Quat().setFromAxisAngle({0, 1, 0}, left * DEG).multiply(Quat().setFromAxisAngle({1, 0, 0}, -up * DEG)).multiply(Quat().setFromAxisAngle({0, 0, 1}, over * DEG));
+  const Quat each = Quat().slerp(by, 1.0 / double(chain.size()));
+  for (const int b : chain) if (data->parents[b] >= 0) lay(b, each);
 }
 /** Neck, head and eyes to what is watched, over whatever plays: each bone of the neck takes its share, and the eyes are there first. */
 void AnimalFigure::look(double dt) {

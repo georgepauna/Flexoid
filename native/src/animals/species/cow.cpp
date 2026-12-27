@@ -1,4 +1,5 @@
 #include "../../core/prims.h"
+#include "../clips/fight.h"
 #include "../clips/quadruped.h"
 #include "../gait.h"
 #include "../kit.h"
@@ -1021,7 +1022,7 @@ OwnClips fighting() {
   };
 }
 OwnClips clips() {
-  OwnClips all;
+  OwnClips all = fights({"Jab", "Butt", "Charge"});
   for (const OwnClips& some : {goingAndResting(), eatingAndFeeling(), ofItsOwn(), fighting()}) all.insert(all.end(), some.begin(), some.end());
   return all;
 }

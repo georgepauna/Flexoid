@@ -566,7 +566,8 @@ function nibble(p: APose, a: A, k: number, ahead = 0, over = 0.012, pitch = 38):
 const looks = (p: APose, o: { up?: number; left?: number; tilt?: number }, k = 1): void => gaze(p, o, k);
 
 const CLIPS: Record<string, AnimalClip | null> = {
-  ...none('Trot', 'Canter', 'Jump', 'SitDown', 'Sit', 'StandUp'),
+  // (one with a house on its back does not spring at anybody, and nothing turns it over in half a second)
+  ...none('Trot', 'Canter', 'Jump', 'SitDown', 'Sit', 'StandUp', 'LungeReady', 'LungeHold', 'LungeStrike', 'Stagger', 'KnockedDown', 'Held', 'DieRunning'),
   Idle: clip('Stand about', 'stand', 7, true, (p, t, u, a) => {
     stands(p, a, u * 2);
     const l = keys(t, [[0, 0], [1.4, 16], [2.9, 13], [4.1, -18], [5.6, -14], [7, 0]]), sink = 0.12 * hold(t, 2.9, 3.4, 3.8, 4.3);
@@ -1561,7 +1562,7 @@ registerSpecies({
   lidShut: 80,
   fur: null,
   // (nothing it does is quick but its bite and its fright)
-  manner: { tempo: 0.62 },
+  manner: { tempo: 0.62, bow: 0.4 },
   gaits: GAITS,
   clips: MADE,
   wear: WEAR,

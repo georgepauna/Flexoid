@@ -1,4 +1,5 @@
 // What is wrong with an animal, in numbers. `animal-check.ts` prints it for whoever makes one, `tests/animals*.test.ts` want it empty.
+import { DEG } from '../../src/core/math';
 import { Quaternion, SkinnedMesh, Vector3 } from 'three';
 import { Animal } from '../../src/animals/Animal';
 import { exportAnimal } from '../../src/animals/export';
@@ -65,12 +66,12 @@ export async function look(id: string, o: Look, say: (bad: boolean, s: string) =
     // clips
     const names = (o.clips ?? a.clipNames).filter((c) => a.clipNames.includes(c)), step = Math.max(1, Math.floor(skin.pos.length / 3 / (o.points ?? 500))), most = o.moments ?? 60, q = new Vector3(), d = new Vector3();
     for (const c of names) {
-      const i = a.info(c), N = Math.min(most, Math.max(24, Math.round(i.duration * 20))), feet: Record<string, Vector3[]> = {}, short: Record<string, number> = {}, f0 = a.frame(c, 0), tag = n ? `${breed} ${c}` : c;
+      const i = a.info(c), N = Math.min(most, Math.max(24, Math.round(i.duration * 20))), feet: Record<string, Vector3[]> = {}, short: Record<string, number> = {}, when: Record<string, number> = {}, f0 = a.frame(c, 0), tag = n ? `${breed} ${c}` : c;
       if (i.into && !a.clipNames.includes(i.into)) say(true, `${tag}: goes on into ${i.into}, which it does not have`);
       let under = Infinity, where = 0, what = '', jump = 0, jumpAt = '', last: Quaternion[] | null = null, lastRoot: Vector3 | null = null;
       for (let k = 0; k <= N; k++) {
         const u = k / N, f = a.frame(c, i.loop && k === N ? 0.99999 : u);
-        for (const l of skel.legs) (feet[l.id] ??= []).push(solver.bone(l.toe).p.clone()), (short[l.id] = Math.max(short[l.id] ?? 0, f.short[l.id]));
+        for (const l of skel.legs) { (feet[l.id] ??= []).push(solver.bone(l.toe).p.clone()); if (f.short[l.id] > (short[l.id] ?? -1)) (short[l.id] = f.short[l.id]), (when[l.id] = u); }
         if (!isFinite(f.root.x + f.root.y + f.root.z) || f.q.some((r) => !isFinite(r.x + r.y + r.z + r.w))) { say(true, `${tag}: a turn that is no number at ${u.toFixed(2)}`); break; }
         if (!wet && (i.kind !== 'water' || k % 4 === 0)) for (let v = 0; v < skin.pos.length / 3; v += step) {
           q.set(0, 0, 0);
@@ -85,7 +86,7 @@ export async function look(id: string, o: Look, say: (bad: boolean, s: string) =
         if (i.loop && k === N) { const off = Math.max(...f.q.map((r, b) => (2 * Math.acos(Math.min(1, Math.abs(r.dot(f0.q[b])))) * 180) / Math.PI)); if (off > 1.5 || f.root.distanceTo(f0.root) > 0.01) say(true, `${tag}: the loop does not close: ${off.toFixed(1)}° and ${f.root.distanceTo(f0.root).toFixed(3)} apart`); }
       }
       const far = Object.entries(short).filter(([, v]) => v > 0.05);
-      if (far.length) say(far.some(([, v]) => v > 0.15), `${tag}: the leg does not reach where the foot is asked: ${far.map(([k, v]) => `${k} ${v.toFixed(2)}`).join(' ')} leg lengths short`);
+      if (far.length) say(far.some(([, v]) => v > 0.15), `${tag}: the leg does not reach where the foot is asked: ${far.map(([k, v]) => `${k} ${v.toFixed(2)} at ${when[k].toFixed(2)}`).join(', ')} leg lengths short`);
       // (in the water y = 0 is its surface, but for those that live on the bed)
       if (i.kind === 'water' && !skel.bed) { if (!wet && i.loop && under > -0.03 * Math.max(0.3, L)) say(true, `${tag}: is over the water, ${under.toFixed(3)} units (y = 0 is the surface: APose.draft)`); }
       else if (under < -0.05 * Math.max(0.3, L)) say(under < -0.12 * Math.max(0.3, L), `${tag}: ${(-under).toFixed(3)} units under the ground at ${where.toFixed(2)} (${what})`);
@@ -94,9 +95,9 @@ export async function look(id: string, o: Look, say: (bad: boolean, s: string) =
       if (jump > 2200 * quick) say(jump > 4200 * quick, `${tag}: ${jumpAt} turns ${Math.round(jump)}° a second`);
       // a foot that is on the ground goes back as fast as the body goes ahead
       if (i.kind === 'move' && Math.abs(i.speed) > 0) for (const l of skel.legs) {
-        const p = feet[l.id], dt = i.duration / N, want = -i.speed / a.scale, floor = skel.at[skel.index[l.toe]].y + 0.004 * L;
+        const p = feet[l.id], dt = i.duration / N, want = -i.speed / a.scale, side = Math.sin((i.heading ?? 0) * DEG) * want, on = Math.cos((i.heading ?? 0) * DEG) * want, floor = skel.at[skel.index[l.toe]].y + 0.004 * L;
         let worst = 0;
-        for (let k = 1; k < p.length; k++) if (p[k].y < floor && p[k - 1].y < floor) worst = Math.max(worst, Math.abs((p[k].z - p[k - 1].z) / dt - want) / Math.abs(want));
+        for (let k = 1; k < p.length; k++) if (p[k].y < floor && p[k - 1].y < floor) worst = Math.max(worst, Math.hypot((p[k].z - p[k - 1].z) / dt - on, i.heading ? (p[k].x - p[k - 1].x) / dt - side : 0) / Math.abs(want));
         if (worst > 0.5) { say(false, `${tag}: ${l.id} slides (${Math.round(worst * 100)}% off the ground's speed)`); break; }
       }
     }

@@ -1,3 +1,4 @@
+import { fights } from '../clips/fight';
 import { Matrix4, Vector3 } from 'three';
 import type { Skin } from '../../core/bones';
 import { sweep } from '../../core/builder';
@@ -313,6 +314,7 @@ function afloat(p: APose, a: ClipContext, u: number, out = 0, n = 2, much = 1): 
 }
 const lying = (p: APose, a: ClipContext, u: number): void => { p.up += 4 + 0.8 * wave(u * 2); p.roll += 1.6 * wave(u); p.neck({ up: 5 }).level(0.95); };
 const CLIPS: Record<string, AnimalClip | null> = {
+  ...fights(['Bite', 'Lunge', 'Charge']),
   Idle: also('Idle', (p, t, u, a) => {
     // (its ears go round like propellers and stop)
     if (!nosed(a)) p.ears({ back: 24 * hold(t, 1.7, 1.75, 2.35, 2.5) * wave(t * 7), turn: 20 * hold(t, 1.7, 1.75, 2.35, 2.5) * wave(t * 7 + 0.25) });

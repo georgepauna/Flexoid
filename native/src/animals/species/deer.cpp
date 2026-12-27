@@ -9,6 +9,7 @@ namespace {
 
 using namespace quadruped_clips;
 using namespace cervids;
+using cervids::M;
 
 /** A red deer's bones as it stands, 1.6 m to a unit: 0.76 at the withers. What a leg stands on is the fetlock: the pastern and the hoof are one piece under it. */
 const Joints& JOINTS() {

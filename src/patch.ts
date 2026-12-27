@@ -192,6 +192,20 @@ function bandageCells(p: Patch, lod: number, random: () => number): Cell[] {
   return cells;
 }
 
+/** Where on another body than a person's a patch may be, each side by itself; metres, in the figure as it was made. */
+export interface PatchPlace {
+  where: PatchSite;
+  side: 'L' | 'R';
+  /** Inside, behind the middle of it; which way the blood runs there, as long as `along` counts; and which way it looks out. */
+  mid: V;
+  down: V;
+  out: V;
+  /** What a bandage goes round, where that is not `down`. */
+  round?: V;
+  /** The bones whose surface it may lie on, by their numbers; and how far from the middle that may be. */
+  on: number[];
+  reach: number;
+}
 /** What a patch is laid on: one level of a figure as it was made, with what a build says of itself. */
 export interface Ground extends Pick<GameData, 'K' | 'faceted' | 'white' | 'tone'> {
   /** The figure, and its face where that moves. */
@@ -200,6 +214,8 @@ export interface Ground extends Pick<GameData, 'K' | 'faceted' | 'white' | 'tone
   bare: Uint8Array[];
   /** Where each bone turns, three numbers a bone, in metres. */
   joints: ArrayLike<number>;
+  /** Of an animal: its own places, in place of a person's joints. */
+  places?: PatchPlace[];
   lod: number;
 }
 
@@ -277,17 +293,20 @@ export function layPatches(ground: Ground, patches: Patch[]): Patched {
   let linen = 0;
   for (const m of ground.meshes) if (m.inkId) for (const x of m.inkId) linen = Math.max(linen, (x & 127) + 1);
   patches.forEach((p, number) => {
+    const own = ground.places?.find((s) => s.where === p.where && s.side === (p.side ?? 'L'));
+    if (ground.places && !own) return void missed.push(number);
     const site = SITES[p.where], right = p.side === 'R', way = right ? -1 : 1, random = rng((p.seed ?? 1) * 7919 + PATCH_SITES.indexOf(p.where) * 131 + (right ? 17 : 0));
     const name = (b: BoneName) => BONE_INDEX[right ? mirrorBone(b) : b], joint = (b: BoneName): V => { const i = name(b) * 3; return [joints[i], joints[i + 1], joints[i + 2]]; };
-    const ring = p.what === 'bandage', from = joint(site.bone), to = site.to ? joint(site.to) : null, long = to ? less(to, from) : ([0, -0.2 * K, 0] as V), down = unit(long);
-    const add = site.add ?? [0, 0, 0], mid = more([from[0] + (ring ? 0 : add[0] * way * K), from[1] + (add[1] + (ring && p.where === 'head' ? 0.014 : 0)) * K, from[2] + add[2] * K], long, site.at + (p.along ?? 0));
+    const ring = p.what === 'bandage', from: V = own ? own.mid : joint(site.bone), to = !own && site.to ? joint(site.to) : null, long: V = own ? ((ring && own.round) || own.down) : to ? less(to, from) : [0, -0.2 * K, 0], down = unit(long), reach = own ? own.reach : site.reach * K;
+    const add = site.add ?? [0, 0, 0], mid = own ? more(from, long, p.along ?? 0) : more([from[0] + (ring ? 0 : add[0] * way * K), from[1] + (add[1] + (ring && p.where === 'head' ? 0.014 : 0)) * K, from[2] + add[2] * K], long, site.at + (p.along ?? 0));
     const allowed = new Uint8Array(BONE_COUNT);
-    for (const b of [...site.on, ...(ring ? [] : (site.loose ?? []))]) allowed[name(b)] = 1;
+    if (own) for (const b of own.on) allowed[b] = 1;
+    else for (const b of [...site.on, ...(ring ? [] : (site.loose ?? []))]) allowed[name(b)] = 1;
     // (a skirt has corners that go with the thigh as well as those that hang: what goes round the leg goes round it under the whole of that)
     const hangs = new Set<number>();
-    if (ring && site.loose === SKIRTS) ground.meshes.forEach((m, i) => m.inkId?.forEach((x, v) => { if (SKIRTS.some((b) => mostly[i][v] === BONE_INDEX[b] || mostly[i][v] === BONE_INDEX[mirrorBone(b)])) hangs.add(x & 127); }));
+    if (!own && ring && site.loose === SKIRTS) ground.meshes.forEach((m, i) => m.inkId?.forEach((x, v) => { if (SKIRTS.some((b) => mostly[i][v] === BONE_INDEX[b] || mostly[i][v] === BONE_INDEX[mirrorBone(b)])) hangs.add(x & 127); }));
     // which way out: across the limb, turned about it
-    const asked = unit([site.out[0] * way, site.out[1], site.out[2]]), flat = unit(more(asked, down, -dot(asked, down))), side = cross(down, flat), a = (p.round ?? 0) * DEG;
+    const asked = unit(own ? own.out : [site.out[0] * way, site.out[1], site.out[2]]), flat = unit(more(asked, down, -dot(asked, down))), side = cross(down, flat), a = (p.round ?? 0) * DEG;
     const out = unit(more([flat[0] * Math.cos(a), flat[1] * Math.cos(a), flat[2] * Math.cos(a)], side, Math.sin(a) * (dot(side, [1, 0, 0]) < 0 ? -1 : 1)));
 
     const corner = (m: GameArrays, v: number): V => [m.position[v * 3], m.position[v * 3 + 1], m.position[v * 3 + 2]];
@@ -309,7 +328,7 @@ export function layPatches(ground: Ground, patches: Patch[]): Patched {
       const d = dot(n, out);
       if (d < 0.05) return;
       const s = dot(n, less(a, mid)) / d;
-      if (s <= far || s > site.reach * K) return;
+      if (s <= far || s > reach) return;
       const q = more(mid, out, s);
       if (dot(cross(less(b, a), less(q, a)), n) < 0 || dot(cross(less(c, b), less(q, b)), n) < 0 || dot(cross(less(a, c), less(q, c)), n) < 0) return;
       (far = s), (facing = n), (cloth = !ground.bare[i][m.index[t]]);
@@ -338,7 +357,7 @@ export function layPatches(ground: Ground, patches: Patch[]): Patched {
       if (ring) {
         // (only what looks out from the limb; and one that lies over where the round begins is taken as it goes on past it)
         const r = less(more(more(a, b, 1), c, 1), [mid[0] * 3, mid[1] * 3, mid[2] * 3]), o = unit(more(r, down, -dot(r, down)));
-        if (dot(n, o) < 0.1 || Math.min(pa[2], pb[2], pc[2]) * K > site.reach * K) return;
+        if (dot(n, o) < 0.1 || Math.min(pa[2], pb[2], pc[2]) * K > reach) return;
         for (const q of [pb, pc]) q[0] += q[0] - pa[0] > Math.PI ? -TAU : q[0] - pa[0] < -Math.PI ? TAU : 0;
         for (const turn of [-TAU, 0, TAU]) if (Math.max(pa[0], pb[0], pc[0]) + turn > x0 && Math.min(pa[0], pb[0], pc[0]) + turn < x1) under.push({ m, i, t, at: [pa, pb, pc].map((q): V => [q[0] + turn, q[1], q[2]]), n });
         return;

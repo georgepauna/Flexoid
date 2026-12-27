@@ -1510,7 +1510,7 @@ SpeciesDef lizard() {
     .parts = parts,
     .channels = {{"tongue", {"skin", "tongue"}}, {"claw", {"leather", "#3b352c"}}},
     .fine = [](double, double, double z, Kit& k) { return z > k.j("Head")[2] + 0.005 ? 2.0 : 1.0; },
-    .manner = {.tail = 0, .graze = 26},
+    .manner = {.tail = 0, .graze = 26, .bow = 0.34},
     .gaits = GAITS_OWN(),
     .clips = clipsOf(own(), after, before),
     .wear = wardrobe(),

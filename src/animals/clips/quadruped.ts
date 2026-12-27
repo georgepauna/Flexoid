@@ -2,19 +2,16 @@ import { clamp, lerp, smoothstep } from '../../core/math';
 import { stride } from '../gait';
 import { APose, blinks, hold, keys, ramp, ring, waterline, wave } from '../pose';
 import type { AnimalClip, ClipContext, ClipKind } from '../types';
+import { FIGHTING } from './fight';
 import { registerPlan } from './index';
+import { carried, down, frame, lie, M } from './stance';
+export { carried, down, frame, lie } from './stance';
 
 /**
  * What every animal on four legs can do. A species has all of these from the start, in its own proportions and its own
  * manner (`Manner`), and puts its own in place of those it does another way.
  */
-const M = (a: ClipContext) => ({ neck: 0, head: 0, tail: 0, tailRun: 10, curl: 0, wag: 6, wagRate: 0.6, graze: 55, ...a.manner });
 
-/** As it stands about: the neck and the tail where this animal has them. */
-export function carried(p: APose, a: ClipContext, run = 0): void {
-  const m = M(a);
-  p.neck({ up: m.neck }).head({ up: m.head }).tail({ up: lerp(m.tail, m.tailRun, run), curl: m.curl });
-}
 /** The weight shifted to a side (-1 to 1, its left over 0): the trunk goes over, the feet stay. */
 export function lean(p: APose, side: number): void {
   p.x += 0.035 * side;
@@ -30,16 +27,6 @@ export function graze(p: APose, a: ClipContext, k: number, over = 0.03): void {
   // (one foot before the other, as they stand to graze)
   p.shift('FL', { ahead: 0.12 * k });
   p.shift('FR', { ahead: -0.08 * k });
-}
-/** How it is made, in its own units: the shoulder and the hips above the ground, the length between them, and `leggy`: 1 for a shepherd, a third of that for a dachshund. */
-const frames = new WeakMap<object, { fore: number; hips: number; back: number; leggy: number }>();
-export function frame(p: APose): { fore: number; hips: number; back: number; leggy: number } {
-  let f = frames.get(p.skel);
-  if (!f) {
-    const at = (b: string) => p.skel.at[p.skel.index[b]], [s, h] = [at('LeftUpperArm'), at('LeftThigh')], back = s.z - h.z;
-    frames.set(p.skel, (f = { fore: s.y, hips: h.y, back, leggy: Math.min(1, s.y / back / 0.88) }));
-  }
-  return f;
 }
 /** Put after a pose that sits (`sit`, `k` of the way): on short legs a long back rises only as far as the forelegs hold it, and the rump is let down until it is on the ground. Gives back how far the back rises, in degrees. */
 export function low(p: APose, k: number): number {
@@ -61,23 +48,6 @@ export function sit(p: APose, k: number, a: ClipContext): void {
   p.tail({ up: -8 * k });
   if (a.manner.low) low(p, k);
 }
-/** Lying on its belly, `k` of the way: the hind legs folded under it, the forelegs out ahead. */
-export function lie(p: APose, k: number): void {
-  const d = smoothstep(0, 1, k);
-  p.lie = d;
-  p.sink = 0.015 * d;
-  p.leg('H', { lay: d, ahead: 0.36 * d, out: 0.2 * d, splay: 30 * d });
-  p.leg('F', { lay: d, ahead: 0.52 * d, out: 0.03 * d });
-}
-/** Lying on its side as if thrown there, `k` of the way over (to its right). */
-export function down(p: APose, k: number): void {
-  p.roll += 86 * k;
-  p.lie = smoothstep(0.35, 1, k);
-  p.sink = 0.02;
-  const f = smoothstep(0.1, 0.8, k);
-  for (const [id, js] of [['FL', [12, 10, -14, -20]], ['FR', [26, 6, -20, -20]], ['HL', [-10, -14, 16, -16]], ['HR', [6, -22, 24, -16]]] as const) if (p.legs[id]) p.leg(id, { free: f, joints: [...js] });
-}
-
 const clip = (label: string, kind: ClipKind, length: number | string, loop: boolean, fn: AnimalClip['fn'], more: Partial<AnimalClip> = {}): AnimalClip => ({ label, kind, length, loop, fn, ...more });
 
 export const QUADRUPED: Record<string, AnimalClip> = {
@@ -421,6 +391,7 @@ export const QUADRUPED: Record<string, AnimalClip> = {
     p.ears({ back: 16 });
     p.blink(1);
   }),
+  ...FIGHTING,
 };
 
 function turn(p: APose, u: number, a: ClipContext, way: 1 | -1): void {

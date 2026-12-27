@@ -1,3 +1,4 @@
+import { fights } from '../clips/fight';
 import { turned } from '../kit';
 import '../clips/quadruped';
 import { Matrix4, Vector3 } from 'three';
@@ -429,6 +430,7 @@ const pointed = { line: [h(0.05, 0.068, 0.026), e(0.01, 0.03, -0.008), e(0.018, 
   },
   clips: {
     ...canidClips(TAIL),
+    ...fights(['Bite', 'Lunge', 'Leap']),
     // a gruff bark from the chest, and one after it
     Call: own('Bark gruffly', 'voice', 1.5, false, (p, t, _u, a) => {
       carried(p, a);

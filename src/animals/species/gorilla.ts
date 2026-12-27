@@ -1,3 +1,4 @@
+import { fights } from '../clips/fight';
 import type { Kit } from '../kit';
 import { cloud, edge, noise } from '../paint';
 import { APE_CLIPS, arm, digits, dressed, Face, foot, hand, leg, places, primateEar, PRIMATE_CLIPS, PRIMATE_GAITS, primateHead, primateSkeleton, primateTeeth, proportioned, remember } from '../primates';
@@ -190,7 +191,7 @@ registerSpecies({
     dressed(k, { h, face: o, ear: h(0.07 + 0.007 * e, 0.056, 0.0), F, r, w: 0.0465 * hh }, true);
     remember(k, { knuckles: true, finger: F, face: o });
   },
-  clips: { ...PRIMATE_CLIPS, ...APE_CLIPS, Swim: null },
+  clips: { ...PRIMATE_CLIPS, ...APE_CLIPS, ...fights(['Bite', 'Swipe', 'Stamp']), Swim: null, RunBadly: null },
   gaits: PRIMATE_GAITS,
   manner: { neck: 0, head: 0, wag: 0, graze: 40 },
   channels: { gum: { kind: 'skin', color: '#b3565c' }, claw: { kind: 'plastic', color: '#221c1f' } },

@@ -419,17 +419,27 @@ void Animal::paint() {
 }
 
 // ---- clips -----------------------------------------------------------------------------------------------------------------------------------
-Named<const AnimalClip*> clipTable(const SpeciesDef& def, const BreedDef* breed) {
+Named<std::shared_ptr<const AnimalClip>> clipTable(const SpeciesDef& def, const BreedDef* breed) {
   Named<const AnimalClip*> all;
   const Clips* plan = CLIP_PLANS().find(def.plan);
   if (!plan) throw Refused(def.id + ": no clips for the plan " + def.plan + " (bring_animals_clips_" + def.plan + "() in its file)");
   for (const auto& [k, clip] : *plan) all[k] = &clip;
   for (const OwnClips* own : {&def.clips, breed ? &breed->clips : nullptr}) if (own) for (const auto& [k, clip] : *own) all[k] = clip ? &*clip : nullptr;
   std::erase_if(all, [](const auto& e) { return !e.second; });
-  return all;
+  Named<std::shared_ptr<const AnimalClip>> has;
+  for (const auto& [k, clip] : all) {
+    const AnimalClip* const* own = clip->like.empty() ? nullptr : all.find(clip->like);
+    if (!own) { has.emplace_back(k, std::shared_ptr<const AnimalClip>(std::shared_ptr<void>(), clip)); continue; }
+    // (what is laid over a clip of its own goes round as that does)
+    AnimalClip as = *clip;
+    const auto times = [](int n) { return n ? n : 1; };
+    as.length = (*own)->length, as.tempo = (*own)->tempo, as.strides = as.length.isGait() ? times((*own)->strides) * times(clip->strides) : 0;
+    has.emplace_back(k, std::make_shared<const AnimalClip>(std::move(as)));
+  }
+  return has;
 }
-const Named<const AnimalClip*>& Animal::table() const {
-  Named<const AnimalClip*>& all = built->table;
+const Named<std::shared_ptr<const AnimalClip>>& Animal::table() const {
+  Named<std::shared_ptr<const AnimalClip>>& all = built->table;
   if (all.empty()) all = clipTable(*built->def, built->breed);
   return all;
 }
@@ -452,13 +462,23 @@ const AnimalClipInfo& Animal::info(std::string_view name) const {
   AnimalClipInfo i;
   i.name = key, i.label = d.label, i.kind = d.kind, i.loop = d.loop, i.into = d.into;
   i.duration = g ? gaitTime(*g, leg) * (d.strides ? d.strides : 1) : !d.tempo ? own : (own * clamp(pow(leg / 0.5, 0.25), 0.55, 1.5)) / orElse(built->manner.tempo, 1.0);
-  i.speed = g ? gaitSpeed(*g, leg) * orElse(d.speed, startsWith(name, "Turn") ? 0.0 : 1.0) : orElse(d.speed, 0.0) * leg;
+  const double k = i.duration / own, travels = orElse(d.travels, 0.0);
+  i.speed = g ? gaitSpeed(*g, leg) * orElse(d.speed, startsWith(name, "Turn") ? 0.0 : 1.0) : !d.speedOf.empty() ? info(d.speedOf).speed : (orElse(d.speed, 0.0) * leg) / (travels ? k : 1);
+  i.heading = orElse(d.heading, 0.0), i.travels = travels * k, i.from = d.from;
+  if (d.blow) i.blow = d.blow, i.blow->at *= k, i.blow->free *= k, i.blow->reach *= leg;
   for (const auto& [k, t] : d.marks) i.marks.emplace_back(k, (t / own) * i.duration);
   return infos.emplace(key, std::move(i)).first->second;
 }
 
 ClipContext Animal::context(const AnimalClip& d) const {
-  return {.leg = leg(), .L = built->solver->L, .manner = built->manner, .gaits = built->gaits, .length = d.length.isGait() ? 1 : d.length.seconds, .body = built->traits.body, .options = built->traits.options};
+  return {.leg = leg(), .L = built->solver->L, .manner = built->manner, .gaits = built->gaits, .length = d.length.isGait() ? 1 : d.length.seconds, .body = built->traits.body, .options = built->traits.options,
+    .own = [this](std::string_view name, APose& p, double u) {
+      const AnimalClip& c = clipDef(name);
+      const double v = mod(mod(u, 1) + 1, 1);
+      const ClipContext b = context(c);
+      (c.raw ? c.raw : c.fn)(p, v * b.length, c.length.isGait() && c.strides ? mod(v * c.strides, 1) : v, b);
+    },
+    .lasts = [this](std::string_view name) { return info(name).duration; }};
 }
 
 AFrame Animal::frame(std::string_view name, double u) const {

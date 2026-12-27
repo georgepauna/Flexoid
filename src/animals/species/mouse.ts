@@ -444,7 +444,7 @@ registerSpecies({
     pup: { label: 'Mouse pup', about: 'Two weeks old and just out of the nest: a head, and hardly anything to carry it.', size: 0.78, body: { head: 1.3, ears: 0.62, eyes: 1.12, legs: 0.92, trunk: 0.76, muzzle: 0.3, blunt: 0.3, tail: 0.72, bulk: 0.98, cheeks: 1.15, feet: 0.9, fur: 0.2, teeth: 0 }, colors: { coat: '#a8927c', light: '#efe3d3', skin: '#eab0a4', tail: '#e0a79a' }, manner: { tempo: 1.02 } },
   },
   lidShut: 100,
-  manner: { neck: 0, head: 0, tail: 0, tailRun: 0, wag: 4, wagRate: 0.5, graze: 40, bend: 60, tempo: 1.2 },
+  manner: { neck: 0, head: 0, tail: 0, tailRun: 0, wag: 4, wagRate: 0.5, graze: 40, bend: 60, bow: 0.8, tempo: 1.2 },
   jawOpen: 7,
   gaits: RODENT_GAITS,
   clips: rodentClips(CLIPS),

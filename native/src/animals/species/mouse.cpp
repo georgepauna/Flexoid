@@ -684,7 +684,7 @@ SpeciesDef mouse() {
     .parts = parts,
     .channels = RODENT_CHANNELS(),
     .fine = [](double, double y, double z, Kit& k) { return z > k.j("Head")[2] - 0.02 && y > k.j("Head")[1] - 0.07 ? 2.2 : 1; },
-    .manner = {.neck = 0, .head = 0, .tail = 0, .tailRun = 0, .wag = 4, .wagRate = 0.5, .graze = 40, .bend = 60, .tempo = 1.2},
+    .manner = {.neck = 0, .head = 0, .tail = 0, .tailRun = 0, .wag = 4, .wagRate = 0.5, .graze = 40, .bow = 0.8, .bend = 60, .tempo = 1.2},
     .gaits = RODENT_GAITS(),
     .clips = clips(),
     .wear = wardrobe(),

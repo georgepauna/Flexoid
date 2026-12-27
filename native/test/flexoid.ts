@@ -32,11 +32,12 @@ import { clipTable, coatStyle } from '../../src/animals/Animal';
 import '../../src/animals';
 import { AnimalFigure, animalData, packAnimal, unpackAnimal } from '../../src/animals/figure';
 import { animalLevels } from '../../src/animals/game';
+import { animalPlaces, woundSize } from '../../src/animals/places';
 import { type AnimalConfig, listSpecies } from '../../src/animals/types';
 import { reachOf } from '../../src/reach';
 import { resolveStyle, STYLE_NAMES, type StyleName, surfaceKind } from '../../src/style';
 import { loosen, OPEN, type Piece, roped, tight } from './tight';
-import { bareOf, type Ground, type Hurt, HURTS, layPatches, type Patch, PATCH_KINDS, PATCH_SITES, woundsOf } from '../../src/patch';
+import { bareOf, type Ground, type Hurt, HURTS, layPatches, type Patch, type PatchPlace, PATCH_KINDS, PATCH_SITES, woundsOf } from '../../src/patch';
 
 /** What a clip of work is done at: how high its top is, and how far before the figure's place; metres. */
 export interface Workplace { height?: number; ahead?: number }
@@ -109,6 +110,9 @@ export interface Person {
   surface: 'real' | 'painted' | 'inked' | 'flat' | 'faceted';
   /** Where each bone turns in the figure as it was made, three numbers a bone, metres; and the colour of its skin as light. Neither for an animal. */
   joints?: number[];
+  /** Of an animal: where on it wounds go, and how large they are there. */
+  places?: { where: string; side: string; mid: number[]; down: number[]; out: number[]; round?: number[]; bones: number[]; reach: number }[];
+  wound: number;
   tone?: [number, number, number];
   levels: Level[];
   /** What a `Figure` needs, on whichever thread that is to be; a game may keep it in a file. It has no meshes in it. */
@@ -184,7 +188,7 @@ function personOf(data: GameData, asked: GameOptions[]): Person {
   shown.object.traverse((o: Object3D) => { const m = o as SkinnedMesh; if (m.isSkinnedMesh) reach = Math.max(reach, reachOf(m, shown.bones.Hips)); });
   const hand = handSize(shown.rig), body = shown.rig.K / 0.9632, joints = BONE_NAMES.flatMap((b) => shown.rig.joints[b].toArray().map((x) => x * shown.rig.K));
   shown.dispose();
-  return { config: JSON.stringify(whole), height: (whole.body?.height ?? 1.75), reach, hand, body, surface: surfaceKind(resolveStyle(whole.style).surface), joints, tone: data.tone, levels: all.map((d, i) => levelOf(d, asked[i].lod!)), kept: packGame(light(data)) };
+  return { config: JSON.stringify(whole), height: (whole.body?.height ?? 1.75), reach, hand, body, surface: surfaceKind(resolveStyle(whole.style).surface), joints, tone: data.tone, wound: 1, levels: all.map((d, i) => levelOf(d, asked[i].lod!)), kept: packGame(light(data)) };
 }
 
 /** What is to be drawn of some wounds and bandages at one level: meshes like those of the level, on the same bones, with its picture. */
@@ -197,7 +201,7 @@ export interface Patched {
 /** Lays wounds and bandages on somebody, at one of the levels they were made at. */
 export function patched(person: Person, level: number, patches: Patch[]): Patched {
   const on = person.levels.find((l) => l.level === level);
-  if (!person.joints) throw new Error('only people have wounds and bandages');
+  if (!person.joints) throw new Error('there is no place for a wound on this one');
   if (!on) throw new Error(`this person was not made at level ${level}`);
   const all = patches.map((p) => {
     if (!PATCH_KINDS.includes(p.what)) throw new Error(`there is no wound "${p.what}"`);
@@ -208,7 +212,7 @@ export function patched(person: Person, level: number, patches: Patch[]): Patche
     return { ...p, size: Math.max(0.4, Math.min(2, size)), along: Math.max(-0.3, Math.min(0.3, along)), round, turn, seed };
   });
   const own = on.pieces.filter((p) => p.kind !== 'glass').map((p) => { if (!p.at.length) throw new Error('the pieces of this level are gone'); return loosen(p, FACE_SHAPES); });
-  const ground: Ground = { K: person.body * 0.9632, faceted: on.faceted || undefined, white: on.white, tone: person.tone, meshes: own, bare: own.map((a) => bareOf(a, on.skin)), joints: person.joints, lod: level };
+  const places = person.places?.map(({ bones, ...p }) => ({ ...p, on: bones }) as unknown as PatchPlace), ground: Ground = { K: places ? person.wound : person.body * 0.9632, places, faceted: on.faceted || undefined, white: on.white, tone: person.tone, meshes: own, bare: own.map((a) => bareOf(a, on.skin)), joints: person.joints, lod: level };
   const { meshes, missed } = layPatches(ground, all), kinds = on.pieces.filter((p) => p.kind !== 'glass').map((p) => p.kind);
   const pieces = meshes.flatMap((a, i) => (a ? [tight(a, kinds[i], FACE_SHAPES)] : []));
   return { pieces, triangles: pieces.reduce((n, p) => n + p.index.length / 3, 0), missed };
@@ -262,11 +266,16 @@ export interface ClipHand {
 export interface Blow {
   /** 'edge', 'point', 'weight', 'body' or 'thrown'; empty for a clip that is no blow. */
   by: string;
+  /** The bone that lands, or that it leaves from; and of an animal 'quick', 'heavy' or 'big'. */
+  bone: string;
+  weight: string;
   /** Seconds into the clip at which it lands or leaves the hand, and from which the figure is free again. */
   at: number;
   free: number;
   reach: number;
   arc: number;
+  /** Which way it goes, degrees to the left. */
+  to: number;
 }
 /** The other one of an act of two: the clip they play, begun in the same frame, and where they stand, seen from the one whose clip this is. */
 export interface ClipOther {
@@ -320,7 +329,7 @@ function propsOf(name: ClipName): string[] {
   return [...new Set(all.flatMap((id) => (id ? [id as string] : [])))];
 }
 export function clips(): ClipOf[] {
-  return Flexoid.animations.map((name) => { const c = CLIP_INFO[name]; return { name, group: c.group, label: c.label, seconds: c.duration, loop: c.loop, speed: c.speed ?? 0, heading: c.heading ?? 0, travels: c.speed ? (c.travels ?? c.duration) : 0, turn: c.turn ?? 0, marks: (c.marks ?? []).map((m) => ({ kind: m.kind, bone: m.bone, at: m.t })), from: c.from ?? '', into: c.into ?? '', holds: !!c.holds, ends: [...(c.ends ?? [0, 0, 0])], loopFrom: c.loops?.[0] ?? 0, loopTo: c.loops?.[1] ?? 0, heights: [...(c.takes?.height ?? [0, 0])], aheads: [...(c.takes?.ahead ?? [0, 0])], blow: { by: c.blow?.by ?? '', at: (c.blow && c.marks?.find((m) => m.kind === 'strike' || m.kind === 'launch')?.t) ?? 0, free: c.blow?.free ?? 0, reach: c.blow?.reach ?? 0, arc: c.blow?.arc ?? 0 }, with: (c.with ?? []).map(({ clip, left, ahead, yaw }) => ({ clip, left, ahead, yaw })), gesture: c.gesture ?? '', aims: aimWay(name) ?? '', hands: (['L', 'R'] as const).flatMap((hand) => { const use = c.hands?.[hand]; return use ? [{ hand, prop: use.prop ?? '', also: [...(use.also ?? [])] }] : []; }), props: propsOf(name) }; });
+  return Flexoid.animations.map((name) => { const c = CLIP_INFO[name]; return { name, group: c.group, label: c.label, seconds: c.duration, loop: c.loop, speed: c.speed ?? 0, heading: c.heading ?? 0, travels: c.speed ? (c.travels ?? c.duration) : 0, turn: c.turn ?? 0, marks: (c.marks ?? []).map((m) => ({ kind: m.kind, bone: m.bone, at: m.t })), from: c.from ?? '', into: c.into ?? '', holds: !!c.holds, ends: [...(c.ends ?? [0, 0, 0])], loopFrom: c.loops?.[0] ?? 0, loopTo: c.loops?.[1] ?? 0, heights: [...(c.takes?.height ?? [0, 0])], aheads: [...(c.takes?.ahead ?? [0, 0])], blow: { by: c.blow?.by ?? '', bone: (c.blow && c.marks?.find((m) => m.kind === 'strike' || m.kind === 'launch')?.bone) ?? '', weight: '', at: (c.blow && c.marks?.find((m) => m.kind === 'strike' || m.kind === 'launch')?.t) ?? 0, free: c.blow?.free ?? 0, reach: c.blow?.reach ?? 0, arc: c.blow?.arc ?? 0, to: 0 }, with: (c.with ?? []).map(({ clip, left, ahead, yaw }) => ({ clip, left, ahead, yaw })), gesture: c.gesture ?? '', aims: aimWay(name) ?? '', hands: (['L', 'R'] as const).flatMap((hand) => { const use = c.hands?.[hand]; return use ? [{ hand, prop: use.prop ?? '', also: [...(use.also ?? [])] }] : []; }), props: propsOf(name) }; });
 }
 /** The answer to a blow by the side it comes from and by how hard it lands. */
 export function struckFrom(from: number, how = 'light'): StruckAnswer {
@@ -969,10 +978,11 @@ export function makeAnimal(config: string, how: Making = {}): Person {
   if (how.atlas !== undefined && how.atlas < 256) throw new Error(`the picture of an animal is 256 pixels a side at the least, not ${how.atlas}`);
   const { levels, animal } = animalLevels(c, optionsOf(how).map((o) => o.lod!), how.atlas ?? 0), data = animalData(animal, how.clips, c);
   return {
-    config: JSON.stringify(data.config), height: data.height, reach: data.reach, hand: 1, body: 1, surface: surfaceKind(coatStyle(data.config.style).surface),
+    config: JSON.stringify(data.config), height: data.height, reach: data.reach, hand: 1, body: 1, surface: surfaceKind(coatStyle(data.config.style).surface), joints: data.at,
+    places: animalPlaces(animal, data.body.shapes).map(({ on, reach, ...p }) => ({ ...p, bones: on, reach })), wound: woundSize(data.body.shapes),
     levels: levels.map((l) => ({
       level: l.lod, triangles: l.triangles, pieces: [tight(l.opaque, 'body', []), ...(l.glass ? [tight(l.glass, 'glass', [])] : [])], things: [],
-      atlas: l.atlas, side: l.side, blocks: true, made: l.made ?? undefined, glow: l.glow ?? undefined, small: l.small, faceted: false,
+      atlas: l.atlas, side: l.side, blocks: true, made: l.made ?? undefined, glow: l.glow ?? undefined, small: l.small, faceted: false, white: l.white, skin: l.coat,
     })),
     kept: packAnimal(data),
   };
@@ -981,6 +991,15 @@ export function makeAnimal(config: string, how: Making = {}): Person {
 /** How an animal plays a clip. */
 export interface AnimalPlaying { fade?: number; loop?: boolean; speed?: number; at?: number; goOn?: boolean }
 
+/** What the rules of a game ask of an animal's body. */
+export interface AnimalBody {
+  height: number;
+  length: number;
+  width: number;
+  bar: number;
+  gaits: { clip: string; speed: number; circle: number }[];
+  shapes: { name: string; bone: string; index: number; from: number[]; to: number[]; radius: number }[];
+}
 /** An animal that moves. */
 export class Animal {
   private who: AnimalFigure;
@@ -990,13 +1009,26 @@ export class Animal {
   /** What was kept for it to play. */
   clips(): ClipOf[] {
     return this.who.data.clips.map((c) => ({
-      name: c.name, group: c.kind, label: c.label, seconds: c.duration, loop: c.loop, speed: Math.abs(c.speed), heading: c.speed < 0 ? 180 : 0, travels: c.speed !== 0 ? c.duration : 0, turn: 0,
-      marks: Object.entries(c.marks).map(([kind, at]) => ({ kind, bone: '', at })).sort((a, b) => a.at - b.at), from: '', into: c.into ?? '', holds: false, ends: [0, 0, 0], loopFrom: 0, loopTo: 0, heights: [0, 0], aheads: [0, 0],
-      blow: { by: '', at: 0, free: 0, reach: 0, arc: 0 }, with: [], gesture: '', aims: '', hands: [], props: [],
+      name: c.name, group: c.kind, label: c.label, seconds: c.duration, loop: c.loop, speed: Math.abs(c.speed), heading: c.speed < 0 ? 180 : c.heading ?? 0, travels: c.speed !== 0 ? c.travels ?? c.duration : 0, turn: 0,
+      marks: Object.entries(c.marks).map(([kind, at]) => ({ kind, bone: '', at })).sort((a, b) => a.at - b.at), from: c.from ?? '', into: c.into ?? '', holds: false, ends: [0, 0, 0], loopFrom: 0, loopTo: 0, heights: [0, 0], aheads: [0, 0],
+      blow: { by: c.blow?.by ?? '', bone: c.blow?.bone ?? '', weight: c.blow?.weight ?? '', at: c.blow?.at ?? 0, free: c.blow?.free ?? 0, reach: c.blow?.reach ?? 0, arc: c.blow?.arc ?? 0, to: c.blow?.to ?? 0 }, with: [], gesture: '', aims: '', hands: [], props: [],
     })) as unknown as ClipOf[];
   }
   bones(): string[] {
     return [...this.who.data.names];
+  }
+  body(): AnimalBody {
+    const d = this.who.data, { length, width, bar, gaits, shapes } = d.body;
+    return { height: d.height, length, width, bar, gaits, shapes: shapes.map((s) => ({ name: s.name, bone: d.names[s.bone], index: s.bone, from: s.from, to: s.to, radius: s.r })) };
+  }
+  condition(how: string): void {
+    if (how !== 'whole' && how !== 'hurt' && how !== 'badly') throw new Error(`an animal is "whole", "hurt" or "badly" hurt, not "${how}"`);
+    this.who.condition = how;
+  }
+  flinch(from = 0, much = 1): void {
+    if (!Number.isFinite(from)) throw new Error('the way a blow comes from is a number');
+    if (!Number.isFinite(much)) throw new Error('how hard a blow is is a number');
+    this.who.flinch(from, much);
   }
   play(clip: string, how: AnimalPlaying = {}): number {
     return this.who.play(clip, how).getClip().duration;
