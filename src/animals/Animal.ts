@@ -13,6 +13,7 @@ import { CHANNELS, Kit } from './kit';
 import { Atlas, edge, layOut, Paint, paintCoat, rgb, RGB, Spot, strokes } from './paint';
 import { AFrame, APose, Probes, Solver } from './pose';
 import type { Skel } from './skel';
+import { bareAt, barePaint, strip, strippedAs, underneath } from './stripped';
 import { thinSkin } from './thin';
 import { type AnimalBlow, AnimalClip, AnimalConfig, BreedDef, ChannelLook, ClipContext, getSpecies, getWear, Manner, SpeciesDef, Traits, WEAR_SLOTS, WearSlot } from './types';
 
@@ -53,6 +54,8 @@ interface Built {
   /** Metres to a unit. */
   K: number;
   solver: Solver;
+  /** Whether its hide or its feathers are off, and which. */
+  bare: 'skinned' | 'plucked' | null;
 }
 /** The skin that was made last, whosever it is. */
 let drawn: Pick<Built, 'def' | 'of' | 'skin'> | null = null;
@@ -142,7 +145,7 @@ export class Animal {
   /** Changed: what differs is built or painted again, and what plays goes on. A colour is only painted, and so are a pattern and a seed where the body does not go by them (`shapedBy`). */
   set(change: Partial<AnimalConfig>): this {
     const { built } = this, next = { ...built.config, ...change }, worn = Object.values({ ...built.breed.wear, ...built.config.wear }), by = [built.def, ...worn.flatMap((w) => (w ? [getWear(typeof w === 'string' ? w : w.id)] : []))].flatMap((d) => d.shapedBy ?? []);
-    const shape = (c: AnimalConfig) => JSON.stringify([c.species, c.breed, c.size, c.body, c.options, c.style, c.detail, c.wear, c.worn, by.map((k) => c[k])]);
+    const shape = (c: AnimalConfig) => JSON.stringify([c.species, c.breed, c.size, c.body, c.options, c.style, c.detail, c.wear, c.worn, !!c.stripped, by.map((k) => c[k])]);
     if (shape(next) !== shape(this.built.config)) {
       const { current, action } = this, time = action?.time ?? 0;
       this.build(next);
@@ -150,6 +153,7 @@ export class Animal {
     } else {
       this.built.config = next;
       const t = Animal.traits(next);
+      if (this.built.bare) t.traits = underneath(this.built.def, t.traits);
       // (the body is the same one, and what its species keeps by it still holds)
       t.traits.body = this.built.traits.body;
       this.built.traits = this.built.kit.traits = t.traits;
@@ -168,7 +172,7 @@ export class Animal {
     const { breed, traits: t, colors } = Animal.traits(c), id = c.breed ?? Object.keys(getSpecies(c.species).breeds)[0];
     return {
       species: c.species, breed: id, size: c.size ?? 1, body: t.body, options: t.options, ...(t.pattern ? { pattern: t.pattern } : {}), colors, wear: { ...breed.wear, ...c.wear },
-      worn: c.worn ?? 0, seed: t.seed, ...styleJSON(resolveStyle(c.style)), detail: c.detail ?? 1,
+      worn: c.worn ?? 0, ...(c.stripped ? { stripped: true } : {}), seed: t.seed, ...styleJSON(resolveStyle(c.style)), detail: c.detail ?? 1,
     };
   }
   private static traits(c: AnimalConfig): { def: SpeciesDef; breed: BreedDef; traits: Traits; colors: Record<string, string> } {
@@ -182,7 +186,7 @@ export class Animal {
   }
 
   private build(config: AnimalConfig): void {
-    const { def, breed, traits, colors } = Animal.traits(config), detail = clamp(config.detail ?? 1, 0.2, 2), style = coatStyle(config.style), K = def.scale * (breed.size ?? 1) * (config.size ?? 1);
+    const t = Animal.traits(config), { def, breed, colors } = t, bare = config.stripped ? strippedAs(def) : null, traits = bare ? underneath(def, t.traits) : t.traits, detail = clamp(config.detail ?? 1, 0.2, 2), style = coatStyle(config.style), K = def.scale * (breed.size ?? 1) * (config.size ?? 1);
     this.clear();
     const skel = def.skeleton(traits), flesh = new Flesh(skel), kit = new Kit(skel, flesh, traits, detail);
     def.flesh(kit);
@@ -193,6 +197,7 @@ export class Animal {
     const size = [256, 512, 1024, 2048].find((s) => s >= 1024 * Math.min(1, detail)) ?? 1024, atlas = layOut(skin, size, def.fine && ((x, y, z) => def.fine!(x, y, z, kit)));
     def.parts(kit);
     kit.usual();
+    if (bare) strip(kit, bare);
     const own = (kit.fur = kit.mesh), dress: { slot: WearSlot; id: string; mesh: MeshBuilder; looks: Record<string, ChannelLook>; colors: Record<string, string> }[] = [], wear = { ...breed.wear, ...config.wear };
     for (const slot of WEAR_SLOTS) {
       const w = wear[slot];
@@ -281,7 +286,7 @@ export class Animal {
     solver.tailThick = skel.roles.tail.map((b) => { const [x, y, z] = skel.j(b), side = flesh.hit([x, y, z], [1, 0, 0], 0.5); return side ? Math.max(0.004, side.x - x) : 0.02; });
     for (let i = solver.tailThick.length - 2; i >= 0; i--) solver.tailThick[i] = Math.min(solver.tailThick[i], 1.7 * solver.tailThick[i + 1] + 0.004);
     if (kit.anchors.nose) { const n = kit.anchors.nose, b = skel.index[n.bone]; solver.nose = { bone: b, at: n.at.clone().sub(skel.at[b]) }; }
-    this.built = { config, def, breed, traits, colors, skel, flesh, kit, skin, of, atlas, K, solver };
+    this.built = { config, def, breed, traits, colors, skel, flesh, kit, skin, of, atlas, K, solver, bare };
     this.paint();
     flesh.forget();
   }
@@ -300,12 +305,21 @@ export class Animal {
 
   /** What the coat is painted with. */
   private painter(): Paint {
-    const { def, traits, colors, kit, config } = this.built, c: Record<string, RGB> = {}, kind = surfaceKind(coatStyle(config.style).surface), fur = def.fur === undefined ? {} : def.fur;
+    const { def, traits, colors, kit, config, bare } = this.built, c: Record<string, RGB> = {}, kind = surfaceKind(coatStyle(config.style).surface), fur = def.fur === undefined ? {} : def.fur;
     for (const k in colors) c[k] = rgb(colors[k]);
-    const f = { len: 0.055, gap: 0.013, much: 0.34, dark: 0.4, light: 0.2, ...fur };
+    // the pen: strokes that lie along the fur, dark ones and a few light ones; a photograph has finer ones and no black
+    const f = { len: 0.055, gap: 0.013, much: 0.34, dark: 0.4, light: 0.2, ...fur }, real = kind === 'real', soft = kind === 'painted' ? 0.45 : real ? 0.5 : 1, small = real ? 0.4 : 1;
+    const pen = (p: Spot) => {
+      if (!fur || p.on || kind === 'flat') return;
+      const a = strokes(p, f.len * small, f.gap * small, real ? 0.8 : f.much, 1), b = strokes(p, f.len * 0.8 * small, f.gap * 1.3 * small, real ? 0.6 : f.much * 0.6, 7);
+      if (b) p.mix([1, 0.97, 0.9], b * f.light * soft);
+      if (a) p.tone(1 - a * f.dark * soft);
+    };
     return (p) => {
+      // (asked first: a coat's paint may lay the place's own measures anew, for its strokes)
+      const w = bare ? bareAt(p, kit, bare) : 0;
       p.set([0.6, 0.6, 0.6]);
-      def.paint(p, c, traits);
+      if (w < 1) def.paint(p, c, traits);
       if (p.cut !== null) {
         const own = c[p.cut] ?? (CUTS[p.cut] ? rgb(CUTS[p.cut]) : null);
         if (own) return void p.set(own);
@@ -314,12 +328,8 @@ export class Animal {
         const d = Math.hypot(p.x - r.at[0], p.y - r.at[1], p.z - r.at[2]) - r.r;
         if (d < r.wide * 1.6) p.mix(c.rim ?? [0.1, 0.07, 0.06], 1 - edge(d, r.wide, r.wide * 0.7));
       }
-      if (!fur || p.on || kind === 'flat') return;
-      // the pen: strokes that lie along the fur, dark ones and a few light ones; a photograph has finer ones and no black
-      const real = kind === 'real', soft = kind === 'painted' ? 0.45 : real ? 0.5 : 1, small = real ? 0.4 : 1;
-      const a = strokes(p, f.len * small, f.gap * small, real ? 0.8 : f.much, 1), b = strokes(p, f.len * 0.8 * small, f.gap * 1.3 * small, real ? 0.6 : f.much * 0.6, 7);
-      if (b) p.mix([1, 0.97, 0.9], b * f.light * soft);
-      if (a) p.tone(1 - a * f.dark * soft);
+      if (w < 1) pen(p);
+      if (bare && w > 0) barePaint(p, bare, w, c);
     };
   }
   /** The coat painted, on the skin and on what has its colours. */

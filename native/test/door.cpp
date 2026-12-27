@@ -198,6 +198,7 @@ static int beasts(bool every) {
     asked.push_back({R"({"species":"horse","wear":{"body":"","neck":{"id":"collar","colors":{"strap":"#335577"}}},"body":{"legs":9},"style":"cartoon"})", {.levels = {3}}});
     asked.push_back({R"({"species":"dog","style":"faceted"})", {.levels = {2}, .clips = {"Walk"}}});
     asked.push_back({R"({"species":"wolf"})", {.levels = {3}, .clips = {"Idle", "Walk", "Run", "Attack", "Hurt", "Die", "IdleHurt", "IdleBadly", "WalkBadly", "LungeReady", "LungeHold", "LungeStrike", "StepLeft", "Dead"}}});
+    asked.push_back({R"({"species":"deer","stripped":true})", {.levels = {1, 3}, .clips = {"Die", "Dead"}}});
     asked.push_back({R"({"species":"gatebreaker"})", {.levels = {2}, .clips = {"Idle", "Walk", "WalkBadly", "KickHold", "KickStrike", "SweepStrike", "Die", "Dead"}}});
     asked.push_back({R"({"species":"palejaw","breed":"lead","pattern":"cold"})", {.levels = {2}, .clips = {"Idle", "Run", "PackHowl", "LeapStrike", "DieRunning"}}});
     for (const char* s : {"crab", "butterfly", "octopus", "snake", "fish", "chicken"}) {

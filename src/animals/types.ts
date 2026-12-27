@@ -33,6 +33,8 @@ export interface AnimalConfig {
   wear?: Partial<Record<WearSlot, string | WearPick>>;
   /** What it wears, from new to worn out, 0 to 3. */
   worn?: number;
+  /** Its hide has been taken, or its feathers: a second look for one that somebody has worked on, on the same bones (`stripped.ts`). */
+  stripped?: boolean;
   /** Which of the coats of its kind: where the patches fall. */
   seed?: number;
   style?: StyleOption;
@@ -213,6 +215,8 @@ export interface SpeciesDef {
   fur?: { len?: number; gap?: number; much?: number; dark?: number; light?: number } | null;
   /** Whatever is not the skin: eyes, ears, claws, horns, hair, feathers. */
   parts(k: Kit): void;
+  /** What it is made as without its hide, where that is more than another skin: a sheep without wool, a lion without a mane. */
+  under?: { body?: Record<string, number>; options?: Record<string, string> };
   /** Bones that are gone once it is hurt, and those that are gone besides once it is badly hurt, with all that hangs on them alone: a horn, a slab of its back. What was under it has to be there. */
   breaks?: { hurt?: string[]; badly?: string[] };
   /** The looks of the meshes `parts` draws, by channel. `coat` and `eyeWhite` … are there already (see `CHANNELS`). */

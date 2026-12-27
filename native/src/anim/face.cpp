@@ -314,6 +314,9 @@ void handling(Named<FaceRows>& f) {
 
 void working(Named<FaceRows>& f) {
   // ---- tools and work ----
+  f["SkinReady"] = {{0, "calm", {.look = V2{0, -0.7}}}, {0.6, "focus", {.look = V2{0, -0.6}, .dart = 0}}};
+  f["Skin"] = over(1, {{0, "focus", {.look = V2{0, -0.6}, .dart = 0}}, {0.5, "strain", {.amount = 0.45, .look = V2{0, -0.6}}}, {0.75, "ooh", {.amount = 0.3, .look = V2{0.2, -0.6}, .blink = true}}, {0.92, "focus", {.amount = 0.8, .look = V2{0.1, -0.6}, .dart = 0}}});
+  f["SkinEnd"] = {{0, "focus", {.look = V2{0, -0.6}}}, {0.5, "effort", {.amount = 0.4}}, {1.1, "calm"}};
   f["Chop"] = stroke("effort");
   f["ChopLog"] = stroke("effort");
   f["Mine"] = stroke("strain");

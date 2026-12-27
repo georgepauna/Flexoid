@@ -118,7 +118,7 @@ interface Strand {
   gone: boolean;
 }
 /** What gives way under cloth, by what it is tagged (`Spot.on`): hair of every kind, spines, and of the feathers those that lie on the body. */
-const HAIR = new Set('lock fur fluff tuft mane mane1 mane2 mane3 brush ruff beard breech bristle earFur earHair crest flag hairLock tassel fan spine tip fringe hackle'.split(' ')), PLUMES = new Set('body hackle fluff saddle collar head crest beard ruff ruffle bustle aigrette'.split(' '));
+export const HAIR = new Set('lock fur fluff tuft mane mane1 mane2 mane3 brush ruff beard breech bristle earFur earHair crest flag hairLock tassel fan spine tip fringe hackle'.split(' ')), PLUMES = new Set('body hackle fluff saddle collar head crest beard ruff ruffle bustle aigrette'.split(' '));
 
 /** Channels of a head that a hat does not mind (`Kit.crown`). */
 const SOFT = new Set('eyeWhite iris pupil glint lash whisker hair tooth tongue nose nostril mouth'.split(' '));

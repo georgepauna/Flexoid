@@ -5,6 +5,7 @@
 #include "kit.h"
 #include "paint.h"
 #include "pose.h"
+#include "stripped.h"
 
 namespace fx::animals {
 
@@ -139,6 +140,8 @@ class Animal {
     Traits traits;
     Rec<Str> colors;
     double detail;
+    /** Whether its hide or its feathers are off, and which. */
+    Bare bare;
     Skel skel;
     Flesh flesh;
     Kit kit;

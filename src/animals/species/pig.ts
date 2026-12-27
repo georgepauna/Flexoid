@@ -192,6 +192,7 @@ registerSpecies({
     openings(p, n);
   },
 
+  under: { body: { fleece: 0, hair: 0 } },
   parts(k) {
     const t = k.traits, hs = headOf(t), h = k.local('Head', hs), big = k.b('ears'), ear = earOf(t).map((q) => h(...q)), kind = k.opt('ears'), hair = k.b('hair'), wool = k.b('fleece'), [, fy, fz] = faceOf(t);
     const sleepy = 14 + 9 * Math.max(0, k.b('jowls') - 1), eye = 0.0186 * hs;

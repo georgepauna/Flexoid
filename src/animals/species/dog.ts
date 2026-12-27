@@ -234,6 +234,7 @@ registerSpecies({
     combed(p, m);
   },
 
+  under: { options: { coat: 'short' } },
   parts(k) {
     const m = build(k.traits), h = k.local('Head', m.hs), { hs, base, long } = m;
     k.eye({ at: k.j('LeftEye'), r: 0.0185 * hs, dir: [0.44, 0.03, 1], iris: 1.02, pupil: 0.56, lid: 16, slant: m.under > 0 ? -5 : 11 });

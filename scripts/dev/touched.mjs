@@ -100,8 +100,8 @@ const AREAS = [
   [/^src\/anim\/(facing|going|gait|pose|limits)\.ts$|^src\/bearing\.ts$/, ['facing']],
   [/^src\/locomotion\.ts$/, ['facing', 'animation: getting about', 'world', 'perform: a flexoid with nothing under it']],
   // animals (of whichever the change touches: scripts/test.ts has them by their species)
-  [/^src\/animals\/species\/\w+\.ts$/, ['animals', 'animal-game', ...MENAGERIE]],
-  [/^src\/animals\/(?!species\/)|^scripts\/dev\/animal-faults\.ts$|^tests\/animalkit\.ts$/, ['animals', 'animal-game', ...MENAGERIE]],
+  [/^src\/animals\/species\/\w+\.ts$/, ['animals', 'animal-game', 'stripped', ...MENAGERIE]],
+  [/^src\/animals\/(?!species\/)|^scripts\/dev\/animal-faults\.ts$|^tests\/animalkit\.ts$/, ['animals', 'animal-game', 'stripped', ...MENAGERIE]],
   // a flexoid in a place
   [/^src\/world\/(perform|shots|solids)\.ts$/, ['perform']],
   [/^src\/world\/legs\.ts$/, ['world', 'limits', 'perform: an arm that reaches as an arm does', 'perform: flexoids that act']],

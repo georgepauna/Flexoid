@@ -263,6 +263,7 @@ registerSpecies({
     if (b) coat(p, c, t, b);
   },
 
+  under: { body: { wool: 0, shag: 0 } },
   parts(k) {
     bedded(k);
     const { h, hs, slope } = bodyOf(k.skel), t = k.traits, z = (v: number) => far(v, k.b('muzzle')), e = k.b('ears'), kind = k.opt('ears');

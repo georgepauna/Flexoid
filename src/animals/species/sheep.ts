@@ -214,6 +214,7 @@ registerSpecies({
     if (p.on === '' || p.on === 'ear') p.tone(1 - (hair ? 0.34 : 0.26) * strokes(p, hair ? 0.05 : 0.035, 0.011, hair ? 0.34 : 0.28, 1));
   },
 
+  under: { body: { wool: 0 }, options: { crown: 'bare' } },
   parts(k) {
     const t = k.traits, hs = headOf(t), h = headFrame(k.j('Head'), hs, SLOPE), e = k.b('ears'), wl = fleece(t), m = recall<Known>(t);
     k.eye({ at: h(...EYE), r: 0.0195 * hs, dir: [0.86, 0.02, 0.5], iris: 0.78, pupil: 0.62, shape: 'bar', lid: 14, slant: -8 });

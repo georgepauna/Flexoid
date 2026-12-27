@@ -49,6 +49,8 @@ struct AnimalConfig {
   Rec<WearPick> wear;
   /** What it wears, from new to worn out, 0 to 3. */
   double worn = 0;
+  /** Its hide has been taken, or its feathers: a second look for one that somebody has worked on, on the same bones (stripped.h). */
+  bool stripped = false;
   /** Which of the coats of its kind: where the patches fall. */
   double seed = 1;
   StyleOption style = STYLES.inked;
@@ -290,6 +292,9 @@ struct SpeciesDef {
   Opt<FurLook> fur = FurLook{};
   /** Whatever is not the skin: eyes, ears, claws, horns, hair, feathers. */
   Fn<void(Kit& k)> parts;
+  /** What it is made as without its hide, where that is more than another skin: a sheep without wool, a lion without a mane. */
+  struct Under { Rec<double> body; Rec<Str> options; };
+  Under under;
   /** Bones that are gone once it is hurt, and those that are gone besides once it is badly hurt, with all that hangs on them alone: a horn, a slab of its back. What was under it has to be there. */
   struct Breaks { List<Str> hurt, badly; };
   Breaks breaks;

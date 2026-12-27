@@ -1327,6 +1327,7 @@ SpeciesDef dog() {
     .flesh = flesh,
     .paint = paint,
     .parts = parts,
+    .under = {.options = {{"coat", "short"}}},
     .channels = {{"nose", {"rubber", "nose"}}},
     .fine = [](double, double y, double z, Kit& k) { return z > k.j("Head")[2] - 0.01 && y > k.j("Head")[1] - 0.12 ? 2.0 : 1.0; },
     .manner = {.neck = 0, .head = -8, .tail = 10, .tailRun = 30, .wag = 16, .wagRate = 1.2, .graze = 68},

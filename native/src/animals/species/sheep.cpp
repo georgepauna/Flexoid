@@ -327,6 +327,7 @@ SpeciesDef sheep() {
     .paint = paint,
     .fur = std::nullopt,
     .parts = parts,
+    .under = {.body = {{"wool", 0}}, .options = {{"crown", "bare"}}},
     .channels = {{"horn", {"leather", "horn"}}, {"hoof", {"leather", "hoof"}}},
     .fine = [](double, double y, double z, Kit& k) { return z > k.j("Head")[2] && y > k.j("Head")[1] - 0.2 ? 1.8 : 1.0; },
     .manner = {.neck = 0, .head = 0, .tail = 0, .tailRun = 10, .wag = 5, .wagRate = 0.5, .graze = 46},

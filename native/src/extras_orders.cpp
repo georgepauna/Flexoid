@@ -58,6 +58,8 @@ const Named<Named<Str>>& CLIP_ORDERS() {
     {"Search", {{"hands", "L,R"}}},
     {"Drive", {{"hands", "L,R"}}},
     {"Ride", {{"hands", "L,R"}}},
+    {"SkinReady", {{"", "label,group,duration,loop,holds,hands,world,marks,into,face"}}},
+    {"SkinEnd", {{"", "label,group,duration,loop,hands,world,marks,from,face"}}},
     {"Chop", {{"face.keys.2", "t,face,blink,look"}}},
     {"Mine", {{"face.keys.2", "t,face,blink,look"}}},
     {"Dig", {{"", "label,group,duration,loop,hands,sized,marks,face"}}},

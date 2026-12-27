@@ -49,7 +49,7 @@ const SAID = new Set(['walks', 'themes', 'ages', 'variants.tags', ...FILED, ...F
 /** What is by name, in an order that counts: all other objects have fields. */
 const TABLES = new Set([
   'sliders', 'options', 'colors', 'breeds', 'channels', 'wear.channels', ...['', 'breeds.'].flatMap((at) => ['clips', 'clips.marks', 'gaits', 'gaits.beats'].map((k) => at + k)),
-  'breeds.body', 'breeds.options', 'breeds.colors', 'breeds.wear', 'breeds.wear.colors', 'keeps', 'variants', 'shape', 'moves', 'cords', 'spots', 'handling.lies', 'handling.spots', 'hands',
+  'breeds.body', 'breeds.options', 'breeds.colors', 'breeds.wear', 'breeds.wear.colors', 'under.body', 'under.options', 'keeps', 'variants', 'shape', 'moves', 'cords', 'spots', 'handling.lies', 'handling.spots', 'hands',
 ]);
 /** Tables whose order nothing goes by: that of an animal's clips is told by `has`, that of the hands where each holds another thing of the library (`clipProps`). */
 const LOOSE = new Set(['clips', 'breeds.clips', 'hands']);

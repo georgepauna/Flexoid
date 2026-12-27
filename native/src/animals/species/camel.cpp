@@ -811,6 +811,7 @@ SpeciesDef camel() {
     .paint = paint,
     .fur = FurLook{.len = 0.045, .gap = 0.0095, .much = 0.15, .dark = 0.24, .light = 0.13},
     .parts = parts,
+    .under = {.body = {{"wool", 0}, {"shag", 0}}},
     .channels = {{"lash", {"leather", "#1a1310"}}, {"nail", {"leather", "nail"}}, {"tooth", {"plastic", "tooth"}}, {"tongue", {"skin", "tongue"}}},
     .fine = [](double, double y, double q, Kit& k) { return y > k.j("Head")[1] - 0.12 * k.b("head") && q > k.j("Head")[2] - 0.05 ? 1.9 : 1; },
     .manner = {.neck = 0, .head = 0, .tail = 0, .tailRun = 40, .curl = 0, .wag = 6, .wagRate = 0.35, .graze = 40, .tempo = 0.9},
