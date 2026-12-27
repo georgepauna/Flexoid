@@ -33,6 +33,18 @@ struct Patch {
 /** How a person is, by what is seen of it. */
 inline constexpr std::array<std::string_view, 3> HURTS{"whole", "hurt", "badly"};
 
+/** Where on another body than a person's a patch may be, each side by itself; metres, in the figure as it was made. */
+struct PatchPlace {
+  Str where;
+  char side = 'L';
+  /** Inside, behind the middle of it; which way the blood runs there, as long as `along` counts; and which way it looks out. */
+  V3 mid{}, down{}, out{};
+  /** What a bandage goes round, where that is not `down`. */
+  Opt<V3> round = {};
+  /** The bones whose surface it may lie on, by their numbers; and how far from the middle that may be. */
+  List<int> on = {};
+  double reach = 0;
+};
 /** What a patch is laid on: one level of a figure as it was made, with what a build says of itself. */
 struct Ground {
   double K = 1;
@@ -46,6 +58,8 @@ struct Ground {
   /** Where each bone turns, three numbers a bone, in metres. */
   Doubles joints;
   int lod = 0;
+  /** Of an animal: its own places, in place of a person's joints. */
+  Opt<List<PatchPlace>> places = {};
 };
 
 /** Which vertices of a mesh of a build are skin. */

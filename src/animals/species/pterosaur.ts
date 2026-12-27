@@ -536,6 +536,8 @@ function holdUp(p: APose, deg: number): void {
 }
 const FLAP = 0.95;
 const own: Record<string, AnimalClip | null> = {
+  // (a thing of skin and hollow bones, with its wings for forelegs: it falls as `Die` has it)
+  KnockedDown: null, DieRunning: null,
   Idle: clip('Stand', 'stand', 6, true, (p, t, u, a) => {
     carried(p, a);
     p.breathe(u * 2);

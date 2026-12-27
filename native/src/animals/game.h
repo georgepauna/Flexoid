@@ -25,6 +25,9 @@ struct AnimalLevel {
   Opt<List<uint8_t>> glow;
   int small = 0;
   int triangles = 0;
+  /** A place in the picture that is white and dull all round, and the number the coat has among the surfaces: for what is laid on it (`layPatches`). */
+  V2 white{};
+  int coat = 0;
 };
 /** The levels that are asked for, `side` the most pixels their pictures have a side (0: as many as is usual); and the animal levels 1 to 3 are made of, whichever were asked for: its bones and its clips are those of all of them. */
 struct AnimalLevels { List<AnimalLevel> levels; std::unique_ptr<Animal> animal; };

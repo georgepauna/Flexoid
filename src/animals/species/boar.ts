@@ -1,3 +1,4 @@
+import { fights } from '../clips/fight';
 import { Vector3 } from 'three';
 import type { Skin } from '../../core/bones';
 import { addGrid, sweep } from '../../core/builder';
@@ -95,7 +96,7 @@ registerSpecies({
     charge: { ...GAITS.gallop, stride: 3.7, time: 0.33, lift: [0.3, 0.26], flex: [48, 32], carry: -0.1, arch: { much: 17, at: 0.93 }, pitch: { much: 9, at: 0.14 }, nod: { much: 5, times: 1, at: 0.66 } },
     flag: { ...GAITS.trot, stride: 2.05, time: 0.54, lift: [0.26, 0.22], flex: [52, 22], carry: -0.07, bob: { much: 0.055, times: 2, at: 0.46 }, nod: { much: 2, times: 2, at: 0.4 } },
   },
-  clips: able(WAYS, own()),
+  clips: { ...able(WAYS, own()), ...fights(['Jab', 'Butt', 'Charge'], 'tusk') },
 
   skeleton: bones,
 

@@ -169,7 +169,7 @@ void skullFlesh(Kit& k, const Head& b, double sag = 0.002);
  */
 void chin(APose& p, const Head& b, Opt<double> over = {});
 /** Every clip of a set with something done after it. */
-OwnClips after(const Named<AnimalClip>& set, const Fn<void(APose& p)>& then);
+OwnClips after(const OwnClips& set, const Fn<void(APose& p)>& then);
 struct SkullLook { bool round = false; bool bar = false; double teeth = 1; double lid = 10; bool low = true; };
 /** Eyes, teeth and tongue. */
 void skullParts(Kit& k, const Head& b, const SkullLook& o = {});

@@ -797,6 +797,7 @@ OwnClips dressed(const OwnClips& all, const ClipFn& after, const ClipFn& before)
   OwnClips out;
   for (const auto& [name, c] : all) {
     Opt<AnimalClip> done = c;
+    if (done && !done->raw) done->raw = done->fn;
     if (done) done->fn = [fn = done->fn, before, after, stands = done->kind != "water" && name != "Stand"](APose& p, double t, double u, const ClipContext& a) {
       fn(p, t, u, a);
       if (before) before(p, t, u, a);
@@ -811,6 +812,8 @@ OwnClips clipsOf(const OwnClips& own, const ClipFn& after, const ClipFn& before)
   OwnClips all;
   for (const auto& [name, c] : quadruped_clips::QUADRUPED()) all[name] = c;
   for (const auto& [name, c] : SPRAWL()) all[name] = c;
+  // (its chest is on the ground already: dead out of a run it is `Die`)
+  all["DieRunning"] = std::nullopt;
   return dressed(all.take(own), after, before);
 }
 

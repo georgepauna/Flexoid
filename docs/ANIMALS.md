@@ -23,13 +23,15 @@ dog.set({ pattern: 'spotted' }); // only painted again; a slider builds it again
 | `pose.ts` | `APose` (the pose language), `Solver` (trunk, legs, muzzle, tail to bones), `keys`, `hold`, `ramp`, `wave`, `blinks`, `ring` |
 | `gait.ts` | `GAITS`, `stride(pose, gait, u)` |
 | `clips/<plan>.ts` | the clips every animal of a plan has: `quadruped`, `bird`, `swimmer`, `crawler`, `serpent`, `tentacled` (the bat has a plan of its own, in its species file) |
+| `clips/stance.ts`, `clips/fight.ts` | how four legs stand and lie, for the clips that build on it; and what they have for a fight ("A fight" below) |
 | `birds.ts`, `swimmers.ts`, `crawlers.ts`, `serpents.ts`, `tentacled.ts` | the skeletons and the body parts of a plan: a wing and its feathers, fins, jointed legs, a body that is one line, arms |
 | `canids.ts`, `felids.ts`, `perchers.ts`, `fabled.ts` … | what two or more species of a family share. Look here before drawing a trunk, a mane or a skin wing again |
 | `wear.ts`, `wardrobe/*.ts` | things any animal can wear |
 | `species/<id>.ts` | one animal: skeleton, flesh, paint, parts, breeds, its own clips and things |
 | `Animal.ts`, `export.ts` | the class; `exportAnimal(animal, { animations })` for a GLB |
 | `game.ts`, `thin.ts` | `animalLevels(config, [1, 2, 3])`: the same animal as one mesh of 8,000, 4,000 and 2,000 triangles (a quarter of that under half a metre) and one picture, for the native renderer |
-| `figure.ts` | `animalData(animal, clips)`: its bones and baked clips as plain data; `AnimalFigure`: an animal that moves made of that, without a body |
+| `figure.ts` | `animalData(animal, clips)`: its bones and baked clips as plain data; `AnimalFigure`: an animal that moves made of that, without a body; it flinches, and goes about hurt |
+| `body.ts`, `places.ts` | what the rules of a game ask of a body (room, speeds, turning circle, the shapes it can be hit in), and where on it wounds and bandages go (`src/patch.ts`) |
 
 `species/dog.ts` is the example to read first.
 
@@ -101,6 +103,29 @@ A clip is `fn(p, t, u, a)`: `p` is the pose, always starting at rest; `t` second
 **In the water.** In a clip of the kind `water`, y = 0 is the surface: `p.draft` (leg lengths) lets the whole pose down after everything else is solved. `waterline(p.skel, a.L)` is the draft of one that swims with its head up (a third argument, from 0 up, for one that rides higher), `submerged(p.skel, a.L)` that of one wholly under water. A walk on the bottom is a `move`. Two sorts are exempt, and their skeletons say so: `skel.afloat` hangs in the water always and has no ground (fish, jellyfish), `skel.bed` lives on the bed, which is its y = 0 (octopus, starfish, sea slug). The sheets and the page draw the water by this.
 
 Every species has its plan's clips from the start. Put your own over the ones this animal does differently (`Call` is the bark, the neigh, the roar), leave out what it cannot do (`Sit: null` for a horse), and add what it is loved for. A breed may have `clips` and `gaits` of its own over those (`Rut: null` for the hind, which has no antlers).
+
+## A fight
+
+`clips/fight.ts` has what an animal on four legs needs to be fought, under the same names on every one of them. A species says which attacks it has, and with what:
+
+```ts
+clips: { ...fights(['Jab', 'Butt', 'Charge'], 'tusk'), ...own }   // over those of the plan, under its own
+```
+
+- **An attack is three clips**: `BiteReady` goes from standing into the wind-up, `BiteHold` is the wind-up held, a loop that is alive and can be left at any moment, and `BiteStrike` the blow and what comes after it. A game holds as long as it wishes: `Strike` begins in the pose of `Hold`.
+- **Three weights**, which a player tells apart by the wind-up alone, from behind as from the side: quick (`Bite`, `Jab`: the head draws back), heavy (`Lunge`, `Butt`, `Swipe`, `Kick`, `Spit`: the body sinks or turns, and it is off balance afterwards) and big (`Leap`, `Charge`, `Stamp`, `Sweep`: a pose no other clip has, and up to two seconds until it can go again). Big ones are for what a game fights as a monster; an ordinary animal has the other two.
+- **`blow`** says what the strike does: what lands (`teeth`, `horn`, `claws` …), with which `bone`, its `weight`, when it lands (`at`, the moment of its mark) and from when the animal can go again (`free`), and how far ahead (`reach`) and over how wide an `arc`; `to` is for one that goes another way (180: `Kick`, at whoever stands behind). A clip gives `reach` in leg lengths, roughly; what a game is told is measured on the made animal, from its horns, its teeth or its hoofs as they land (`animalData`), all but that of a blow that goes all round. `travels` and the clip's `speed` say how far a leap or a charge carries it.
+- **Besides**: `ThreatenHold`, `Guard`, `StepLeft` and `StepRight`, `Flee`, `Stagger`, `KnockedDown` (which goes on into `GetUp`), `Held`, `DieRunning`. What a build cannot do is left out (`null`): a turtle is not knocked down and does not lunge, a seal fights with its own `Attack`, a crocodile, whose chest is on the ground already, dies out of a run as it dies standing.
+- **Hurt** is `IdleHurt`, `IdleBadly`, `WalkBadly` and `RunBadly`; `AnimalFigure.condition` plays them in place of the usual ones, from the same moment of the round. `AnimalFigure.flinch(from, much)` is no clip: trunk, neck and head give way from a blow over whatever plays, and the feet stay where the clip has them.
+- A new clip that begins or ends as another one stands takes that pose with `a.own('Dead', p, 0)`, and goes over into it with `p.toward(other, k)`. `manner.bow` says how far the head of this one can go down: for a neck that is short, or legs that are.
+
+Look at the three `Hold` poses of a species side by side, from the side and from behind, as small as they are at 15 m.
+
+**A pack to fight.** `palejaw` was drawn for it, and is the one to look at for a monster on four legs. Its four sizes are breeds with one set of clips: `grown` (a metre at the shoulder), `yearling`, `lead` and `young`. What a size fights with is the game's rule: the yearling and the young are meant to have `Bite` only, a grown one `Bite`, `Lunge` and `Leap`, the lead `Charge` and `PackHowl` (two seconds; a `Stagger` breaks it off) besides. The pattern `cold` is the same coat without blood in it: gums, tongue and belly are bluish. The wounds that go with it are the ones that are open and dry.
+
+**One that a whole company fights.** `gatebreaker` is the large one: 2.75 m at the shoulder and 2.5 m from horn to horn. Its attacks are `Jab` at who stands before it, `Kick` at who stands behind it (`blow.to` is 180), and three big ones: `Charge`, a little over two seconds of running that carry it seventeen metres, `Stamp` and `Sweep`. It dies in two moves: on its knees at the mark `knees`, over on its side at `fall`, some four seconds later.
+
+**What breaks off.** `breaks` in a species names bones that are gone once the animal is `hurt`, and more of them once it is `badly` hurt: the gatebreaker loses one horn and two slabs of its back, then the other horn and two slabs more. Give such a piece a bone of its own (`s.bone(…)` in `skeleton`), put it on that bone alone, and draw under it what is to be seen when it has gone: a stump, raw hide. Nothing is built again; the bone is given no size (`AnimalFigure.condition`), and it is there again once the animal is whole. In a sheet, `"state": "hurt"` or `"badly"` in a cell shows it.
 
 ## Things it wears
 

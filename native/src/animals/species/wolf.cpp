@@ -1,5 +1,6 @@
 #include "../../core/prims.h"
 #include "../canids.h"
+#include "../clips/fight.h"
 #include "../clips/quadruped.h"
 #include "../gait.h"
 #include "../kit.h"
@@ -542,6 +543,7 @@ void parts(Kit& k) {
 using A = ClipContext;
 OwnClips clips() {
   OwnClips all = canidClips(TAIL());
+  all.take(fights({"Bite", "Lunge", "Leap"}));
   all.take({
     // a gruff bark from the chest, and one after it
     {"Call", own("Bark gruffly", "voice", 1.5, false, [](APose& p, double t, double, const A& a) {

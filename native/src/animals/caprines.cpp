@@ -1,5 +1,7 @@
 #include "caprines.h"
 
+#include "clips/fight.h"
+
 #include "../core/builder.h"
 #include "../core/prims.h"
 #include "wear.h"
@@ -578,7 +580,7 @@ void doze(APose& p, const ClipContext& a, double k) {
 const OwnClips& CAPRINE() {
   using A = ClipContext;
   constexpr auto clip = clipOf;
-  static const OwnClips all{
+  static const OwnClips all = quadruped_clips::fights({"Jab", "Butt"}).take({
     // (they do not sit as a dog does)
     {"SitDown", std::nullopt}, {"Sit", std::nullopt}, {"StandUp", std::nullopt},
     {"LieDown", clip("Lie down, knees first", "rest", 2.4, false, [](APose& p, double t, double, const A& a) {
@@ -798,7 +800,7 @@ const OwnClips& CAPRINE() {
       p.tail({.up = (34 * air + 10) * tailOf(a), .curl = 20 * air * tailOf(a)});
       p.ears({.back = -10 * air + 22 * hold(t, up + T * 0.4, up + T * 0.7, up + T, 0.76), .out = 10 * land});
     }, {.tempo = false, .speed = 1.4, .marks = {{"leap", 0.13}, {"land", 0.65}}})},
-  };
+  });
   return all;
 }
 

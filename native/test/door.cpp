@@ -197,6 +197,9 @@ static int beasts(bool every) {
     asked.push_back({R"({"species":"boar","seed":4,"size":1.1})", {.levels = {0, 2}, .clips = {"Walk", "Run", "Scrape", "Charge", "Attack", "Gore", "Hurt", "Die", "Dead"}, .atlas = 512}});
     asked.push_back({R"({"species":"horse","wear":{"body":"","neck":{"id":"collar","colors":{"strap":"#335577"}}},"body":{"legs":9},"style":"cartoon"})", {.levels = {3}}});
     asked.push_back({R"({"species":"dog","style":"faceted"})", {.levels = {2}, .clips = {"Walk"}}});
+    asked.push_back({R"({"species":"wolf"})", {.levels = {3}, .clips = {"Idle", "Walk", "Run", "Attack", "Hurt", "Die", "IdleHurt", "IdleBadly", "WalkBadly", "LungeReady", "LungeHold", "LungeStrike", "StepLeft", "Dead"}}});
+    asked.push_back({R"({"species":"gatebreaker"})", {.levels = {2}, .clips = {"Idle", "Walk", "WalkBadly", "KickHold", "KickStrike", "SweepStrike", "Die", "Dead"}}});
+    asked.push_back({R"({"species":"palejaw","breed":"lead","pattern":"cold"})", {.levels = {2}, .clips = {"Idle", "Run", "PackHowl", "LeapStrike", "DieRunning"}}});
     for (const char* s : {"crab", "butterfly", "octopus", "snake", "fish", "chicken"}) {
       Making how{.levels = {1, 3}};
       const auto& has = std::find_if(kinds->begin(), kinds->end(), [&](const AnimalOf& a) { return a.species == s; })->clips;
@@ -210,6 +213,7 @@ static int beasts(bool every) {
     if (!p) { std::printf("refused: %s\n", p.why.c_str()); continue; }
     const auto kept = p->kept;
     show(*p);
+    for (const Level& l : p->levels) show(patched(*p, l.level, *wounds("badly", true, 3))), show(patched(*p, l.level, *wounds("badly", false, 4))), show(patched(*p, l.level, everywhere()));
     const auto made = Animal::make(kept);
     if (!made) { std::printf("refused: %s\n", made.why.c_str()); continue; }
     const Animal& a = *made;
@@ -222,11 +226,18 @@ static int beasts(bool every) {
     };
     const auto list = *a.clips();
     for (const ClipOf& c : list) std::printf("clip %s\n", json(c).c_str());
-    listed("bones", a.bones()), show(*a.pose()), step(1);
+    listed("bones", a.bones()), std::printf("body %s\n", json(*a.body()).c_str()), show(*a.pose()), step(1);
     for (size_t i = 0; i < list.size() && i < 9; i++) said(a.play(list[i].name)), step(list[i].loop ? 20 : 60), std::printf("%s ", a.playing()->c_str()), said(a.time());
     AnimalPlaying once{.fade = 0, .loop = false, .speed = 1.5, .at = 0.1}, stay{.goOn = false};
     said(a.play(list[0].name, once)), said(a.watch({2, 0.6, 1})), step(20), said(a.watch({-0.4, 0, 1})), step(20), said(a.watch({0, 1, -3})), step(20), said(a.watchOff()), step(60);
     said(a.play(list.back().name, stay)), whether(a.pace(0.5)), step(20), whether(a.pace(-1)), said(a.play("Nothing")), said(a.watch({0, NAN, 0})), said(a.stop()), step(10), whether(a.pace(1));
+    const auto walk = std::find_if(list.begin(), list.end(), [](const ClipOf& c) { return c.name == "Walk"; });
+    said(a.play(walk == list.end() ? list[0].name : walk->name, {.speed = 1.2}));
+    constexpr double BLOWS[][2] = {{0, 1}, {90, 1.5}, {180, 0.6}, {-90, 1}, {40, 9}};
+    for (const auto& [from, much] : BLOWS) said(a.flinch(from, much)), step(10);
+    said(a.flinch(0)), step(2), said(a.flinch(120)), step(20);
+    for (const char* how : {"hurt", "badly", "whole", "badly", "dead"}) said(a.condition(how)), step(20), std::printf("%s\n", a.playing()->c_str());
+    said(a.play(list[0].name)), step(20), std::printf("%s\n", a.playing()->c_str()), said(a.flinch(NAN)), said(a.stop()), step(10);
   }
   return 0;
 }

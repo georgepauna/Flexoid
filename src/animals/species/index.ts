@@ -82,3 +82,5 @@ import './pterosaur';
 import './plesiosaur';
 import './eel';
 import './shrimp';
+import './palejaw';
+import './gatebreaker';

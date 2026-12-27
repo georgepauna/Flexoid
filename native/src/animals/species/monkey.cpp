@@ -331,7 +331,7 @@ SpeciesDef monkey() {
     .parts = parts,
     .channels = {{"gum", {"skin", "#b3565c"}}, {"claw", {"plastic", "#3a2c28"}}},
     .fine = [](double, double y, double z, Kit& k) { return z > k.j("Head")[2] && y > k.j("Head")[1] - 0.07 ? 2.6 : 1; },
-    .manner = {.neck = 0, .head = 0, .tail = 24, .tailRun = 30, .curl = 20, .wag = 3, .wagRate = 0.4, .graze = 45},
+    .manner = {.neck = 0, .head = 0, .tail = 24, .tailRun = 30, .curl = 20, .wag = 3, .wagRate = 0.4, .graze = 45, .bow = 0.75},
     .gaits = PRIMATE_GAITS(),
     .clips = primateClips().take(monkeyClips()),
   };

@@ -1,3 +1,4 @@
+import { fights } from '../clips/fight';
 import { Euler, Matrix4, Vector3 } from 'three';
 import type { Skin } from '../../core/bones';
 import { addGrid, sweep } from '../../core/builder';
@@ -581,7 +582,7 @@ function blaze(p: APose, k: number, t: number): void {
   p.turn('Tongue', 14);
 }
 const CLIPS: Record<string, AnimalClip | null> = {
-  ...WINGED, ...FLIGHT, ...SHOWS,
+  ...WINGED, ...FLIGHT, ...SHOWS, ...fights(['Bite', 'Lunge', 'Leap', 'Spit']),
   Call: clip('Roar', 'voice', 4, false, (p, t, _u, a) => {
     carried(p, a);
     // a breath in with the neck drawn back, then the whole length of it thrown out and shaken; a grunt after

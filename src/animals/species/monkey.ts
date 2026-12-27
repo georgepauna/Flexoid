@@ -238,7 +238,7 @@ registerSpecies({
   },
   clips: { ...PRIMATE_CLIPS, ...MONKEY_CLIPS },
   gaits: PRIMATE_GAITS,
-  manner: { neck: 0, head: 0, tail: 24, tailRun: 30, curl: 20, wag: 3, wagRate: 0.4, graze: 45 },
+  manner: { bow: 0.75, neck: 0, head: 0, tail: 24, tailRun: 30, curl: 20, wag: 3, wagRate: 0.4, graze: 45 },
   channels: { gum: { kind: 'skin', color: '#b3565c' }, claw: { kind: 'plastic', color: '#3a2c28' } },
   fine: (_x, y, z, k) => (z > k.j('Head')[2] && y > k.j('Head')[1] - 0.07 ? 2.6 : 1),
 });

@@ -1,5 +1,7 @@
 #include "../dinosaurs.h"
 
+#include "../clips/fight.h"
+
 namespace fx::animals {
 
 using namespace dinosaurs;
@@ -929,7 +931,8 @@ SpeciesDef longneck() {
     .fine = [](double, double, double z, Kit& k) { return z > k.j("Head")[2] - 0.02 ? 1.9 : 1.0; },
     .manner = {.neck = 0, .head = 0, .tail = 0, .tailRun = 4, .wag = 5, .wagRate = 0.3},
     .gaits = gaits(),
-    .clips = clips(),
+    // (its head is too far off to lunge with, and what it weighs is what it fights with)
+    .clips = clips().take(quadruped_clips::fights({"Bite", "Stamp"})),
     .wear = wardrobe(),
   };
 }

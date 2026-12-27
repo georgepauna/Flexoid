@@ -1,5 +1,6 @@
 #include "../../core/builder.h"
 #include "../../core/prims.h"
+#include "../clips/fight.h"
 #include "../clips/quadruped.h"
 #include "../gait.h"
 #include "../kit.h"
@@ -1193,9 +1194,25 @@ OwnClips tricks() {
   };
 }
 
+/** The plan's own for a fight, its tusks for horns: the trunk rolled up out of the way of what it does, or hanging where it is hurt, and never on the ground. */
+OwnClips fight() {
+  OwnClips all;
+  for (const auto& [n, c] : FIGHTING()) all[n] = c;
+  all.take(fights({"Jab", "Butt", "Charge", "Stamp"}, "tusk"));
+  for (auto& [n, c] : all) if (c) {
+    const auto has = [&n = n](const char* s) { return n.find(s) != Str::npos; };
+    const bool hurt = has("Badly") || has("Hurt"), calm = hurt || has("Guard") || has("Step"), falls = n == "KnockedDown" || n == "DieRunning";
+    c->fn = [fn = c->fn, calm, falls, own = hurt || has("Flee"), loop = c->loop](APose& p, double t, double u, const A& a) {
+      fn(p, t, u, a);
+      if (!own) p.turns.remove("LeftEar"), p.turns.remove("RightEar"), ears(p, {.out = calm ? 12.0 : 44.0, .flap = 6, .at = loop ? u * 2 : t});
+      if (falls) trunk(p, a, {.yaw = 16}); else if (calm) trunk(p, a, idle(u)); else trunk(p, a, {.to = {10, -30, -110, -190}});
+    };
+  }
+  return all;
+}
 OwnClips clips() {
-  OwnClips all = going();
-  for (const OwnClips& more : {feeling(), tricks()}) all.insert(all.end(), more.begin(), more.end());
+  OwnClips all = fight();
+  for (const OwnClips& more : {going(), feeling(), tricks()}) all.insert(all.end(), more.begin(), more.end());
   return all;
 }
 

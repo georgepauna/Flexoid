@@ -41,6 +41,8 @@ bool fine(const Str& name) { return name == "whisker" || name == "whiskers"; }
 /** What stands in the skin of a toe or a jaw. */
 bool stands(const Str& name) { return name == "claw" || name == "tooth"; }
 /** What lies on the white of an eye. */
+/** What counts as dull, by its roughness. */
+constexpr double DULL = 0.6;
 bool ofEye(const Str& name) { return name == "iris" || name == "pupil" || name == "glint"; }
 
 using Triangles = List<uint32_t>;
@@ -390,7 +392,19 @@ AnimalLevel weld(const Animal& animal, int lod, double most, double tall, int si
     where.push_back({Kind::plain, key});
   }
   const int A = set.atlas;
+  // (there is always a white and dull spot, for a wound: eyes alone would be too bright a one)
+  const auto dull = [&] {
+    const AtlasInput::Plain* best = nullptr;
+    for (const AtlasInput::Plain& p : input.plains) if (p.metal == 0 && p.rough >= DULL && (!best || p.rough > best->rough)) best = &p;
+    return best ? best->key : Str();
+  };
+  if (dull().empty()) {
+    AtlasInput::Plain n;
+    n.rough = 0.9, n.metal = 0, n.key = "0.9|0";
+    input.plains.push_back(n);
+  }
   SharpAtlas atlas = sharpAtlas(input, A);
+  const Rect spot = *atlas.plain.find(dull());
 
   // 3. weld
   Welded solid, glass;
@@ -449,6 +463,8 @@ AnimalLevel weld(const Animal& animal, int lod, double most, double tall, int si
   l.lod = lod, l.triangles = solid.a.triangles() + glass.a.triangles();
   l.opaque = std::move(solid.a), l.opaque.uv = std::move(solid.uv), l.opaque.inkId = std::move(solid.ink);
   if (!glass.a.index.empty()) l.glass = std::move(glass.a);
+  l.white = {(spot.x + double(spot.w) / 2) / A, (spot.y + double(spot.h) / 2) / A};
+  if (const auto i = std::find(surfaces.begin(), surfaces.end(), "coat"); i != surfaces.end()) l.coat = int(i - surfaces.begin());
   l.atlas = std::move(atlas.px), l.side = A;
   if (!lod) l.made = std::move(atlas.made), l.glow = std::move(atlas.glow), l.small = atlas.side;
   return l;

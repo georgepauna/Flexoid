@@ -56,6 +56,10 @@ export interface ClipContext {
   length: number;
   body: Record<string, number>;
   options: Record<string, string>;
+  /** Another clip of this animal's, as it does that, laid into a pose: at `u` (0 to 1, and round again) of the way through. How a clip is laid over the animal's own walk or run. */
+  own(name: string, p: APose, u: number): void;
+  /** How many seconds a clip of its takes. */
+  lasts(name: string): number;
 }
 export const CLIP_KINDS = ['stand', 'move', 'rest', 'eat', 'voice', 'feel', 'fight', 'tricks', 'air', 'water'] as const;
 export type ClipKind = (typeof CLIP_KINDS)[number];
@@ -66,16 +70,48 @@ export interface AnimalClip {
   /** Seconds, or a gait by its name: the clip is then one stride of it (or `strides`), and goes at its speed. */
   length: number | string;
   strides?: number;
+  /** As long as the clip this animal has of that name, and going as that does (a share of its speed: `speed`): for what is laid over it with `ClipContext.own`. `length` is then only what is usual. */
+  like?: string;
   loop: boolean;
   fn: ClipFn;
+  /** The same before its species has laid it on the ground, where that is done to every clip: what `ClipContext.own` plays, or it would be done twice. */
+  raw?: ClipFn;
   /** How long `length` really takes on a small animal and on a big one: true (as a loop of feeling: a mouse is quicker than a cow), or false for a clip that takes what it says. Default true. */
   tempo?: boolean;
-  /** Metres a second it moves over the ground (a gait's clip has it from the gait); over 0 ahead. */
-  speed?: number;
+  /**
+   * How fast it moves over the ground, over 0 ahead: for a gait's clip a share of the gait's own speed (1), for another leg lengths a second,
+   * or as fast as a gait, by its name.
+   */
+  speed?: number | string;
+  /** Which way that is, degrees to its left of straight ahead (0). */
+  heading?: number;
+  /** For how many seconds from its beginning a clip that does not go round goes at that speed: a leap to where it comes down. */
+  travels?: number;
   /** The clip a one-shot ends in, that goes on from its last frame ('Lie' after 'LieDown'). */
   into?: string;
+  /** The clip whose pose it begins in, where that is not standing: the last of a one-shot, the first of a loop. */
+  from?: string;
+  /** What it does to somebody, where it is a blow or something sent off. */
+  blow?: AnimalBlow;
   /** Moments a game wants to know: `{ bite: 0.4 }`, seconds as `fn` counts them. */
   marks?: Record<string, number>;
+}
+/** What a game's rules read of an attack, without an animal or a picture. */
+export interface AnimalBlow {
+  /** What lands: `teeth`, `claws`, `horn`, `hoof`, `tail`, `body` (the weight of it), or `thrown` for what is sent off. */
+  by: string;
+  /** The bone that lands, or that it leaves from. */
+  bone: string;
+  /** How much of a blow it is: which of the three a player has to tell apart by the wind-up. */
+  weight: 'quick' | 'heavy' | 'big';
+  /** Seconds into the clip at which it lands, and from which it can turn and go again. */
+  at: number;
+  free: number;
+  /** How far ahead of its place it gets as it lands, over how many degrees; 360 is all round. A clip says it in leg lengths, and an animal that is kept has it measured on its own body, metres (`animalData`): only what goes all round stays as the clip says. */
+  reach: number;
+  arc: number;
+  /** Which way it goes, degrees to its left; nothing said: ahead. 180: at whoever is behind it. */
+  to?: number;
 }
 /** How an animal of a kind carries itself, over the clips every one of its plan has. */
 export interface Manner {
@@ -90,6 +126,8 @@ export interface Manner {
   wagRate?: number;
   /** How steeply the head points down when the muzzle is at the ground, degrees (55). */
   graze?: number;
+  /** How far the head goes down in a threat or a butt, against what is usual (1): one built low, or with its head hung low, has the ground there. */
+  bow?: number;
   /** The most the neck bends to bring it there, degrees: a short thick one 70. */
   bend?: number;
   /** Short legs under a long back: it sits only as high as its forelegs hold it, with the rump on the ground. */
@@ -175,6 +213,8 @@ export interface SpeciesDef {
   fur?: { len?: number; gap?: number; much?: number; dark?: number; light?: number } | null;
   /** Whatever is not the skin: eyes, ears, claws, horns, hair, feathers. */
   parts(k: Kit): void;
+  /** Bones that are gone once it is hurt, and those that are gone besides once it is badly hurt, with all that hangs on them alone: a horn, a slab of its back. What was under it has to be there. */
+  breaks?: { hurt?: string[]; badly?: string[] };
   /** The looks of the meshes `parts` draws, by channel. `coat` and `eyeWhite` … are there already (see `CHANNELS`). */
   channels?: Record<string, ChannelLook>;
   /** How much more of the coat's texture a place gets than the rest (its head: 2). */

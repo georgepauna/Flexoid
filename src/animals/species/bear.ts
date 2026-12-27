@@ -1,3 +1,4 @@
+import { fights } from '../clips/fight';
 import { Matrix4, Vector3 } from 'three';
 import type { Skin } from '../../core/bones';
 import { sweep } from '../../core/builder';
@@ -377,5 +378,5 @@ registerSpecies({
   },
   fine: (_x, y, z, k) => (z > k.j('Head')[2] && y > k.j('Head')[1] - 0.1 ? 2.4 : 1),
   wear: WEAR,
-  clips: { ...URSID_CLIPS, ...sitting(40), ...FISHING },
+  clips: { ...URSID_CLIPS, ...sitting(40), ...FISHING, ...fights(['Bite', 'Swipe', 'Stamp']) },
 });

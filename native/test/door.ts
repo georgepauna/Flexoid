@@ -91,18 +91,31 @@ function beasts(every: boolean): void {
     ['{"species":"horse","wear":{"body":"","neck":{"id":"collar","colors":{"strap":"#335577"}}},"body":{"legs":9},"style":"cartoon"}', { levels: [3] }],
     // (asked for in flat triangles, which it has none of yet: it is softly painted, and says so)
     ['{"species":"dog","style":"faceted"}', { levels: [2], clips: ['Walk'] }],
+    // (one that fights, with what it plays where it is hurt)
+    ['{"species":"wolf"}', { levels: [3], clips: ['Idle', 'Walk', 'Run', 'Attack', 'Hurt', 'Die', 'IdleHurt', 'IdleBadly', 'WalkBadly', 'LungeReady', 'LungeHold', 'LungeStrike', 'StepLeft', 'Dead'] }],
+    // (one that loses a horn and slabs of its back, and kicks behind it)
+    ['{"species":"gatebreaker"}', { levels: [2], clips: ['Idle', 'Walk', 'WalkBadly', 'KickHold', 'KickStrike', 'SweepStrike', 'Die', 'Dead'] }],
+    ['{"species":"palejaw","breed":"lead","pattern":"cold"}', { levels: [2], clips: ['Idle', 'Run', 'PackHowl', 'LeapStrike', 'DieRunning'] }],
     ...['crab', 'butterfly', 'octopus', 'snake', 'fish', 'chicken'].map((s): [string, Making] => [`{"species":"${s}"}`, { levels: [1, 3], clips: ['Idle', 'Attack', 'Die'].filter((c) => animals().find((a) => a.species === s)!.clips.includes(c)) }]),
   ];
   for (const [config, how] of asked) {
     const p = makeAnimal(config, how), kept = p.kept;
     say(`animal ${config}`);
     for (const l of ofPerson(p)) say(l);
+    for (const { level } of p.levels) for (const list of [wounds('badly', true, 3), wounds('badly', false, 4), everywhere()]) say(ofPatched(patched(p, level, list)));
     const a = new Animal(kept), list = a.clips(), step = (n: number): void => { for (let i = 1; i <= n; i++) { const m = a.update(1 / 30); if (m.length) say(`marks ${JSON.stringify({ m })}`); if (i % 10 === 0) say(`pose ${ofPose(a.pose())}`); } };
     for (const c of list) say(`clip ${JSON.stringify(c)}`);
-    say(`bones ${a.bones().join()}`), say(`pose ${ofPose(a.pose())}`), step(1);
+    say(`bones ${a.bones().join()}`), say(`body ${JSON.stringify(a.body())}`), say(`pose ${ofPose(a.pose())}`), step(1);
     for (const c of list.slice(0, 9)) say(said(() => a.play(c.name))), step(c.loop ? 20 : 60), say(`${a.playing()} ${said(() => a.time())}`);
     say(said(() => a.play(list[0].name, { fade: 0, speed: 1.5, at: 0.1, loop: false }))), say(said(() => a.watch([2, 0.6, 1]))), step(20), say(said(() => a.watch([-0.4, 0, 1]))), step(20), say(said(() => a.watch([0, 1, -3]))), step(20), say(said(() => a.watchOff())), step(60);
     say(said(() => a.play(list.at(-1)!.name, { goOn: false }))), say(said(() => a.pace(0.5))), step(20), say(said(() => a.pace(-1))), say(said(() => a.play('Nothing'))), say(said(() => a.watch([0, NaN, 0]))), say(said(() => a.stop())), step(10), say(said(() => a.pace(1)));
+    // struck from every side as it goes, and worse off the longer it lasts
+    const going = list.find((c) => c.name === 'Walk')?.name ?? list[0].name;
+    say(said(() => a.play(going, { speed: 1.2 })));
+    for (const [from, much] of [[0, 1], [90, 1.5], [180, 0.6], [-90, 1], [40, 9]]) say(said(() => a.flinch(from, much))), step(10);
+    say(said(() => a.flinch(0))), step(2), say(said(() => a.flinch(120))), step(20);
+    for (const how of ['hurt', 'badly', 'whole', 'badly', 'dead']) say(said(() => a.condition(how))), step(20), say(a.playing());
+    say(said(() => a.play(list[0].name))), step(20), say(a.playing()), say(said(() => a.flinch(NaN))), say(said(() => a.stop())), step(10);
   }
 }
 if (one === 'speed') speed();

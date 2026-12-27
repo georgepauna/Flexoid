@@ -4,6 +4,7 @@ import type { Skin } from '../../core/bones';
 import { sweep } from '../../core/builder';
 import { clamp, hash, lerp, smoothstep } from '../../core/math';
 import { ball, box } from '../../core/prims';
+import { fights } from '../clips/fight';
 import { carried, down, QUADRUPED } from '../clips/quadruped';
 import { backbone, bloom, boss, chart, clearAway, clearOf, clip, D, drape, EGG_LOOKS, eggBones, eggShell, face, FIELDS, hatching, headFrame, hide, hoop, jawFrame, jingle, lash, lay, legBars, legOf, Line, mix3, MOUTH, muzzleRing, NOD, onHide, OPEN, P, scale, seek, skullFlesh, skullParts, stud, sway, tassel, thorn, tilt, X, Y, Z } from '../dinosaurs';
 import type { Field, Head, Skull } from '../dinosaurs';
@@ -632,6 +633,7 @@ registerSpecies({
   paint,
   parts,
   gaits: GAIT,
-  clips: { ...OWN, Canter: null, Jump: null },
+  // (its head is too far off to lunge with, and what it weighs is what it fights with)
+  clips: { ...OWN, ...fights(['Bite', 'Stamp']), Canter: null, Jump: null },
   fine: (_x, _y, z, k) => (z > k.j('Head')[2] - 0.02 ? 1.9 : 1),
 });

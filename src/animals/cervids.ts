@@ -1,3 +1,4 @@
+import { fights } from './clips/fight';
 import { Matrix4, Vector3 } from 'three';
 import type { Skin } from '../core/bones';
 import { addGrid, Sink, sweep } from '../core/builder';
@@ -621,6 +622,7 @@ export const flight = (a: ClipContext, T: number, cap: number): number => Math.m
 export const thrown = (t: number, from: number, to: number): number => { const v = clamp((t - from) / (to - from), 0, 1); return 4 * v * (1 - v); };
 
 export const CERVID: Record<string, AnimalClip | null> = {
+  ...fights(['Jab', 'Butt']),
   SitDown: null,
   Sit: null,
   StandUp: null,

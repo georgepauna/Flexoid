@@ -1,4 +1,5 @@
 #include "../../core/prims.h"
+#include "../clips/fight.h"
 #include "../dinosaurs.h"
 
 namespace fx::animals {
@@ -1042,7 +1043,11 @@ List<WearDef> wardrobe() {
 SpeciesDef hornface() {
   const Named<AnimalClip> its = own();
   const AnimalClip& jump = QUADRUPED()["Jump"];
-  const OwnClips all = after(Named<AnimalClip>(QUADRUPED()).take(its), tidy);
+  OwnClips every;
+  for (const auto& [n, c] : QUADRUPED()) every[n] = c;
+  every.take(quadruped_clips::fights({"Jab", "Butt", "Charge"}));
+  for (const auto& [n, c] : its) every[n] = c;
+  const OwnClips all = after(every, tidy);
   const OwnClips hornedOnly{{"Charge", std::nullopt}, {"Gore", std::nullopt}, {"LockHorns", std::nullopt}, {"ShowFrill", std::nullopt}, {"PawGround", std::nullopt}};
   return {
     .id = "hornface",

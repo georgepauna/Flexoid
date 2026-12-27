@@ -1,4 +1,5 @@
 #include "../../core/prims.h"
+#include "../clips/fight.h"
 #include "../dinosaurs.h"
 
 namespace fx::animals {
@@ -1068,8 +1069,11 @@ Named<AnimalClip> own() {
 /** Those that end or begin with its belly on the ground: the tail lies there too. */
 bool lying(const Str& name) { return name == "LieDown" || name == "Lie" || name == "FallAsleep" || name == "Sleep" || name == "GetUp"; }
 OwnClips clips() {
+  Clips every = quadruped_clips::FIGHTING();
+  for (const auto& [n, c] : quadruped_clips::fights({"Bite", "Lunge", "Charge"})) every[n] = *c;
+  for (const auto& [n, c] : own()) every[n] = c;
   OwnClips out;
-  for (const auto& e : own()) {
+  for (const auto& e : every) {
     const AnimalClip& c = e.second;
     out[e.first] = c.with({.fn = [fn = c.fn, low = lying(e.first)](APose& p, double t, double u, const ClipContext& a) {
       fn(p, t, u, a);

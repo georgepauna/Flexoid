@@ -1,5 +1,7 @@
 #include "felids.h"
 
+#include "clips/fight.h"
+
 #include <mutex>
 
 #include "../core/builder.h"
@@ -1115,6 +1117,11 @@ const OwnClips& CAT_CLIPS() {
     for (const auto& [name, clip] : every) out.emplace_back(name, name == "Stand" ? clip : withBlades(clip));
     return out;
   }();
+  return all;
+}
+OwnClips bigCat() {
+  OwnClips all = quadruped_clips::fights({"Bite", "Lunge", "Leap"});
+  for (auto& [name, clip] : all) clip = withBlades(*clip);
   return all;
 }
 AnimalClip withBlades(const AnimalClip& c) {

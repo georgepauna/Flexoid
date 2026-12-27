@@ -1063,7 +1063,7 @@ registerSpecies({
     basilisk: { label: 'Basilisk', about: 'Runs over water on two legs and looks as surprised about it as anybody.', clips: BASILISK, size: 0.55, body: { head: 0.98, snout: 1, neck: 0.9, girth: 0.8, depth: 1.1, legs: 1.28, feet: 1.32, tail: 1.18, tailthick: 0.85, spines: 1.15 }, options: { crest: 'sail', crown: 'lobe' }, pattern: 'striped', colors: { coat: '#4fae6a', shade: '#2f8a5c', light: '#a2dc8c', dark: '#1f5a4a', ink: '#1c4c3c', belly: '#dff0b8', second: '#bfe86a', crest: '#4fb8a0', eyes: '#e8b23a' } },
   },
   jawOpen: OPEN, lidShut: 86,
-  manner: { graze: 26, tail: 0 },
+  manner: { graze: 26, tail: 0, bow: 0.34 },
   gaits: GAITS_OWN, clips: clipsOf(CLIPS, after, before),
   fine: (_x, _y, z, k) => (z > k.j('Head')[2] + 0.005 ? 2 : 1),
   skeleton, flesh, paint, parts, fur: null, wear: WEAR,

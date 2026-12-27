@@ -1,3 +1,4 @@
+import { fights } from '../clips/fight';
 import { Matrix4, Vector3 } from 'three';
 import { clamp, hash, lerp, smoothstep } from '../../core/math';
 import { carried, lean, wag } from '../clips/quadruped';
@@ -402,6 +403,7 @@ function clips(): Record<string, AnimalClip | null> {
   /** The neck drawn back like a bow (`k` 1), or shot out straight ahead (-1). */
   const coil = (p: P, k: number, head: number) => { const { rest } = bodyOf(p.skel); along(p, Math.min(1, Math.abs(k)), (f, i) => [k > 0 ? rest[i] + 26 - 6 * f : lerp(rest[i], 16, 0.85), 0], [head, 0]); };
   return {
+    ...fights(['Bite', 'Lunge', 'Spit']),
     ...all,
     Sit: null, SitDown: null, StandUp: null, Sneak: null,
     Idle: { ...all.Idle, fn: (p, t, u, a) => (all.Idle.fn(p, t, u, a), chew(p, t * 1.2, hold(t, 3.4, 3.9, 6, 6.7), 13)) },

@@ -1,3 +1,4 @@
+import { fights } from '../clips/fight';
 import '../clips/quadruped';
 import { Matrix4, Vector3 } from 'three';
 import { sweep } from '../../core/builder';
@@ -779,6 +780,7 @@ function CLIPS(): Record<string, AnimalClip | null> {
   // (a raised tail hangs over at its end, like the handle of a pump)
   const pump = (p: APose, k: number): void => { p.tail({ curl: -62 * k }); };
   return {
+    ...fights(['Jab', 'Butt', 'Charge']),
     // cattle do not sit and do not creep
     Sit: null, SitDown: null, StandUp: null, Sneak: null,
     Walk: also('Walk', (p, _t, u) => swing(p, u, 0.8)),

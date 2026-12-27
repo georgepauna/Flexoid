@@ -11,6 +11,8 @@
 // `--scorch 3` has everybody but the first wear what scorch.glsl does to a surface, so many seconds after it began at their left;
 // `--eaten 0.5` eats holes into them, `--sheer 0.7` has them seen through, `--ring 0.008` lays a line round them, `--held` takes in what they hold and what lies there.
 // `--hurt whole,hurt,badly/bleeds,bandage/thigh` has the first of them whole, the next hurt and so on, round and round.
+// `--state badly` has animals be as badly off as that, `--struck 90` flinch from a blow that came a tenth of a second ago, so many degrees from their
+// left; `--shapes` draws what of them can be hit over the picture, with the point to aim at and the one to hang a bar over.
 // `--gesture` lays another clip over the arms. `--go` has them walk or run at so many metres a second, the camera along with them;
 // `--slope` has the ground go up along +Z, `--steps` by a flight of steps so high and so deep (up or down), and their feet go onto it.
 // `--aim` turns what they send off by degrees to the left and up, or at a point; `--watch` turns their heads to one, `--reach` brings a hand to one.
@@ -132,10 +134,12 @@ int main(int argc, char** argv) {
   Scorch scorch{{-100, 9, 0, 0}, {1, 0.6f, 0.1f, 0}};
   flexoid::Wear wear;
   bool wears = false;
-  bool with = false, lamp = false, validate = false, looked = false, plain = false, direct = false, looks = false;
+  bool with = false, lamp = false, validate = false, shapes = false, looked = false, plain = false, direct = false, looks = false;
   Look look;
   V3 eye, at, to;
   std::vector<std::string> who, prefer, take, lay, does, hurt;
+  std::string state;
+  std::optional<double> struck;
   std::vector<size_t> many;
   std::string meanwhile;
   float apart = 1.1f;
@@ -150,6 +154,7 @@ int main(int argc, char** argv) {
     const std::string k = argv[i];
     const char* v = i + 1 < argc ? argv[i + 1] : "";
     if (k == "--check") { validate = true; continue; }
+    if (k == "--shapes") { shapes = true; continue; }
     if (k == "--lamp") { lamp = true; continue; }
     if (k == "--props") { with = true; continue; }
     if (k == "--plain") { plain = true; continue; }
@@ -185,6 +190,8 @@ int main(int argc, char** argv) {
     else if (k == "--who") { for (const auto& s : parts(v)) who.push_back(s); }
     else if (k == "--prefer") prefer = parts(v), with = true;
     else if (k == "--hurt") hurt = parts(v);
+    else if (k == "--state") state = v;
+    else if (k == "--struck") struck = std::atof(v);
     else if (k == "--take") take = parts(v, ',', true);
     else if (k == "--lay") lay = parts(v);
     else if (k == "--does") does = parts(v);
@@ -423,6 +430,14 @@ int main(int argc, char** argv) {
       f.update(1 / 60.0);
     };
     std::vector<Stands> all;
+    const auto wounded = [&](size_t i) {
+      if (hurt.empty()) return true;
+      const auto how = parts(hurt[i % hurt.size()], '/');
+      if (how[0] == "bandage" && how.size() > 1) people.patch(all.back().one, {{.what = how[0], .where = how[1]}});
+      else if (const auto has = flexoid::wounds(how[0], how.size() > 1, (double)i + 1); has) people.patch(all.back().one, *has);
+      else { std::fprintf(stderr, "%s\n", has.why.c_str()); return false; }
+      return true;
+    };
     std::vector<flexoid::View::Kind> kinds;
     std::vector<std::vector<uint8_t>> kept;
     std::vector<std::vector<V3>> bones;
@@ -447,8 +462,10 @@ int main(int argc, char** argv) {
         if (!roster.empty()) if (const auto has = a->clips(); std::none_of(has->begin(), has->end(), [&](const auto& c) { return c.name == doing; })) doing = clip;
         if (const auto played = a->play(doing, how); !played) { std::fprintf(stderr, "%s\n", played.why.c_str()); return 1; }
         if (!watch.empty()) { const double x = watch[0] - where.x, z = watch[2] - where.z; a->watch({x * std::cos(turn) - z * std::sin(turn), watch[1], x * std::sin(turn) + z * std::cos(turn)}); }
-        for (int j = 0; j < (int)(after * 60); j++) a->update(1 / 60.0);
+        if (!state.empty()) if (const auto is = a->condition(state); !is) { std::fprintf(stderr, "%s\n", is.why.c_str()); return 1; }
+        for (int j = 0, n = (int)(after * 60); j < n; j++) { if (struck && n - j == 6) a->flinch(*struck); a->update(1 / 60.0); }
         all.push_back({people.stand(kinds[kind], stood(where, turn)), {}, *a, where});
+        if (!wounded(i)) return 1;
         if (wears) people.wear(all.back().one, &scorch, wear, slopes(bones[kind], all.back().pose().bones, [&](V3 p) { return (0.6f - p.z) * 2.5f; }));
         continue;
       }
@@ -482,12 +499,7 @@ int main(int argc, char** argv) {
       for (int j = 0; j < (int)(after * 60); j++) step(all.back(), now);
       all.back().at = now, all.back().one = people.stand(kinds[kind], stood(placed(now), turn));
       if (bag) people.props(all.back().one, bag);
-      if (!hurt.empty()) {
-        const auto how = parts(hurt[i % hurt.size()], '/');
-        if (how[0] == "bandage" && how.size() > 1) people.patch(all.back().one, {{.what = how[0], .where = how[1]}});
-        else if (const auto has = flexoid::wounds(how[0], how.size() > 1, (double)i + 1); has) people.patch(all.back().one, *has);
-        else { std::fprintf(stderr, "%s\n", has.why.c_str()); return 1; }
-      }
+      if (!wounded(i)) return 1;
       if (wears && (i || n == 1)) {
         const flexoid::Pose now = all.back().pose();
         std::vector<V3> where_;
@@ -647,6 +659,41 @@ int main(int argc, char** argv) {
       std::printf("\nas it came: %.2f ms to put it there, %.2f to look round and send it, %.2f to record\n", added[0], added[1], added[2]);
     }
     if (d.apart) std::printf("%u of %u props that nobody has are seen\n", d.apartSeen, d.apart);
+    // (each a line round where it is seen, as a game would read it: its two ends through the matrix of its bone)
+    if (shapes) for (const Stands& x : all) if (x.animal) {
+      const flexoid::Pose now = x.pose();
+      const flexoid::AnimalBody body = *x.animal.body();
+      const V3 ahead = normal(at - eye), right = normal(cross(ahead, {0, 1, 0})), up = cross(right, ahead);
+      const float lens_ = H / 2.0f / std::tan(fov * 3.14159265f / 360);
+      const auto seen = [&](V3 p) {
+        const V3 d = V3{p.x * std::cos(turn) + p.z * std::sin(turn), p.y, p.z * std::cos(turn) - p.x * std::sin(turn)} + x.at - eye;
+        const float deep = dot(d, ahead);
+        return V3{W / 2.0f + dot(d, right) / deep * lens_, H / 2.0f - dot(d, up) / deep * lens_, lens_ / deep};
+      };
+      const auto moved = [&](int b, const std::array<double, 3>& p) {
+        const float* m = &now.bones[size_t(b) * 12];
+        const auto row = [&](int r) { return float(m[r * 4] * p[0] + m[r * 4 + 1] * p[1] + m[r * 4 + 2] * p[2] + m[r * 4 + 3]); };
+        return V3{row(0), row(1), row(2)};
+      };
+      const auto draw = [&](V3 a, V3 b, float r, std::array<uint8_t, 3> c) {
+        const int x0 = std::max(0, (int)(std::min(a.x - r * a.z, b.x - r * b.z) - 2)), x1 = std::min((int)W - 1, (int)(std::max(a.x + r * a.z, b.x + r * b.z) + 2));
+        const int y0 = std::max(0, (int)(std::min(a.y - r * a.z, b.y - r * b.z) - 2)), y1 = std::min((int)H - 1, (int)(std::max(a.y + r * a.z, b.y + r * b.z) + 2));
+        for (int py = y0; py <= y1; py++) for (int px = x0; px <= x1; px++) {
+          float off = 1e9f;
+          for (int k = 0; k <= 16; k++) { const float t = k / 16.0f, z = a.z + (b.z - a.z) * t; off = std::min(off, std::hypot(px - a.x - (b.x - a.x) * t, py - a.y - (b.y - a.y) * t) - r * z); }
+          if (std::fabs(off) < 1.1f) for (int k = 0; k < 3; k++) ((uint8_t*)back.memory.at)[((size_t)py * W + px) * 4 + k] = c[k];
+        }
+      };
+      for (const flexoid::HitShape& s : body.shapes) {
+        const std::array<uint8_t, 3> c = s.name == "head" ? std::array<uint8_t, 3>{230, 40, 40} : s.name == "neck" ? std::array<uint8_t, 3>{240, 140, 20} : s.name == "body" ? std::array<uint8_t, 3>{30, 90, 230} : s.name == "legs" ? std::array<uint8_t, 3>{20, 150, 60} : std::array<uint8_t, 3>{150, 40, 190};
+        draw(seen(moved(s.index, s.from)), seen(moved(s.index, s.to)), (float)s.radius, c);
+      }
+      const float dot_ = (float)body.height * 0.02f;
+      for (const flexoid::Placed& p : now.places) if (p.id == "aim") { const V3 q = seen({p.at[3], p.at[7], p.at[11]}); draw(q, q, dot_, {0, 0, 0}), draw(q, q, dot_ * 2.5f, {0, 0, 0}); }
+      const V3 bar = seen({(float)now.hips[0], (float)(now.hips[1] + body.bar), (float)now.hips[2]});
+      const float wide = (float)body.length * 0.2f * bar.z;
+      draw({bar.x - wide, bar.y, bar.z}, {bar.x + wide, bar.y, bar.z}, dot_, {200, 0, 0});
+    }
     png(out.c_str(), back.memory.at, W, H);
   }
   }

@@ -1,3 +1,4 @@
+import { FIGHTING, fights } from '../clips/fight';
 import { Matrix4, Vector3 } from 'three';
 import { skinMix } from '../../core/bones';
 import type { Skin } from '../../core/bones';
@@ -872,7 +873,7 @@ function peep(p: APose, t: number): void {
 }
 /** Those that end or begin with its belly on the ground: the tail lies there too. */
 const LYING = new Set(['LieDown', 'Lie', 'FallAsleep', 'Sleep', 'GetUp']);
-const CLIPS: Record<string, AnimalClip | null> = { ...Object.fromEntries(Object.entries(OWN).map(([n, c]) => [n, { ...c, fn: (p: APose, t: number, u: number, a: ClipContext) => { c.fn(p, t, u, a); if (LYING.has(n)) settled(p); feet(p); chin(p, B(p)); } } as AnimalClip])), Canter: null };
+const CLIPS: Record<string, AnimalClip | null> = { ...Object.fromEntries(Object.entries({ ...FIGHTING, ...(fights(['Bite', 'Lunge', 'Charge']) as Record<string, AnimalClip>), ...OWN }).map(([n, c]) => [n, { ...c, fn: (p: APose, t: number, u: number, a: ClipContext) => { c.fn(p, t, u, a); if (LYING.has(n)) settled(p); feet(p); chin(p, B(p)); } } as AnimalClip])), Canter: null };
 const EGGS = hatching({
   curl: (p, k) => { p.y -= 0.6 * k; p.z -= 0.16 * k; p.leg('H', { lay: 0.8 * k, ahead: 0.16 * k, splay: 12 * k }); tilt(p, 34 * k); p.neck({ up: -112 * k, left: 16 * k }).head({ up: -30 * k, left: 18 * k }); arms(p, { elbow: 20 * k }); },
   leap: (p, air, crouch) => { p.leg('H', { up: 0 }); for (const id of ['HL', 'HR']) { const g = p.legs[id]; g.up += 0.12 * air; g.flat = Math.min(g.flat, 1 - air); g.curl += 40 * air; } arms(p, { out: 46 * air, swing: 20 * air, elbow: 16 * crouch }); },

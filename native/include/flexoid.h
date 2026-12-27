@@ -170,6 +170,19 @@ struct Level {
   std::optional<double> skin;
 };
 
+/** Where on an animal a wound or a bandage may be, one for each side; metres, in the animal as it was made. For `patched`, which reads them of a `Person`. */
+struct WoundPlace {
+  std::string where;
+  std::string side;
+  /** Inside, behind the middle of it; which way the blood runs there; which way it looks out; and what a bandage goes round, where that is another way. */
+  std::array<double, 3> mid{};
+  std::array<double, 3> down{};
+  std::array<double, 3> out{};
+  std::optional<std::array<double, 3>> round;
+  /** The bones whose skin it may lie on, by their places in `Animal::bones`; and how far from the middle that may be. */
+  std::vector<double> bones;
+  double reach = 0;
+};
 /** A person that is made: what there is to draw of it, and what a `Figure` is made from. */
 struct Person {
   /** What it is, as JSON, with everything that was left out filled in. */
@@ -182,9 +195,12 @@ struct Person {
   double body = 1;
   /** How it takes the light, by its style: "real" surfaces, soft paint ("painted"), ink on plain paint ("inked"), "flat" colour with one hard shadow, or triangles that are flat each by itself ("faceted", `Level::faceted`). */
   std::string surface;
-  /** Where each bone turns in the figure as it was made, which is how its meshes are (three numbers a bone in the order of `bones()`, metres): the matrix of a bone (`Pose::bones`) puts the joint to where it is. And the colour of its skin as light. Neither for an animal. */
+  /** Where each bone turns in the figure as it was made, which is how its meshes are (three numbers a bone in the order of `bones()`, metres): the matrix of a bone (`Pose::bones`) puts the joint to where it is. And the colour of its skin as light: not for an animal. */
   std::vector<double> joints;
   std::optional<std::array<double, 3>> tone;
+  /** Of an animal: where on it wounds and bandages go (`patched`), and how large they are there against those of a person of 1.75 m. */
+  std::vector<WoundPlace> places;
+  double wound = 1;
   /** In the order they were asked for. */
   std::vector<Level> levels;
   /** What a `Figure` needs, on whichever thread that is to be: some kilobytes, without meshes and pictures. A game may keep it in a file. */
@@ -227,7 +243,7 @@ struct Patched {
   std::vector<double> missed;
 };
 /**
- * Lays wounds and bandages on somebody, at one of the levels they were made at: cut out of that level's own surface a hair above
+ * Lays wounds and bandages on somebody, or on an animal (`upperArm` and `forearm` are of its foreleg, `thigh` and `shin` of its hind leg), at one of the levels they were made at: cut out of that level's own surface a hair above
  * it, on skin and cloth alike, so that they bend with it. Nothing is made again, and the person stays as it is: to put
  * another on, or to take one off, ask for all it has then. Some milliseconds (`docs/NATIVE.md`), on any thread. The person
  * must have its pieces still.
@@ -274,15 +290,21 @@ struct ClipHand {
 };
 /** What a clip does to somebody as it lands: for the rules of a game, which need neither a figure nor a picture to read it. */
 struct Blow {
-  /** What lands: "edge", "point", "weight" (the head of a maul, a shield), "body", or "thrown" for a stone, an arrow or a spell that was sent off. Empty for a clip that is no blow, or of which nothing is said. */
+  /** What lands: "edge", "point", "weight" (the head of a maul, a shield), "body", or "thrown" for a stone, an arrow or a spell that was sent off; of an animal also "teeth", "claws", "horn", "tusk", "hoof" or "tail". Empty for a clip that is no blow, or of which nothing is said. */
   std::string by;
+  /** The bone that lands, or that it leaves from: that of its mark. */
+  std::string bone;
+  /** Of an animal: "quick", "heavy" or "big", the three that a player has to tell apart by how it winds up. */
+  std::string weight;
   /** Seconds into the clip at which it lands, or leaves the hand: its `strike` or `launch`. */
   double at = 0;
   /** Seconds into the clip from which the figure can turn and go again: what is left of it only settles. */
   double free = 0;
-  /** How far ahead of the figure's place it gets as it lands, and over how wide an arc: metres for somebody 1.75 m tall with the weapon the clip was drawn with (`Lunge`: a sword), and degrees. Noughts for what is sent off. */
+  /** How far ahead of the figure's place it gets as it lands, and over how wide an arc: metres for somebody 1.75 m tall with the weapon the clip was drawn with (`Lunge`: a sword), and degrees; for an animal as it is on this one, measured, all but a blow that goes all round (360). Noughts for what is sent off. */
   double reach = 0;
   double arc = 0;
+  /** Which way it goes, degrees to the left: 0 ahead, 180 at whoever is behind (an animal's `KickStrike`). */
+  double to = 0;
 };
 /** The other one of an act of two: the clip they play, begun in the same frame, and where they stand, seen from the one whose clip this is: metres to the left of it and ahead of it (for two of 1.75 m), turned so many degrees to the left of the way it faces. Played the other way round, both of them, `left` and `yaw` are to the right. */
 struct ClipOther {
@@ -798,6 +820,37 @@ Answer<std::vector<AnimalOf>> animals();
  */
 Answer<Person> makeAnimal(const std::string& config, const Making& how = {});
 
+/** A part of an animal that can be hit: all that is nearer than `radius` to the line from one point to the other. */
+struct HitShape {
+  /** "head", "neck", "body", "legs", "tail" or "wing". */
+  std::string name;
+  /** The bone it goes with, and which that is in `Animal::bones` and `Pose::bones`: that matrix puts the two points to where they are now. */
+  std::string bone;
+  int index = 0;
+  /** In the animal as it was made, metres. */
+  std::array<double, 3> from{};
+  std::array<double, 3> to{};
+  double radius = 0;
+};
+/** A way an animal has of going ahead: metres a second, and the radius of the tightest circle it goes round at that, metres. */
+struct GaitOf {
+  std::string clip;
+  double speed = 0;
+  double circle = 0;
+};
+/** What the rules of a game ask of an animal's body. Its lock-on point is the place "aim" in every `Pose`. */
+struct AnimalBody {
+  /** As it stands, metres: how high, horns and all; from its nose to the end of its tail; and from side to side, the gap it goes through. */
+  double height = 0;
+  double length = 0;
+  double width = 0;
+  /** So far over `Pose::hips` a bar hangs clear of it. */
+  double bar = 0;
+  /** (of every clip it has, whether that was kept or not) */
+  std::vector<GaitOf> gaits;
+  std::vector<HitShape> shapes;
+};
+
 /** How an animal plays a clip. */
 struct AnimalPlaying {
   /** Seconds in which it takes over from what plays: 0.25, unless given. */
@@ -823,10 +876,12 @@ class Animal {
   Animal() = default;
   explicit operator bool() const { return in != nullptr; }
 
-  /** What was kept for it to play: name, `group`, `label`, `seconds`, `loop`, `speed` and `heading` for this very animal, `marks` (without a bone) and `into`. The rest says nothing. */
+  /** What was kept for it to play: name, `group`, `label`, `seconds`, `loop`, `speed`, `heading` and `travels` for this very animal, `marks` (without a bone), `from`, `into` and `blow`. The rest says nothing. */
   Answer<std::vector<ClipOf>> clips() const;
   /** Its bones by name, in the order of `Pose::bones`. They are other ones for other species. */
   Answer<std::vector<std::string>> bones() const;
+  /** How large it is, how fast and how tight it goes, and what of it can be hit. */
+  Answer<AnimalBody> body() const;
 
   /** Play a clip in place of the one before; how many seconds it takes. */
   Answer<double> play(const std::string& clip, const AnimalPlaying& how = {}) const;
@@ -836,6 +891,19 @@ class Animal {
   Answer<double> time() const;
   /** The clip that plays goes on at another speed from where it is; 0 has it stand still. Whether one plays. */
   Answer<bool> pace(double speed) const;
+  /**
+   * How badly it is off, from now on: "whole", "hurt" (it breathes hard as it stands) or "badly" (it limps, and holds itself
+   * low). What plays goes over into the clip for that from the same moment of its round, and so does what is played later:
+   * "Walk" is then `WalkBadly`, which `playing` says and whose speed `clips` has. Those clips are kept with it as any other:
+   * `IdleHurt`, `IdleBadly`, `WalkBadly`, `RunBadly`. Where one is not there, the clip that was asked for plays. And what breaks
+   * off this kind when it is hurt is gone, at once and at every level: horns and slabs of the gatebreaker.
+   */
+  Answer<bool> condition(const std::string& how) const;
+  /**
+   * It flinches from a blow, half a second long, over whatever plays, which goes on, and its feet with it: from so many degrees to
+   * its left (0: from the front, 180: from behind), and how hard: 1 as a rule, 1.5 at the most.
+   */
+  Answer<bool> flinch(double from = 0, double much = 1) const;
   /** Everything stops, and it stands as it was made. */
   Answer<bool> stop() const;
 
@@ -1033,6 +1101,10 @@ std::string json(const SliderOf& o);
 std::string json(const ChoiceOf& o);
 std::string json(const AnimalOf& o);
 std::string json(const AnimalPlaying& o);
+std::string json(const WoundPlace& o);
+std::string json(const HitShape& o);
+std::string json(const GaitOf& o);
+std::string json(const AnimalBody& o);
 bool read(const std::string& text, Workplace& o);
 bool read(const std::string& text, WorkedAt& o);
 bool read(const std::string& text, WorkSpot& o);
@@ -1071,6 +1143,10 @@ bool read(const std::string& text, SliderOf& o);
 bool read(const std::string& text, ChoiceOf& o);
 bool read(const std::string& text, AnimalOf& o);
 bool read(const std::string& text, AnimalPlaying& o);
+bool read(const std::string& text, WoundPlace& o);
+bool read(const std::string& text, HitShape& o);
+bool read(const std::string& text, GaitOf& o);
+bool read(const std::string& text, AnimalBody& o);
 
 // ---- the library itself ------------------------------------------------------------------------------------------------
 

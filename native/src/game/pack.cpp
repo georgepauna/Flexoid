@@ -296,13 +296,22 @@ template <class A> void fields(A& a, PropPackData& v) { a.must("game", v.game), 
 
 // an animal that moves
 
+template <class A> void fields(A& a, animals::AnimalBlow& v) {
+  a.must("by", v.by), a.must("bone", v.bone), a.must("weight", v.weight), a.must("at", v.at), a.must("free", v.free), a.must("reach", v.reach), a.must("arc", v.arc), a.may("to", v.to);
+}
 template <class A> void fields(A& a, animals::AnimalKeptClip& v) {
-  a.must("name", v.name), a.must("label", v.label), a.must("kind", v.kind), a.must("loop", v.loop), a.must("duration", v.duration), a.must("speed", v.speed), a.may("into", v.into), a.must("marks", v.marks), a.must("data", v.data);
+  a.must("name", v.name), a.must("label", v.label), a.must("kind", v.kind), a.must("loop", v.loop), a.must("duration", v.duration), a.must("speed", v.speed), a.may("into", v.into), a.must("marks", v.marks);
+  a.may("heading", v.heading), a.may("travels", v.travels), a.may("from", v.from), a.may("blow", v.blow), a.must("data", v.data);
 }
 template <class A> void fields(A& a, animals::AnimalData::Place& v) { a.must("name", v.name), a.must("bone", v.bone), a.must("at", v.at), a.must("turn", v.turn); }
 template <class A> void fields(A& a, animals::AnimalData::Look& v) { a.must("neck", v.neck), a.must("head", v.head), a.must("eyes", v.eyes), a.must("from", v.from); }
+template <class A> void fields(A& a, animals::AnimalData::Gives& v) { a.must("front", v.front), a.must("back", v.back), a.must("tail", v.tail), a.must("ears", v.ears), a.must("legs", v.legs); }
+template <class A> void fields(A& a, animals::AnimalShape& v) { a.must("name", v.name), a.must("bone", v.bone), a.must("from", v.from), a.must("to", v.to), a.must("r", v.r); }
+template <class A> void fields(A& a, animals::AnimalBody::Going& v) { a.must("clip", v.clip), a.must("speed", v.speed), a.must("circle", v.circle); }
+template <class A> void fields(A& a, animals::AnimalBody& v) { a.must("length", v.length), a.must("width", v.width), a.must("bar", v.bar), a.must("gaits", v.gaits), a.must("shapes", v.shapes); }
+template <class A> void fields(A& a, animals::AnimalData::Breaks& v) { a.must("hurt", v.hurt), a.must("badly", v.badly); }
 template <class A> void fields(A& a, animals::AnimalData& v) {
-  a.must("config", v.config), a.must("height", v.height), a.must("reach", v.reach), a.must("names", v.names), a.must("parents", v.parents), a.must("at", v.at), a.must("places", v.places), a.must("look", v.look), a.must("clips", v.clips);
+  a.must("config", v.config), a.must("height", v.height), a.must("reach", v.reach), a.must("names", v.names), a.must("parents", v.parents), a.must("at", v.at), a.must("places", v.places), a.must("look", v.look), a.must("gives", v.gives), a.must("breaks", v.breaks), a.must("body", v.body), a.must("clips", v.clips);
 }
 
 template <class T> std::vector<uint8_t> packed(const T& d) {
@@ -368,6 +377,9 @@ AnimalData unpackAnimal(const std::vector<uint8_t>& bytes) {
   bool whole = n > 0 && there(d.look.head) && d.parents.size() == d.names.size() && d.at.size() == d.names.size() * 3;
   for (int i = 0; whole && i < n; i++) whole = d.parents[i] < i;
   for (const auto& p : d.places) whole = whole && there(p.bone);
+  for (const auto& s : d.body.shapes) whole = whole && there(s.bone);
+  for (const List<int>* some : {&d.gives.front, &d.gives.back, &d.gives.tail, &d.gives.ears, &d.gives.legs, &d.breaks.hurt, &d.breaks.badly}) for (const int b : *some) whole = whole && there(b);
+  for (const int b : d.gives.legs) whole = whole && d.parents[b] >= 0;
   for (const auto* all : {&d.look.neck, &d.look.eyes}) for (const int b : *all) whole = whole && there(b);
   if (!whole) throw Refused("An animal that was kept, damaged or cut short");
   return d;

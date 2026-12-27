@@ -1,3 +1,4 @@
+import { fights } from './clips/fight';
 import { Matrix4, Vector3 } from 'three';
 import type { Skin } from '../core/bones';
 import { addGrid, sweep } from '../core/builder';
@@ -505,6 +506,7 @@ export function bleat(p: APose, t: number, a: ClipContext, o: { long: number; ra
 const chew = (p: APose, at: number, much = 1): APose => p.jaw(much * (5 + 5 * Math.cos(TAU * at))).turn('Jaw', 0, 8 * much * Math.sin(TAU * at), 3 * much * Math.sin(TAU * at));
 
 export const CAPRINE: Record<string, AnimalClip | null> = {
+  ...fights(['Jab', 'Butt']),
   // (they do not sit as a dog does)
   SitDown: null, Sit: null, StandUp: null,
   LieDown: clip('Lie down, knees first', 'rest', 2.4, false, (p, t, _u, a) => {

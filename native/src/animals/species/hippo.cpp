@@ -1,4 +1,5 @@
 #include "../../core/prims.h"
+#include "../clips/fight.h"
 #include "../oddities.h"
 
 namespace fx::animals {
@@ -502,7 +503,7 @@ void lying(APose& p, double u) {
 OwnClips clips() {
   // (its stump of a tail lies out behind when it sits, or it would not know which way to go round)
   const auto sits = [](APose& p) { p.tail({.up = 1.5 * p.up}); };
-  return tidied({
+  return tidied(quadruped_clips::fights({"Bite", "Lunge", "Charge"}).take({
     {"Idle", also("Idle", [](APose& p, double t, double u, const A& a) {
       // (its ears go round like propellers and stop)
       if (!nosed(a)) p.ears({.back = 24 * hold(t, 1.7, 1.75, 2.35, 2.5) * wave(t * 7), .turn = 20 * hold(t, 1.7, 1.75, 2.35, 2.5) * wave(t * 7 + 0.25)});
@@ -666,7 +667,7 @@ OwnClips clips() {
       afloat(p, a, t / 2.6, g, 2, 0.6);
       p.shift("F", {.out = 0.2 * hold(t, 0.8, 1, 1.3, 1.6), .ahead = 0.16 * hold(t, 0.8, 1, 1.3, 1.6)});
     }, {.into = "Float", .marks = {{"leap", 0.72}, {"splash", 1.44}}})},
-  });
+  }));
 }
 /** What those with a nose do in place of what those with a mouth do. */
 OwnClips noses() {

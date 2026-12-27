@@ -1,6 +1,7 @@
 #include "quadruped.h"
 
 #include "../gait.h"
+#include "fight.h"
 
 namespace fx::animals::quadruped_clips {
 
@@ -12,12 +13,6 @@ using A = ClipContext;
  * What every animal on four legs can do. A species has all of these from the start, in its own proportions and its own
  * manner (`Manner`), and puts its own in place of those it does another way.
  */
-struct Own { double neck, head, tail, tailRun, curl, wag, wagRate, graze; };
-Own M(const A& a) {
-  const Manner& m = a.manner;
-  return {orElse(m.neck, 0.0), orElse(m.head, 0.0), orElse(m.tail, 0.0), orElse(m.tailRun, 10.0), orElse(m.curl, 0.0), orElse(m.wag, 6.0), orElse(m.wagRate, 0.6), orElse(m.graze, 55.0)};
-}
-
 void turn(APose& p, double u, const A& a, int way) {
   carried(p, a);
   stride(p, a.gaits["walk"], u, {.much = 0.5, .turn = double(way)});
@@ -34,10 +29,6 @@ void sleep(APose& p, double k, const A& a) {
 
 }  // namespace
 
-void carried(APose& p, const A& a, double run) {
-  const Own m = M(a);
-  p.neck({.up = m.neck}).head({.up = m.head}).tail({.up = lerp(m.tail, m.tailRun, run), .curl = m.curl});
-}
 void lean(APose& p, double side) {
   p.x += 0.035 * side;
   p.roll += -1.6 * side;
@@ -49,13 +40,8 @@ void graze(APose& p, const A& a, double k, double over) {
   p.shift("FL", {.ahead = 0.12 * k});
   p.shift("FR", {.ahead = -0.08 * k});
 }
-Frame frame(const APose& p) {
-  const Vec3 &s = p.skel.where("LeftUpperArm"), &h = p.skel.where("LeftThigh");
-  const double back = s.z - h.z;
-  return {.fore = s.y, .hips = h.y, .back = back, .leggy = min(1.0, s.y / back / 0.88)};
-}
 double low(APose& p, double k) {
-  const auto [fore, hips, back, leggy] = frame(p);
+  const auto [fore, hips, back, leggy, room] = frame(p);
   const double w = smoothstep(0.95, 0.85, leggy), up = lerp(34, min(34.0, (asin((0.98 * fore - 0.35 * hips) / back) * 180) / PI), w);
   p.up += (up - 34) * k;
   p.lie = max(p.lie, w * clamp(k, 0, 1));
@@ -73,24 +59,6 @@ void sit(APose& p, double k, const A& a) {
   p.tail({.up = -8 * k});
   if (orElse(a.manner.low, false)) low(p, k);
 }
-void lie(APose& p, double k) {
-  const double d = smoothstep(0, 1, k);
-  p.lie = d;
-  p.sink = 0.015 * d;
-  p.leg("H", {.out = 0.2 * d, .ahead = 0.36 * d, .lay = d, .splay = 30 * d});
-  p.leg("F", {.out = 0.03 * d, .ahead = 0.52 * d, .lay = d});
-}
-void down(APose& p, double k) {
-  p.roll += 86 * k;
-  p.lie = smoothstep(0.35, 1, k);
-  p.sink = 0.02;
-  const double f = smoothstep(0.1, 0.8, k);
-  if (p.legs.has("FL")) p.leg("FL", {.free = f, .joints = {12, 10, -14, -20}});
-  if (p.legs.has("FR")) p.leg("FR", {.free = f, .joints = {26, 6, -20, -20}});
-  if (p.legs.has("HL")) p.leg("HL", {.free = f, .joints = {-10, -14, 16, -16}});
-  if (p.legs.has("HR")) p.leg("HR", {.free = f, .joints = {6, -22, 24, -16}});
-}
-
 const Clips& QUADRUPED() {
   constexpr auto clip = clipOf;
   static const Clips all{
@@ -435,7 +403,8 @@ const Clips& QUADRUPED() {
       p.blink(1);
     }, {})},
   };
-  return all;
+  static const Clips whole = [] { Clips c = all; for (const auto& [k, clip] : FIGHTING()) c[k] = clip; return c; }();
+  return whole;
 }
 
 }  // namespace fx::animals::quadruped_clips

@@ -671,7 +671,7 @@ registerSpecies({
     ancient: { label: 'Ancient giant', about: 'As long as a bus. It had dinosaurs for dinner.', size: 2.1, body: { head: 1.16, snout: 1.22, jaw: 1.12, girth: 1.12, legs: 1.05, scutes: 1.7, crest: 1.5, teeth: 1.35, eyes: 0.8, tailthick: 1.12 }, options: { snout: 'knob', brow: 'horns' }, pattern: 'mossy', colors: { coat: '#7a6a4c', shade: '#534a37', light: '#b9a679', dark: '#352e22', belly: '#dccda0', plates: '#5e543e', moss: '#66803c', eyes: '#e2822c' } },
   },
   jawOpen: OPEN, lidShut: 90,
-  manner: { graze: 20, tail: 0 },
+  manner: { graze: 20, tail: 0, bow: 0.34 },
   gaits: GAITS_OWN, clips: clipsOf(CLIPS),
   fine: (_x, _y, z, k) => (z > k.j('Head')[2] + 0.02 ? 1.7 : 1),
   skeleton, flesh, paint, parts, fur: null, wear: WEAR,

@@ -1209,7 +1209,7 @@ OwnClips clips() {
     })},
   });
   for (auto& [name, c] : all) c = alive(*c);
-  all.take({{"Trot", std::nullopt}, {"Canter", std::nullopt}});
+  all.take({{"Trot", std::nullopt}, {"Canter", std::nullopt}, {"KnockedDown", std::nullopt}, {"DieRunning", std::nullopt}, {"RunBadly", std::nullopt}});
   return all;
 }
 

@@ -69,6 +69,8 @@ struct Manner {
   Opt<double> wagRate;
   /** How steeply the head points down when the muzzle is at the ground, degrees (55). */
   Opt<double> graze;
+  /** How far the head goes down in a threat or a butt, against what is usual (1): one built low, or with its head hung low, has the ground there. */
+  Opt<double> bow;
   /** The most the neck bends to bring it there, degrees: a short thick one 70. */
   Opt<double> bend;
   /** Short legs under a long back: it sits only as high as its forelegs hold it, with the rump on the ground. */
@@ -90,6 +92,10 @@ struct ClipContext {
   double length = 1;
   const Rec<double>& body;
   const Rec<Str>& options;
+  /** Another clip of this animal's, as it does that, laid into a pose: at `u` (0 to 1, and round again) of the way through. How a clip is laid over the animal's own walk or run. */
+  Fn<void(std::string_view name, APose& p, double u)> own;
+  /** How many seconds a clip of its takes. */
+  Fn<double(std::string_view name)> lasts;
 };
 /** One moment of a clip: `t` in seconds, `u` 0 to 1 along it. */
 using ClipFn = Fn<void(APose& p, double t, double u, const ClipContext& a)>;
@@ -110,6 +116,23 @@ struct ClipLength {
   ClipLength(Str g) : gait(std::move(g)) {}
   bool isGait() const { return !gait.empty(); }
 };
+/** What a game's rules read of an attack, without an animal or a picture. */
+struct AnimalBlow {
+  /** What lands: "teeth", "claws", "horn", "tusk", "hoof", "tail", "body" (the weight of it), or "thrown" for what is sent off. */
+  Str by;
+  /** The bone that lands, or that it leaves from. */
+  Str bone;
+  /** "quick", "heavy", "big": which of the three a player has to tell apart by the wind-up. */
+  Str weight;
+  /** Seconds into the clip at which it lands, and from which it can turn and go again. */
+  double at = 0;
+  double free = 0;
+  /** How far ahead of its place it gets as it lands, over how many degrees; 360 is all round. A clip says it in leg lengths, and an animal that is kept has it measured on its own body, metres (`animalData`): only what goes all round stays as the clip says. */
+  double reach = 0;
+  double arc = 0;
+  /** Which way it goes, degrees to its left; nothing said: ahead. 180: at whoever is behind it. */
+  Opt<double> to;
+};
 /** What else may be said of a clip (`Partial<AnimalClip>`): `clip("Bark", "voice", 1.2, false, …, {.marks = {{"bark", 0.3}}})`. */
 struct ClipMore {
   Opt<Str> label;
@@ -120,7 +143,13 @@ struct ClipMore {
   ClipFn fn;
   Opt<bool> tempo;
   Opt<double> speed;
+  Str speedOf;
+  Opt<double> heading;
+  Opt<double> travels;
+  Str like;
   Str into;
+  Str from;
+  Opt<AnimalBlow> blow;
   Named<double> marks;
 };
 struct AnimalClip {
@@ -130,14 +159,27 @@ struct AnimalClip {
   ClipLength length;
   /** 0: not said, one. */
   int strides = 0;
+  /** As long as the clip this animal has of that name, and going as that does (a share of its speed: `speed`): for what is laid over it with `ClipContext::own`. `length` is then only what is usual. */
+  Str like;
   bool loop = false;
   ClipFn fn;
+  /** The same before its species has laid it on the ground, where that is done to every clip: what `ClipContext::own` plays, or it would be done twice. */
+  ClipFn raw;
   /** How long `length` really takes on a small animal and on a big one: true (as a loop of feeling: a mouse is quicker than a cow), or false for a clip that takes what it says. */
   bool tempo = true;
-  /** Metres a second it moves over the ground (a gait's clip has it from the gait); over 0 ahead. */
+  /** How fast it moves over the ground, over 0 ahead: for a gait's clip a share of the gait's own speed (1), for another leg lengths a second; or as fast as another clip of its, by its name (`speedOf`). */
   Opt<double> speed;
+  Str speedOf;
+  /** Which way that is, degrees to its left of straight ahead (0). */
+  Opt<double> heading;
+  /** For how many seconds from its beginning a clip that does not go round goes at that speed: a leap to where it comes down. */
+  Opt<double> travels;
   /** The clip a one-shot ends in, that goes on from its last frame ('Lie' after 'LieDown'). */
   Str into;
+  /** The clip whose pose it begins in, where that is not standing: the last of a one-shot, the first of a loop. */
+  Str from;
+  /** What it does to somebody, where it is a blow or something sent off. */
+  Opt<AnimalBlow> blow;
   /** Moments a game wants to know: `{{"bite", 0.4}}`, seconds as `fn` counts them. */
   Named<double> marks;
 
@@ -248,6 +290,9 @@ struct SpeciesDef {
   Opt<FurLook> fur = FurLook{};
   /** Whatever is not the skin: eyes, ears, claws, horns, hair, feathers. */
   Fn<void(Kit& k)> parts;
+  /** Bones that are gone once it is hurt, and those that are gone besides once it is badly hurt, with all that hangs on them alone: a horn, a slab of its back. What was under it has to be there. */
+  struct Breaks { List<Str> hurt, badly; };
+  Breaks breaks;
   /** The looks of the meshes `parts` draws, by channel. `coat` and `eyeWhite` … are there already (see `CHANNELS`). */
   Rec<ChannelLook> channels;
   /** How much more of the coat's texture a place gets than the rest (its head: 2). */

@@ -29,6 +29,8 @@ interface Cell {
   clay?: boolean;
   wire?: boolean;
   bones?: boolean;
+  /** `hurt` or `badly`: without what has broken off it by then (`SpeciesDef.breaks`). Its clip is the one that is asked for. */
+  state?: 'hurt' | 'badly';
   /** Through a file and back. */
   glb?: boolean;
 }
@@ -102,6 +104,9 @@ const draw = async (i: number, cell: (typeof spec.cells)[number]): Promise<void>
     a.mixer.setTime(0);
     a.update(Math.min(cell.time ?? (cell.u ?? 0) * a.info(clip).duration, a.info(clip).duration * (a.info(clip).loop ? 99 : 0.9999)));
   }
+  const gone = a.species.breaks ?? {};
+  for (const n of gone.hurt ?? []) root.getObjectByName(n)?.scale.setScalar(cell.state ? 0 : 1);
+  for (const n of gone.badly ?? []) root.getObjectByName(n)?.scale.setScalar(cell.state === 'badly' ? 0 : 1);
   scene.add(root);
   root.updateMatrixWorld(true);
   // how big it is, as it stands in this moment

@@ -29,6 +29,9 @@ export interface AnimalLevel {
   glow: Uint8Array | null;
   small: number;
   triangles: number;
+  /** A place in the picture that is white and dull all round, and the number the coat has among the surfaces: for what is laid on it (`layPatches`). */
+  white: [number, number];
+  coat: number;
 }
 /** Triangles in all (0: as many as it takes), pixels of the picture and those of the coat on it. */
 const LEVELS = [
@@ -59,6 +62,8 @@ const WIDER = 2;
 const FINE = ['whisker', 'whiskers'];
 /** What stands in the skin of a toe or a jaw. */
 const STANDS = ['claw', 'tooth'];
+/** What counts as dull, by its roughness. */
+const DULL = 0.6;
 /** What lies on the white of an eye. */
 const EYE = ['iris', 'pupil', 'glint'];
 /** The longest a triangle may run over a tile, in repeats: what is longer is a sliver across a seam. */
@@ -282,7 +287,10 @@ function weld(animal: Animal, lod: number, most: number, tall: number, side: num
     if (!input.plains.some((q) => q.key === key)) input.plains.push({ key, glow: null, ...look });
     return { kind: 'plain', key };
   });
-  const A = set.atlas, atlas = sharpAtlas(input, A);
+  // (there is always a white and dull spot, for a wound: eyes alone would be too bright a one)
+  const dull = (): { key: string; rough: number } | undefined => input.plains.filter((p) => p.metal === 0 && p.rough >= DULL).sort((a, b) => b.rough - a.rough)[0];
+  if (!dull()) input.plains.push({ key: '0.9|0', glow: null, rough: 0.9, metal: 0 });
+  const A = set.atlas, atlas = sharpAtlas(input, A), spot = atlas.plain.get(dull()!.key)!;
 
   // 3. weld
   const make = () => ({ pos: [] as number[], nor: [] as number[], uv: [] as number[], col: [] as number[], si: [] as number[], sw: [] as number[], ink: [] as number[], idx: [] as number[] });
@@ -328,5 +336,5 @@ function weld(animal: Animal, lod: number, most: number, tall: number, side: num
     skinIndex: new Uint8Array(o.si), skinWeight: new Uint8Array(o.sw), index: o.pos.length / 3 > 65535 ? new Uint32Array(o.idx) : new Uint16Array(o.idx),
     shapes: null, turns: null, tints: null,
   });
-  return { lod, opaque: arrays(solid, false), glass: glass.idx.length ? arrays(glass, true) : null, atlas: atlas.px, side: A, made: lod ? null : atlas.made, glow: lod ? null : atlas.glow, small: lod ? 0 : atlas.side, triangles: (solid.idx.length + glass.idx.length) / 3 };
+  return { lod, opaque: arrays(solid, false), glass: glass.idx.length ? arrays(glass, true) : null, atlas: atlas.px, side: A, made: lod ? null : atlas.made, glow: lod ? null : atlas.glow, small: lod ? 0 : atlas.side, white: [(spot.x + spot.w / 2) / A, (spot.y + spot.h / 2) / A], coat: Math.max(0, surfaces.indexOf('coat')), triangles: (solid.idx.length + glass.idx.length) / 3 };
 }

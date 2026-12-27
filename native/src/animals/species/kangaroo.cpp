@@ -706,7 +706,7 @@ OwnClips clips() {
     }, {.speed = -0.45})},
     {"TurnLeft", clip("Turn on the spot, left", "move", "walk", true, [](APose& p, double, double u, const A& a) { roundabout(p, u, a, 1); })},
     {"TurnRight", clip("Turn on the spot, right", "move", "walk", true, [](APose& p, double, double u, const A& a) { roundabout(p, u, a, -1); })},
-    {"Trot", std::nullopt},
+    {"Trot", std::nullopt}, {"LungeReady", std::nullopt}, {"LungeHold", std::nullopt}, {"LungeStrike", std::nullopt}, {"KnockedDown", std::nullopt}, {"Held", std::nullopt}, {"DieRunning", std::nullopt}, {"RunBadly", std::nullopt},
     {"Canter", clip("Hop along", "move", "canter", true, [](APose& p, double, double u, const A& a) {
       stand(p, a);
       hopOn(p, u, a.gaits["canter"], {.down = 0.4, .low = 20, .high = 0.42, .mid = 0.0, .lift = 0.36, .tuck = 0, .trail = 0.24, .nod = 4, .tail = 20, .swing = 9});
@@ -1457,7 +1457,7 @@ SpeciesDef kangaroo() {
     .parts = parts,
     .channels = {{"whisker", {"hair", "#e9dfd0", {}, false}}, {"eyeWhite", {"eye", "#241812"}}, {"lash", {"eye", "#2a1a14"}}},
     .fine = [](double, double y, double z, Kit& k) { return z > k.j("Head")[2] - 0.02 && y > k.j("Head")[1] - 0.07 ? 2.2 : 1; },
-    .manner = {.neck = 0, .head = 0, .tail = 0, .tailRun = 0, .wag = 0, .wagRate = 0.5, .graze = 62},
+    .manner = {.neck = 0, .head = 0, .tail = 0, .tailRun = 0, .wag = 0, .wagRate = 0.5, .graze = 62, .bow = 0.6},
     .gaits = {
       {"walk", {.time = 2.05, .stride = 1.95}},
       {"canter", {.time = 0.84, .stride = 4.4}},

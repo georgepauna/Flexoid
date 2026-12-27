@@ -1,3 +1,4 @@
+import { bigCat } from '../felids';
 import { Vector3 } from 'three';
 import type { Skin } from '../../core/bones';
 import { addGrid, sweep } from '../../core/builder';
@@ -254,7 +255,7 @@ registerSpecies({
   jawOpen: 8,
   manner: { neck: -2, head: -2, tail: -2, tailRun: 26, wag: 9, wagRate: 0.4, graze: 42 },
   gaits: { ...CAT_GAITS, prowl: { ...CAT_GAITS.walk, time: 1.02, stride: 1.5, carry: -0.1, sway: 0.05, roll: 4.5, bend: 9 } },
-  clips: { ...CAT_CLIPS, ...CLIPS },
+  clips: { ...CAT_CLIPS, ...bigCat(), ...CLIPS },
   skeleton: (t) => catSkeleton(t, formOf(t)),
   flesh: (k) => catFlesh(k, formOf(k.traits)),
   paint(p, c, t) {

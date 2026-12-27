@@ -33,7 +33,7 @@ Manner Manner::with(const Manner& o) const {
   Manner m = *this;
   const auto over = [](auto& own, const auto& other) { if (other) own = other; };
   over(m.neck, o.neck), over(m.head, o.head), over(m.tail, o.tail), over(m.tailRun, o.tailRun), over(m.curl, o.curl), over(m.wag, o.wag), over(m.wagRate, o.wagRate);
-  over(m.graze, o.graze), over(m.bend, o.bend), over(m.low, o.low), over(m.tempo, o.tempo);
+  over(m.graze, o.graze), over(m.bow, o.bow), over(m.bend, o.bend), over(m.low, o.low), over(m.tempo, o.tempo);
   return m;
 }
 AnimalClip AnimalClip::with(const ClipMore& o) const {
@@ -46,7 +46,13 @@ AnimalClip AnimalClip::with(const ClipMore& o) const {
   if (o.fn) c.fn = o.fn;
   if (o.tempo) c.tempo = *o.tempo;
   if (o.speed) c.speed = o.speed;
+  if (!o.speedOf.empty()) c.speedOf = o.speedOf;
+  if (o.heading) c.heading = o.heading;
+  if (o.travels) c.travels = o.travels;
+  if (!o.like.empty()) c.like = o.like;
   if (!o.into.empty()) c.into = o.into;
+  if (!o.from.empty()) c.from = o.from;
+  if (o.blow) c.blow = o.blow;
   if (!o.marks.empty()) c.marks = o.marks;
   return c;
 }

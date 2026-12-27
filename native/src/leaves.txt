@@ -177,3 +177,5 @@ animals/species/pterosaur
 animals/species/plesiosaur
 animals/species/eel
 animals/species/shrimp
+animals/species/palejaw
+animals/species/gatebreaker

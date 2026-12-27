@@ -118,6 +118,8 @@ class APose {
   APose& leg(std::string_view id, const LegSet& o);
   /** The same, added to what is there. */
   APose& shift(std::string_view id, const LegShift& o);
+  /** So much of the way (0 to 1) from this pose to another. */
+  APose& toward(const APose& o, double k);
   /** Breathing: the chest and the neck a little up and down, `at` in rounds. */
   APose& breathe(double at, double much = 1);
 

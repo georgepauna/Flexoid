@@ -402,9 +402,9 @@ void chin(APose& p, const Head& b, Opt<double> over_) {
     p.head({.up = up}).neck({.up = up * 0.25});
   }
 }
-OwnClips after(const Named<AnimalClip>& set, const Fn<void(APose& p)>& then) {
+OwnClips after(const OwnClips& set, const Fn<void(APose& p)>& then) {
   OwnClips out;
-  for (const auto& [n, c] : set) out[n] = c.with({.fn = [fn = c.fn, then](APose& p, double t, double u, const ClipContext& a) { fn(p, t, u, a); then(p); }});
+  for (const auto& [n, c] : set) if (!c) out[n] = c; else out[n] = c->with({.fn = [fn = c->fn, then](APose& p, double t, double u, const ClipContext& a) { fn(p, t, u, a); then(p); }});
   return out;
 }
 void skullParts(Kit& k, const Head& b, const SkullLook& o) {

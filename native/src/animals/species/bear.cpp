@@ -1,5 +1,6 @@
 #include "../../core/builder.h"
 #include "../../core/prims.h"
+#include "../clips/fight.h"
 #include "../clips/quadruped.h"
 #include "../kit.h"
 #include "../paint.h"
@@ -592,7 +593,7 @@ void parts(Kit& k) {
 
 SpeciesDef bear() {
   OwnClips clips = URSID_CLIPS();
-  clips.take(sitting(40)).take(FISHING());
+  clips.take(sitting(40)).take(FISHING()).take(quadruped_clips::fights({"Bite", "Swipe", "Stamp"}));
   return {
     .id = "bear",
     .label = "Bear",

@@ -885,7 +885,8 @@ void slidesIn(APose& p, double t, double, const A& a) {
 }
 
 OwnClips clips() {
-  OwnClips all = none({"Trot", "Canter", "Jump", "EatStart", "EatEnd", "Drink"});
+  // (it has its own `Attack`: what fights on legs does not go on a belly)
+  OwnClips all = none({"Trot", "Canter", "Jump", "EatStart", "EatEnd", "Drink", "BiteReady", "BiteHold", "BiteStrike", "LungeReady", "LungeHold", "LungeStrike", "Guard", "Stagger", "KnockedDown", "Held", "DieRunning"});
   all.take({
     {"Idle", clip("Lie about", "stand", 6, true, [](APose& p, double t, double u, const A& a) {
       ashore(p, a, u * 2);

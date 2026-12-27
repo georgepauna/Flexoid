@@ -164,6 +164,21 @@ export class APose {
     for (const k in this.legs) if (id === '*' || k === id || (id.length === 1 && this.skel.legs.find((l) => l.id === k)?.kind === (id === 'F' ? 'fore' : id === 'H' ? 'hind' : 'mid'))) for (const c in o) this.legs[k][c as 'out'] += o[c as 'out']!;
     return this;
   }
+  /** So much of the way (0 to 1) from this pose to another. */
+  toward(o: APose, k: number): this {
+    if (k <= 0) return this;
+    for (const c of ['x', 'y', 'z', 'up', 'left', 'roll', 'lie', 'sink', 'draft', 'gape', 'shut'] as const) this[c] = lerp(this[c], o[c], k);
+    for (const id in this.legs) {
+      const l = this.legs[id], m = o.legs[id], n = Math.max(l.joints.length, m.joints.length);
+      for (const c of ['out', 'up', 'ahead', 'flat', 'tip', 'curl', 'flex', 'lay', 'splay', 'toe', 'free'] as const) l[c] = lerp(l[c], m[c], k);
+      l.joints = Array.from({ length: n }, (_, i) => lerp(l.joints[i] ?? 0, m.joints[i] ?? 0, k));
+    }
+    for (const b of new Set([...this.turns.keys(), ...o.turns.keys()])) this.turns.set(b, (this.turns.get(b) ?? new Quaternion()).slerp(o.turns.get(b) ?? new Quaternion(), k));
+    for (const b of new Set([...this.scales.keys(), ...o.scales.keys()])) { const s = this.scales.get(b) ?? [1, 1, 1], t = o.scales.get(b) ?? [1, 1, 1]; this.scales.set(b, [lerp(s[0], t[0], k), lerp(s[1], t[1], k), lerp(s[2], t[2], k)]); }
+    const m = this.muzzle, n = o.muzzle;
+    if (m || n) this.muzzle = { ...(m ?? n!), k: lerp(m?.k ?? 0, n?.k ?? 0, k) };
+    return this;
+  }
   /** Breathing: the chest and the neck a little up and down, `at` in rounds. */
   breathe(at: number, much = 1): this {
     const s = Math.sin(TAU * at) * much;
