@@ -1381,9 +1381,10 @@ A performer in a scene (`Cast`) who draws goes on into the guard and stays there
 `SkinReady` (1.15 s) goes down on both knees beside an animal that lies there and holds its last pose, `Skin` goes round for as long as the work takes (3.2 s a round, a cut at each `strike`: 0.62, 1.32 and 2.02), and `SkinEnd` (1.55 s) gets up again from wherever that is:
 
 ```ts
-f.play('SkinReady', { props: true });                  // a skinning knife in the right hand
-f.play('Skin', { fade: 0, props: true });              // the knife along under the hide, the left hand draws it up
-f.play('SkinEnd', { fade: 0.15, props: true });        // whenever the time is up
+for (const p of f.propsFor('Skin')) f.hold(p.object, p.hand, p.hold);   // a skinning knife in the right hand
+f.play('SkinReady');
+f.play('Skin', { fade: 0 });                           // as that ends: the knife along under the hide, the left hand draws it up
+f.play('SkinEnd', { fade: 0.15 });                     // whenever the time is up
 ```
 
 The hide comes off 0.24 m over the ground and 0.52 m ahead of the figure's place (`CLIP_INFO.Skin.world`): stand whoever skins it that far from the animal's belly, at a right angle to it. What lies there afterwards is the same animal with `stripped: true` ([Animals](#animals)).

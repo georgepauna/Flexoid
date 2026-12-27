@@ -12,7 +12,7 @@
 // `--eaten 0.5` eats holes into them, `--sheer 0.7` has them seen through, `--ring 0.008` lays a line round them, `--held` takes in what they hold and what lies there.
 // `--hurt whole,hurt,badly/bleeds,bandage/thigh` has the first of them whole, the next hurt and so on, round and round.
 // `--state badly` has animals be as badly off as that, `--struck 90` flinch from a blow that came a tenth of a second ago, so many degrees from their
-// left; `--shapes` draws what of them can be hit over the picture, with the point to aim at and the one to hang a bar over.
+// left (`--struck 90/0.8`: so many seconds ago); `--shapes` draws what of them can be hit over the picture, with the point to aim at and the one to hang a bar over.
 // `--gesture` lays another clip over the arms. `--go` has them walk or run at so many metres a second, the camera along with them;
 // `--slope` has the ground go up along +Z, `--steps` by a flight of steps so high and so deep (up or down), and their feet go onto it.
 // `--aim` turns what they send off by degrees to the left and up, or at a point; `--watch` turns their heads to one, `--reach` brings a hand to one.
@@ -143,6 +143,7 @@ int main(int argc, char** argv) {
   std::vector<std::string> who, prefer, take, lay, does, hurt;
   std::string state;
   std::optional<double> struck;
+  double ago = 0.1;
   std::vector<size_t> many;
   std::string meanwhile;
   std::vector<std::string> worn;
@@ -197,7 +198,7 @@ int main(int argc, char** argv) {
     else if (k == "--prefer") prefer = parts(v), with = true;
     else if (k == "--hurt") hurt = parts(v);
     else if (k == "--state") state = v;
-    else if (k == "--struck") struck = std::atof(v);
+    else if (k == "--struck") { struck = std::atof(v); if (const auto p = parts(v, '/'); p.size() > 1) ago = std::atof(p[1].c_str()); }
     else if (k == "--take") take = parts(v, ',', true);
     else if (k == "--lay") lay = parts(v);
     else if (k == "--does") does = parts(v);
@@ -498,7 +499,7 @@ int main(int argc, char** argv) {
         if (const auto played = a->play(doing, how); !played) { std::fprintf(stderr, "%s\n", played.why.c_str()); return 1; }
         if (!watch.empty()) { const double x = watch[0] - where.x, z = watch[2] - where.z; a->watch({x * std::cos(turn) - z * std::sin(turn), watch[1], x * std::sin(turn) + z * std::cos(turn)}); }
         if (!state.empty()) if (const auto is = a->condition(state); !is) { std::fprintf(stderr, "%s\n", is.why.c_str()); return 1; }
-        for (int j = 0, n = (int)(after * 60); j < n; j++) { if (struck && n - j == 6) a->flinch(*struck); a->update(1 / 60.0); }
+        for (int j = 0, n = (int)(after * 60); j < n; j++) { if (struck && n - j == (int)std::lround(ago * 60)) a->flinch(*struck); a->update(1 / 60.0); }
         all.push_back({people.stand(kinds[kind], stood(where, turn)), {}, *a, where});
         if (!wounded(i)) return 1;
         if (wears) people.wear(all.back().one, &scorch, wear, slopes(bones[kind], all.back().pose().bones, [&](V3 p) { return (0.6f - p.z) * 2.5f; }));
