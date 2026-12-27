@@ -164,6 +164,10 @@ those a hair's breadth from the line are reckoned in full as before. And what on
 **How far that is.** Three levels together: the woman and the other five are well within 1.3, **the Knight is on the line** (1.29, and 1.31 with four at once), so on another machine he may be over it. **One level alone is at 1.8 to 2.7 times and will not come to 1.3 by this way:** whichever level is asked for, the whole person is drawn at full fineness, looked over for what covers
 what and cut down to the size of level 0 first, and that is most of the work: of the woman's 650 ms at level 3 alone, 270 are the drawing, 100 the covers and 160 the cut, where today's look needs 292 for everything. That could only be shortened by beginning from a coarser person further off, which is another file.
 
+**Step 5: the one picture all are painted from.** `make` does not draw it any more. The call is **`facetPicture()`**: the first one draws the picture, once for the whole program and all threads, and a game with this look calls it while it loads, as it calls `start()`. One with a renderer of its own has to call it anyway;
+of one that draws with `View` and never calls it, the first `View::add` of somebody faceted draws it, not the frame that sends them. It takes 65 ms here in place of 97, and all its bytes are the same (in Node too: the comparison of the two libraries has it). `SHARED.md` says it with the other calls. The numbers above are of a program that has it already, so they
+have not changed; the first person of a program is so much sooner there. Seen drawn: a person of the look beside one of today's, with `View` and without the call.
+
 The version in TypeScript still goes the long way and gives the same. It follows when the one in C++ has settled.
 
 ## Ready to be looked at elsewhere

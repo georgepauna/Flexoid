@@ -87,7 +87,7 @@ class View {
   /** Another quality or another picture to draw into (the stage has been told its quality). */
   void target(const flex::Target& target);
 
-  /** Takes a person over (`std::move` it, and nothing is copied), with the levels it was made with. It is seen as soon as its coarsest level is on the card. */
+  /** Takes a person over (`std::move` it, and nothing is copied), with the levels it was made with. It is seen as soon as its coarsest level is on the card. (The first that is `faceted` waits for `facetPicture`, unless the game has called that before.) */
   Kind add(Person p);
   /** Takes props over (`makeProps`). */
   Kind add(Props p);

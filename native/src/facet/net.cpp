@@ -15,13 +15,20 @@ constexpr double BLOT = 0.35, STREAK = 0.5;
 
 double fract(double x) { return x - floor(x); }
 double h(double a, double b) { const double k = fract((a * 0.1031 + 7.13) * (b * 0.1131 + 3.71)); return fract(k * (k + 33.33) * 17.17); }
-double dry(double x, double y) {
-  const double i = floor(x), j = floor(y), u = smoothstep(0, 1, x - i), v = smoothstep(0, 1, y - j);
-  const double p = h(i, j), q = h(i, j + 1);
-  const double low = p + (h(i + 1, j) - p) * u, high = q + (h(i + 1, j + 1) - q) * u;
-  return low + (high - low) * v - 0.5;
-}
-double dabs(double x, double y) { const double blot = dry(x * 0.21 + 50, y * 0.13 + 50); return BLOT * blot + STREAK * dry(x + 1.5 * blot + 90, y * 0.45 + 90) * (1 + 1.6 * blot); }
+/** Noise that keeps the four corners of the square it was last in: the next pixel is mostly in the same. */
+struct Dry {
+  double i = NAN, j = NAN, p = 0, q = 0, P = 0, Q = 0;
+  double operator()(double x, double y) {
+    const double a = floor(x), b = floor(y), u = smoothstep(0, 1, x - a), v = smoothstep(0, 1, y - b);
+    if (a != i || b != j) i = a, j = b, p = h(a, b), q = h(a, b + 1), P = h(a + 1, b), Q = h(a + 1, b + 1);
+    const double low = p + (P - p) * u, high = q + (Q - q) * u;
+    return low + (high - low) * v - 0.5;
+  }
+};
+struct Dabs {
+  Dry blots, dry;
+  double operator()(double x, double y) { const double blot = blots(x * 0.21 + 50, y * 0.13 + 50); return BLOT * blot + STREAK * dry(x + 1.5 * blot + 90, y * 0.45 + 90) * (1 + 1.6 * blot); }
+};
 
 using Small = std::array<V2, 3>;
 /** The small triangles of a net, by corners in a triangle of sides 1 with its first side level: every three with no fourth in the circle through them. */
@@ -87,7 +94,8 @@ List<uint8_t> drawn() {
         sides.push_back({p[1] - q[1], q[0] - p[0], (q[1] - p[1]) * p[0] - (q[0] - p[0]) * p[1], hyp(q[0] - p[0], q[1] - p[1]), rim ? 0.0 : x < 0.3 ? 1.0 : x < 0.5 ? -1.0 : 0.0});
       }
       const int X = (which & 1) * CELL, Y = (which >> 1) * CELL;
-      const double span = CELL - 2 * EDGE;
+      const double span = CELL - 2 * EDGE, turn = 2.4 * n, cs = cos(turn), sn = sin(turn);
+      Dabs dabs;
       for (int j = 0; j < CELL; j++)
         for (int i = 0; i < CELL; i++) {
           double sum = 0;
@@ -100,17 +108,22 @@ List<uint8_t> drawn() {
             size_t at = 0;
             double most = -1;
             for (size_t k = 0; k < cells.size(); k++) {
-              const double least = min(sides[k * 3].within(x, y), sides[k * 3 + 1].within(x, y), sides[k * 3 + 2].within(x, y));
+              const double a = sides[k * 3].within(x, y);
+              if (!(a > most)) continue;
+              const double least = min(a, sides[k * 3 + 1].within(x, y), sides[k * 3 + 2].within(x, y));
               if (least > most) most = least, at = k;
             }
             sum += NET * (tone[at] - mean);
             for (size_t o = at * 3; o < at * 3 + 3; o++) if (sides[o].way != 0) sum += LINE * sides[o].way * (1 - smoothstep(0, THIN, sides[o].within(x, y) / sides[o].length));
           }
-          const double x = (i + 0.5 - EDGE) / span, y = (j + 0.5 - EDGE) / span, turn = 2.4 * n, dx = (x + y / 2) * DABS[kind], dy = 0.866 * y * DABS[kind];
-          put(X + i, Y + j, kind, sum / 4 + dabs(dx * cos(turn) - dy * sin(turn) + 61 * n, dx * sin(turn) + dy * cos(turn) + 37 * n));
+          const double x = (i + 0.5 - EDGE) / span, y = (j + 0.5 - EDGE) / span, dx = (x + y / 2) * DABS[kind], dy = 0.866 * y * DABS[kind];
+          put(X + i, Y + j, kind, sum / 4 + dabs(dx * cs - dy * sn + 61 * n, dx * sn + dy * cs + 37 * n));
         }
     }
-  for (int j = 0; j < HIGH; j++) for (int i = 0; i < HIGH; i++) for (int k = 0; k < 4; k++) put(2 * CELL + i, j, k, dabs(i * FINE + 100 * k, j * FINE));
+  for (int k = 0; k < 4; k++) {
+    Dabs dabs;
+    for (int j = 0; j < HIGH; j++) for (int i = 0; i < HIGH; i++) put(2 * CELL + i, j, k, dabs(i * FINE + 100 * k, j * FINE));
+  }
   return data;
 }
 }  // namespace

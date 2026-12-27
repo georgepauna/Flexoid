@@ -4,7 +4,6 @@
 #include "../core/math.h"
 #include "../game/arms.h"
 #include "light.h"
-#include "net.h"
 #include "paint.h"
 
 namespace fx::facet {
@@ -70,8 +69,6 @@ GameData FacetBuilds::at(const GameSettings& opts) {
     return names;
   };
   const List<Str> names = namesOf(cut);
-  // (drawn while the figure is made, and not in the frame that shows the first of them)
-  netPicture();
   const bool close = opts.lod <= 1 && opts.face, fewer = opts.bones == "few";
   Opt<std::array<Mitten, 2>> mitts;
   if (fewer && !joints.empty()) mitts = mittens(joints, K);

@@ -296,7 +296,8 @@ Answer<std::vector<std::string>> faceShapes();
 /**
  * The one picture that all flat triangles (`Level::faceted`) are painted from: 512 pixels by 256, four bytes each, which are shares
  * and no colours (read them as they are, not as sRGB). It wants every smaller size of itself, linear between pixels and sizes, and ends at its sides.
- * How a pixel finds its place in it is in native/vulkan/glsl/paint.glsl; `View` does all of it by itself.
+ * How a pixel finds its place in it is in native/vulkan/glsl/paint.glsl; `View` does all of it by itself. The first call draws it, once for
+ * all threads: a moment that a game with this look may want to have behind it, as `start`. (Of a game that never calls it, `View::add` does, with the first that is faceted.)
  */
 Answer<std::vector<uint8_t>> facetPicture();
 /** The bones, in the order a vertex numbers them and `Pose::bones` has them. */

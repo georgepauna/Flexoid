@@ -282,7 +282,10 @@ struct View::Inside {
   }
 
   // ---- people
+  /** Has the paint of flat triangles drawn as the first of them comes, if the game has not asked for it before: not in the frame that sends them. */
+  static void paint(const std::vector<Level>& levels) { for (const Level& l : levels) if (l.faceted) return void(facetPicture()); }
   Kind add(Person p) {
+    paint(p.levels);
     KindOn k;
     k.height = (float)p.height, k.reach = (float)p.reach, k.paint = p.surface == "painted" ? 1 : p.surface == "flat" ? 2 : 0;
     std::sort(p.levels.begin(), p.levels.end(), [](const Level& a, const Level& b) { return a.level < b.level; });
@@ -296,6 +299,7 @@ struct View::Inside {
     return kinds.add(std::move(k));
   }
   Kind add(Props p) {
+    paint(p.levels);
     KindOn k;
     k.props = true, k.height = k.reach = 0, k.lying = std::move(p.lying);
     std::sort(p.levels.begin(), p.levels.end(), [](const Level& a, const Level& b) { return a.level < b.level; });

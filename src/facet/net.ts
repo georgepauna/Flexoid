@@ -22,13 +22,20 @@ export const BLOT = 0.35, STREAK = 0.5;
 
 const fract = (x: number) => x - Math.floor(x);
 const h = (a: number, b: number): number => { const k = fract((a * 0.1031 + 7.13) * (b * 0.1131 + 3.71)); return fract(k * (k + 33.33) * 17.17); };
-function dry(x: number, y: number): number {
-  const i = Math.floor(x), j = Math.floor(y), u = ss(0, 1, x - i), v = ss(0, 1, y - j);
-  const p = h(i, j), q = h(i, j + 1);
-  const low = p + (h(i + 1, j) - p) * u, high = q + (h(i + 1, j + 1) - q) * u;
-  return low + (high - low) * v - 0.5;
+/** Noise that keeps the four corners of the square it was last in: the next pixel is mostly in the same. */
+function noise() {
+  let i = NaN, j = NaN, p = 0, q = 0, P = 0, Q = 0;
+  return (x: number, y: number): number => {
+    const a = Math.floor(x), b = Math.floor(y), u = ss(0, 1, x - a), v = ss(0, 1, y - b);
+    if (a !== i || b !== j) (i = a), (j = b), (p = h(a, b)), (q = h(a, b + 1)), (P = h(a + 1, b)), (Q = h(a + 1, b + 1));
+    const low = p + (P - p) * u, high = q + (Q - q) * u;
+    return low + (high - low) * v - 0.5;
+  };
 }
-const dabs = (x: number, y: number): number => { const blot = dry(x * 0.21 + 50, y * 0.13 + 50); return BLOT * blot + STREAK * dry(x + 1.5 * blot + 90, y * 0.45 + 90) * (1 + 1.6 * blot); };
+function brush() {
+  const blots = noise(), dry = noise();
+  return (x: number, y: number): number => { const blot = blots(x * 0.21 + 50, y * 0.13 + 50); return BLOT * blot + STREAK * dry(x + 1.5 * blot + 90, y * 0.45 + 90) * (1 + 1.6 * blot); };
+}
 
 type P = [number, number];
 /** The small triangles of a net, by corners in a triangle of sides 1 with its first side level: every three with no fourth in the circle through them. */
@@ -73,7 +80,7 @@ export function netPicture(): Uint8Array {
         const q = c[(k + 1) % 3], x = chance(i, k, n, 5), rim = Math.min(p[1] + q[1], 1.732 * p[0] - p[1] + (1.732 * q[0] - q[1]), 1.732 * (1 - p[0]) - p[1] + (1.732 * (1 - q[0]) - q[1])) < 1e-6;
         sides.set([p[1] - q[1], q[0] - p[0], (q[1] - p[1]) * p[0] - (q[0] - p[0]) * p[1], hyp(q[0] - p[0], q[1] - p[1]), rim ? 0 : x < 0.3 ? 1 : x < 0.5 ? -1 : 0], i * 15 + k * 5);
       }));
-      const X = (which & 1) * CELL, Y = (which >> 1) * CELL, span = CELL - 2 * EDGE, within = (o: number, x: number, y: number) => sides[o] * x + sides[o + 1] * y + sides[o + 2];
+      const X = (which & 1) * CELL, Y = (which >> 1) * CELL, span = CELL - 2 * EDGE, turn = 2.4 * n, cs = Math.cos(turn), sn = Math.sin(turn), dabs = brush(), within = (o: number, x: number, y: number) => sides[o] * x + sides[o + 1] * y + sides[o + 2];
       for (let j = 0; j < CELL; j++)
         for (let i = 0; i < CELL; i++) {
           let sum = 0;
@@ -93,10 +100,13 @@ export function netPicture(): Uint8Array {
             sum += NET * (tone[at] - mean);
             for (let o = at * 15; o < at * 15 + 15; o += 5) if (sides[o + 4]) sum += LINE * sides[o + 4] * (1 - ss(0, THIN, within(o, x, y) / sides[o + 3]));
           }
-          const x = (i + 0.5 - EDGE) / span, y = (j + 0.5 - EDGE) / span, turn = 2.4 * n, dx = (x + y / 2) * DABS[kind], dy = 0.866 * y * DABS[kind];
-          put(X + i, Y + j, kind, sum / 4 + dabs(dx * Math.cos(turn) - dy * Math.sin(turn) + 61 * n, dx * Math.sin(turn) + dy * Math.cos(turn) + 37 * n));
+          const x = (i + 0.5 - EDGE) / span, y = (j + 0.5 - EDGE) / span, dx = (x + y / 2) * DABS[kind], dy = 0.866 * y * DABS[kind];
+          put(X + i, Y + j, kind, sum / 4 + dabs(dx * cs - dy * sn + 61 * n, dx * sn + dy * cs + 37 * n));
         }
     }
-  for (let j = 0; j < HIGH; j++) for (let i = 0; i < HIGH; i++) for (let k = 0; k < 4; k++) put(2 * CELL + i, j, k, dabs(i * FINE + 100 * k, j * FINE));
+  for (let k = 0; k < 4; k++) {
+    const dabs = brush();
+    for (let j = 0; j < HIGH; j++) for (let i = 0; i < HIGH; i++) put(2 * CELL + i, j, k, dabs(i * FINE + 100 * k, j * FINE));
+  }
   return data;
 }
