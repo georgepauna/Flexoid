@@ -1541,6 +1541,7 @@ export class Flexoid extends Figure<ClipName> {
       const eye = this.headGrid?.eye, head = this.rig.joints.Head;
       if (eye) data.eye = [0, (eye.centreL.y - head.y) * K, (eye.centreL.z + eye.radius - head.z) * K];
       if (this.aid) data.aid = this.aid.hand;
+      data.tone = new Color(this.bodyColor('skin')).toArray() as [number, number, number];
       data.source = { config: this.toJSON(), game: { ...this.game! }, face: this.faceSize, out: [...this.out], skeleton: this.stance.skeleton };
       this.show({ data });
     };
@@ -1748,6 +1749,7 @@ export class Flexoid extends Figure<ClipName> {
         this.live.refresh();
       }
     }
+    if (!this.game) this.layPatched(), this.live?.refresh();
     this.refreshThings(fresh);
     this.settle(newRig);
     return this;

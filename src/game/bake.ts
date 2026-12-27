@@ -1116,6 +1116,9 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
   });
   // (the squares are laid as the pieces that have them are welded)
   if (isReal) companions();
+  // (of blocks, that of the dullest thing without a picture that neither shines nor is metal)
+  const dull = sharp && [...sharp.plain].map(([key, q]) => ({ q, look: key.split('|') })).filter(({ look }) => look[1] === '0' && !look[2]).sort((a, b) => Number(b.look[0]) - Number(a.look[0]))[0];
+  const white: [number, number] | null = !sharp ? [whiteU, whiteV] : dull ? [(dull.q.x + dull.q.w / 2) / A, (dull.q.y + dull.q.h / 2) / A] : null;
   const apart = [...things].filter(([, o]) => o.idx.length).map(([id, o]) => ({ id, arrays: rigid(o) }));
   return {
     K,
@@ -1130,6 +1133,8 @@ export function bakeGameData(pieces: GamePiece[], K: number, options: GameOption
     glow: sharp?.glow ?? null,
     small: sharp?.side ?? 0,
     ...(relief ? { relief, stuff: stuff! } : {}),
+    ...(white ? { white } : {}),
+    ...(surfaces.has('body_skin') ? { skin: surfaces.get('body_skin')! } : {}),
     stats: { triangles: (out.idx.length + glass.idx.length + (faced?.idx.length ?? 0)) / 3, from, hidden: hiddenCount, worst: thinned.worst, tile: Math.round(r), ...(apart.length ? { things: apart.reduce((n, t) => n + t.arrays.index.length / 3, 0) } : {}) },
   };
 }

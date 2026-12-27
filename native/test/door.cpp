@@ -63,6 +63,23 @@ static void show(Pose p) {
   p.bones.clear(), p.face.clear(), p.grips.clear();
   std::printf("pose %s %s\n", m.c_str(), json(p).c_str());
 }
+static void show(const Answer<Patched>& a) {
+  if (!a) { std::printf("refused: %s\n", a.why.c_str()); return; }
+  Patched p = *a;
+  std::string s;
+  for (Piece& x : p.pieces) s += marked(x) + " ";
+  std::printf("patched %s%s\n", s.c_str(), json(p).c_str());
+}
+/** Every kind of wound, each in several places. */
+static std::vector<Patch> everywhere() {
+  std::vector<Patch> all;
+  const char *kinds[] = {"cut", "gash", "stab", "graze", "bandage"}, *places[] = {"head", "cheek", "neck", "shoulder", "chest", "belly", "side", "back", "upperArm", "forearm", "thigh", "shin"};
+  for (int i = 0; i < 24; i++) {
+    Patch& p = all.emplace_back(Patch{.what = kinds[i % 5], .where = places[i % 12], .side = i < 12 ? "L" : "R", .bleeds = i % 2 == 0, .size = 0.7 + i * 0.03, .along = (i - 12) * 0.02, .round = (i - 12) * 4.0, .seed = i + 1.0});
+    if (i % 3 == 0) p.turn = i * 7.0;
+  }
+  return all;
+}
 static void said(const Answer<bool>& a) { a ? std::printf("done\n") : std::printf("refused: %s\n", a.why.c_str()); }
 static void whether(const Answer<bool>& a) { a ? std::printf("%s\n", *a ? "true" : "false") : std::printf("refused: %s\n", a.why.c_str()); }
 static void said(const Answer<double>& a) {
@@ -99,6 +116,16 @@ static int speed() {
     for (const Piece& x : p->levels[0].pieces) bytes += x.at.size() * 2 + x.look.size() * 2 + x.index.size() * 2;
     std::printf("level %d: %.0f ms, %.0f triangles, %.0f KB of mesh, %.0f KB of picture, %.0f KB kept\n", l, since(t), p->levels[0].triangles, bytes / 1024.0, p->levels[0].atlas.size() / 1024.0, p->kept.size() / 1024.0);
     last = std::move(*p);
+  }
+  // wounds and bandages put on somebody who is made, and taken off again (nothing is left of them)
+  for (int l = 0; l < 4; l++) {
+    const auto p = make(*preset("Knight"), {.levels = {(double)l}});
+    const std::vector<Patch> badly = *wounds("badly", true), one = {{.what = "bandage", .where = "thigh", .side = "R"}};
+    for (const auto* list : {&badly, &one}) {
+      double took = 1e9, n = 0;
+      for (int i = 0; i < 5; i++) { t = Clock::now(); const auto laid = patched(*p, l, *list); took = std::min(took, since(t)), n = laid->triangles; }
+      std::printf("level %d, %s: %.1f ms, %.0f triangles\n", l, list == &badly ? "badly hurt" : "one bandage", took, n);
+    }
   }
   std::vector<Figure> crowd;
   t = Clock::now();
@@ -234,6 +261,17 @@ int main(int argc, char** argv) {
   if (!flat) return std::printf("refused: %s\n", flat.why.c_str()), 1;
   show(*flat);
   std::printf("refused: %s\n", makeProps({{.id = "cup"}}, {.style = "paper"}).why.c_str());
+  // wounds and a bandage where a leg is missing, and what cannot be laid; how somebody is, by what they have
+  for (const char* how : {"whole", "hurt", "badly"}) for (const bool bleeds : {false, true}) for (const double seed : {1.0, 2.0}) {
+    std::string w;
+    for (const Patch& p : *wounds(how, bleeds, seed)) w += (w.empty() ? "" : ",") + json(p);
+    std::printf("wounds {\"w\":[%s]}\n", w.c_str());
+  }
+  const auto lame = make("{\"missing\":{\"leg\":\"L\",\"legAt\":\"thigh\"}}", {.levels = {3}});
+  show(patched(*lame, 3, {{.what = "cut", .where = "shin"}, {.what = "bandage", .where = "shin", .side = "R"}, {.what = "cut", .where = "thigh", .size = 9}}));
+  show(patched(*lame, 2, {})), show(patched(*lame, 3, {{.what = "burn", .where = "shin"}})), show(patched(*lame, 3, {{.what = "cut", .where = "nose"}}));
+  show(patched(*lame, 3, {{.what = "cut", .where = "shin", .side = "M"}})), show(patched(*lame, 3, {{.what = "cut", .where = "shin", .seed = std::nan("")}}));
+  std::printf("refused: %s\n", wounds("dead").why.c_str());
   Chance classical;
   classical.world = "classical";
   Making plain, armed, far, still, facets;
@@ -256,6 +294,7 @@ int main(int argc, char** argv) {
     std::printf("%s %s\n", a.name, a.config.c_str());
     if (!p) { std::printf("refused: %s\n", p.why.c_str()); continue; }
     const auto kept = p->kept;
+    for (const Level& l : p->levels) show(patched(*p, l.level, *wounds("badly", true, 3))), show(patched(*p, l.level, *wounds("badly", false, 4))), show(patched(*p, l.level, everywhere()));
     show(*p);
     const auto made = Figure::make(kept, 5);
     if (!made) { std::printf("refused: %s\n", made.why.c_str()); continue; }

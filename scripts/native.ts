@@ -6,21 +6,22 @@
 //   npm run native -- --made            what was built last, only asked again
 //   npm run native -- --again           with nothing kept of the last time
 //   npm run native -- --jobs 6          so many processes; unless said, eight, and more only while cores idle
+//   npm run native -- deep --for 480    begins nothing more after so many seconds: said again, it goes on from there (it ends with 75 until it is through)
 // What a program made is kept as long as it is the same program. So that it is, each has only what it needs in it
 // (scripts/programs.ts): Node one for an area, and for the garments one for each file of src/parts; the C++ `still`, which has
 // neither clips nor animals in it, and `prints` for all else (native/CMakeLists.txt). Every line is compared every time.
 // It needs a compiler with C++20 and CMake. Which compiler is CMake's to choose, or that of CMAKE_GENERATOR and CXX, with a
 // folder of its own in NATIVE_BUILD (native/build if nothing is said). While writing, native/port.py is quicker: one file, one thing.
 import { type ChildProcess, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import fullSpeed from '../tests/fullspeed';
 import { at, brought, FEW, type Of, pooled, program, queueOf, sha } from './programs';
 
 const build = at(process.env.NATIVE_BUILD ?? 'native/build'), node = `${build}/node`;
 const prints = readdirSync(at('tests/fingerprints')).map((f) => f.replace('.txt', '')), own = ['three', 'definitions', 'words', 'motion', 'hands', 'played', 'world', 'export', 'facets', 'deep'], known = [...prints, ...own, 'door'];
-const args = process.argv.slice(2), after = args.includes('--jobs') ? args[args.indexOf('--jobs') + 1] : undefined, areas = args.filter((a) => known.includes(a)), again = args.includes('--again');
-const wrong = args.filter((a) => a !== '--made' && a !== '--again' && a !== '--jobs' && a !== after && !known.includes(a));
+const args = process.argv.slice(2), after = args.includes('--jobs') ? args[args.indexOf('--jobs') + 1] : undefined, areas = args.filter((a) => known.includes(a)), again = args.includes('--again'), only = args.includes('--for') ? args[args.indexOf('--for') + 1] : undefined;
+const wrong = args.filter((a) => a !== '--made' && a !== '--again' && a !== '--jobs' && a !== after && a !== '--for' && a !== only && !known.includes(a));
 if (wrong.length) console.error(`${wrong.join(', ')}: no such area (${known.join(', ')})`), process.exit(1);
 const t0 = performance.now(), since = (from = t0) => `${((performance.now() - from) / 1000).toFixed(0)} s`;
 
@@ -88,15 +89,26 @@ async function batches(area: string): Promise<Batch[]> {
 
 // ---- what a side makes -----------------------------------------------------------------------------------------------------------
 interface Kept { key: string; seconds: number }
-interface Made { lines: string[]; failed: string; seconds: number }
+/** `left`: there was no time for all of it (`--for`). */
+interface Made { lines: string[]; failed: string; seconds: number; left?: boolean }
 async function made(name: string, key: string, what: string, how: (nth: number, of: number) => string[], first = false): Promise<Made> {
   const file = `${node}/kept/${name}.txt`, was: Kept | null = existsSync(`${file}.of`) ? (JSON.parse(readFileSync(`${file}.of`, 'utf8')) as Kept) : null;
   if (!again && was?.key === key) return { lines: readFileSync(file, 'utf8').split('\n').filter(Boolean), failed: '', seconds: 0 };
   const long = was?.seconds ?? 200, shares = Math.max(1, Math.min(64, Math.round(long / (what === process.execPath ? 45 : 15))));
-  const all = await Promise.all(Array.from({ length: shares }, (_, i) => queued(first ? Infinity : long / shares, () => run(what, how(i, shares)))));
+  // (each share is kept by itself until all of them are there: a run that ends before that is gone on with)
+  const mine = (i: number) => `${file}.${i}-${shares}`, all: Awaited<ReturnType<typeof run>>[] = [];
+  await Promise.all(Array.from({ length: shares }, (_, i) => queued(first ? Infinity : long / shares, async () => {
+    const had = !again && existsSync(mine(i)) ? (JSON.parse(readFileSync(mine(i), 'utf8')) as { key: string; one: (typeof all)[number] }) : null;
+    if (had?.key === key) return void (all[i] = had.one);
+    if (only && performance.now() - t0 > Number(only) * 1000) return;
+    all[i] = await run(what, how(i, shares));
+    if (!all[i].code) writeFileSync(mine(i), JSON.stringify({ key, one: all[i] }));
+  })));
+  for (let i = 0; i < shares; i++) if (!all[i]) return { lines: [], failed: '', seconds: 0, left: true };
   const failed = all.flatMap(({ code, why }, i) => (code ? [`${name}, share ${i} of ${shares} ended with ${code}: ${why.trim().split('\n').slice(-3).join(' ')}`] : [])).join('\n'), seconds = all.reduce((s, a) => s + a.seconds, 0);
   const lines = all.flatMap(({ said }) => said.split(/\r?\n/)).filter((l) => l.includes('\t')).sort((a, b) => parseInt(a) - parseInt(b)).map((l) => l.slice(l.indexOf('\t') + 1));
   writeFileSync(file, `${lines.join('\n')}\n`), writeFileSync(`${file}.of`, JSON.stringify({ key: failed ? '' : key, seconds }));
+  for (let i = 0; i < shares; i++) rmSync(mine(i), { force: true });
   return { lines, failed, seconds };
 }
 
@@ -104,7 +116,7 @@ async function made(name: string, key: string, what: string, how: (nth: number, 
 type Lines = Map<string, Map<string, string>>;
 const HASH = / (\S+):([0-9a-f]{12})(?= |$)/g, nameOf = (l: string) => l.slice(0, / \S+:[0-9a-f]{12}(?= |$)/.exec(l)?.index ?? l.length);
 const read = (lines: string[]): Lines => new Map(lines.map((l) => [nameOf(l), new Map([...l.matchAll(HASH)].map((m) => [m[1], m[2]]))]));
-const other: string[] = [], exe = (name: string): string => `${build}/bin/${name}${process.platform === 'win32' ? '.exe' : ''}`;
+const other: string[] = [], left: string[] = [], exe = (name: string): string => `${build}/bin/${name}${process.platform === 'win32' ? '.exe' : ''}`;
 
 async function door(): Promise<void> {
   const text = await bundled('door'), program = `${node}/door.mjs`;
@@ -135,7 +147,7 @@ async function compared(area: string): Promise<void> {
       if (!existsSync(file) || readFileSync(file, 'utf8') !== text) writeFileSync(file, text);
       return made(name, sha(process.version, text, ...args, beside), process.execPath, (i, of) => [file, area, '--share', `${i}/${of}`, ...args], !!beside);
     }));
-    return { lines: each.flatMap((m) => m.lines), failed: each.map((m) => m.failed).filter(Boolean).join('\n'), seconds: each.reduce((s, m) => s + m.seconds, 0) };
+    return { lines: each.flatMap((m) => m.lines), failed: each.map((m) => m.failed).filter(Boolean).join('\n'), seconds: each.reduce((s, m) => s + m.seconds, 0), left: each.some((m) => m.left) };
   };
   const all = await batches(area);
   let js: Made, cpp: Made;
@@ -146,6 +158,7 @@ async function compared(area: string): Promise<void> {
     await cppSide('played-packs', both), js = await nodeSide(all, both), cpp = await cppSide('played-cpp', both);
   } else [js, cpp] = await Promise.all([nodeSide(all), cppSide()]);
   if (js.failed) console.error(js.failed), process.exit(1);
+  if (js.left || cpp.left) return void (left.push(area), console.log(`${area}: not through yet (${since()})`));
   const was = read(js.lines), now = read(cpp.lines), bad: string[] = [], order = new Map(cpp.lines.map((l, i) => [nameOf(l), i]));
   writeFileSync(`${node}/${area}.txt`, `${js.lines.map((l) => [order.get(nameOf(l)) ?? 1e9, l] as const).sort(([a], [b]) => a - b).map(([, l]) => l).join('\n')}\n`), writeFileSync(`${node}/${area}-cpp.txt`, `${cpp.lines.join('\n')}\n`);
   for (const [name, of] of was) {
@@ -175,5 +188,6 @@ if (!areas.length) {
   console.log(`threads that end: ${ends.said.trim() || `broke off with ${ends.code}: ${ends.why.trim()}`}`);
 }
 if (other.length) console.error(`not the same: ${other.join(', ')} (${since()})`), (process.exitCode = 1);
+else if (left.length) console.log(`all the same so far; to be gone on with: ${left.join(', ')} (${since()})`), (process.exitCode = 75);
 else console.log(`all the same (${since()})`);
 slow?.();

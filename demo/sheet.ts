@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { studio } from '../src/studio';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { BearingName, BoneName, CarryId, Cast, CLIP_INFO, ClipProp, cordsOf, HandledKind, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, Hologram, HologramOptions, PaintHold, PaintHoldOptions, handPads, HandShape, PRESETS, InkRenderer, Ragdoll, recolor, Cloth, Locomotion, Planter, PropId, SLEEVED , Workplace } from '../src';
+import { BearingName, BoneName, CarryId, Cast, CLIP_INFO, ClipProp, cordsOf, HandledKind, Condition, exportGLB, ExportOptions, Expression, FaceName, FaceShape, Flexoid, FlexoidConfig, ClipName, GameOptions, Gestures, HandGrip, InkOptions, Hologram, HologramOptions, PaintHold, PaintHoldOptions, handPads, HandShape, type Hurt, type Patch, PRESETS, InkRenderer, Ragdoll, recolor, Cloth, Locomotion, Planter, PropId, SLEEVED , woundsOf, Workplace } from '../src';
 import { flame, stage, StageName } from './stage';
 import { forest } from './forest';
 import { Pointer, reachTo, Watcher, REVIVE, HELP_UP, Aimer, FirstPerson, makeProp, PROP_IDS, propPart, propSpots, PropPack, propPackData, styleScene } from '../src';
@@ -128,6 +128,8 @@ interface Cell {
   paint?: boolean | PaintHoldOptions;
   /** Shown as a hologram (Hologram): `true` or its options, at 0 seconds unless they say when. */
   hologram?: boolean | HologramOptions;
+  /** Wounds and bandages on it (`Flexoid.patch`): the patches, or how hurt it is and whether it bleeds. */
+  patches?: Patch[] | { how: Hurt; bleeds?: boolean; seed?: number };
   /** The game-ready build (one mesh, one texture) instead of the full one; an object passes `GameOptions`, a list of them gives it levels. */
   game?: boolean | GameOptions | GameOptions[];
   /** Of a `game` given as a list: the level changed to once the clip, the face and the hands are set, as a game changes it by distance (a list: one after the other). */
@@ -247,6 +249,7 @@ for (const [i, cell] of spec.cells.entries()) {
   await f.ready;
   (window as any).__f = f;
   if (cell.work && cell.anim) f.workAt(cell.anim, cell.work);
+  if (cell.patches) for (const p of f.patch(Array.isArray(cell.patches) ? cell.patches : woundsOf(cell.patches.how, cell.patches))) console.warn('found nothing to lie on:', JSON.stringify(p));
   if (cell.glb) {
     const gltf = await new GLTFLoader().parseAsync(await exportGLB(f, { ...(cell.glb === true ? {} : cell.glb), animations: cell.anim ? (cell.over ? [cell.anim, cell.over] : [cell.anim]) : 'none', face: !!cell.face }), '');
     gltf.scene.traverse((o: any) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });

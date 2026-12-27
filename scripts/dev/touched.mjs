@@ -39,6 +39,7 @@ const AREAS = [
   [/^src\/(style|real|cel|flesh|studio|core\/sky|body\/(person|whisker)|anim\/calm)\.ts$/, ['style']],
   [/^src\/(style|facet\/\w+)\.ts$/, ['facet', 'style: the style of a character: is said by name']],
   [/^src\/parts\/folds\.ts$/, ['facet']],
+  [/^src\/(patch|figure)\.ts$|^src\/game\/(bake|data)\.ts$|^src\/facet\/game\.ts$/, ['patch']],
   [/^src\/parts\/(pockets|things)\.ts$|^src\/carry\.ts$|^src\/anim\/(carry|handle|pockets)\.ts$/, ['carry']],
   [/^tests\/wardrobekit\.ts$/, WARDROBE],
   [/^tests\/words\.json$/, ['worlds']],

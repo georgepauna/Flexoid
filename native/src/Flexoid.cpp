@@ -656,6 +656,7 @@ void Flexoid::build() {
       data->eye = V3{0, (eye.centreL.y - head.y) * K, (eye.centreL.z + eye.radius - head.z) * K};
     }
     if (aid) data->aid = *letter(aid->hand);
+    data->tone = Color(bodyColor("skin")).toArray();
     data->source = game::GameSource{toJSON(), *game(), faceSize, out, stance().skeleton};
     if (wanted != For::data) return show({.data = data});
     setCarry(*data->carry);

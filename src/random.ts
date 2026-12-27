@@ -1,4 +1,5 @@
 import { anySeed } from './host';
+import { rng } from './core/math';
 import { cleanMissing, LIMB_SLOTS, Missing } from './limbs';
 import { BODY_PARAMS, BodyParams, DEFAULT_BODY, LATER_PARAMS } from './core/params';
 import { FACE_OPTIONS, FaceOptions } from './body/body';
@@ -7,18 +8,6 @@ import { findClashes } from './parts/clash';
 import { getPart, listParts, PartDef, shapeOf, SlotId, SLOTS, Theme, Walk } from './parts/types';
 import { Asked, asked, Culture, CULTURES, Setting } from './parts/worlds';
 import { Age, AGES, BodyFrame, Build, BUILDS, Features, FEATURES, FRAMES, Person, personBody } from './person';
-
-/** Small seedable generator (mulberry32). */
-export function rng(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 function hsl(h: number, s: number, l: number): string {
   const a = s * Math.min(l, 1 - l);
@@ -34,6 +23,8 @@ function hsl(h: number, s: number, l: number): string {
 
 /** How often each slot is left empty in a random character. */
 const EMPTY_CHANCE: Record<SlotId, number> = { hair: 0.06, beard: 0.72, hat: 0.5, glasses: 0.68, top: 0.03, bottom: 0, boots: 0.08, gloves: 0.6, cape: 0.72, neck: 0.72, back: 0.75, belt: 0.45, harness: 0.7, arms: 0.6, legs: 0.6, mask: 0.85, shoulders: 0.8, hip: 0.6, wear: 0.65, falseleg: 1, falsehand: 1, aid: 1, ears: 0.8, marks: 1 };
+
+export { rng };
 
 export interface RandomOptions extends Person, Setting {
   /** Dress the character from one kind of world: one of the six themes. A `world`, or an `era`, a `culture` and `genres`, say it more closely and are taken instead where given. */

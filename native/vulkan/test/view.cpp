@@ -10,6 +10,7 @@
 // all the same; `--plain` shows light as three.js does.
 // `--scorch 3` has everybody but the first wear what scorch.glsl does to a surface, so many seconds after it began at their left;
 // `--eaten 0.5` eats holes into them, `--sheer 0.7` has them seen through, `--ring 0.008` lays a line round them, `--held` takes in what they hold and what lies there.
+// `--hurt whole,hurt,badly/bleeds,bandage/thigh` has the first of them whole, the next hurt and so on, round and round.
 // `--gesture` lays another clip over the arms. `--go` has them walk or run at so many metres a second, the camera along with them;
 // `--slope` has the ground go up along +Z, `--steps` by a flight of steps so high and so deep (up or down), and their feet go onto it.
 // `--aim` turns what they send off by degrees to the left and up, or at a point; `--watch` turns their heads to one, `--reach` brings a hand to one.
@@ -134,7 +135,7 @@ int main(int argc, char** argv) {
   bool with = false, lamp = false, validate = false, looked = false, plain = false, direct = false, looks = false;
   Look look;
   V3 eye, at, to;
-  std::vector<std::string> who, prefer, take, lay, does;
+  std::vector<std::string> who, prefer, take, lay, does, hurt;
   std::vector<size_t> many;
   std::string meanwhile;
   float apart = 1.1f;
@@ -183,6 +184,7 @@ int main(int argc, char** argv) {
     else if (k == "--at") std::sscanf(v, "%f,%f,%f", &at.x, &at.y, &at.z);
     else if (k == "--who") { for (const auto& s : parts(v)) who.push_back(s); }
     else if (k == "--prefer") prefer = parts(v), with = true;
+    else if (k == "--hurt") hurt = parts(v);
     else if (k == "--take") take = parts(v, ',', true);
     else if (k == "--lay") lay = parts(v);
     else if (k == "--does") does = parts(v);
@@ -480,6 +482,12 @@ int main(int argc, char** argv) {
       for (int j = 0; j < (int)(after * 60); j++) step(all.back(), now);
       all.back().at = now, all.back().one = people.stand(kinds[kind], stood(placed(now), turn));
       if (bag) people.props(all.back().one, bag);
+      if (!hurt.empty()) {
+        const auto how = parts(hurt[i % hurt.size()], '/');
+        if (how[0] == "bandage" && how.size() > 1) people.patch(all.back().one, {{.what = how[0], .where = how[1]}});
+        else if (const auto has = flexoid::wounds(how[0], how.size() > 1, (double)i + 1); has) people.patch(all.back().one, *has);
+        else { std::fprintf(stderr, "%s\n", has.why.c_str()); return 1; }
+      }
       if (wears && (i || n == 1)) {
         const flexoid::Pose now = all.back().pose();
         std::vector<V3> where_;
@@ -624,7 +632,7 @@ int main(int argc, char** argv) {
       su.commandBufferCount = 1, su.pCommandBuffers = &cmd;
       check(vkQueueSubmit(queue, 1, &su, fences[s]), "a frame");
       d = people.drawing();
-      if (!d.coming) { if (left == frames) ready = ms(t1); if (left == frames || stage_ == 3) left--; }
+      if (!d.coming && !d.laying) { if (left == frames) ready = ms(t1); if (left == frames || stage_ == 3) left--; }
       else if (ms(t1) > 60000) { std::fprintf(stderr, "it never got ready\n"); return 1; }
     }
     check(vkDeviceWaitIdle(host.device), "waiting");

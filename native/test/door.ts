@@ -5,7 +5,8 @@
 // A mesh, a picture and a pose are told as a mark of their bytes, all else as JSON.
 import '../../src/node';
 import fs from 'node:fs';
-import { Animal, animals, anyone, bones, clips, expressions, faceShapes, facetPicture, Figure, gaits, type Going, type Level, make, makeAnimal, makeProps, type Making, type Person, type Placed, type Playing, type Pose, preset, presets, type Prop, props, type Props, struckFrom, themes, type Workplace, worlds } from './flexoid';
+import { Animal, animals, anyone, bones, clips, expressions, faceShapes, facetPicture, Figure, gaits, type Going, type Level, make, makeAnimal, makeProps, type Making, patched, type Patched, type Person, type Placed, type Playing, type Pose, preset, presets, type Prop, props, type Props, struckFrom, themes, type Workplace, worlds, wounds } from './flexoid';
+import { type Patch, PATCH_KINDS, PATCH_SITES } from '../../src/patch';
 import type { Piece } from './tight';
 
 const mark = (...all: (ArrayBufferView | undefined)[]): string => {
@@ -48,6 +49,9 @@ const plain = (v: unknown): unknown => {
   if (!v || typeof v !== 'object') return v;
   return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, plain(x)] as const).filter(([, x]) => x !== null && x !== undefined && x !== false && !(typeof x === 'object' && !Object.keys(x as object).length)).sort(([a], [b]) => (a < b ? -1 : 1)));
 };
+const ofPatched = (p: Patched): string => { const s = p.pieces.map((x) => `${x.kind} ${ofPiece(x)} `).join(''); return `patched ${s}${JSON.stringify(p)}`; };
+/** Every kind of wound, each in several places. */
+const everywhere = (): Patch[] => Array.from({ length: 24 }, (_, i) => ({ what: PATCH_KINDS[i % 5], where: PATCH_SITES[i % 12], side: i < 12 ? 'L' : 'R', bleeds: i % 2 === 0, size: 0.7 + i * 0.03, along: (i - 12) * 0.02, round: (i - 12) * 4, seed: i + 1, ...(i % 3 ? {} : { turn: i * 7 }) }));
 const said = (f: () => unknown): string => { try { return JSON.stringify(f()) ?? 'done'; } catch (e) { return `refused: ${(e as Error).message}`; } };
 
 const [one, two] = process.argv.slice(2);
@@ -138,6 +142,12 @@ else if (two) {
   // some of flat triangles, and a style there is none of
   for (const l of ofProps(makeProps([{ id: 'sword' }, { id: 'longbow' }, { id: 'lantern' }], { levels: [0, 2], style: 'faceted' }))) say(l);
   say(said(() => makeProps([{ id: 'cup' }], { style: 'paper' })));
+  // wounds and a bandage where a leg is missing, and what cannot be laid; how somebody is, by what they have
+  for (const how of ['whole', 'hurt', 'badly']) for (const bleeds of [false, true]) for (const seed of [1, 2]) say(`wounds ${JSON.stringify({ w: wounds(how, bleeds, seed) })}`);
+  const lame = make('{"missing":{"leg":"L","legAt":"thigh"}}', { levels: [3], clips: [] });
+  say(ofPatched(patched(lame, 3, [{ what: 'cut', where: 'shin' }, { what: 'bandage', where: 'shin', side: 'R' }, { what: 'cut', where: 'thigh', size: 9 }])));
+  for (const [level, list] of [[2, []], [3, [{ what: 'burn', where: 'shin' }]], [3, [{ what: 'cut', where: 'nose' }]], [3, [{ what: 'cut', where: 'shin', side: 'M' }]], [3, [{ what: 'cut', where: 'shin', seed: NaN }]]] as [number, Patch[]][]) say(said(() => patched(lame, level, list)));
+  say(said(() => wounds('dead')));
   // one with armour, one with a gun at the hip and goggles, one by chance, one far off without a face, and one of flat triangles
   const asked: [string, string, Making][] = [
     ['Knight', preset('Knight'), {}],
@@ -149,6 +159,7 @@ else if (two) {
   for (const [name, config, how] of asked) {
     const p = make(config, how), kept = p.kept;
     say(`${name} ${config}`);
+    for (const { level } of p.levels) for (const list of [wounds('badly', true, 3), wounds('badly', false, 4), everywhere()]) say(ofPatched(patched(p, level, list)));
     for (const l of ofPerson(p)) say(l);
     const f = new Figure(kept, 5), step = (n: number): void => { for (let i = 1; i <= n; i++) { const m = f.update(1 / 30); if (m.length) say(`marks ${JSON.stringify({ m })}`); if (i % 10 === 0) say(`pose ${ofPose(f.pose())}`); } };
     say(`pose ${ofPose(f.pose())}`);

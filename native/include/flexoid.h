@@ -165,6 +165,9 @@ struct Level {
    * as a share of its colour). Of its other corners only the place counts; the atlas is white.
    */
   bool faceted = false;
+  /** A place in the atlas that is white all round, if it has one, and the number (the last of `Piece::look`, of 128) its skin has, if any is seen: for `patched`. */
+  std::optional<std::array<double, 2>> white;
+  std::optional<double> skin;
 };
 
 /** A person that is made: what there is to draw of it, and what a `Figure` is made from. */
@@ -179,6 +182,9 @@ struct Person {
   double body = 1;
   /** How it takes the light, by its style: "real" surfaces, soft paint ("painted"), ink on plain paint ("inked"), "flat" colour with one hard shadow, or triangles that are flat each by itself ("faceted", `Level::faceted`). */
   std::string surface;
+  /** Where each bone turns in the figure as it was made, which is how its meshes are (three numbers a bone in the order of `bones()`, metres): the matrix of a bone (`Pose::bones`) puts the joint to where it is. And the colour of its skin as light. Neither for an animal. */
+  std::vector<double> joints;
+  std::optional<std::array<double, 3>> tone;
   /** In the order they were asked for. */
   std::vector<Level> levels;
   /** What a `Figure` needs, on whichever thread that is to be: some kilobytes, without meshes and pictures. A game may keep it in a file. */
@@ -191,6 +197,44 @@ struct Person {
  * own; as many are made at once as there are threads.
  */
 Answer<Person> make(const std::string& config, const Making& how = {});
+
+// ---- wounds and bandages -----------------------------------------------------------------------------------------------
+
+/** A wound or a bandage on somebody who is already made. */
+struct Patch {
+  /** "cut": a clean one. "gash": long and torn. "stab": small and deep. "graze": several shallow ones side by side. "bandage": linen round the limb. */
+  std::string what;
+  /** "head" (the brow), "cheek", "neck", "shoulder", "chest", "belly", "side", "back", "upperArm", "forearm", "thigh" or "shin", of its own left or right, "L" or "R". */
+  std::string where;
+  std::string side = "L";
+  /** A wound that bleeds: red, with runs down the skin, or cloth soaked round it; a bandage with a spot come through. Without it a wound is open, pale and dry. */
+  bool bleeds = false;
+  /** How large, against the usual: 0.4 to 2. */
+  double size = 1;
+  /** How far along the limb or the body from the usual place, as a share of its length, down being more: -0.3 to 0.3; and how far round it, in degrees, towards its own left. */
+  double along = 0;
+  double round = 0;
+  /** How a cut lies, in degrees: 0 across the limb, 90 along it. Its `seed` says, unless given; no two seeds have the same edge. */
+  std::optional<double> turn;
+  double seed = 1;
+};
+/** What is to be drawn of some of them at one level: meshes like those of the level, on the same bones, with the level's own picture and drawn as it is. */
+struct Patched {
+  /** At most two: of kind "body", and "face" for what lies where the face moves. */
+  std::vector<Piece> pieces;
+  double triangles = 0;
+  /** Which of them found nothing to lie on, by their numbers in the list: a limb that is missing. */
+  std::vector<double> missed;
+};
+/**
+ * Lays wounds and bandages on somebody, at one of the levels they were made at: cut out of that level's own surface a hair above
+ * it, on skin and cloth alike, so that they bend with it. Nothing is made again, and the person stays as it is: to put
+ * another on, or to take one off, ask for all it has then. Some milliseconds (`docs/NATIVE.md`), on any thread. The person
+ * must have its pieces still.
+ */
+Answer<Patched> patched(const Person& person, double level, const std::vector<Patch>& patches);
+/** What somebody has who is "hurt", or "badly" hurt (all they had when they were hurt, and more), bleeding or dry; nothing for "whole". The same number gives the same wounds. */
+Answer<std::vector<Patch>> wounds(const std::string& how, bool bleeds = false, double seed = 1);
 
 /** How somebody drawn by chance is to be dressed: by a world (`worlds`) or by one of the plain themes (`themes`); by neither, by anything there is. */
 struct Chance {
@@ -794,6 +838,8 @@ std::string json(const Piece& o);
 std::string json(const Thing& o);
 std::string json(const Level& o);
 std::string json(const Person& o);
+std::string json(const Patch& o);
+std::string json(const Patched& o);
 std::string json(const Chance& o);
 std::string json(const Moment& o);
 std::string json(const ClipHand& o);
@@ -825,6 +871,8 @@ bool read(const std::string& text, Piece& o);
 bool read(const std::string& text, Thing& o);
 bool read(const std::string& text, Level& o);
 bool read(const std::string& text, Person& o);
+bool read(const std::string& text, Patch& o);
+bool read(const std::string& text, Patched& o);
 bool read(const std::string& text, Chance& o);
 bool read(const std::string& text, Moment& o);
 bool read(const std::string& text, ClipHand& o);

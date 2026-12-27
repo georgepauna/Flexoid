@@ -2408,6 +2408,19 @@ Every piece comes in four conditions, set for the whole outfit (`condition`, `he
 
 The fading is a change of the material colour, so a worn piece still recolours instantly; scuffs, stains and rust come from a second set of the shared textures (one per kind and level), and dirt is painted into the vertex colours on top of the shading. Tears are real geometry: the cloth ends at the torn line, every layer of the garment is cut along it, the seams, pockets, cuffs and buttons that sat on the missing cloth go with it, and the body underneath is drawn so skin shows through. What tears is cloth, denim, knit, felt and (less) leather on tops, bottoms and capes. Armour, boots, gloves, hats and gear keep their shape and only weather, and many of the themed parts add touches of their own: a cracked visor, a missing pauldron, lights gone dark. Which sleeve goes and where the holes are is fixed per part, so a character looks the same every time it is built.
 
+### Wounds and bandages
+
+Somebody who is already made can be hurt, bandaged and whole again, without being made again:
+
+```ts
+f.patch(woundsOf('hurt'));                              // four wounds, open, pale and dry
+f.patch(woundsOf('badly', { bleeds: true, seed: 7 }));  // ten: all that seed 7 has when it is 'hurt', and six more; red, with runs, and cloth soaked round them
+f.patch([{ what: 'gash', where: 'thigh', side: 'R', bleeds: true }, { what: 'bandage', where: 'upperArm' }]);
+f.patch([]);                                            // whole
+```
+
+`what` is `cut`, `gash`, `stab`, `graze` or `bandage`; `where` is `head` (the brow), `cheek`, `neck`, `shoulder`, `chest`, `belly`, `side`, `back`, `upperArm`, `forearm`, `thigh` or `shin`, on the figure's own left (`side: 'L'`) or right. `size`, `along` (down the limb), `round` (round it), `turn` (how a cut lies) and `seed` (its edge) make no two alike. Each call says all the figure has from then on. A wound lies on whatever is outermost there: in the skin it is a cut, in cloth and armour a torn hole with the cut in it. It is cut out of the figure's own surface, so it bends as that does, on the face too, and stays on when the figure is changed or shown at another level. `patch` gives back those that found nothing to lie on (a leg that is missing). A wound of the head is in the skin where there is any, not in a hat; a bandage goes round whatever is worn there, so take a hat off first. It works on full and game builds, in every style, and through the light door `flexoid/play`. How somebody badly hurt moves is for the clips: `Wounded` to stand, `Limp` to walk.
+
 ### A limb missing
 
 A leg or a hand can be gone, with a peg, a blade or a machine in its place, and a crutch, a cane or a staff to lean on. Nobody is missing anything unless the config says so: no preset is, and `randomConfig` and `randomPerson` only with `{ missing: true }` (one drawn by chance, with what that world wears in its place) or `{ missing: { leg: 'L' } }`.

@@ -15,6 +15,7 @@
 #include "game/props.h"
 #include "json.h"
 #include "locomotion.h"
+#include "patch.h"
 #include "presets.h"
 #include "random.h"
 #include "reach.h"
@@ -94,7 +95,9 @@ template <class Drawn> Level levelOf(GameData& d, int lod, const Drawn& thing) {
   if (d.things) for (const auto& t : *d.things) out.things.push_back({t.id, thing(t.id, t.arrays)});
   out.atlas = std::move(d.atlas), out.side = d.side, out.blocks = d.sharp;
   out.made = picture(d.made), out.glow = picture(d.glow), out.small = d.small;
-  out.relief = picture(d.relief), out.stuff = picture(d.stuff), out.faceted = d.faceted;
+  out.relief = picture(d.relief), out.stuff = picture(d.stuff), out.faceted = d.faceted, out.white = d.white;
+  if (d.faceted) out.skin = 1;
+  else if (d.skin) out.skin = *d.skin;
   return out;
 }
 
@@ -165,6 +168,8 @@ Person madeOf(const std::string& config, const Making& how) {
     // (measured on the first level that was asked for)
     const auto shown = fx::Flexoid::fromGameData(data);
     out.hand = fx::handSize(shown->rig), out.body = shown->rig.K / 0.9632;
+    for (const fx::Vec3& j : shown->rig.joints) for (const double x : {j.x, j.y, j.z}) out.joints.push_back(x * shown->rig.K);
+    out.tone = data->tone;
     shown->object->traverse([&](fx::Object3D* o) {
       if (const auto* m = dynamic_cast<const fx::SkinnedMesh*>(o)) out.reach = fx::max(out.reach, fx::reachOf(*m, shown->bones[fx::Hips]));
     });
@@ -173,6 +178,41 @@ Person madeOf(const std::string& config, const Making& how) {
   // (from here on the build is nobody's but ours)
   out.levels.push_back(levelOf(*data, *wanted[0].lod, stiff));
   for (size_t i = 0; i < data->further.size(); i++) out.levels.push_back(levelOf(data->further[i], *wanted[i + 1].lod, stiff));
+  return out;
+}
+
+// ---- wounds and bandages ---------------------------------------------------------
+
+fx::List<fx::Patch> patchesOf(const std::vector<Patch>& all) {
+  fx::List<fx::Patch> out;
+  for (const Patch& p : all) {
+    if (!fx::includes(fx::PATCH_KINDS, p.what)) throw Refused("there is no wound \"" + p.what + "\"");
+    if (!fx::includes(fx::PATCH_SITES, p.where)) throw Refused("there is no place \"" + p.where + "\" for a wound");
+    if (p.side != "L" && p.side != "R") throw Refused("a side is \"L\" or \"R\"");
+    for (const double x : {p.size, p.along, p.round, p.turn.value_or(0), p.seed}) if (!std::isfinite(x)) throw Refused("a wound is so large and lies so far from its place");
+    out.push_back({p.what, p.where, p.side[0], p.bleeds, fx::max(0.4, fx::min(2, p.size)), fx::max(-0.3, fx::min(0.3, p.along)), p.round, p.turn, p.seed});
+  }
+  return out;
+}
+Patched patchedOf(const Person& person, double level, const std::vector<Patch>& patches) {
+  const auto on = std::find_if(person.levels.begin(), person.levels.end(), [&](const Level& l) { return l.level == level; });
+  if (person.joints.size() != fx::BONE_COUNT * 3) throw Refused("only people have wounds and bandages");
+  if (on == person.levels.end()) throw Refused("this person was not made at level " + fx::text(level));
+  const fx::List<fx::Patch> all = patchesOf(patches);
+  fx::List<GameArrays> own;
+  fx::Ground ground{.K = person.body * 0.9632, .faceted = on->faceted, .white = on->white, .tone = person.tone, .meshes = {}, .bare = {}, .joints = person.joints, .lod = int(level)};
+  std::vector<std::string> kinds;
+  for (const Piece& p : on->pieces) if (p.kind != "glass") {
+    if (p.at.empty()) throw Refused("the pieces of this level are gone");
+    own.push_back(fx::loosen(p, fx::FACE_SHAPES)), kinds.push_back(p.kind);
+  }
+  fx::Opt<int> skin;
+  if (on->skin) skin = int(*on->skin);
+  for (const GameArrays& a : own) ground.meshes.push_back(&a), ground.bare.push_back(fx::bareOf(a, skin));
+  const fx::Patched laid = fx::layPatches(ground, all);
+  Patched out;
+  for (size_t i = 0; i < own.size(); i++) if (laid.meshes[i]) out.pieces.push_back(fx::tight(*laid.meshes[i], kinds[i], fx::FACE_SHAPES)), out.triangles += double(laid.meshes[i]->index.size() / 3);
+  out.missed.assign(laid.missed.begin(), laid.missed.end());
   return out;
 }
 
@@ -344,6 +384,16 @@ void partly(const std::string& part) {
 
 Answer<Person> make(const std::string& config, const Making& how) {
   return asked([&] { return madeOf(config, how); });
+}
+Answer<Patched> patched(const Person& person, double level, const std::vector<Patch>& patches) {
+  return asked([&] { return patchedOf(person, level, patches); });
+}
+Answer<std::vector<Patch>> wounds(const std::string& how, bool bleeds, double seed) {
+  return asked([&] {
+    std::vector<Patch> all;
+    for (const fx::Patch& p : fx::woundsOf(how, bleeds, seed)) all.push_back({p.what, p.where, Str(1, p.side), p.bleeds, p.size, p.along, p.round, p.turn, p.seed});
+    return all;
+  });
 }
 Answer<std::string> anyone(double seed, const Chance& of) {
   return asked([&] {
@@ -1131,8 +1181,10 @@ template <> constexpr auto FIELDS<Making> = std::tuple(field("levels", &Making::
 template <> constexpr auto FIELDS<Shapes> = std::tuple(field("of", &Shapes::of), field("at", &Shapes::at), field("step", &Shapes::step), field("turns", &Shapes::turns), field("turn", &Shapes::turn), field("turnStep", &Shapes::turnStep), field("tints", &Shapes::tints), field("tint", &Shapes::tint), field("tintStep", &Shapes::tintStep));
 template <> constexpr auto FIELDS<Piece> = std::tuple(field("kind", &Piece::kind), field("vertices", &Piece::vertices), field("min", &Piece::min), field("step", &Piece::step), field("max", &Piece::max), field("at", &Piece::at), field("look", &Piece::look), field("atlasMin", &Piece::atlasMin), field("atlasStep", &Piece::atlasStep), field("index", &Piece::index), field("shapes", &Piece::shapes));
 template <> constexpr auto FIELDS<Thing> = std::tuple(field("id", &Thing::id), field("piece", &Thing::piece));
-template <> constexpr auto FIELDS<Level> = std::tuple(field("level", &Level::level), field("triangles", &Level::triangles), field("pieces", &Level::pieces), field("things", &Level::things), field("atlas", &Level::atlas), field("side", &Level::side), field("blocks", &Level::blocks), field("made", &Level::made, true), field("glow", &Level::glow, true), field("small", &Level::small), field("relief", &Level::relief, true), field("stuff", &Level::stuff, true), field("faceted", &Level::faceted));
-template <> constexpr auto FIELDS<Person> = std::tuple(field("config", &Person::config), field("height", &Person::height), field("reach", &Person::reach), field("hand", &Person::hand), field("body", &Person::body), field("surface", &Person::surface), field("levels", &Person::levels), field("kept", &Person::kept));
+template <> constexpr auto FIELDS<Level> = std::tuple(field("level", &Level::level), field("triangles", &Level::triangles), field("pieces", &Level::pieces), field("things", &Level::things), field("atlas", &Level::atlas), field("side", &Level::side), field("blocks", &Level::blocks), field("made", &Level::made, true), field("glow", &Level::glow, true), field("small", &Level::small), field("relief", &Level::relief, true), field("stuff", &Level::stuff, true), field("faceted", &Level::faceted), field("white", &Level::white), field("skin", &Level::skin));
+template <> constexpr auto FIELDS<Person> = std::tuple(field("config", &Person::config), field("height", &Person::height), field("reach", &Person::reach), field("hand", &Person::hand), field("body", &Person::body), field("surface", &Person::surface), field("joints", &Person::joints, true), field("tone", &Person::tone), field("levels", &Person::levels), field("kept", &Person::kept));
+template <> constexpr auto FIELDS<Patch> = std::tuple(field("what", &Patch::what), field("where", &Patch::where), field("side", &Patch::side), field("bleeds", &Patch::bleeds), field("size", &Patch::size), field("along", &Patch::along), field("round", &Patch::round), field("turn", &Patch::turn), field("seed", &Patch::seed));
+template <> constexpr auto FIELDS<Patched> = std::tuple(field("pieces", &Patched::pieces), field("triangles", &Patched::triangles), field("missed", &Patched::missed));
 template <> constexpr auto FIELDS<Chance> = std::tuple(field("world", &Chance::world), field("theme", &Chance::theme));
 template <> constexpr auto FIELDS<Moment> = std::tuple(field("kind", &Moment::kind), field("bone", &Moment::bone), field("at", &Moment::at));
 template <> constexpr auto FIELDS<ClipHand> = std::tuple(field("hand", &ClipHand::hand), field("prop", &ClipHand::prop), field("also", &ClipHand::also));
@@ -1228,6 +1280,8 @@ std::string json(const Piece& o) { return fx::stringify(o); }
 std::string json(const Thing& o) { return fx::stringify(o); }
 std::string json(const Level& o) { return fx::stringify(o); }
 std::string json(const Person& o) { return fx::stringify(o); }
+std::string json(const Patch& o) { return fx::stringify(o); }
+std::string json(const Patched& o) { return fx::stringify(o); }
 std::string json(const Chance& o) { return fx::stringify(o); }
 std::string json(const Moment& o) { return fx::stringify(o); }
 std::string json(const ClipHand& o) { return fx::stringify(o); }
@@ -1259,6 +1313,8 @@ bool read(const std::string& text, Piece& o) { return readAs(text, o); }
 bool read(const std::string& text, Thing& o) { return readAs(text, o); }
 bool read(const std::string& text, Level& o) { return readAs(text, o); }
 bool read(const std::string& text, Person& o) { return readAs(text, o); }
+bool read(const std::string& text, Patch& o) { return readAs(text, o); }
+bool read(const std::string& text, Patched& o) { return readAs(text, o); }
 bool read(const std::string& text, Chance& o) { return readAs(text, o); }
 bool read(const std::string& text, Moment& o) { return readAs(text, o); }
 bool read(const std::string& text, ClipHand& o) { return readAs(text, o); }

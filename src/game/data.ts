@@ -163,6 +163,8 @@ export interface GameArrays {
   tints: Record<string, Float32Array> | null;
   /** With `channels`: the vertices of each colour channel, by the name its mesh has in the full build (`bottom_stripe`, `body_skin`). */
   channels?: Record<string, GameChannel>;
+  /** Of a faceted build, which has no surface numbers: the vertices that are skin, in runs, the first and how many. */
+  bare?: number[];
 }
 /** The vertices of one colour channel in a mesh of a game build, and the colour they have. */
 export interface GameChannel {
@@ -204,6 +206,11 @@ export interface GameData {
   relief?: Uint8Array;
   stuff?: Uint8Array;
   stats: GameBuild['stats'];
+  /** A place in the atlas that is white all round, if it has one, and the number its skin has among the surfaces (`GameArrays.inkId`, of 128), if any is seen: for what is laid on it later (`patch.ts`). */
+  white?: [number, number];
+  skin?: number;
+  /** The colour of its skin, linear. */
+  tone?: [number, number, number];
   /** The carry points the outfit gives (`carry.ts`): they are nodes on the skeleton, not part of the mesh. */
   carry?: KeptData[];
   /** The kept things that are out as objects of their own, by carry point. */
@@ -289,7 +296,7 @@ export function gameBuffers(d: GameData): ArrayBuffer[] {
 export const copyOf = new WeakMap<Material, Material>();
 
 /** The mesh of its arrays, which it uses as they are. */
-function geometryOf(a: GameArrays, K: number): BufferGeometry {
+export function geometryOf(a: GameArrays, K: number): BufferGeometry {
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(a.position, 3));
   g.setAttribute('normal', new BufferAttribute(a.normal, 3));

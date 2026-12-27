@@ -35,7 +35,8 @@ import { animalLevels } from '../../src/animals/game';
 import { type AnimalConfig, listSpecies } from '../../src/animals/types';
 import { reachOf } from '../../src/reach';
 import { resolveStyle, STYLE_NAMES, type StyleName, surfaceKind } from '../../src/style';
-import { OPEN, type Piece, roped, tight } from './tight';
+import { loosen, OPEN, type Piece, roped, tight } from './tight';
+import { bareOf, type Ground, type Hurt, HURTS, layPatches, type Patch, PATCH_KINDS, PATCH_SITES, woundsOf } from '../../src/patch';
 
 /** What a clip of work is done at: how high its top is, and how far before the figure's place; metres. */
 export interface Workplace { height?: number; ahead?: number }
@@ -90,6 +91,9 @@ export interface Level {
   stuff?: Uint8Array;
   /** Whether it is of flat triangles that say what they are at their first corner alone. */
   faceted: boolean;
+  /** A place in the atlas that is white all round, and the number its skin has: for `patched`. */
+  white?: [number, number];
+  skin?: number;
 }
 /** A figure that is made: what there is to draw of it, and what a `Figure` is made from. */
 export interface Person {
@@ -103,6 +107,9 @@ export interface Person {
   body: number;
   /** How it takes the light, by its style: a real surface, soft paint, ink on plain paint, or flat colour with one hard shadow. */
   surface: 'real' | 'painted' | 'inked' | 'flat' | 'faceted';
+  /** Where each bone turns in the figure as it was made, three numbers a bone, metres; and the colour of its skin as light. Neither for an animal. */
+  joints?: number[];
+  tone?: [number, number, number];
   levels: Level[];
   /** What a `Figure` needs, on whichever thread that is to be; a game may keep it in a file. It has no meshes in it. */
   kept: Uint8Array;
@@ -120,7 +127,7 @@ function levelOf(d: GameData, lod: number, shaped: Shaped = (_, a) => [a, []]): 
   if (d.glass) pieces.push(tight(d.glass, 'glass', FACE_SHAPES));
   return {
     level: lod, triangles: d.stats.triangles + (d.stats.things ?? 0), pieces, things: (d.things ?? []).map((t) => { const [a, names] = shaped(t.id, t.arrays); return { id: t.id, piece: tight(a, 'thing', names) }; }),
-    atlas: d.atlas, side: d.side, blocks: d.sharp, made: d.made ?? undefined, glow: d.glow ?? undefined, small: d.small, relief: d.relief, stuff: d.stuff, faceted: !!d.faceted,
+    atlas: d.atlas, side: d.side, blocks: d.sharp, made: d.made ?? undefined, glow: d.glow ?? undefined, small: d.small, relief: d.relief, stuff: d.stuff, faceted: !!d.faceted, white: d.white, skin: d.faceted ? 1 : d.skin,
   };
 }
 /** A build without its pictures, and with one triangle in place of each mesh: what moves a figure asks for no more of it. */
@@ -131,7 +138,7 @@ const few = (a: GameArrays): GameArrays => ({
 });
 function light(d: GameData): GameData {
   const none = new Uint8Array(0);
-  return { ...d, opaque: few(d.opaque), glass: null, face: d.face && few(d.face), atlas: none, made: null, glow: null, relief: undefined, stuff: undefined, things: d.things?.map((t) => ({ id: t.id, arrays: few(t.arrays) })), further: undefined };
+  return { ...d, opaque: few(d.opaque), glass: null, face: d.face && few(d.face), atlas: none, made: null, glow: null, relief: undefined, stuff: undefined, white: undefined, skin: undefined, tone: undefined, things: d.things?.map((t) => ({ id: t.id, arrays: few(t.arrays) })), further: undefined };
 }
 
 /** What a clip is told of its place; refuses what it cannot be told. */
@@ -158,9 +165,41 @@ export function make(config: string, how: Making = {}): Person {
   const shown = Flexoid.fromGameData(data);
   let reach = 0;
   shown.object.traverse((o: Object3D) => { const m = o as SkinnedMesh; if (m.isSkinnedMesh) reach = Math.max(reach, reachOf(m, shown.bones.Hips)); });
-  const hand = handSize(shown.rig), body = shown.rig.K / 0.9632;
+  const hand = handSize(shown.rig), body = shown.rig.K / 0.9632, joints = BONE_NAMES.flatMap((b) => shown.rig.joints[b].toArray().map((x) => x * shown.rig.K));
   shown.dispose();
-  return { config: JSON.stringify(whole), height: (whole.body?.height ?? 1.75), reach, hand, body, surface: surfaceKind(resolveStyle(whole.style).surface), levels: all.map((d, i) => levelOf(d, asked[i].lod!)), kept: packGame(light(data)) };
+  return { config: JSON.stringify(whole), height: (whole.body?.height ?? 1.75), reach, hand, body, surface: surfaceKind(resolveStyle(whole.style).surface), joints, tone: data.tone, levels: all.map((d, i) => levelOf(d, asked[i].lod!)), kept: packGame(light(data)) };
+}
+
+/** What is to be drawn of some wounds and bandages at one level: meshes like those of the level, on the same bones, with its picture. */
+export interface Patched {
+  pieces: Piece[];
+  triangles: number;
+  /** Which of them found nothing to lie on. */
+  missed: number[];
+}
+/** Lays wounds and bandages on somebody, at one of the levels they were made at. */
+export function patched(person: Person, level: number, patches: Patch[]): Patched {
+  const on = person.levels.find((l) => l.level === level);
+  if (!person.joints) throw new Error('only people have wounds and bandages');
+  if (!on) throw new Error(`this person was not made at level ${level}`);
+  const all = patches.map((p) => {
+    if (!PATCH_KINDS.includes(p.what)) throw new Error(`there is no wound "${p.what}"`);
+    if (!PATCH_SITES.includes(p.where)) throw new Error(`there is no place "${p.where}" for a wound`);
+    if (!['L', 'R'].includes(p.side ?? 'L')) throw new Error('a side is "L" or "R"');
+    const { size = 1, along = 0, round = 0, turn, seed = 1 } = p;
+    for (const x of [size, along, round, turn ?? 0, seed]) if (!Number.isFinite(x)) throw new Error('a wound is so large and lies so far from its place');
+    return { ...p, size: Math.max(0.4, Math.min(2, size)), along: Math.max(-0.3, Math.min(0.3, along)), round, turn, seed };
+  });
+  const own = on.pieces.filter((p) => p.kind !== 'glass').map((p) => { if (!p.at.length) throw new Error('the pieces of this level are gone'); return loosen(p, FACE_SHAPES); });
+  const ground: Ground = { K: person.body * 0.9632, faceted: on.faceted || undefined, white: on.white, tone: person.tone, meshes: own, bare: own.map((a) => bareOf(a, on.skin)), joints: person.joints, lod: level };
+  const { meshes, missed } = layPatches(ground, all), kinds = on.pieces.filter((p) => p.kind !== 'glass').map((p) => p.kind);
+  const pieces = meshes.flatMap((a, i) => (a ? [tight(a, kinds[i], FACE_SHAPES)] : []));
+  return { pieces, triangles: pieces.reduce((n, p) => n + p.index.length / 3, 0), missed };
+}
+/** What somebody has who is "hurt", or "badly" hurt, bleeding or dry; nothing for "whole". */
+export function wounds(how: string, bleeds = false, seed = 1): Required<Omit<Patch, 'turn'>>[] {
+  if (!(HURTS as readonly string[]).includes(how)) throw new Error(`a person is whole, hurt or badly hurt, not "${how}"`);
+  return woundsOf(how as Hurt, { bleeds, seed }) as Required<Omit<Patch, 'turn'>>[];
 }
 
 /** How somebody drawn by chance is to be dressed: by a world (`worlds`) or by one of the plain themes (`themes`); by neither, by anything there is. */

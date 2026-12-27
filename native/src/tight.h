@@ -12,6 +12,8 @@ namespace fx {
 
 /** The arrays of a mesh, packed. `kind`: what `Piece::kind` says. `names`: every shape it can have, in the order they are numbered by: those of a face, or of a prop. */
 flexoid::Piece tight(const game::GameArrays& a, std::string_view kind, std::span<const std::string_view> names);
+/** The arrays again, from a mesh of a level: for what is laid on it (`patch.h`). Of flat triangles the number of the surface says which are skin (1). */
+game::GameArrays loosen(const flexoid::Piece& p, std::span<const std::string_view> names);
 
 /** The shape a rope's mesh has when what is at its end has opened (`PropCord.opens`). */
 inline constexpr std::string_view OPEN = "open";

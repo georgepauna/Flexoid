@@ -43,6 +43,8 @@ struct Drawing {
   uint32_t apart = 0, apartSeen = 0;
   /** Levels that are still on their way there. */
   uint32_t coming = 0;
+  /** Figures whose wounds and bandages are still being cut for the level they are seen at. */
+  uint32_t laying = 0;
 };
 /** A shader's words, and how many bytes they are. */
 struct Code { const uint32_t* words; size_t bytes; constexpr Code(const uint32_t* w, size_t b) : words(w), bytes(b) {} };
@@ -115,6 +117,12 @@ class View {
    * their own space; what has none is come to with the first bone, which is on the ground under the figure.
    */
   void wear(One o, const void* block, const Wear& how = {}, const std::vector<float>& when = {});
+  /**
+   * The wounds and bandages it has from now on (`Patch`, `wounds`), all of them; none: it is whole. The figure is not made again: they are cut out
+   * of its surface on a thread beside, some milliseconds for each level it comes to be seen at, and meanwhile it has what it had.
+   * Everybody of one kind with the same ones is drawn from one mesh of them. False for what is no person.
+   */
+  bool patch(One o, std::vector<Patch> all);
   /** The picture that the surface text may read. It has to stay for as long as it is drawn from. */
   void picture(VkImageView view, VkSampler sampler);
   /** How many pixels high it was in the last frame, 0 where it was not seen: who is small or out of sight need not be posed every frame. */

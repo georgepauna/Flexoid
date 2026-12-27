@@ -1,6 +1,7 @@
 #include "flexoid_view.h"
 #include "facet_shaders.h"
 #include "flexoid_shaders.h"
+#include <future>
 #include <map>
 #include <tuple>
 
@@ -67,7 +68,8 @@ struct LevelOn {
   uint64_t bytes = 0, meshBytes = 0, used = 0;
 };
 struct KindOn {
-  Person person;
+  /** (Shared with whoever cuts wounds out of its surface meanwhile: what that reads of it never changes.) */
+  std::shared_ptr<Person> person = std::make_shared<Person>();
   std::vector<LevelOn> levels;
   float height = 1.75f, reach = 1.5f;
   int paint = 0;
@@ -77,6 +79,19 @@ struct KindOn {
   std::map<std::string, uint32_t> names;
   struct Box { V3 low, high; };
   std::vector<Box> boxes;
+};
+/** Wounds and bandages (`patched`), for everybody of one kind who has the same: at each level they were seen at, what is drawn of them. */
+struct PatchesOn {
+  uint32_t kind = 0;
+  std::string key;
+  std::vector<Patch> all;
+  struct At {
+    enum { none, asked, cut, there } state = none;
+    std::vector<Piece> pieces;
+    std::vector<PieceOn> on;
+    uint64_t bytes = 0;
+  };
+  std::vector<At> levels;
 };
 struct OneOn {
   uint32_t kind = 0;
@@ -106,6 +121,10 @@ struct OneOn {
   std::vector<float> when;
   uint32_t worn = NONE, times = NONE, thingTimes = NONE;
   std::vector<uint32_t> propTimes;
+  /** Its wounds and bandages, and those it had, for until these are there; and of this frame, what is drawn of them, and with which level's picture. */
+  uint32_t patches = 0, was = 0;
+  const PatchesOn::At* laid = nullptr;
+  const LevelOn* laidOf = nullptr;
 };
 /** How a mesh is drawn: as it is; with what somebody wears, by the smaller shader or the whole one; what has holes, after how near it is, holes and all; one who is seen through, first how near they are and then over all else; a line round it. */
 enum class As { plain, few, worn, eaten, depth, through, line, glass, wornGlass };
@@ -134,6 +153,11 @@ struct View::Inside {
   ViewOptions options;
   Many<KindOn> kinds;
   Many<OneOn> ones;
+  Many<PatchesOn> patches;
+  /** Wounds take some milliseconds to be cut, which no frame has to spare: it is done beside, for one after another. */
+  struct Cutting { std::future<std::vector<Piece>> done; uint32_t of = 0; size_t level = 0; } cutting;
+  /** Whether some may have lost the last who had them. */
+  bool healed = false;
   Drawing told;
   uint32_t numbered = 0;
 
@@ -188,6 +212,7 @@ struct View::Inside {
     makePipes();
   }
   ~Inside() {
+    for (auto& [n, p] : patches.all) drop(p);
     for (auto& [n, k] : kinds.all) for (LevelOn& l : k.levels) drop(l);
     dropPipes();
     for (Fresh& f : fresh) for (Buffer* b : {&f.ones, &f.bones, &f.moves, &f.blocks, &f.times}) gpu.dropLater(*b);
@@ -268,7 +293,7 @@ struct View::Inside {
     if (q.aniso > 1 && gpu.host.features.samplerAnisotropy) i.anisotropyEnable = VK_TRUE, i.maxAnisotropy = std::min((float)q.aniso, gpu.card.limits.maxSamplerAnisotropy);
     flex::check(gpu.vk.CreateSampler(gpu.host.device, &i, nullptr, &strips), "a sampler");
     blocks = gpu.sampler(VK_FILTER_LINEAR, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, (float)q.aniso), plain = gpu.sampler(VK_FILTER_LINEAR, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
-    for (auto& [n, k] : kinds.all) for (size_t l = 0; l < k.levels.size(); l++) if (k.levels[l].state == LevelOn::there) bind(k.levels[l], k.person.levels[l]);
+    for (auto& [n, k] : kinds.all) for (size_t l = 0; l < k.levels.size(); l++) if (k.levels[l].state == LevelOn::there) bind(k.levels[l], k.person->levels[l]);
   }
   /** The set of a level's pictures: a new one, for a frame on its way may still read the old. */
   void bind(LevelOn& l, const Level& from) {
@@ -295,7 +320,7 @@ struct View::Inside {
       // (what is worn at the hip may stand out further than any limb)
       for (const Thing& t : l.things) k.reach = std::max(k.reach, (float)p.reach + 0.5f * flex::length(v3(t.piece.max) - v3(t.piece.min)));
     }
-    k.person = std::move(p);
+    k.person = std::make_shared<Person>(std::move(p));
     return kinds.add(std::move(k));
   }
   Kind add(Props p) {
@@ -311,7 +336,7 @@ struct View::Inside {
         if (first) k.boxes.push_back({v3(t.piece.min), v3(t.piece.max)});
       }
     }
-    k.person.levels = std::move(p.levels);
+    k.person->levels = std::move(p.levels);
     return kinds.add(std::move(k));
   }
   /** Finds what each of a figure's props is drawn from, and how far they reach: of a rope, wherever its bones have it. */
@@ -347,6 +372,9 @@ struct View::Inside {
   void give(PieceOn& p) {
     corners.give(p.first, p.corners), (p.wide ? longs : shorts).give(p.index, p.indices), shapes.give(p.shapes, p.shapesMany);
   }
+  void drop(PatchesOn& p) {
+    for (PatchesOn::At& l : p.levels) for (PieceOn& x : l.on) give(x);
+  }
   void drop(LevelOn& l) {
     if (l.state == LevelOn::there) {
       for (PieceOn& p : l.solid) give(p);
@@ -361,6 +389,7 @@ struct View::Inside {
   void forget(Kind n) {
     KindOn* k = kinds.find(n);
     if (!k) return;
+    for (auto i = patches.all.begin(); i != patches.all.end();) if (i->second.kind == n) drop(i->second), i = patches.all.erase(i); else ++i;
     for (LevelOn& l : k->levels) drop(l);
     for (auto& [i, o] : ones.all) if (o.kind != n && std::erase(o.packs, n)) sort(o);
     for (auto i = ones.all.begin(); i != ones.all.end();) i = i->second.kind == n ? ones.all.erase(i) : std::next(i);
@@ -418,16 +447,16 @@ struct View::Inside {
     gpu.turn(cmd, o.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, copies, VK_ACCESS_TRANSFER_WRITE_BIT, reads, VK_ACCESS_SHADER_READ_BIT, VK_IMAGE_ASPECT_COLOR_BIT, w.levels - 1, 1);
     return o;
   }
+  static uint64_t weight(const Piece& p) { return p.at.size() * 2 + p.look.size() * 2 + p.index.size() * 2 + (p.shapes ? (p.shapes->at.size() + p.shapes->turn.size() + p.shapes->tint.size()) * 2 : 0); }
   static uint64_t weight(const Level& l) {
     uint64_t n = l.atlas.size() + l.made.size() + l.glow.size() + l.relief.size() + l.stuff.size();
-    const auto of = [&](const Piece& p) { n += p.at.size() * 2 + p.look.size() * 2 + p.index.size() * 2; if (p.shapes) n += (p.shapes->at.size() + p.shapes->turn.size() + p.shapes->tint.size()) * 2; };
-    for (const Piece& p : l.pieces) of(p);
-    for (const Thing& t : l.things) of(t.piece);
+    for (const Piece& p : l.pieces) n += weight(p);
+    for (const Thing& t : l.things) n += weight(t.piece);
     return n;
   }
   void send(VkCommandBuffer cmd, KindOn& k, size_t n) {
     LevelOn& o = k.levels[n];
-    const Level& l = k.person.levels[n];
+    const Level& l = k.person->levels[n];
     for (const Piece& p : l.pieces) {
       if (p.index.empty()) continue;
       (p.kind == "glass" ? o.glass : o.solid).push_back(send(cmd, p));
@@ -462,16 +491,92 @@ struct View::Inside {
     }
     o.state = LevelOn::there, bind(o, l);
     if (n + 1 == k.levels.size()) {
-      // (the coarsest stays on the card for good, and need not lie here as well)
-      Level& x = k.person.levels[n];
-      Level kept;
-      kept.level = x.level, kept.blocks = x.blocks, kept.side = x.side, x = std::move(kept);
+      // (the coarsest stays on the card for good, and need not lie here as well: but for the meshes, which wounds are cut out of)
+      Level& x = k.person->levels[n];
+      for (std::vector<uint8_t>* all : {&x.atlas, &x.made, &x.glow, &x.relief, &x.stuff}) std::vector<uint8_t>().swap(*all);
+      if (k.person->joints.empty()) std::vector<Piece>().swap(x.pieces), std::vector<Thing>().swap(x.things);
     }
+  }
+
+  // ---- wounds and bandages
+  bool patch(OneOn& o, std::vector<Patch> all) {
+    const KindOn& k = *kinds.find(o.kind);
+    if (k.person->joints.empty()) return false;
+    uint32_t mine = 0;
+    if (!all.empty()) {
+      std::string key;
+      for (const Patch& p : all) key += json(p);
+      for (const auto& [n, p] : patches.all) if (p.kind == o.kind && p.key == key) mine = n;
+      if (!mine) {
+        PatchesOn p;
+        p.kind = o.kind, p.key = std::move(key), p.all = std::move(all), p.levels.resize(k.levels.size());
+        mine = patches.add(std::move(p));
+      }
+    }
+    if (mine == o.patches) return true;
+    // (of two changes before the first is there, it goes on having what is seen)
+    const PatchesOn* now = patches.find(o.patches);
+    if (now && std::any_of(now->levels.begin(), now->levels.end(), [](const PatchesOn::At& l) { return l.state == PatchesOn::At::there; })) o.was = o.patches;
+    if (!mine) o.was = 0;
+    return o.patches = mine, healed = true;
+  }
+  /** What is there of some patches, at this level or the nearest: coarser ones stand off further, and are better on a finer surface than the other way round. */
+  const PatchesOn::At* laidOf(KindOn& k, uint32_t which, size_t n, const LevelOn*& of) {
+    PatchesOn* p = patches.find(which);
+    if (!p) return nullptr;
+    const auto take = [&](size_t i) { return p->levels[i].state == PatchesOn::At::there && k.levels[i].state == LevelOn::there ? (k.levels[i].used = stage.frames(), of = &k.levels[i], &p->levels[i]) : nullptr; };
+    for (size_t i = n; i < p->levels.size(); i++) if (const auto* a = take(i)) return a;
+    for (size_t i = n; i-- > 0;) if (const auto* a = take(i)) return a;
+    return nullptr;
+  }
+  /** Takes what was cut, has the next cut, and finds what is drawn on each who is seen, the nearest first. Whether anything was sent. */
+  bool lay(VkCommandBuffer cmd, const std::vector<OneOn*>& seen) {
+    if (patches.all.empty() && !cutting.done.valid()) return false;
+    bool sent = false;
+    if (cutting.done.valid() && cutting.done.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+      std::vector<Piece> pieces = cutting.done.get();
+      if (PatchesOn* p = patches.find(cutting.of)) p->levels[cutting.level].pieces = std::move(pieces), p->levels[cutting.level].state = PatchesOn::At::cut;
+    }
+    if (healed) {
+      healed = false;
+      for (auto i = patches.all.begin(); i != patches.all.end();) {
+        const uint32_t n = i->first;
+        if (std::any_of(ones.all.begin(), ones.all.end(), [&](const auto& o) { return o.second.patches == n || o.second.was == n; })) ++i;
+        else drop(i->second), i = patches.all.erase(i);
+      }
+    }
+    for (OneOn* o : seen) {
+      o->laid = nullptr;
+      PatchesOn* p = patches.find(o->patches);
+      if (!p) continue;
+      KindOn& k = *kinds.find(o->kind);
+      const LevelOn* drawn = thereOf(k, fit(k, o->level));
+      if (!drawn) continue;
+      const size_t n = size_t(drawn - k.levels.data());
+      PatchesOn::At& l = p->levels[n];
+      if (l.state == PatchesOn::At::none && !cutting.done.valid()) {
+        l.state = PatchesOn::At::asked, cutting.of = o->patches, cutting.level = n;
+        cutting.done = std::async(std::launch::async, [who = k.person, level = k.person->levels[n].level, all = p->all] {
+          Answer<Patched> a = patched(*who, level, all);
+          return a ? std::move(a->pieces) : std::vector<Piece>();
+        });
+      }
+      if (l.state == PatchesOn::At::cut) {
+        for (const Piece& x : l.pieces) l.on.push_back(send(cmd, x)), l.bytes += weight(x), sent = true;
+        l.pieces.clear(), l.state = PatchesOn::At::there;
+      }
+      if (l.state != PatchesOn::At::there) told.laying++;
+      o->laid = laidOf(k, o->patches, n, o->laidOf);
+      if (o->laid) { if (o->was) o->was = 0, healed = true; }
+      else o->laid = laidOf(k, o->was, n, o->laidOf);
+    }
+    for (const auto& [n, p] : patches.all) for (const PatchesOn::At& l : p.levels) told.meshes += l.bytes;
+    return sent;
   }
 
   // ---- a frame
   /** The finest level that this quality has room for: an atlas is at most four times as wide as its surfaces, and 2048. */
-  bool allowed(const KindOn& k, size_t n) const { return k.person.levels[n].side <= std::min(4 * stage.quality().texture, 2048) || n + 1 == k.levels.size(); }
+  bool allowed(const KindOn& k, size_t n) const { return k.person->levels[n].side <= std::min(4 * stage.quality().texture, 2048) || n + 1 == k.levels.size(); }
   /** The coarsest level that is as fine as is wanted, as far as the quality allows it. */
   size_t fit(const KindOn& k, int wanted) const {
     size_t n = k.levels.size() - 1;
@@ -555,9 +660,19 @@ struct View::Inside {
     // (from a start of its own, so far on that none of its numbers comes round to the first: then a coat over a shirt has the higher everywhere)
     const auto start = [&](const OneOn& o) { return o.number % (l.numbers < 128 ? 129 - l.numbers : 1); };
     const auto face = [&](const OneOn& o) { return looks ? &o.pose.face : nullptr; };
-    for (OneOn* o : all) o->free = start(*o) + l.numbers;
+    for (OneOn* o : all) o->free = start(*o) + l.numbers + (o->patches ? 1 : 0);
     const auto call = [&](std::vector<Call>& into, const PieceOn& p, uint32_t first, As as) { if (oneTold.size() > first) into.push_back({&l, &p, first, (uint32_t)oneTold.size() - first, k.paint, as, roomOf(*all[0])}); };
     for (const PieceOn& p : l.solid) { const uint32_t f = (uint32_t)oneTold.size(); for (const OneOn* o : all) tell(*o, p, o->bones, o->times, start(*o), face(*o), false); call(to, p, f, as); }
+    // (wounds and bandages have the picture of the level they were cut out of, and throw no shadow of their own)
+    if (looks) for (size_t i = 0; i < all.size(); i++) {
+      const PatchesOn::At* const mine = all[i]->laid;
+      if (!mine || std::any_of(all.begin(), all.begin() + (ptrdiff_t)i, [&](const OneOn* o) { return o->laid == mine; })) continue;
+      for (const PieceOn& p : mine->on) {
+        const uint32_t f = (uint32_t)oneTold.size();
+        for (const OneOn* o : all) if (o->laid == mine) tell(*o, p, o->bones, o->times, start(*o), face(*o), false);
+        to.push_back({all[i]->laidOf, &p, f, (uint32_t)oneTold.size() - f, k.paint, as, roomOf(*all[0])});
+      }
+    }
     for (const ThingOn& t : l.things) {
       const uint32_t f = (uint32_t)oneTold.size();
       for (const OneOn* o : all) if (o->posed) for (size_t i = 0; i < o->pose.things.size(); i++) if (o->pose.things[i].shown && o->pose.things[i].id == t.id) tell(*o, t.piece, o->thingBones + (uint32_t)i * 3, o->thingTimes == NONE ? NONE : o->thingTimes + (uint32_t)i, start(*o), nullptr, turned(o->pose.things[i].at.data()));
@@ -661,11 +776,11 @@ struct View::Inside {
     std::stable_sort(wanted.begin(), wanted.end(), [](const Wanted& a, const Wanted& b) { return a.rank < b.rank; });
     uint64_t sent = 0;
     for (const Wanted& w : wanted) {
-      const uint64_t n = weight(w.kind->person.levels[w.level]);
+      const uint64_t n = weight(w.kind->person->levels[w.level]);
       if (sent && sent + n > options.sent) { w.kind->levels[w.level].state = LevelOn::away, told.coming++; continue; }
       sent += n, send(cmd, *w.kind, w.level), w.kind->levels[w.level].used = stage.frames();
     }
-    if (sent) gpu.barrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_VERTEX_INPUT_BIT | VK_PIPELINE_STAGE_VERTEX_SHADER_BIT, VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT | VK_ACCESS_INDEX_READ_BIT | VK_ACCESS_SHADER_READ_BIT);
+    if (lay(cmd, seen) || sent) gpu.barrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_VERTEX_INPUT_BIT | VK_PIPELINE_STAGE_VERTEX_SHADER_BIT, VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT | VK_ACCESS_INDEX_READ_BIT | VK_ACCESS_SHADER_READ_BIT);
 
     // who is drawn from what: the nearest first, all of one kind and level together
     struct Group { KindOn* kind; const LevelOn* level; std::vector<OneOn*> all; };
@@ -828,7 +943,7 @@ View::One View::stand(Kind k, const M4& where) {
   return move(n, where), n;
 }
 void View::move(One n, const M4& where) { if (OneOn* o = in->ones.find(n)) o->where = where, o->size = flex::length({where.m[0], where.m[1], where.m[2]}); }
-void View::remove(One n) { in->ones.all.erase(n); }
+void View::remove(One n) { in->ones.all.erase(n), in->healed = true; }
 void View::show(One n, bool shown) { if (OneOn* o = in->ones.find(n)) o->shown = shown; }
 void View::pose(One n, const Pose& p) { if (OneOn* o = in->ones.find(n)) o->pose = p, o->hips = v3(p.hips), o->posed = !p.bones.empty() || in->kinds.find(o->kind)->props, in->sort(*o); }
 void View::open(One n, float much) { if (OneOn* o = in->ones.find(n)) o->open = much; }
@@ -842,6 +957,7 @@ void View::picture(VkImageView view, VkSampler sampler) {
   in->pictureView = view, in->pictureSampler = sampler;
   for (auto& f : in->fresh) f.pictured = false;
 }
+bool View::patch(One n, std::vector<Patch> all) { OneOn* o = in->ones.find(n); return o && in->patch(*o, std::move(all)); }
 float View::seen(One n) const { const OneOn* o = in->ones.find(n); return o ? o->pixels : 0; }
 void View::prepare(VkCommandBuffer cmd) { in->prepare(cmd); }
 void View::shade(VkCommandBuffer cmd, int k) {

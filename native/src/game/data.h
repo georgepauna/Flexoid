@@ -202,6 +202,8 @@ struct GameArrays {
   Opt<Named<Floats>> tints;
   /** With `channels`: the vertices of each colour channel, by the name its mesh has in the full build (`bottom_stripe`, `body_skin`). */
   Opt<Named<GameChannel>> channels;
+  /** Of a faceted build, which has no surface numbers: the vertices that are skin, in runs, the first and how many. */
+  Opt<List<int>> bare;
 
   int vertices() const { return static_cast<int>(position.size() / 3); }
   int triangles() const { return static_cast<int>(index.size() / 3); }
@@ -250,6 +252,9 @@ struct GameData {
   /** A real surface (`Style.surface`), from an atlas of 512 px up: its relief as normals, and its roughness and metalness, each laid out as the atlas is and `side` pixels square. */
   Opt<List<uint8_t>> relief;
   Opt<List<uint8_t>> stuff;
+  /** A place in the atlas that is white all round, if it has one, and the number its skin has among the surfaces (`GameArrays.inkId`, of 128), if any is seen: for what is laid on it later (`patch.h`). */
+  Opt<V2> white;
+  Opt<int> skin;
   GameStats stats;
   /** The carry points the outfit gives (`carry.h`): they are nodes on the skeleton, not part of the mesh. */
   Opt<List<KeptData>> carry;
@@ -261,6 +266,8 @@ struct GameData {
   Opt<V2> beforeEye;
   /** The hand a walking aid is in, which is closed on its handle while it holds nothing else: 'L' or 'R'. */
   Opt<char> aid;
+  /** The colour of its skin, linear. */
+  Opt<V3> tone;
   /**
    * What it was made from, so that it can be shown without being made again (`Flexoid.fromGameData`): the
    * configuration, the options, the size the face was painted at and the kept things that are out; and the skeleton

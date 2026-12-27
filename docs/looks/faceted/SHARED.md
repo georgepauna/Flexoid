@@ -10,7 +10,7 @@ const auto things = flexoid::makeProps({{.id = "sword"}}, {.style = "faceted"});
 const std::vector<uint8_t> picture = *flexoid::facetPicture();                // the one picture, once for everybody
 ```
 
-- **It calls `facetPicture()` while it loads**, on any thread, as it calls `start()`: the first call draws the picture (65 ms where this was measured, once for the whole program), and `make` does not draw it. A game that draws with `View` throws the answer away; if it never calls it, the
+- **It may call `facetPicture()` while it loads** (new, and optional), on any thread, as it calls `start()`: the first call draws the picture (65 ms where this was measured, once for the whole program), and `make` does not draw it. A game that draws with `View` throws the answer away; if it never calls it, the
   first `View::add` of somebody faceted draws it, on the thread that draws the frames.
 - **It loads one picture**, `facetPicture()`, and no file: 512 × 256, four bytes a pixel, which are shares and no colours (`R8G8B8A8_UNORM`, not sRGB), with every smaller size of itself, linear between pixels and sizes, ending at its sides. The atlas of a faceted level is 4 × 4 white and need not be loaded.
 - **A game that draws with `View`** (`flexoid_view.h`) is done with the two styles: `View` puts the picture on the card itself, draws what is faceted with shaders of its own, and draws people of today's looks beside them. **A game with a renderer of its own** draws a level where `Level::faceted` is true with a pipeline

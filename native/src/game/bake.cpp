@@ -995,6 +995,14 @@ GameData Bake::bake(const List<GamePiece>& pieces) {
   }
   out.side = A;
   if (sharp) out.sharp = true, out.made = std::move(sharp->made), out.glow = std::move(sharp->glow), out.small = sharp->side;
+  // (of blocks, that of the dullest thing without a picture that neither shines nor is metal)
+  if (!sharp) out.white = V2{whiteU, whiteV};
+  else {
+    const AtlasInput::Plain* dull = nullptr;
+    for (const auto& p : input.plains) if (p.metal == 0 && !p.glow && (!dull || p.rough > dull->rough)) dull = &p;
+    if (dull) { const Rect& q = sharp->plain.at(dull->key); out.white = V2{(q.x + q.w / 2.0) / A, (q.y + q.h / 2.0) / A}; }
+  }
+  if (surfaces.has("body_skin")) out.skin = surfaces.at("body_skin");
   out.stats = {out.opaque.triangles() + (out.glass ? out.glass->triangles() : 0) + (out.face ? out.face->triangles() : 0), from, laid.hidden, laid.worst, static_cast<int>(round(r)), {}};
   if (out.things) out.stats.things = count;
   return out;

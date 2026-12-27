@@ -71,6 +71,8 @@ export type { Grasp, Grip, HandleGrasp, HandledKind, Handling, HandShape, KindBo
 export { CARRY_IDS, CARRY_NAMES, carryPoints, carryTurn, HUNG, ITEM, mirrorCarry, mirrorKept, nearHand, SLEEVED } from './carry';
 export type { Carry, CarryId, CarryInfo, ClipCarried, ClipCarry, Kept } from './carry';
 export { usualCarry } from './anim/carry';
+export { HURTS, layPatches, PATCH_KINDS, PATCH_SITES, woundsOf } from './patch';
+export type { Hurt, Patch, PatchKind, PatchSite } from './patch';
 export { Expression, EXPRESSIONS, EXPRESSION_FAMILIES, EYE_SHAPES, FACE_NAMES, GLANCES, FACE_SHAPES, GAZE, HEAD_SHAPES, SPEECH_PACE, faceAt, speechOf } from './expression';
 export { eyeShapes, headShapes, shapeFace } from './body/shapes';
 export type { FaceMeshes } from './body/shapes';

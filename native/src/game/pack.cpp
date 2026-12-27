@@ -272,7 +272,7 @@ template <class A> void fields(A& a, GameChannel& v) { a.must("at", v.at), a.mus
 template <class A> void fields(A& a, GameArrays& v) {
   a.must("position", v.position), a.must("normal", v.normal), a.null("uv", v.uv), a.null("inkId", v.inkId), a.must("color", v.color), a.must("skinIndex", v.skinIndex), a.must("skinWeight", v.skinWeight);
   a.index("index", v.index, v.wide());
-  a.null("shapes", v.shapes), a.null("turns", v.turns), a.null("tints", v.tints), a.may("channels", v.channels);
+  a.null("shapes", v.shapes), a.null("turns", v.turns), a.null("tints", v.tints), a.may("channels", v.channels), a.may("bare", v.bare);
 }
 template <class A> void fields(A& a, GameStats& v) {
   a.must("triangles", v.triangles), a.must("from", v.from), a.must("hidden", v.hidden), a.must("worst", v.worst), a.must("tile", v.tile), a.may("things", v.things);
@@ -288,7 +288,7 @@ template <class A> void fields(A& a, GameOptions& v) {
 template <class A> void fields(A& a, GameSource& v) { a.must("config", v.config), a.must("game", v.game), a.must("face", v.face), a.must("out", v.out), a.must("skeleton", v.skeleton); }
 template <class A> void fields(A& a, GameData& v) {
   a.must("K", v.K), a.may("faceted", v.faceted), a.must("opaque", v.opaque), a.null("glass", v.glass), a.null("face", v.face), a.may("things", v.things), a.must("atlas", v.atlas), a.must("side", v.side), a.must("sharp", v.sharp);
-  a.null("made", v.made), a.null("glow", v.glow), a.must("small", v.small), a.may("relief", v.relief), a.may("stuff", v.stuff), a.must("stats", v.stats), a.may("carry", v.carry), a.may("beforeEye", v.beforeEye), a.may("eye", v.eye), a.may("aid", v.aid);
+  a.null("made", v.made), a.null("glow", v.glow), a.must("small", v.small), a.may("relief", v.relief), a.may("stuff", v.stuff), a.may("white", v.white), a.may("skin", v.skin), a.must("stats", v.stats), a.may("carry", v.carry), a.may("beforeEye", v.beforeEye), a.may("eye", v.eye), a.may("aid", v.aid), a.may("tone", v.tone);
   a.may("source", v.source), a.may("further", v.further), a.may("clips", v.clips);
 }
 template <class A> void fields(A& a, PropPackData::Entry& v) { a.must("key", v.key), a.must("id", v.id), a.must("hand", v.hand), a.must("body", v.body), a.may("whole", v.whole), a.may("girth", v.girth); }
