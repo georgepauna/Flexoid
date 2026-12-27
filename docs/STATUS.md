@@ -114,6 +114,7 @@ None of these break a build; they are things a close look will find.
 - An animal of the native version plays only the clips that were kept with it, and none of them tells its steps: the gaits of animals have no `step` marks.
 - They and the figure do not know of each other: nobody rides, leads or strokes one yet, though the places for it (`rider`, `mouth`, `neck`) are there.
 - Feet of flippers and of the shortest legs slide a little in the fast gaits; a hem or a pannier of a long cloth can be pierced by a folded haunch when the animal lies.
+- What hangs across the back is laid by the back, not by the hips that swing out under it: with wide hips and a long robe the lower end of a bow, a guitar, a horse fiddle, a board or a long shield goes 3 to 7 cm into the cloth in `Idle`. The staff is leant out by what that takes (`leant` in `src/parts/historic.ts`), which would serve them too.
 - What is worn on the back is stiff and is not measured by the ground: a turtle on its back stands its garden in the floor.
 - A collar on a thickly woolled neck and glasses on a face full of hair press the wool flat only where `press` knows the kind of hair (`kit.ts`).
 - Very thin legs (a house centipede, a crane fly) go nearly black under the outline in a small picture.

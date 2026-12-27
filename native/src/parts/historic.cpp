@@ -2741,6 +2741,34 @@ List<Vec3> along(const Mat4& M, const List<V3>& pts) {
 }
 
 /**
+ * How a long thing across the back lies where the seat or the skirts over it stand further out than the back does: leant out at
+ * its foot by what that takes, about the place `y` along it where it rests on the shoulder blades. `lo`: where along it its foot
+ * is; `thick`: from its middle to its back. Gives the place and the lean (radians), which is none where there is room.
+ */
+struct Leant { Mat4 M; double lean; };
+Leant leant(Ctx& c, const Mat4& M, double lo, double y, double thick) {
+  const auto& torso = c.t.torso;
+  const double hips = torso.m("hips"), low = c.d.hipY - 0.16, gap = topGap(c);
+  // (the chest has the thing, and in `Idle` the hips swing out under it by a hand's breadth, and the cloth with them)
+  const auto room = [&](double h) { return thick + 0.072 * smoothstep(c.d.spineY, c.d.hipY, h); };
+  const auto at = [&](double a) { return M.clone().multiply(xf({0, y, 0}, {a, 0, 0})).multiply(xf({0, -y, 0})); };
+  double lean = 0;
+  for (int i = 1; i <= 12; i++) {
+    const double along = lerp(y, lo, i / 12.0);
+    for (int k = 0; k < 3; k++) {
+      const Vec3 p = Vec3(0, along, 0).applyMatrix4(at(lean));
+      const double th = atan2(p.z, p.x);
+      const Vec3 body = p.y > low ? torso.pos(max(torso.tOf(p.y), hips), th) : Vec3(0, 0, 0);
+      const double need = max(p.y > low ? hyp(body.x, body.z) + gap : 0.0, offSkirts(c, th, p.y)) + room(p.y);
+      if (hyp(p.x, p.z) >= need - 1e-4 || need <= abs(p.x)) break;
+      lean += asin(min(0.5, (sqrt(need * need - p.x * p.x) + p.z) / (y - along)));
+    }
+  }
+  lean = min(lean, 0.35);
+  return {lean > 0 ? at(lean) : M, lean};
+}
+
+/**
  * Two short straps on the one across the body that tie down what lies along the back (`at`: where along it, and half the width they
  * go round; `deep`: from the back to over the thing, in the frame it lies in). With the thing gone they hang open from the strap.
  */
@@ -2878,9 +2906,11 @@ void onTheBack() {
       const auto bal = baldric(c, "strap", "buckle");
       const double k = clamp(c.d.shoulderY / 1.45, 0.8, 1.2), lo = -0.78 * k, hi = 0.52 * k;
       // over the left shoulder, its foot behind the right hip: a hand that hangs has it a third of the way up, as it is held
-      const Mat4 M = slung(c, 0.032, 0.02, -30 * DEG, 0);
-      tied(c, "backR", bal, M, {{0.1 * k, 0.022}, {-0.2 * k, 0.022}}, {0.02, -0.021}, chest);
-      c.keep("backR", {.bone = BackGear, .at = Vec3(0, -0.34 * k, 0).applyMatrix4(M), .y = Vec3(0, 1, 0).transformDirection(M), .z = BACKN, .pull = {0, 0, 0.07}}, [&](const Mat4&) {
+      const Leant how = leant(c, slung(c, 0.032, 0.02, -30 * DEG, 0), lo, 0.1 * k, 0.02);
+      const Mat4 M = how.M;
+      const double lean = how.lean;
+      tied(c, "backR", bal, M, {{0.1 * k, 0.022}, {-0.2 * k, 0.022}}, {0.02 + 0.3 * k * sin(lean), -0.021}, chest);
+      c.keep("backR", {.bone = BackGear, .at = Vec3(0, -0.34 * k, 0).applyMatrix4(M), .y = Vec3(0, 1, 0).transformDirection(M), .z = lean > 0 ? Vec3(0, 0, -1).transformDirection(M) : BACKN, .pull = {0, 0, 0.07}}, [&](const Mat4&) {
         const Skin& gear = c.rigid(BackGear);
         // a gnarled shaft, crooked like the branch it was
         const auto wob = [](double y) { return 0.012 * sin(y * 9) + 0.006 * sin(y * 23 + 1); };

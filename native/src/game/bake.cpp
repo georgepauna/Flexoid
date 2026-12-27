@@ -1118,7 +1118,7 @@ static Vec3 nearestOn(const Vec3& a, const Vec3& b, const Vec3& c, const Vec3& p
   return Vec3(a).addScaledVector(ab, vb * denom).addScaledVector(ac, vc * denom);
 }
 
-void meetLight(const Floats& P, Spread& a, const List<uint8_t>& kept, const Floats& Q, const Spread& b, const List<int>& idx, double near) {
+void meetLight(const Floats& P, Spread& a, const List<uint8_t>& kept, const Floats& Q, const Spread& b, const List<uint32_t>& idx, double near) {
   const auto corner = [](const Floats& f, int v) { return Vec3(f[v * 3], f[v * 3 + 1], f[v * 3 + 2]); };
   double low = INF;
   for (const int v : idx) low = min(low, double(Q[v * 3 + 1]));

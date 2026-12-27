@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AnimationClip, AnimationMixer, Box3, Group, Mesh, MeshStandardMaterial, Object3D, Quaternion, SkinnedMesh, Vector3 } from 'three';
+import { AnimationClip, AnimationMixer, Box3, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, Quaternion, Raycaster, SkinnedMesh, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import '../src/node';
 import { BONE_NAMES, CARRY_NAMES, CarryId, carryPoints, catalogueText, CLIP_INFO, ClipName, describeCatalogue, exportClips, exportGLB, fingerBones, Flexoid, FlexoidConfig, gestureBones, getPart, gripFrame, HandGrip, handSize, HANG_BONES, HELPER_BONES, HUNG, isHanded, ITEM, itemHand, listParts, makeProp, marksPassed, mirrorCarry, SLEEVED, SlotId, SLOTS, validateConfig } from '../src';
@@ -530,6 +530,35 @@ describe('things kept on the body', () => {
       // the other hand is on the scabbard while it is level
       at(f, 'SheatheSword', markAt('SheatheSword', 'stow') - 0.2);
       expect(world(f.bones.LeftHand).distanceTo(world(f.carry.hipL!.node)) / K, `${what}: the left hand holds it`).toBeLessThan(0.3);
+      f.dispose();
+    }
+  });
+
+  it('leans a staff on the back out at its foot, so that it stays out of a robe while the hips swing under it', () => {
+    for (const [frame, build] of [['feminine', 'heavy'], ['feminine', 'heroic'], ['masculine', 'slight']] as const) {
+      const f = new Flexoid({ frame, build, parts: { top: 'robe', back: 'staff' } }), K = f.rig.K;
+      f.play('Idle', { fade: 0 }), f.update(0);
+      for (const by of [0, 1.1]) {
+        f.update(by), f.object.updateMatrixWorld(true);
+        const cloth: Mesh[] = [], staff: Vector3[] = [];
+        for (const m of [...f.getMeshes('back'), ...f.getMeshes('top')] as Mesh[]) {
+          if (!/^(back_(main|metal)|top_)/.test(m.name)) continue;
+          const g = m.geometry.clone(), at = g.getAttribute('position'), v = new Vector3();
+          for (let i = 0; i < at.count; i++) {
+            m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld), at.setXYZ(i, v.x, v.y, v.z);
+            if (m.name.startsWith('back') && v.y < f.rig.dims.spineY * K) staff.push(v.clone());
+          }
+          g.boundingSphere = null;
+          if (m.name.startsWith('top')) cloth.push(new Mesh(g, new MeshBasicMaterial({ side: DoubleSide })));
+        }
+        expect(staff.length).toBeGreaterThan(50);
+        // seen from behind, no point of it lies under the cloth
+        const from = new Vector3(), ahead = new Vector3(0, 0, 1);
+        for (const v of staff) {
+          const [hit] = new Raycaster(from.set(v.x, v.y, -2), ahead).intersectObjects(cloth, false);
+          if (hit) expect((hit.point.z - v.z) / K, `${frame} ${build} at ${by} s, ${(v.y / K).toFixed(2)} m up`).toBeGreaterThan(0.003);
+        }
+      }
       f.dispose();
     }
   });

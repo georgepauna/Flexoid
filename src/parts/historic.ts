@@ -2827,6 +2827,29 @@ registerPart({
 });
 
 /**
+ * How a long thing across the back lies where the seat or the skirts over it stand further out than the back does: leant out at
+ * its foot by what that takes, about the place `y` along it where it rests on the shoulder blades. `lo`: where along it its foot
+ * is; `thick`: from its middle to its back. Gives the place and the lean (radians), which is none where there is room.
+ */
+export function leant(c: Ctx, M: Matrix4, lo: number, y: number, thick: number): { M: Matrix4; lean: number } {
+  const torso = c.t.torso, hips = torso.m('hips'), p = new Vector3(), q = new Vector3(), low = c.d.hipY - 0.16, gap = topGap(c);
+  // (the chest has the thing, and in `Idle` the hips swing out under it by a hand's breadth, and the cloth with them)
+  const room = (h: number) => thick + 0.072 * smoothstep(c.d.spineY, c.d.hipY, h), at = (a: number) => M.clone().multiply(xf([0, y, 0], [a, 0, 0])).multiply(xf([0, -y, 0]));
+  let lean = 0;
+  for (let i = 1; i <= 12; i++) {
+    const along = lerp(y, lo, i / 12);
+    for (let k = 0; k < 3; k++) {
+      p.set(0, along, 0).applyMatrix4(at(lean));
+      const th = Math.atan2(p.z, p.x), body = p.y > low ? torso.pos(Math.max(torso.tOf(p.y), hips), th, q) : q.set(0, 0, 0), need = Math.max(p.y > low ? hyp(body.x, body.z) + gap : 0, offSkirts(c, th, p.y)) + room(p.y);
+      if (hyp(p.x, p.z) >= need - 1e-4 || need <= Math.abs(p.x)) break;
+      lean += Math.asin(Math.min(0.5, (Math.sqrt(need * need - p.x * p.x) + p.z) / (y - along)));
+    }
+  }
+  lean = Math.min(lean, 0.35);
+  return { M: lean > 0 ? at(lean) : M, lean };
+}
+
+/**
  * Two short straps on the one across the body that tie down what lies along the back (`at`: where along it, and half the width they
  * go round; `deep`: from the back to over the thing, in the frame it lies in). With the thing gone they hang open from the strap.
  */
@@ -2859,10 +2882,10 @@ registerPart({
     const lo = -0.78 * k;
     const hi = 0.52 * k;
     // over the left shoulder, its foot behind the right hip: a hand that hangs has it a third of the way up, as it is held
-    const M = slung(c, 0.032, 0.02, -30 * DEG, 0);
-    tied(c, 'backR', bal, M, [[0.1 * k, 0.022], [-0.2 * k, 0.022]], [0.02, -0.021], chest);
+    const { M, lean } = leant(c, slung(c, 0.032, 0.02, -30 * DEG, 0), lo, 0.1 * k, 0.02);
+    tied(c, 'backR', bal, M, [[0.1 * k, 0.022], [-0.2 * k, 0.022]], [0.02 + 0.3 * k * Math.sin(lean), -0.021], chest);
     const hold = -0.34 * k, gear = c.rigid('BackGear'), dir = new Vector3(0, 1, 0).transformDirection(M);
-    c.keep('backR', { bone: 'BackGear', at: new Vector3(0, hold, 0).applyMatrix4(M), y: dir, z: BACKN, pull: [0, 0, 0.07] }, () => {
+    c.keep('backR', { bone: 'BackGear', at: new Vector3(0, hold, 0).applyMatrix4(M), y: dir, z: lean > 0 ? new Vector3(0, 0, -1).transformDirection(M) : BACKN, pull: [0, 0, 0.07] }, () => {
       const chest = gear;
       // a gnarled shaft, crooked like the branch it was
       const wob = (y: number) => 0.012 * Math.sin(y * 9) + 0.006 * Math.sin(y * 23 + 1);
