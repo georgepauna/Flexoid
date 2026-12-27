@@ -32,12 +32,8 @@ void main() {
   outMade = vec4(p, timeOf(o.more.w, inBones, inHung, p)), outWorn = o.more.yz;
 #endif
   uint first = o.what.y & 0xffffffu, many = o.what.y >> 24, own = uint(gl_VertexIndex) - o.what.z;
-  for (uint i = first; i < first + many; i++) {
-    Move m = moves.of[i];
-    p += offset(m.at + own) * (o.steps.x * m.much);
-    if (m.turn != ~0u) n += offset(m.turn + own) * (o.steps.y * m.much);
-    if (m.tint != ~0u) c += offset(m.tint + own) * (o.steps.z * m.much);
-  }
+#define MOVED(i) if (many > i) moved(moves.of[first + i], own, o.steps.xyz, p, n, c);
+  EACH_MOVE(MOVED)
   vec4 x, y, z, q = vec4(p, 1.0);
   hung(o.what.x, inBones, inHung, x, y, z);
   outAt = vec3(dot(x, q), dot(y, q), dot(z, q));

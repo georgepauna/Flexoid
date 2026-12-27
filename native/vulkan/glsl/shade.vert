@@ -19,7 +19,8 @@ void main() {
   outMade = vec4(q.xyz, timeOf(o.more.w, inBones, inHung, q.xyz)), outWorn = o.more.yz;
 #endif
   uint first = o.what.y & 0xffffffu, many = o.what.y >> 24, own = uint(gl_VertexIndex) - o.what.z;
-  for (uint i = first; i < first + many; i++) q.xyz += offset(moves.of[i].at + own) * (o.steps.x * moves.of[i].much);
+#define MOVED(i) if (many > i) q.xyz += offset(moves.of[first + i].at + own) * (o.steps.x * moves.of[first + i].much);
+  EACH_MOVE(MOVED)
   hung(o.what.x, inBones, inHung, x, y, z);
   gl_Position = to.clip * vec4(dot(x, q), dot(y, q), dot(z, q), 1.0);
 #ifdef SURFACE

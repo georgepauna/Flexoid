@@ -18,7 +18,7 @@ constexpr uint32_t NONE = ~0u;
 constexpr int FACETS = 3;
 /** Pixels to a metre from which on somebody is drawn at level 0, 1 and 2; and how much further one stays at a level, so that one at the limit does not go to and fro. */
 constexpr float FROM[3] = {400, 160, 60}, STAYS = 0.9f;
-/** Shapes that are on at once at the most (all 165 expressions need eleven). */
+/** Shapes that are on at once at the most (all 165 expressions need eleven); the shaders have as many, one by one (`EACH_MOVE`, glsl/figures.glsl). */
 constexpr size_t MOVES = 12;
 /** The most figures of each quality. */
 constexpr int PEOPLE[5] = {10, 16, 30, 60, 120};

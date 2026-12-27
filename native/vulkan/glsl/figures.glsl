@@ -22,6 +22,18 @@ float timeOf(uint first, uvec4 on, vec4 much, vec3 made) { return first == ~0u ?
 #endif
 
 vec3 offset(uint i) { uvec2 v = shapes.of[i]; return vec3(bitfieldExtract(int(v.x), 0, 16), bitfieldExtract(int(v.x), 16, 16), bitfieldExtract(int(v.y), 0, 16)); }
+/** What a shape makes of a corner: its place, its normal and its colour. */
+void moved(Move m, uint own, vec3 steps, inout vec3 p, inout vec3 n, inout vec3 c) {
+  p += offset(m.at + own) * (steps.x * m.much);
+  if (m.turn != ~0u) n += offset(m.turn + own) * (steps.y * m.much);
+  if (m.tint != ~0u) c += offset(m.tint + own) * (steps.z * m.much);
+}
+/**
+ * For each of the shapes that can be on at once (`MOVES` in flexoid_view.cpp), one after another and not in a loop. A card that draws in tiles goes over the corners
+ * twice, first only for where they are, and the driver of one read nothing there from a place that a loop counts on: it had the face as it was made, and wherever a look
+ * drew the skin in, the lips off the teeth, nothing was drawn at all.
+ */
+#define EACH_MOVE(DO) DO(0u) DO(1u) DO(2u) DO(3u) DO(4u) DO(5u) DO(6u) DO(7u) DO(8u) DO(9u) DO(10u) DO(11u)
 /** The rows that bring a corner to where it is: those of its bones, by how much it hangs on each. (Most hang on one or two.) */
 void hung(uint first, uvec4 on, vec4 much, out vec4 x, out vec4 y, out vec4 z) {
   uint b = first + on.x * 3u;

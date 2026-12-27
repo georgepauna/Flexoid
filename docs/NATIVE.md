@@ -98,6 +98,21 @@ if (!people.changing(knight)) figure->change(kept);               // each frame,
 
 Whoever it was is let go in the first frame that is drawn from the new one, whose wounds have been cut anew by then (`KindOn::next`, `PatchesOn::after`, `View::Inside::turn`). A change that comes while one is on the way waits behind it, and only the last of those that wait is kept, so somebody who goes through colours quicker than they can be sent sees some of them and always the last. `view --mirror top:shirt,bottom:trousers` goes through ten skins, ten colours of hair, eight of eyes, ten faces and sixteen cuts of hair, and says how long each took.
 
+**A close shot.** The level goes by how large somebody is in the picture and by the quality, and the finest is there from `high` on. A shot that is about somebody names them: `people.hold(there, 0)` has that one figure at the finest level it was made with, whatever the quality, with what it has in its hands, until `people.hold(there, -1)`. Make it with that level (`how.levels = {0, 1, 2, 3}`), say it some frames before the cut, for it is sent then whether it is seen or not, and cut when `people.ready(there)` says so. It is for three or four at once. It is never the one left out of a crowd, and its fine level is not let go while it is held. All else stays as the quality has it: the finish, the lights, how sharp the shadows are.
+
+What it costs on a handheld (Android 13, 1920 × 1080, 2026-12-28), one head and shoulders in the picture, or four people as far as the hips, no two alike:
+
+| | `phone` | `low` | `medium` |
+|---|---|---|---|
+| one, the graphics processor, ms: not held → held | 1.0 → 2.1 | 1.5 → 2.5 | 4.7 → 5.7 |
+| four | 1.2 → 3.9 | 1.9 → 4.5 | 5.1 → 7.6 |
+| pictures and meshes of one on the card, MB | 2 → 31 | 7 → 31 | 7 → 31 |
+| of four | 9 → 120 | 27 → 120 | 27 → 120 |
+
+The processor does as much as before. So it is about 1 ms for the first and 0.5 for each one more, and 30 MB for each who looks different; the levels are sent one a frame, four people in four frames.
+
+**A fault of a phone's driver** (found 2026-12-28; it was there from the first day). A card that draws in tiles goes over the corners twice, first only for where they are, and there one driver read nothing from a buffer at a place that a loop counts on. It had every face as it was made: wherever a look draws the skin in, the lips off the teeth, the brows together, there were black blocks. A PC shows nothing of it, and a comparison of whole pictures hardly does. So the shapes are now laid on one after another, written out (`EACH_MOVE` in `glsl/figures.glsl`), which costs nothing: write no loop there, and look at a face from near on a phone after a change to a `.vert`. A game with a surface of its own makes its shaders again.
+
 **Seen from its own eyes** a figure is drawn without its head: `people.headless(there, true)`, and the camera at `Pose::eye`. The head goes, and all that is on it or hangs from it, hair and a veil down to their ends (`Piece::crown`, and what hangs on the bones in `Person::head`); its shadow stays whole, for that is drawn from the same corners by the whole list of triangles. What is left is a second list, sent the first time somebody is seen so at a level, so nobody else is drawn otherwise and no shader knows of it. Two things to know: the cape of a hood stays on the shoulders (`CAPED` in `flexoid_api.cpp`: the clothes under it were cut away as the figure was made), and the neck is open where it ends, which is seen by who looks nearly straight down. `view --who Knight --eyes 60 --headless` draws it.
 
 **Props** go the way of the people they are with: their level, their maps, their place in the order. All of one `makeProps` are one mesh and one picture, so a prop is a range of it, and one draw a prop. A mirrored one (in the other hand) is drawn with its triangles turned round and its normals back. What bends it is a shape in the vertex shader, as a face's is; a rope, a net or a chain has bones, two for each joint, which come with `Placed::at`. One that nobody has is seen, sent and thinned by its own size.
@@ -169,7 +184,7 @@ The hologram (`src/hologram.ts`) and `PaintHold` (`src/paint.ts`) are not there.
 native/build/bin/view out.png --who Knight,anyone/7 --clip Walk --face grin --line 1.1 --quality high --check
 ```
 
-It needs no window. `--props` gives a clip what it was drawn with (`--prefer longbow` something else that does as well), `--take sword,shield` puts one into the right and the left hand, `--lay cup,whip` lays some on the ground. `--check` turns the validation layer on, `--crowd 60` stands so many of them there and has them walk, `--level 2` draws that level however large it is, `--style cartoon`, `--who @mine.json` a configuration out of a file, `--hour 0 --lamp`; the head of `test/view.cpp` has the rest.
+It needs no window. `--props` gives a clip what it was drawn with (`--prefer longbow` something else that does as well), `--take sword,shield` puts one into the right and the left hand, `--lay cup,whip` lays some on the ground. `--check` turns the validation layer on, `--crowd 60` stands so many of them there and has them walk, `--level 2` draws that level however large it is, `--hold 0` holds everybody at the finest whatever the quality (`--hold 0/3` the first three), `--style cartoon`, `--who @mine.json` a configuration out of a file, `--hour 0 --lamp`; the head of `test/view.cpp` has the rest.
 
 ```bash
 native/build/bin/view aim.png --who Hunter --gesture AimCrossbow --props --go 1.4 --slope 20 --aim 0,35 --after 1.7 --eye 3.6,1.4,1.2 --at 0,0.95,0
@@ -196,7 +211,7 @@ show `aim`, `ground`, `watch` and `reach`, and its source how a game calls them.
 
 ## The qualities
 
-The five words (`phone`, `low`, `medium`, `high`, `ultra`) and most rows are shared. How it goes with Flexoid: an atlas is at most four times `texture` and at most 2048, which caps the level: 2 on `phone`, 1 on `low` and `medium`, 0 from `high`. `samples` (4 at every level), `cascades` (2), `taps` (5, and 9 at `ultra`), `least`, `aniso`, `closer`, `shadow` and `lamps` mean here what they mean elsewhere. Whether there are lines is the style's to say, never the quality's.
+The five words (`phone`, `low`, `medium`, `high`, `ultra`) and most rows are shared. How it goes with Flexoid: an atlas is at most four times `texture` and at most 2048, which caps the level: 2 on `phone`, 1 on `low` and `medium`, 0 from `high`. Who is held (`View::hold`) is not capped. `samples` (4 at every level), `cascades` (2), `taps` (5, and 9 at `ultra`), `least`, `aniso`, `closer`, `shadow` and `lamps` mean here what they mean elsewhere. Whether there are lines is the style's to say, never the quality's.
 
 One row of its own: people drawn at once at the most, 10, 16, 30, 60 and 120 from `phone` to `ultra` (`ViewOptions.people` says otherwise).
 
